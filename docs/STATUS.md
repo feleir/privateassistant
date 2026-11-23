@@ -1,6 +1,6 @@
 # Status
 
-Everything below compiles into one APK and 206 tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
+Everything below compiles into one APK and 208 tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
 
 ## Modules
 
@@ -42,7 +42,7 @@ Highest risk first.
 2. **TV certificate rejection.** How the Xiaomi box signals "pair again" is inferred. A wrong guess shows up as either endless reconnecting or a false "pair again" message.
 3. **TV standby.** Power uses the POWER key as a toggle. If the box drops off Wi-Fi in standby, it cannot be woken from the tablet.
 4. **The app's Android layer is untested on a device.** The screens render off-device (see [UX.md](UX.md)), but Bluetooth GATT, the microphone service, audio playback, permissions and location have only been compiled.
-5. **Language model download address is unverified.** Hugging Face was unreachable from the build environment. Settings lets you change the address or import the file.
+5. **The language model download is verified only up to its redirect.** The address is correct and the file is public (2.59 GB); the first on-tablet attempt failed because the app refused the content server Hugging Face hands the download to. That rule is fixed and tested, and an interrupted download now resumes, but a complete download has not been observed.
 6. **TV app shortcuts are best-effort** deep links from community usage.
 7. **Wake phrase and recognition are measured only with synthetic speech.** Real voices, distance, accents and a running TV will do worse; false-trigger rate over hours of household noise is unknown.
 8. **No barge-in.** The microphone is ignored while the assistant speaks.

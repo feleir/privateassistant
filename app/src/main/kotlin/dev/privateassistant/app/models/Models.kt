@@ -78,12 +78,17 @@ object ModelCatalog {
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
 
-    /** Hosts model downloads may touch, including the CDNs the two sites redirect to. */
-    val downloadHosts = setOf(
-        "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
-        "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co",
-        "cas-bridge.xethub.hf.co",
-    )
+    /**
+     * Model downloads start at GitHub or Hugging Face and are handed on to their content servers,
+     * whose names change (us.aws.cdn.hf.co, release-assets.githubusercontent.com, …). Anything under
+     * these domains is allowed; everything else is refused.
+     */
+    private val downloadDomains = listOf("github.com", "githubusercontent.com", "huggingface.co", "hf.co")
+
+    fun isDownloadHost(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return downloadDomains.any { h == it || h.endsWith(".$it") }
+    }
 }
 
 sealed interface ModelState {
@@ -173,9 +178,10 @@ class ModelManager(
                 throw e
             } catch (e: Exception) {
                 set(spec, ModelState.Failed(e.message ?: e.javaClass.simpleName))
-            } finally {
-                tmp.delete()
             }
+            // The partial file is kept on failure or cancellation so the next attempt resumes;
+            // install() moves or consumes it on success.
+            if (isReady(spec)) tmp.delete()
         }
     }
 
@@ -189,6 +195,7 @@ class ModelManager(
     @Synchronized
     fun delete(spec: ModelSpec) {
         cancel(spec)
+        File(root, "${spec.id}.part").delete()
         marker(spec).delete()
         path(spec).deleteRecursively()
         set(spec, ModelState.Missing)
@@ -231,25 +238,34 @@ class ModelManager(
         var current = url
         repeat(6) {
             val uri = URI(current)
-            if (uri.scheme != "https" || uri.host?.lowercase() !in ModelCatalog.downloadHosts) {
+            if (uri.scheme != "https" || !ModelCatalog.isDownloadHost(uri.host)) {
                 throw IOException("Download host not allowed: ${uri.host}")
             }
             val conn = uri.toURL().openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 15000
             conn.readTimeout = 30000
+            // Carry on from where an interrupted download stopped: a 2.6 GB file should not start over.
+            val have = if (target.exists()) target.length() else 0L
+            if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
             try {
                 when (val code = conn.responseCode) {
                     in 300..399 -> {
                         current = URI(current).resolve(conn.getHeaderField("Location") ?: throw IOException("Bad redirect")).toString()
                         return@repeat
                     }
-                    200 -> {
-                        val total = conn.contentLengthLong
-                        var done = 0L
-                        var lastReport = 0L
+                    416 -> {
+                        // The server has nothing after what we hold: the earlier attempt had finished.
+                        if (have > 0) return
+                        throw IOException("HTTP 416")
+                    }
+                    200, 206 -> {
+                        val resumed = code == 206
+                        val total = if (resumed) have + conn.contentLengthLong else conn.contentLengthLong
+                        var done = if (resumed) have else 0L
+                        var lastReport = done
                         conn.inputStream.use { input ->
-                            target.outputStream().use { out ->
+                            java.io.FileOutputStream(target, resumed).use { out ->
                                 val buf = ByteArray(1 shl 16)
                                 while (true) {
                                     coroutineContext.ensureActive()
@@ -264,7 +280,7 @@ class ModelManager(
                                 }
                             }
                         }
-                        if (total > 0 && done != total) throw IOException("Download was cut off")
+                        if (total > 0 && done != total) throw IOException("The download was interrupted. Try again to continue it.")
                         return
                     }
                     401, 403 -> throw IOException("The server refused the download (HTTP $code). Import the file instead.")
