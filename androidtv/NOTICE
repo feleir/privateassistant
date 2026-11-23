@@ -1,0 +1,24 @@
+privateassistant :androidtv module
+==================================
+
+This module is a Kotlin port of the Android TV Remote protocol v2 client from
+
+    androidtvremote2 (version 0.3.3)
+    https://github.com/tronikos/androidtvremote2
+    Copyright the androidtvremote2 authors (tronikos and contributors)
+    Licensed under the Apache License, Version 2.0
+    http://www.apache.org/licenses/LICENSE-2.0
+
+The protocol logic (pairing handshake and secret computation, remote session
+handshake, feature negotiation, IME text input, reconnect behaviour) and the
+message definitions in proto/polo.proto and proto/remotemessage.proto are
+derived from that project. The .proto files were recovered from the serialized
+descriptors shipped in its generated polo_pb2.py / remotemessage_pb2.py.
+
+The polo pairing protocol originates from the Google TV pairing protocol
+(https://android.googlesource.com/platform/external/google-tv-pairing-protocol,
+Apache License 2.0).
+
+Changes from the original: rewritten in Kotlin on blocking javax.net.ssl sockets
+and kotlinx.coroutines, hand-written protobuf codec, StateFlow based state,
+voice streaming not ported, key-step based setVolume added.

@@ -1,0 +1,35 @@
+privateassistant :: casambi
+===========================
+
+This module is a Kotlin port of reverse-engineered implementations of the
+Casambi Bluetooth LE lighting protocol. It contains code translated from, and
+test vectors taken from, the following projects, all licensed under the
+Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
+
+  * casambi-bt
+    https://github.com/lkempf/casambi-bt
+    Copyright the casambi-bt authors (Linus Kempf and contributors).
+    The original Python implementation of the Evolution protocol (discovery,
+    cloud access, ECDH key exchange, encrypted transport, operations, unit
+    state handling).
+
+  * casambi-bt-revamped (PyPI: casambi-bt-revamped 0.4.3)
+    https://github.com/rankjie/casambi-bt
+    Copyright the casambi-bt-revamped authors (rankjie and contributors).
+    Fork of casambi-bt. Main reference for this port: Evolution and Classic
+    protocol handling, protocol detection, Classic CMAC signing and state
+    parsing, switch event decoding, and the corresponding tests.
+
+  * casambi-classic-ble (PyPI: casambi-classic-ble 0.8.5)
+    https://github.com/hellqvio86/casambi-classic-ble
+    Copyright the casambi-classic-ble authors (hellqvio86 and contributors).
+    Classic-only fork. Used to cross-check Classic behaviour; its golden
+    vectors (signed session packets, Classic operation frames, advertisement
+    beacons) are reproduced in this module's tests.
+
+Changes: the Python sources were translated to Kotlin, restructured around
+platform-neutral interfaces (BLE transport, HTTP, storage) and coroutines,
+and reduced to the functionality needed by this application.
+
+This project is not affiliated with, endorsed by, or supported by Casambi
+Technologies Oy. "Casambi" is a trademark of its respective owner.

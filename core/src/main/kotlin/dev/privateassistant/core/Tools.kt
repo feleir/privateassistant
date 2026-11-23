@@ -1,0 +1,112 @@
+package dev.privateassistant.core
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** Description of a tool in the JSON-schema form language models are trained on. */
+data class ToolSpec(val name: String, val description: String, val parameters: JsonObject) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("name", name)
+        put("description", description)
+        put("parameters", parameters)
+    }
+}
+
+data class ToolCall(val name: String, val args: JsonObject = JsonObject(emptyMap()))
+
+/** [message] is always a complete sentence that can be spoken to the user as-is. */
+data class ToolResult(val ok: Boolean, val message: String) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("ok", ok)
+        put("message", message)
+    }
+}
+
+interface Tool {
+    val spec: ToolSpec
+    suspend fun invoke(args: JsonObject): ToolResult
+}
+
+/** The only way the UI, the fast path and the language model act on the home. */
+class ToolRegistry(tools: List<Tool>) {
+    private val byName = tools.associateBy { it.spec.name }
+    val specs: List<ToolSpec> = tools.map { it.spec }
+
+    fun has(name: String): Boolean = name in byName
+
+    suspend fun invoke(call: ToolCall): ToolResult {
+        val tool = byName[call.name] ?: return ToolResult(false, "I don't have a tool called ${call.name}.")
+        return try {
+            tool.invoke(call.args)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CommandException) {
+            ToolResult(false, e.message ?: "That didn't work.")
+        } catch (e: Exception) {
+            ToolResult(false, "That didn't work: ${e.message ?: e.javaClass.simpleName}.")
+        }
+    }
+}
+
+/** Small DSL for the flat object schemas tools use. */
+class SchemaBuilder {
+    private val props = LinkedHashMap<String, JsonObject>()
+    private val required = ArrayList<String>()
+
+    fun string(name: String, description: String, required: Boolean = false, enum: List<String>? = null) =
+        add(name, "string", description, required, enum)
+
+    fun integer(name: String, description: String, required: Boolean = false) =
+        add(name, "integer", description, required, null)
+
+    private fun add(name: String, type: String, description: String, req: Boolean, enum: List<String>?) {
+        props[name] = buildJsonObject {
+            put("type", type)
+            put("description", description)
+            if (enum != null) putJsonArray("enum") { enum.forEach { add(JsonPrimitive(it)) } }
+        }
+        if (req) required += name
+    }
+
+    fun build(): JsonObject = buildJsonObject {
+        put("type", "object")
+        putJsonObject("properties") { props.forEach { (k, v) -> put(k, v) } }
+        put("required", JsonArray(required.map { JsonPrimitive(it) }))
+    }
+}
+
+fun schema(block: SchemaBuilder.() -> Unit): JsonObject = SchemaBuilder().apply(block).build()
+
+// Lenient accessors: small models often send numbers as strings and vice versa.
+fun JsonObject.str(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+
+fun JsonObject.num(key: String): Double? {
+    val p = this[key] as? JsonPrimitive ?: return null
+    return p.doubleOrNull ?: p.contentOrNull?.let { Regex("-?\\d+(\\.\\d+)?").find(it)?.value?.toDoubleOrNull() }
+}
+
+fun JsonObject.int(key: String): Int? = num(key)?.let { Math.round(it).toInt() }
+
+fun jsonArgs(vararg pairs: Pair<String, Any?>): JsonObject = buildJsonObject {
+    for ((k, v) in pairs) when (v) {
+        null -> {}
+        is Number -> put(k, v)
+        is Boolean -> put(k, v)
+        is JsonElement -> put(k, v)
+        else -> put(k, v.toString())
+    }
+}
+
+@Suppress("unused")
+private fun JsonElement.asText(): String? = runCatching { jsonPrimitive.contentOrNull }.getOrNull()

@@ -1,0 +1,73 @@
+package dev.privateassistant.app.data
+
+import dev.privateassistant.core.HomeConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+@Serializable
+data class AppSettings(
+    val home: HomeConfig = HomeConfig(),
+    /** Bluetooth address of the Casambi node used for setup; null until a network is added. */
+    val casambiAddress: String? = null,
+    val casambiName: String? = null,
+    val tvHost: String? = null,
+    val tvName: String? = null,
+    val tvPaired: Boolean = false,
+    val voiceEnabled: Boolean = false,
+    val wakeWordEnabled: Boolean = true,
+    val wakePhrase: String = "hey home",
+    /** 0.0 (triggers easily) – 1.0 (strict). */
+    val wakeSensitivity: Float = 0.5f,
+    val neuralVoice: Boolean = true,
+    val llmUseGpu: Boolean = true,
+    /** Overrides the catalog's download address for the language model. */
+    val llmUrl: String? = null,
+    val onboardingDone: Boolean = false,
+)
+
+/** App settings as one JSON file. Small, human-readable and trivially backed up. */
+class SettingsStore(private val file: File) {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+    private val _settings = MutableStateFlow(load())
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    val value: AppSettings get() = _settings.value
+
+    @Synchronized
+    fun update(transform: (AppSettings) -> AppSettings) {
+        val next = transform(_settings.value)
+        if (next == _settings.value) return
+        _settings.value = next
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(json.encodeToString(AppSettings.serializer(), next))
+        tmp.renameTo(file)
+    }
+
+    private fun load(): AppSettings = try {
+        if (file.exists()) json.decodeFromString(AppSettings.serializer(), file.readText()) else AppSettings()
+    } catch (e: Exception) {
+        AppSettings()
+    }
+}
+
+/** String key/value persistence for the drivers (network keys, certificates), one file per key. */
+class FileKeyValueStore(private val dir: File) {
+    init {
+        dir.mkdirs()
+    }
+
+    private fun fileFor(key: String) = File(dir, key.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+
+    @Synchronized
+    fun get(key: String): String? = fileFor(key).takeIf { it.exists() }?.readText()
+
+    @Synchronized
+    fun put(key: String, value: String?) {
+        val f = fileFor(key)
+        if (value == null) f.delete() else f.writeText(value)
+    }
+}

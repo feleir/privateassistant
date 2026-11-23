@@ -1,0 +1,64 @@
+package dev.privateassistant.app.voice
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.util.Log
+import dev.privateassistant.app.App
+import dev.privateassistant.app.MainActivity
+import dev.privateassistant.app.R
+
+/**
+ * Keeps the voice loop alive while the screen is off or another app is in
+ * front. Android requires a visible notification for this; it also keeps the
+ * microphone use honest.
+ */
+class VoiceService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Voice assistant", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(this, CHANNEL)
+            .setContentTitle("Assistant is listening")
+            .setContentText("Audio stays on this tablet.")
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+        try {
+            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: Exception) {
+            // Android refuses microphone services started from the background; the activity retries when visible.
+            Log.w("VoiceService", "Could not start in foreground", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        (application as App).graph.voice.start()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        (application as App).graph.voice.stop()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "voice"
+
+        fun start(context: Context) {
+            runCatching { context.startForegroundService(Intent(context, VoiceService::class.java)) }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, VoiceService::class.java))
+        }
+    }
+}

@@ -1,0 +1,157 @@
+package dev.privateassistant.app
+
+import android.content.Context
+import dev.privateassistant.app.data.FileKeyValueStore
+import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.app.drivers.CasambiController
+import dev.privateassistant.app.drivers.TvController
+import dev.privateassistant.app.llm.LiteRtLlmEngine
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.ModelManager
+import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.VoiceController
+import dev.privateassistant.assistant.Assistant
+import dev.privateassistant.core.AllowlistHttp
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.CommandException
+import dev.privateassistant.core.Home
+import dev.privateassistant.core.LightsTool
+import dev.privateassistant.core.NewsProvider
+import dev.privateassistant.core.NewsTool
+import dev.privateassistant.core.Place
+import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.StatusTool
+import dev.privateassistant.core.TimeTool
+import dev.privateassistant.core.TimerManager
+import dev.privateassistant.core.TimerTool
+import dev.privateassistant.core.ToolRegistry
+import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.WeatherProvider
+import dev.privateassistant.core.WeatherReport
+import dev.privateassistant.core.WeatherTool
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework. */
+class AppGraph(context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val settings = SettingsStore(File(context.filesDir, "settings.json"))
+    private val driverStore = FileKeyValueStore(File(context.filesDir, "drivers"))
+
+    val models = ModelManager(File(context.filesDir, "models"), scope) { settings.value.llmUrl }
+
+    val home = Home(scope, settings.value.home)
+    val casambi = CasambiController(context, driverStore, settings, scope)
+    val tv = TvController(context, settings, scope)
+
+    /** Hosts information lookups may reach: the weather service plus the user's own news feeds. */
+    val allowedHosts: Set<String>
+        get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
+
+    private val http = AllowlistHttp { allowedHosts }
+    val weatherProvider = WeatherProvider(http)
+    private val newsProvider = NewsProvider(http)
+    val timers = TimerManager(scope)
+
+    val tools = ToolRegistry(
+        listOf(
+            LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
+            TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+        ),
+    )
+
+    val llm = LiteRtLlmEngine(
+        modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
+        cacheDir = context.cacheDir,
+        useGpu = { settings.value.llmUseGpu },
+        scope = scope,
+    )
+
+    val assistant = Assistant(home, tools, llm)
+
+    val speaker = Speaker(
+        context,
+        voiceDir = { models.path(ModelCatalog.TTS).takeIf { models.isReady(ModelCatalog.TTS) } },
+        preferNeural = { settings.value.neuralVoice },
+    )
+
+    val voice = VoiceController(context, settings, models, speaker, scope) { assistant.handle(it) }
+
+    private val _weather = MutableStateFlow<WeatherReport?>(null)
+    val weather: StateFlow<WeatherReport?> = _weather.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** Short problems to show the user, e.g. a light that did not respond. */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    init {
+        home.addDriver(casambi)
+        home.addDriver(tv)
+        casambi.start()
+        tv.start()
+
+        scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
+
+        scope.launch {
+            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.useFahrenheit) }
+                .distinctUntilChanged()
+                .collectLatest { (lat, lon, fahrenheit) ->
+                    if (lat == null || lon == null) {
+                        _weather.value = null
+                        return@collectLatest
+                    }
+                    while (true) {
+                        runCatching {
+                            weatherProvider.forecast(Place(settings.value.home.locationName ?: "home", lat, lon), fahrenheit)
+                        }.onSuccess { _weather.value = it }
+                        delay(30 * 60_000)
+                    }
+                }
+        }
+
+        scope.launch {
+            timers.fired.collect { timer ->
+                speaker.alarm()
+                speaker.speak(if (timer.label != null) "Your ${timer.label} timer is done." else "Your timer is done.")
+            }
+        }
+
+        // Voice starts working as soon as its last model finishes downloading.
+        scope.launch {
+            models.states.map { s -> listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).all { s[it.id] == ModelState.Ready } }
+                .distinctUntilChanged()
+                .collect { ready -> if (ready && settings.value.voiceEnabled) voice.restart() }
+        }
+    }
+
+    /** Runs a command from the touch UI, reporting failures instead of throwing. */
+    fun act(deviceId: String, command: Command) {
+        scope.launch {
+            try {
+                home.execute(deviceId, command)
+            } catch (e: CommandException) {
+                _messages.tryEmit(e.message ?: "That didn't work.")
+            }
+        }
+    }
+
+    fun report(message: String) {
+        _messages.tryEmit(message)
+    }
+}

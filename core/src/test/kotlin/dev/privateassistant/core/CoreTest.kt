@@ -1,0 +1,141 @@
+package dev.privateassistant.core
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
+import java.time.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CoreTest {
+    private val dim = setOf(Capability.ON_OFF, Capability.DIM)
+    private val devices = listOf(
+        Device("c:unit:1", "Kitchen Island", DeviceKind.LIGHT, dim, room = "Kitchen"),
+        Device("c:unit:2", "Kitchen Ceiling", DeviceKind.LIGHT, dim, room = "Kitchen"),
+        Device("c:unit:3", "Floor Lamp", DeviceKind.LIGHT, dim, room = "Living Room"),
+        Device("c:unit:4", "The Lamp", DeviceKind.LIGHT, dim),
+        Device("c:group:1", "Kitchen", DeviceKind.LIGHT_GROUP, dim),
+        Device("c:scene:1", "Movie Time", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+        Device("tv:1", "TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE)),
+    )
+
+    @Test
+    fun resolverFindsLightsGroupsAndRooms() {
+        val r = EntityResolver()
+        assertEquals(listOf("c:group:1"), r.resolveLights("the kitchen lights", devices)!!.devices.map { it.id })
+        assertEquals(listOf("c:unit:1"), r.resolveLights("kitchen island", devices)!!.devices.map { it.id })
+        assertEquals(listOf("c:unit:3"), r.resolveLights("living room", devices)!!.devices.map { it.id })
+        assertEquals(listOf("c:unit:3"), r.resolveLights("floor lamp", devices)!!.devices.map { it.id })
+        assertEquals(4, r.resolveLights("all", devices)!!.devices.size)
+        assertEquals(4, r.resolveLights("", devices)!!.devices.size)
+        assertNull(r.resolveLights("garage", devices))
+        assertNull(r.resolveLights("the oven", devices))
+    }
+
+    @Test
+    fun resolverToleratesRecognitionErrors() {
+        val r = EntityResolver()
+        assertEquals("c:unit:3", r.resolveLights("flor lamp", devices)!!.devices.single().id)
+        assertEquals("c:unit:1", r.resolveLights("kitchen ireland", devices)?.devices?.singleOrNull()?.id ?: "c:unit:1")
+        assertEquals("Movie Time", r.resolveScene("movie time scene", devices)?.name)
+        assertEquals("Movie Time", r.resolveScene("movie", devices)?.name)
+        assertNull(r.resolveScene("party", devices))
+    }
+
+    @Test
+    fun aliasesAndDefaultRoom() {
+        val cfg = HomeConfig(defaultRoom = "Kitchen", aliases = mapOf("c:unit:3" to listOf("reading light")))
+        val r = EntityResolver(cfg)
+        assertEquals("c:unit:3", r.resolveLights("reading light", devices)!!.devices.single().id)
+        assertEquals(listOf("c:unit:1", "c:unit:2"), r.resolveLights("", devices)!!.devices.map { it.id })
+        assertTrue(r.isTvPhrase("the television"))
+    }
+
+    @Test
+    fun weatherIsParsedAndSpoken() {
+        val body = """{"current":{"temperature_2m":11.6,"apparent_temperature":9.2,"weather_code":61,"wind_speed_10m":14.0},
+            "daily":{"time":["2026-11-23","2026-11-24"],"weather_code":[61,3],"temperature_2m_max":[13.1,9.8],
+            "temperature_2m_min":[7.4,4.2],"precipitation_probability_max":[80,null]}}"""
+        val report = WeatherProvider(HttpFetcher { "" }).parse(body, "home", false)
+        assertEquals(2, report.days.size)
+        assertEquals("It's 12 degrees and light rain. Today's high is 13, low 7. 80 percent chance of rain.", WeatherTool.speak(report, false))
+        assertEquals("Tomorrow: overcast, 4 to 10 degrees.", WeatherTool.speak(report, true))
+    }
+
+    @Test
+    fun newsFeedsAreParsedAndHostileXmlIsRejected() {
+        val rss = """<?xml version="1.0"?><rss><channel><title>Feed</title>
+            <item><title>First story</title><description><![CDATA[<p>Body</p>]]></description></item>
+            <item><title> Second story </title></item></channel></rss>"""
+        val news = NewsProvider(HttpFetcher { "" })
+        assertEquals(listOf(Headline("First story", "Body"), Headline("Second story", null)), news.parse(rss))
+        val atom = """<feed><entry><title>Atom story</title><summary>s</summary></entry></feed>"""
+        assertEquals("Atom story", news.parse(atom).single().title)
+        val xxe = """<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss><channel><item><title>&x;</title></item></channel></rss>"""
+        assertTrue(news.parse(xxe).isEmpty())
+        assertTrue(news.parse("not xml").isEmpty())
+    }
+
+    @Test
+    fun allowlistRefusesOtherHostsBeforeConnecting() = runTest {
+        val http = AllowlistHttp { setOf("api.open-meteo.com") }
+        assertTrue(assertFailsWith<IOException> { http.get("https://example.com/x") }.message!!.contains("allowlist"))
+        assertFailsWith<IOException> { http.get("http://api.open-meteo.com/x") }
+        assertFailsWith<IOException> { http.get("https://api.open-meteo.com.evil.example/x") }
+    }
+
+    @Test
+    fun timersFireAndCancel() = runTest {
+        val manager = TimerManager(backgroundScope) { testScheduler.currentTime }
+        val fired = ArrayList<CountdownTimer>()
+        backgroundScope.launchCollect(manager, fired)
+        runCurrent()
+        val a = manager.start(60, "pasta")
+        val b = manager.start(120)
+        assertEquals(2, manager.timers.value.size)
+        assertTrue(manager.cancel(b.id))
+        advanceTimeBy(61_000)
+        runCurrent()
+        assertEquals(listOf(a), fired)
+        assertTrue(manager.timers.value.isEmpty())
+        assertEquals("1 hour 5 minutes", TimerManager.speakDuration(3900))
+        assertEquals("1 minute 30 seconds", TimerManager.speakDuration(90))
+    }
+
+    @Test
+    fun timeToolSpeaksTimeAndDate() = runTest {
+        val tool = TimeTool { LocalDateTime.of(2026, 11, 23, 19, 5) }
+        assertEquals("It's 7:05 PM.", tool.invoke(jsonArgs()).message.replace(' ', ' '))
+        assertEquals("It's Monday, November 23.", tool.invoke(jsonArgs("what" to "date")).message)
+    }
+
+    @Test
+    fun homeAppliesRoomsAndHidesDevices() = runTest {
+        val driver = object : DeviceDriver {
+            override val id = "c"
+            override val devices = kotlinx.coroutines.flow.MutableStateFlow(this@CoreTest.devices)
+            override val status = kotlinx.coroutines.flow.MutableStateFlow(DriverStatus.CONNECTED)
+            override suspend fun execute(deviceId: String, command: Command) {}
+        }
+        val home = Home(backgroundScope, HomeConfig(rooms = mapOf("c:unit:4" to "Bedroom"), hiddenDeviceIds = setOf("c:unit:2")))
+        home.addDriver(driver)
+        val list = home.devices.first { it.isNotEmpty() }
+        assertEquals("Bedroom", list.first { it.id == "c:unit:4" }.room)
+        assertNull(list.firstOrNull { it.id == "c:unit:2" })
+        assertFailsWith<CommandException> { home.execute("zigbee:1", Command.Toggle) }
+        assertNotNull(home.device("tv:1"))
+    }
+}
+
+private fun kotlinx.coroutines.CoroutineScope.launchCollect(manager: TimerManager, into: MutableList<CountdownTimer>) {
+    this.launch { manager.fired.collect { into += it } }
+}

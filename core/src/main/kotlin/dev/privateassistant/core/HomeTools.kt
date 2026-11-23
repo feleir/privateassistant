@@ -1,0 +1,266 @@
+package dev.privateassistant.core
+
+import kotlinx.serialization.json.JsonObject
+
+object Colors {
+    /** Spoken colour → 0xRRGGBB. */
+    val named: Map<String, Int> = mapOf(
+        "red" to 0xFF0000, "green" to 0x00FF00, "blue" to 0x0000FF, "yellow" to 0xFFD000,
+        "orange" to 0xFF7000, "purple" to 0x8000FF, "violet" to 0x8000FF, "pink" to 0xFF40A0,
+        "magenta" to 0xFF00FF, "cyan" to 0x00FFFF, "turquoise" to 0x00D0C0, "teal" to 0x00A0A0,
+        "white" to 0xFFFFFF, "amber" to 0xFFA000, "lime" to 0x80FF00, "gold" to 0xFFC000,
+    )
+
+    /** Spoken white tone → kelvin. */
+    val whites: Map<String, Int> = mapOf(
+        "candle" to 2200, "warm" to 2700, "warm white" to 2700, "soft white" to 3000, "neutral" to 4000,
+        "neutral white" to 4000, "cool" to 5000, "cool white" to 5000, "cold" to 5500, "cold white" to 5500,
+        "daylight" to 6000,
+    )
+}
+
+/** Turns lights on/off and sets brightness, white tone and colour for a light, a room or everything. */
+class LightsTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Control lights. Use for turning lights on or off, dimming, and changing colour or white tone.",
+        schema {
+            string("target", "Name of a light, group or room, or \"all\" for every light.", required = true)
+            string("action", "What to do. Omit when only setting brightness or colour.", enum = listOf("on", "off", "toggle"))
+            integer("brightness", "Absolute brightness in percent, 0-100.")
+            integer("brightness_change", "Relative brightness change in percent, e.g. -20 to dim or 20 to brighten.")
+            string("white", "White tone.", enum = listOf("warm", "neutral", "cool", "daylight"))
+            integer("kelvin", "Colour temperature in kelvin, 2200-6500.")
+            string("color", "Colour name, e.g. red, blue, orange.")
+        },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val all = home.devices.value
+        val resolver = EntityResolver(home.config.value)
+        val match = resolver.resolveLights(args.str("target"), all)
+            ?: return ToolResult(false, "I couldn't find a light called ${args.str("target") ?: "that"}.")
+
+        val action = args.str("action")?.lowercase()
+        val brightness = args.int("brightness")?.coerceIn(0, 100)
+        val change = args.int("brightness_change")?.coerceIn(-100, 100)
+        val kelvin = args.int("kelvin") ?: args.str("white")?.lowercase()?.let { Colors.whites[it] }
+        val rgb = args.str("color")?.lowercase()?.let { Colors.named[it] }
+        val colorAsWhite = args.str("color")?.lowercase()?.let { Colors.whites[it] }
+        val effectiveKelvin = kelvin ?: colorAsWhite
+
+        if (action == null && brightness == null && change == null && effectiveKelvin == null && rgb == null) {
+            return ToolResult(false, "I'm not sure what to do with ${match.label}.")
+        }
+
+        val commands = buildList {
+            when (action) {
+                "on" -> if (brightness == null) add(Command.SetPower(true))
+                "off" -> add(Command.SetPower(false))
+                "toggle" -> add(Command.Toggle)
+            }
+            if (action != "off") {
+                if (brightness != null) add(Command.SetLevel(brightness / 100f))
+                if (change != null) add(Command.AdjustLevel(change / 100f))
+                if (effectiveKelvin != null) add(Command.SetColorTemp(effectiveKelvin))
+                if (rgb != null) add(Command.SetColor(rgb))
+            }
+        }
+
+        var applied = 0
+        var lastError: String? = null
+        for (device in match.devices) {
+            for (command in commands) {
+                if (!supports(device, command)) continue
+                try {
+                    home.execute(device.id, command)
+                    applied++
+                } catch (e: CommandException) {
+                    lastError = e.message
+                }
+            }
+        }
+        if (applied == 0) {
+            return ToolResult(false, lastError ?: "${match.label} can't do that.")
+        }
+        return ToolResult(true, describe(match.label, action, brightness, change, args, effectiveKelvin, rgb))
+    }
+
+    private fun supports(device: Device, command: Command): Boolean = when (command) {
+        is Command.SetPower, Command.Toggle -> device.can(Capability.ON_OFF) || device.can(Capability.DIM)
+        is Command.SetLevel, is Command.AdjustLevel -> device.can(Capability.DIM)
+        is Command.SetColorTemp -> device.can(Capability.COLOR_TEMP)
+        is Command.SetColor -> device.can(Capability.COLOR)
+        else -> false
+    }
+
+    private fun describe(
+        label: String, action: String?, brightness: Int?, change: Int?, args: JsonObject, kelvin: Int?, rgb: Int?,
+    ): String {
+        val name = label.replaceFirstChar { it.uppercase() }
+        return when {
+            action == "off" || brightness == 0 -> "$name off."
+            brightness != null -> "$name at $brightness percent."
+            change != null -> if (change < 0) "$name dimmed." else "$name brighter."
+            rgb != null -> "$name set to ${args.str("color")}."
+            kelvin != null -> "$name set to ${args.str("white") ?: args.str("color") ?: "$kelvin kelvin"}."
+            action == "toggle" -> "$name toggled."
+            else -> "$name on."
+        }
+    }
+
+    companion object {
+        const val NAME = "control_lights"
+    }
+}
+
+class SceneTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Activate a lighting scene by name.",
+        schema { string("scene", "Name of the scene.", required = true) },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val name = args.str("scene") ?: return ToolResult(false, "Which scene?")
+        val scene = EntityResolver(home.config.value).resolveScene(name, home.devices.value)
+            ?: return ToolResult(false, "I couldn't find a scene called $name.")
+        home.execute(scene.id, Command.Activate)
+        return ToolResult(true, "${scene.name} scene on.")
+    }
+
+    companion object {
+        const val NAME = "activate_scene"
+    }
+}
+
+/** Remote-control style actions for the TV box. */
+class TvTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Control the TV: power, playback, volume and navigation.",
+        schema {
+            string("action", "The action to perform.", required = true, enum = ACTIONS.keys.toList() + listOf("on", "off", "set_volume"))
+            integer("amount", "For volume_up/volume_down: number of steps. For set_volume: percent 0-100.")
+        },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
+            ?: return ToolResult(false, "No TV is set up yet.")
+        val action = args.str("action")?.lowercase()?.replace(' ', '_') ?: return ToolResult(false, "What should the TV do?")
+        val amount = args.int("amount")
+        when (action) {
+            "on", "off" -> {
+                val wantOn = action == "on"
+                if (tv.state.on == wantOn) return ToolResult(true, "The TV is already $action.")
+                home.execute(tv.id, Command.SetPower(wantOn))
+                return ToolResult(true, "TV $action.")
+            }
+            "set_volume" -> {
+                val pct = amount?.coerceIn(0, 100) ?: return ToolResult(false, "What volume?")
+                home.execute(tv.id, Command.SetVolume(pct / 100f))
+                return ToolResult(true, "TV volume $pct percent.")
+            }
+            "volume_up", "volume_down" -> {
+                val steps = (amount ?: 3).coerceIn(1, 20) * if (action == "volume_up") 1 else -1
+                home.execute(tv.id, Command.AdjustVolume(steps))
+                return ToolResult(true, if (steps > 0) "Volume up." else "Volume down.")
+            }
+        }
+        val (key, reply) = ACTIONS[action] ?: return ToolResult(false, "The TV can't do $action.")
+        home.execute(tv.id, Command.PressKey(key))
+        return ToolResult(true, reply)
+    }
+
+    companion object {
+        const val NAME = "control_tv"
+        val ACTIONS: Map<String, Pair<TvKey, String>> = linkedMapOf(
+            "power" to (TvKey.POWER to "Okay."),
+            "play" to (TvKey.PLAY to "Playing."),
+            "pause" to (TvKey.PAUSE to "Paused."),
+            "play_pause" to (TvKey.PLAY_PAUSE to "Okay."),
+            "stop" to (TvKey.STOP to "Stopped."),
+            "next" to (TvKey.NEXT to "Next."),
+            "previous" to (TvKey.PREVIOUS to "Previous."),
+            "rewind" to (TvKey.REWIND to "Rewinding."),
+            "fast_forward" to (TvKey.FAST_FORWARD to "Fast forwarding."),
+            "volume_up" to (TvKey.VOLUME_UP to "Volume up."),
+            "volume_down" to (TvKey.VOLUME_DOWN to "Volume down."),
+            "mute" to (TvKey.MUTE to "Okay."),
+            "home" to (TvKey.HOME to "Okay."),
+            "back" to (TvKey.BACK to "Okay."),
+            "up" to (TvKey.UP to "Okay."),
+            "down" to (TvKey.DOWN to "Okay."),
+            "left" to (TvKey.LEFT to "Okay."),
+            "right" to (TvKey.RIGHT to "Okay."),
+            "select" to (TvKey.OK to "Okay."),
+            "menu" to (TvKey.MENU to "Okay."),
+            "settings" to (TvKey.SETTINGS to "Okay."),
+            "channel_up" to (TvKey.CHANNEL_UP to "Okay."),
+            "channel_down" to (TvKey.CHANNEL_DOWN to "Okay."),
+        )
+    }
+}
+
+class TvAppTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Open an app on the TV, e.g. Netflix or YouTube.",
+        schema { string("app", "App name.", required = true) },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
+            ?: return ToolResult(false, "No TV is set up yet.")
+        val app = args.str("app") ?: return ToolResult(false, "Which app?")
+        home.execute(tv.id, Command.LaunchApp(app))
+        return ToolResult(true, "Opening $app on the TV.")
+    }
+
+    companion object {
+        const val NAME = "open_tv_app"
+    }
+}
+
+/** Reports what is on, for "are the kitchen lights on?" style questions. */
+class StatusTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Report the current state of lights and the TV.",
+        schema { string("target", "Optional light, group or room name. Omit for the whole home.") },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val devices = home.devices.value
+        val target = args.str("target")
+        val resolver = EntityResolver(home.config.value)
+        if (target != null && resolver.isTvPhrase(target)) return ToolResult(true, tvLine(devices) ?: "No TV is set up.")
+        val lights = if (target == null) devices.filter { it.kind == DeviceKind.LIGHT }
+        else resolver.resolveLights(target, devices)?.devices ?: return ToolResult(false, "I couldn't find $target.")
+        val on = lights.filter { it.state.on == true }
+        val lightLine = when {
+            lights.isEmpty() -> "No lights are set up."
+            on.isEmpty() -> if (target == null) "All lights are off." else "${target.replaceFirstChar { it.uppercase() }} is off."
+            on.size > 6 -> "${on.size} lights are on."
+            else -> on.joinToString(", ") { d ->
+                d.name + (d.state.level?.let { " at ${Math.round(it * 100)} percent" } ?: "")
+            } + if (on.size == 1) " is on." else " are on."
+        }
+        val tv = if (target == null) tvLine(devices) else null
+        return ToolResult(true, listOfNotNull(lightLine, tv).joinToString(" "))
+    }
+
+    private fun tvLine(devices: List<Device>): String? {
+        val tv = devices.firstOrNull { it.kind == DeviceKind.TV } ?: return null
+        return when (tv.state.on) {
+            true -> "The TV is on" + (tv.state.currentApp?.let { ", showing $it." } ?: ".")
+            false -> "The TV is off."
+            null -> "The TV isn't reachable."
+        }
+    }
+
+    companion object {
+        const val NAME = "home_status"
+    }
+}

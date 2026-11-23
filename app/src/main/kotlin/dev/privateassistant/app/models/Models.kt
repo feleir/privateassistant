@@ -1,0 +1,261 @@
+package dev.privateassistant.app.models
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlin.coroutines.coroutineContext
+
+enum class ModelKind { ARCHIVE, FILE }
+
+/**
+ * A model the app can fetch. [dirName] is the folder (for archives: the folder
+ * inside the tarball) or file name it ends up as under the models directory.
+ */
+data class ModelSpec(
+    val id: String,
+    val title: String,
+    val purpose: String,
+    val url: String,
+    val kind: ModelKind,
+    val dirName: String,
+    val sizeMb: Int,
+    val required: Boolean,
+)
+
+object ModelCatalog {
+    private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+
+    val WAKE = ModelSpec(
+        "wake", "Wake word", "Listens for the wake phrase",
+        "$SHERPA/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", 17, true,
+    )
+    val VAD = ModelSpec(
+        "vad", "Voice detection", "Detects when you start and stop speaking",
+        "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true,
+    )
+    val STT = ModelSpec(
+        "stt", "Speech recognition", "Moonshine Base, English",
+        "$SHERPA/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, true,
+    )
+    val TTS = ModelSpec(
+        "tts", "Voice", "Piper voice. Without it the tablet's built-in voice is used",
+        "$SHERPA/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false,
+    )
+    val LLM = ModelSpec(
+        "llm", "Language model", "Gemma 4 E2B. Needed for anything beyond simple commands",
+        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+        ModelKind.FILE, "llm.litertlm", 2600, false,
+    )
+
+    val all = listOf(WAKE, VAD, STT, TTS, LLM)
+
+    /** Wake phrases pre-tokenised for the wake-word model's vocabulary (it cannot tokenise on device). */
+    val wakePhrases: Map<String, String> = linkedMapOf(
+        "hey home" to "▁HE Y ▁HOME",
+        "okay home" to "▁OKAY ▁HOME",
+        "hello home" to "▁HE LL O ▁HOME",
+        "hey house" to "▁HE Y ▁HOUSE",
+        "hey computer" to "▁HE Y ▁COMP U TER",
+        "okay computer" to "▁OKAY ▁COMP U TER",
+        "computer" to "▁COMP U TER",
+        "hey jarvis" to "▁HE Y ▁JA R VI S",
+        "hey assistant" to "▁HE Y ▁AS S IST ANT",
+        "hey casa" to "▁HE Y ▁CA S A",
+    )
+
+    /** Hosts model downloads may touch, including the CDNs the two sites redirect to. */
+    val downloadHosts = setOf(
+        "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
+        "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co",
+        "cas-bridge.xethub.hf.co",
+    )
+}
+
+sealed interface ModelState {
+    data object Missing : ModelState
+    data class Downloading(val fraction: Float?, val unpacking: Boolean = false) : ModelState
+    data object Ready : ModelState
+    data class Failed(val reason: String) : ModelState
+}
+
+/** Downloads models once and keeps them in app-private storage. Nothing is fetched without a tap. */
+class ModelManager(private val root: File, private val scope: CoroutineScope, private val llmUrlOverride: () -> String?) {
+    private val _states = MutableStateFlow(ModelCatalog.all.associate { it.id to initialState(it) })
+    private val jobs = HashMap<String, Job>()
+
+    val states: StateFlow<Map<String, ModelState>> = _states.asStateFlow()
+
+    init {
+        root.mkdirs()
+    }
+
+    fun path(spec: ModelSpec): File = File(root, spec.dirName)
+
+    fun isReady(spec: ModelSpec): Boolean = _states.value[spec.id] == ModelState.Ready
+
+    private fun marker(spec: ModelSpec) = File(root, ".${spec.id}.ready")
+
+    private fun initialState(spec: ModelSpec): ModelState =
+        if (marker(spec).exists() && path(spec).exists()) ModelState.Ready else ModelState.Missing
+
+    private fun set(spec: ModelSpec, state: ModelState) = _states.update { it + (spec.id to state) }
+
+    @Synchronized
+    fun download(spec: ModelSpec) {
+        if (jobs[spec.id]?.isActive == true || isReady(spec)) return
+        jobs[spec.id] = scope.launch(Dispatchers.IO) {
+            set(spec, ModelState.Downloading(0f))
+            val tmp = File(root, "${spec.id}.part")
+            try {
+                val url = if (spec.id == ModelCatalog.LLM.id) llmUrlOverride()?.takeIf { it.isNotBlank() } ?: spec.url else spec.url
+                fetch(url, tmp) { set(spec, ModelState.Downloading(it)) }
+                install(spec, tmp)
+                set(spec, ModelState.Ready)
+            } catch (e: CancellationException) {
+                set(spec, ModelState.Missing)
+                throw e
+            } catch (e: Exception) {
+                set(spec, ModelState.Failed(e.message ?: e.javaClass.simpleName))
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+
+    fun downloadRequired() = ModelCatalog.all.filter { it.required }.forEach(::download)
+
+    @Synchronized
+    fun cancel(spec: ModelSpec) {
+        jobs.remove(spec.id)?.cancel()
+    }
+
+    @Synchronized
+    fun delete(spec: ModelSpec) {
+        cancel(spec)
+        marker(spec).delete()
+        path(spec).deleteRecursively()
+        set(spec, ModelState.Missing)
+    }
+
+    /** Installs a model the user picked from storage, for when a download address is unavailable. */
+    suspend fun import(spec: ModelSpec, open: () -> InputStream) = withContext(Dispatchers.IO) {
+        set(spec, ModelState.Downloading(null))
+        val tmp = File(root, "${spec.id}.part")
+        try {
+            open().use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+            install(spec, tmp)
+            set(spec, ModelState.Ready)
+        } catch (e: CancellationException) {
+            set(spec, ModelState.Missing)
+            throw e
+        } catch (e: Exception) {
+            set(spec, ModelState.Failed(e.message ?: "Import failed"))
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    private suspend fun install(spec: ModelSpec, downloaded: File) {
+        marker(spec).delete()
+        val target = path(spec)
+        target.deleteRecursively()
+        when (spec.kind) {
+            ModelKind.FILE -> if (!downloaded.renameTo(target)) throw IOException("Could not store ${spec.title}")
+            ModelKind.ARCHIVE -> {
+                set(spec, ModelState.Downloading(null, unpacking = true))
+                unpack(downloaded)
+                if (!target.isDirectory) throw IOException("Archive did not contain ${spec.dirName}")
+            }
+        }
+        marker(spec).writeText("ok")
+    }
+
+    private suspend fun fetch(url: String, target: File, progress: (Float?) -> Unit) {
+        var current = url
+        repeat(6) {
+            val uri = URI(current)
+            if (uri.scheme != "https" || uri.host?.lowercase() !in ModelCatalog.downloadHosts) {
+                throw IOException("Download host not allowed: ${uri.host}")
+            }
+            val conn = uri.toURL().openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 15000
+            conn.readTimeout = 30000
+            try {
+                when (val code = conn.responseCode) {
+                    in 300..399 -> {
+                        current = URI(current).resolve(conn.getHeaderField("Location") ?: throw IOException("Bad redirect")).toString()
+                        return@repeat
+                    }
+                    200 -> {
+                        val total = conn.contentLengthLong
+                        var done = 0L
+                        var lastReport = 0L
+                        conn.inputStream.use { input ->
+                            target.outputStream().use { out ->
+                                val buf = ByteArray(1 shl 16)
+                                while (true) {
+                                    coroutineContext.ensureActive()
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done += n
+                                    if (done - lastReport > 1 shl 20) {
+                                        lastReport = done
+                                        progress(if (total > 0) done.toFloat() / total else null)
+                                    }
+                                }
+                            }
+                        }
+                        if (total > 0 && done != total) throw IOException("Download was cut off")
+                        return
+                    }
+                    401, 403 -> throw IOException("The server refused the download (HTTP $code). Import the file instead.")
+                    else -> throw IOException("HTTP $code")
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw IOException("Too many redirects")
+    }
+
+    private suspend fun unpack(archive: File) {
+        val rootPath = root.canonicalFile.toPath()
+        TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered(1 shl 16))).use { tar ->
+            while (true) {
+                coroutineContext.ensureActive()
+                val entry = tar.nextEntry ?: break
+                val out = File(root, entry.name).canonicalFile
+                // Never write outside the models directory, whatever the archive says.
+                if (!out.toPath().startsWith(rootPath)) throw IOException("Unsafe path in archive")
+                when {
+                    entry.isDirectory -> out.mkdirs()
+                    entry.isSymbolicLink || entry.isLink -> {}
+                    else -> {
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { tar.copyTo(it, 1 shl 16) }
+                    }
+                }
+            }
+        }
+    }
+}

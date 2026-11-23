@@ -1,0 +1,162 @@
+package dev.privateassistant.app.voice
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.ToneGenerator
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Speaks replies. Uses the downloaded Piper voice when present and falls back
+ * to the tablet's built-in speech engine, so the assistant is never mute.
+ */
+class Speaker(
+    private val context: Context,
+    private val voiceDir: () -> File?,
+    private val preferNeural: () -> Boolean,
+) {
+    private val lock = Mutex()
+    private var neural: OfflineTts? = null
+    private var neuralDir: String? = null
+    private var track: AudioTrack? = null
+    private var system: TextToSpeech? = null
+    private var systemReady: CompletableDeferred<Boolean>? = null
+    private val pending = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    private val tone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull() }
+
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    /** Short cue that the assistant is listening. */
+    fun chime(listening: Boolean) {
+        tone?.startTone(if (listening) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK, 120)
+    }
+
+    fun alarm() {
+        tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
+    }
+
+    /** Suspends until the sentence has been spoken or [stop] is called. */
+    suspend fun speak(text: String) {
+        if (text.isBlank()) return
+        lock.withLock {
+            val spoken = preferNeural() && runCatching { speakNeural(text) }
+                .onFailure { Log.w(TAG, "Neural voice failed, using system voice", it) }
+                .getOrDefault(false)
+            if (!spoken) speakSystem(text)
+        }
+    }
+
+    fun stop() {
+        runCatching { track?.pause(); track?.flush() }
+        runCatching { system?.stop() }
+        pending.values.forEach { it.complete(Unit) }
+    }
+
+    private suspend fun speakNeural(text: String): Boolean {
+        val dir = voiceDir()?.takeIf { it.isDirectory } ?: return false
+        val tts = neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
+            neural?.release()
+            val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return@withContext null
+            OfflineTts(
+                config = OfflineTtsConfig(
+                    model = OfflineTtsModelConfig(
+                        vits = OfflineTtsVitsModelConfig(
+                            model = model.path,
+                            tokens = File(dir, "tokens.txt").path,
+                            dataDir = File(dir, "espeak-ng-data").path,
+                        ),
+                        numThreads = 2,
+                    ),
+                ),
+            ).also {
+                neural = it
+                neuralDir = dir.path
+            }
+        } ?: return false
+
+        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = 1.0f) }
+        if (audio.samples.isEmpty()) return false
+        withContext(Dispatchers.IO) { play(audio.samples, audio.sampleRate) }
+        return true
+    }
+
+    private suspend fun play(samples: FloatArray, sampleRate: Int) {
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(samples.size * 4)
+            .build()
+        track = t
+        try {
+            t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+            t.play()
+            val limit = samples.size * 1000L / sampleRate + 1500
+            withTimeoutOrNull(limit) {
+                while (t.playState == AudioTrack.PLAYSTATE_PLAYING && t.playbackHeadPosition < samples.size) delay(40)
+            }
+        } finally {
+            track = null
+            runCatching { t.release() }
+        }
+    }
+
+    private suspend fun speakSystem(text: String) {
+        val ready = systemReady ?: CompletableDeferred<Boolean>().also { d ->
+            systemReady = d
+            system = TextToSpeech(context.applicationContext) { status -> d.complete(status == TextToSpeech.SUCCESS) }
+        }
+        if (withTimeoutOrNull(5000) { ready.await() } != true) return
+        val tts = system ?: return
+        tts.language = Locale.US
+        tts.setAudioAttributes(attributes)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                pending.remove(utteranceId)?.complete(Unit)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                pending.remove(utteranceId)?.complete(Unit)
+            }
+        })
+        val id = System.nanoTime().toString()
+        val done = CompletableDeferred<Unit>()
+        pending[id] = done
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        withTimeoutOrNull(60_000) { done.await() }
+        pending.remove(id)
+    }
+
+    companion object {
+        private const val TAG = "Speaker"
+    }
+}
