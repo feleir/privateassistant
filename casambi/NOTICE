@@ -8,7 +8,7 @@ Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 
   * casambi-bt
     https://github.com/lkempf/casambi-bt
-    Copyright the casambi-bt authors (Linus Kempf and contributors).
+    Copyright the casambi-bt authors (lkempf and contributors).
     The original Python implementation of the Evolution protocol (discovery,
     cloud access, ECDH key exchange, encrypted transport, operations, unit
     state handling).
