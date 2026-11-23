@@ -8,24 +8,31 @@ With a laptop: `./gradlew :app:assembleDebug` then `adb install -r app/build/out
 
 ## Walk-through
 
-Do these in order; each step isolates one part. Note what happens at the first step that fails.
+The app opens on a setup flow. Each step isolates one part; note what happens at the first step that fails. Any step can be skipped and done later in Settings.
 
-1. **Open the app.** The dashboard shows a clock. Type `what time is it` in the assistant box → it answers. This proves the app and fast path run.
-2. **Timer.** Type `set a timer for 10 seconds` → a countdown appears, then an alarm and a spoken sentence (built-in voice).
-3. **Weather.** Settings → Home → enter your town → the dashboard shows the temperature. Type `what's the weather tomorrow`.
-4. **Lights.** Settings → Casambi lights → allow Bluetooth → Search → pick the network → enter the network password. Needs internet this once. Lights should appear on the dashboard within about 20 seconds.
-   - Tap a tile, drag a slider, tap a scene.
-   - Type `turn off the kitchen`, `dim the kitchen to 30 percent`, `make the floor lamp warm white`.
-   - Change a light from the Casambi app or a wall switch → the tile should follow.
-5. **TV.** Settings → TV box → it should list the box; tap it (or enter its IP) → enter the code shown on the TV. Then use the remote on the dashboard, `pause`, `volume up`, `open netflix`.
-   - Put the box in standby and try `turn on the tv`.
-6. **Voice.** Settings → Voice → turn on, allow the microphone. Three models download (about 260 MB). Then say the wake phrase ("hey home"), wait for the beep, and speak. Also try the microphone button.
-7. **Language model.** Settings → Models → Language model → Download (2.6 GB). Then ask something the simple commands don't cover: `make it cosy in the living room`, `what's the capital of Peru`. The first answer is slow while the model loads.
-8. **Home screen.** Settings → Home → Make this the tablet's home screen.
+1. **Welcome.** Read it and tap Start. Nothing has used the internet yet.
+2. **Lights.** Allow Bluetooth → the network should be found by itself → enter the network password. Needs internet this once. "N lights found" should follow within about 20 seconds.
+3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
+4. **Voice.** Turn on voice → allow the microphone → Download 258 MB. It continues in the background.
+5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
+6. **Home screen.** Choose home app → pick "Home".
+7. **Ready** shows what is set up. Go to the dashboard.
+
+Then on Home:
+
+- Tap a room card: the room switches and the card changes between amber and outlined. Use − / +, drag the bar, open "N lights" and change one light's white tone.
+- Tap a scene, then "All lights off", then "Turn lights back on".
+- Change a light from the Casambi app or a wall switch: the card should follow.
+- TV bar: play/pause, volume, Remote. "Off" asks for a second tap. Put the box in standby and try "Turn on".
+- Tap **Type** in the bottom bar: `what time is it`, `set a timer for 10 seconds`, `turn off the kitchen`, `what's the weather tomorrow`.
+- Once the speech models are in: say the wake phrase, wait for the tone, speak. Mumble once to see it ask again.
+- Leave it alone for two minutes: it should dim to a clock; touch brings it back.
+- Settings → Advanced → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
+- Settings → Status should show every row as Working.
 
 ## Measuring the assistant
 
-Settings → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
+Settings → Advanced → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
 
 - **Simple commands only** takes a second and checks the rule-based path against your real light, room and scene names.
 - **With the language model** takes several minutes. Its three numbers — share handled by rules, the model's accuracy, and the model's median time — are what decide whether fine-tuning is worth doing; the report ends with a plain-language reading of them.

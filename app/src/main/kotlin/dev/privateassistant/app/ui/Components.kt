@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,6 +80,7 @@ fun LevelBar(
     track: Color = Ink.Raised,
     valueText: (Float) -> String = { "${(it * 100).roundToInt()}%" },
     textOnFill: Color = Ink.OnLight,
+    textOnTrack: Color = Ink.Text,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(value) }
@@ -110,14 +113,16 @@ fun LevelBar(
                     ) { change, _ -> dragValue = (change.position.x / width).coerceIn(0f, 1f) }
                 },
             ),
-        contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceIn(0f, 1f)).background(fill))
+        // The label never straddles the edge of the fill: it sits wholly on the fill when that is
+        // the larger part, otherwise wholly on the empty track, so its contrast is always known.
+        val onFill = shown >= 0.5f
         Text(
             valueText(shown),
             style = MaterialTheme.typography.titleMedium,
-            color = if (shown > 0.22f) textOnFill else Ink.Text,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            color = if (onFill) textOnFill else textOnTrack,
+            modifier = Modifier.align(if (onFill) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 10.dp),
         )
     }
 }
@@ -205,6 +210,10 @@ fun ConfirmButton(label: String, question: String, confirmLabel: String, onConfi
 
 fun Context.hasPermission(permission: String): Boolean = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
+fun Context.openBluetoothSettings() {
+    runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 fun Context.openAppSettings() {
     runCatching {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -222,12 +231,24 @@ class PermissionRequest(val granted: Boolean, val blocked: Boolean, val ask: () 
 @Composable
 fun rememberPermissionRequest(vararg permissions: String, onGranted: () -> Unit = {}): PermissionRequest {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var granted by remember { mutableStateOf(permissions.all { context.hasPermission(it) }) }
     var blocked by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         granted = permissions.all { result[it] == true || context.hasPermission(it) }
-        blocked = !granted
+        // After a refusal Android either offers to ask again (rationale) or has stopped asking for good.
+        blocked = !granted && permissions.none { activity?.shouldShowRequestPermissionRationale(it) == true }
         if (granted) onGranted()
+    }
+    // The user may grant it in system settings and come back: notice that instead of staying "blocked".
+    LifecycleResumeEffect(Unit) {
+        val now = permissions.all { context.hasPermission(it) }
+        if (now && !granted) {
+            granted = true
+            blocked = false
+            onGranted()
+        } else if (!now) granted = false
+        onPauseOrDispose {}
     }
     return PermissionRequest(granted, blocked) { launcher.launch(arrayOf(*permissions)) }
 }

@@ -54,6 +54,11 @@ android {
     }
 }
 
+// Screenshot tests need the debug-only test activity; running them for release too only fails and overwrites the images.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }

@@ -8,18 +8,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 
-/** One thing the tablet depends on, with a plain-language state and at most one way to fix it. */
+/** One thing the tablet depends on, with a plain-language state and the action that fixes it. */
 data class HealthItem(
     val name: String,
-    val ok: Boolean,
-    /** True when the feature simply has not been set up; shown in Status but never as a warning. */
-    val notSetUp: Boolean,
+    val state: State,
     val detail: String,
     val section: SettingsSection,
-)
+    /** What tapping the row does, e.g. "Set up" or "Fix". */
+    val action: String,
+) {
+    /** WAITING covers "connecting" and "TV is off": normal, so never shown as a warning. */
+    enum class State { WORKING, WAITING, NOT_SET_UP, PROBLEM }
+
+    val ok: Boolean get() = state == State.WORKING
+    val notSetUp: Boolean get() = state == State.NOT_SET_UP
+    val isProblem: Boolean get() = state == State.PROBLEM
+}
 
 fun Context.isBluetoothOn(): Boolean = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
 
@@ -39,34 +48,54 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     val weather by graph.weather.collectAsStateWithLifecycle()
 
+    val lightsError by graph.casambi.error.collectAsStateWithLifecycle()
+    val weatherFailed by graph.weatherFailed.collectAsStateWithLifecycle()
+    val models by graph.models.states.collectAsStateWithLifecycle()
+    val W = HealthItem.State.WORKING
+    val WAIT = HealthItem.State.WAITING
+    val NONE = HealthItem.State.NOT_SET_UP
+    val BAD = HealthItem.State.PROBLEM
+    val L = SettingsSection.LIGHTS
+
     val units = devices.filter { it.kind == DeviceKind.LIGHT }
-    val silent = units.count { !it.state.online }
+    val silent = units.filter { !it.state.online }
     val lightsItem = when {
-        lights == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", false, true, "Not set up yet.", SettingsSection.LIGHTS)
-        lights == DriverStatus.CONNECTED && silent == 0 -> HealthItem("Lights", true, false, "${units.size} lights connected.", SettingsSection.LIGHTS)
-        lights == DriverStatus.CONNECTED -> HealthItem("Lights", false, false, "$silent of ${units.size} lights have no signal. Check their wall switches.", SettingsSection.LIGHTS)
-        !graph.casambi.hasPermission() -> HealthItem("Lights", false, false, "Bluetooth permission was removed.", SettingsSection.LIGHTS)
-        !context.isBluetoothOn() -> HealthItem("Lights", false, false, "Bluetooth is turned off on this tablet.", SettingsSection.LIGHTS)
-        lights == DriverStatus.CONNECTING -> HealthItem("Lights", false, false, "Connecting to the lights…", SettingsSection.LIGHTS)
-        else -> HealthItem("Lights", false, false, "Lights are not responding. The tablet may be out of Bluetooth range.", SettingsSection.LIGHTS)
+        lights == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", NONE, "Not set up yet.", L, "Set up")
+        lights == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", W, "${units.size} lights connected.", L, "Open")
+        lights == DriverStatus.CONNECTED -> {
+            val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
+            HealthItem("Lights", BAD, "No signal from $names. Check the wall switch.", L, "Details")
+        }
+        !graph.casambi.hasPermission() -> HealthItem("Lights", BAD, "This app is no longer allowed to use Bluetooth.", L, "Fix")
+        !context.isBluetoothOn() -> HealthItem("Lights", BAD, "Bluetooth is turned off on this tablet.", L, "Fix")
+        lights == DriverStatus.CONNECTING -> HealthItem("Lights", WAIT, "Connecting to the lights…", L, "Open")
+        lights == DriverStatus.ERROR -> HealthItem("Lights", BAD, lightsError ?: "The saved lights setup is damaged. Remove it and add it again.", L, "Fix")
+        else -> HealthItem("Lights", BAD, lightsError ?: "Lights are not responding. The tablet may be too far from the nearest light.", L, "Fix")
     }
     val tvItem = when (tv) {
-        DriverStatus.NOT_CONFIGURED -> HealthItem("TV", false, true, "Not paired yet.", SettingsSection.TV)
-        DriverStatus.CONNECTED -> HealthItem("TV", true, false, "Connected.", SettingsSection.TV)
-        DriverStatus.ERROR -> HealthItem("TV", false, false, "The TV no longer accepts this tablet. Pair it again.", SettingsSection.TV)
-        else -> HealthItem("TV", false, false, "The TV is not answering. It may be unplugged or off the network.", SettingsSection.TV)
+        DriverStatus.NOT_CONFIGURED -> HealthItem("TV", NONE, "Not paired yet.", SettingsSection.TV, "Pair")
+        DriverStatus.CONNECTED -> HealthItem("TV", W, "Connected.", SettingsSection.TV, "Open")
+        DriverStatus.ERROR -> HealthItem("TV", BAD, "The TV no longer accepts this tablet. Pair it again.", SettingsSection.TV, "Fix")
+        // A TV box in standby often leaves the network, so silence is normal rather than a fault.
+        else -> HealthItem("TV", WAIT, "Not answering right now. It may be switched off.", SettingsSection.TV, "Open")
     }
+    val speechModels = listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).map { models[it.id] }
     val voiceItem = when {
-        !settings.voiceEnabled -> HealthItem("Voice", false, true, "Off. Touch and typing still work.", SettingsSection.VOICE)
-        voice.problem != null -> HealthItem("Voice", false, false, voice.problem!!, SettingsSection.VOICE)
-        else -> HealthItem("Voice", true, false, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE)
+        !settings.voiceEnabled -> HealthItem("Voice", NONE, "Off. Touch and typing still work.", SettingsSection.VOICE, "Turn on")
+        !graph.voice.hasMicPermission() -> HealthItem("Voice", BAD, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
+        speechModels.any { it is ModelState.Downloading } -> HealthItem("Voice", WAIT, "Speech models are downloading.", SettingsSection.VOICE, "Open")
+        speechModels.any { it != ModelState.Ready } -> HealthItem("Voice", BAD, "Speech models are not installed.", SettingsSection.VOICE, "Fix")
+        voice.problem != null -> HealthItem("Voice", BAD, voice.problem!!, SettingsSection.VOICE, "Fix")
+        else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open")
     }
     val weatherItem = when {
-        settings.home.latitude == null -> HealthItem("Weather", false, true, "No location yet.", SettingsSection.TABLET)
-        weather == null -> HealthItem("Weather", false, false, "Can't reach the weather service.", SettingsSection.TABLET)
-        else -> HealthItem("Weather", true, false, "Showing ${settings.home.locationName ?: "your location"}.", SettingsSection.TABLET)
+        settings.home.latitude == null -> HealthItem("Weather", NONE, "No location yet.", SettingsSection.TABLET, "Set up")
+        weather != null && !weatherFailed -> HealthItem("Weather", W, "Showing ${settings.home.locationName ?: "your location"}.", SettingsSection.TABLET, "Open")
+        weather != null -> HealthItem("Weather", WAIT, "Showing the last forecast received. Retrying.", SettingsSection.TABLET, "Open")
+        weatherFailed -> HealthItem("Weather", BAD, "Can't reach the weather service. Check the internet connection.", SettingsSection.TABLET, "Open")
+        else -> HealthItem("Weather", WAIT, "Getting the forecast…", SettingsSection.TABLET, "Open")
     }
-    val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", true, false, "This app is the tablet's home screen.", SettingsSection.TABLET)
-    else HealthItem("Home screen", false, true, "Another app is the tablet's home screen.", SettingsSection.TABLET)
+    val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open")
+    else HealthItem("Home screen", NONE, "Another app is the tablet's home screen.", SettingsSection.TABLET, "Change")
     return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 
 private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Weather", "Home screen", "Ready")
@@ -44,16 +47,26 @@ private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Weather", "Home 
 fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt: Int = 0, onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startAt) }
     val last = STEPS.lastIndex
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Whether the current step has achieved its purpose decides the button: "Next" only when it has.
+    val done = when (step) {
+        1 -> settings.casambiAddress != null
+        2 -> settings.tvPaired
+        3 -> settings.voiceEnabled
+        4 -> settings.home.latitude != null
+        5 -> context.isDefaultHome()
+        else -> true
+    }
+    // The first network request the app ever makes, and only once the user has chosen to start.
+    LaunchedEffect(step) { if (step == 4) graph.detectLocation() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((index, name) in STEPS.withIndex()) {
-                Box(Modifier.size(if (index == step) 14.dp else 10.dp).clip(CircleShape).background(if (index <= step) Ink.Text else Ink.Hairline))
-                if (index == step) Text(name, style = MaterialTheme.typography.titleSmall)
-            }
-            Spacer(Modifier.weight(1f))
-            if (step in 1 until last) Text("Step $step of ${last - 1}", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
-        }
+        Text(
+            if (step in 1 until last) "Step $step of ${last - 1} · ${STEPS[step]}" else STEPS[step],
+            style = MaterialTheme.typography.titleSmall,
+            color = Ink.TextSecondary,
+        )
         Spacer(Modifier.height(32.dp))
         Column(Modifier.weight(1f).widthIn(max = 820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             when (step) {
@@ -63,7 +76,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
                         "Weather, for your town",
-                        "The news feed you choose",
+                        "News headlines when you ask for them (BBC unless you change it)",
                         "Casambi, once, to fetch your lights' keys",
                         "Downloads you start yourself, such as the speech models",
                     )) Text("•  $line", style = MaterialTheme.typography.bodyLarge)
@@ -93,7 +106,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Text("Ready", style = MaterialTheme.typography.displaySmall)
                     for (item in rememberHealth(graph)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Icon(if (item.ok) Icons.Default.Check else Icons.Default.RadioButtonUnchecked, contentDescription = if (item.ok) "Done" else "Not done", tint = if (item.ok) Ink.Timer else Ink.TextSecondary, modifier = Modifier.size(28.dp))
+                            Icon(if (item.ok) Icons.Default.Check else Icons.Default.RadioButtonUnchecked, contentDescription = if (item.ok) "Done" else "Not done", tint = if (item.ok) Ink.Timer else if (item.isProblem) Ink.Alert else Ink.TextSecondary, modifier = Modifier.size(28.dp))
                             Column {
                                 Text(item.name, style = MaterialTheme.typography.titleMedium)
                                 Note(item.detail)
@@ -107,14 +120,13 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (step > 0) QuietButton("Back") { step-- }
             Spacer(Modifier.weight(1f))
-            if (step in 1 until last) TextButton(onClick = { step++ }) { Text("Later") }
-            BigButton(
-                when (step) {
-                    0 -> "Start"
-                    last -> "Go to the dashboard"
-                    else -> "Next"
-                },
-            ) { if (step == last) onDone() else step++ }
+            when {
+                step == 0 -> BigButton("Start") { step++ }
+                step == last -> BigButton("Go to the dashboard", onClick = onDone)
+                // An unfinished step offers only a quiet skip, so it never competes with the step's own button.
+                done -> BigButton("Next") { step++ }
+                else -> QuietButton("Skip for now") { step++ }
+            }
         }
     }
 }

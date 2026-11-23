@@ -100,6 +100,9 @@ class ModelManager(private val root: File, private val scope: CoroutineScope, pr
 
     fun isReady(spec: ModelSpec): Boolean = _states.value[spec.id] == ModelState.Ready
 
+    /** For previews and screenshot tests only. */
+    fun showReadyForPreview(spec: ModelSpec) = set(spec, ModelState.Ready)
+
     private fun marker(spec: ModelSpec) = File(root, ".${spec.id}.ready")
 
     private fun initialState(spec: ModelSpec): ModelState =

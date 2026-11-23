@@ -40,6 +40,8 @@ data class VoiceUiState(
     val notice: String? = null,
     /** True once the model has been working long enough that the user needs reassurance. */
     val slow: Boolean = false,
+    /** Loudness of what the microphone hears while listening, 0–1, so the screen visibly reacts to speech. */
+    val level: Float = 0f,
     val micActive: Boolean = false,
 )
 
@@ -65,6 +67,8 @@ class VoiceController(
     private var micThread: Thread? = null
     private var work: Job? = null
     private var clearJob: Job? = null
+    @Volatile private var retried = false
+    @Volatile private var keepNotice = false
 
     private fun setPhase(p: VoicePhase) {
         phase = p
@@ -83,7 +87,7 @@ class VoiceController(
         if (running) return
         val problem = when {
             !hasMicPermission() -> "Microphone permission is needed."
-            missingModel() != null -> "Download the speech models in Settings."
+            missingModel() != null -> if (models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading }) "Speech models are still downloading." else "Voice needs its speech models. Download them in Settings."
             else -> null
         }
         if (problem != null) {
@@ -176,11 +180,22 @@ class VoiceController(
     }
 
     /** Shows why nothing happened, instead of silently going back to idle. */
-    private fun fail(message: String) {
+    private fun fail(message: String, listenAgain: Boolean = false) {
         speaker.chime(false)
-        _state.update { it.copy(notice = message, slow = false) }
+        _state.update { it.copy(notice = message, slow = false, level = 0f) }
         if (phase != VoicePhase.OFF) setPhase(if (running) VoicePhase.IDLE else VoicePhase.OFF)
         scheduleClear()
+        // Someone across the room cannot tap "Try again": reopen the microphone once by itself.
+        if (listenAgain && running && !retried) {
+            retried = true
+            scope.launch {
+                delay(900)
+                if (phase == VoicePhase.IDLE) {
+                    keepNotice = true
+                    listenRequested = true
+                }
+            }
+        }
     }
 
     /** Old transcripts and answers should not linger on an always-on screen. */
@@ -242,7 +257,10 @@ class VoiceController(
                 heardSpeech = false
                 listenStartedAt = System.currentTimeMillis()
                 clearJob?.cancel()
-                _state.update { it.copy(heard = "", reply = "", notice = null, slow = false) }
+                val notice = if (keepNotice) _state.value.notice else null
+                if (!keepNotice) retried = false
+                keepNotice = false
+                _state.update { it.copy(heard = "", reply = "", notice = notice, slow = false, level = 0f) }
                 setPhase(VoicePhase.LISTENING)
                 speaker.chime(true)
             }
@@ -271,6 +289,11 @@ class VoiceController(
                 when (phase) {
                     VoicePhase.IDLE -> if (wake.accept(samples)) beginListening()
                     VoicePhase.LISTENING -> {
+                        var sum = 0f
+                        for (v in samples) sum += v * v
+                        // Speech at arm's length is roughly 0.02–0.2 RMS; scale that range to 0–1.
+                        val loudness = (kotlin.math.sqrt(sum / samples.size) * 6f).coerceIn(0f, 1f)
+                        _state.update { it.copy(level = loudness) }
                         var done = utterance.accept(samples)
                         if (utterance.speaking) heardSpeech = true
                         val elapsed = System.currentTimeMillis() - listenStartedAt
@@ -278,11 +301,14 @@ class VoiceController(
                         if (done != null && done.size >= SAMPLE_RATE / 4) {
                             val audio = done
                             val stt = transcriber
+                            // A second, softer tone: "got it, stop talking".
+                            speaker.heard()
+                            _state.update { it.copy(notice = null, level = 0f) }
                             setPhase(VoicePhase.THINKING)
                             work = scope.launch {
                                 val text = runCatching { stt.transcribe(audio) }.getOrDefault("")
                                 if (text.isBlank()) {
-                                    fail("I didn't catch that.")
+                                    fail("Didn't catch that. Say it again.", listenAgain = true)
                                 } else {
                                     respond(text, speak = true)
                                 }

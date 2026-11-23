@@ -1,7 +1,9 @@
 package dev.privateassistant.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -81,8 +84,8 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
         get() = when {
             allSilent -> "No signal"
             !anyOn -> "Off"
-            lights.size == 1 -> "On · ${(level * 100).roundToInt()}%"
-            else -> "${lit.size} of ${lights.size} on · ${(level * 100).roundToInt()}%"
+            lights.size == 1 -> "On"
+            else -> "${lit.size} of ${lights.size} on"
         }
 
     /** One command to the Casambi group when the room is one; otherwise one per light. */
@@ -121,7 +124,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     var undo by remember { mutableStateOf<AppGraph.LightsSnapshot?>(null) }
     LaunchedEffect(undo) {
         if (undo != null) {
-            delay(8000)
+            delay(20_000)
             undo = null
         }
     }
@@ -132,7 +135,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                 ClockBlock(weather)
                 for (timer in timers) TimerCard(timer) { graph.timers.cancel(timer.id) }
                 Spacer(Modifier.weight(1f))
-                for (item in health.filter { !it.ok && !it.notSetUp }) Warning(item) { onOpenSettings(item.section) }
+                for (item in health.filter { it.isProblem }) Warning(item) { onOpenSettings(item.section) }
             }
 
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
@@ -196,6 +199,20 @@ private fun ClockBlock(weather: WeatherReport?) {
                     }
                 }
             }
+            // The next few days, so the pane answers "do I need a coat tomorrow?" without asking.
+            val later = weather.days.drop(1).take(3)
+            if (later.isNotEmpty()) {
+                Spacer(Modifier.height(Dim.Gap))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (day in later) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).padding(12.dp)) {
+                            Text(day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH), style = MaterialTheme.typography.titleSmall)
+                            Text("${day.max.roundToInt()}° / ${day.min.roundToInt()}°", style = MaterialTheme.typography.titleMedium)
+                            Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -234,7 +251,7 @@ private fun Warning(item: HealthItem, onFix: () -> Unit) {
     ) {
         Icon(Icons.Default.Warning, contentDescription = null, tint = Ink.Alert, modifier = Modifier.size(28.dp))
         Text(item.detail, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-        Text("Fix", style = MaterialTheme.typography.labelLarge, color = Ink.Alert)
+        Text(item.action, style = MaterialTheme.typography.labelLarge, color = Ink.Alert)
     }
 }
 
@@ -254,37 +271,40 @@ private fun SceneRow(scenes: List<Device>, active: String?, lightsOn: Boolean, u
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (scene in scenes) {
                 val selected = scene.id == active
+                // Every button has an edge; the chosen scene is a filled light chip with a tick.
                 Row(
                     Modifier
                         .height(64.dp)
                         .clip(RoundedCornerShape(Dim.ControlRadius))
-                        .background(if (selected) Ink.Raised else Ink.Card)
-                        .then(if (selected) Modifier.offOutline(Dim.ControlRadius) else Modifier)
+                        .background(if (selected) Ink.Text else Ink.Card)
+                        .border(1.dp, Ink.Outline, RoundedCornerShape(Dim.ControlRadius))
                         .clickable(role = Role.Button, onClickLabel = "Start scene") { onScene(scene) }
                         .semantics { if (selected) stateDescription = "Active" }
                         .padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // A tick as well as an outline: the active scene is not marked by colour alone.
-                    if (selected) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Text(scene.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    val ink = if (selected) Ink.Background else Ink.Text
+                    if (selected) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink)
+                    Text(scene.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = ink)
                 }
             }
         }
+        val enabled = lightsOn || undoAvailable
         Row(
             Modifier
                 .height(64.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(Ink.Card)
-                .offOutline(Dim.ControlRadius)
-                .clickable(enabled = lightsOn || undoAvailable, role = Role.Button, onClick = onAllOff)
+                .border(1.dp, if (enabled) Ink.Outline else Ink.Hairline, RoundedCornerShape(Dim.ControlRadius))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onAllOff)
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(24.dp), tint = if (lightsOn || undoAvailable) Ink.Text else Ink.TextSecondary)
-            Text(if (undoAvailable) "Undo all off" else "All off", style = MaterialTheme.typography.titleMedium, color = if (lightsOn || undoAvailable) Ink.Text else Ink.TextSecondary)
+            val ink = if (enabled) Ink.Text else Ink.TextSecondary
+            Icon(if (undoAvailable) Icons.AutoMirrored.Filled.Undo else Icons.Default.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(24.dp), tint = ink)
+            Text(if (undoAvailable) "Turn lights back on" else "All lights off", style = MaterialTheme.typography.titleMedium, color = ink)
         }
     }
 }
@@ -309,73 +329,86 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, onO
 }
 
 /**
- * The whole card is the switch. On is a solid amber card with dark text, off is
- * a dark card with an outline, no signal says so in words with a warning icon:
- * three states that differ in fill, shape and wording, never in hue alone.
+ * The whole card is the switch, and says so. On is a solid amber card with dark
+ * text, off is a dark card with an outline, no signal is a dark card with a red
+ * outline and the words "No signal": three states that differ in fill, shape
+ * and wording, never in hue alone.
  */
 @Composable
 private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: () -> Unit) {
-    val on = room.anyOn
+    val silent = room.allSilent
+    val on = room.anyOn && !silent
     val container = if (on) Ink.LightOn else Ink.Card
     val content = if (on) Ink.OnLight else Ink.Text
-    val control = if (on) Ink.OnLight.copy(alpha = 0.14f) else Ink.Raised
+    // Controls on amber are solid dark with amber marks (9:1), not a faint tint of the card.
+    val control = if (on) Ink.OnLight else Ink.Raised
+    val onControl = if (on) Ink.LightOn else Ink.Text
+    val shape = RoundedCornerShape(Dim.CardRadius)
     Column(
         modifier
-            .clip(RoundedCornerShape(Dim.CardRadius))
+            .clip(shape)
             .background(container)
-            .then(if (on) Modifier else Modifier.offOutline())
-            .toggleable(value = on, enabled = !room.allSilent, role = Role.Switch) { room.send(graph, Command.SetPower(it)) }
+            .then(if (silent) Modifier.border(2.dp, Ink.Alert, shape) else if (on) Modifier else Modifier.offOutline())
+            .toggleable(value = on, enabled = !silent, role = Role.Switch) { room.send(graph, Command.SetPower(it)) }
             .semantics { stateDescription = room.summary }
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(
                 when {
-                    room.allSilent -> Icons.Default.Warning
+                    silent -> Icons.Default.Warning
                     on -> Icons.Filled.Lightbulb
                     else -> Icons.Outlined.Lightbulb
                 },
                 contentDescription = null,
-                tint = if (room.allSilent) Ink.Alert else content,
-                modifier = Modifier.size(32.dp),
+                tint = if (silent) Ink.Alert else content,
+                modifier = Modifier.size(40.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text(room.name, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(room.summary, style = MaterialTheme.typography.titleSmall, color = content)
-                if (!room.allSilent && room.silentCount > 0) {
-                    Text("${room.silentCount} with no signal", style = MaterialTheme.typography.bodySmall, color = content)
+                Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(room.summary, style = MaterialTheme.typography.titleLarge, color = if (silent) Ink.Alert else content)
+                if (!silent && room.silentCount > 0) {
+                    val names = room.lights.filter { !it.state.online }.joinToString { it.name }
+                    Text("No signal: $names", style = MaterialTheme.typography.bodySmall, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (!silent) Text(if (on) "Tap to turn off" else "Tap to turn on", style = MaterialTheme.typography.bodySmall, color = content)
         }
         Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (room.canDim) {
-                StepButton("−", "Dim ${room.name}", { room.send(graph, Command.SetLevel((room.level - 0.1f).coerceAtLeast(0.05f))) }, enabled = on, container = control, content = content)
+        // The control row swallows taps, so a near miss on − or + never switches the room.
+        Row(
+            Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (silent) {
+                Text("Can't reach these lights", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary, modifier = Modifier.weight(1f))
+            } else if (room.canDim) {
+                StepButton("−", "Dim ${room.name}", { room.send(graph, Command.SetLevel((room.level - 0.1f).coerceAtLeast(0.05f))) }, enabled = on, container = control, content = onControl)
                 LevelBar(
                     value = if (on) room.level else 0f,
                     onCommit = { room.send(graph, Command.SetLevel(it.coerceAtLeast(0.05f))) },
                     label = "${room.name} brightness",
                     modifier = Modifier.weight(1f),
-                    enabled = !room.allSilent,
-                    fill = androidx.compose.ui.graphics.SolidColor(if (on) Ink.OnLight.copy(alpha = 0.35f) else Ink.Outline),
-                    track = control,
-                    textOnFill = content,
+                    fill = androidx.compose.ui.graphics.SolidColor(if (on) Ink.OnLight else Ink.Outline),
+                    track = if (on) Ink.OnLight.copy(alpha = 0.25f) else Ink.Raised,
+                    textOnFill = onControl,
+                    textOnTrack = content,
                     valueText = { if (it <= 0f) "Off" else "${(it * 100).roundToInt()}%" },
                 )
-                StepButton("+", "Brighten ${room.name}", { room.send(graph, Command.SetLevel((room.level + 0.1f).coerceAtMost(1f))) }, enabled = !room.allSilent, container = control, content = content)
+                StepButton("+", "Brighten ${room.name}", { room.send(graph, Command.SetLevel((room.level + 0.1f).coerceAtMost(1f))) }, container = control, content = onControl)
             } else {
                 Spacer(Modifier.weight(1f))
             }
             Box(
                 Modifier
+                    .width(100.dp)
                     .height(Dim.Touch)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(control)
-                    .clickable(role = Role.Button, onClickLabel = "Show the lights in ${room.name}", onClick = onOpen)
-                    .padding(horizontal = 16.dp),
+                    .clickable(role = Role.Button, onClickLabel = "Show the lights in ${room.name}", onClick = onOpen),
                 contentAlignment = Alignment.Center,
-            ) { Text(if (room.lights.size == 1) "More" else "${room.lights.size} lights", style = MaterialTheme.typography.labelLarge, color = content) }
+            ) { Text(if (room.lights.size == 1) "1 light" else "${room.lights.size} lights", style = MaterialTheme.typography.labelLarge, color = onControl) }
         }
     }
 }
@@ -487,7 +520,7 @@ private fun TvBar(tv: Device, connected: Boolean, graph: AppGraph, onRemote: () 
             Text(
                 when {
                     !connected -> "Not answering"
-                    confirmOff -> "Tap Off again to switch off"
+                    confirmOff -> "Tap again to switch the TV off"
                     !isOn -> "Off"
                     tv.state.currentApp != null -> "On · ${tv.state.currentApp}"
                     else -> "On"
@@ -505,7 +538,7 @@ private fun TvBar(tv: Device, connected: Boolean, graph: AppGraph, onRemote: () 
         LabeledButton(Icons.Default.SettingsRemote, "Remote", onRemote, enabled = connected)
         LabeledButton(
             Icons.Default.PowerSettingsNew,
-            if (!isOn) "Turn on" else if (confirmOff) "Confirm" else "Off",
+            if (!isOn) "Turn on" else if (confirmOff) "Tap again" else "Off",
             {
                 when {
                     !isOn -> graph.act(tv.id, Command.SetPower(true))
@@ -516,7 +549,7 @@ private fun TvBar(tv: Device, connected: Boolean, graph: AppGraph, onRemote: () 
                     else -> confirmOff = true
                 }
             },
-            tint = Ink.Alert,
+            tint = if (confirmOff) Ink.Alert else Ink.Text,
             enabled = connected,
         )
     }

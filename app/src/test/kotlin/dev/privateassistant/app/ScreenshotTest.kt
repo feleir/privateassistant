@@ -1,6 +1,9 @@
 package dev.privateassistant.app
 
+import android.Manifest
 import androidx.compose.ui.test.junit4.createComposeRule
+import dev.privateassistant.app.models.ModelCatalog
+import org.robolectric.Shadows
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -68,6 +71,11 @@ class ScreenshotTest {
     private lateinit var lights: FakeDriver
 
     private fun populate(done: Boolean = true) {
+        // A set-up tablet has these permissions; without them every shot would show permission warnings.
+        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
+            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
+        )
+        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true) }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
@@ -99,7 +107,10 @@ class ScreenshotTest {
         )
         val today = LocalDate.of(2026, 11, 23)
         graph.showWeatherForPreview(
-            WeatherReport("Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0), listOf(WeatherDay(today, 7.0, 14.0, 2, 30), WeatherDay(today.plusDays(1), 5.0, 11.0, 61, 80))),
+            WeatherReport(
+                "Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0),
+                listOf(WeatherDay(today, 7.0, 14.0, 2, 30), WeatherDay(today.plusDays(1), 5.0, 11.0, 61, 80), WeatherDay(today.plusDays(2), 4.0, 12.0, 3, 20), WeatherDay(today.plusDays(3), 6.0, 15.0, 0, 0)),
+            ),
         )
         idleVoice()
     }
@@ -109,6 +120,13 @@ class ScreenshotTest {
     private fun show() {
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}) }
         compose.waitForIdle()
+    }
+
+    /** Moves past a setup step, whichever button it currently offers. */
+    private fun advance() {
+        compose.waitForIdle()
+        val skip = compose.onAllNodesWithText("Skip for now")
+        if (skip.fetchSemanticsNodes().isNotEmpty()) skip[0].performClick() else compose.onNodeWithText("Next").performClick()
     }
 
     private fun shot(name: String) {
@@ -126,7 +144,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Movie Night").performClick()
         shot("02-home-scene-and-timer")
 
-        compose.onNodeWithText("All off").performClick()
+        compose.onNodeWithText("All lights off").performClick()
         shot("03-home-all-off-undo")
     }
 
@@ -150,13 +168,14 @@ class ScreenshotTest {
     fun assistantStates() {
         populate()
         show()
-        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true))
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.7f))
         shot("06-assistant-listening")
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.THINKING, heard = "make the living room cosy", slow = true, micActive = true))
         shot("07-assistant-working")
+        graph.act("casambi:unit:1", Command.SetPower(false))
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", micActive = true))
         shot("08-assistant-answer")
-        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = "I didn't catch that.", micActive = true))
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again.", micActive = true))
         shot("09-assistant-didnt-catch")
     }
 
@@ -190,12 +209,12 @@ class ScreenshotTest {
         shot("13-setup-welcome")
         compose.onNodeWithText("Start").performClick()
         shot("14-setup-lights")
-        compose.onNodeWithText("Later").performClick()
-        compose.onNodeWithText("Later").performClick()
+        advance()
+        advance()
         shot("15-setup-voice")
-        compose.onNodeWithText("Later").performClick()
-        compose.onNodeWithText("Later").performClick()
-        compose.onNodeWithText("Later").performClick()
+        advance()
+        advance()
+        advance()
         shot("16-setup-ready")
         compose.onNodeWithText("Go to the dashboard").performClick()
         shot("17-home-nothing-set-up")

@@ -98,6 +98,10 @@ class AppGraph(context: Context) {
     private val _weather = MutableStateFlow<WeatherReport?>(null)
     val weather: StateFlow<WeatherReport?> = _weather.asStateFlow()
 
+    private val _weatherFailed = MutableStateFlow(false)
+    /** True after a forecast request failed; false while the first one is still on its way. */
+    val weatherFailed: StateFlow<Boolean> = _weatherFailed.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Short problems to show the user, e.g. a light that did not respond. */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -107,7 +111,8 @@ class AppGraph(context: Context) {
         home.addDriver(tv)
         casambi.start()
         tv.start()
-        detectLocation()
+        // First run: wait until the Weather step, so nothing is sent before the welcome screen is read.
+        if (settings.value.onboardingDone) detectLocation()
 
         scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
 
@@ -120,10 +125,12 @@ class AppGraph(context: Context) {
                         return@collectLatest
                     }
                     while (true) {
-                        runCatching {
-                            weatherProvider.forecast(Place(settings.value.home.locationName ?: "home", lat, lon), fahrenheit)
-                        }.onSuccess { _weather.value = it }
-                        delay(30 * 60_000)
+                        val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: "home"
+                        val result = runCatching { weatherProvider.forecast(Place(name, lat, lon), fahrenheit) }
+                        result.onSuccess { _weather.value = it }
+                        _weatherFailed.value = result.isFailure
+                        // Half an hour between forecasts; a failed fetch is retried within a minute.
+                        delay(if (result.isSuccess) 30 * 60_000L else 60_000L)
                     }
                 }
         }

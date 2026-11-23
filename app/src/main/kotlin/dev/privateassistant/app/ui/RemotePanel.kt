@@ -1,6 +1,7 @@
 package dev.privateassistant.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Home
@@ -47,42 +51,51 @@ import dev.privateassistant.core.TvKey
 fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     SidePanel(tv.name, onClose) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LabeledButton(Icons.Default.KeyboardArrowUp, "Up", { key(TvKey.UP) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     LabeledButton(Icons.Default.KeyboardArrowLeft, "Left", { key(TvKey.LEFT) })
                     Box(
-                        Modifier.size(96.dp).clip(CircleShape).background(Ink.Text).clickable(role = Role.Button, onClickLabel = "Select") { key(TvKey.OK) },
+                        Modifier.size(88.dp).clip(CircleShape).background(Ink.Raised).border(2.dp, Ink.Outline, CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Select") { key(TvKey.OK) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("OK", style = MaterialTheme.typography.headlineSmall, color = Ink.Background) }
+                    ) { Text("OK", style = MaterialTheme.typography.headlineSmall) }
                     LabeledButton(Icons.Default.KeyboardArrowRight, "Right", { key(TvKey.RIGHT) })
                 }
                 LabeledButton(Icons.Default.KeyboardArrowDown, "Down", { key(TvKey.DOWN) })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", { key(TvKey.BACK) }, Modifier.weight(1f))
-                LabeledButton(Icons.Default.Home, "TV home", { key(TvKey.HOME) }, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LabeledButton(Icons.Default.SkipPrevious, "Previous", { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
-                LabeledButton(Icons.Default.FastRewind, "Rewind", { key(TvKey.REWIND) }, Modifier.weight(1f))
-                LabeledButton(Icons.Default.PlayArrow, "Play/pause", { key(TvKey.PLAY_PAUSE) }, Modifier.weight(1f))
-                LabeledButton(Icons.Default.FastForward, "Forward", { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
-                LabeledButton(Icons.Default.SkipNext, "Next", { key(TvKey.NEXT) }, Modifier.weight(1f))
-            }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (app in listOf("Netflix", "YouTube", "Prime Video", "Disney+", "Spotify")) {
-                    Box(
-                        Modifier
-                            .height(Dim.Touch)
-                            .clip(RoundedCornerShape(Dim.ControlRadius))
-                            .background(Ink.Raised)
-                            .clickable(role = Role.Button, onClickLabel = "Open $app") { graph.act(tv.id, Command.LaunchApp(app)) }
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(app, style = MaterialTheme.typography.labelLarge) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", { key(TvKey.BACK) }, Modifier.weight(1f))
+                    LabeledButton(Icons.Default.Home, "TV home", { key(TvKey.HOME) }, Modifier.weight(1f))
                 }
+                // The panel covers the TV bar, so volume is repeated here.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Quieter", { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
+                    LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Louder", { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
+                }
+                LabeledButton(Icons.AutoMirrored.Filled.VolumeOff, "Mute", { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LabeledButton(Icons.Default.SkipPrevious, "Previous", { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.FastRewind, "Rewind", { key(TvKey.REWIND) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.PlayArrow, "Play/pause", { key(TvKey.PLAY_PAUSE) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.FastForward, "Forward", { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.SkipNext, "Next", { key(TvKey.NEXT) }, Modifier.weight(1f))
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (app in listOf("Netflix", "YouTube", "Prime Video", "Disney+", "Spotify")) {
+                Box(
+                    Modifier
+                        .height(Dim.Touch)
+                        .clip(RoundedCornerShape(Dim.ControlRadius))
+                        .background(Ink.Raised)
+                        .clickable(role = Role.Button, onClickLabel = "Open $app") { graph.act(tv.id, Command.LaunchApp(app)) }
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(app, style = MaterialTheme.typography.labelLarge) }
             }
         }
     }

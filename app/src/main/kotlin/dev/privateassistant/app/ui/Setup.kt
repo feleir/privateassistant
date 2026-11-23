@@ -112,6 +112,15 @@ fun LightsSetup(graph: AppGraph) {
     var password by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
+    var bluetoothOn by remember { mutableStateOf(context.isBluetoothOn()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = context.isBluetoothOn()
+            if (now && !bluetoothOn && bluetooth.granted) graph.casambi.start()
+            bluetoothOn = now
+            delay(1500)
+        }
+    }
 
     if (settings.casambiAddress != null) {
         val lights = devices.count { it.kind == DeviceKind.LIGHT }
@@ -128,8 +137,15 @@ fun LightsSetup(graph: AppGraph) {
         if (!bluetooth.granted) {
             Problem("Bluetooth permission was removed.")
             if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth", onClick = bluetooth.ask)
-        } else if (!context.isBluetoothOn()) {
+        } else if (!bluetoothOn) {
             Problem("Bluetooth is turned off on this tablet.")
+            QuietButton("Open Bluetooth settings") { context.openBluetoothSettings() }
+        }
+        val silent = devices.filter { it.kind == DeviceKind.LIGHT && !it.state.online }
+        if (status == DriverStatus.CONNECTED && silent.isNotEmpty()) {
+            Text("No signal from:", style = MaterialTheme.typography.titleMedium)
+            for (light in silent) Text("•  ${light.name}" + (light.room?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodyLarge)
+            Note("A light with no signal usually has its wall switch off or has lost power.")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             QuietButton("Reconnect") { graph.casambi.reconnect() }
@@ -143,8 +159,10 @@ fun LightsSetup(graph: AppGraph) {
         if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth to find lights", onClick = bluetooth.ask)
         return
     }
-    if (!context.isBluetoothOn()) {
-        Problem("Bluetooth is turned off on this tablet. Turn it on, then search again.")
+    if (!bluetoothOn) {
+        Problem("Bluetooth is turned off on this tablet. Lights can't be found until it is on.")
+        BigButton("Open Bluetooth settings") { context.openBluetoothSettings() }
+        return
     }
     LaunchedEffect(Unit) { graph.casambi.startScan() }
     LaunchedEffect(found) { if (selected == null && found.size == 1) selected = found.first().address }
@@ -224,7 +242,10 @@ fun TvSetup(graph: AppGraph) {
 
     DisposableEffect(Unit) {
         graph.tv.startDiscovery()
-        onDispose { graph.tv.stopDiscovery() }
+        onDispose {
+            graph.tv.stopDiscovery()
+            graph.tv.cancelPairing()
+        }
     }
     LaunchedEffect(Unit) {
         delay(20_000)
@@ -300,7 +321,6 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
                 graph.settings.update { it.copy(voiceEnabled = true) }
                 onVoiceSettingChanged()
             } else mic.ask()
-            if (!notifications.granted) notifications.ask()
         }
         return
     }
@@ -313,6 +333,11 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
         Problem("Voice needs the microphone.")
         if (mic.blocked) PermissionBlocked("The microphone") else BigButton("Allow the microphone", onClick = mic.ask)
         return
+    }
+
+    if (!notifications.granted) {
+        Note("Android shows a small “assistant is listening” notice while voice is on. Allow notifications so voice keeps working when another app is open.")
+        if (notifications.blocked) PermissionBlocked("Notifications") else QuietButton("Allow notifications", onClick = notifications.ask)
     }
 
     val states = SPEECH_MODELS.map { models[it.id] ?: ModelState.Missing }
@@ -413,14 +438,16 @@ fun WeatherSetup(graph: AppGraph) {
         },
         style = MaterialTheme.typography.bodyLarge,
     )
-    Note("Your town's name and position are sent to the weather service (Open-Meteo). Nothing else is.")
+    Note("To get a forecast, the position of your town is sent to the weather service (Open-Meteo). A town you type is also sent there once, to look up where it is.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("Town or city") }, singleLine = true, modifier = Modifier.width(320.dp))
         BigButton("Use this town", enabled = city.isNotBlank()) {
             scope.launch {
                 cityError = null
-                val place = runCatching { graph.weatherProvider.geocode(city.trim()) }.getOrNull()
-                if (place == null) cityError = "Couldn't find that place."
+                val lookup = runCatching { graph.weatherProvider.geocode(city.trim()) }
+                val place = lookup.getOrNull()
+                if (lookup.isFailure) cityError = "Couldn't reach the weather service. Check the internet connection."
+                else if (place == null) cityError = "Couldn't find that place."
                 else {
                     graph.settings.update { it.copy(home = it.home.copy(locationName = place.name, latitude = place.latitude, longitude = place.longitude), locationApproximate = false) }
                     city = ""
@@ -431,7 +458,7 @@ fun WeatherSetup(graph: AppGraph) {
     Problem(cityError)
     if (location.blocked) PermissionBlocked("Location")
     else QuietButton("Use this tablet's location instead") { if (location.granted) graph.detectLocation(force = true) else location.ask() }
-    Note("Asks for approximate location only: the nearest town, never an address.")
+    Note("Asks for approximate location only: accurate to about a kilometre, never an address.")
 }
 
 @Composable

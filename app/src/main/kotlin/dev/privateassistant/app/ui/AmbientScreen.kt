@@ -51,7 +51,8 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
     }
     val night = nightOverride ?: isNight(now)
     val ink = if (night) Color(0xFFB8793A) else Ink.Text
-    val soft = if (night) Color(0xFF7A5228) else Ink.TextSecondary
+    // Night text is one dim warm tone throughout (5.8:1 on black); cooler greys would glow in a dark room.
+    val soft = if (night) ink else Ink.TextSecondary
     // A slow 4-step drift: enough to protect the panel, too little to notice.
     val drift = listOf(0 to 0, 14 to 8, 0 to 16, -14 to 8)[now.minute % 4]
 
@@ -80,8 +81,12 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 )
             }
         }
+        val problems = rememberHealth(graph).filter { it.isProblem }
+        if (problems.isNotEmpty()) {
+            Text(problems.first().detail, style = MaterialTheme.typography.titleMedium, color = if (night) ink else Ink.Alert, modifier = Modifier.align(Alignment.TopCenter).padding(24.dp))
+        }
         if (voice.phase == VoicePhase.IDLE && voice.micActive && settings.wakeWordEnabled) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(24.dp)) { MicDot(soft) }
+            Box(Modifier.align(Alignment.BottomCenter).padding(24.dp)) { MicDot(soft, soft) }
         }
     }
 }

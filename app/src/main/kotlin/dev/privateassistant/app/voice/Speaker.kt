@@ -52,6 +52,11 @@ class Speaker(
         tone?.startTone(if (listening) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_NACK, 120)
     }
 
+    /** End of speech was detected and the request is being worked on. */
+    fun heard() {
+        tone?.startTone(ToneGenerator.TONE_PROP_ACK, 100)
+    }
+
     fun alarm() {
         tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
     }

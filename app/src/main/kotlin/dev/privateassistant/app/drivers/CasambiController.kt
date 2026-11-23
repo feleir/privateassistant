@@ -310,6 +310,8 @@ class CasambiController(
             }
 
             override fun onScanFailed(errorCode: Int) {
+                scanCallback = null
+                scanTimeout?.cancel()
                 _scanning.value = false
             }
         }

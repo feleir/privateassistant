@@ -78,7 +78,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
             for (s in SettingsSection.entries) {
                 val selected = s == section
-                val trouble = health.any { it.section == s && !it.ok && !it.notSetUp }
+                val trouble = health.any { it.section == s && it.isProblem }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -131,17 +131,21 @@ private fun StatusPage(health: List<HealthItem>, onSection: (SettingsSection) ->
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            val (word, color) = when {
-                item.ok -> "Working" to Ink.Timer
-                item.notSetUp -> "Not set up" to Ink.TextSecondary
-                else -> "Problem" to Ink.Alert
+            val (word, color) = when (item.state) {
+                HealthItem.State.WORKING -> "Working" to Ink.Timer
+                HealthItem.State.WAITING -> "Waiting" to Ink.TextSecondary
+                HealthItem.State.NOT_SET_UP -> "Not set up" to Ink.TextSecondary
+                HealthItem.State.PROBLEM -> "Problem" to Ink.Alert
             }
             Box(Modifier.size(12.dp).clip(CircleShape).background(color))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium)
                 Note(item.detail)
             }
-            Text(word, style = MaterialTheme.typography.labelLarge, color = color)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(word, style = MaterialTheme.typography.labelLarge, color = color)
+                Text("${item.action} ›", style = MaterialTheme.typography.labelMedium, color = Ink.Text)
+            }
         }
     }
     QuietButton("Run setup again", onClick = onRunSetup)
@@ -188,13 +192,13 @@ private fun TabletPage(graph: AppGraph) {
 private fun PrivacyPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge)
-    Text("What does use the internet", style = MaterialTheme.typography.titleMedium)
+    Text("What uses the internet", style = MaterialTheme.typography.titleMedium)
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(
-        "Weather: your town's name and position" to "api.open-meteo.com, geocoding-api.open-meteo.com",
-        "News headlines: the feed you chose" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
+        "Weather: the position of your town, and its name if you typed one" to "api.open-meteo.com, geocoding-api.open-meteo.com",
+        "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
-        "Downloads you start: speech models, voice, language model" to "github.com, huggingface.co",
+        "Downloads you start: speech models, voice, language model" to "github.com, huggingface.co and the download servers they hand over to",
     )) {
         Column {
             Text(what, style = MaterialTheme.typography.bodyLarge)
@@ -208,7 +212,7 @@ private fun PrivacyPage(graph: AppGraph) {
 private fun AdvancedPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    Note("For whoever set this tablet up. Nothing here is needed day to day.")
+    Note("For whoever set this tablet up. The language model is here too: it is a 2.6 GB download that lets the assistant handle requests beyond simple commands.")
 
     Text("Wake phrase sensitivity", style = MaterialTheme.typography.titleMedium)
     var sensitivity by remember(settings.wakeSensitivity) { mutableStateOf(1f - settings.wakeSensitivity) }

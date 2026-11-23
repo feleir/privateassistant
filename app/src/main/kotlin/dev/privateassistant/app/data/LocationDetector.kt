@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import dev.privateassistant.core.Place
@@ -13,7 +12,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -28,13 +26,21 @@ class LocationDetector(private val context: Context, private val weather: Weathe
 
     data class Result(val place: Place, val approximate: Boolean)
 
+    companion object {
+        const val HERE = "this tablet's location"
+    }
+
     fun hasPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     suspend fun detect(): Result? {
         if (hasPermission()) {
             val fix = deviceLocation()
-            if (fix != null) return Result(Place(placeName(fix) ?: "Home", round(fix.latitude), round(fix.longitude)), approximate = false)
+            if (fix != null) {
+                // The position goes only to the weather service. It is not turned into a town name,
+                // because Android's place lookup would send it to another company.
+                return Result(Place(HERE, round(fix.latitude), round(fix.longitude)), approximate = false)
+            }
         }
         return fromTimeZone()?.let { Result(it, approximate = true) }
     }
@@ -55,18 +61,6 @@ class LocationDetector(private val context: Context, private val weather: Weathe
         runCatching { manager.getCurrentLocation(provider, null, context.mainExecutor) { result.complete(it) } }
             .onFailure { result.complete(null) }
         return withTimeoutOrNull(12_000) { result.await() }
-    }
-
-    private suspend fun placeName(location: Location): String? {
-        if (!Geocoder.isPresent()) return null
-        val result = CompletableDeferred<String?>()
-        runCatching {
-            Geocoder(context, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1) { addresses ->
-                val a = addresses.firstOrNull()
-                result.complete(a?.locality ?: a?.subAdminArea ?: a?.adminArea)
-            }
-        }.onFailure { result.complete(null) }
-        return withTimeoutOrNull(6_000) { result.await() }
     }
 
     /** "Europe/Madrid" → Madrid, looked up through the weather service's own place search. */
