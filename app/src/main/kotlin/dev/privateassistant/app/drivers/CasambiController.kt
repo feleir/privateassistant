@@ -84,6 +84,7 @@ class CasambiController(
 
     private var loop: Job? = null
     private var scanCallback: ScanCallback? = null
+    private var scanTimeout: Job? = null
 
     init {
         scope.launch {
@@ -101,6 +102,8 @@ class CasambiController(
         val address = settings.value.casambiAddress
         if (address == null) {
             _status.value = DriverStatus.NOT_CONFIGURED
+            // Nothing set up yet: look for networks straight away so setup is one tap.
+            startScan()
             return
         }
         if (loop?.isActive == true) return
@@ -158,6 +161,7 @@ class CasambiController(
             if (address != null) runCatching { client.forget(address) }
             _error.value = null
             _status.value = DriverStatus.NOT_CONFIGURED
+            startScan()
         }
     }
 
@@ -314,6 +318,12 @@ class CasambiController(
         }.onSuccess {
             scanCallback = callback
             _scanning.value = true
+            // Scanning costs battery and radio time; stop by itself and let the user ask again.
+            scanTimeout?.cancel()
+            scanTimeout = scope.launch {
+                delay(SCAN_MILLIS)
+                stopScan()
+            }
         }
     }
 
@@ -322,11 +332,13 @@ class CasambiController(
     fun stopScan() {
         val callback = scanCallback ?: return
         scanCallback = null
+        scanTimeout?.cancel()
         _scanning.value = false
         runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner?.stopScan(callback) }
     }
 
     companion object {
         private const val TAG = "Casambi"
+        private const val SCAN_MILLIS = 60_000L
     }
 }

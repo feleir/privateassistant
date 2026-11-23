@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +77,7 @@ fun SettingsScreen(graph: AppGraph, onRequestPermissions: () -> Unit, onVoiceSet
         TvSection(graph)
         VoiceSection(graph, onRequestPermissions, onVoiceSettingChanged)
         ModelsSection(graph)
-        HomeSection(graph)
+        HomeSection(graph, onRequestPermissions)
         EvaluationSection(graph)
         PrivacySection(graph)
     }
@@ -123,7 +124,6 @@ private fun CasambiSection(graph: AppGraph, onRequestPermissions: () -> Unit) {
     var password by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) { onDispose { graph.casambi.stopScan() } }
 
     Panel("Casambi lights", "Talks to the lights directly over Bluetooth. The internet is used once, to fetch the network's keys from Casambi.") {
         if (settings.casambiAddress != null) {
@@ -139,11 +139,18 @@ private fun CasambiSection(graph: AppGraph, onRequestPermissions: () -> Unit) {
                 Text("Bluetooth permission is needed to find the lights.")
                 Button(onClick = onRequestPermissions) { Text("Allow Bluetooth") }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { if (scanning) graph.casambi.stopScan() else graph.casambi.startScan() }) {
-                        Text(if (scanning) "Stop searching" else "Search for networks")
-                    }
-                    if (scanning && found.isEmpty()) Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Searching starts by itself; with a single network in range it is preselected.
+                LaunchedEffect(Unit) { graph.casambi.startScan() }
+                LaunchedEffect(found) { if (selected == null && found.size == 1) selected = found.first().address }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            found.isNotEmpty() -> if (found.size == 1) "Found one network nearby." else "Found ${found.size} networks nearby. Choose yours."
+                            scanning -> "Looking for lights nearby…"
+                            else -> "No Casambi network found nearby."
+                        },
+                    )
+                    if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text("Search again") }
                 }
                 for (network in found) {
                     FilterChip(
@@ -383,7 +390,7 @@ private fun ModelsSection(graph: AppGraph) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HomeSection(graph: AppGraph) {
+private fun HomeSection(graph: AppGraph, onRequestPermissions: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -393,7 +400,11 @@ private fun HomeSection(graph: AppGraph) {
     var feed by remember(settings.home.newsFeeds) { mutableStateOf(settings.home.newsFeeds.firstOrNull().orEmpty()) }
 
     Panel("Home") {
-        Text("Location for weather: ${settings.home.locationName ?: "not set"}")
+        Text(
+            "Location for weather: " + (settings.home.locationName ?: "not set") +
+                if (settings.locationApproximate && settings.home.locationName != null) " (guessed from the time zone)" else "",
+        )
+        OutlinedButton(onClick = { onRequestPermissions(); graph.detectLocation(force = true) }) { Text("Detect automatically") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("Town or city") }, singleLine = true)
             Button(
@@ -404,7 +415,7 @@ private fun HomeSection(graph: AppGraph) {
                         val place = runCatching { graph.weatherProvider.geocode(city.trim()) }.getOrNull()
                         if (place == null) cityError = "Couldn't find that place."
                         else {
-                            graph.settings.update { it.copy(home = it.home.copy(locationName = place.name, latitude = place.latitude, longitude = place.longitude)) }
+                            graph.settings.update { it.copy(home = it.home.copy(locationName = place.name, latitude = place.latitude, longitude = place.longitude), locationApproximate = false) }
                             city = ""
                         }
                     }

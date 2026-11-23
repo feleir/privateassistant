@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result[Manifest.permission.BLUETOOTH_CONNECT] == true) graph.casambi.start()
+        if (result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) graph.detectLocation()
         syncVoiceService()
     }
 
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
             add(Manifest.permission.BLUETOOTH_SCAN)
             add(Manifest.permission.BLUETOOTH_CONNECT)
             add(Manifest.permission.RECORD_AUDIO)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())

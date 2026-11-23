@@ -2,6 +2,7 @@ package dev.privateassistant.app
 
 import android.content.Context
 import dev.privateassistant.app.data.FileKeyValueStore
+import dev.privateassistant.app.data.LocationDetector
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.TvController
@@ -68,6 +69,7 @@ class AppGraph(context: Context) {
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
     val timers = TimerManager(scope)
+    val location = LocationDetector(context, weatherProvider)
 
     val tools = ToolRegistry(
         listOf(
@@ -105,6 +107,7 @@ class AppGraph(context: Context) {
         home.addDriver(tv)
         casambi.start()
         tv.start()
+        detectLocation()
 
         scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
 
@@ -149,6 +152,38 @@ class AppGraph(context: Context) {
                 _messages.tryEmit(e.message ?: "That didn't work.")
             }
         }
+    }
+
+    /**
+     * Sets the weather location automatically. Runs on first start and again once
+     * location permission is granted; a place the user typed is never overwritten
+     * unless [force] is set.
+     */
+    fun detectLocation(force: Boolean = false) {
+        val current = settings.value
+        val unset = current.home.latitude == null
+        val canImprove = current.locationApproximate && location.hasPermission()
+        if (!force && !unset && !canImprove) return
+        scope.launch {
+            val found = location.detect()
+            if (found == null) {
+                if (force) report("Couldn't work out the location. Type your town instead.")
+                return@launch
+            }
+            // Don't replace a measured or typed place with a time-zone guess.
+            if (found.approximate && !unset && !settings.value.locationApproximate) return@launch
+            settings.update {
+                it.copy(
+                    home = it.home.copy(locationName = found.place.name, latitude = found.place.latitude, longitude = found.place.longitude),
+                    locationApproximate = found.approximate,
+                )
+            }
+        }
+    }
+
+    /** For previews and screenshot tests only. */
+    fun showWeatherForPreview(report: WeatherReport) {
+        _weather.value = report
     }
 
     fun report(message: String) {

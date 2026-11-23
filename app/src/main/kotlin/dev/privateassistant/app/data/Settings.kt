@@ -26,6 +26,8 @@ data class AppSettings(
     val llmUseGpu: Boolean = true,
     /** Overrides the catalog's download address for the language model. */
     val llmUrl: String? = null,
+    /** True when the weather location was guessed from the time zone rather than measured or typed. */
+    val locationApproximate: Boolean = false,
     val onboardingDone: Boolean = false,
 )
 

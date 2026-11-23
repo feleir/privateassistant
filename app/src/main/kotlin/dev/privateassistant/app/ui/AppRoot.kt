@@ -89,7 +89,7 @@ fun AppRoot(graph: AppGraph, onRequestPermissions: () -> Unit, onVoiceSettingCha
                     }
                     Box(Modifier.weight(1f).padding(end = 16.dp, top = 8.dp, bottom = 8.dp)) {
                         when (screen) {
-                            Screen.HOME -> DashboardScreen(graph)
+                            Screen.HOME -> DashboardScreen(graph, onOpenSettings = { screen = Screen.SETTINGS })
                             Screen.APPS -> AppsScreen()
                             Screen.SETTINGS -> SettingsScreen(graph, onRequestPermissions, onVoiceSettingChanged)
                         }

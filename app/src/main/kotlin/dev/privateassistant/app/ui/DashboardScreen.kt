@@ -95,13 +95,15 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun DashboardScreen(graph: AppGraph) {
+fun DashboardScreen(graph: AppGraph, onOpenSettings: () -> Unit = {}) {
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     val weather by graph.weather.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
-    val casambiStatus by graph.casambi.status.collectAsStateWithLifecycle()
-    val tvStatus by graph.tv.status.collectAsStateWithLifecycle()
+    // Read through the home so whichever driver is registered is the one shown.
+    val casambiStatus by (graph.home.driver("casambi") ?: graph.casambi).status.collectAsStateWithLifecycle()
+    val tvStatus by (graph.home.driver("androidtv") ?: graph.tv).status.collectAsStateWithLifecycle()
+    val foundNetworks by graph.casambi.found.collectAsStateWithLifecycle()
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(
@@ -140,12 +142,19 @@ fun DashboardScreen(graph: AppGraph) {
                 Section("Lights") {
                     Hint(
                         when (casambiStatus) {
-                            DriverStatus.NOT_CONFIGURED -> "Add your Casambi network in Settings."
+                            DriverStatus.NOT_CONFIGURED -> when {
+                                foundNetworks.size == 1 -> "Found “${foundNetworks.first().name}” nearby."
+                                foundNetworks.isNotEmpty() -> "Found ${foundNetworks.size} Casambi networks nearby."
+                                else -> "Looking for Casambi lights nearby…"
+                            }
                             DriverStatus.CONNECTING -> "Connecting to the lights…"
                             DriverStatus.ERROR, DriverStatus.DISCONNECTED -> "Can't reach the lights. Retrying…"
                             DriverStatus.CONNECTED -> "No lights found in this network."
                         },
                     )
+                    if (casambiStatus == DriverStatus.NOT_CONFIGURED) {
+                        androidx.compose.material3.Button(onClick = onOpenSettings) { Text(if (foundNetworks.isEmpty()) "Set up lights" else "Add it") }
+                    }
                 }
             }
             item(key = "tv") {
