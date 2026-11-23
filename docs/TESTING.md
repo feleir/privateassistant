@@ -23,6 +23,17 @@ Do these in order; each step isolates one part. Note what happens at the first s
 7. **Language model.** Settings → Models → Language model → Download (2.6 GB). Then ask something the simple commands don't cover: `make it cosy in the living room`, `what's the capital of Peru`. The first answer is slow while the model loads.
 8. **Home screen.** Settings → Home → Make this the tablet's home screen.
 
+## Measuring the assistant
+
+Settings → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
+
+- **Simple commands only** takes a second and checks the rule-based path against your real light, room and scene names.
+- **With the language model** takes several minutes. Its three numbers — share handled by rules, the model's accuracy, and the model's median time — are what decide whether fine-tuning is worth doing; the report ends with a plain-language reading of them.
+
+Use **Share report** to send the result. The phrases live in `assistant/src/main/resources/eval/templates.json`; add the ways your household actually talks. Without a tablet, `./gradlew :assistant:eval` runs the rule-based part on a sample home.
+
+One caveat: requests like "turn on the garage lights" are expected to do nothing, which is only correct if you have no light called that.
+
 ## If something fails
 
 The useful things to report:

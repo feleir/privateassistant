@@ -1,13 +1,13 @@
 # Status
 
-Everything below compiles into one APK and 188 unit tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
+Everything below compiles into one APK and 193 unit tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
 
 ## Modules
 
 | Module | What it is | Tests |
 |---|---|---|
-| `core` | Device model, home registry, name matching, tools (lights, scenes, TV, timers, time, weather, news), allowlisted HTTP | 9 |
-| `assistant` | Rule-based fast path for common commands; tool-calling loop for the language model | 18 |
+| `core` | Device model, home registry, name matching, tools (lights, scenes, TV, timers, time, weather, news), allowlisted HTTP, wake-phrase tokenizer | 11 |
+| `assistant` | Rule-based fast path for common commands; tool-calling loop for the language model; evaluation harness | 21 |
 | `casambi` | Casambi Bluetooth protocol, Evolution and Classic, pure Kotlin | 98 |
 | `androidtv` | Android TV Remote protocol v2: pairing, keys, app launch, state, reconnect | 63 |
 | `app` | Launcher, dashboard, app drawer, settings, Bluetooth transport, voice pipeline, LiteRT-LM engine, model downloads | none |

@@ -1,0 +1,73 @@
+package dev.privateassistant.assistant
+
+import dev.privateassistant.assistant.AssistantReply.Route
+import dev.privateassistant.assistant.eval.EvalRunner
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.jsonArgs
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EvalTest {
+    private val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices)
+
+    /** Guards the rule-based path: it may decline a request, but must never act wrongly. */
+    @Test
+    fun rulesNeverActWronglyOnTheSampleHome() = runBlocking {
+        val report = EvalRunner(SampleHome.devices).run(cases)
+        val wrong = report.outcomes.filter { it.route == Route.FAST_PATH && !it.passed }
+        assertEquals(emptyList(), wrong.map { "${it.case.utterance} -> ${it.got} (wanted ${it.expected})" })
+        val simple = report.outcomes.filter { it.case.category == "simple" }
+        assertTrue(simple.size > 60)
+        assertTrue(simple.all { it.route == Route.FAST_PATH }, "every simple command should be handled by rules")
+        assertTrue(report.toText().contains("not run"))
+    }
+
+    @Test
+    fun casesAreStableAndSkipWhatTheHomeLacks() {
+        assertEquals(cases.map { it.utterance }, EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).map { it.utterance })
+        val noTvNoScenes = SampleHome.devices.filter { it.isLight }
+        val reduced = EvalSuite.build(EvalSuite.loadTemplates(), noTvNoScenes)
+        assertTrue(reduced.none { it.category == "tv" })
+        assertTrue(reduced.none { c -> c.acceptable.flatten().any { it.name == "activate_scene" } })
+        assertTrue(reduced.none { "{" in it.utterance })
+    }
+
+    /** A scripted model shows the scoring: right effect passes, wrong light fails, acting on a question fails. */
+    @Test
+    fun modelAnswersAreJudgedByEffect() = runBlocking {
+        val llm = object : LlmEngine {
+            override val isAvailable = true
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>) = object : LlmSession {
+                override suspend fun send(userText: String): LlmTurn = when {
+                    // Differently worded target, same lights: should pass.
+                    userText.startsWith("it's too dark in the") ->
+                        LlmTurn("", listOf(ToolCall("control_lights", jsonArgs("target" to userText.substringAfter("in the ") + " lights", "brightness" to "100"))))
+                    // Wrong light: should fail.
+                    userText.startsWith("we don't need") -> LlmTurn("", listOf(ToolCall("control_lights", jsonArgs("target" to "all", "action" to "off"))))
+                    // Acting on a general question: should fail.
+                    userText == "tell me a joke" -> LlmTurn("", listOf(ToolCall("control_lights", jsonArgs("target" to "all", "action" to "on"))))
+                    else -> LlmTurn("I'm not sure.")
+                }
+                override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("Done.")
+                override fun close() {}
+            }
+        }
+        val report = EvalRunner(SampleHome.devices, llm = llm).run(cases)
+        fun outcomes(prefix: String) = report.outcomes.filter { it.case.utterance.startsWith(prefix) }
+        assertTrue(outcomes("it's too dark").let { it.isNotEmpty() && it.all { o -> o.passed && o.route == Route.MODEL } })
+        assertTrue(outcomes("we don't need").let { it.isNotEmpty() && it.none { o -> o.passed } })
+        assertTrue(outcomes("tell me a joke").none { it.passed })
+        assertTrue(outcomes("what's the capital").all { it.passed })
+        assertTrue(report.modelAccuracy > 0.0 && report.modelAccuracy < 0.5)
+        assertTrue(report.verdict().contains("rarely chooses"))
+        assertEquals("level:40", EvalRunner.signature(Command.SetLevel(0.42f)))
+        assertEquals("white:warm", EvalRunner.signature(Command.SetColorTemp(2700)))
+    }
+}

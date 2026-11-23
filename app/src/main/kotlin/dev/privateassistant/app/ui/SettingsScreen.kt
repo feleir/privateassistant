@@ -53,7 +53,16 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.assistant.eval.EvalReport
+import dev.privateassistant.assistant.eval.EvalRunner
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.core.DriverStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.font.FontFamily
+import java.io.File
 import kotlinx.coroutines.launch
 
 @Composable
@@ -68,6 +77,7 @@ fun SettingsScreen(graph: AppGraph, onRequestPermissions: () -> Unit, onVoiceSet
         VoiceSection(graph, onRequestPermissions, onVoiceSettingChanged)
         ModelsSection(graph)
         HomeSection(graph)
+        EvaluationSection(graph)
         PrivacySection(graph)
     }
 }
@@ -440,5 +450,70 @@ private fun PrivacySection(graph: AppGraph) {
         val hosts = remember(settings) { graph.allowedHosts.sorted() }
         Text("Information lookups can only reach: ${hosts.joinToString(", ")}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Other connections: Casambi's servers when a Casambi network is added, and model downloads you start above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Runs the built-in test phrases against a copy of this home and shows how many
+ * the assistant gets right and how long it takes. No light or TV is touched.
+ */
+@Composable
+private fun EvaluationSection(graph: AppGraph) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val models by graph.models.states.collectAsStateWithLifecycle()
+    var job by remember { mutableStateOf<Job?>(null) }
+    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var report by remember { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    val modelReady = models[ModelCatalog.LLM.id] == ModelState.Ready
+
+    fun run(withModel: Boolean) {
+        report = null
+        job = scope.launch {
+            val real = graph.home.devices.value
+            // Without a connected home the sample one still measures speed, just not your names.
+            val devices = real.ifEmpty { SampleHome.devices }
+            note = if (real.isEmpty()) "No devices are connected, so a sample home was used." else null
+            val result: EvalReport = withContext(Dispatchers.Default) {
+                val cases = EvalSuite.build(EvalSuite.loadTemplates(), devices)
+                EvalRunner(devices, graph.settings.value.home, if (withModel) graph.llm else null).run(cases) { done, total -> progress = done to total }
+            }
+            val text = result.toText()
+            report = text
+            runCatching { File(context.filesDir, "eval-report.txt").writeText(text) }
+            progress = null
+            job = null
+        }
+    }
+
+    Panel("Check the assistant", "Tries about 180 test requests against a copy of your home and reports accuracy and speed. Lights and the TV are not touched.") {
+        val running = job?.isActive == true
+        if (running) {
+            val p = progress
+            if (p != null) {
+                LinearProgressIndicator(progress = { p.first.toFloat() / p.second }, modifier = Modifier.fillMaxWidth())
+                Text("${p.first} of ${p.second}")
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Loading…")
+            }
+            TextButton(onClick = { job?.cancel(); job = null; progress = null }) { Text("Stop") }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { run(withModel = false) }) { Text("Simple commands only") }
+                Button(enabled = modelReady, onClick = { run(withModel = true) }) { Text("With the language model") }
+            }
+            if (!modelReady) Text("Download the language model above to test it. That run takes several minutes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ErrorText(note)
+        val text = report
+        if (text != null) {
+            OutlinedButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                runCatching { context.startActivity(Intent.createChooser(send, "Share report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }) { Text("Share report") }
+            Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

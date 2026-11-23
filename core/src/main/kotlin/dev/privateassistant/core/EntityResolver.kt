@@ -68,7 +68,9 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         ordered.firstOrNull { d -> names(d).any { similar(it, phrase) } }?.let { return it }
         val phraseTokens = phrase.split(' ').toSet()
         val containing = ordered.filter { d ->
-            names(d).any { n -> n.isNotEmpty() && n.split(' ').toSet().let { it.containsAll(phraseTokens) || phraseTokens.containsAll(it) } }
+            // "island" finds "Kitchen Island". The reverse (extra spoken words around a name) is
+            // deliberately not accepted: it would swallow the rest of a longer request.
+            names(d).any { n -> n.isNotEmpty() && n.split(' ').toSet().containsAll(phraseTokens) }
         }
         return containing.singleOrNull()
     }

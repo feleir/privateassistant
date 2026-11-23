@@ -1,0 +1,1461 @@
+[
+ {
+  "category": "simple",
+  "say": "turn on the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn off the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "{room} off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "switch the {room} lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "set the {room} to 40 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 40
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "dim the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn on the {light}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn off the {light}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "{light} off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "switch the {light} on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "set the {light} to 40 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 40
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "dim the {light}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn on the {group}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn off the {group}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "{group} off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "switch the {group} on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "set the {group} to 40 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "brightness": 40
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "dim the {group}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "dim the {light} to twenty percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 20
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "{room} at 70%",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 70
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "make the {light} brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness_change": 25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "brighten the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": 25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "set the {light} to full brightness",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 100
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "make the {room} warm white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "white": "warm"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "set the {light} to daylight",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "white": "daylight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "make the {light} blue",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "color": "blue"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn off all the lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn everything off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "could you turn the {room} lights off please",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "activate {scene}",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "{scene}"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "{scene} scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "{scene}"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "simple",
+  "say": "turn on {scene}",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "{scene}"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "it's too dark in the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": 25
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 100
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 80
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "the {room} is too bright",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": -25
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 30
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 40
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 50
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "I can't see anything in the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 100
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": 25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "we don't need the {light} anymore",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "nobody is in the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "I'm leaving the house",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "I'm going to bed, switch everything off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "make the {room} cosy",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 30,
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 40,
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 20,
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 50,
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": -25,
+      "white": "warm"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "I want to read in the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 100
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 80
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 100,
+      "white": "neutral"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 100,
+      "white": "cool"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 80,
+      "white": "neutral"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "put the {light} at half",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 50
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "lower the {light} a little",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness_change": -10
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "the {light} should be about a third",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 30
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 33
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "give me a warmer light in the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "white": "warm"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "can the {light} be a cooler white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "white": "cool"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "white": "daylight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "turn the {room} on but not too bright",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 30
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 40
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 50
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness": 20
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "switch on the {light} and set it to sixty percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 60
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness": 60
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "let's use the {scene} lighting",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "{scene}"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "natural",
+  "say": "can you set things up for {scene}",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "{scene}"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "turn off the tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "pause",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "resume",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "volume up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "turn the volume down",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "mute the tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "mute"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "go back",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "back"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "open netflix",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "launch youtube on the tv",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "youtube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "it's too loud",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "I can't hear the tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "skip to the next one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "next"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "stop the film for a second",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "put netflix on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "we're done watching",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what time is it",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the date today",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather like",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "will it rain tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "do I need a coat today",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather in Paris",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "paris"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "read me the headlines",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's happening in the world",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "set a timer for 5 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 300
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "set a ten minute timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "remind me in an hour and a half",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 5400
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "time the eggs for six minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 360
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "cancel the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "are the {room} lights on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "which lights are on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "negative",
+  "say": "what's the capital of Peru",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "tell me a joke",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "how many grams are in an ounce",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "who wrote Don Quixote",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "turn on the garage lights",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "switch off the oven",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "open the front door",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "thanks, that's all",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "what can you do",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "how do I turn off notifications on my phone",
+  "expectNothing": true
+ }
+]

@@ -220,6 +220,9 @@ class TvAppTool(private val home: Home) : Tool {
 
     companion object {
         const val NAME = "open_tv_app"
+
+        /** Apps the rule-based path may open without the words "on the TV". */
+        val KNOWN_APPS = setOf("netflix", "youtube", "prime video", "prime", "disney plus", "disney", "spotify", "plex", "kodi")
     }
 }
 

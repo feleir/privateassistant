@@ -137,7 +137,9 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
         }
         TV_OPEN.matchEntire(text)?.let { m ->
             val app = m.groupValues[1].trim()
-            if (app.isNotEmpty() && resolver.resolveLights(app, devices) == null) {
+            // "open the front door" is not a TV request: the app must be known or the TV named.
+            val meantForTv = app in TvAppTool.KNOWN_APPS || m.groupValues[2].isNotEmpty()
+            if (app.isNotEmpty() && meantForTv && resolver.resolveLights(app, devices) == null) {
                 return ToolCall(TvAppTool.NAME, jsonArgs("app" to app))
             }
         }
@@ -199,7 +201,7 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
         private val TV_VOLUME_SET = Regex("(?:set )?(?:the )?(?:$TV )?volume (?:to|at) (\\d{1,3}) ?(?:percent|%)?")
         private val TV_VOLUME = Regex("(?:turn )?(?:the )?(?:$TV )?volume (up|down|louder|quieter|higher|lower)(?: (?:by )?(\\d{1,2}))?")
         private val TV_VOLUME_VERB = Regex("(raise|increase|turn up|lower|decrease|turn down|reduce) (?:the )?(?:$TV )?volume")
-        private val TV_OPEN = Regex("(?:open|launch|start|watch|put on) (.+?)(?: on $TV)?")
+        private val TV_OPEN = Regex("(?:open|launch|start|watch|put on) (.+?)( on $TV)?")
         private val TV_WORDS = mapOf(
             "pause" to "pause", "pause it" to "pause", "play" to "play", "resume" to "play", "continue" to "play",
             "stop" to "stop", "next" to "next", "skip" to "next", "next episode" to "next", "previous" to "previous",
