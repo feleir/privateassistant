@@ -50,37 +50,39 @@ private fun loadApps(context: Context): List<AppEntry> {
 @Composable
 fun AppsScreen() {
     val context = LocalContext.current
-    val apps by produceState(emptyList<AppEntry>()) { value = withContext(Dispatchers.Default) { loadApps(context) } }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(120.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(apps, key = { it.packageName + it.activity }) { app ->
-            val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable {
-                        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                            .setClassName(app.packageName, app.activity)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                        runCatching { context.startActivity(launch) }
-                    }
-                    .padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    val apps by produceState<List<AppEntry>?>(null) { value = withContext(Dispatchers.Default) { loadApps(context) } }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        Text("Apps", style = MaterialTheme.typography.headlineMedium)
+        val list = apps
+        when {
+            list == null -> Text("Loading…", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+            list.isEmpty() -> Text("No other apps are installed on this tablet.", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(140.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Image(bitmap, contentDescription = null, modifier = Modifier.size(64.dp))
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    app.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                items(list, key = { it.packageName + it.activity }) { app ->
+                    val bitmap = remember(app) { app.icon.toBitmap(192, 192).asImageBitmap() }
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(Dim.ControlRadius))
+                            .clickable(onClickLabel = "Open ${app.label}") {
+                                val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                                    .setClassName(app.packageName, app.activity)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                                runCatching { context.startActivity(launch) }
+                            }
+                            .padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(bitmap, contentDescription = null, modifier = Modifier.size(88.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(app.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }

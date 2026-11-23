@@ -1,0 +1,459 @@
+package dev.privateassistant.app.ui
+
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.DriverStatus
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// The pieces of setup. Each is used twice: as a step of the first-run flow and as a page of Settings,
+// so there is one place where a feature is explained, permitted and configured.
+
+@Composable
+fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+
+@Composable
+fun Problem(text: String?) {
+    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Alert)
+}
+
+@Composable
+fun BigButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(label) }
+}
+
+@Composable
+fun QuietButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(label) }
+}
+
+/** A labelled switch that is one focus stop for a screen reader and announces its state. */
+@Composable
+fun ToggleRow(label: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dim.Touch).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Note(detail)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** Shown when Android will no longer display its own permission prompt. */
+@Composable
+private fun PermissionBlocked(what: String) {
+    val context = LocalContext.current
+    Problem("$what is blocked for this app. Allow it in the tablet's settings.")
+    QuietButton("Open tablet settings") { context.openAppSettings() }
+}
+
+@Composable
+fun LightsSetup(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val status by graph.casambi.status.collectAsStateWithLifecycle()
+    val error by graph.casambi.error.collectAsStateWithLifecycle()
+    val found by graph.casambi.found.collectAsStateWithLifecycle()
+    val scanning by graph.casambi.scanning.collectAsStateWithLifecycle()
+    val devices by graph.home.devices.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val bluetooth = rememberPermissionRequest(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) { graph.casambi.start() }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var password by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var setupError by remember { mutableStateOf<String?>(null) }
+
+    if (settings.casambiAddress != null) {
+        val lights = devices.count { it.kind == DeviceKind.LIGHT }
+        Text(settings.casambiName ?: "Casambi network", style = MaterialTheme.typography.titleLarge)
+        Text(
+            when (status) {
+                DriverStatus.CONNECTED -> "Connected · $lights lights"
+                DriverStatus.CONNECTING -> "Connecting…"
+                else -> "Not connected. Trying again automatically."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Problem(error)
+        if (!bluetooth.granted) {
+            Problem("Bluetooth permission was removed.")
+            if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth", onClick = bluetooth.ask)
+        } else if (!context.isBluetoothOn()) {
+            Problem("Bluetooth is turned off on this tablet.")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            QuietButton("Reconnect") { graph.casambi.reconnect() }
+            ConfirmButton("Remove this network", "Remove ${settings.casambiName ?: "this network"}? Its lights disappear from the tablet until you add it again.", "Remove") { graph.casambi.forget() }
+        }
+        return
+    }
+
+    Note("The tablet talks to your lights directly over Bluetooth. The internet is used once, to fetch the network's keys from Casambi.")
+    if (!bluetooth.granted) {
+        if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth to find lights", onClick = bluetooth.ask)
+        return
+    }
+    if (!context.isBluetoothOn()) {
+        Problem("Bluetooth is turned off on this tablet. Turn it on, then search again.")
+    }
+    LaunchedEffect(Unit) { graph.casambi.startScan() }
+    LaunchedEffect(found) { if (selected == null && found.size == 1) selected = found.first().address }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            when {
+                found.size == 1 -> "Found one network nearby."
+                found.isNotEmpty() -> "Found ${found.size} networks nearby. Choose yours."
+                scanning -> "Looking for lights nearby…"
+                else -> "No Casambi network found nearby. Move the tablet closer to a light."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text("Search again") }
+    }
+    for (network in found) {
+        FilterChip(
+            selected = selected == network.address,
+            onClick = { selected = network.address },
+            leadingIcon = if (selected == network.address) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
+            label = { Text(network.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 14.dp)) },
+        )
+    }
+    val choice = found.firstOrNull { it.address == selected }
+    if (choice != null) {
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Network password (from the Casambi app)") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.width(420.dp),
+        )
+        BigButton(if (busy) "Connecting…" else "Add network", enabled = !busy && password.isNotEmpty()) {
+            busy = true
+            setupError = null
+            scope.launch {
+                setupError = graph.casambi.setup(choice.address, choice.name, password)
+                if (setupError == null) password = ""
+                busy = false
+            }
+        }
+    }
+    Problem(setupError)
+}
+
+@Composable
+fun TvSetup(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val status by graph.tv.status.collectAsStateWithLifecycle()
+    val error by graph.tv.error.collectAsStateWithLifecycle()
+    val found by graph.tv.found.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var host by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var awaitingCode by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var pairError by remember { mutableStateOf<String?>(null) }
+    var searchedLongEnough by remember { mutableStateOf(false) }
+
+    if (settings.tvPaired && settings.tvHost != null) {
+        Text(settings.tvName ?: "TV", style = MaterialTheme.typography.titleLarge)
+        Text(
+            when (status) {
+                DriverStatus.CONNECTED -> "Connected"
+                DriverStatus.CONNECTING -> "Connecting…"
+                DriverStatus.ERROR -> "The TV no longer accepts this tablet."
+                else -> "Not answering. Trying again automatically."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Problem(error)
+        ConfirmButton("Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
+        return
+    }
+
+    DisposableEffect(Unit) {
+        graph.tv.startDiscovery()
+        onDispose { graph.tv.stopDiscovery() }
+    }
+    LaunchedEffect(Unit) {
+        delay(20_000)
+        searchedLongEnough = true
+    }
+    Note("Works with Android TV and Google TV boxes on the same Wi-Fi. The TV must be on.")
+
+    if (awaitingCode) {
+        Text("Enter the code shown on the TV.", style = MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(6) }, label = { Text("Code") }, singleLine = true, modifier = Modifier.width(180.dp), textStyle = MaterialTheme.typography.headlineSmall)
+            BigButton("Pair", enabled = !busy && code.length == 6) {
+                busy = true
+                scope.launch {
+                    pairError = graph.tv.finishPairing(code)
+                    if (pairError == null) awaitingCode = false
+                    code = ""
+                    busy = false
+                }
+            }
+            TextButton(onClick = { awaitingCode = false; graph.tv.cancelPairing() }) { Text("Cancel") }
+        }
+        Problem(pairError)
+        return
+    }
+
+    fun begin(address: String, name: String?) {
+        busy = true
+        pairError = null
+        scope.launch {
+            pairError = graph.tv.startPairing(address, name)
+            awaitingCode = pairError == null
+            busy = false
+        }
+    }
+    when {
+        found.isNotEmpty() -> for (tv in found) QuietButton(tv.name, enabled = !busy) { begin(tv.host, tv.name) }
+        searchedLongEnough -> Text("No TV found on the network.", style = MaterialTheme.typography.bodyLarge)
+        else -> Text("Looking for TVs on the network…", style = MaterialTheme.typography.bodyLarge)
+    }
+    if (found.isEmpty() && searchedLongEnough || host.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = host, onValueChange = { host = it.trim() }, label = { Text("TV's network address, e.g. 192.168.1.40") }, singleLine = true, modifier = Modifier.width(420.dp))
+            BigButton("Pair", enabled = !busy && host.isNotEmpty()) { begin(host, null) }
+        }
+    } else if (found.isEmpty()) {
+        TextButton(onClick = { searchedLongEnough = true }) { Text("Enter its address instead") }
+    }
+    Problem(pairError)
+}
+
+private val SPEECH_MODELS = listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)
+
+/** Turning voice on is three explicit choices — use it, allow the microphone, download the models — never a side effect of one switch. */
+@Composable
+fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val models by graph.models.states.collectAsStateWithLifecycle()
+    val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val mic = rememberPermissionRequest(Manifest.permission.RECORD_AUDIO) {
+        graph.settings.update { it.copy(voiceEnabled = true) }
+        onVoiceSettingChanged()
+    }
+    // Android 13+ needs this for the "assistant is listening" notification that keeps voice alive.
+    val notifications = rememberPermissionRequest(Manifest.permission.POST_NOTIFICATIONS)
+
+    Note("Speech is recognised on this tablet. No audio or transcript is stored or leaves it.")
+    if (!settings.voiceEnabled) {
+        Text("Voice is off. Touch and typing work without it.", style = MaterialTheme.typography.bodyLarge)
+        if (mic.blocked) PermissionBlocked("The microphone")
+        else BigButton("Turn on voice") {
+            if (mic.granted) {
+                graph.settings.update { it.copy(voiceEnabled = true) }
+                onVoiceSettingChanged()
+            } else mic.ask()
+            if (!notifications.granted) notifications.ask()
+        }
+        return
+    }
+
+    ToggleRow("Voice assistant", true) {
+        graph.settings.update { s -> s.copy(voiceEnabled = false) }
+        onVoiceSettingChanged()
+    }
+    if (!mic.granted) {
+        Problem("Voice needs the microphone.")
+        if (mic.blocked) PermissionBlocked("The microphone") else BigButton("Allow the microphone", onClick = mic.ask)
+        return
+    }
+
+    val states = SPEECH_MODELS.map { models[it.id] ?: ModelState.Missing }
+    val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
+    when {
+        states.all { it == ModelState.Ready } -> {
+            Text("Speech models installed.", style = MaterialTheme.typography.bodyLarge)
+            Problem(voice.problem)
+        }
+        states.any { it is ModelState.Downloading } -> {
+            val done = SPEECH_MODELS.zip(states).sumOf { (spec, state) ->
+                when (state) {
+                    ModelState.Ready -> spec.sizeMb.toDouble()
+                    is ModelState.Downloading -> spec.sizeMb * (state.fraction ?: 0f).toDouble()
+                    else -> 0.0
+                }
+            }
+            Text("Downloading speech models: ${done.toInt()} of $totalMb MB", style = MaterialTheme.typography.bodyLarge)
+            LinearProgressIndicator(progress = { (done / totalMb).toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp))
+            Note("This continues in the background. Voice starts by itself when it finishes.")
+        }
+        else -> {
+            val failed = states.filterIsInstance<ModelState.Failed>().firstOrNull()
+            if (failed != null) Problem("The download stopped: ${failed.reason}")
+            Text("Voice needs speech models: $totalMb MB, downloaded once.", style = MaterialTheme.typography.bodyLarge)
+            BigButton(if (failed != null) "Try the download again" else "Download $totalMb MB") { graph.models.downloadRequired() }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun VoiceOptions(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val models by graph.models.states.collectAsStateWithLifecycle()
+    ToggleRow("Listen for the wake phrase", settings.wakeWordEnabled, "When off, the microphone is only used after you tap it.") { on ->
+        graph.settings.update { it.copy(wakeWordEnabled = on) }
+    }
+    Text("Wake phrase", style = MaterialTheme.typography.titleMedium)
+    Note("Any English phrase works. Two or three words with several syllables are recognised most reliably.")
+    var phrase by remember(settings.wakePhrase) { mutableStateOf(settings.wakePhrase) }
+    val valid = phrase.isNotBlank() && phrase.all { it.isLetter() && it.code < 128 || it == ' ' || it == '\'' }
+    fun save(value: String) {
+        graph.settings.update { it.copy(wakePhrase = value.trim().lowercase()) }
+        graph.voice.restart()
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(value = phrase, onValueChange = { phrase = it }, singleLine = true, isError = !valid, modifier = Modifier.width(320.dp), textStyle = MaterialTheme.typography.bodyLarge)
+        if (valid && phrase.trim().lowercase() != settings.wakePhrase) BigButton("Use this phrase") { save(phrase) }
+    }
+    if (!valid) Problem("Use letters and spaces only.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (suggestion in ModelCatalog.wakePhraseSuggestions) {
+            val selected = settings.wakePhrase == suggestion
+            FilterChip(
+                selected = selected,
+                onClick = { save(suggestion) },
+                leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
+                label = { Text(suggestion.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 12.dp)) },
+            )
+        }
+    }
+    val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing
+    when (natural) {
+        ModelState.Ready -> ToggleRow("Natural voice", settings.neuralVoice, "When off, the tablet's built-in voice is used.") { on -> graph.settings.update { it.copy(neuralVoice = on) } }
+        is ModelState.Downloading -> {
+            Text("Downloading the natural voice…", style = MaterialTheme.typography.bodyLarge)
+            val f = natural.fraction
+            if (f != null && !natural.unpacking) LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().height(8.dp)) else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
+        }
+        else -> {
+            if (natural is ModelState.Failed) Problem("The download stopped: ${natural.reason}")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Natural voice", style = MaterialTheme.typography.bodyLarge)
+                    Note("Optional, ${ModelCatalog.TTS.sizeMb} MB. Until then the tablet's built-in voice is used.")
+                }
+                QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
+            }
+        }
+    }
+}
+
+@Composable
+fun WeatherSetup(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val location = rememberPermissionRequest(Manifest.permission.ACCESS_COARSE_LOCATION) { graph.detectLocation(force = true) }
+    var city by rememberSaveable { mutableStateOf("") }
+    var cityError by remember { mutableStateOf<String?>(null) }
+
+    val name = settings.home.locationName
+    Text(
+        when {
+            name == null -> "No location yet."
+            settings.locationApproximate -> "Weather is shown for $name, guessed from the tablet's time zone."
+            else -> "Weather is shown for $name."
+        },
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Note("Your town's name and position are sent to the weather service (Open-Meteo). Nothing else is.")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("Town or city") }, singleLine = true, modifier = Modifier.width(320.dp))
+        BigButton("Use this town", enabled = city.isNotBlank()) {
+            scope.launch {
+                cityError = null
+                val place = runCatching { graph.weatherProvider.geocode(city.trim()) }.getOrNull()
+                if (place == null) cityError = "Couldn't find that place."
+                else {
+                    graph.settings.update { it.copy(home = it.home.copy(locationName = place.name, latitude = place.latitude, longitude = place.longitude), locationApproximate = false) }
+                    city = ""
+                }
+            }
+        }
+    }
+    Problem(cityError)
+    if (location.blocked) PermissionBlocked("Location")
+    else QuietButton("Use this tablet's location instead") { if (location.granted) graph.detectLocation(force = true) else location.ask() }
+    Note("Asks for approximate location only: the nearest town, never an address.")
+}
+
+@Composable
+fun HomeScreenSetup() {
+    val context = LocalContext.current
+    // Re-checked whenever this is shown again, e.g. after returning from system settings.
+    var isHome by remember { mutableStateOf(context.isDefaultHome()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            isHome = context.isDefaultHome()
+            delay(1500)
+        }
+    }
+    if (isHome) {
+        Text("This app is the tablet's home screen.", style = MaterialTheme.typography.bodyLarge)
+    } else {
+        Text("Make this the home screen so the tablet always returns here.", style = MaterialTheme.typography.bodyLarge)
+        Note("Android opens a list of home apps. Choose “Home”. Your other apps stay available under Apps.")
+        BigButton("Choose home app") { runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+}
+
+const val PRIVACY_STATEMENT =
+    "Everything you say is processed on this tablet. No audio or transcript is stored or leaves it. " +
+        "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi."

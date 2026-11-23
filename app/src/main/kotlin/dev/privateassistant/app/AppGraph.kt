@@ -145,6 +145,7 @@ class AppGraph(context: Context) {
 
     /** Runs a command from the touch UI, reporting failures instead of throwing. */
     fun act(deviceId: String, command: Command) {
+        _activeScene.value = if (command is Command.Activate) deviceId else if (deviceId.startsWith("casambi:")) null else _activeScene.value
         scope.launch {
             try {
                 home.execute(deviceId, command)
@@ -179,6 +180,29 @@ class AppGraph(context: Context) {
                 )
             }
         }
+    }
+
+    private val _activeScene = MutableStateFlow<String?>(null)
+    /** The scene tapped most recently, until a light is changed by hand. Casambi does not report this itself. */
+    val activeScene: StateFlow<String?> = _activeScene.asStateFlow()
+
+    /** What "All off" switched off, so it can be undone. Device id → brightness. */
+    data class LightsSnapshot(val levels: Map<String, Float>)
+
+    /** Switches every light off and returns what was on. */
+    fun allOff(): LightsSnapshot {
+        val lit = home.devices.value.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT && it.state.on == true }
+        _activeScene.value = null
+        lit.forEach { actQuietly(it.id, Command.SetPower(false)) }
+        return LightsSnapshot(lit.associate { it.id to (it.state.level ?: 1f) })
+    }
+
+    fun restore(snapshot: LightsSnapshot) {
+        snapshot.levels.forEach { (id, level) -> actQuietly(id, Command.SetLevel(level)) }
+    }
+
+    private fun actQuietly(deviceId: String, command: Command) {
+        scope.launch { runCatching { home.execute(deviceId, command) } }
     }
 
     /** For previews and screenshot tests only. */

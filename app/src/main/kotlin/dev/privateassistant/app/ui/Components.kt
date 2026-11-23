@@ -1,0 +1,236 @@
+package dev.privateassistant.app.ui
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/**
+ * A brightness bar that only responds to a deliberate sideways drag.
+ *
+ * A stock slider jumps to wherever it is touched, which on a kitchen tablet
+ * means wet thumbs and children setting lights to 3%. Here a tap does nothing;
+ * the fill follows the finger once a drag has clearly started, and the value is
+ * sent when the finger lifts. The − and + buttons beside it are the precise,
+ * tremor-friendly way to change the same value.
+ */
+@Composable
+fun LevelBar(
+    value: Float,
+    onCommit: (Float) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = Dim.Touch,
+    fill: Brush = Brush.horizontalGradient(listOf(Ink.LightOn, Ink.LightOn)),
+    track: Color = Ink.Raised,
+    valueText: (Float) -> String = { "${(it * 100).roundToInt()}%" },
+    textOnFill: Color = Ink.OnLight,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(value) }
+    var width by remember { mutableFloatStateOf(1f) }
+    val shown = if (dragging) dragValue else value
+    Box(
+        modifier
+            .height(height)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(track)
+            .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+            .semantics {
+                contentDescription = label
+                stateDescription = valueText(shown)
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                if (enabled) setProgress { target -> onCommit(target.coerceIn(0f, 1f)); true }
+            }
+            .then(
+                if (!enabled) Modifier else Modifier.pointerInput(value) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            dragValue = (offset.x / width).coerceIn(0f, 1f)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            onCommit(dragValue)
+                        },
+                        onDragCancel = { dragging = false },
+                    ) { change, _ -> dragValue = (change.position.x / width).coerceIn(0f, 1f) }
+                },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceIn(0f, 1f)).background(fill))
+        Text(
+            valueText(shown),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (shown > 0.22f) textOnFill else Ink.Text,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+}
+
+/** A square control with its meaning written under the icon, so nothing depends on recognising a glyph. */
+@Composable
+fun LabeledButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Ink.Text,
+    container: Color = Ink.Raised,
+    enabled: Boolean = true,
+) {
+    Column(
+        modifier
+            .widthIn(min = 72.dp)
+            .height(72.dp)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(container)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) tint else Ink.TextSecondary, modifier = Modifier.size(28.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (enabled) Ink.Text else Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A plain round-cornered step button (− / +). */
+@Composable
+fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled: Boolean = true, container: Color = Ink.Raised, content: Color = Ink.Text) {
+    Box(
+        Modifier
+            .size(Dim.Touch)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(container)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, style = MaterialTheme.typography.headlineMedium, color = if (enabled) content else Ink.TextSecondary) }
+}
+
+/** A side panel that slides over the right of the screen; the dashboard stays visible behind it. */
+@Composable
+fun SidePanel(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClickLabel = "Close", onClick = onClose)) {
+        Column(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .background(Ink.Card)
+                // Swallow taps so touching the panel itself does not close it.
+                .clickable(enabled = false) {}
+                .padding(Dim.Pad),
+            verticalArrangement = Arrangement.spacedBy(Dim.Gap),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = onClose, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
+            }
+            content()
+        }
+    }
+}
+
+/** A button that asks before doing something that cannot be undone. */
+@Composable
+fun ConfirmButton(label: String, question: String, confirmLabel: String, onConfirm: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    TextButton(onClick = { asking = true }) { Text(label, color = Ink.Alert) }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(question) },
+            confirmButton = { Button(onClick = { asking = false; onConfirm() }) { Text(confirmLabel) } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+fun Context.hasPermission(permission: String): Boolean = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+fun Context.openAppSettings() {
+    runCatching {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/**
+ * Asks for exactly the permissions one feature needs, at the moment the user
+ * chooses that feature. If Android will not show the prompt again (it was
+ * denied before), [PermissionRequest.blocked] becomes true so the UI can offer
+ * the system settings page instead of a button that does nothing.
+ */
+class PermissionRequest(val granted: Boolean, val blocked: Boolean, val ask: () -> Unit)
+
+@Composable
+fun rememberPermissionRequest(vararg permissions: String, onGranted: () -> Unit = {}): PermissionRequest {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(permissions.all { context.hasPermission(it) }) }
+    var blocked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        granted = permissions.all { result[it] == true || context.hasPermission(it) }
+        blocked = !granted
+        if (granted) onGranted()
+    }
+    return PermissionRequest(granted, blocked) { launcher.launch(arrayOf(*permissions)) }
+}
+
+/** Outline used for anything that is off: visible by shape, not by a slightly different fill. */
+fun Modifier.offOutline(radius: Dp = Dim.CardRadius): Modifier = border(2.dp, Ink.Outline, RoundedCornerShape(radius))

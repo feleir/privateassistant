@@ -1,102 +1,177 @@
 package dev.privateassistant.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
-
-private val Palette = darkColorScheme(
-    primary = Color(0xFFF2B950),
-    onPrimary = Color(0xFF2A1E00),
-    primaryContainer = Color(0xFF5A4310),
-    onPrimaryContainer = Color(0xFFFFE2A6),
-    secondary = Color(0xFF8FB8DE),
-    background = Color(0xFF0C1016),
-    surface = Color(0xFF0C1016),
-    surfaceVariant = Color(0xFF1B2430),
-    surfaceContainer = Color(0xFF151C26),
-    surfaceContainerHigh = Color(0xFF1B2430),
-    surfaceContainerHighest = Color(0xFF243040),
-    onSurface = Color(0xFFE8ECF1),
-    onSurfaceVariant = Color(0xFF9AA7B6),
-    outline = Color(0xFF3A4757),
-)
+import dev.privateassistant.app.voice.VoicePhase
+import kotlinx.coroutines.delay
 
 private enum class Screen(val label: String) { HOME("Home"), APPS("Apps"), SETTINGS("Settings") }
 
+private const val IDLE_MILLIS = 2 * 60_000L
+
+/**
+ * The app's frame: a slim rail, the current screen, and the assistant bar under
+ * every screen. It also decides when to fall back to the idle clock.
+ *
+ * @param startIdle test hook: show the idle screen immediately.
+ */
 @Composable
-fun AppRoot(graph: AppGraph, onRequestPermissions: () -> Unit, onVoiceSettingChanged: () -> Unit) {
-    MaterialTheme(colorScheme = Palette) {
+fun AppRoot(
+    graph: AppGraph,
+    onVoiceSettingChanged: () -> Unit,
+    onScreenBrightness: (Float?) -> Unit = {},
+    startIdle: Boolean = false,
+) {
+    HomeTheme {
+        val settings by graph.settings.settings.collectAsStateWithLifecycle()
+        val voice by graph.voice.state.collectAsStateWithLifecycle()
         var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var section by rememberSaveable { mutableStateOf(SettingsSection.STATUS) }
+        var rerunSetup by rememberSaveable { mutableStateOf(false) }
+        var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        var idle by remember { mutableStateOf(startIdle) }
         val snackbar = remember { SnackbarHostState() }
-        LaunchedEffect(Unit) { graph.messages.collect { snackbar.showSnackbar(it) } }
+
+        LaunchedEffect(Unit) { graph.messages.collect { snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
         // As the launcher there is nowhere to go "back" to; back returns to the dashboard.
         BackHandler(enabled = true) { screen = Screen.HOME }
 
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxSize()) {
-                    NavigationRail(containerColor = Color.Transparent) {
-                        Spacer(Modifier.weight(1f))
-                        for (s in Screen.entries) {
-                            NavigationRailItem(
-                                selected = screen == s,
-                                onClick = { screen = s },
-                                icon = {
-                                    Icon(
-                                        when (s) {
-                                            Screen.HOME -> Icons.Default.Home
-                                            Screen.APPS -> Icons.Default.Apps
-                                            Screen.SETTINGS -> Icons.Default.Settings
-                                        },
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = { Text(s.label) },
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
+        val onboarding = !settings.onboardingDone || rerunSetup
+        val voiceBusy = voice.phase == VoicePhase.LISTENING || voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING
+
+        // Idle after two minutes without touch or speech. Voice activity and a finishing timer wake the screen.
+        LaunchedEffect(lastTouch, settings.ambientMode, onboarding, voiceBusy) {
+            if (!startIdle) idle = false
+            if (settings.ambientMode && !onboarding && !voiceBusy) {
+                delay(IDLE_MILLIS)
+                screen = Screen.HOME
+                idle = true
+            }
+        }
+        LaunchedEffect(Unit) { graph.timers.fired.collect { lastTouch = System.currentTimeMillis() } }
+        LaunchedEffect(idle) { onScreenBrightness(if (!idle) null else if (isNight()) 0.05f else 0.3f) }
+
+        Surface(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        lastTouch = System.currentTimeMillis()
                     }
-                    Box(Modifier.weight(1f).padding(end = 16.dp, top = 8.dp, bottom = 8.dp)) {
-                        when (screen) {
-                            Screen.HOME -> DashboardScreen(graph, onOpenSettings = { screen = Screen.SETTINGS })
-                            Screen.APPS -> AppsScreen()
-                            Screen.SETTINGS -> SettingsScreen(graph, onRequestPermissions, onVoiceSettingChanged)
+                }
+            },
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+                when {
+                    onboarding -> OnboardingScreen(graph, onVoiceSettingChanged) {
+                        graph.settings.update { it.copy(onboardingDone = true) }
+                        rerunSetup = false
+                        screen = Screen.HOME
+                    }
+                    idle && !voiceBusy && voice.notice == null && voice.reply.isEmpty() -> AmbientScreen(graph) { lastTouch = System.currentTimeMillis() }
+                    else -> Row(Modifier.fillMaxSize()) {
+                        Rail(screen) { screen = it }
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(end = Dim.Pad, top = Dim.Pad, bottom = Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                when (screen) {
+                                    Screen.HOME -> HomeScreen(graph) {
+                                        section = it
+                                        screen = Screen.SETTINGS
+                                    }
+                                    Screen.APPS -> AppsScreen()
+                                    Screen.SETTINGS -> SettingsScreen(graph, section, { section = it }, onVoiceSettingChanged) { rerunSetup = true }
+                                }
+                            }
+                            AssistantBar(graph) {
+                                section = SettingsSection.VOICE
+                                screen = Screen.SETTINGS
+                            }
                         }
                     }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
             }
         }
+    }
+}
+
+/** Three destinations, each a 72 dp target with its name written out. */
+@Composable
+private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
+    Column(Modifier.width(96.dp).fillMaxHeight().padding(vertical = Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+        for (s in Screen.entries) {
+            val selected = s == current
+            Column(
+                Modifier
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(Dim.ControlRadius))
+                    .background(if (selected) Ink.Raised else Ink.Background)
+                    .clickable(role = Role.Tab) { onSelect(s) }
+                    .semantics { this.selected = selected },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    when (s) {
+                        Screen.HOME -> Icons.Default.Home
+                        Screen.APPS -> Icons.Default.Apps
+                        Screen.SETTINGS -> Icons.Default.Settings
+                    },
+                    contentDescription = null,
+                    tint = if (selected) Ink.Text else Ink.TextSecondary,
+                    modifier = Modifier.size(28.dp),
+                )
+                Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary)
+            }
+        }
+        Spacer(Modifier.height(0.dp))
     }
 }

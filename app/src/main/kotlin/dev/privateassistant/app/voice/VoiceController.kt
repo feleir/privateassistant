@@ -15,7 +15,9 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.core.WakePhraseTokenizer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,10 @@ data class VoiceUiState(
     val reply: String = "",
     /** Why voice is unavailable, when it is. */
     val problem: String? = null,
+    /** A request that failed ("I didn't catch that"); shown until the next request or a few seconds pass. */
+    val notice: String? = null,
+    /** True once the model has been working long enough that the user needs reassurance. */
+    val slow: Boolean = false,
     val micActive: Boolean = false,
 )
 
@@ -58,6 +64,7 @@ class VoiceController(
     @Volatile private var listenRequested = false
     private var micThread: Thread? = null
     private var work: Job? = null
+    private var clearJob: Job? = null
 
     private fun setPhase(p: VoicePhase) {
         phase = p
@@ -134,11 +141,29 @@ class VoiceController(
 
     private suspend fun respond(text: String, speak: Boolean) {
         val idlePhase = if (running) VoicePhase.IDLE else VoicePhase.OFF
+        clearJob?.cancel()
         try {
-            _state.update { it.copy(heard = text, reply = "") }
+            _state.update { it.copy(heard = text, reply = "", notice = null, slow = false) }
             setPhase(VoicePhase.THINKING)
-            val reply = handle(text)
-            _state.update { it.copy(reply = reply.text) }
+            val slowJob = scope.launch {
+                delay(SLOW_MS)
+                _state.update { it.copy(slow = true) }
+            }
+            val reply = try {
+                handle(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Request failed", e)
+                null
+            } finally {
+                slowJob.cancel()
+            }
+            if (reply == null) {
+                fail("Something went wrong. Try again.")
+                return
+            }
+            _state.update { it.copy(reply = reply.text, slow = false) }
             if (speak) {
                 setPhase(VoicePhase.SPEAKING)
                 speaker.speak(reply.text)
@@ -146,7 +171,35 @@ class VoiceController(
         } finally {
             // A new push-to-talk may already have moved on to listening; don't undo it.
             if (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING) setPhase(idlePhase)
+            scheduleClear()
         }
+    }
+
+    /** Shows why nothing happened, instead of silently going back to idle. */
+    private fun fail(message: String) {
+        speaker.chime(false)
+        _state.update { it.copy(notice = message, slow = false) }
+        if (phase != VoicePhase.OFF) setPhase(if (running) VoicePhase.IDLE else VoicePhase.OFF)
+        scheduleClear()
+    }
+
+    /** Old transcripts and answers should not linger on an always-on screen. */
+    private fun scheduleClear() {
+        clearJob?.cancel()
+        clearJob = scope.launch {
+            delay(CLEAR_MS)
+            if (phase == VoicePhase.IDLE || phase == VoicePhase.OFF) _state.update { it.copy(heard = "", reply = "", notice = null) }
+        }
+    }
+
+    /** For previews and screenshot tests only. */
+    fun showForPreview(state: VoiceUiState) {
+        _state.value = state
+    }
+
+    fun dismiss() {
+        clearJob?.cancel()
+        _state.update { it.copy(heard = "", reply = "", notice = null) }
     }
 
     @SuppressLint("MissingPermission")
@@ -188,7 +241,8 @@ class VoiceController(
                 utterance.reset()
                 heardSpeech = false
                 listenStartedAt = System.currentTimeMillis()
-                _state.update { it.copy(heard = "", reply = "") }
+                clearJob?.cancel()
+                _state.update { it.copy(heard = "", reply = "", notice = null, slow = false) }
                 setPhase(VoicePhase.LISTENING)
                 speaker.chime(true)
             }
@@ -228,15 +282,13 @@ class VoiceController(
                             work = scope.launch {
                                 val text = runCatching { stt.transcribe(audio) }.getOrDefault("")
                                 if (text.isBlank()) {
-                                    speaker.chime(false)
-                                    setPhase(VoicePhase.IDLE)
+                                    fail("I didn't catch that.")
                                 } else {
                                     respond(text, speak = true)
                                 }
                             }
                         } else if (!heardSpeech && elapsed > NO_SPEECH_MS) {
-                            speaker.chime(false)
-                            setPhase(VoicePhase.IDLE)
+                            fail("I didn't hear anything.")
                         }
                     }
                     else -> {}
@@ -262,6 +314,8 @@ class VoiceController(
         const val DEFAULT_WAKE_PHRASE = "hey home"
         private const val CHUNK = 1600 // 100 ms
         private const val NO_SPEECH_MS = 6000L
+        private const val SLOW_MS = 3000L
+        private const val CLEAR_MS = 12_000L
         private const val MAX_UTTERANCE_MS = 15000L
     }
 }

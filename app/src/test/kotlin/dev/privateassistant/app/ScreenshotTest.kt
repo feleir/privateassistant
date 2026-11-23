@@ -1,13 +1,17 @@
 package dev.privateassistant.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.privateassistant.app.ui.AmbientScreen
 import dev.privateassistant.app.ui.AppRoot
+import dev.privateassistant.app.ui.HomeTheme
+import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -19,6 +23,7 @@ import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,8 +34,8 @@ import java.time.LocalDate
 
 /**
  * Renders the real Compose screens to PNG without a device, at the tablet's
- * landscape size. Run with `./gradlew :app:testDebugUnitTest`; images land in
- * `docs/ux/current`.
+ * landscape size (1280x800 dp). Run with `./gradlew :app:testDebugUnitTest`;
+ * images land in `docs/ux/proposed`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -41,35 +46,51 @@ class ScreenshotTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
+    /** Behaves like real lights for power and brightness, so screenshots show the result of a tap. */
     private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
         override val devices = MutableStateFlow(list)
         override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {}
+        override suspend fun execute(deviceId: String, command: Command) {
+            devices.update { all ->
+                val target = all.firstOrNull { it.id == deviceId } ?: return@update all
+                val ids = if (target.memberIds.isNotEmpty()) target.memberIds.toSet() else setOf(deviceId)
+                all.map { d ->
+                    if (d.id !in ids) d else when (command) {
+                        is Command.SetPower -> d.copy(state = d.state.copy(on = command.on))
+                        is Command.SetLevel -> d.copy(state = d.state.copy(on = command.level > 0f, level = command.level))
+                        else -> d
+                    }
+                }
+            }
+        }
     }
 
-    private fun populate() {
+    private lateinit var lights: FakeDriver
+
+    private fun populate(done: Boolean = true) {
+        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true) }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
+        val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
-        fun light(n: Int, name: String, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
-            Device("casambi:unit:$n", name, DeviceKind.LIGHT, if (n % 2 == 0) dim else full, DeviceState(online = online, on = on, level = level), room = room)
-        graph.home.addDriver(
-            FakeDriver(
-                "casambi",
-                listOf(
-                    light(1, "Kitchen Island", "Kitchen", true, 0.8f),
-                    light(2, "Kitchen Ceiling", "Kitchen", false),
-                    light(3, "Floor Lamp", "Living Room", true, 0.35f),
-                    light(4, "Sofa Spots", "Living Room", true, 0.6f),
-                    light(5, "Dining Pendant", "Living Room", false),
-                    light(6, "Bedside Lamp", "Bedroom", false),
-                    light(7, "Wardrobe", "Bedroom", false, online = false),
-                    Device("casambi:group:1", "Downstairs", DeviceKind.LIGHT_GROUP, full, DeviceState(on = true, level = 0.6f)),
-                    Device("casambi:scene:1", "Movie Night", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
-                    Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
-                    Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
-                ),
+        fun light(n: Int, name: String, room: String, caps: Set<Capability>, on: Boolean, level: Float = 0.8f, online: Boolean = true, kelvin: Int? = null) =
+            Device("casambi:unit:$n", name, DeviceKind.LIGHT, caps, DeviceState(online = online, on = on, level = level, colorTempK = kelvin), room = room, colorTempRangeK = 2200..6000)
+        lights = FakeDriver(
+            "casambi",
+            listOf(
+                light(1, "Kitchen Island", "Kitchen", full, true, 0.8f, kelvin = 4000),
+                light(2, "Kitchen Ceiling", "Kitchen", white, false),
+                light(3, "Floor Lamp", "Living Room", full, true, 0.35f, kelvin = 2700),
+                light(4, "Sofa Spots", "Living Room", white, true, 0.6f, kelvin = 2700),
+                light(5, "Dining Pendant", "Living Room", dim, false),
+                light(6, "Bedside Lamp", "Bedroom", full, false),
+                light(7, "Wardrobe", "Bedroom", dim, false, online = false),
+                light(8, "Hallway", "Hall", dim, false),
+                Device("casambi:scene:1", "Movie Night", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+                Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+                Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
             ),
         )
+        graph.home.addDriver(lights)
         graph.home.addDriver(
             FakeDriver(
                 "androidtv",
@@ -80,49 +101,125 @@ class ScreenshotTest {
         graph.showWeatherForPreview(
             WeatherReport("Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0), listOf(WeatherDay(today, 7.0, 14.0, 2, 30), WeatherDay(today.plusDays(1), 5.0, 11.0, 61, 80))),
         )
-        graph.timers.start(540, "pasta")
+        idleVoice()
     }
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("../docs/ux/current/$name.png")
+    private fun idleVoice() = graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
+
+    private fun show() {
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}) }
+        compose.waitForIdle()
+    }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+    }
+
+    @Test
+    fun home() {
+        populate()
+        show()
+        shot("01-home")
+
+        graph.timers.start(540, "pasta")
+        compose.onNodeWithText("Movie Night").performClick()
+        shot("02-home-scene-and-timer")
+
+        compose.onNodeWithText("All off").performClick()
+        shot("03-home-all-off-undo")
+    }
+
+    @Test
+    fun roomPanel() {
+        populate()
+        show()
+        compose.onNodeWithText("3 lights").performClick()
+        shot("04-room-panel")
+    }
+
+    @Test
+    fun remotePanel() {
+        populate()
+        show()
+        compose.onNodeWithText("Remote").performClick()
+        shot("05-tv-remote")
+    }
+
+    @Test
+    fun assistantStates() {
+        populate()
+        show()
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true))
+        shot("06-assistant-listening")
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.THINKING, heard = "make the living room cosy", slow = true, micActive = true))
+        shot("07-assistant-working")
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", micActive = true))
+        shot("08-assistant-answer")
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = "I didn't catch that.", micActive = true))
+        shot("09-assistant-didnt-catch")
+    }
+
+    @Test
+    fun lightsNotResponding() {
+        populate()
+        lights.status.value = DriverStatus.DISCONNECTED
+        lights.devices.update { all -> all.map { if (it.kind == DeviceKind.LIGHT) it.copy(state = it.state.copy(online = false)) else it } }
+        show()
+        shot("10-home-lights-not-responding")
+    }
+
+    @Test
+    fun idleClock() {
+        populate()
+        graph.timers.start(540, "pasta")
+        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
+        shot("11-idle-day")
+    }
+
+    @Test
+    fun idleClockAtNight() {
+        populate()
+        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = true) {} } }
+        shot("12-idle-night")
+    }
 
     @Test
     fun firstRun() {
-        compose.setContent { AppRoot(graph, onRequestPermissions = {}, onVoiceSettingChanged = {}) }
-        compose.waitForIdle()
-        shot("01-first-run")
-    }
-
-    @Test
-    fun dashboard() {
-        populate()
-        compose.setContent { AppRoot(graph, onRequestPermissions = {}, onVoiceSettingChanged = {}) }
-        compose.waitForIdle()
-        shot("02-dashboard")
-        graph.voice.submitText("turn off the kitchen")
-        compose.waitForIdle()
-        shot("03-dashboard-after-command")
+        show()
+        shot("13-setup-welcome")
+        compose.onNodeWithText("Start").performClick()
+        shot("14-setup-lights")
+        compose.onNodeWithText("Later").performClick()
+        compose.onNodeWithText("Later").performClick()
+        shot("15-setup-voice")
+        compose.onNodeWithText("Later").performClick()
+        compose.onNodeWithText("Later").performClick()
+        compose.onNodeWithText("Later").performClick()
+        shot("16-setup-ready")
+        compose.onNodeWithText("Go to the dashboard").performClick()
+        shot("17-home-nothing-set-up")
     }
 
     @Test
     fun settings() {
         populate()
-        compose.setContent { AppRoot(graph, onRequestPermissions = {}, onVoiceSettingChanged = {}) }
+        show()
         compose.onNodeWithText("Settings").performClick()
-        compose.waitForIdle()
-        shot("04-settings-top")
-        compose.onNodeWithText("Models").performScrollTo()
-        compose.waitForIdle()
-        shot("05-settings-models")
-        compose.onNodeWithText("Check the assistant").performScrollTo()
-        compose.waitForIdle()
-        shot("06-settings-bottom")
+        shot("18-settings-status")
+        compose.onAllNodesWithText("Voice")[0].performClick()
+        shot("19-settings-voice")
+        compose.onAllNodesWithText("Privacy")[0].performClick()
+        shot("20-settings-privacy")
+        compose.onAllNodesWithText("Advanced")[0].performClick()
+        shot("21-settings-advanced")
     }
 
     @Test
     fun apps() {
-        compose.setContent { AppRoot(graph, onRequestPermissions = {}, onVoiceSettingChanged = {}) }
+        populate()
+        show()
         compose.onNodeWithText("Apps").performClick()
-        compose.waitForIdle()
-        shot("07-apps")
+        shot("22-apps")
     }
 }

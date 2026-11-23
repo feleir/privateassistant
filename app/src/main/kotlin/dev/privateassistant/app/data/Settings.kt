@@ -29,6 +29,8 @@ data class AppSettings(
     /** True when the weather location was guessed from the time zone rather than measured or typed. */
     val locationApproximate: Boolean = false,
     val onboardingDone: Boolean = false,
+    /** Dim to a clock-only screen when nobody has used the tablet for a while. */
+    val ambientMode: Boolean = true,
 )
 
 /** App settings as one JSON file. Small, human-readable and trivially backed up. */
