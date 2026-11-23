@@ -31,7 +31,7 @@ Highest risk first.
 4. **The app's Android layer is untested.** Bluetooth GATT, the microphone service, audio playback and the UI have only been compiled.
 5. **Language model download address is unverified.** Hugging Face was unreachable from the build environment. Settings lets you change the address or import the file.
 6. **TV app shortcuts are best-effort** deep links from community usage.
-7. **Wake phrases are a fixed list** (hey home, okay home, hey computer, …) because the model cannot tokenise new phrases on the device.
+7. **Wake phrase accuracy is unmeasured.** Any typed English phrase works without training, but short or common phrases will trigger falsely; a trained model would be more robust.
 8. **No barge-in.** The microphone is ignored while the assistant speaks.
 9. **Language model speed** on the Kompanio 540 is unmeasured.
 10. **Voice does not start by itself after a reboot** until the dashboard is on screen; Android forbids starting microphone services from the background. As the home screen this happens anyway.

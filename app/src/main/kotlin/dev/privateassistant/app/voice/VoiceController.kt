@@ -14,6 +14,7 @@ import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.assistant.AssistantReply
+import dev.privateassistant.core.WakePhraseTokenizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,7 +158,11 @@ class VoiceController(
         try {
             val s = settings.value
             val keywords = File(context.filesDir, "keywords.txt")
-            val tokens = ModelCatalog.wakePhrases[s.wakePhrase] ?: ModelCatalog.wakePhrases.values.first()
+            // The wake model is open-vocabulary: the phrase only has to be split into its sub-word pieces.
+            val tokenizer = WakePhraseTokenizer.load(File(models.path(ModelCatalog.WAKE), "bpe.model").readBytes())
+            val tokens = tokenizer.tokenize(s.wakePhrase) ?: tokenizer.tokenize(DEFAULT_WAKE_PHRASE)!!.also {
+                _state.update { st -> st.copy(problem = "“${s.wakePhrase}” can't be used as a wake phrase; using “$DEFAULT_WAKE_PHRASE”.") }
+            }
             keywords.writeText("$tokens @wake\n")
             // Sensitivity 0 → 0.10 (triggers easily), 1 → 0.50 (strict).
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, 0.10f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f))
@@ -254,6 +259,7 @@ class VoiceController(
 
     companion object {
         private const val TAG = "Voice"
+        const val DEFAULT_WAKE_PHRASE = "hey home"
         private const val CHUNK = 1600 // 100 ms
         private const val NO_SPEECH_MS = 6000L
         private const val MAX_UTTERANCE_MS = 15000L

@@ -254,15 +254,28 @@ private fun VoiceSection(graph: AppGraph, onRequestPermissions: () -> Unit, onVo
             ErrorText(voice.problem)
             ToggleRow("Listen for the wake phrase", settings.wakeWordEnabled) { on -> graph.settings.update { it.copy(wakeWordEnabled = on) } }
             Text("Wake phrase", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Any English phrase works, no training needed. Two or three words with several syllables are recognised most reliably; letters only.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            var phrase by remember(settings.wakePhrase) { mutableStateOf(settings.wakePhrase) }
+            val valid = phrase.isNotBlank() && phrase.all { it.isLetter() && it.code < 128 || it == ' ' || it == '\'' }
+            fun save(value: String) {
+                graph.settings.update { it.copy(wakePhrase = value.trim().lowercase()) }
+                graph.voice.restart()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = phrase, onValueChange = { phrase = it }, singleLine = true, isError = !valid, modifier = Modifier.width(320.dp))
+                if (valid && phrase.trim().lowercase() != settings.wakePhrase) Button(onClick = { save(phrase) }) { Text("Use") }
+            }
+            if (!valid) ErrorText("Use letters and spaces only.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (phrase in ModelCatalog.wakePhrases.keys) {
+                for (suggestion in ModelCatalog.wakePhraseSuggestions) {
                     FilterChip(
-                        selected = settings.wakePhrase == phrase,
-                        onClick = {
-                            graph.settings.update { it.copy(wakePhrase = phrase) }
-                            graph.voice.restart()
-                        },
-                        label = { Text(phrase.replaceFirstChar { it.uppercase() }) },
+                        selected = settings.wakePhrase == suggestion,
+                        onClick = { save(suggestion) },
+                        label = { Text(suggestion.replaceFirstChar { it.uppercase() }) },
                     )
                 }
             }

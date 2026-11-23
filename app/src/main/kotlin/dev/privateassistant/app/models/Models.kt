@@ -67,19 +67,8 @@ object ModelCatalog {
 
     val all = listOf(WAKE, VAD, STT, TTS, LLM)
 
-    /** Wake phrases pre-tokenised for the wake-word model's vocabulary (it cannot tokenise on device). */
-    val wakePhrases: Map<String, String> = linkedMapOf(
-        "hey home" to "▁HE Y ▁HOME",
-        "okay home" to "▁OKAY ▁HOME",
-        "hello home" to "▁HE LL O ▁HOME",
-        "hey house" to "▁HE Y ▁HOUSE",
-        "hey computer" to "▁HE Y ▁COMP U TER",
-        "okay computer" to "▁OKAY ▁COMP U TER",
-        "computer" to "▁COMP U TER",
-        "hey jarvis" to "▁HE Y ▁JA R VI S",
-        "hey assistant" to "▁HE Y ▁AS S IST ANT",
-        "hey casa" to "▁HE Y ▁CA S A",
-    )
+    /** Suggestions only: any English phrase can be typed in Settings. */
+    val wakePhraseSuggestions = listOf("hey home", "okay home", "hey computer", "hey jarvis", "hello house")
 
     /** Hosts model downloads may touch, including the CDNs the two sites redirect to. */
     val downloadHosts = setOf(
