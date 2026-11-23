@@ -426,6 +426,6 @@ private fun PrivacySection(graph: AppGraph) {
         // Recomputed whenever settings change, because feeds add hosts.
         val hosts = remember(settings) { graph.allowedHosts.sorted() }
         Text("Information lookups can only reach: ${hosts.joinToString(", ")}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Other connections: api.casambi.com when a Casambi network is added or its configuration changes, and model downloads you start above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Other connections: Casambi's servers when a Casambi network is added, and model downloads you start above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

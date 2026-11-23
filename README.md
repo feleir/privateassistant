@@ -1,5 +1,11 @@
 # privateassistant
 
-A private, on-device home assistant and launcher for an Android tablet: voice and touch control of Casambi lights and a Xiaomi Mi Box, with speech and the language model running locally.
+A private, on-device home assistant and launcher for an Android tablet: voice and touch control of Casambi lights and an Android TV box, with speech recognition and the language model running locally.
 
-Nothing is built yet. The investigation and implementation plan are in [docs/PLAN.md](docs/PLAN.md).
+- [docs/PLAN.md](docs/PLAN.md) — investigation, architecture and decisions
+- [docs/STATUS.md](docs/STATUS.md) — what is built, what is tested, known gaps
+- [docs/TESTING.md](docs/TESTING.md) — installing and trying it on the tablet
+
+Build: `./gradlew test :app:assembleDebug` (JDK 21, Android SDK 36).
+
+The Casambi and Android TV modules are Kotlin ports of Apache-2.0 projects; see `casambi/NOTICE` and `androidtv/NOTICE`.

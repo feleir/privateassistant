@@ -1,7 +1,10 @@
 # Private on-device home assistant — investigation and plan
 
-Status: investigation, November 2026. Nothing is built yet.
-Facts marked **[verify]** come from a single source or from memory and are checked in Phase 0 before any code depends on them.
+Status: first implementation written, November 2026. It builds and its unit tests pass, but **nothing has been run on a tablet or against real lights or a real TV yet**. See [STATUS.md](STATUS.md) for what exists and [TESTING.md](TESTING.md) for how to try it.
+
+Decisions since the first draft: Alexa Tablet 11 (8 GB), English, Casambi Evolution **and** Classic, Xiaomi TV Box S 2nd gen, allowlisted internet for weather and news.
+
+Facts marked **[verify]** come from a single source or from memory and still need checking on hardware.
 
 ## 1. What we are building
 
@@ -134,68 +137,26 @@ Guardrails: the model can only call registered tools; arguments are validated; n
 - A tablet on permanent charge degrades its battery. Use a charge limiter if the device offers one, otherwise a smart plug cycling 40–80 %.
 - Tablet microphones are near-field. Expect good wake-word pickup at 2–3 m in a quiet room, worse with the TV on. Echo cancellation is needed so the assistant does not hear itself.
 
-## 5. Proposed tech stack and repo layout
+## 5. What was built
 
-Kotlin, Jetpack Compose, coroutines/Flow, Room (device registry), protobuf-lite, sherpa-onnx, ONNX Runtime, LiteRT-LM. Min SDK 33.
+The plan's phases 1–5 were implemented in one pass; hardware validation (the old Phase 0) now comes next. Module layout, test coverage and known gaps are in [STATUS.md](STATUS.md); the on-device test procedure is in [TESTING.md](TESTING.md).
 
-```
-app/                  launcher activity, navigation, settings, onboarding
-core/home/            device registry, capability interfaces, tool definitions
-driver/casambi/       BLE transport, crypto, packet codec, cloud key fetch
-driver/androidtv/     pairing, TLS, protobuf remote messages
-voice/                audio capture, wake word, VAD, STT, TTS, service
-assistant/            fast-path matcher, LLM runtime, tool-call validation
-info/                 time, timers, weather, calendar
-tools/                desktop scripts used in Phase 0 and for fine-tuning data
-```
+Changes from the original design:
 
-The two drivers are pure-Kotlin modules with protocol codecs unit-tested on the JVM against captured packets, so most of the risky code is testable without hardware.
+- Wake word uses sherpa-onnx open-vocabulary keyword spotting instead of openWakeWord: one speech library, and the phrase is chosen from a list without training a model.
+- Speech recognition is Moonshine Base (English), run after voice-activity detection finds the end of the sentence.
+- The language model is Gemma 4 E2B with LiteRT-LM's native tool calling. FunctionGemma is not used yet.
+- Classic Casambi firmware is supported alongside Evolution, ported from the `casambi-bt-revamped` fork.
+- Casambi's cloud is contacted only when a network is added (to fetch keys), not on every connection.
 
-## 6. Plan
+## 6. Next steps
 
-Estimates assume one developer, part-time; the order is by risk.
+1. Install on the tablet and walk through [TESTING.md](TESTING.md).
+2. Fix what real hardware reveals — expect most issues in Casambi authentication and TV certificate handling.
+3. Measure latency and wake-word accuracy; decide whether FunctionGemma or a custom wake word is needed.
+4. Harden: week-long soak test, battery charge limiting, kiosk behaviour.
 
-### Phase 0 — Validate on real hardware before writing the app (≈1 week)
-
-No app code. Each item is pass/fail and can change the plan.
-
-1. **Casambi**: run `casambi-bt`'s demo from a laptop against the real network. Confirms firmware generation, security configuration, and that on/off, dim, colour temperature and scenes work.
-2. **Mi Box**: pair with `androidtvremote2` from a laptop. Confirm keys, app launch, and wake from standby.
-3. **Tablet**: confirm exact model/SoC; set a third-party launcher as default; disable Alexa hands-free; check developer options and sideloading.
-4. **Models**: install Google AI Edge Gallery, benchmark Gemma 4 E2B and FunctionGemma; install the sherpa-onnx demo APKs and test STT and TTS in the target language from across the room.
-
-Exit: a go/no-go per component and measured latency numbers replacing every **[verify]** above.
-
-### Phase 1 — App skeleton and launcher (≈1–2 weeks)
-Home activity, dashboard with fake devices, registry, tool layer, settings, boot behaviour. Usable as a launcher at the end.
-
-### Phase 2 — Casambi driver (≈2–3 weeks)
-Port handshake, crypto and codec; key fetch and cache; discovery; reconnect logic; units, groups, scenes; live state. **Milestone: lights controllable by touch.**
-
-### Phase 3 — Android TV driver (≈1–2 weeks)
-Certificate generation, PIN pairing UI, remote session, on-screen remote, app shortcuts. **Milestone: touch-only product complete.**
-
-### Phase 4 — Voice pipeline and fast path (≈2 weeks)
-Foreground service, wake word, VAD, STT, TTS, echo handling, fast-path matcher. **Milestone: "turn off the kitchen" works by voice, with no LLM.**
-
-### Phase 5 — SLM (≈2 weeks)
-LiteRT-LM integration, tool-calling prompt, validation, load/unload policy, conversational answers, an evaluation set of ~200 utterances to measure accuracy before and after any change.
-
-### Phase 6 — Information and hardening (≈2 weeks)
-Weather, timers, alarms, calendar; kiosk polish; screen dimming and presence wake; week-long soak test for leaks, BLE drops and thermals.
-
-### Later
-Custom-trained wake word; FunctionGemma fine-tuned on the home's own vocabulary; Matter and other drivers; routines; a second tablet as a satellite; optional Home Assistant bridge.
-
-## 7. Decisions needed
-
-1. **Which tablet exactly** (8, 11 or 12 Pro) — or is it not bought yet?
-2. **Language(s)** for speech. This decides the STT and TTS models and whether the wake word must be custom-trained.
-3. **Casambi network**: Evolution or Classic firmware, and roughly how many luminaires? Classic changes the Phase 2 source material.
-4. **Mi Box model** (Mi Box S, TV Box S 2nd/3rd gen).
-5. **Internet policy**: fully offline, or allowlisted lookups (weather, news)?
-
-## 8. Sources
+## 7. Sources
 
 - Alexa Tablet line: https://9to5google.com/2026/10/08/amazon-alexa-tablets-2026-play-store-support/ · https://9to5google.com/2026/11/18/amazon-alexa-tablet-8-review/
 - Casambi BLE: https://github.com/lkempf/casambi-bt · https://github.com/lkempf/casambi-bt-hass · Classic fork https://github.com/hellqvio86/casambi-classic-ble
