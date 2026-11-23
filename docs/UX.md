@@ -100,6 +100,40 @@ All five agreed on the core problems:
 - **Solid amber cards.** The design director found them too dominant and suggested a dark card with an amber edge. They stay solid: it is the state that was measured as readable across a room and without colour vision. Their controls were darkened instead.
 - **Switching the TV off.** One reviewer asked for press-and-hold; accessibility asked that nothing need a long press. It is two taps.
 
+## Themes and icons, and their critique round
+
+Added after the main redesign, then reviewed by the design director, the accessibility specialist and the family user.
+
+**Themes** ([Midnight](ux/proposed/23-theme-midnight.png), [Dusk](ux/proposed/23-theme-dusk.png), [Paper](ux/proposed/23-theme-paper.png), [picker](ux/proposed/27-settings-appearance.png))
+
+- Three themes: Midnight (blue-black), Dusk (warm brown) and Paper (light). A fourth, Graphite, was dropped after two reviewers found the dark themes indistinguishable from across a room.
+- **Automatic is the default**: light in daylight, dark otherwise, using the forecast's sunrise and sunset (07:00–17:00 without one). It changes only while the idle clock is showing, so the screen never flips in someone's hands. It uses whichever dark theme was picked last.
+- A test checks every theme against contrast thresholds. The critique found pairings the first version of the test let through, and those are now covered.
+
+**Icons** ([chooser](ux/proposed/28-room-icon-chooser.png))
+
+- Each room gets a picture guessed from its name; tapping the picture in the room's panel changes it. Each scene gets one from its name.
+- The app has a proper icon for the tablet's app list.
+
+**What the critique changed**
+
+- In Paper, a lit amber card was only 1.55:1 against the page. Lit rooms there now have a dark edge and a deeper amber.
+- The status bulb grew from 22 to 32 dp and the status text to 24 sp, since after the icons they carry on/off together with the card's fill.
+- Outlined buttons had an edge of about 1.5:1 in every theme; they now use the outline colour (at least 3:1).
+- "Selected" was drawn four different ways. It is now one: filled with the text colour, plus a tick, everywhere.
+- A selected scene keeps its picture.
+- When the tablet itself loses the lights (Bluetooth off), rooms are greyed as "Not connected" with one warning, instead of every card turning red ([26](ux/proposed/26-theme-paper-no-signal.png)).
+- Icon guesses matched substrings: "Garden" got a sofa (it contains "den") and "Master bathroom" a bed. They now match whole words in a deliberate order.
+- The icon chooser opened below the visible area; it now opens at the top of the panel.
+- The "tap to turn off" hint disappears after the cards have been tapped eight times.
+
+**Left for later**
+
+- With Paper, the screen goes from cream to the black idle clock every time it idles.
+- The kitchen and hall pictures are still not obvious without their names.
+- An ambient light sensor would be a better trigger for Automatic than sunrise and sunset.
+- Status dots on the Status page are still colour-coded (words sit beside them).
+
 ## Not done
 
 Raised by reviewers and left for later:

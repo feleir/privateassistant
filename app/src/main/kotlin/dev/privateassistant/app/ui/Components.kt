@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
@@ -81,6 +84,8 @@ fun LevelBar(
     valueText: (Float) -> String = { "${(it * 100).roundToInt()}%" },
     textOnFill: Color = Ink.OnLight,
     textOnTrack: Color = Ink.Text,
+    /** Marks where 100% is when the empty track is close in tone to what surrounds it. */
+    edge: Color? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(value) }
@@ -91,6 +96,7 @@ fun LevelBar(
             .height(height)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(track)
+            .then(if (edge != null) Modifier.border(2.dp, edge, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
             .semantics {
                 contentDescription = label
@@ -170,8 +176,10 @@ fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled
 
 /** A side panel that slides over the right of the screen; the dashboard stays visible behind it. */
 @Composable
-fun SidePanel(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClickLabel = "Close", onClick = onClose)) {
+fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    // A lighter veil over a light theme: the same black would turn the page behind it muddy.
+    val veil = if (Ink.palette.isLight) Color(0x59000000) else Color(0x99000000)
+    Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = "Close", onClick = onClose)) {
         Column(
             Modifier
                 .align(Alignment.CenterEnd)
@@ -184,7 +192,8 @@ fun SidePanel(title: String, onClose: () -> Unit, content: @Composable () -> Uni
                 .padding(Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Dim.Gap),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                leading?.invoke()
                 Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onClose, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
             }
@@ -255,3 +264,34 @@ fun rememberPermissionRequest(vararg permissions: String, onGranted: () -> Unit 
 
 /** Outline used for anything that is off: visible by shape, not by a slightly different fill. */
 fun Modifier.offOutline(radius: Dp = Dim.CardRadius): Modifier = border(2.dp, Ink.Outline, RoundedCornerShape(radius))
+
+/**
+ * The one way anything is shown as chosen, in every theme: the chip is filled
+ * with the text colour, its label takes the page colour, and a tick is added.
+ * An unchosen chip is an outline. So "selected" never depends on a subtle fill.
+ */
+@Composable
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, height: Dp = Dim.Touch) {
+    val shape = RoundedCornerShape(Dim.ControlRadius)
+    val ink = if (selected) Ink.Background else Ink.Text
+    Row(
+        modifier
+            .height(height)
+            .clip(shape)
+            .background(if (selected) Ink.Text else Ink.Card)
+            .border(1.dp, Ink.Outline, shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** On a light page a white card has no edge of its own, so cards get a hairline there. */
+fun Modifier.cardEdge(radius: Dp = Dim.CardRadius): Modifier =
+    if (Ink.palette.isLight) border(1.dp, Ink.Hairline, RoundedCornerShape(radius)) else this

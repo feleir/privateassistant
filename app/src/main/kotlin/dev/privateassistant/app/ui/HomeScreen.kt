@@ -48,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -115,6 +118,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val activeScene by graph.activeScene.collectAsStateWithLifecycle()
     val tvStatus by (graph.home.driver("androidtv") ?: graph.tv).status.collectAsStateWithLifecycle()
     val found by graph.casambi.found.collectAsStateWithLifecycle()
+    val lightsStatus by (graph.home.driver("casambi") ?: graph.casambi).status.collectAsStateWithLifecycle()
     val health = rememberHealth(graph)
 
     val rooms = remember(devices) { roomsOf(devices) }
@@ -162,7 +166,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                             undo = graph.allOff()
                         }
                     }
-                    RoomGrid(rooms, graph, Modifier.weight(1f)) { openRoom = it.name }
+                    RoomGrid(rooms, graph, Modifier.weight(1f), linkDown = lightsStatus != DriverStatus.CONNECTED && rooms.all { it.allSilent }) { openRoom = it.name }
                 }
                 if (tv == null || tvStatus == DriverStatus.NOT_CONFIGURED) {
                     TvNotPaired { onOpenSettings(SettingsSection.TV) }
@@ -206,7 +210,7 @@ private fun ClockBlock(weather: WeatherReport?) {
                 Spacer(Modifier.height(Dim.Gap))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (day in later) {
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).padding(12.dp)) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius).padding(12.dp)) {
                             Text(day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH), style = MaterialTheme.typography.titleSmall)
                             Text("${day.max.roundToInt()}° / ${day.min.roundToInt()}°", style = MaterialTheme.typography.titleMedium)
                             Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -228,7 +232,7 @@ private fun TimerCard(timer: CountdownTimer, onStop: () -> Unit) {
         }
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -246,7 +250,7 @@ private fun TimerCard(timer: CountdownTimer, onStop: () -> Unit) {
 @Composable
 private fun Warning(item: HealthItem, onFix: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).clickable(onClickLabel = "Fix", onClick = onFix).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius).clickable(onClickLabel = "Fix", onClick = onFix).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -271,25 +275,7 @@ private fun SceneRow(scenes: List<Device>, active: String?, lightsOn: Boolean, u
     Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (scene in scenes) {
-                val selected = scene.id == active
-                // Every button has an edge; the chosen scene is a filled light chip with a tick.
-                Row(
-                    Modifier
-                        .height(64.dp)
-                        .clip(RoundedCornerShape(Dim.ControlRadius))
-                        .background(if (selected) Ink.Text else Ink.Card)
-                        .border(1.dp, Ink.Outline, RoundedCornerShape(Dim.ControlRadius))
-                        .clickable(role = Role.Button, onClickLabel = "Start scene") { onScene(scene) }
-                        .semantics { if (selected) stateDescription = "Active" }
-                        .padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val ink = if (selected) Ink.Background else Ink.Text
-                    // The chosen scene swaps its picture for a tick, so "active" is a shape as well as a fill.
-                    Icon(if (selected) Icons.Default.Check else SceneIcons.forScene(scene.name), contentDescription = null, modifier = Modifier.size(24.dp), tint = ink)
-                    Text(scene.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = ink)
-                }
+                ChoiceChip(scene.name, scene.id == active, { onScene(scene) }, icon = SceneIcons.forScene(scene.name), height = 64.dp)
             }
         }
         val enabled = lightsOn || undoAvailable
@@ -312,7 +298,7 @@ private fun SceneRow(scenes: List<Device>, active: String?, lightsOn: Boolean, u
 }
 
 @Composable
-private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, onOpen: (Room) -> Unit) {
+private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, linkDown: Boolean, onOpen: (Room) -> Unit) {
     val columns = if (rooms.size <= 4) 2 else 3
     val rows = rooms.chunked(columns)
     // Up to six rooms fit without scrolling; a larger home scrolls this area only.
@@ -323,7 +309,7 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, onO
                 (if (rows.size > 2) Modifier.height(232.dp) else Modifier.weight(1f)).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dim.Gap),
             ) {
-                for (room in row) RoomCard(room, graph, Modifier.weight(1f).fillMaxHeight()) { onOpen(room) }
+                for (room in row) RoomCard(room, graph, Modifier.weight(1f).fillMaxHeight(), linkDown) { onOpen(room) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -337,12 +323,14 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, onO
  * and wording, never in hue alone.
  */
 @Composable
-private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: () -> Unit) {
-    val roomIcons = graph.settings.settings.collectAsStateWithLifecycle().value.home.roomIcons
-    val silent = room.allSilent
-    val on = room.anyOn && !silent
+private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: Boolean, onOpen: () -> Unit) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    // When the tablet itself has lost the lights, every room is unreachable for one shared reason.
+    // That is one warning (in the left pane), not a red card per room.
+    val silent = room.allSilent && !linkDown
+    val on = room.anyOn && !silent && !linkDown
     val container = if (on) Ink.LightOn else Ink.Card
-    val content = if (on) Ink.OnLight else Ink.Text
+    val content = if (on) Ink.OnLight else if (linkDown) Ink.TextSecondary else Ink.Text
     // Controls on amber are solid dark with amber marks (9:1), not a faint tint of the card.
     val control = if (on) Ink.OnLight else Ink.Raised
     val onControl = if (on) Ink.LightOn else Ink.Text
@@ -351,41 +339,70 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: ()
         modifier
             .clip(shape)
             .background(container)
-            .then(if (silent) Modifier.border(2.dp, Ink.Alert, shape) else if (on) Modifier else Modifier.offOutline())
-            .toggleable(value = on, enabled = !silent, role = Role.Switch) { room.send(graph, Command.SetPower(it)) }
-            .semantics { stateDescription = room.summary }
+            .then(
+                when {
+                    silent -> Modifier.border(2.dp, Ink.Alert, shape)
+                    linkDown -> Modifier.border(1.dp, Ink.Hairline, shape)
+                    // On a light page an amber card needs an edge as crisp as the outline of an off card.
+                    on -> if (Ink.palette.isLight) Modifier.border(3.dp, Ink.OnLight, shape) else Modifier
+                    else -> Modifier.offOutline()
+                },
+            )
+            .toggleable(value = on, enabled = !silent && !linkDown, role = Role.Switch) {
+                graph.settings.update { s -> s.copy(roomTaps = s.roomTaps + 1) }
+                room.send(graph, Command.SetPower(it))
+            }
+            .semantics { stateDescription = if (linkDown) "Not connected" else room.summary }
             .padding(20.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // The room's own picture identifies it; the small bulb beside the status carries on/off.
-            Icon(
-                if (silent) Icons.Default.Warning else RoomIcons.forRoom(room.name, roomIcons).image,
-                contentDescription = null,
-                tint = if (silent) Ink.Alert else content,
-                modifier = Modifier.size(40.dp),
-            )
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // The room's own picture identifies it from across the kitchen; the bulb beside the status carries on/off.
+            Icon(RoomIcons.forRoom(room.name, settings.home.roomIcons).image, contentDescription = null, tint = content, modifier = Modifier.size(56.dp))
             Column(Modifier.weight(1f)) {
                 Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!silent) Icon(if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
-                    Text(room.summary, style = MaterialTheme.typography.titleLarge, color = if (silent) Ink.Alert else content)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        when {
+                            silent -> Icons.Default.Warning
+                            on -> Icons.Filled.Lightbulb
+                            else -> Icons.Outlined.Lightbulb
+                        },
+                        contentDescription = null,
+                        tint = if (silent) Ink.Alert else content,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Text(
+                        if (linkDown) "Not connected" else room.summary,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = if (silent) Ink.Alert else content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                if (!silent && room.silentCount > 0) {
+                // The hint has its own line so it never shortens the status, and it retires once the
+                // gesture has been used a few times.
+                if (settings.roomTaps < 8 && !silent && !linkDown) {
+                    Text("Tap the card to turn ${if (on) "off" else "on"}", style = MaterialTheme.typography.bodySmall, color = content)
+                }
+                if (!silent && !linkDown && room.silentCount > 0) {
                     val names = room.lights.filter { !it.state.online }.joinToString { it.name }
-                    Text("No signal: $names", style = MaterialTheme.typography.bodySmall, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // On an amber card the warning takes the card's dark ink; red on amber is nearly invisible.
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = if (on) content else Ink.Alert, modifier = Modifier.size(18.dp))
+                        Text("No signal: $names", style = MaterialTheme.typography.bodySmall, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-            if (!silent) Text(if (on) "Tap to turn off" else "Tap to turn on", style = MaterialTheme.typography.bodySmall, color = content)
         }
         Spacer(Modifier.weight(1f))
         // The control row swallows taps, so a near miss on − or + never switches the room.
         Row(
-            Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null) {},
+            Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (silent) {
-                Text("Can't reach these lights", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary, modifier = Modifier.weight(1f))
+            if (silent || linkDown) {
+                Text(if (linkDown) "" else "Can't reach these lights", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary, modifier = Modifier.weight(1f))
             } else if (room.canDim) {
                 StepButton("−", "Dim ${room.name}", { room.send(graph, Command.SetLevel((room.level - 0.1f).coerceAtLeast(0.05f))) }, enabled = on, container = control, content = onControl)
                 LevelBar(
@@ -395,8 +412,10 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: ()
                     modifier = Modifier.weight(1f),
                     fill = androidx.compose.ui.graphics.SolidColor(if (on) Ink.OnLight else Ink.Outline),
                     track = if (on) Ink.OnLight.copy(alpha = 0.25f) else Ink.Raised,
-                    textOnFill = onControl,
+                    // On an off room the fill is the outline grey, which needs the page colour on it to be readable.
+                    textOnFill = if (on) onControl else Ink.Background,
                     textOnTrack = content,
+                    edge = if (on) Ink.OnLight else null,
                     valueText = { if (it <= 0f) "Off" else "${(it * 100).roundToInt()}%" },
                 )
                 StepButton("+", "Brighten ${room.name}", { room.send(graph, Command.SetLevel((room.level + 0.1f).coerceAtMost(1f))) }, container = control, content = onControl)
@@ -422,25 +441,27 @@ private fun RoomPanel(room: Room, graph: AppGraph, onClose: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val current = RoomIcons.forRoom(room.name, settings.home.roomIcons)
     var choosing by remember { mutableStateOf(false) }
-    SidePanel(room.name, onClose) {
+    SidePanel(
+        room.name,
+        onClose,
+        // The room's picture in the header is the button that changes it.
+        leading = {
+            Box(
+                Modifier.size(Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(if (choosing) Ink.Text else Ink.Raised)
+                    .clickable(role = Role.Button, onClickLabel = "Change this room's picture") { choosing = !choosing },
+                contentAlignment = Alignment.Center,
+            ) { Icon(current.image, contentDescription = "Picture: ${current.label}", tint = if (choosing) Ink.Background else Ink.Text, modifier = Modifier.size(32.dp)) }
+        },
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            for (light in room.lights) LightRow(light, graph)
-            Row(
-                Modifier.fillMaxWidth().height(Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
-                    .clickable(role = Role.Button) { choosing = !choosing }.padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(current.image, contentDescription = null, modifier = Modifier.size(28.dp))
-                Text("Room icon: ${current.label}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(if (choosing) "Close" else "Change", style = MaterialTheme.typography.labelLarge)
-            }
             if (choosing) {
+                Text("Choose a picture for this room", style = MaterialTheme.typography.titleMedium)
                 IconChoices(current.key) { key ->
                     graph.settings.update { it.copy(home = it.home.copy(roomIcons = it.home.roomIcons + (room.name to key))) }
                     choosing = false
                 }
             }
+            for (light in room.lights) LightRow(light, graph)
         }
     }
 }
@@ -448,7 +469,7 @@ private fun RoomPanel(room: Room, graph: AppGraph, onClose: () -> Unit) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (icon in RoomIcons.all) {
             val selected = icon.key == selectedKey
             Column(
@@ -483,12 +504,15 @@ private fun LightRow(light: Device, graph: AppGraph) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                if (!online) Icons.Default.Warning else if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
-                contentDescription = null,
-                tint = if (!online) Ink.Alert else if (on) Ink.LightOn else Ink.TextSecondary,
-                modifier = Modifier.size(28.dp),
-            )
+            // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
+            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (!online) Icons.Default.Warning else if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
+                    contentDescription = null,
+                    tint = if (!online) Ink.Alert else if (on) Ink.LightOn else Ink.TextSecondary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             Text(light.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (!online) "No signal" else if (on) "On" else "Off",
@@ -499,7 +523,7 @@ private fun LightRow(light: Device, graph: AppGraph) {
         if (light.can(Capability.DIM) && online) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StepButton("−", "Dim ${light.name}", { graph.act(light.id, Command.SetLevel((level - 0.1f).coerceAtLeast(0.05f))) }, enabled = on, container = Ink.Card)
-                LevelBar(level, { graph.act(light.id, Command.SetLevel(it.coerceAtLeast(0.05f))) }, "${light.name} brightness", Modifier.weight(1f), track = Ink.Card, valueText = { if (it <= 0f) "Off" else "${(it * 100).roundToInt()}%" })
+                LevelBar(level, { graph.act(light.id, Command.SetLevel(it.coerceAtLeast(0.05f))) }, "${light.name} brightness", Modifier.weight(1f), track = Ink.Card, edge = Ink.Outline, valueText = { if (it <= 0f) "Off" else "${(it * 100).roundToInt()}%" })
                 StepButton("+", "Brighten ${light.name}", { graph.act(light.id, Command.SetLevel((level + 0.1f).coerceAtMost(1f))) }, container = Ink.Card)
             }
         }
@@ -509,20 +533,7 @@ private fun LightRow(light: Device, graph: AppGraph) {
                 for ((label, kelvin) in listOf("Warm" to 2700, "Neutral" to 4000, "Cool" to 5000, "Daylight" to 6000)) {
                     val k = kelvin.coerceIn(range.first, range.last)
                     val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
-                    Row(
-                        Modifier
-                            .weight(1f)
-                            .height(Dim.Touch)
-                            .clip(RoundedCornerShape(Dim.ControlRadius))
-                            .background(Ink.Card)
-                            .then(if (selected) Modifier.offOutline(Dim.ControlRadius) else Modifier)
-                            .clickable(role = Role.Button, onClickLabel = "Set ${light.name} to $label white") { graph.act(light.id, Command.SetColorTemp(k)) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(20.dp).padding(end = 4.dp))
-                        Text(label, style = MaterialTheme.typography.labelLarge)
-                    }
+                    ChoiceChip(label, selected, { graph.act(light.id, Command.SetColorTemp(k)) }, Modifier.weight(1f))
                 }
             }
         }
@@ -532,7 +543,7 @@ private fun LightRow(light: Device, graph: AppGraph) {
 @Composable
 private fun TvNotPaired(onPair: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -557,7 +568,7 @@ private fun TvBar(tv: Device, connected: Boolean, graph: AppGraph, onRemote: () 
         }
     }
     Row(
-        Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

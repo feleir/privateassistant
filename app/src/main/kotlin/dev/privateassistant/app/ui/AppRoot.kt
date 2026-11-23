@@ -70,21 +70,33 @@ fun AppRoot(
     onScreenBrightness: (Float?) -> Unit = {},
     startIdle: Boolean = false,
 ) {
-    val themeSetting by graph.settings.settings.collectAsStateWithLifecycle()
-    val hour by produceState(java.time.LocalTime.now().hour) {
+    val themeSettings by graph.settings.settings.collectAsStateWithLifecycle()
+    val forecast by graph.weather.collectAsStateWithLifecycle()
+    val now by produceState(java.time.LocalDateTime.now()) {
         while (true) {
             delay(60_000)
-            value = java.time.LocalTime.now().hour
+            value = java.time.LocalDateTime.now()
         }
     }
-    HomeTheme(Palettes.resolve(themeSetting.theme, hour)) {
+    var idle by remember { mutableStateOf(startIdle) }
+    val today = forecast?.days?.firstOrNull { it.date == now.toLocalDate() }
+    val wanted = Palettes.resolve(themeSettings.theme, Palettes.isDaylight(now, today?.sunrise, today?.sunset), themeSettings.nightTheme)
+    var shown by remember { mutableStateOf(wanted) }
+    var chosen by remember { mutableStateOf(themeSettings.theme to themeSettings.nightTheme) }
+    // A theme the household picks applies at once. A change caused by sunrise or sunset waits until the
+    // idle clock is showing (or happens at once if idling is off), so the screen never flips in someone's hands.
+    LaunchedEffect(wanted, idle, themeSettings.theme, themeSettings.nightTheme, themeSettings.ambientMode) {
+        val picked = themeSettings.theme to themeSettings.nightTheme
+        if (picked != chosen || idle || !themeSettings.ambientMode || !themeSettings.onboardingDone) shown = wanted
+        chosen = picked
+    }
+    HomeTheme(shown) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
         val voice by graph.voice.state.collectAsStateWithLifecycle()
         var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
         var section by rememberSaveable { mutableStateOf(SettingsSection.STATUS) }
         var rerunSetup by rememberSaveable { mutableStateOf(false) }
         var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        var idle by remember { mutableStateOf(startIdle) }
         val snackbar = remember { SnackbarHostState() }
 
         LaunchedEffect(Unit) { graph.messages.collect { snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
@@ -159,7 +171,7 @@ private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
             val selected = s == current
             Column(
                 Modifier
-                    .size(80.dp)
+                    .size(width = 80.dp, height = 88.dp)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(if (selected) Ink.Raised else Ink.Background)
                     .clickable(role = Role.Tab) { onSelect(s) }
@@ -178,6 +190,7 @@ private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
                     modifier = Modifier.size(28.dp),
                 )
                 Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary)
+                Box(Modifier.padding(top = 4.dp).width(28.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink.Text else Ink.Background))
             }
         }
         Spacer(Modifier.height(0.dp))

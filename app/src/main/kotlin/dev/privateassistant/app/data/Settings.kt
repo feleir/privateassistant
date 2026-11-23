@@ -32,8 +32,12 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** Dim to a clock-only screen when nobody has used the tablet for a while. */
     val ambientMode: Boolean = true,
-    /** A theme key, or "auto" for light by day and dark in the evening. */
-    val theme: String = "midnight",
+    /** A theme key, or "auto" for light in daylight and dark otherwise. Automatic is the default so the screen suits the room without anyone opening Settings. */
+    val theme: String = "auto",
+    /** The dark theme Automatic uses after dark: the last dark theme the household picked. */
+    val nightTheme: String = "midnight",
+    /** How many times a room card has been tapped; the "Tap to turn off" hint retires once the gesture is learnt. */
+    val roomTaps: Int = 0,
 )
 
 /** App settings as one JSON file. Small, human-readable and trivially backed up. */

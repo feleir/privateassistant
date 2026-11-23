@@ -55,7 +55,15 @@ class AllowlistHttp(private val allowedHosts: () -> Set<String>) : HttpFetcher {
 }
 
 data class WeatherNow(val temperature: Double, val feelsLike: Double, val code: Int, val windKmh: Double)
-data class WeatherDay(val date: LocalDate, val min: Double, val max: Double, val code: Int, val rainChance: Int?)
+data class WeatherDay(
+    val date: LocalDate,
+    val min: Double,
+    val max: Double,
+    val code: Int,
+    val rainChance: Int?,
+    val sunrise: LocalDateTime? = null,
+    val sunset: LocalDateTime? = null,
+)
 data class WeatherReport(val place: String, val unit: String, val now: WeatherNow, val days: List<WeatherDay>)
 data class Place(val name: String, val latitude: Double, val longitude: Double)
 
@@ -79,7 +87,7 @@ class WeatherProvider(private val http: HttpFetcher) {
         val body = http.get(
             "https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}" +
                 "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
-                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
                 "&timezone=auto&forecast_days=4$unit",
         )
         return parse(body, place.name, fahrenheit)
@@ -98,6 +106,8 @@ class WeatherProvider(private val http: HttpFetcher) {
                 arr("temperature_2m_max")[i].jsonPrimitive.double,
                 arr("weather_code")[i].jsonPrimitive.int,
                 daily["precipitation_probability_max"]?.jsonArray?.get(i)?.jsonPrimitive?.content?.toDoubleOrNull()?.toInt(),
+                sunrise = time(daily, "sunrise", i),
+                sunset = time(daily, "sunset", i),
             )
         }
         return WeatherReport(
@@ -112,6 +122,9 @@ class WeatherProvider(private val http: HttpFetcher) {
             days,
         )
     }
+
+    private fun time(daily: JsonObject, key: String, index: Int): LocalDateTime? =
+        runCatching { LocalDateTime.parse(daily.getValue(key).jsonArray[index].jsonPrimitive.content) }.getOrNull()
 
     companion object {
         /** WMO weather interpretation codes, as used by Open-Meteo. */

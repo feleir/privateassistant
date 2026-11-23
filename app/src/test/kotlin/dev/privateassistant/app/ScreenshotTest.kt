@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import dev.privateassistant.app.models.ModelCatalog
 import org.robolectric.Shadows
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -77,7 +78,8 @@ class ScreenshotTest {
             Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true) }
+        // Screenshots of the main screens use Midnight explicitly; the app's own default is Automatic.
+        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true, theme = "midnight", roomTaps = 0) }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
@@ -155,7 +157,7 @@ class ScreenshotTest {
         graph.timers.start(540, "pasta")
         show()
         compose.onNodeWithText("Movie Night").performClick()
-        for (theme in listOf("graphite", "dusk", "paper")) {
+        for (theme in listOf("midnight", "dusk", "paper")) {
             graph.settings.update { it.copy(theme = theme) }
             shot("23-theme-$theme")
         }
@@ -184,7 +186,7 @@ class ScreenshotTest {
         populate()
         show()
         compose.onNodeWithText("3 lights").performClick()
-        compose.onNodeWithText("Change").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Picture: Living room").performClick()
         shot("28-room-icon-chooser")
     }
 

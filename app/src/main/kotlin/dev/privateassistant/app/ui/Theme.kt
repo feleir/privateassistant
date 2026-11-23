@@ -75,9 +75,11 @@ private fun scheme(p: Palette): ColorScheme {
         surfaceContainerHigh = Color(p.raised),
         surfaceContainerHighest = Color(p.raised),
         onSurface = Color(p.text),
-        onSurfaceVariant = Color(p.textSecondary),
+        // Material draws outlined buttons with these two; the hairline and secondary text it would
+        // otherwise use give such buttons an edge of about 1.5:1.
+        onSurfaceVariant = Color(p.text),
         outline = Color(p.outline),
-        outlineVariant = Color(p.hairline),
+        outlineVariant = Color(p.outline),
         error = Color(p.alert),
         onError = Color(p.background),
     )

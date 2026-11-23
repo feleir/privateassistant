@@ -64,9 +64,11 @@ class CoreTest {
     fun weatherIsParsedAndSpoken() {
         val body = """{"current":{"temperature_2m":11.6,"apparent_temperature":9.2,"weather_code":61,"wind_speed_10m":14.0},
             "daily":{"time":["2026-11-23","2026-11-24"],"weather_code":[61,3],"temperature_2m_max":[13.1,9.8],
-            "temperature_2m_min":[7.4,4.2],"precipitation_probability_max":[80,null]}}"""
+            "temperature_2m_min":[7.4,4.2],"precipitation_probability_max":[80,null],
+            "sunrise":["2026-11-23T08:07","2026-11-24T08:08"],"sunset":["2026-11-23T17:52","2026-11-24T17:51"]}}"""
         val report = WeatherProvider(HttpFetcher { "" }).parse(body, "home", false)
         assertEquals(2, report.days.size)
+        assertEquals(LocalDateTime.of(2026, 11, 23, 17, 52), report.days[0].sunset)
         assertEquals("It's 12 degrees and light rain. Today's high is 13, low 7. 80 percent chance of rain.", WeatherTool.speak(report, false))
         assertEquals("Tomorrow: overcast, 4 to 10 degrees.", WeatherTool.speak(report, true))
     }

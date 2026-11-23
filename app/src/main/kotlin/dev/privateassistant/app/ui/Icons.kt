@@ -9,10 +9,10 @@ import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Countertops
 import androidx.compose.material.icons.filled.Deck
 import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Garage
-import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalLaundryService
 import androidx.compose.material.icons.filled.MenuBook
@@ -34,18 +34,20 @@ class RoomIcon(val key: String, val label: String, val image: ImageVector, varar
  * in the room's panel.
  */
 object RoomIcons {
+    // Order matters: the first entry with a matching word wins, so "Master bathroom" must meet
+    // bath before bed, and words that describe whose room it is ("master", "guest", "family") are not hints.
     val all = listOf(
         RoomIcon("light", "Light", Icons.Default.Lightbulb),
-        RoomIcon("kitchen", "Kitchen", Icons.Default.Kitchen, "kitchen", "cook", "pantry"),
-        RoomIcon("sofa", "Living room", Icons.Default.Weekend, "living", "lounge", "sitting", "sofa", "family", "tv", "den", "snug"),
-        RoomIcon("dining", "Dining", Icons.Default.Restaurant, "dining", "dinner", "breakfast", "table"),
-        RoomIcon("bed", "Bedroom", Icons.Default.Bed, "bed", "master", "guest", "sleep"),
+        RoomIcon("kitchen", "Kitchen", Icons.Default.Countertops, "kitchen", "cook", "pantry"),
+        RoomIcon("bath", "Bathroom", Icons.Default.Bathtub, "bath", "shower", "toilet", "wc", "ensuite", "washroom", "cloak"),
+        RoomIcon("laundry", "Laundry", Icons.Default.LocalLaundryService, "laundry", "utility", "washing"),
+        RoomIcon("sofa", "Living room", Icons.Default.Weekend, "living", "lounge", "sitting", "sofa", "tv", "den", "snug"),
+        RoomIcon("dining", "Dining", Icons.Default.Restaurant, "dining", "dinner", "breakfast"),
         RoomIcon("child", "Children", Icons.Default.ChildCare, "kid", "child", "nursery", "baby", "play"),
-        RoomIcon("bath", "Bathroom", Icons.Default.Bathtub, "bath", "shower", "toilet", "wc", "ensuite"),
-        RoomIcon("hall", "Hall", Icons.Default.DoorFront, "hall", "entrance", "entry", "corridor", "landing", "porch", "lobby", "door"),
-        RoomIcon("stairs", "Stairs", Icons.Default.Stairs, "stair", "upstairs", "downstairs"),
-        RoomIcon("office", "Office", Icons.Default.Computer, "office", "study", "desk", "work"),
-        RoomIcon("laundry", "Laundry", Icons.Default.LocalLaundryService, "laundry", "utility", "wash"),
+        RoomIcon("bed", "Bedroom", Icons.Default.Bed, "bed", "sleep"),
+        RoomIcon("stairs", "Stairs", Icons.Default.Stairs, "stair", "upstairs", "downstairs", "landing"),
+        RoomIcon("hall", "Hall", Icons.Default.DoorFront, "hall", "entrance", "entry", "corridor", "porch", "lobby", "door"),
+        RoomIcon("office", "Office", Icons.Default.Computer, "office", "study", "desk"),
         RoomIcon("garage", "Garage", Icons.Default.Garage, "garage", "workshop", "basement", "cellar", "store"),
         RoomIcon("terrace", "Terrace", Icons.Default.Deck, "terrace", "patio", "deck", "balcony", "veranda"),
         RoomIcon("garden", "Garden", Icons.Default.Yard, "garden", "yard", "outdoor", "outside", "lawn"),
@@ -67,10 +69,10 @@ object SceneIcons {
     private val byHint = listOf(
         listOf("movie", "film", "cinema", "tv", "netflix") to Icons.Default.Movie,
         listOf("dinner", "dining", "eat", "lunch", "breakfast", "cook") to Icons.Default.Restaurant,
-        listOf("relax", "chill", "cosy", "cozy", "calm", "evening") to Icons.Default.Spa,
-        listOf("night", "sleep", "bed") to Icons.Default.Bedtime,
-        listOf("morning", "wake", "day", "bright", "work", "focus") to Icons.Default.WbSunny,
-        listOf("party", "guest", "fun") to Icons.Default.Celebration,
+        listOf("relax", "chill", "cosy", "cozy", "calm") to Icons.Default.Spa,
+        listOf("night", "sleep", "bed", "evening") to Icons.Default.Bedtime,
+        listOf("morning", "wake", "bright", "focus") to Icons.Default.WbSunny,
+        listOf("party", "fun") to Icons.Default.Celebration,
         listOf("read", "book", "study") to Icons.Default.MenuBook,
         listOf("clean", "tidy") to Icons.Default.CleaningServices,
     )

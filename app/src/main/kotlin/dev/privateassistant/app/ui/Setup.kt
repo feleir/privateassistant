@@ -179,12 +179,7 @@ fun LightsSetup(graph: AppGraph) {
         if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text("Search again") }
     }
     for (network in found) {
-        FilterChip(
-            selected = selected == network.address,
-            onClick = { selected = network.address },
-            leadingIcon = if (selected == network.address) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
-            label = { Text(network.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 14.dp)) },
-        )
+        ChoiceChip(network.name, selected == network.address, { selected = network.address })
     }
     val choice = found.firstOrNull { it.address == selected }
     if (choice != null) {
@@ -396,13 +391,7 @@ fun VoiceOptions(graph: AppGraph) {
     if (!valid) Problem("Use letters and spaces only.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (suggestion in ModelCatalog.wakePhraseSuggestions) {
-            val selected = settings.wakePhrase == suggestion
-            FilterChip(
-                selected = selected,
-                onClick = { save(suggestion) },
-                leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
-                label = { Text(suggestion.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 12.dp)) },
-            )
+            ChoiceChip(suggestion.replaceFirstChar { it.uppercase() }, settings.wakePhrase == suggestion, { save(suggestion) })
         }
     }
     val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing

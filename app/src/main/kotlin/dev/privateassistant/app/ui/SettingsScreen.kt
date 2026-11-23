@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -92,7 +93,9 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(s.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    // A bar as well as a fill: the fill alone differs from the page by about 1.3:1.
+                    Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink.Text else Color.Transparent))
+                    Text(s.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     if (trouble) Text("Needs attention", style = MaterialTheme.typography.labelSmall, color = Ink.Alert)
                 }
             }
@@ -166,22 +169,24 @@ private fun TabletPage(graph: AppGraph) {
         Note("“Turn on the lights” with no room named means this room.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (room in listOf<String?>(null) + rooms) {
-                val selected = settings.home.defaultRoom == room
-                FilterChip(
-                    selected = selected,
-                    onClick = { graph.settings.update { it.copy(home = it.home.copy(defaultRoom = room)) } },
-                    leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
-                    label = { Text(room ?: "Whole home", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 12.dp)) },
-                )
+                ChoiceChip(room ?: "Whole home", settings.home.defaultRoom == room, { graph.settings.update { it.copy(home = it.home.copy(defaultRoom = room)) } })
             }
         }
         HorizontalDivider(color = Ink.Hairline)
     }
     Text("Appearance", style = MaterialTheme.typography.titleMedium)
-    Note("Colours keep their meaning in every theme: amber is a light that is on, blue the assistant, green a timer, red a problem.")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (palette in Palettes.all) ThemeSwatch(palette.name, palette.description, palette, null, settings.theme == palette.key) { graph.settings.update { it.copy(theme = palette.key) } }
-        ThemeSwatch("Automatic", "Paper by day, Midnight from 7 in the evening.", Palettes.Paper, Palettes.Midnight, settings.theme == Palettes.AUTO) { graph.settings.update { it.copy(theme = Palettes.AUTO) } }
+    Note("Only the mood changes. In every theme a lit room is a filled amber card, a room that is off is an outline, and problems are spelled out in words.")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val night = Palettes.all.firstOrNull { it.key == settings.nightTheme && !it.isLight } ?: Palettes.Midnight
+        ThemeSwatch("Automatic", "Light in daylight, dark when it gets dark.", Palettes.Paper, night, settings.theme == Palettes.AUTO, Modifier.weight(1f)) {
+            graph.settings.update { it.copy(theme = Palettes.AUTO) }
+        }
+        for (palette in Palettes.all) {
+            ThemeSwatch(palette.name, palette.description, palette, null, settings.theme == palette.key, Modifier.weight(1f)) {
+                // Automatic uses whichever dark theme the household picked last.
+                graph.settings.update { it.copy(theme = palette.key, nightTheme = if (palette.isLight) it.nightTheme else palette.key) }
+            }
+        }
     }
     HorizontalDivider(color = Ink.Hairline)
     Text("Weather", style = MaterialTheme.typography.titleMedium)
@@ -371,15 +376,13 @@ private fun Evaluation(graph: AppGraph) {
 
 /** A small picture of a theme: its background, a card, a lit room and its accents, so the choice is made by eye. */
 @Composable
-private fun ThemeSwatch(name: String, description: String, palette: Palette, second: Palette?, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeSwatch(name: String, description: String, palette: Palette, second: Palette?, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        Modifier
-            .width(216.dp)
+        modifier
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
             .then(if (selected) Modifier.border(3.dp, Ink.Text, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
-            .clickable(role = Role.RadioButton, onClickLabel = "Use the $name theme", onClick = onClick)
-            .semantics { this.selected = selected }
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -397,7 +400,8 @@ private fun ThemeSwatch(name: String, description: String, palette: Palette, sec
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(20.dp))
+            // The tick is decoration for a screen reader: the card already announces "selected".
+            if (selected) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(name, style = MaterialTheme.typography.titleMedium)
         }
         Text(description, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
