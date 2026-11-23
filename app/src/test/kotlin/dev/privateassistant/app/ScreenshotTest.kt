@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.ui.AmbientScreen
@@ -146,6 +147,45 @@ class ScreenshotTest {
 
         compose.onNodeWithText("All lights off").performClick()
         shot("03-home-all-off-undo")
+    }
+
+    @Test
+    fun themes() {
+        populate()
+        graph.timers.start(540, "pasta")
+        show()
+        compose.onNodeWithText("Movie Night").performClick()
+        for (theme in listOf("graphite", "dusk", "paper")) {
+            graph.settings.update { it.copy(theme = theme) }
+            shot("23-theme-$theme")
+        }
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.7f))
+        shot("24-theme-paper-listening")
+        idleVoice()
+        compose.onNodeWithText("3 lights").performClick()
+        shot("25-theme-paper-room-panel")
+    }
+
+    @Test
+    fun paperProblemsAndSettings() {
+        populate()
+        graph.settings.update { it.copy(theme = "paper") }
+        lights.status.value = DriverStatus.DISCONNECTED
+        lights.devices.update { all -> all.map { if (it.kind == DeviceKind.LIGHT) it.copy(state = it.state.copy(online = false)) else it } }
+        show()
+        shot("26-theme-paper-no-signal")
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("This tablet")[0].performClick()
+        shot("27-settings-appearance")
+    }
+
+    @Test
+    fun roomIconChooser() {
+        populate()
+        show()
+        compose.onNodeWithText("3 lights").performClick()
+        compose.onNodeWithText("Change").performScrollTo().performClick()
+        shot("28-room-icon-chooser")
     }
 
     @Test

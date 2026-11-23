@@ -76,6 +76,8 @@ data class HomeConfig(
     /** Device id → extra spoken names. */
     val aliases: Map<String, List<String>> = emptyMap(),
     val hiddenDeviceIds: Set<String> = emptySet(),
+    /** Room name → icon key chosen by the user; rooms without an entry get one guessed from their name. */
+    val roomIcons: Map<String, String> = emptyMap(),
     val locationName: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,

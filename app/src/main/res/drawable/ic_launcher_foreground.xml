@@ -1,0 +1,8 @@
+<!-- A house with a lit window: the home, with a light on. Drawn inside the 66 dp safe zone of the 108 dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Roof and walls -->
+    <path android:fillColor="#FFF2B950" android:pathData="M54,27 L82,51 L75,51 L75,79 L33,79 L33,51 L26,51 Z" />
+    <!-- Window, cut out in the background colour so it reads as a glow from inside -->
+    <path android:fillColor="#FF151C26" android:pathData="M47,56 h14 a2,2 0 0 1 2,2 v21 h-18 v-21 a2,2 0 0 1 2,-2 Z" />
+    <path android:fillColor="#FFFFE2A6" android:pathData="M49,60 h10 v19 h-10 Z" />
+</vector>

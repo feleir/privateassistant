@@ -50,9 +50,10 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
         }
     }
     val night = nightOverride ?: isNight(now)
-    val ink = if (night) Color(0xFFB8793A) else Ink.Text
+    // The idle screen is black in every theme, so its colours do not follow the theme.
+    val ink = if (night) Color(0xFFB8793A) else Color(0xFFE8ECF1)
     // Night text is one dim warm tone throughout (5.8:1 on black); cooler greys would glow in a dark room.
-    val soft = if (night) ink else Ink.TextSecondary
+    val soft = if (night) ink else Color(0xFF9AA7B6)
     // A slow 4-step drift: enough to protect the panel, too little to notice.
     val drift = listOf(0 to 0, 14 to 8, 0 to 16, -14 to 8)[now.minute % 4]
 
@@ -76,14 +77,14 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 Text(
                     (timer.label?.replaceFirstChar { it.uppercase() }?.plus("  ") ?: "") + "%d:%02d".format(left / 60, left % 60),
                     style = MaterialTheme.typography.displayMedium,
-                    color = if (night) ink else Ink.Timer,
+                    color = if (night) ink else Color(0xFF5FCF9A),
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
         }
         val problems = rememberHealth(graph).filter { it.isProblem }
         if (problems.isNotEmpty()) {
-            Text(problems.first().detail, style = MaterialTheme.typography.titleMedium, color = if (night) ink else Ink.Alert, modifier = Modifier.align(Alignment.TopCenter).padding(24.dp))
+            Text(problems.first().detail, style = MaterialTheme.typography.titleMedium, color = if (night) ink else Color(0xFFFF8A75), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp))
         }
         if (voice.phase == VoicePhase.IDLE && voice.micActive && settings.wakeWordEnabled) {
             Box(Modifier.align(Alignment.BottomCenter).padding(24.dp)) { MicDot(soft, soft) }

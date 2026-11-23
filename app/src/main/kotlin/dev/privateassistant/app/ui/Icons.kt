@@ -1,0 +1,82 @@
+package dev.privateassistant.app.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bathtub
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Deck
+import androidx.compose.material.icons.filled.DoorFront
+import androidx.compose.material.icons.filled.Garage
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.LocalLaundryService
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Stairs
+import androidx.compose.material.icons.filled.Weekend
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Yard
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/** An icon a room can have, with the words in a room's name that suggest it. */
+class RoomIcon(val key: String, val label: String, val image: ImageVector, vararg val hints: String)
+
+/**
+ * Icons make rooms recognisable before their names are read. Each room gets
+ * one guessed from its name ("Master bedroom" → bed); the guess can be changed
+ * in the room's panel.
+ */
+object RoomIcons {
+    val all = listOf(
+        RoomIcon("light", "Light", Icons.Default.Lightbulb),
+        RoomIcon("kitchen", "Kitchen", Icons.Default.Kitchen, "kitchen", "cook", "pantry"),
+        RoomIcon("sofa", "Living room", Icons.Default.Weekend, "living", "lounge", "sitting", "sofa", "family", "tv", "den", "snug"),
+        RoomIcon("dining", "Dining", Icons.Default.Restaurant, "dining", "dinner", "breakfast", "table"),
+        RoomIcon("bed", "Bedroom", Icons.Default.Bed, "bed", "master", "guest", "sleep"),
+        RoomIcon("child", "Children", Icons.Default.ChildCare, "kid", "child", "nursery", "baby", "play"),
+        RoomIcon("bath", "Bathroom", Icons.Default.Bathtub, "bath", "shower", "toilet", "wc", "ensuite"),
+        RoomIcon("hall", "Hall", Icons.Default.DoorFront, "hall", "entrance", "entry", "corridor", "landing", "porch", "lobby", "door"),
+        RoomIcon("stairs", "Stairs", Icons.Default.Stairs, "stair", "upstairs", "downstairs"),
+        RoomIcon("office", "Office", Icons.Default.Computer, "office", "study", "desk", "work"),
+        RoomIcon("laundry", "Laundry", Icons.Default.LocalLaundryService, "laundry", "utility", "wash"),
+        RoomIcon("garage", "Garage", Icons.Default.Garage, "garage", "workshop", "basement", "cellar", "store"),
+        RoomIcon("terrace", "Terrace", Icons.Default.Deck, "terrace", "patio", "deck", "balcony", "veranda"),
+        RoomIcon("garden", "Garden", Icons.Default.Yard, "garden", "yard", "outdoor", "outside", "lawn"),
+    )
+
+    fun byKey(key: String?): RoomIcon? = all.firstOrNull { it.key == key }
+
+    /** The icon the user chose for this room, else one suggested by the room's name. */
+    fun forRoom(name: String, chosen: Map<String, String>): RoomIcon {
+        byKey(chosen[name])?.let { return it }
+        // Hints match the start of a word, not any run of letters: "Garden" must not match "den".
+        val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+        return all.firstOrNull { icon -> icon.hints.any { hint -> words.any { it.startsWith(hint) } } } ?: all.first()
+    }
+}
+
+/** Scenes are named for what they are for, so their icon comes from the name alone. */
+object SceneIcons {
+    private val byHint = listOf(
+        listOf("movie", "film", "cinema", "tv", "netflix") to Icons.Default.Movie,
+        listOf("dinner", "dining", "eat", "lunch", "breakfast", "cook") to Icons.Default.Restaurant,
+        listOf("relax", "chill", "cosy", "cozy", "calm", "evening") to Icons.Default.Spa,
+        listOf("night", "sleep", "bed") to Icons.Default.Bedtime,
+        listOf("morning", "wake", "day", "bright", "work", "focus") to Icons.Default.WbSunny,
+        listOf("party", "guest", "fun") to Icons.Default.Celebration,
+        listOf("read", "book", "study") to Icons.Default.MenuBook,
+        listOf("clean", "tidy") to Icons.Default.CleaningServices,
+    )
+
+    fun forScene(name: String): ImageVector {
+        val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+        return byHint.firstOrNull { (hints, _) -> hints.any { hint -> words.any { it.startsWith(hint) } } }?.second ?: Icons.Default.AutoAwesome
+    }
+}

@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -285,7 +286,8 @@ private fun SceneRow(scenes: List<Device>, active: String?, lightsOn: Boolean, u
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val ink = if (selected) Ink.Background else Ink.Text
-                    if (selected) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink)
+                    // The chosen scene swaps its picture for a tick, so "active" is a shape as well as a fill.
+                    Icon(if (selected) Icons.Default.Check else SceneIcons.forScene(scene.name), contentDescription = null, modifier = Modifier.size(24.dp), tint = ink)
                     Text(scene.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = ink)
                 }
             }
@@ -336,6 +338,7 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, onO
  */
 @Composable
 private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: () -> Unit) {
+    val roomIcons = graph.settings.settings.collectAsStateWithLifecycle().value.home.roomIcons
     val silent = room.allSilent
     val on = room.anyOn && !silent
     val container = if (on) Ink.LightOn else Ink.Card
@@ -354,19 +357,19 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: ()
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The room's own picture identifies it; the small bulb beside the status carries on/off.
             Icon(
-                when {
-                    silent -> Icons.Default.Warning
-                    on -> Icons.Filled.Lightbulb
-                    else -> Icons.Outlined.Lightbulb
-                },
+                if (silent) Icons.Default.Warning else RoomIcons.forRoom(room.name, roomIcons).image,
                 contentDescription = null,
                 tint = if (silent) Ink.Alert else content,
                 modifier = Modifier.size(40.dp),
             )
             Column(Modifier.weight(1f)) {
                 Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(room.summary, style = MaterialTheme.typography.titleLarge, color = if (silent) Ink.Alert else content)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!silent) Icon(if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+                    Text(room.summary, style = MaterialTheme.typography.titleLarge, color = if (silent) Ink.Alert else content)
+                }
                 if (!silent && room.silentCount > 0) {
                     val names = room.lights.filter { !it.state.online }.joinToString { it.name }
                     Text("No signal: $names", style = MaterialTheme.typography.bodySmall, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -416,9 +419,52 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, onOpen: ()
 /** Every light in a room, each with its own switch, brightness and (where the fitting supports it) white tone. */
 @Composable
 private fun RoomPanel(room: Room, graph: AppGraph, onClose: () -> Unit) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val current = RoomIcons.forRoom(room.name, settings.home.roomIcons)
+    var choosing by remember { mutableStateOf(false) }
     SidePanel(room.name, onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             for (light in room.lights) LightRow(light, graph)
+            Row(
+                Modifier.fillMaxWidth().height(Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
+                    .clickable(role = Role.Button) { choosing = !choosing }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(current.image, contentDescription = null, modifier = Modifier.size(28.dp))
+                Text("Room icon: ${current.label}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(if (choosing) "Close" else "Change", style = MaterialTheme.typography.labelLarge)
+            }
+            if (choosing) {
+                IconChoices(current.key) { key ->
+                    graph.settings.update { it.copy(home = it.home.copy(roomIcons = it.home.roomIcons + (room.name to key))) }
+                    choosing = false
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (icon in RoomIcons.all) {
+            val selected = icon.key == selectedKey
+            Column(
+                Modifier
+                    .size(width = 100.dp, height = 76.dp)
+                    .clip(RoundedCornerShape(Dim.ControlRadius))
+                    .background(if (selected) Ink.Text else Ink.Raised)
+                    .clickable(role = Role.RadioButton, onClickLabel = "Use the ${icon.label} icon") { onChoose(icon.key) }
+                    .semantics { this.selected = selected },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                val ink = if (selected) Ink.Background else Ink.Text
+                Icon(icon.image, contentDescription = null, tint = ink, modifier = Modifier.size(28.dp))
+                Text(icon.label, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

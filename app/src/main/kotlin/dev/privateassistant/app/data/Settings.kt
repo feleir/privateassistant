@@ -32,6 +32,8 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** Dim to a clock-only screen when nobody has used the tablet for a while. */
     val ambientMode: Boolean = true,
+    /** A theme key, or "auto" for light by day and dark in the evening. */
+    val theme: String = "midnight",
 )
 
 /** App settings as one JSON file. Small, human-readable and trivially backed up. */

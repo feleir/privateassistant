@@ -91,7 +91,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
             .fillMaxWidth()
             .height(AssistantBarHeight)
             .clip(shape)
-            .background(if (listening) ListeningFill else Ink.Card)
+            .background(if (listening) Ink.ListeningFill else Ink.Card)
             .border(if (listening || working) 3.dp else 1.dp, if (listening || working) Ink.Assistant else Ink.Hairline, shape),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -182,8 +182,6 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).align(Alignment.BottomCenter), color = Ink.Assistant, trackColor = Ink.Raised)
     }
 }
-
-private val ListeningFill = Color(0xFF12304A)
 
 /** Five bars that rise with the speaker's voice: proof, visible across the room, that it can hear you. */
 @Composable

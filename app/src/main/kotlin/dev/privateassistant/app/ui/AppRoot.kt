@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,7 +70,14 @@ fun AppRoot(
     onScreenBrightness: (Float?) -> Unit = {},
     startIdle: Boolean = false,
 ) {
-    HomeTheme {
+    val themeSetting by graph.settings.settings.collectAsStateWithLifecycle()
+    val hour by produceState(java.time.LocalTime.now().hour) {
+        while (true) {
+            delay(60_000)
+            value = java.time.LocalTime.now().hour
+        }
+    }
+    HomeTheme(Palettes.resolve(themeSetting.theme, hour)) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
         val voice by graph.voice.state.collectAsStateWithLifecycle()
         var screen by rememberSaveable { mutableStateOf(Screen.HOME) }

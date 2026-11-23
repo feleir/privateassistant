@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -175,6 +177,13 @@ private fun TabletPage(graph: AppGraph) {
         }
         HorizontalDivider(color = Ink.Hairline)
     }
+    Text("Appearance", style = MaterialTheme.typography.titleMedium)
+    Note("Colours keep their meaning in every theme: amber is a light that is on, blue the assistant, green a timer, red a problem.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (palette in Palettes.all) ThemeSwatch(palette.name, palette.description, palette, null, settings.theme == palette.key) { graph.settings.update { it.copy(theme = palette.key) } }
+        ThemeSwatch("Automatic", "Paper by day, Midnight from 7 in the evening.", Palettes.Paper, Palettes.Midnight, settings.theme == Palettes.AUTO) { graph.settings.update { it.copy(theme = Palettes.AUTO) } }
+    }
+    HorizontalDivider(color = Ink.Hairline)
     Text("Weather", style = MaterialTheme.typography.titleMedium)
     WeatherSetup(graph)
     ToggleRow("Fahrenheit", settings.home.useFahrenheit) { on -> graph.settings.update { it.copy(home = it.home.copy(useFahrenheit = on)) } }
@@ -357,5 +366,40 @@ private fun Evaluation(graph: AppGraph) {
             runCatching { context.startActivity(Intent.createChooser(send, "Share report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** A small picture of a theme: its background, a card, a lit room and its accents, so the choice is made by eye. */
+@Composable
+private fun ThemeSwatch(name: String, description: String, palette: Palette, second: Palette?, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(216.dp)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(Ink.Raised)
+            .then(if (selected) Modifier.border(3.dp, Ink.Text, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
+            .clickable(role = Role.RadioButton, onClickLabel = "Use the $name theme", onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp))) {
+            for (p in listOfNotNull(palette, second)) {
+                Row(Modifier.weight(1f).fillMaxHeight().background(Color(p.background)).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Color(p.lightOn)))
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Color(p.card)).border(2.dp, Color(p.outline), RoundedCornerShape(8.dp)))
+                    if (second == null) {
+                        Column(Modifier.width(14.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (c in listOf(p.assistant, p.timer, p.alert)) Box(Modifier.weight(1f).fillMaxWidth().clip(CircleShape).background(Color(c)))
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(20.dp))
+            Text(name, style = MaterialTheme.typography.titleMedium)
+        }
+        Text(description, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
 }

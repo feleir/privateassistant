@@ -1,6 +1,11 @@
 package dev.privateassistant.app.ui
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -11,24 +16,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Colour has one meaning each, so the screen can be read at a glance:
- * amber is a light that is on and nothing else, blue is the assistant,
- * green is a timer, red is something that needs attention.
+ * The colours of the current theme. Colour has one meaning each, in every
+ * theme, so the screen can be read at a glance: amber is a light that is on
+ * and nothing else, blue is the assistant, green is a timer, red is something
+ * that needs attention.
+ *
+ * Backed by Compose state: switching [palette] repaints everything that reads
+ * these, without passing a theme object through every function.
  */
 object Ink {
-    val Background = Color(0xFF0B0F14)
-    val Card = Color(0xFF151C26)
-    val Raised = Color(0xFF1F2A37)
-    /** 4.7:1 on Card, so an "off" outline is visible without relying on fill. */
-    val Outline = Color(0xFF7F8FA3)
-    val Hairline = Color(0xFF2E3A4A)
-    val Text = Color(0xFFE8ECF1)
-    val TextSecondary = Color(0xFF9AA7B6)
-    val LightOn = Color(0xFFF2B950)
-    val OnLight = Color(0xFF2A1E00)
-    val Assistant = Color(0xFF6FB1E8)
-    val Timer = Color(0xFF5FCF9A)
-    val Alert = Color(0xFFFF8A75)
+    var palette: Palette by mutableStateOf(Palettes.Midnight)
+
+    val Background get() = Color(palette.background)
+    val Card get() = Color(palette.card)
+    val Raised get() = Color(palette.raised)
+    /** At least 3:1 on Card in every theme, so an "off" outline is visible without relying on fill. */
+    val Outline get() = Color(palette.outline)
+    val Hairline get() = Color(palette.hairline)
+    val Text get() = Color(palette.text)
+    val TextSecondary get() = Color(palette.textSecondary)
+    val LightOn get() = Color(palette.lightOn)
+    val OnLight get() = Color(palette.onLight)
+    val Assistant get() = Color(palette.assistant)
+    val ListeningFill get() = Color(palette.listeningFill)
+    val Timer get() = Color(palette.timer)
+    val Alert get() = Color(palette.alert)
 }
 
 /** Spacing and shape come from one 8 dp unit; nothing on Home is smaller than 56 dp to touch. */
@@ -40,32 +52,36 @@ object Dim {
     val ControlRadius = 20.dp
 }
 
-private val Palette = darkColorScheme(
-    // Buttons are neutral so that amber keeps its single meaning.
-    primary = Ink.Text,
-    onPrimary = Ink.Background,
-    primaryContainer = Ink.Raised,
-    onPrimaryContainer = Ink.Text,
-    secondary = Ink.Assistant,
-    onSecondary = Ink.Background,
-    secondaryContainer = Color(0xFF1D3447),
-    onSecondaryContainer = Ink.Text,
-    tertiary = Ink.Timer,
-    background = Ink.Background,
-    surface = Ink.Background,
-    surfaceVariant = Ink.Raised,
-    surfaceContainerLowest = Ink.Background,
-    surfaceContainerLow = Ink.Card,
-    surfaceContainer = Ink.Card,
-    surfaceContainerHigh = Ink.Raised,
-    surfaceContainerHighest = Ink.Raised,
-    onSurface = Ink.Text,
-    onSurfaceVariant = Ink.TextSecondary,
-    outline = Ink.Outline,
-    outlineVariant = Ink.Hairline,
-    error = Ink.Alert,
-    onError = Ink.Background,
-)
+private fun scheme(p: Palette): ColorScheme {
+    val base = if (p.isLight) lightColorScheme() else darkColorScheme()
+    return base.copy(
+        // Buttons are neutral so that amber keeps its single meaning.
+        primary = Color(p.text),
+        onPrimary = Color(p.background),
+        primaryContainer = Color(p.raised),
+        onPrimaryContainer = Color(p.text),
+        secondary = Color(p.assistant),
+        onSecondary = Color(p.background),
+        secondaryContainer = Color(p.raised),
+        onSecondaryContainer = Color(p.text),
+        tertiary = Color(p.timer),
+        background = Color(p.background),
+        onBackground = Color(p.text),
+        surface = Color(p.background),
+        surfaceVariant = Color(p.raised),
+        surfaceContainerLowest = Color(p.background),
+        surfaceContainerLow = Color(p.card),
+        surfaceContainer = Color(p.card),
+        surfaceContainerHigh = Color(p.raised),
+        surfaceContainerHighest = Color(p.raised),
+        onSurface = Color(p.text),
+        onSurfaceVariant = Color(p.textSecondary),
+        outline = Color(p.outline),
+        outlineVariant = Color(p.hairline),
+        error = Color(p.alert),
+        onError = Color(p.background),
+    )
+}
 
 /** Sized for a screen read from across a kitchen: nothing below 16 sp. */
 private val Type = Typography().let { base ->
@@ -89,6 +105,7 @@ private val Type = Typography().let { base ->
 }
 
 @Composable
-fun HomeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Palette, typography = Type, content = content)
+fun HomeTheme(palette: Palette = Palettes.Midnight, content: @Composable () -> Unit) {
+    Ink.palette = palette
+    MaterialTheme(colorScheme = scheme(palette), typography = Type, content = content)
 }
