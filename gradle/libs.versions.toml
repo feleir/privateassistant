@@ -9,7 +9,7 @@ lifecycle = "2.9.4"
 bouncycastle = "1.87"
 litertlm = "0.19.1"
 onnxruntime = "1.32.0"
-sherpa = "v2.0.2"
+sherpa = "v1.13.8"
 junit = "4.13.2"
 commonsCompress = "1.27.1"
 robolectric = "4.16.1"
@@ -39,6 +39,8 @@ roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = 
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+sherpa-onnx-jvm = { module = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx-jvm", version.ref = "sherpa" }
+sherpa-onnx-linux-x64 = { module = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-linux-x64", version.ref = "sherpa" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 

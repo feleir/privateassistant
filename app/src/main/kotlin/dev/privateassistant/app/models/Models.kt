@@ -76,7 +76,7 @@ object ModelCatalog {
     val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, LLM)
 
     /** Suggestions only: any English phrase can be typed in Settings. */
-    val wakePhraseSuggestions = listOf("hey home", "okay home", "hey computer", "hey jarvis", "hello house")
+    val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
 
     /** Hosts model downloads may touch, including the CDNs the two sites redirect to. */
     val downloadHosts = setOf(

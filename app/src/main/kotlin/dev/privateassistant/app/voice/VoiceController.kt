@@ -243,8 +243,12 @@ class VoiceController(
                 _state.update { st -> st.copy(problem = "“${s.wakePhrase}” can't be used as a wake phrase; using “$DEFAULT_WAKE_PHRASE”.") }
             }
             keywords.writeText("$tokens @wake\n")
-            // Sensitivity 0 → 0.10 (triggers easily), 1 → 0.50 (strict).
-            wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, 0.10f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f))
+            // Sensitivity 0 → 0.05 (triggers easily), 1 → 0.45 (strict). Measured with the bundled models:
+            // phrases of several syllables are caught reliably up to 0.3, while very short ones
+            // ("hey home" is three sound pieces) need a much lower bar, so they get one automatically.
+            val base = 0.05f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f)
+            val threshold = if (tokens.split(' ').size <= 3) base * 0.4f else base
+            wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
             utterance = UtteranceDetector(models.path(ModelCatalog.VAD))
             // The larger recogniser is used when the owner has chosen to download it.
             val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
@@ -350,7 +354,7 @@ class VoiceController(
 
     companion object {
         private const val TAG = "Voice"
-        const val DEFAULT_WAKE_PHRASE = "hey home"
+        const val DEFAULT_WAKE_PHRASE = "hey computer"
         private const val CHUNK = 1600 // 100 ms
         private const val NO_SPEECH_MS = 6000L
         private const val SLOW_MS = 3000L

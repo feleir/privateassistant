@@ -30,6 +30,12 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
     fun parse(utterance: String, devices: List<Device>): ToolCall? {
         val text = clean(utterance)
         if (text.isEmpty()) return null
+        // What was heard is tried as it is first. Only if that means nothing is the command word
+        // repaired ("twitch the bedroom lights on"), so a correct sentence is never rewritten.
+        return parseClean(text, devices) ?: repair(text)?.let { parseClean(it, devices) }
+    }
+
+    private fun parseClean(text: String, devices: List<Device>): ToolCall? {
         return timer(text)
             ?: tv(text, devices)
             ?: info(text, devices)
@@ -178,6 +184,25 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
     }
 
     companion object {
+        /** Ways the speech recogniser was measured to mishear the first word of a command. */
+        private val MISHEARD = listOf(
+            Regex("^(?:twitch|twish|swish|which|f which|witch|stitch) ") to "switch ",
+            Regex("^(?:didnt|dimmed|deem|dem|damn|din|then) (?=the |a |all |my )") to "dim ",
+            Regex("^(?:run|tone|torn|tern|burn|learn|churn|ton) (?=on |off |the |all |my )") to "turn ",
+            Regex("^(?:sat|sit|said|sect) (?=the |a |all |my )") to "set ",
+            Regex("^(on|off) (?=the |all |my )") to "turn $1 ",
+            Regex("^(?:paws|pours|pos|pause it|pulse|cause)$") to "pause",
+            Regex("^(?:plus|whats|what|watts|was) the weather") to "whats the weather",
+        )
+
+        /** Returns the text with a misheard command word corrected, or null when nothing applies. */
+        fun repair(text: String): String? {
+            for ((pattern, replacement) in MISHEARD) {
+                if (pattern.containsMatchIn(text)) return pattern.replaceFirst(text, replacement).takeIf { it != text }
+            }
+            return null
+        }
+
         private val LIGHT_WORDS = setOf("light", "lights", "lamp", "lamps", "brightness", "everything", "all")
         private const val VERB = "(?:turn|switch|put|power)"
         private const val SET = "(?:set|put|turn|make|dim|change|bring)"

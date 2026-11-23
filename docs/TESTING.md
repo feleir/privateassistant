@@ -13,7 +13,7 @@ The app opens on a setup flow. Each step isolates one part; note what happens at
 1. **Welcome.** Read it and tap Start. Nothing has used the internet yet.
 2. **Lights.** Allow Bluetooth → the network should be found by itself → enter the network password. Needs internet this once. "N lights found" should follow within about 20 seconds.
 3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
-4. **Voice.** Turn on voice → allow the microphone → Download 258 MB. It continues in the background.
+4. **Voice.** Turn on voice → allow the microphone. Nothing needs downloading: the speech models are inside the app and unpack in a few seconds on first start.
 5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
 6. **Home screen.** Choose home app → pick "Home".
 7. **Ready** shows what is set up. Go to the dashboard.
@@ -25,7 +25,7 @@ Then on Home:
 - Change a light from the Casambi app or a wall switch: the card should follow.
 - TV bar: play/pause, volume, Remote. "Off" asks for a second tap. Put the box in standby and try "Turn on".
 - Tap **Type** in the bottom bar: `what time is it`, `set a timer for 10 seconds`, `turn off the kitchen`, `what's the weather tomorrow`.
-- Once the speech models are in: say the wake phrase, wait for the tone, speak. Mumble once to see it ask again.
+- Say the wake phrase ("hey computer" by default), wait for the tone, speak. Mumble once to see it ask again. Tapping the microphone always gets a spoken answer, even when it cannot listen.
 - Leave it alone for two minutes: it should dim to a clock; touch brings it back.
 - Settings → Advanced → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
 - Settings → Status should show every row as Working.

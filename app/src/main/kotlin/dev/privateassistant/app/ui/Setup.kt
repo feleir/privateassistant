@@ -382,7 +382,7 @@ fun VoiceOptions(graph: AppGraph) {
         graph.settings.update { it.copy(wakeWordEnabled = on) }
     }
     Text("Wake phrase", style = MaterialTheme.typography.titleMedium)
-    Note("Any English phrase works. Two or three words with several syllables are recognised most reliably.")
+    Note("Any English phrase works. Longer ones such as “hey computer” are heard far more reliably than short ones such as “hey home”.")
     var phrase by remember(settings.wakePhrase) { mutableStateOf(settings.wakePhrase) }
     val valid = phrase.isNotBlank() && phrase.all { it.isLetter() && it.code < 128 || it == ' ' || it == '\'' }
     fun save(value: String) {

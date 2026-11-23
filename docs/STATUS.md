@@ -1,6 +1,6 @@
 # Status
 
-Everything below compiles into one APK and 203 tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
+Everything below compiles into one APK and 206 tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
 
 ## Modules
 
@@ -10,6 +10,7 @@ Everything below compiles into one APK and 203 tests pass. **None of it has run 
 | `assistant` | Rule-based fast path for common commands; tool-calling loop for the language model; evaluation harness | 21 |
 | `casambi` | Casambi Bluetooth protocol, Evolution and Classic, pure Kotlin | 98 |
 | `androidtv` | Android TV Remote protocol v2: pairing, keys, app launch, state, reconnect | 63 |
+| `speechcheck` | Runs the speech models that ship in the app end to end on a desktop: the bundled voice speaks, and the wake-word, voice-detection and recognition models must understand it | 2 |
 | `app` | Launcher, home screen, first-run flow, settings, Bluetooth transport, voice pipeline, LiteRT-LM engine, model downloads | 10 screenshot tests that render every screen |
 
 ## What works in principle
@@ -21,6 +22,18 @@ Everything below compiles into one APK and 203 tests pass. **None of it has run 
 - **Simple commands without the language model**: lights, scenes, TV, timers, time, weather, news.
 - **Language model**: Gemma 4 E2B for everything else, restricted to the same tools.
 
+## Speech, as measured
+
+The speech models now ship inside the APK (about 210 MB of its 340 MB), so voice needs no download. The language model (2.6 GB) is still a download.
+
+Measured with synthetic speech from the bundled voice, which is easier than a real kitchen:
+
+- **Wake phrase.** "Hey computer", "hello house" and "hey jarvis" were detected 8 of 8 times at the default sensitivity. "Hey home" and "okay home" were detected 3 of 8, so short phrases automatically get a lower bar (8 of 8 at that setting). No false trigger occurred on unrelated speech, on a small sample. The default is now "hey computer".
+- **Commands.** 45 of 48 spoken commands became the right action (22–23 of 24 in the automated test). The larger recogniser scored the same, so the small, faster one is bundled; the larger one is an optional download.
+- **Found and fixed by this check:** the natural voice produced no sound at all (the speech library's version 2 dropped pronunciation support for it, so the app now uses version 1.13.8); the library's default wake-word boost missed short phrases; voice detection cut off first consonants ("Turn off" heard as "Run off"); and several consistent mishearings of the command word ("Twitch the lights on", "Didn't the kitchen") are now repaired.
+
+One consequence to know about: version 1.13.8 of the speech library includes eSpeak NG for pronunciation, which is licensed under GPL-3.0. That is fine for a private install but would matter if the app were ever distributed.
+
 ## Known gaps and risks
 
 Highest risk first.
@@ -31,7 +44,7 @@ Highest risk first.
 4. **The app's Android layer is untested on a device.** The screens render off-device (see [UX.md](UX.md)), but Bluetooth GATT, the microphone service, audio playback, permissions and location have only been compiled.
 5. **Language model download address is unverified.** Hugging Face was unreachable from the build environment. Settings lets you change the address or import the file.
 6. **TV app shortcuts are best-effort** deep links from community usage.
-7. **Wake phrase accuracy is unmeasured.** Any typed English phrase works without training, but short or common phrases will trigger falsely; a trained model would be more robust.
+7. **Wake phrase and recognition are measured only with synthetic speech.** Real voices, distance, accents and a running TV will do worse; false-trigger rate over hours of household noise is unknown.
 8. **No barge-in.** The microphone is ignored while the assistant speaks.
 8a. **Weather location from the tablet has no town name.** Measured position is deliberately not looked up through Android's place service; the weather shows for "this tablet's location" unless a town is typed.
 9. **Language model speed** on the Kompanio 540 is unmeasured.

@@ -19,7 +19,8 @@ data class AppSettings(
     val tvPaired: Boolean = false,
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
-    val wakePhrase: String = "hey home",
+    /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */
+    val wakePhrase: String = "hey computer",
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
     val neuralVoice: Boolean = true,

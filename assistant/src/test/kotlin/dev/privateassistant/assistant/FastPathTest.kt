@@ -142,6 +142,22 @@ class FastPathTest {
         assertNull(fp.parse("pause", sampleLights()))
     }
 
+    /** Each of these was produced by the speech recogniser from a correctly spoken command. */
+    @Test
+    fun misheardCommandWordsAreRepaired() {
+        assertEquals("on", lights("Twitch the kitchen lights on.").args.str("action"))
+        assertEquals("on", lights("Which the kitchen lights on.").args.str("action"))
+        assertEquals(30, lights("Didn't the kitchen to 30 percent?").args.int("brightness"))
+        assertEquals(30, lights("Dimmed the kitchen to 30%.").args.int("brightness"))
+        assertEquals("off", lights("Run off the floor lamp.").args.str("action"))
+        assertEquals("off", lights("Off the floor lamp.").args.str("action"))
+        assertEquals("get_weather", parse("Plus the weather tomorrow.")?.name)
+        // A sentence that already means something is left alone.
+        assertEquals("home_status", parse("which lights are on")?.name)
+        assertNull(parse("which film should we watch"))
+        assertNull(parse("then the dog ran off"))
+    }
+
     @Test
     fun numberWords() {
         assertEquals("set to 25 percent", Numbers.wordsToDigits("set to twenty five percent"))

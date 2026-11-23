@@ -88,13 +88,13 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
             return tokens.filterNot { it in filler }.joinToString(" ")
         }
 
-        /** Tolerates roughly one recognition error per five characters. */
+        /** Tolerates one recognition error in a short name and two in a longer one ("lidding" for "living"). */
         fun similar(a: String, b: String): Boolean {
             if (a.isEmpty() || b.isEmpty()) return false
             if (a == b) return true
             val longest = maxOf(a.length, b.length)
             if (longest < 4) return false
-            return levenshtein(a, b) <= longest / 5
+            return levenshtein(a, b) <= (longest + 2) / 4
         }
 
         fun levenshtein(a: String, b: String): Int {

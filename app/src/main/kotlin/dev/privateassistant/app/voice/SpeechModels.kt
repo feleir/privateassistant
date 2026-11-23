@@ -33,6 +33,9 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
                 numThreads = 1,
             ),
             keywordsFile = keywordsFile.path,
+            // Measured with the bundled models: the library's default boost of 1.5 misses short phrases
+            // such as "hey home"; 1.0 detects them without firing on ordinary speech.
+            keywordsScore = 1.0f,
             keywordsThreshold = threshold,
         ),
     )
@@ -71,7 +74,8 @@ class UtteranceDetector(vadModel: File) {
                 model = vadModel.path,
                 threshold = 0.5f,
                 minSilenceDuration = 0.7f,
-                minSpeechDuration = 0.25f,
+                // Short enough that one-word commands such as "pause" count as speech.
+                minSpeechDuration = 0.15f,
                 windowSize = 512,
                 maxSpeechDuration = 15f,
             ),
@@ -82,8 +86,17 @@ class UtteranceDetector(vadModel: File) {
 
     val speaking: Boolean get() = vad.isSpeechDetected()
 
+    // Everything heard since listening began. Voice detection reports where speech was, but trims it
+    // so tightly that first consonants are lost ("Turn off" was recognised as "Run off"), so the
+    // utterance handed on is cut from this recording with a little room either side.
+    private var heard = FloatArray(SAMPLE_RATE * 4)
+    private var heardSize = 0
+
     /** Feeds audio; returns the finished utterance once the speaker has paused, else null. */
     fun accept(samples: FloatArray): FloatArray? {
+        if (heardSize + samples.size > heard.size) heard = heard.copyOf(maxOf(heard.size * 2, heardSize + samples.size))
+        samples.copyInto(heard, heardSize)
+        heardSize += samples.size
         vad.acceptWaveform(samples)
         return take()
     }
@@ -96,17 +109,35 @@ class UtteranceDetector(vadModel: File) {
 
     private fun take(): FloatArray? {
         if (vad.empty()) return null
-        var all = FloatArray(0)
+        var from = Int.MAX_VALUE
+        var to = 0
         while (!vad.empty()) {
-            all += vad.front().samples
+            val segment = vad.front()
+            from = minOf(from, segment.start.toInt())
+            to = maxOf(to, segment.start.toInt() + segment.samples.size)
             vad.pop()
         }
-        return all
+        return widen(heard, heardSize, from, to)
     }
 
-    fun reset() = vad.reset()
+    fun reset() {
+        vad.reset()
+        heardSize = 0
+    }
 
     fun release() = vad.release()
+
+    companion object {
+        private const val LEAD_IN = SAMPLE_RATE * 3 / 10
+        private const val TAIL = SAMPLE_RATE * 2 / 10
+
+        /** The detected span plus 0.3 s before and 0.2 s after, taken from the full recording. */
+        fun widen(recording: FloatArray, size: Int, from: Int, to: Int): FloatArray {
+            val start = (from - LEAD_IN).coerceIn(0, size)
+            val end = (to + TAIL).coerceIn(start, size)
+            return recording.copyOfRange(start, end)
+        }
+    }
 }
 
 class Transcriber(modelDir: File, threads: Int = 4) {
@@ -129,7 +160,12 @@ class Transcriber(modelDir: File, threads: Int = 4) {
     fun transcribe(samples: FloatArray): String {
         val stream = recognizer.createStream()
         try {
-            stream.acceptWaveform(samples, SAMPLE_RATE)
+            // Voice detection trims tightly, and the recogniser mishears words that start or end abruptly
+            // ("What's" became "Quots" in testing). Half a second of silence either side fixes that.
+            val pad = SAMPLE_RATE / 2
+            val padded = FloatArray(samples.size + 2 * pad)
+            samples.copyInto(padded, pad)
+            stream.acceptWaveform(padded, SAMPLE_RATE)
             recognizer.decode(stream)
             return recognizer.getResult(stream).text.trim()
         } finally {
