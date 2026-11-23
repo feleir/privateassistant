@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -32,6 +34,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Model files do not compress; storing them as-is keeps builds and first launch fast.
+    androidResources { noCompress += listOf("onnx") }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -61,6 +66,71 @@ androidComponents {
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+/**
+ * Downloads the speech models once per build machine and unpacks only the files the app loads.
+ * They are packaged into the APK so voice works straight after install, with no download on the tablet.
+ * The 2.6 GB language model is deliberately not included.
+ */
+abstract class FetchSpeechModels : DefaultTask() {
+    @get:Input abstract val baseUrl: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:javax.inject.Inject abstract val fs: FileSystemOperations
+    @get:javax.inject.Inject abstract val archives: ArchiveOperations
+
+    private fun download(path: String): File {
+        val target = File(temporaryDir, path.substringAfterLast('/'))
+        if (!target.exists()) {
+            val part = File(temporaryDir, target.name + ".part")
+            var last: Exception? = null
+            repeat(4) { attempt ->
+                try {
+                    URI("${baseUrl.get()}/$path").toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+                    part.renameTo(target)
+                    return target
+                } catch (e: Exception) {
+                    last = e
+                    Thread.sleep(5000L * (attempt + 1))
+                }
+            }
+            throw GradleException("Could not download $path", last)
+        }
+        return target
+    }
+
+    @TaskAction
+    fun fetch() {
+        val models = outputDir.get().dir("models").asFile
+        fs.delete { delete(models) }
+        models.mkdirs()
+        fun unpack(path: String, vararg keep: String) {
+            val archive = download(path)
+            fs.copy {
+                from(archives.tarTree(archives.bzip2(archive)))
+                include(*keep)
+                into(models)
+            }
+        }
+        // Wake phrase: only the full-precision files the app loads, plus the vocabulary used to split a typed phrase.
+        unpack(
+            "kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
+            "*/encoder-epoch-12-avg-2-chunk-16-left-64.onnx", "*/decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+            "*/joiner-epoch-12-avg-2-chunk-16-left-64.onnx", "*/tokens.txt", "*/bpe.model",
+        )
+        unpack("asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2", "*/preprocess.onnx", "*/encode.int8.onnx", "*/uncached_decode.int8.onnx", "*/cached_decode.int8.onnx", "*/tokens.txt")
+        unpack("tts-models/vits-piper-en_US-lessac-medium.tar.bz2", "*/*.onnx", "*/tokens.txt", "*/espeak-ng-data/**")
+        download("asr-models/silero_vad.onnx").copyTo(File(models, "silero_vad.onnx"), overwrite = true)
+    }
+}
+
+val fetchSpeechModels = tasks.register<FetchSpeechModels>("fetchSpeechModels") {
+    baseUrl.set("https://github.com/k2-fsa/sherpa-onnx/releases/download")
+    outputDir.set(layout.buildDirectory.dir("speechModels"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(fetchSpeechModels, FetchSpeechModels::outputDir) }
 }
 
 val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }

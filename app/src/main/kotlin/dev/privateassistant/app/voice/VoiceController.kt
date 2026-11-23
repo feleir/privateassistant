@@ -87,7 +87,11 @@ class VoiceController(
         if (running) return
         val problem = when {
             !hasMicPermission() -> "Microphone permission is needed."
-            missingModel() != null -> if (models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading }) "Speech models are still downloading." else "Voice needs its speech models. Download them in Settings."
+            missingModel() != null -> when {
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading && it.unpacking } -> "Voice is getting ready. Try again in a moment."
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading } -> "Speech models are still downloading."
+                else -> "Voice needs its speech models. Download them in Settings."
+            }
             else -> null
         }
         if (problem != null) {
@@ -122,7 +126,14 @@ class VoiceController(
     fun listenNow() {
         if (!running) {
             start()
-            if (!running) return
+            if (!running) {
+                // Never leave a tap on the microphone unanswered: say why it cannot listen.
+                val why = _state.value.problem ?: "Voice isn't available right now."
+                _state.update { it.copy(notice = why) }
+                scheduleClear()
+                scope.launch { speaker.speak(why) }
+                return
+            }
         }
         if (phase == VoicePhase.SPEAKING) speaker.stop()
         work?.cancel()
@@ -235,7 +246,9 @@ class VoiceController(
             // Sensitivity 0 → 0.10 (triggers easily), 1 → 0.50 (strict).
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, 0.10f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f))
             utterance = UtteranceDetector(models.path(ModelCatalog.VAD))
-            transcriber = Transcriber(models.path(ModelCatalog.STT))
+            // The larger recogniser is used when the owner has chosen to download it.
+            val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
+            transcriber = Transcriber(models.path(recogniser))
 
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             // VOICE_COMMUNICATION enables the platform echo canceller, so the assistant does not hear itself or the TV as loudly.

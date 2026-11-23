@@ -14,6 +14,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Unpack the speech models that ship inside the app (first start after install or update only).
+        graph.models.installBundled()
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Permissions are asked for inside the UI, one at a time, next to the feature that needs them.

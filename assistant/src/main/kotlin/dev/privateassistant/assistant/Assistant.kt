@@ -46,7 +46,7 @@ class Assistant(
 
         val engine = llm?.takeIf { it.isAvailable }
             ?: return AssistantReply(
-                "I can only handle simple commands until the language model is installed.",
+                "I can do lights, the TV, timers, the weather and the news. For anything else, the language model needs installing in Settings.",
                 AssistantReply.Route.UNAVAILABLE,
             )
         return try {

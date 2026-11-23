@@ -1,5 +1,6 @@
 package dev.privateassistant.app.models
 
+import android.content.res.AssetManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,8 @@ data class ModelSpec(
     val dirName: String,
     val sizeMb: Int,
     val required: Boolean,
+    /** Shipped inside the app and unpacked on first start, so no download is needed. */
+    val bundled: Boolean = false,
 )
 
 object ModelCatalog {
@@ -43,21 +46,26 @@ object ModelCatalog {
     val WAKE = ModelSpec(
         "wake", "Wake word", "Listens for the wake phrase",
         "$SHERPA/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", 17, true,
+        ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", 17, true, bundled = true,
     )
     val VAD = ModelSpec(
         "vad", "Voice detection", "Detects when you start and stop speaking",
-        "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true,
+        "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true, bundled = true,
     )
     val STT = ModelSpec(
-        "stt", "Speech recognition", "Moonshine Base, English",
+        "stt", "Speech recognition", "Moonshine Tiny, English. Fast",
+        "$SHERPA/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-tiny-en-int8", 105, true, bundled = true,
+    )
+    val STT_BETTER = ModelSpec(
+        "stt-better", "More accurate speech recognition", "Moonshine Base, English. Optional: mishears less, answers a little slower",
         "$SHERPA/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, true,
+        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, false,
     )
     val TTS = ModelSpec(
         "tts", "Voice", "Piper voice. Without it the tablet's built-in voice is used",
         "$SHERPA/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false,
+        ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false, bundled = true,
     )
     val LLM = ModelSpec(
         "llm", "Language model", "Gemma 4 E2B. Needed for anything beyond simple commands",
@@ -65,7 +73,7 @@ object ModelCatalog {
         ModelKind.FILE, "llm.litertlm", 2600, false,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, LLM)
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, LLM)
 
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey home", "okay home", "hey computer", "hey jarvis", "hello house")
@@ -86,7 +94,12 @@ sealed interface ModelState {
 }
 
 /** Downloads models once and keeps them in app-private storage. Nothing is fetched without a tap. */
-class ModelManager(private val root: File, private val scope: CoroutineScope, private val llmUrlOverride: () -> String?) {
+class ModelManager(
+    private val root: File,
+    private val scope: CoroutineScope,
+    private val assets: AssetManager? = null,
+    private val llmUrlOverride: () -> String?,
+) {
     private val _states = MutableStateFlow(ModelCatalog.all.associate { it.id to initialState(it) })
     private val jobs = HashMap<String, Job>()
 
@@ -109,6 +122,40 @@ class ModelManager(private val root: File, private val scope: CoroutineScope, pr
         if (marker(spec).exists() && path(spec).exists()) ModelState.Ready else ModelState.Missing
 
     private fun set(spec: ModelSpec, state: ModelState) = _states.update { it + (spec.id to state) }
+
+    /**
+     * Unpacks the models shipped inside the app into storage the speech engine can read.
+     * Runs once after install or update; afterwards it only checks that the files are there.
+     */
+    fun installBundled() {
+        val am = assets ?: return
+        scope.launch(Dispatchers.IO) {
+            val shipped = runCatching { am.list(ASSET_ROOT)?.toSet() }.getOrNull().orEmpty()
+            for (spec in ModelCatalog.all.filter { it.bundled && it.dirName in shipped && !isReady(it) }) {
+                set(spec, ModelState.Downloading(null, unpacking = true))
+                try {
+                    val target = path(spec)
+                    target.deleteRecursively()
+                    copyAsset(am, "$ASSET_ROOT/${spec.dirName}", target)
+                    marker(spec).writeText("bundled")
+                    set(spec, ModelState.Ready)
+                } catch (e: Exception) {
+                    set(spec, ModelState.Failed("Could not unpack: ${e.message ?: e.javaClass.simpleName}"))
+                }
+            }
+        }
+    }
+
+    private fun copyAsset(am: AssetManager, assetPath: String, target: File) {
+        val children = am.list(assetPath).orEmpty()
+        if (children.isEmpty()) {
+            target.parentFile?.mkdirs()
+            am.open(assetPath).use { input -> target.outputStream().use { input.copyTo(it, 1 shl 16) } }
+        } else {
+            target.mkdirs()
+            for (child in children) copyAsset(am, "$assetPath/$child", File(target, child))
+        }
+    }
 
     @Synchronized
     fun download(spec: ModelSpec) {
@@ -228,6 +275,10 @@ class ModelManager(private val root: File, private val scope: CoroutineScope, pr
             }
         }
         throw IOException("Too many redirects")
+    }
+
+    private companion object {
+        const val ASSET_ROOT = "models"
     }
 
     private suspend fun unpack(archive: File) {

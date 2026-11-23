@@ -68,7 +68,8 @@ class Speaker(
             val spoken = preferNeural() && runCatching { speakNeural(text) }
                 .onFailure { Log.w(TAG, "Neural voice failed, using system voice", it) }
                 .getOrDefault(false)
-            if (!spoken) speakSystem(text)
+            // Neither voice available: a tone at least tells the listener that something was answered on screen.
+            if (!spoken && !speakSystem(text)) chime(false)
         }
     }
 
@@ -133,13 +134,13 @@ class Speaker(
         }
     }
 
-    private suspend fun speakSystem(text: String) {
+    private suspend fun speakSystem(text: String): Boolean {
         val ready = systemReady ?: CompletableDeferred<Boolean>().also { d ->
             systemReady = d
             system = TextToSpeech(context.applicationContext) { status -> d.complete(status == TextToSpeech.SUCCESS) }
         }
-        if (withTimeoutOrNull(5000) { ready.await() } != true) return
-        val tts = system ?: return
+        if (withTimeoutOrNull(5000) { ready.await() } != true) return false
+        val tts = system ?: return false
         tts.language = Locale.US
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -156,9 +157,13 @@ class Speaker(
         val id = System.nanoTime().toString()
         val done = CompletableDeferred<Unit>()
         pending[id] = done
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+            pending.remove(id)
+            return false
+        }
         withTimeoutOrNull(60_000) { done.await() }
         pending.remove(id)
+        return true
     }
 
     companion object {

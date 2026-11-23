@@ -344,8 +344,13 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
     val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
     when {
         states.all { it == ModelState.Ready } -> {
-            Text("Speech models installed.", style = MaterialTheme.typography.bodyLarge)
+            Text("Voice is ready. Nothing needs downloading.", style = MaterialTheme.typography.bodyLarge)
             Problem(voice.problem)
+        }
+        // Models that ship inside the app are being unpacked: seconds, not a download.
+        states.any { it is ModelState.Downloading && it.unpacking } -> {
+            Text("Getting voice ready…", style = MaterialTheme.typography.bodyLarge)
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
         }
         states.any { it is ModelState.Downloading } -> {
             val done = SPEECH_MODELS.zip(states).sumOf { (spec, state) ->
@@ -413,7 +418,7 @@ fun VoiceOptions(graph: AppGraph) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Natural voice", style = MaterialTheme.typography.bodyLarge)
-                    Note("Optional, ${ModelCatalog.TTS.sizeMb} MB. Until then the tablet's built-in voice is used.")
+                    Note("${ModelCatalog.TTS.sizeMb} MB. Until then the tablet's built-in voice is used, if it has one.")
                 }
                 QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
             }
