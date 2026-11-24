@@ -10,6 +10,7 @@ import dev.privateassistant.app.llm.LiteRtLlmEngine
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
@@ -21,6 +22,7 @@ import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
 import dev.privateassistant.core.Place
+import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
@@ -74,10 +76,14 @@ class AppGraph(context: Context) {
     val timers = TimerManager(scope)
     val location = LocationDetector(context, weatherProvider)
 
+    // Routines and wall switches: routines/RoutinesFeature.kt. Built before the tools it runs through.
+    val routines = RoutinesFeature(context, this)
+
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            RunRoutineTool(routines.engine),
         ),
     )
 
@@ -148,6 +154,8 @@ class AppGraph(context: Context) {
                 speaker.speak(if (timer.label != null) "Your ${timer.label} timer is done." else "Your timer is done.")
             }
         }
+
+        routines.start()
 
         // Voice starts working as soon as its last model finishes downloading.
         scope.launch {

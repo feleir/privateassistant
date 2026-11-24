@@ -1457,5 +1457,907 @@
   "category": "negative",
   "say": "how do I turn off notifications on my phone",
   "expectNothing": true
+ },
+ {
+  "category": "routines",
+  "say": "goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "good night",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "night night",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "we're off to bed",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "i'm going to bed",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "time for bed",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the goodnight routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the goodnight routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "goodnight routine please",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "bedtime",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "i'm off to sleep now",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "put the house to bed",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "we're going to sleep, good night",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "activate the good night routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "nighty night",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do the morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run good morning",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start good morning",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "morning routine please",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "i'm up, run the morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "kick off the morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "activate good morning",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "begin the good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "can you do the good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "trigger the morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run my morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "play the good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do the wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the wake-up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "wake up light please",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the wake-up light routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the wake up routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "turn on the wake up light routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "begin the wake-up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "trigger the wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "can you run the wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start my wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "wake-up light now",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do the wake up routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run wake up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "activate the wake-up light",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Wake-up light"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start lights at sunset",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run lights at sunset",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do the sunset lights",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the sunset lights routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the lights at sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "trigger the sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "activate lights at sunset",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "sunset lights please",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "begin the sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "can you run the sunset lights",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "do lights at sunset now",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run my sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the sunset routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "kick off the sunset lights",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Lights at sunset"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "what makes a good night's sleep",
+  "expectNothing": true
+ },
+ {
+  "category": "routines",
+  "say": "what time is sunset",
+  "expectNothing": true
+ },
+ {
+  "category": "routines",
+  "say": "is the morning going to be cold",
+  "expectNothing": true
+ },
+ {
+  "category": "routines",
+  "say": "how do i make a routine",
+  "expectNothing": true
  }
 ]

@@ -73,7 +73,7 @@ import java.io.File
 
 /** Everyday items first; anything only the installer needs is under Advanced. */
 enum class SettingsSection(val title: String) {
-    STATUS("Status"), LIGHTS("Lights"), TV("TV"), VOICE("Voice"), TABLET("This tablet"), PRIVACY("Privacy"), ADVANCED("Advanced"),
+    STATUS("Status"), ROUTINES("Routines"), LIGHTS("Lights"), TV("TV"), VOICE("Voice"), TABLET("This tablet"), PRIVACY("Privacy"), ADVANCED("Advanced"),
 }
 
 @Composable
@@ -111,6 +111,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
             Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 when (section) {
                     SettingsSection.STATUS -> StatusPage(graph, health, onSection, onRunSetup)
+                    SettingsSection.ROUTINES -> RoutinesPage(graph)
                     SettingsSection.LIGHTS -> LightsSetup(graph)
                     SettingsSection.TV -> TvSetup(graph)
                     SettingsSection.VOICE -> {
@@ -156,6 +157,7 @@ private fun StatusPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
             }
         }
     }
+    SwitchPressesSection(graph)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton("Run setup again", onClick = onRunSetup)
         ShareDiagnosticsButton(graph, health)
