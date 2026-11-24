@@ -7,6 +7,7 @@ import dev.privateassistant.core.EntityResolver
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.NewsTool
+import dev.privateassistant.core.RoutineDirectory
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
@@ -33,6 +34,8 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
         // What was heard is tried as it is first. Only if that means nothing is the command word
         // repaired ("twitch the bedroom lights on"), so a correct sentence is never rewritten.
         return parseClean(text, devices) ?: repair(text)?.let { parseClean(it, devices) }
+            // Last, so a routine phrase never shadows a light, scene or TV command (core/Routines.kt).
+            ?: RoutineDirectory.callForPhrase(utterance)
     }
 
     private fun parseClean(text: String, devices: List<Device>): ToolCall? {
@@ -58,7 +61,7 @@ class FastPath(private val config: HomeConfig = HomeConfig()) {
         // "turn on the kitchen", "switch the kitchen lights off", "kitchen off", "lights out"
         ON_OFF_FIRST.matchEntire(text)?.let { m -> return call(m.groupValues[2], "action" to m.groupValues[1]) }
         ON_OFF_LAST.matchEntire(text)?.let { m -> return call(m.groupValues[1], "action" to onOff(m.groupValues[2])) }
-        if (text == "lights out" || text == "kill the lights" || text == "goodnight" || text == "good night") {
+        if (text == "lights out" || text == "kill the lights") {
             return call("all", "action" to "off")
         }
         TOGGLE.matchEntire(text)?.let { m -> return call(m.groupValues[1], "action" to "toggle") }

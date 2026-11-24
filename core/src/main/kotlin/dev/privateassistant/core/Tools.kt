@@ -31,7 +31,11 @@ data class ToolSpec(val name: String, val description: String, val parameters: J
 data class ToolCall(val name: String, val args: JsonObject = JsonObject(emptyMap()))
 
 /** [message] is always a complete sentence that can be spoken to the user as-is. */
-data class ToolResult(val ok: Boolean, val message: String) {
+/**
+ * [notApplicable] marks a request for something this home does not have (for example "TV off" with no
+ * TV): not a failure worth reporting when it is one step of a routine.
+ */
+data class ToolResult(val ok: Boolean, val message: String, val notApplicable: Boolean = false) {
     fun toJson(): JsonObject = buildJsonObject {
         put("ok", ok)
         put("message", message)

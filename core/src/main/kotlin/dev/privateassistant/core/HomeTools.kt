@@ -147,7 +147,7 @@ class TvTool(private val home: Home) : Tool {
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
-            ?: return ToolResult(false, "No TV is set up yet.")
+            ?: return ToolResult(false, "No TV is set up yet.", notApplicable = true)
         val action = args.str("action")?.lowercase()?.replace(' ', '_') ?: return ToolResult(false, "What should the TV do?")
         val amount = args.int("amount")
         when (action) {
@@ -212,7 +212,7 @@ class TvAppTool(private val home: Home) : Tool {
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
-            ?: return ToolResult(false, "No TV is set up yet.")
+            ?: return ToolResult(false, "No TV is set up yet.", notApplicable = true)
         val app = args.str("app") ?: return ToolResult(false, "Which app?")
         home.execute(tv.id, Command.LaunchApp(app))
         return ToolResult(true, "Opening $app on the TV.")

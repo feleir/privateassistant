@@ -16,6 +16,8 @@ import dev.privateassistant.core.HttpFetcher
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
+import dev.privateassistant.core.RoutineEngine
+import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
@@ -107,6 +109,9 @@ class EvalRunner(
         val infoCalls = ArrayList<ToolCall>()
         val tools: ToolRegistry
         val assistant: Assistant
+        // Routines run through the same recorded tools; their fades are stopped between cases.
+        private var registry: ToolRegistry? = null
+        val routines = RoutineEngine(scope) { call -> registry?.invoke(call) ?: ToolResult(false, "Not ready.") }
 
         init {
             val noHttp = HttpFetcher { "" }
@@ -125,12 +130,15 @@ class EvalRunner(
                     stub(TimeTool(), "It's 7:05 PM."),
                     stub(WeatherTool(home, WeatherProvider(noHttp)), "It's 12 degrees and cloudy."),
                     stub(NewsTool(home, NewsProvider(noHttp)), "Here are the headlines."),
+                    RunRoutineTool(routines),
                 ),
             )
+            registry = tools
             assistant = Assistant(home, tools, llm, useRules = !skipRules)
         }
 
         fun clearLogs() {
+            routines.cancelFades()
             drivers.forEach { it.log.clear() }
             infoCalls.clear()
         }
