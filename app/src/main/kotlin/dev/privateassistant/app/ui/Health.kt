@@ -92,8 +92,8 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         speechModels.any { it is ModelState.Downloading } -> HealthItem("Voice", WAIT, "Speech models are downloading.", SettingsSection.VOICE, "Open")
         speechModels.any { it != ModelState.Ready } -> HealthItem("Voice", BAD, "Speech models are not installed.", SettingsSection.VOICE, "Fix")
         voice.problem != null -> HealthItem("Voice", BAD, voice.problem!!, SettingsSection.VOICE, "Fix")
-        // ── Another app is using the microphone (VoiceUiState.micSilenced, added by the voice stream). The lead adds:
-        // voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix")
+        // Another app (usually Alexa) has taken the microphone; Android gives this app silence without an error.
+        voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix")
         else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open")
     }
     val weatherItem = when {
