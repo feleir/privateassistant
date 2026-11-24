@@ -1457,5 +1457,252 @@
   "category": "negative",
   "say": "how do I turn off notifications on my phone",
   "expectNothing": true
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {room}"
+  ],
+  "say": "turn it off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn off the {room}"
+  ],
+  "say": "turn them back on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {light}"
+  ],
+  "say": "off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {light}"
+  ],
+  "say": "a bit brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{light}",
+      "brightness_change": 10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "set the {room} to 60 percent"
+  ],
+  "say": "dimmer",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {group}"
+  ],
+  "say": "make them a little darker",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{group}",
+      "brightness_change": -10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn off the {room}"
+  ],
+  "say": "and the {room2}?",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room2}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "set the {room} to 30 percent"
+  ],
+  "say": "the {room2} too",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room2}",
+      "brightness": 30
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn off the tv"
+  ],
+  "say": "turn it back on",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {room}"
+  ],
+  "say": "what time is it",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "before": [
+   "turn on the {room}"
+  ],
+  "say": "and the garage?",
+  "expectNothing": true
+ },
+ {
+  "category": "followup",
+  "say": "turn it off",
+  "expectNothing": true
+ },
+ {
+  "category": "followup",
+  "say": "a bit brighter",
+  "expectNothing": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "turn off the {room}"
+  ],
+  "say": "undo",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "turn on the {room}"
+  ],
+  "say": "put it back",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "set the {light} to 20 percent"
+  ],
+  "say": "undo that",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "make the {room} cool white"
+  ],
+  "say": "change it back",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "turn off all the lights"
+  ],
+  "say": "undo",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "before": [
+   "activate {scene}"
+  ],
+  "say": "put the lights back",
+  "expectRestored": true
+ },
+ {
+  "category": "undo",
+  "say": "undo",
+  "expectNothing": true
  }
 ]

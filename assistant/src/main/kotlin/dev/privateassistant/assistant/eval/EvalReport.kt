@@ -3,7 +3,13 @@ package dev.privateassistant.assistant.eval
 import dev.privateassistant.assistant.AssistantReply.Route
 
 /** Results of one run, with the numbers that decide whether the language model needs work. */
-class EvalReport(val outcomes: List<EvalOutcome>, val modelUsed: Boolean, val warmUpMillis: Long?) {
+class EvalReport(
+    val outcomes: List<EvalOutcome>,
+    val modelUsed: Boolean,
+    val warmUpMillis: Long?,
+    /** True when every case went to the model, bypassing the rules. */
+    val rulesSkipped: Boolean = false,
+) {
     private val actionable = outcomes.filterNot { it.case.expectNothing }
     private val fast = outcomes.filter { it.route == Route.FAST_PATH }
     private val model = outcomes.filter { it.route == Route.MODEL }
@@ -18,6 +24,17 @@ class EvalReport(val outcomes: List<EvalOutcome>, val modelUsed: Boolean, val wa
     val fastPathMedianMillis: Long get() = percentile(fast.map { it.millis }, 0.5)
     val modelMedianMillis: Long get() = percentile(model.map { it.millis }, 0.5)
     val modelP90Millis: Long get() = percentile(model.map { it.millis }, 0.9)
+    private val stats = model.mapNotNull { it.stats }
+
+    /** The engine's own speed measurements, averaged over the model's answers, or null when it reported none. */
+    fun speedLine(): String? {
+        if (stats.isEmpty()) return null
+        fun avg(f: (dev.privateassistant.assistant.LlmStats) -> Double) = stats.map(f).filter { it > 0 }.average().takeIf { !it.isNaN() } ?: 0.0
+        return "Engine speed (last turn of each answer, ${stats.size} answers): reading %.0f tokens/s over %.0f tokens, writing %.1f tokens/s over %.0f tokens, first word after %.1f s".format(
+            avg { it.prefillTokensPerSecond }, avg { it.prefillTokens.toDouble() },
+            avg { it.decodeTokensPerSecond }, avg { it.decodeTokens.toDouble() }, avg { it.timeToFirstTokenSeconds },
+        )
+    }
 
     /** Rule-of-thumb reading of the numbers; the thresholds are judgement calls, not measurements. */
     fun verdict(): String {
@@ -43,11 +60,13 @@ class EvalReport(val outcomes: List<EvalOutcome>, val modelUsed: Boolean, val wa
 
     fun toText(maxFailures: Int = 60): String = buildString {
         appendLine("Assistant evaluation: $passed of $total passed")
+        if (rulesSkipped) appendLine("Rules skipped: every request went to the language model.")
         appendLine()
         appendLine("Handled by rules alone:   ${percent(fastPathCoverage)} of requests, ${percent(fastPathAccuracy)} correct, median ${fastPathMedianMillis} ms")
         if (modelUsed) {
             appendLine("Handled by the model:     ${model.size} requests, ${percent(modelAccuracy)} correct, median ${seconds(modelMedianMillis)}, slowest tenth over ${seconds(modelP90Millis)}")
             warmUpMillis?.let { appendLine("Model load and first reply: ${seconds(it)}") }
+            speedLine()?.let { appendLine(it) }
         } else {
             appendLine("Handled by the model:     not run")
         }

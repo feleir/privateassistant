@@ -33,15 +33,19 @@ class AssistantTest {
         val tools = ToolRegistry(listOf(LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home)))
     }
 
-    private class ScriptedLlm(private val turns: List<LlmTurn>) : LlmEngine {
+    private class ScriptedLlm(turns: List<LlmTurn>) : LlmEngine {
         override val isAvailable = true
         var prompt = ""
+        var preamble: String? = null
+        var history: List<LlmExchange> = emptyList()
         val received = ArrayList<String>()
-        override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>): LlmSession {
+        private val it = turns.iterator()
+        override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
             prompt = systemPrompt
-            val it = turns.iterator()
+            this.history = history
             return object : LlmSession {
-                override suspend fun send(userText: String): LlmTurn = it.next().also { received += userText }
+                override suspend fun send(userText: String, preamble: String?): LlmTurn =
+                    it.next().also { received += userText; this@ScriptedLlm.preamble = preamble }
                 override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn =
                     it.next().also { received += results.joinToString { r -> r.second.message } }
                 override fun close() {}

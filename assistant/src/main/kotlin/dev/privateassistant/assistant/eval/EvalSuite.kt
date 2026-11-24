@@ -9,7 +9,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.random.Random
 
-/** One line of `eval/templates.json`. `{room}`, `{light}`, `{group}` and `{scene}` are filled from the real home. */
+/**
+ * One line of `eval/templates.json`. `{room}`, `{room2}` (a different room), `{light}`, `{group}`
+ * and `{scene}` are filled from the real home.
+ */
 @Serializable
 data class EvalTemplate(
     val category: String,
@@ -18,6 +21,10 @@ data class EvalTemplate(
     val expect: List<List<TemplateCall>> = emptyList(),
     /** True when the right behaviour is to change nothing. */
     val expectNothing: Boolean = false,
+    /** Said first, in order, for follow-ups such as "turn it off"; what they do is not judged. */
+    val before: List<String> = emptyList(),
+    /** True when [say] should put every light back the way it was before [before] was said ("undo"). */
+    val expectRestored: Boolean = false,
 )
 
 @Serializable
@@ -28,11 +35,13 @@ data class EvalCase(
     val utterance: String,
     val acceptable: List<List<ToolCall>>,
     val expectNothing: Boolean,
+    val before: List<String> = emptyList(),
+    val expectRestored: Boolean = false,
 )
 
 object EvalSuite {
     private val json = Json { ignoreUnknownKeys = true }
-    private val PLACEHOLDER = Regex("\\{(room|light|group|scene)}")
+    private val PLACEHOLDER = Regex("\\{(room2|room|light|group|scene)}")
 
     fun loadTemplates(): List<EvalTemplate> {
         val text = EvalSuite::class.java.getResourceAsStream("/eval/templates.json")?.use { it.readBytes().decodeToString() }
@@ -53,8 +62,12 @@ object EvalSuite {
     fun build(templates: List<EvalTemplate>, devices: List<Device>, perPlaceholder: Int = 3, seed: Int = 7): List<EvalCase> {
         val random = Random(seed)
         fun pick(names: List<String>) = names.distinct().filter { it.isNotBlank() }.shuffled(random).take(perPlaceholder)
+        val allRooms = devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }.distinct().filter { it.isNotBlank() }
+        val rooms = pick(allRooms)
+        // The second room is another room of the home, paired with each first room.
+        val otherRooms = rooms.map { r -> if (allRooms.size < 2) null else allRooms[(allRooms.indexOf(r) + 1) % allRooms.size] }
         val names = mapOf(
-            "room" to pick(devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }),
+            "room" to rooms,
             "light" to pick(devices.filter { it.kind == DeviceKind.LIGHT }.map { it.name }),
             "group" to pick(devices.filter { it.kind == DeviceKind.LIGHT_GROUP }.map { it.name }),
             "scene" to pick(devices.filter { it.kind == DeviceKind.SCENE }.map { it.name }),
@@ -65,11 +78,19 @@ object EvalSuite {
         for (t in templates) {
             val tools = t.expect.flatten().map { it.tool }
             if (!hasTv && (t.category == "tv" || tools.any { it == "control_tv" || it == "open_tv_app" })) continue
-            if (!hasLights && tools.any { it == "control_lights" }) continue
-            val key = PLACEHOLDER.find(t.say)?.groupValues?.get(1)
-            val values = if (key == null) listOf(null) else names.getValue(key)
-            for (value in values) {
-                fun fill(s: String) = if (key == null || value == null) s else s.replace("{$key}", value)
+            if (!hasLights && (tools.any { it == "control_lights" } || t.expectRestored)) continue
+            val texts = listOf(t.say) + t.before
+            val keys = texts.flatMap { s -> PLACEHOLDER.findAll(s).map { it.groupValues[1] } }.distinct()
+            val primary = keys.firstOrNull { it != "room2" } ?: keys.firstOrNull()
+            val count = if (primary == null) 1 else names.getValue(if (primary == "room2") "room" else primary).size
+            for (i in 0 until count) {
+                val values = HashMap<String, String>()
+                for (key in keys) {
+                    val value = if (key == "room2") otherRooms.getOrNull(i) else names.getValue(key).getOrNull(i)
+                    if (value != null) values[key] = value
+                }
+                if (values.size != keys.size) continue
+                fun fill(s: String) = values.entries.fold(s) { acc, (k, v) -> acc.replace("{$k}", v) }
                 out += EvalCase(
                     t.category,
                     fill(t.say),
@@ -79,9 +100,12 @@ object EvalSuite {
                         }
                     },
                     t.expectNothing,
+                    t.before.map(::fill),
+                    t.expectRestored,
                 )
             }
         }
-        return out.distinctBy { it.utterance.lowercase() }
+        // Follow-ups are told apart by what was said before them, not only by the words themselves.
+        return out.distinctBy { (it.before + it.utterance).joinToString("|").lowercase() }
     }
 }

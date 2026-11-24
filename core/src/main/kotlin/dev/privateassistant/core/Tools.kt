@@ -13,8 +13,14 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Description of a tool in the JSON-schema form language models are trained on. */
-data class ToolSpec(val name: String, val description: String, val parameters: JsonObject) {
+/**
+ * Description of a tool in the JSON-schema form language models are trained on.
+ *
+ * [untrustedOutput] marks tools whose result carries text from outside the home (news headlines,
+ * place names from a weather service). That text is spoken to the user but never handed back to
+ * the language model, so a hostile feed cannot steer it into acting on the home.
+ */
+data class ToolSpec(val name: String, val description: String, val parameters: JsonObject, val untrustedOutput: Boolean = false) {
     fun toJson(): JsonObject = buildJsonObject {
         put("name", name)
         put("description", description)
@@ -43,6 +49,9 @@ class ToolRegistry(tools: List<Tool>) {
     val specs: List<ToolSpec> = tools.map { it.spec }
 
     fun has(name: String): Boolean = name in byName
+
+    /** True when the tool's output is external text that must not reach the language model. */
+    fun isUntrusted(name: String): Boolean = byName[name]?.spec?.untrustedOutput == true
 
     suspend fun invoke(call: ToolCall): ToolResult {
         val tool = byName[call.name] ?: return ToolResult(false, "I don't have a tool called ${call.name}.")

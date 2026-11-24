@@ -1,6 +1,7 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.assistant.AssistantReply.Route
+import dev.privateassistant.assistant.eval.EvalCase
 import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
 import dev.privateassistant.assistant.eval.SampleHome
@@ -44,8 +45,8 @@ class EvalTest {
     fun modelAnswersAreJudgedByEffect() = runBlocking {
         val llm = object : LlmEngine {
             override val isAvailable = true
-            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>) = object : LlmSession {
-                override suspend fun send(userText: String): LlmTurn = when {
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+                override suspend fun send(userText: String, preamble: String?): LlmTurn = when {
                     // Differently worded target, same lights: should pass.
                     userText.startsWith("it's too dark in the") ->
                         LlmTurn("", listOf(ToolCall("control_lights", jsonArgs("target" to userText.substringAfter("in the ") + " lights", "brightness" to "100"))))
@@ -69,5 +70,40 @@ class EvalTest {
         assertTrue(report.verdict().contains("rarely chooses"))
         assertEquals("level:40", EvalRunner.signature(Command.SetLevel(0.42f)))
         assertEquals("white:warm", EvalRunner.signature(Command.SetColorTemp(2700)))
+    }
+
+    /** With the rules skipped every case reaches the model, follow-ups included, and engine speed is reported. */
+    @Test
+    fun skippingTheRulesScoresTheModelOnEveryCase() = runBlocking {
+        val seen = ArrayList<String>()
+        val llm = object : LlmEngine {
+            override val isAvailable = true
+            override val lastStats = LlmStats(prefillTokens = 40, prefillTokensPerSecond = 200.0, decodeTokens = 12, decodeTokensPerSecond = 9.5, timeToFirstTokenSeconds = 0.4)
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+                override suspend fun send(userText: String, preamble: String?): LlmTurn {
+                    seen += userText
+                    return LlmTurn("I'm not sure.")
+                }
+                override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("Done.")
+                override fun close() {}
+            }
+        }
+        val report = EvalRunner(SampleHome.devices, llm = llm, skipRules = true).run(cases)
+        assertTrue(report.outcomes.all { it.route == Route.MODEL })
+        assertTrue(seen.any { it.startsWith("turn on the ") })
+        assertTrue(seen.contains("undo"))
+        val text = report.toText()
+        assertTrue(text.contains("Rules skipped"))
+        assertTrue(text.contains("writing 9.5 tokens/s"), text)
+    }
+
+    /** "Undo" is judged by the lights' final state: doing nothing after a change fails. */
+    @Test
+    fun undoIsJudgedByTheFinalState() = runBlocking {
+        val case = { say: String -> EvalCase("undo", say, emptyList(), expectNothing = false, before = listOf("turn off the kitchen"), expectRestored = true) }
+        val report = EvalRunner(SampleHome.devices).run(listOf(case("undo"), case("hello there")))
+        assertEquals(listOf(true, false), report.outcomes.map { it.passed })
+        val followUps = cases.filter { it.category == "followup" || it.category == "undo" }
+        assertTrue(followUps.size > 20 && followUps.any { it.before.isNotEmpty() })
     }
 }

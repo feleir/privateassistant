@@ -3,9 +3,12 @@ package dev.privateassistant.assistant.eval
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.LlmEngine
+import dev.privateassistant.assistant.LlmStats
+import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
+import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class EvalOutcome(
@@ -48,18 +52,29 @@ data class EvalOutcome(
     val got: String,
     val expected: String,
     val reply: String,
+    /** The engine's own measurements of the last model turn, when it reports them. */
+    val stats: LlmStats? = null,
 )
 
 /**
  * Runs evaluation cases against a copy of the home.
  *
  * Nothing real is touched: devices are snapshots behind a driver that only
- * records commands, and weather, news and timers are stand-ins that record
- * their calls. Lights are judged by their effect (which devices received what),
- * so "kitchen", "the kitchen lights" and the Kitchen group count as the same
+ * records commands (and imitates their effect on the snapshot, so "undo" can be
+ * judged), and weather, news and timers are stand-ins that record their calls.
+ * Lights are judged by their effect (which devices received what), so
+ * "kitchen", "the kitchen lights" and the Kitchen group count as the same
  * answer when they reach the same lights.
+ *
+ * @param skipRules sends every case to the language model, bypassing the rule-based path, so the
+ *   model is scored on all cases rather than only on what the rules leave to it.
  */
-class EvalRunner(private val devices: List<Device>, private val config: HomeConfig = HomeConfig(), private val llm: LlmEngine? = null) {
+class EvalRunner(
+    private val devices: List<Device>,
+    private val config: HomeConfig = HomeConfig(),
+    private val llm: LlmEngine? = null,
+    private val skipRules: Boolean = false,
+) {
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
@@ -67,9 +82,11 @@ class EvalRunner(private val devices: List<Device>, private val config: HomeConf
             val world = World(scope)
             var warmUpMillis: Long? = null
             if (llm?.isAvailable == true) {
-                // Loading the model takes seconds and would otherwise be charged to the first case.
+                // Loading the model and processing the instructions takes seconds and would
+                // otherwise be charged to the first case.
+                world.settle()
                 val start = System.nanoTime()
-                runCatching { llm.newSession("You are a test.", emptyList()).use { it.send("Say ok.") } }
+                runCatching { world.assistant.warmUp() }
                 warmUpMillis = (System.nanoTime() - start) / 1_000_000
             }
             val outcomes = ArrayList<EvalOutcome>()
@@ -77,7 +94,7 @@ class EvalRunner(private val devices: List<Device>, private val config: HomeConf
                 outcomes += world.judge(case)
                 onProgress(index + 1, cases.size)
             }
-            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis)
+            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis, rulesSkipped = skipRules)
         } finally {
             scope.cancel()
         }
@@ -110,55 +127,126 @@ class EvalRunner(private val devices: List<Device>, private val config: HomeConf
                     stub(NewsTool(home, NewsProvider(noHttp)), "Here are the headlines."),
                 ),
             )
-            assistant = Assistant(home, tools, llm)
+            assistant = Assistant(home, tools, llm, useRules = !skipRules)
         }
 
-        fun reset() {
+        fun clearLogs() {
             drivers.forEach { it.log.clear() }
             infoCalls.clear()
         }
 
+        /** Puts every device back to its snapshot state. */
+        suspend fun restoreAll() {
+            drivers.forEach { it.restore() }
+            settle()
+        }
+
+        /** Waits until the home shows what the drivers report, so tools read current state. */
+        suspend fun settle() {
+            withTimeoutOrNull(5000) {
+                home.devices.first { list ->
+                    list.associate { it.id to it.state } == drivers.flatMap { it.devices.value }.associate { it.id to it.state }
+                }
+            }
+        }
+
         fun effects(): Set<String> = drivers.flatMap { d -> d.log.map { (id, command) -> "$id ${signature(command)}" } }.toSet()
 
-        suspend fun judge(case: EvalCase): EvalOutcome {
-            withTimeoutOrNull(5000) { home.devices.first { it.size == devices.size } }
-
-            // What each acceptable answer would do, found by running it through the same tools.
-            val acceptable = case.acceptable.map { calls ->
-                reset()
-                calls.filter { it.name !in INFO_TOOLS }.forEach { tools.invoke(it) }
-                Expected(effects(), calls.filter { it.name in INFO_TOOLS })
+        /** True when every light whose state the snapshot knew is back to that state. */
+        fun restored(): Boolean {
+            val now = drivers.flatMap { it.devices.value }.associateBy { it.id }
+            return devices.filter { it.kind == DeviceKind.LIGHT && it.state.on != null }.all { was ->
+                val c = now[was.id]?.state ?: return@all false
+                when (was.state.on) {
+                    false -> c.on == false
+                    else -> c.on == true &&
+                        (was.state.level == null || abs((c.level ?: 0f) - was.state.level!!) < 0.05f) &&
+                        (was.state.colorTempK == null || c.colorTempK == was.state.colorTempK)
+                }
             }
+        }
 
-            reset()
+        suspend fun judge(case: EvalCase): EvalOutcome {
+            settle()
+            restoreAll()
+
+            // Each case starts a new conversation; follow-ups get theirs from [EvalCase.before].
+            assistant.forgetContext()
+            for (earlier in case.before) {
+                assistant.handle(earlier)
+                settle()
+            }
+            val ready = drivers.map { it.devices.value }
+
+            // What each acceptable answer would do from here, found by running it through the same tools.
+            val acceptable = case.acceptable.map { calls ->
+                clearLogs()
+                calls.filter { it.name !in INFO_TOOLS }.forEach { tools.invoke(it) }
+                Expected(effects(), calls.filter { it.name in INFO_TOOLS }).also {
+                    drivers.zip(ready).forEach { (d, state) -> d.devices.value = state }
+                    settle()
+                }
+            }
+            clearLogs()
             val start = System.nanoTime()
             val reply = assistant.handle(case.utterance)
             val millis = (System.nanoTime() - start) / 1_000_000
+            settle()
             val gotEffects = effects()
             val gotInfo = infoCalls.toList()
 
-            val passed = if (case.expectNothing) {
-                gotEffects.isEmpty() && gotInfo.none { it.name == "timer" }
-            } else {
-                acceptable.any { it.effects == gotEffects && infoMatches(it.info, gotInfo) }
+            val passed = when {
+                case.expectRestored -> restored()
+                case.expectNothing -> gotEffects.isEmpty() && gotInfo.none { it.name == "timer" }
+                else -> acceptable.any { it.effects == gotEffects && infoMatches(it.info, gotInfo) }
             }
             return EvalOutcome(
                 case, reply.route, passed, millis,
-                got = describe(gotEffects, gotInfo),
-                expected = if (case.expectNothing) "nothing" else acceptable.joinToString("  OR  ") { describe(it.effects, it.info) },
+                got = describe(gotEffects, gotInfo) + if (case.expectRestored && !passed) " (lights not back as they were)" else "",
+                expected = when {
+                    case.expectRestored -> "every light back as it was"
+                    case.expectNothing -> "nothing"
+                    else -> acceptable.joinToString("  OR  ") { describe(it.effects, it.info) }
+                },
                 reply = reply.text,
+                stats = if (reply.route == AssistantReply.Route.MODEL) runCatching { llm?.lastStats }.getOrNull() else null,
             )
         }
     }
 
     private class Expected(val effects: Set<String>, val info: List<ToolCall>)
 
-    private class RecordingDriver(override val id: String, snapshot: List<Device>) : DeviceDriver {
+    /** Records commands and imitates their effect on the light and TV snapshot. */
+    private class RecordingDriver(override val id: String, private val snapshot: List<Device>) : DeviceDriver {
         override val devices = MutableStateFlow(snapshot)
         override val status = MutableStateFlow(DriverStatus.CONNECTED)
         val log = ArrayList<Pair<String, Command>>()
+
+        fun restore() {
+            devices.value = snapshot
+        }
+
         override suspend fun execute(deviceId: String, command: Command) {
             log += deviceId to command
+            val target = devices.value.firstOrNull { it.id == deviceId } ?: return
+            val ids = setOf(deviceId) + target.memberIds
+            devices.value = devices.value.map { if (it.id in ids) apply(it, command) else it }
+        }
+
+        private fun apply(d: Device, command: Command): Device {
+            val s = d.state
+            val level = s.level ?: 0f
+            val next = when (command) {
+                is Command.SetPower -> s.copy(on = command.on, level = if (command.on && level <= 0f && d.can(Capability.DIM)) 1f else s.level)
+                Command.Toggle -> s.copy(on = s.on != true)
+                is Command.SetLevel -> s.copy(level = command.level, on = command.level > 0f)
+                is Command.AdjustLevel -> (level + command.delta).coerceIn(0f, 1f).let { s.copy(level = it, on = it > 0f) }
+                is Command.SetColorTemp -> s.copy(colorTempK = command.kelvin, rgb = null)
+                is Command.SetColor -> s.copy(rgb = command.rgb)
+                is Command.SetVolume -> s.copy(volume = command.level)
+                else -> s
+            }
+            return d.copy(state = next)
         }
     }
 

@@ -1,12 +1,28 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.EntityResolver
 import dev.privateassistant.core.Home
+import dev.privateassistant.core.LightsTool
+import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.jsonArgs
+import dev.privateassistant.core.str
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -24,8 +40,14 @@ data class AssistantReply(
 /**
  * Turns one utterance into actions and an answer.
  *
- * Simple commands are handled by [FastPath] without the model. Everything else
- * goes to the language model, which may only act through [tools].
+ * Simple commands are handled by [FastPath] without the model, and so are follow-ups to the
+ * previous command ([FollowUp]: "turn it off", "and the bedroom?", "undo"). Everything else goes
+ * to the language model, which may only act through [tools].
+ *
+ * A short context is kept for [contextMillis]: the last light or TV command, the state of the
+ * lights it changed (for undo), and the last two exchanges (for the model).
+ *
+ * @param useRules false sends every request to the model, for evaluating the model on its own.
  */
 class Assistant(
     private val home: Home,
@@ -33,15 +55,78 @@ class Assistant(
     private val llm: LlmEngine?,
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
     private val modelTimeoutMillis: Long = 45_000,
+    private val useRules: Boolean = true,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val contextMillis: Long = 90_000,
 ) {
+    /** What the last command did, for follow-ups and undo. */
+    private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
+
+    private class Said(val exchange: LlmExchange, val at: Long)
+
+    @Volatile private var lastAction: LastAction? = null
+    @Volatile private var said: List<Said> = emptyList()
+
+    /** Collects what one request did, so it can become the context for the next. */
+    private inner class Tracker {
+        var call: ToolCall? = null
+        val before = LinkedHashMap<String, Device>()
+        var untrusted = false
+        val actions = ArrayList<Pair<ToolCall, ToolResult>>()
+
+        suspend fun invoke(call: ToolCall): ToolResult {
+            val snapshot = home.devices.value
+            val affected = affectedLights(call, snapshot)
+            val result = tools.invoke(call)
+            actions += call to result
+            if (tools.isUntrusted(call.name)) untrusted = true
+            if (result.ok && (call.name == LightsTool.NAME || call.name == TvTool.NAME || call.name == SceneTool.NAME)) {
+                affected.forEach { before.putIfAbsent(it.id, it) }
+                if (call.name != SceneTool.NAME) this.call = call
+            }
+            return result
+        }
+    }
+
+    /** Forgets the previous command and conversation, e.g. between evaluation cases. */
+    fun forgetContext() {
+        lastAction = null
+        said = emptyList()
+    }
+
+    /** Loads the model and processes the fixed instructions, so the first real request is quick. */
+    suspend fun warmUp() {
+        val engine = llm?.takeIf { it.isAvailable } ?: return
+        engine.newSession(systemPrompt(home.devices.value), tools.specs).use { it.send("Say ok.", timePreamble(now())) }
+    }
+
     suspend fun handle(utterance: String): AssistantReply {
         val text = utterance.trim()
         if (text.isEmpty()) return AssistantReply("I didn't catch that.", AssistantReply.Route.FAST_PATH)
-        val devices = home.devices.value
+        val tracker = Tracker()
+        val reply = answer(text, tracker)
+        remember(text, reply, tracker)
+        return reply
+    }
 
-        FastPath(home.config.value).parse(text, devices)?.let { call ->
-            val result = tools.invoke(call)
-            return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, listOf(call to result))
+    private suspend fun answer(text: String, tracker: Tracker): AssistantReply {
+        val devices = home.devices.value
+        val config = home.config.value
+
+        if (useRules) {
+            val last = freshAction()
+            when (val intent = FollowUp(config).parse(text, last?.call, devices)) {
+                FollowUp.Intent.Undo -> return undo(last)
+                is FollowUp.Intent.Repeat -> {
+                    val result = tracker.invoke(intent.call)
+                    return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+                }
+                null -> {}
+            }
+            FastPath(config).parse(text, devices)?.let { call ->
+                val result = tracker.invoke(call)
+                return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+            }
         }
 
         val engine = llm?.takeIf { it.isAvailable }
@@ -49,44 +134,164 @@ class Assistant(
                 "I can do lights, the TV, timers, the weather and the news. For anything else, the language model needs installing in Settings.",
                 AssistantReply.Route.UNAVAILABLE,
             )
+        val history = freshExchanges()
+        // The model runs detached from the caller so that a timeout or Stop returns at once even
+        // if an engine's call does not notice cancellation; the run is cancelled, and it checks
+        // before every action, so it cannot act on the home after the user has moved on.
+        val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        val run = scope.async(start = CoroutineStart.UNDISPATCHED) { runModel(engine, text, devices, history, tracker) }
         return try {
-            withTimeoutOrNull(modelTimeoutMillis) { runModel(engine, text, devices) }
-                ?: AssistantReply("Sorry, that took too long.", AssistantReply.Route.MODEL)
+            withTimeoutOrNull(modelTimeoutMillis) { run.await() }
+                ?: AssistantReply("Sorry, that took too long.", AssistantReply.Route.MODEL, tracker.actions.toList())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AssistantReply("Sorry, something went wrong with the language model.", AssistantReply.Route.MODEL)
+            AssistantReply("Sorry, something went wrong with the language model.", AssistantReply.Route.MODEL, tracker.actions.toList())
+        } finally {
+            run.cancel()
         }
     }
 
-    private suspend fun runModel(engine: LlmEngine, text: String, devices: List<Device>): AssistantReply {
-        val actions = ArrayList<Pair<ToolCall, ToolResult>>()
-        engine.newSession(systemPrompt(devices, now()), tools.specs).use { session ->
-            var turn = session.send(text)
+    private suspend fun runModel(
+        engine: LlmEngine, text: String, devices: List<Device>, history: List<LlmExchange>, tracker: Tracker,
+    ): AssistantReply {
+        engine.newSession(systemPrompt(devices), tools.specs, history).use { session ->
+            var turn = session.send(text, timePreamble(now()))
             var rounds = 0
             while (turn.toolCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
-                val results = turn.toolCalls.take(MAX_CALLS_PER_ROUND).map { it to tools.invoke(it) }
-                actions += results
+                val results = turn.toolCalls.take(MAX_CALLS_PER_ROUND).map { call ->
+                    currentCoroutineContext().ensureActive()
+                    call to tracker.invoke(call)
+                }
+                if (results.any { tools.isUntrusted(it.first.name) }) {
+                    // Text from outside the home (news, place names) is spoken but never given back
+                    // to the model: a hostile headline must not be able to steer it into acting.
+                    val spoken = results.joinToString(" ") { it.second.message }
+                    return AssistantReply(tidy(spoken), AssistantReply.Route.MODEL, tracker.actions.toList())
+                }
+                currentCoroutineContext().ensureActive()
                 turn = session.sendToolResults(results)
                 rounds++
             }
             val answer = turn.text.trim().ifEmpty {
                 // The model acted but said nothing: fall back to what the tools reported.
-                actions.joinToString(" ") { it.second.message }.ifEmpty { "Sorry, I'm not sure how to help with that." }
+                tracker.actions.joinToString(" ") { it.second.message }.ifEmpty { "Sorry, I'm not sure how to help with that." }
             }
-            return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, actions)
+            return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList())
         }
+    }
+
+    // ---- context -------------------------------------------------------------
+
+    private fun freshAction(): LastAction? = lastAction?.takeIf { clock() - it.at <= contextMillis }
+
+    private fun freshExchanges(): List<LlmExchange> {
+        val cutoff = clock() - contextMillis
+        return said.filter { it.at >= cutoff }.map { it.exchange }.takeLast(MAX_HISTORY)
+    }
+
+    private fun remember(text: String, reply: AssistantReply, tracker: Tracker) {
+        val at = clock()
+        val call = tracker.call
+        if (call != null || tracker.before.isNotEmpty()) {
+            // After a scene only "undo" applies: "turn it off" has nothing definite to refer to.
+            lastAction = LastAction(call ?: ToolCall(SceneTool.NAME), tracker.before.values.toList(), at)
+        }
+        // A reply built from external text is not repeated to the model in later requests either.
+        val answer = if (tracker.untrusted) {
+            "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
+        } else {
+            reply.text
+        }
+        if (reply.route != AssistantReply.Route.UNAVAILABLE) {
+            said = (said.filter { at - it.at <= contextMillis } + Said(LlmExchange(text, answer), at)).takeLast(MAX_HISTORY)
+        }
+    }
+
+    /** The lights a call will change, as they are now. Groups are expanded to their members where known. */
+    private fun affectedLights(call: ToolCall, devices: List<Device>): List<Device> {
+        val byId = devices.associateBy { it.id }
+        fun expand(d: Device): List<Device> = when {
+            d.kind != DeviceKind.LIGHT_GROUP -> listOf(d)
+            d.memberIds.isNotEmpty() -> d.memberIds.mapNotNull { byId[it] }.ifEmpty { listOf(d) }
+            d.room != null -> devices.filter { it.kind == DeviceKind.LIGHT && it.room == d.room }.ifEmpty { listOf(d) }
+            else -> listOf(d)
+        }
+        return when (call.name) {
+            LightsTool.NAME -> EntityResolver(home.config.value).resolveLights(call.args.str("target"), devices)
+                ?.devices?.flatMap(::expand)?.distinctBy { it.id }.orEmpty()
+            SceneTool.NAME -> devices.filter { it.kind == DeviceKind.LIGHT }
+            else -> emptyList()
+        }
+    }
+
+    private suspend fun undo(last: LastAction?): AssistantReply {
+        val before = last?.before.orEmpty().filter { it.state.on != null }
+        if (before.isEmpty()) return AssistantReply("There's nothing I can undo.", AssistantReply.Route.FAST_PATH)
+        val current = home.devices.value.associateBy { it.id }
+        var applied = 0
+        var failed = 0
+        for (device in before) {
+            for (command in restoreCommands(device, current[device.id])) {
+                try {
+                    home.execute(device.id, command)
+                    applied++
+                } catch (e: CommandException) {
+                    failed++
+                }
+            }
+        }
+        // Undoing once uses up the snapshot; "turn it off" still refers to the same lights.
+        lastAction = LastAction(last!!.call, emptyList(), clock())
+        val result = when {
+            applied == 0 -> ToolResult(false, "I couldn't put that back.")
+            failed > 0 -> ToolResult(true, "I put back what I could.")
+            else -> ToolResult(true, "Okay, back to how it was.")
+        }
+        return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, listOf(ToolCall(UNDO, jsonArgs("devices" to before.size)) to result))
     }
 
     companion object {
         private const val MAX_TOOL_ROUNDS = 3
         private const val MAX_CALLS_PER_ROUND = 6
+        private const val MAX_HISTORY = 2
+
+        /** Name under which an undo appears in [AssistantReply.actions]; it is not a model tool. */
+        const val UNDO = "undo"
+
+        /** Commands that return [before] to its recorded power, brightness and white tone, as far as they are known. */
+        fun restoreCommands(before: Device, now: Device?): List<Command> {
+            val s = before.state
+            return when (s.on) {
+                null -> emptyList()
+                false -> listOf(Command.SetPower(false))
+                true -> buildList {
+                    val kelvin = s.colorTempK
+                    val rgb = s.rgb
+                    if (kelvin != null && before.can(Capability.COLOR_TEMP)) {
+                        if (now?.state?.colorTempK != kelvin) add(Command.SetColorTemp(kelvin))
+                    } else if (rgb != null && before.can(Capability.COLOR)) {
+                        if (now?.state?.rgb != rgb) add(Command.SetColor(rgb))
+                    }
+                    val level = s.level
+                    if (level != null && level > 0f && before.can(Capability.DIM)) add(Command.SetLevel(level)) else add(Command.SetPower(true))
+                }
+            }
+        }
 
         /** Removes markdown the speech synthesiser would read out. */
         fun tidy(text: String): String =
             text.replace(Regex("[*_#`]+"), "").replace(Regex("\\s+"), " ").trim()
 
-        fun systemPrompt(devices: List<Device>, now: LocalDateTime): String {
+        /** The current time, given with each request rather than in the instructions so those can be reused. */
+        fun timePreamble(now: LocalDateTime): String =
+            "Now: " + now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))
+
+        /**
+         * Fixed instructions: they change only when devices are added, removed or renamed, never
+         * with the clock or device state, so an engine can process them once and reuse them.
+         */
+        fun systemPrompt(devices: List<Device>): String {
             val lights = devices.filter { it.kind == DeviceKind.LIGHT }
             val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }.map { it.name }
             val rooms = lights.mapNotNull { it.room }.distinct()
@@ -97,8 +302,8 @@ class Assistant(
                 append("You are a home assistant running privately on a tablet. ")
                 append("You are heard through a speaker: answer in one or two short plain sentences, no lists, no markdown. ")
                 append("Use the tools to control the home; never claim to have done something without calling a tool. ")
-                append("If a tool fails, say so briefly. For general questions answer from your own knowledge and say when you are unsure.\n")
-                append("Now: ").append(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))).append('\n')
+                append("If a tool fails, say so briefly. For general questions answer from your own knowledge and say when you are unsure. ")
+                append("A request may start with the current time and the last exchanges; \"it\" or \"them\" means what was controlled last.\n")
                 if (lights.isNotEmpty()) append("Lights: ").append(list(lights.map { it.name })).append('\n')
                 if (groups.isNotEmpty()) append("Light groups: ").append(list(groups)).append('\n')
                 if (rooms.isNotEmpty()) append("Rooms: ").append(list(rooms)).append('\n')

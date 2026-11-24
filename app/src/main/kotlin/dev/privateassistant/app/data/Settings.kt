@@ -32,7 +32,7 @@ data class AppSettings(
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
     val neuralVoice: Boolean = true,
-    val llmUseGpu: Boolean = true,
+    val llmUseGpu: Boolean = false,
     /** Overrides the catalog's download address for the language model. */
     val llmUrl: String? = null,
     /** True when the weather location was guessed from the time zone rather than measured or typed. */
