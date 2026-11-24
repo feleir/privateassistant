@@ -197,8 +197,25 @@ class CasambiClient(
     /** Whether a configuration for [address] is cached (no network access). */
     fun isCached(address: String): Boolean = repository.isCached(networkUuid(address))
 
-    /** Deletes everything cached for [address] (network id, cloud session, configuration and keys). */
-    fun forget(address: String) = repository.invalidate(networkUuid(address))
+    /**
+     * Deletes everything cached for [address] (network id, cloud session, configuration and keys).
+     * If that network is the one loaded, it is unloaded too: [network] becomes `null` and [units]
+     * empty, so its lights, groups and scenes disappear at once. [disconnect] first.
+     */
+    fun forget(address: String) {
+        val uuid = networkUuid(address)
+        synchronized(lock) {
+            if (loaded?.info?.uuid == uuid) check(link == null) { "Disconnect before forgetting the connected network." }
+        }
+        repository.invalidate(uuid)
+        synchronized(lock) {
+            if (loaded?.info?.uuid != uuid) return
+            loaded = null
+            lastGatewayAddress = null
+            _units.value = emptyList()
+            _network.value = null
+        }
+    }
 
     private fun install(net: LoadedNetwork) {
         val max = config.maxProtocolVersion

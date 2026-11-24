@@ -75,7 +75,11 @@ class FileCertificateStore(private val certFile: File, private val keyFile: File
 
     private fun writeAtomically(target: File, text: String) {
         val tmp = File(target.absoluteFile.parentFile, target.name + ".tmp")
-        tmp.writeText(text, Charsets.UTF_8)
+        // Flushed to the disk before the rename, so a power cut leaves the old or the new file, never an empty one.
+        java.io.FileOutputStream(tmp).use { out ->
+            out.write(text.toByteArray(Charsets.UTF_8))
+            out.fd.sync()
+        }
         if (!tmp.renameTo(target)) {
             target.writeText(text, Charsets.UTF_8)
             tmp.delete()

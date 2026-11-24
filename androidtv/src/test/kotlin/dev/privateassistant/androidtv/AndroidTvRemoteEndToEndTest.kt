@@ -130,7 +130,9 @@ class AndroidTvRemoteEndToEndTest {
         assertFalse(tv.isPaired(TestCerts.client))
 
         // The pairing connection is still open: the right code works.
+        assertTrue(remote.isPairing)
         remote.finishPairing(code)
+        assertFalse(remote.isPairing)
         assertTrue(tv.isPaired(TestCerts.client))
     }
 
@@ -147,6 +149,7 @@ class AndroidTvRemoteEndToEndTest {
         val ex = assertFailsWith<InvalidAuthException> { remote.finishPairing(other) }
         assertTrue("rejected" in ex.message!!, ex.message)
         assertFalse(tv.isPaired(TestCerts.client))
+        assertFalse(remote.isPairing)
         // The TV closed the pairing: it has to be started again.
         assertFailsWith<ConnectionClosedException> { remote.finishPairing(other) }
         assertFailsWith<InvalidAuthException> { remote.connect() }
@@ -197,6 +200,15 @@ class AndroidTvRemoteEndToEndTest {
     fun nameAndMacComeFromTheTvCertificate() = test {
         val remote = remote(fakeTv())
         assertEquals(TvIdentity("Fake TV", "AA:BB:CC:DD:EE:FF"), remote.getNameAndMac())
+    }
+
+    @Test
+    fun startPairingReadsTheTvNameWithoutAnEarlierCertificate() = test {
+        val tv = fakeTv()
+        val remote = remote(tv, store = InMemoryCertificateStore())
+        remote.startPairing()
+        assertEquals(TvIdentity("Fake TV", "AA:BB:CC:DD:EE:FF"), remote.pairingTvIdentity)
+        assertTrue(remote.isPairing)
     }
 
     // ------------------------------------------------------------ remote session

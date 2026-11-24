@@ -194,6 +194,8 @@ class AndroidTvRemote(
             val connection = openConnection(id, config.pairPort) { CannotConnectException(it.describe(config.pairPort), it) }
             val p = PairingSession(connection, id)
             pairing = p
+            // Free on the connection we already hold: on first pairing there was no certificate for getNameAndMac() yet.
+            pairingTvIdentity = runCatching { parseNameAndMac(connection.peerCertificate) }.getOrNull()
             blocking(onCancel = p::close) { p.start() }
         }
     }
@@ -217,8 +219,22 @@ class AndroidTvRemote(
         }
     }
 
+    /**
+     * Whether a pairing started by [startPairing] is still open, so [finishPairing] can be called
+     * (again). Stays true after a code that failed the local check; false once the TV rejected a
+     * code, cancelled or timed out — pairing has to be started again then.
+     */
+    val isPairing: Boolean get() = pairing?.isOpen == true
+
+    /** Name and MAC from the TV's certificate, read by the last [startPairing]; null before or if unreadable. */
+    @Volatile
+    var pairingTvIdentity: TvIdentity? = null
+        private set
+
     private inner class PairingSession(private val connection: TlsConnection, private val id: TlsIdentity) {
         private val closed = AtomicBoolean(false)
+
+        val isOpen: Boolean get() = !closed.get()
 
         fun close() {
             closed.set(true)

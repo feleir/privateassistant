@@ -28,11 +28,37 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
+/** A TV found on the network. [name] is its network service name. */
 data class FoundTv(val name: String, val host: String)
+
+/** Pure decisions of [TvController], kept apart so they can be tested without Android. */
+object TvRules {
+    /** Mute when ducking only a TV that is on and reported as not muted: the mute key toggles. */
+    fun shouldMuteForDuck(isOn: Boolean?, muted: Boolean?): Boolean = isOn == true && muted == false
+
+    /** Unmute after ducking only if we muted it and nobody has unmuted it since. */
+    fun shouldUnmuteAfterDuck(mutedByUs: Boolean, muted: Boolean?): Boolean = mutedByUs && muted != false
+
+    /**
+     * The address of the paired TV among [found]: matched by its saved service name, else by its
+     * name. Null if it is not there or the match is ambiguous.
+     */
+    fun rediscoveredHost(found: List<FoundTv>, serviceName: String?, tvName: String?): String? {
+        for (wanted in listOfNotNull(serviceName, tvName)) {
+            val hosts = found.filter { it.name == wanted }.map { it.host }.distinct()
+            if (hosts.size == 1) return hosts.single()
+            if (hosts.size > 1) return null
+        }
+        return null
+    }
+}
 
 /** Adapts the Android TV remote protocol to the home model and handles discovery and pairing. */
 class TvController(
@@ -57,7 +83,15 @@ class TvController(
     private var session: Job? = null
     private var pairing: AndroidTvRemote? = null
     private var pairingName: String? = null
+    private var pairingServiceName: String? = null
     private var discovery: NsdManager.DiscoveryListener? = null
+
+    private val duckLock = Mutex()
+    @Volatile private var duckWanted = false
+    private var mutedByUs = false
+
+    /** Whether a pairing is open and waiting for the code. False after the TV rejected a code: start again. */
+    val isPairing: Boolean get() = pairing?.isPairing == true
 
     /** Connects to the paired TV, if there is one, and keeps reconnecting. */
     @Synchronized
@@ -96,9 +130,105 @@ class TvController(
                     )
                 }.collect { _devices.value = listOf(it) }
             }
+            // If the TV stops answering, it may have a new address: look for it by name.
+            launch {
+                r.connectionState.collectLatest { state ->
+                    if (state == ConnectionState.CONNECTED || state == ConnectionState.PAIRING_REQUIRED) return@collectLatest
+                    var wait = REDISCOVER_AFTER_MS
+                    while (true) {
+                        delay(wait)
+                        if (rediscover(host)) return@collectLatest
+                        wait = (wait * 2).coerceAtMost(REDISCOVER_MAX_MS)
+                    }
+                }
+            }
             r.keepConnected(this) {
                 _error.value = "The TV no longer accepts this tablet. Remove it and pair again."
                 _status.value = DriverStatus.ERROR
+            }
+        }
+    }
+
+    /**
+     * Searches the network for the paired TV by its service name. If it answers at another
+     * address, the stored address is updated and the connection restarted.
+     * @return true if the TV was found at a new address.
+     */
+    private suspend fun rediscover(oldHost: String): Boolean {
+        val s = settings.value
+        if (!s.tvPaired || s.tvHost != oldHost) return false
+        if (s.tvServiceName == null && s.tvName == null) return false
+        val found = discoverOnce(REDISCOVER_SCAN_MS)
+        val host = TvRules.rediscoveredHost(found, s.tvServiceName, s.tvName) ?: return false
+        if (host == oldHost) return false
+        Log.i(TAG, "The TV moved to a new address")
+        val serviceName = s.tvServiceName ?: found.firstOrNull { it.host == host }?.name
+        settings.update { if (it.tvHost == oldHost) it.copy(tvHost = host, tvServiceName = serviceName) else it }
+        // Restarting cancels this session, so it runs outside it.
+        scope.launch { start() }
+        return true
+    }
+
+    /** Runs one network search for [millis] and returns every TV that could be resolved. */
+    private suspend fun discoverOnce(millis: Long): List<FoundTv> {
+        val nsd = context.getSystemService(NsdManager::class.java) ?: return emptyList()
+        val results = java.util.concurrent.CopyOnWriteArrayList<FoundTv>()
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onServiceLost(service: NsdServiceInfo) {}
+            override fun onServiceFound(service: NsdServiceInfo) {
+                resolve(nsd, service) { results.add(it) }
+            }
+        }
+        if (runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) return emptyList()
+        try {
+            delay(millis)
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+        return results.toList()
+    }
+
+    private fun resolve(nsd: NsdManager, service: NsdServiceInfo, onResolved: (FoundTv) -> Unit) {
+        @Suppress("DEPRECATION")
+        runCatching {
+            nsd.resolveService(service, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
+                override fun onServiceResolved(info: NsdServiceInfo) {
+                    val host = info.host?.hostAddress ?: return
+                    onResolved(FoundTv(info.serviceName, host))
+                }
+            })
+        }
+    }
+
+    /**
+     * Turns the TV's sound off while the assistant listens. With [ducked] true, a TV that is on
+     * and not muted is muted and remembered as muted by us; with false it is unmuted only if we
+     * muted it and it is still muted. Only the latest call counts; safe to call from any thread.
+     */
+    fun setDucked(ducked: Boolean) {
+        duckWanted = ducked
+        scope.launch {
+            duckLock.withLock {
+                if (duckWanted != ducked) return@withLock
+                val r = remote?.takeIf { it.isConnected }
+                try {
+                    if (ducked) {
+                        if (!mutedByUs && r != null && TvRules.shouldMuteForDuck(r.isOn.value, r.volumeInfo.value?.muted)) {
+                            r.sendKey(KeyCode.VOLUME_MUTE)
+                            mutedByUs = true
+                        }
+                    } else if (mutedByUs) {
+                        mutedByUs = false
+                        if (r != null && TvRules.shouldUnmuteAfterDuck(true, r.volumeInfo.value?.muted)) r.sendKey(KeyCode.VOLUME_MUTE)
+                    }
+                } catch (e: AndroidTvException) {
+                    Log.w(TAG, "Could not change the TV's mute for listening", e)
+                }
             }
         }
     }
@@ -113,7 +243,8 @@ class TvController(
     @Synchronized
     fun forget() {
         stopSession()
-        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false) }
+        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null) }
+        mutedByUs = false
         _error.value = null
         _devices.value = emptyList()
         _status.value = DriverStatus.NOT_CONFIGURED
@@ -124,8 +255,10 @@ class TvController(
         cancelPairing()
         val r = AndroidTvRemote(host, certificates, clientName = "Home tablet")
         return try {
-            pairingName = name ?: runCatching { r.getNameAndMac().name }.getOrNull()
             r.startPairing()
+            // Only now does a client certificate exist on a first pairing; the TV's name comes from its certificate.
+            pairingName = r.pairingTvIdentity?.name?.takeIf { it.isNotBlank() } ?: name
+            pairingServiceName = _found.value.firstOrNull { it.host == host }?.name ?: name
             pairing = r
             null
         } catch (e: AndroidTvException) {
@@ -142,12 +275,19 @@ class TvController(
             val host = r.host
             r.close()
             pairing = null
-            settings.update { it.copy(tvHost = host, tvName = pairingName ?: "TV", tvPaired = true) }
+            settings.update { it.copy(tvHost = host, tvName = pairingName ?: "TV", tvPaired = true, tvServiceName = pairingServiceName) }
             _error.value = null
             start()
             null
         } catch (e: InvalidAuthException) {
-            "That code wasn't accepted. Check it and try again."
+            if (r.isPairing) {
+                // Caught on the tablet (a typo): the TV still shows the code.
+                "That code doesn't match the one on the TV. Check it and try again."
+            } else {
+                // The TV refused it and closed the pairing; any retry would fail.
+                cancelPairing()
+                "The TV didn't accept that code. Start pairing again to get a new code."
+            }
         } catch (e: AndroidTvException) {
             cancelPairing()
             "The TV closed the pairing. Start again."
@@ -157,6 +297,7 @@ class TvController(
     fun cancelPairing() {
         pairing?.close()
         pairing = null
+        pairingServiceName = null
     }
 
     override suspend fun execute(deviceId: String, command: Command) {
@@ -234,15 +375,8 @@ class TvController(
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
             override fun onServiceLost(service: NsdServiceInfo) {}
             override fun onServiceFound(service: NsdServiceInfo) {
-                @Suppress("DEPRECATION")
-                runCatching {
-                    nsd.resolveService(service, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            val host = info.host?.hostAddress ?: return
-                            _found.update { list -> (list.filterNot { it.host == host } + FoundTv(info.serviceName, host)).sortedBy { it.name } }
-                        }
-                    })
+                resolve(nsd, service) { tv ->
+                    _found.update { list -> (list.filterNot { it.host == tv.host } + tv).sortedBy { it.name } }
                 }
             }
         }
@@ -261,5 +395,8 @@ class TvController(
         private const val TAG = "TvController"
         private const val SERVICE_TYPE = "_androidtvremote2._tcp"
         const val DEVICE_ID = "androidtv:main"
+        private const val REDISCOVER_AFTER_MS = 30_000L
+        private const val REDISCOVER_MAX_MS = 10 * 60_000L
+        private const val REDISCOVER_SCAN_MS = 8_000L
     }
 }

@@ -4,10 +4,12 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
@@ -35,15 +37,21 @@ import dev.privateassistant.core.DriverStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 data class FoundNetwork(val name: String, val address: String, val rssi: Int)
@@ -60,8 +68,9 @@ class CasambiController(
 ) : DeviceDriver {
     override val id = "casambi"
 
+    private val transport = AndroidBleTransport(context.applicationContext)
     private val client = CasambiClient(
-        transport = AndroidBleTransport(context.applicationContext),
+        transport = transport,
         store = object : CasambiStore {
             override fun get(key: String): String? = store.get(key)
             override fun put(key: String, value: String) = store.put(key, value)
@@ -82,13 +91,37 @@ class CasambiController(
     val found: StateFlow<List<FoundNetwork>> = _found.asStateFlow()
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
+    private val _switchPresses = MutableSharedFlow<SwitchPress>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _recentSwitchPresses = MutableStateFlow<List<SwitchPress>>(emptyList())
+
+    /** Wall-switch button events as they arrive (not replayed). Evolution networks only. See [SwitchPress] for the actions. */
+    val switchPresses: SharedFlow<SwitchPress> = _switchPresses.asSharedFlow()
+
+    /** The last [RECENT_PRESSES] switch events, newest first. Cleared when the network is removed. */
+    val recentSwitchPresses: StateFlow<List<SwitchPress>> = _recentSwitchPresses.asStateFlow()
+
     private var loop: Job? = null
     private var scanCallback: ScanCallback? = null
     private var scanTimeout: Job? = null
 
+    /** Casambi nodes heard by any scan, by address. Feeds the choice of node to connect through. */
+    private val seen = ConcurrentHashMap<String, SeenNode>()
+
+    /** Nodes not in the network's configuration that turned out to be ours (connected successfully). */
+    private val learned = ConcurrentHashMap.newKeySet<String>()
+    private val scanLimiter = ScanStartLimiter { SystemClock.elapsedRealtime() }
+
     init {
         scope.launch {
             combine(client.units, client.network) { units, network -> toDevices(units, network) }.collect { _devices.value = it }
+        }
+        scope.launch {
+            client.switchEvents.collect { event ->
+                val name = client.units.value.firstOrNull { it.id == event.unitId }?.name
+                val press = SwitchPress.from(event, name, System.currentTimeMillis())
+                _recentSwitchPresses.update { (listOf(press) + it).take(RECENT_PRESSES) }
+                _switchPresses.emit(press)
+            }
         }
     }
 
@@ -122,7 +155,7 @@ class CasambiController(
             while (true) {
                 _status.value = DriverStatus.CONNECTING
                 try {
-                    client.connect()
+                    connectThroughNearestNode(address)
                     _status.value = DriverStatus.CONNECTED
                     _error.value = null
                     backoff = 3_000L
@@ -140,6 +173,97 @@ class CasambiController(
         }
     }
 
+    /**
+     * Android connects to a node with a random address reliably only right after it was seen in a
+     * scan. So each attempt first listens briefly for Casambi nodes, then connects through the
+     * strongest node of this network (any node can act as the gateway), trying a few in turn.
+     */
+    private suspend fun connectThroughNearestNode(savedAddress: String) {
+        scanForNodes()
+        val members = CasambiNodePicker.networkAddresses(savedAddress, client.units.value.map { it.address }, learned)
+        val candidates = CasambiNodePicker.candidates(seen.values, members, savedAddress, SystemClock.elapsedRealtime())
+        var failure: Exception? = null
+        for (candidate in candidates) {
+            try {
+                client.connect(candidate)
+                if (candidate !in members) learned += candidate
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "Connecting through one node failed: ${e.message}")
+                // A node that failed is tried last next time.
+                seen.remove(candidate)
+                // Keep the most telling error: a wrong key matters more than a node out of range.
+                if (failure == null || e is CasambiException) failure = e
+            }
+        }
+        throw failure ?: IOException("No light of this network was found nearby.")
+    }
+
+    /**
+     * Listens for Casambi nodes for a few seconds (less once one of ours is heard). Uses the
+     * setup scan's results instead if that is running, and never starts scans faster than Android
+     * allows.
+     */
+    @SuppressLint("MissingPermission")
+    private suspend fun scanForNodes() {
+        if (scanCallback != null) {
+            delay(RECONNECT_SCAN_MS)
+            return
+        }
+        val scanner = context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: return
+        while (true) {
+            val wait = scanLimiter.tryStart()
+            if (wait == 0L) break
+            delay(wait)
+        }
+        val heardOurs = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val members = CasambiNodePicker.networkAddresses(settings.value.casambiAddress, client.units.value.map { it.address }, learned)
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val (node, _) = record(result) ?: return
+                if (node.address in members) heardOurs.complete(Unit)
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                Log.w(TAG, "Reconnect scan failed: $errorCode")
+                heardOurs.complete(Unit)
+            }
+        }
+        val started = runCatching { scanner.startScan(scanFilters(), scanSettings(), callback) }.isSuccess
+        if (!started) return
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(RECONNECT_SCAN_MS) {
+                heardOurs.await()
+                // A moment longer so a stronger node of ours can be heard too.
+                delay(RECONNECT_SCAN_SETTLE_MS)
+            }
+        } finally {
+            runCatching { scanner.stopScan(callback) }
+        }
+    }
+
+    /** Filters on Casambi's manufacturer id, so the scan also works with the screen off. */
+    private fun scanFilters(): List<ScanFilter> =
+        listOf(ScanFilter.Builder().setManufacturerData(CasambiAdvertisementParser.CASAMBI_MANUFACTURER_ID, ByteArray(0)).build())
+
+    private fun scanSettings(): ScanSettings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+
+    /** Parses a scan result; remembers Casambi network nodes for connecting. Returns the node and its advertised name. */
+    private fun record(result: ScanResult): Pair<SeenNode, String?>? {
+        val scanRecord = result.scanRecord ?: return null
+        val manufacturer = HashMap<Int, ByteArray>()
+        scanRecord.manufacturerSpecificData?.let { data -> for (i in 0 until data.size()) manufacturer[data.keyAt(i)] = data.valueAt(i) }
+        val network = CasambiAdvertisementParser.parse(
+            result.device.address, manufacturer, scanRecord.serviceUuids.orEmpty().map { it.uuid }, scanRecord.deviceName, result.rssi,
+        ) ?: return null
+        transport.rememberDevice(result.device)
+        val node = SeenNode(network.address, result.rssi, SystemClock.elapsedRealtime())
+        seen[node.address] = node
+        return node to network.name
+    }
+
     fun reconnect() {
         scope.launch {
             stopLoop()
@@ -148,17 +272,23 @@ class CasambiController(
     }
 
     private suspend fun stopLoop() {
-        loop?.cancel()
+        loop?.cancelAndJoin()
         loop = null
         runCatching { client.disconnect() }
     }
 
+    /** Removes the network: its lights, groups, scenes and switch events disappear at once. */
     fun forget() {
         val address = settings.value.casambiAddress
         settings.update { it.copy(casambiAddress = null, casambiName = null) }
         scope.launch {
             stopLoop()
-            if (address != null) runCatching { client.forget(address) }
+            if (address != null) runCatching { client.forget(address) }.onFailure { Log.w(TAG, "Forgetting the network failed", it) }
+            // The client unloads the network; clear here too so nothing lingers if that failed.
+            _devices.value = emptyList()
+            _recentSwitchPresses.value = emptyList()
+            seen.clear()
+            learned.clear()
             _error.value = null
             _status.value = DriverStatus.NOT_CONFIGURED
             startScan()
@@ -299,13 +429,8 @@ class CasambiController(
         _found.value = emptyList()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val record = result.scanRecord ?: return
-                val manufacturer = HashMap<Int, ByteArray>()
-                record.manufacturerSpecificData?.let { data -> for (i in 0 until data.size()) manufacturer[data.keyAt(i)] = data.valueAt(i) }
-                val network = CasambiAdvertisementParser.parse(
-                    result.device.address, manufacturer, record.serviceUuids.orEmpty().map { it.uuid }, record.deviceName, result.rssi,
-                ) ?: return
-                val entry = FoundNetwork(network.name ?: "Casambi network", network.address, result.rssi)
+                val (node, name) = record(result) ?: return
+                val entry = FoundNetwork(name ?: "Casambi network", node.address, result.rssi)
                 _found.update { list -> (list.filterNot { it.address == entry.address } + entry).sortedByDescending { it.rssi } }
             }
 
@@ -315,8 +440,10 @@ class CasambiController(
                 _scanning.value = false
             }
         }
+        // The user asked for it, so it is not delayed; it still counts towards Android's limit.
+        scanLimiter.tryStart()
         runCatching {
-            scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+            scanner.startScan(scanFilters(), scanSettings(), callback)
         }.onSuccess {
             scanCallback = callback
             _scanning.value = true
@@ -342,5 +469,8 @@ class CasambiController(
     companion object {
         private const val TAG = "Casambi"
         private const val SCAN_MILLIS = 60_000L
+        private const val RECONNECT_SCAN_MS = 4_000L
+        private const val RECONNECT_SCAN_SETTLE_MS = 800L
+        const val RECENT_PRESSES = 20
     }
 }

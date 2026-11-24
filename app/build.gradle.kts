@@ -1,4 +1,5 @@
 import java.net.URI
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -72,31 +73,54 @@ kotlin {
  * Downloads the speech models once per build machine and unpacks only the files the app loads.
  * They are packaged into the APK so voice works straight after install, with no download on the tablet.
  * The 2.6 GB language model is deliberately not included.
+ *
+ * Every file is checked against the SHA-256 pinned below (the same values as ModelCatalog in the app),
+ * so a replaced release asset cannot slip into the APK.
  */
 abstract class FetchSpeechModels : DefaultTask() {
     @get:Input abstract val baseUrl: Property<String>
+    @get:Input abstract val sha256: MapProperty<String, String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
     @get:javax.inject.Inject abstract val fs: FileSystemOperations
     @get:javax.inject.Inject abstract val archives: ArchiveOperations
 
-    private fun download(path: String): File {
-        val target = File(temporaryDir, path.substringAfterLast('/'))
-        if (!target.exists()) {
-            val part = File(temporaryDir, target.name + ".part")
-            var last: Exception? = null
-            repeat(4) { attempt ->
-                try {
-                    URI("${baseUrl.get()}/$path").toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-                    part.renameTo(target)
-                    return target
-                } catch (e: Exception) {
-                    last = e
-                    Thread.sleep(5000L * (attempt + 1))
-                }
+    private fun hashOf(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
             }
-            throw GradleException("Could not download $path", last)
         }
-        return target
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun download(path: String): File {
+        val expected = sha256.get()[path] ?: throw GradleException("No pinned SHA-256 for $path")
+        val target = File(temporaryDir, path.substringAfterLast('/'))
+        // A cached copy from an earlier build is used only if it still matches.
+        if (target.exists() && hashOf(target) == expected) return target
+        target.delete()
+        val part = File(temporaryDir, target.name + ".part")
+        var last: Exception? = null
+        repeat(4) { attempt ->
+            try {
+                URI("${baseUrl.get()}/$path").toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+                val actual = hashOf(part)
+                if (actual != expected) {
+                    part.delete()
+                    throw GradleException("$path has SHA-256 $actual, expected $expected")
+                }
+                if (!part.renameTo(target)) throw GradleException("Could not move $path into place")
+                return target
+            } catch (e: Exception) {
+                last = e
+                Thread.sleep(5000L * (attempt + 1))
+            }
+        }
+        throw GradleException("Could not download $path", last)
     }
 
     @TaskAction
@@ -126,6 +150,14 @@ abstract class FetchSpeechModels : DefaultTask() {
 
 val fetchSpeechModels = tasks.register<FetchSpeechModels>("fetchSpeechModels") {
     baseUrl.set("https://github.com/k2-fsa/sherpa-onnx/releases/download")
+    sha256.set(
+        mapOf(
+            "kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2" to "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
+            "asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2" to "d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2",
+            "tts-models/vits-piper-en_US-lessac-medium.tar.bz2" to "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e",
+            "asr-models/silero_vad.onnx" to "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+        ),
+    )
     outputDir.set(layout.buildDirectory.dir("speechModels"))
 }
 

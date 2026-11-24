@@ -1,0 +1,325 @@
+package dev.privateassistant.app
+
+import dev.privateassistant.app.models.BundledAssets
+import dev.privateassistant.app.models.ModelKind
+import dev.privateassistant.app.models.ModelManager
+import dev.privateassistant.app.models.ModelSpec
+import dev.privateassistant.app.models.ModelState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
+
+class ModelManagerTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val content = Random(7).nextBytes(300_000)
+    private val other = Random(8).nextBytes(300_000)
+    private lateinit var server: ServerSocket
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val requests = ArrayList<Map<String, String?>>()
+
+    /** What the server answers; tests change it. */
+    @Volatile private var body: ByteArray = content
+    @Volatile private var etag: String? = "\"v1\""
+    @Volatile private var sendLength = true
+    @Volatile private var honourRange = true
+    @Volatile private var slowAfter: Int = Int.MAX_VALUE
+    private val slowReached = CountDownLatch(1)
+    private val release = CountDownLatch(1)
+
+    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private val url get() = "http://127.0.0.1:${server.localPort}/model.bin"
+
+    private fun spec(id: String = "llm", bytes: ByteArray = content, kind: ModelKind = ModelKind.FILE, url: String = this.url) =
+        ModelSpec(id, "Language model", "", url, kind, "$id.bin", 1, false, sha256 = sha(bytes), sizeBytes = bytes.size.toLong())
+
+    private fun manager(spec: ModelSpec, override: String? = null, version: Long = 1, bundle: BundledAssets? = null) = ModelManager(
+        File(tmp.root, "models"), scope, null, appVersionCode = version, bundle = bundle,
+        specs = listOf(spec), allowHost = { it == "127.0.0.1" }, requireHttps = false,
+    ) { override }
+
+    @Before
+    fun startServer() {
+        server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        Thread {
+            while (!server.isClosed) {
+                val socket = runCatching { server.accept() }.getOrNull() ?: break
+                Thread { socket.use { serve(it) } }.apply { isDaemon = true }.start()
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    @After
+    fun stop() {
+        release.countDown()
+        scope.cancel()
+        server.close()
+    }
+
+    /** A minimal HTTP/1.1 server: one request per connection, Range and If-Range like a CDN. */
+    private fun serve(socket: Socket) {
+        try {
+            val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            val path = input.readLine()?.split(' ')?.getOrNull(1)?.substringBefore('?') ?: return
+            val h = HashMap<String, String>()
+            while (true) {
+                val line = input.readLine() ?: return
+                if (line.isEmpty()) break
+                h[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':').trim()
+            }
+            synchronized(requests) { requests += mapOf("path" to path, "range" to h["range"], "ifRange" to h["if-range"]) }
+            val out = socket.getOutputStream()
+            fun head(status: String, headers: List<String>) =
+                out.write(("HTTP/1.1 $status\r\n" + (headers + "Connection: close").joinToString("") { "$it\r\n" } + "\r\n").toByteArray())
+            if (path == "/other.bin") {
+                head("200 OK", listOf("Content-Length: ${other.size}"))
+                out.write(other)
+                return
+            }
+            val data = body
+            val headers = ArrayList<String>()
+            etag?.let { headers += "ETag: $it" }
+            val range = h["range"]?.removePrefix("bytes=")?.removeSuffix("-")?.toIntOrNull()
+            val ifRange = h["if-range"]
+            val partial = honourRange && range != null && (ifRange == null || ifRange == etag)
+            val start = if (partial) range!! else 0
+            if (partial && start >= data.size) {
+                head("416 Range Not Satisfiable", headers + "Content-Length: 0")
+                return
+            }
+            if (partial) headers += "Content-Range: bytes $start-${data.size - 1}/${data.size}"
+            // Without Content-Length the body simply ends when the connection closes.
+            if (sendLength) headers += "Content-Length: ${data.size - start}"
+            head(if (partial) "206 Partial Content" else "200 OK", headers)
+            var pos = start
+            while (pos < data.size) {
+                if (pos >= slowAfter) {
+                    out.flush()
+                    slowReached.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                    return
+                }
+                val n = minOf(8192, data.size - pos)
+                out.write(data, pos, n)
+                pos += n
+            }
+            out.flush()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun part(id: String = "llm") = File(tmp.root, "models/$id.part")
+    private fun meta(id: String = "llm") = File(tmp.root, "models/$id.part.meta")
+    private fun installed(id: String = "llm") = File(tmp.root, "models/$id.bin")
+
+    private fun run(block: suspend () -> Unit) = runBlocking { withTimeout(30_000) { block() } }
+
+    @Test
+    fun downloadsVerifiesAndInstalls() = run {
+        val s = spec()
+        val m = manager(s)
+        m.download(s)!!.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+        assertFalse(part().exists())
+        assertFalse(meta().exists())
+        assertTrue(manager(s).isReady(s))
+    }
+
+    @Test
+    fun resumeSendsIfRangeAndAcceptsA206WithoutContentLength() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        part().writeBytes(content.copyOf(100_000))
+        meta().writeText("url=$url\nsha256=${s.sha256}\nvalidator=\"v1\"\n")
+        sendLength = false
+        val m = manager(s)
+        m.download(s)!!.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+        assertEquals("bytes=100000-", requests.last()["range"])
+        assertEquals("\"v1\"", requests.last()["ifRange"])
+    }
+
+    @Test
+    fun aChangedFileOnTheServerIsNotSplicedOntoTheOldPart() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        part().writeBytes(other.copyOf(100_000)) // from an older version of the file
+        meta().writeText("url=$url\nsha256=${s.sha256}\nvalidator=\"v0\"\n")
+        val m = manager(s)
+        m.download(s)!!.join()
+        // If-Range did not match: the server sent the whole file, which replaced the part.
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+    }
+
+    @Test
+    fun aPartFromAnotherAddressIsDiscarded() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        part().writeBytes(other.copyOf(100_000))
+        meta().writeText("url=https://example.com/elsewhere\nsha256=${s.sha256}\nvalidator=\"v1\"\n")
+        val m = manager(s)
+        m.download(s)!!.join()
+        assertArrayEquals(content, installed().readBytes())
+        assertNull(requests.single()["range"])
+    }
+
+    @Test
+    fun aCompleteButCorruptPartIsDeletedSoTheRetryWorks() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        part().writeBytes(other) // same size, wrong content
+        meta().writeText("url=$url\nsha256=${s.sha256}\nvalidator=\"v1\"\n")
+        val m = manager(s)
+        m.download(s)!!.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "damaged" in failed.reason)
+        assertFalse(part().exists())
+        m.download(s)!!.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+    }
+
+    @Test
+    fun anArchiveThatCannotBeUnpackedIsDeleted() = run {
+        val garbage = Random(3).nextBytes(5000)
+        body = garbage
+        val s = spec(id = "stt", bytes = garbage, kind = ModelKind.ARCHIVE)
+        val m = manager(s)
+        m.download(s)!!.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "unpack" in failed.reason)
+        assertFalse(part("stt").exists())
+    }
+
+    @Test
+    fun aCustomAddressMustServeThePinnedFile() = run {
+        val s = spec()
+        val mirror = manager(s, override = url.replace("model.bin", "model.bin?mirror=1"))
+        mirror.download(s)!!.join()
+        assertEquals(ModelState.Ready, mirror.states.value[s.id])
+
+        mirror.delete(s).join()
+        val wrong = manager(s, override = url.replace("model.bin", "other.bin"))
+        wrong.download(s)!!.join()
+        val failed = wrong.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "custom download address" in failed.reason)
+        assertFalse(installed().exists())
+    }
+
+    @Test
+    fun importIsVerified() = run {
+        val s = spec()
+        val m = manager(s)
+        m.import(s) { ByteArrayInputStream(other) }
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "not the expected" in failed.reason)
+        assertFalse(installed().exists())
+        m.import(s) { ByteArrayInputStream(content) }
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+    }
+
+    @Test
+    fun cancelStopsABlockedReadAndANewDownloadDoesNotShareTheFile() = run {
+        val s = spec()
+        slowAfter = 150_000
+        val m = manager(s)
+        val first = m.download(s)!!
+        assertTrue(slowReached.await(10, TimeUnit.SECONDS))
+        m.cancel(s)
+        assertEquals(ModelState.Missing, m.states.value[s.id])
+        // The blocked read ends because the connection was closed, not because the server let go.
+        withTimeout(5_000) { first.join() }
+        assertEquals(ModelState.Missing, m.states.value[s.id])
+        slowAfter = Int.MAX_VALUE
+        m.download(s)!!.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+    }
+
+    private class FakeBundle(private val files: Map<String, ByteArray>) : BundledAssets {
+        val opens = AtomicInteger()
+        override fun list(path: String): List<String> {
+            val prefix = "$path/"
+            return files.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix).substringBefore('/') }.distinct()
+        }
+
+        override fun open(path: String): InputStream {
+            opens.incrementAndGet()
+            Thread.sleep(50)
+            return ByteArrayInputStream(files.getValue(path))
+        }
+    }
+
+    @Test
+    fun bundledModelsUnpackOncePerAppVersion() = run {
+        val s = ModelSpec("wake", "Wake word", "", url, ModelKind.ARCHIVE, "wake-model", 1, true, sha256 = "x", sizeBytes = 1, bundled = true)
+        val bundle = FakeBundle(mapOf("models/wake-model/a.onnx" to byteArrayOf(1), "models/wake-model/b.txt" to byteArrayOf(2)))
+        val m = manager(s, version = 5, bundle = bundle)
+        val first = m.installBundled()
+        val second = m.installBundled() // the activity was recreated while unpacking
+        assertTrue(first === second)
+        first!!.join()
+        assertEquals(2, bundle.opens.get())
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+
+        // Same version: nothing to do.
+        val again = manager(s, version = 5, bundle = bundle)
+        assertTrue(again.isReady(s))
+        again.installBundled()!!.join()
+        assertEquals(2, bundle.opens.get())
+
+        // An app update unpacks again.
+        val updated = manager(s, version = 6, bundle = bundle)
+        assertFalse(updated.isReady(s))
+        updated.installBundled()!!.join()
+        assertEquals(4, bundle.opens.get())
+        assertTrue(updated.isReady(s))
+        assertEquals(listOf(2.toByte()), File(tmp.root, "models/wake-model/b.txt").readBytes().toList())
+    }
+
+    @Test
+    fun contentRangeParsing() {
+        assertEquals(Triple(5L, 9L, 10L), ModelManager.parseContentRange("bytes 5-9/10"))
+        assertEquals(Triple(5L, 9L, -1L), ModelManager.parseContentRange("bytes 5-9/*"))
+        assertNull(ModelManager.parseContentRange(null))
+        assertNotNull(ModelManager.parseContentRange("bytes 0-0/1"))
+    }
+
+    @Test
+    fun stateWaitsAreBounded() = run {
+        val s = spec()
+        val m = manager(s)
+        m.download(s)
+        withTimeout(10_000) { m.states.first { it[s.id] == ModelState.Ready } }
+    }
+}

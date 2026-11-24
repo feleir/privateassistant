@@ -146,6 +146,22 @@ class EndToEndTest {
     }
 
     @Test
+    fun forgettingTheLoadedNetworkUnloadsItsUnitsGroupsAndScenes() = test {
+        val device = FakeEvolutionDevice()
+        val c = client(device, FakeCloud())
+        c.setup(TEST_MAC, TEST_PASSWORD)
+        c.connect()
+        assertFailsWith<IllegalStateException> { c.forget(TEST_MAC) }
+        c.disconnect()
+        c.forget(TEST_MAC)
+        assertNull(c.network.value)
+        assertTrue(c.units.value.isEmpty())
+        assertTrue(c.scenes.isEmpty())
+        assertFalse(c.isCached(TEST_MAC))
+        assertFailsWith<NotConnectedException> { c.connect() }
+    }
+
+    @Test
     fun evolutionOfflineReconnectFromCacheNeedsNoCloud() = test {
         val cloud = FakeCloud()
         client(FakeEvolutionDevice(), cloud).setup(TEST_MAC, TEST_PASSWORD)
