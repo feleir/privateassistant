@@ -61,6 +61,12 @@ data class EvalOutcome(
     val reply: String,
     /** The engine's own measurements of the last model turn, when it reports them. */
     val stats: LlmStats? = null,
+    /** What reached the devices, as "deviceId signature", for scoring beyond pass/fail. */
+    val gotEffects: Set<String> = emptySet(),
+    /** Information tools the assistant used (weather, time, timers, …). */
+    val gotInfo: List<ToolCall> = emptyList(),
+    /** The device effects of each acceptable answer, in the same form as [gotEffects]. */
+    val acceptableEffects: List<Set<String>> = emptyList(),
 )
 
 /**
@@ -75,12 +81,15 @@ data class EvalOutcome(
  *
  * @param skipRules sends every case to the language model, bypassing the rule-based path, so the
  *   model is scored on all cases rather than only on what the rules leave to it.
+ * @param modelTimeoutMillis the assistant's limit on one model answer.
  */
 class EvalRunner(
     private val devices: List<Device>,
     private val config: HomeConfig = HomeConfig(),
     private val llm: LlmEngine? = null,
     private val skipRules: Boolean = false,
+    /** How long the assistant waits for the model; the app's own limit by default. */
+    private val modelTimeoutMillis: Long = 45_000,
 ) {
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
@@ -143,7 +152,7 @@ class EvalRunner(
                 ),
             )
             registry = tools
-            assistant = Assistant(home, tools, llm, useRules = !skipRules)
+            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useRules = !skipRules)
         }
 
         fun clearLogs() {
@@ -227,6 +236,9 @@ class EvalRunner(
                 },
                 reply = reply.text,
                 stats = if (reply.route == AssistantReply.Route.MODEL) runCatching { llm?.lastStats }.getOrNull() else null,
+                gotEffects = gotEffects,
+                gotInfo = gotInfo,
+                acceptableEffects = acceptable.map { it.effects },
             )
         }
     }

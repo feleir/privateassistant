@@ -1,0 +1,133 @@
+package dev.privateassistant.llmeval
+
+import dev.privateassistant.assistant.eval.EvalCase
+import dev.privateassistant.assistant.eval.EvalRunner
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.HomeConfig
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import kotlin.system.exitProcess
+
+private val json = Json { prettyPrint = true; encodeDefaults = true }
+
+private const val USAGE = """
+Evaluates an on-device language model the way the app uses it, every request sent to the model.
+
+  run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
+            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000]
+            [--categories a,b] [--per-placeholder 3]
+  compare:  --compare DIR [DIR ...] [--out FILE.md]
+  variants: --list-variants
+  training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...]
+  dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...]
+            (the built-in evaluation templates are always held out)
+
+Writes DIR/summary.json, DIR/cases.json and DIR/report.md.
+"""
+
+fun main(args: Array<String>) {
+    val opts = parseArgs(args)
+    when {
+        "list-variants" in opts -> Variants.all.forEach { println("${it.name}: ${it.describe}") }
+        "compare" in opts -> {
+            val dirs = opts.getValue("compare").split(' ').filter { it.isNotBlank() }.map(::File)
+            val text = Compare.table(dirs.map { json.decodeFromString<Summary>(File(it, "summary.json").readText()) })
+            opts["out"]?.let { File(it).writeText(text) }
+            println(text)
+        }
+        "generate-training" in opts -> generateTraining(opts)
+        "generate-dev" in opts -> {
+            val n = TrainingData.generateDev(opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts))
+            println("Wrote $n cases to ${opts["out"] ?: "build/dev"}")
+        }
+        "model" in opts -> run(opts)
+        else -> {
+            System.err.println(USAGE)
+            exitProcess(2)
+        }
+    }
+    // The native engine keeps non-daemon threads alive.
+    exitProcess(0)
+}
+
+fun parseArgs(args: Array<String>): Map<String, String> {
+    val out = LinkedHashMap<String, String>()
+    var key: String? = null
+    for (a in args) {
+        if (a.startsWith("--")) {
+            key = a.removePrefix("--")
+            out[key] = ""
+        } else if (key != null) {
+            out[key] = (out[key]!! + " " + a).trim()
+        }
+    }
+    return out
+}
+
+fun loadCases(spec: String, devices: List<Device>, perPlaceholder: Int): List<EvalCase> {
+    val templates = if (spec == "builtin") EvalSuite.loadTemplates() else EvalSuite.parseTemplates(File(spec).readText())
+    return EvalSuite.build(templates, devices, perPlaceholder = perPlaceholder)
+}
+
+private fun generateTraining(opts: Map<String, String>) {
+    val heldOut = heldOutPatterns(opts)
+    val out = File(opts["out"] ?: "build/training/train.jsonl")
+    val kinds = TrainingData.generate(opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut)
+    println("Wrote ${out.absolutePath}")
+    kinds.entries.sortedBy { it.key }.forEach { (k, v) -> println("  %-34s %d".format(k, v)) }
+}
+
+private fun heldOutPatterns(opts: Map<String, String>): List<Regex> {
+    val templates = EvalSuite.loadTemplates() + opts["held-out"].orEmpty().split(' ').filter { it.isNotBlank() }.flatMap { EvalSuite.parseTemplates(File(it).readText()) }
+    return templates.flatMap { listOf(it.say) + it.before }.distinct().map(TrainingData::pattern)
+}
+
+private fun run(opts: Map<String, String>) {
+    val modelFile = File(opts.getValue("model"))
+    require(modelFile.exists()) { "No model at $modelFile" }
+    val variant = Variants.byName(opts["variant"] ?: "app")
+    val homeSpec = opts["home"] ?: "sample"
+    val (devices, config) = if (homeSpec == "sample") SampleHome.devices to HomeConfig() else HomeFile.parse(File(homeSpec).readText())
+    val caseSpec = opts["cases"] ?: "builtin"
+    var cases = loadCases(caseSpec, devices, opts["per-placeholder"]?.toInt() ?: 3)
+    opts["categories"]?.split(',')?.map { it.trim() }?.toSet()?.let { keep -> cases = cases.filter { it.category in keep } }
+    opts["limit"]?.toInt()?.let { cases = cases.take(it) }
+    val threads = opts["threads"]?.toInt()
+    val label = opts["label"] ?: modelFile.nameWithoutExtension
+    val out = File(opts["out"] ?: "build/reports/$label-${variant.name}").apply { mkdirs() }
+
+    System.err.println("$label: ${cases.size} cases, variant ${variant.name}, home ${File(homeSpec).name}")
+    val engine = JvmLiteRtLlmEngine(modelFile, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), threads)
+    val recorder = RecordingEngine(engine, variant)
+    val started = System.nanoTime()
+    var mark = 0
+    val perCase = ArrayList<RecordedSession?>()
+    val report = runBlocking {
+        EvalRunner(devices, config, recorder, skipRules = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000)
+            .run(cases) { done, total ->
+                synchronized(recorder.sessions) {
+                    // The last session opened during a case is the case's own request; earlier ones are its "before" lines.
+                    perCase += recorder.sessions.drop(mark).lastOrNull()
+                    mark = recorder.sessions.size
+                }
+                if (done % 10 == 0 || done == total) System.err.println("  $done / $total  (%.1f min)".format((System.nanoTime() - started) / 6e10))
+            }
+    }
+    val specs = recorder.sessions.firstOrNull()?.tools.orEmpty()
+    val scored = report.outcomes.mapIndexed { i, o -> Scoring.score(o, perCase.getOrNull(i), specs) }
+    val summary = Summary.of(
+        scored, label, modelFile.name, modelFile.length() / 1_000_000, variant.name, File(caseSpec).name, File(homeSpec).name,
+        warmUpSeconds = report.warmUpMillis?.div(1000.0), loadSeconds = engine.loadSeconds, reusedInstructions = engine.reusesInstructions,
+        contextTokens = engine.loadedContext, threads = threads, wallMinutes = (System.nanoTime() - started) / 6e10,
+    )
+    File(out, "summary.json").writeText(json.encodeToString(summary))
+    File(out, "cases.json").writeText(json.encodeToString(scored))
+    File(out, "report.md").writeText(summary.toMarkdown(scored))
+    File(out, "system-prompt.txt").writeText(recorder.sessions.firstOrNull()?.let { s -> s.systemPrompt + "\n\n" + s.tools.joinToString("\n") { it.toJson().toString() } } ?: "")
+    println(Compare.table(listOf(summary)))
+    println("Report: ${out.absolutePath}/report.md")
+}

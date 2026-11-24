@@ -23,12 +23,14 @@ object Colors {
 class LightsTool(private val home: Home) : Tool {
     override val spec = ToolSpec(
         NAME,
-        "Control lights. Use for turning lights on or off, dimming, and changing colour or white tone.",
+        // Descriptions measured with llmeval (docs/LLM-EVAL.md): the earlier ones led small models to
+        // invent actions such as "dim" or "set" and to read "brighter" as full brightness.
+        "Control lights: switch them on or off, set or change brightness, set a white tone or colour.",
         schema {
-            string("target", "Name of a light, group or room, or \"all\" for every light.", required = true)
-            string("action", "What to do. Omit when only setting brightness or colour.", enum = listOf("on", "off", "toggle"))
-            integer("brightness", "Absolute brightness in percent, 0-100.")
-            integer("brightness_change", "Relative brightness change in percent, e.g. -20 to dim or 20 to brighten.")
+            string("target", "A light, group or room from the lists in the instructions, or \"all\" for every light.", required = true)
+            string("action", "Only \"on\" or \"off\" (or \"toggle\" if the user says toggle); give it whenever the lights are switched. Leave it out to dim, brighten or set a level or colour: there is no \"dim\" or \"set\" action.", enum = listOf("on", "off", "toggle"))
+            integer("brightness", "Set a level in percent, 0-100, when the user names one: \"40 percent\", \"half\" (50), \"full\" (100).")
+            integer("brightness_change", "Dim or brighten from the current level, in percent: \"dim\", \"dimmer\", \"darker\" or \"lower\" is about -25, \"brighter\" or \"brighten\" about 25, \"a little\" about 10.")
             string("white", "White tone.", enum = listOf("warm", "neutral", "cool", "daylight"))
             integer("kelvin", "Colour temperature in kelvin, 2200-6500.")
             string("color", "Colour name, e.g. red, blue, orange.")
@@ -138,9 +140,9 @@ class SceneTool(private val home: Home) : Tool {
 class TvTool(private val home: Home) : Tool {
     override val spec = ToolSpec(
         NAME,
-        "Control the TV: power, playback, volume and navigation.",
+        "Control the TV: power, playback, volume and remote-control navigation.",
         schema {
-            string("action", "The action to perform.", required = true, enum = ACTIONS.keys.toList() + listOf("on", "off", "set_volume"))
+            string("action", "on/off for power; play, pause, stop, next, previous, rewind, fast_forward for playback; volume_up, volume_down, set_volume or mute for sound; back, home, up, down, left, right, select, menu for navigation.", required = true, enum = ACTIONS.keys.toList() + listOf("on", "off", "set_volume"))
             integer("amount", "For volume_up/volume_down: number of steps. For set_volume: percent 0-100.")
         },
     )
@@ -230,7 +232,7 @@ class TvAppTool(private val home: Home) : Tool {
 class StatusTool(private val home: Home) : Tool {
     override val spec = ToolSpec(
         NAME,
-        "Report the current state of lights and the TV.",
+        "Report whether lights or the TV are on. Only when the user asks about the state, never before acting.",
         schema { string("target", "Optional light, group or room name. Omit for the whole home.") },
     )
 

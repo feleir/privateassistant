@@ -151,7 +151,7 @@ class TimerTool(private val timers: TimerManager) : Tool {
         "Start, cancel or check countdown timers.",
         schema {
             string("action", "What to do.", required = true, enum = listOf("start", "cancel", "status"))
-            integer("seconds", "Duration in seconds, for start.")
+            integer("seconds", "Duration in seconds, for start, e.g. 90 for a minute and a half, 600 for ten minutes, 7200 for two hours.")
             string("label", "Optional name, e.g. pasta.")
         },
     )
