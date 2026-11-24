@@ -146,7 +146,7 @@ fun AppRoot(
                                         section = it
                                         screen = Screen.SETTINGS
                                     }
-                                    Screen.APPS -> AppsScreen()
+                                    Screen.APPS -> AppsScreen(graph)
                                     Screen.SETTINGS -> SettingsScreen(graph, section, { section = it }, onVoiceSettingChanged) { rerunSetup = true }
                                 }
                             }

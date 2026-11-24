@@ -32,6 +32,8 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** Dim to a clock-only screen when nobody has used the tablet for a while. */
     val ambientMode: Boolean = true,
+    /** Apps shown as large tiles on the Apps screen, in order, as "package/activity". The rest stay under "All apps". */
+    val favouriteApps: List<String> = emptyList(),
     /** A theme key, or "auto" for light in daylight and dark otherwise. Automatic is the default so the screen suits the room without anyone opening Settings. */
     val theme: String = "auto",
     /** The dark theme Automatic uses after dark: the last dark theme the household picked. */

@@ -276,11 +276,5 @@ class ScreenshotTest {
         shot("21-settings-advanced")
     }
 
-    @Test
-    fun apps() {
-        populate()
-        show()
-        compose.onNodeWithText("Apps").performClick()
-        shot("22-apps")
-    }
+    // The Apps screen has its own test with installed apps: AppsScreenshotTest.
 }
