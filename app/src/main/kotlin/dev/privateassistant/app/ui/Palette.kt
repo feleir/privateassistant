@@ -105,6 +105,20 @@ object Palettes {
         return now.hour in 7..16
     }
 
+    /** The dark inset behind a brightness bar at night: darker than a lit night card, so the warm fill reads as the level. */
+    const val NIGHT_LEVEL_TRACK = 0xFF1A1208L
+
+    /**
+     * The brightness bar's colours. One rule in every theme and on every surface (room cards by day and at
+     * night, the room panel): the level is the luminous fill on a dark inset track, and the handle is drawn
+     * in the fill colour (UX-CRITIQUE-M3 #1). [onFill] and [onTrack] are for the percentage written on it.
+     */
+    class LevelBarColors(val track: Long, val fill: Long, val onFill: Long, val onTrack: Long)
+
+    fun levelBar(p: Palette): LevelBarColors =
+        if (p.night) LevelBarColors(track = NIGHT_LEVEL_TRACK, fill = NIGHT_LIT_EDGE, onFill = 0xFF000000, onTrack = p.onLight)
+        else LevelBarColors(track = p.onLight, fill = p.lightOn, onFill = p.onLight, onTrack = p.lightOn)
+
     /** WCAG contrast ratio between two opaque colours, from 1 (identical) to 21 (black on white). */
     fun contrast(a: Long, b: Long): Double {
         fun luminance(c: Long): Double {

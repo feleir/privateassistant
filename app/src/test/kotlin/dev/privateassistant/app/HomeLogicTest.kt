@@ -5,6 +5,7 @@ import dev.privateassistant.app.ui.Palettes
 import dev.privateassistant.app.ui.SettingsSection
 import dev.privateassistant.app.ui.homeFault
 import dev.privateassistant.app.ui.levelAfterDrag
+import dev.privateassistant.app.ui.levelAfterTap
 import dev.privateassistant.app.ui.onLine
 import dev.privateassistant.app.ui.roomsOf
 import dev.privateassistant.app.ui.tvStripShown
@@ -40,6 +41,34 @@ class HomeLogicTest {
         assertEquals(0f, levelAfterDrag(0.1f, -400f, 400f), 0f)
         // A bar not yet measured never divides by zero.
         assertEquals(1f, levelAfterDrag(0.5f, 10f, 0f), 0f)
+    }
+
+    @Test
+    fun aTapOnTheBarStepsTenPercentTowardsTheTap() {
+        // A tap never jumps to where it lands: it steps by the same 10% as − and +.
+        assertEquals(0.6f, levelAfterTap(0.5f, 0.95f), 0.001f)
+        assertEquals(0.4f, levelAfterTap(0.5f, 0.05f), 0.001f)
+        assertEquals(1f, levelAfterTap(0.95f, 1f), 0.001f)
+        // Never below the lowest level a light stays on at.
+        assertEquals(0.05f, levelAfterTap(0.1f, 0f), 0.001f)
+        // A tap on the handle itself changes nothing.
+        assertEquals(0.5f, levelAfterTap(0.5f, 0.52f), 0f)
+    }
+
+    @Test
+    fun dimmingAPartlyLitRoomChangesOnlyTheLitLights() {
+        val group = Device("g", "Living", DeviceKind.LIGHT_GROUP, dim, room = "Living", memberIds = listOf("l3", "l4", "l5"))
+        val partly = roomsOf(listOf(light(3, "Living", true), light(4, "Living", false), light(5, "Living", true, 0.4f), group)).single()
+        // The off light stays off: brightness goes to the lit lights one by one, never to the group.
+        assertEquals(listOf("l3", "l5"), partly.levelTargets)
+        // Switching the room still switches every light in it.
+        assertEquals(listOf("g"), partly.targets)
+        // With every light lit, the group is used as before.
+        val allLit = roomsOf(listOf(light(3, "Living", true), light(4, "Living", true), light(5, "Living", true), group)).single()
+        assertEquals(listOf("g"), allLit.levelTargets)
+        // A room with nothing lit has no bar; if a level is sent anyway it goes to the whole room.
+        val dark = roomsOf(listOf(light(3, "Living", false), light(4, "Living", false), light(5, "Living", false), group)).single()
+        assertEquals(listOf("g"), dark.levelTargets)
     }
 
     @Test

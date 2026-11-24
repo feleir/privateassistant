@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +70,8 @@ fun RoutinesPage(graph: AppGraph) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
     val id = editing
+    // Back leaves the editor for the list, as its close button does.
+    BackHandler(enabled = id != null) { editing = null }
     if (id == null) {
         RoutineList(graph, routines) { editing = it }
     } else {

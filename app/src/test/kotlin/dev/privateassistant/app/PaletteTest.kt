@@ -49,6 +49,27 @@ class PaletteTest {
         }
     }
 
+    /**
+     * One brightness bar everywhere (UX-CRITIQUE-M3 #1): the level is always the luminous fill on a dark
+     * inset track, in every theme and at night. The fill and the handle (drawn in the fill colour) must
+     * stand out from the track, and the percentage must be readable on either part.
+     */
+    @Test
+    fun theBrightnessBarFillStandsOutFromItsTrackInEveryTheme() {
+        for (p in Palettes.all + Palettes.Night) {
+            fun check(what: String, a: Long, b: Long, min: Double) {
+                val ratio = Palettes.contrast(a, b)
+                assertTrue("${p.name}: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
+            }
+            val bar = Palettes.levelBar(p)
+            check("bar fill against its track", bar.fill, bar.track, 3.0)
+            check("the level written on the fill", bar.onFill, bar.fill, 4.5)
+            check("the level written on the track", bar.onTrack, bar.track, 4.5)
+            // The track is the dark part in every theme, so "more fill" always reads as "brighter".
+            assertTrue("${p.name}: the fill must be lighter than the track", Palettes.contrast(bar.fill, 0xFF000000) > Palettes.contrast(bar.track, 0xFF000000))
+        }
+    }
+
     @Test
     fun automaticThemeFollowsDaylight() {
         val noon = java.time.LocalDateTime.of(2026, 11, 23, 12, 0)

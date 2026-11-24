@@ -44,7 +44,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -417,8 +420,8 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, lin
 
 /**
  * The whole card is the switch. A lit room is filled (amber by day, a warm edge at night) with a
- * filled bulb and the words "On 80%"; an off room is the plain card with an outline bulb and "Off".
- * Fill, glyph and words all differ, so nothing depends on hue. The "›" opens each light.
+ * a switch drawn on and the words "On 80%"; an off room is the plain card with the switch drawn off,
+ * "Off" and "Tap to turn on". Fill, switch and words all differ, so nothing depends on hue. The "›" opens each light.
  * Brightness − / + stay visible on a lit room for hands that cannot drag; an off room has none.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -469,22 +472,27 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
             Column(Modifier.weight(1f).padding(top = 4.dp)) {
                 Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        when {
-                            faulty -> Icons.Default.Warning
-                            on -> Icons.Filled.Lightbulb
-                            else -> Icons.Outlined.Lightbulb
-                        },
-                        contentDescription = null,
-                        // On a lit card the warning takes the card's ink; red on amber is nearly invisible.
-                        tint = if (faulty && !on) Ink.Alert else content,
-                        modifier = Modifier.size(28.dp),
-                    )
+                    // A visible switch shows the state and that the card is the control (UX-CRITIQUE-M3 #3).
+                    // It draws only: the whole card stays the touch target and the one TalkBack switch.
+                    if (!silent && !unavailable) RoomSwitch(on)
+                    if (faulty || silent || unavailable) {
+                        Icon(
+                            if (faulty) Icons.Default.Warning else Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            // On a lit card the warning takes the card's ink; red on amber is nearly invisible.
+                            tint = if (faulty && !on) Ink.Alert else content,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                     Text(status, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                // Until the card has been tapped once, it says what a tap does.
-                if (showHint && !silent && !unavailable) {
-                    Text("Tap the card to turn ${if (on) "off" else "on"}", style = MaterialTheme.typography.bodySmall, color = content)
+                // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
+                if (!silent && !unavailable && (!on || showHint)) {
+                    Text(
+                        if (on) "Tap the card to turn off" else "Tap to turn on",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (on) content else Ink.TextSecondary,
+                    )
                 }
             }
             Box(
@@ -499,32 +507,61 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
         }
         Spacer(Modifier.weight(1f))
         if (on && room.canDim) {
+            // One held level for the bar and − / +, so quick steps go on from what is shown.
+            val held = rememberHeldLevel(room.level)
             // The control row swallows taps, so a near miss on − or + never switches the room.
             Row(
                 Modifier.fillMaxWidth().padding(end = 8.dp).pointerInput(Unit) { detectTapGestures { } },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                StepButton("−", "Dim ${room.name}", { room.send(graph, Command.SetLevel((room.level - 0.1f).coerceAtLeast(0.05f))) }, container = control, content = onControl)
-                val barFill = if (night) Color(Palettes.NIGHT_LIT_EDGE) else Ink.OnLight
+                // Brightness goes only to the lit lights, so dimming "1 of 2 on" never lights the other (L6).
+                StepButton("−", "Dim ${room.name}", { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
                 LevelBar(
                     value = room.level,
-                    onCommit = { room.send(graph, Command.SetLevel(it.coerceAtLeast(0.05f))) },
+                    onCommit = { room.sendLevel(graph, it) },
                     label = "${room.name} brightness",
                     modifier = Modifier.weight(1f),
-                    fill = SolidColor(barFill),
-                    track = if (night) Ink.LightOn else Ink.OnLight.copy(alpha = 0.25f),
-                    textOnFill = if (night) Color.Black else Ink.LitControlInk,
-                    textOnTrack = content,
-                    edge = barFill,
+                    held = held,
                     // "On 80%" is already written above; a partly lit room's bar still says its level.
                     showValue = !room.statusShowsLevel,
                 )
-                StepButton("+", "Brighten ${room.name}", { room.send(graph, Command.SetLevel((room.level + 0.1f).coerceAtMost(1f))) }, container = control, content = onControl)
+                StepButton("+", "Brighten ${room.name}", { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
             }
         }
     }
 }
+
+/**
+ * A room card's on/off, drawn as an M3 [Switch] with a bulb in its thumb. It has no handler of its own
+ * ([Switch] with `onCheckedChange = null`): the card around it is the switch. Checked, it is the lit
+ * card's dark control with an amber thumb, as the − / + beside the bar are.
+ */
+@Composable
+private fun RoomSwitch(on: Boolean) {
+    Switch(
+        checked = on,
+        onCheckedChange = null,
+        thumbContent = {
+            Icon(if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize))
+        },
+        colors = lightSwitchColors(onLitCard = true),
+    )
+}
+
+/** Switch colours for a light: dark track and amber thumb when on (on a lit card, the card's own dark control colour). */
+@Composable
+private fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
+    checkedTrackColor = if (onLitCard) Ink.LitControl else Ink.OnLight,
+    checkedThumbColor = if (onLitCard) Ink.LitControlInk else Ink.LightOn,
+    checkedIconColor = if (onLitCard) Ink.LitControl else Ink.OnLight,
+    // At night the lit card's control colour is close to the card itself, so the track gets the warm edge.
+    checkedBorderColor = if (onLitCard && Ink.palette.night) Color(Palettes.NIGHT_LIT_EDGE) else Color.Transparent,
+    uncheckedTrackColor = Ink.Raised,
+    uncheckedThumbColor = Ink.Outline,
+    uncheckedIconColor = Ink.Raised,
+    uncheckedBorderColor = Ink.Outline,
+)
 
 /** Every light in a room, each with its own switch, brightness and (where the fitting supports it) white tone. */
 @Composable
@@ -544,17 +581,22 @@ private fun RoomPanel(room: Room, graph: AppGraph, onEditRooms: () -> Unit, onCl
             ) { Icon(current.image, contentDescription = "Picture: ${current.label}", tint = if (choosing) Ink.Background else Ink.Text, modifier = Modifier.size(32.dp)) }
         },
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            if (choosing) {
-                Text("Choose a picture for this room", style = MaterialTheme.typography.titleMedium)
-                IconChoices(current.key) { key ->
-                    graph.settings.update { it.copy(home = it.home.copy(roomIcons = it.home.roomIcons + (room.name to key))) }
-                    choosing = false
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                if (choosing) {
+                    Text("Choose a picture for this room", style = MaterialTheme.typography.titleMedium)
+                    IconChoices(current.key) { key ->
+                        graph.settings.update { it.copy(home = it.home.copy(roomIcons = it.home.roomIcons + (room.name to key))) }
+                        choosing = false
+                    }
                 }
+                for (light in room.lights) LightRow(light, graph)
+                // Which lights are in which room, and which rooms Home shows, is edited in one place.
+                OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text("Edit rooms") }
             }
-            for (light in room.lights) LightRow(light, graph)
-            // Which lights are in which room, and which rooms Home shows, is edited in one place.
-            OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text("Edit rooms") }
+            // A light cut off at the foot of the panel must not look like the last one.
+            ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
         }
     }
 }
@@ -583,46 +625,69 @@ private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
     }
 }
 
+/**
+ * One light: a list row with its bulb, name, state in words ("35%", "Off", "No signal") and a trailing
+ * M3 [Switch]; the whole row is the switch's touch target. Brightness and white tone show only while
+ * the light is on, since a level sent to an off light would turn it on.
+ */
 @Composable
 private fun LightRow(light: Device, graph: AppGraph) {
     val on = light.state.on == true
     val online = light.state.online
     val level = if (on) light.state.level ?: 1f else 0f
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(value = on, enabled = online, role = Role.Switch) { graph.act(light.id, Command.SetPower(it)) },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
-            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
-                Icon(
-                    if (!online) Icons.Default.Warning else if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
-                    contentDescription = null,
-                    tint = if (!online) Ink.Alert else if (on) Ink.LightOn else Ink.TextSecondary,
-                    modifier = Modifier.size(28.dp),
+    val dims = light.can(Capability.DIM)
+    // Shared by the bar, − / + and the row's "35%", so all show the level just set while the light catches up.
+    val held = rememberHeldLevel(level)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
+        ListItem(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, enabled = online, role = Role.Switch) { graph.act(light.id, Command.SetPower(it)) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = if (online) Ink.TextSecondary else Ink.Alert),
+            leadingContent = {
+                // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
+                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (!online) Icons.Default.Warning else if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
+                        contentDescription = null,
+                        tint = if (!online) Ink.Alert else if (on) Ink.LightOn else Ink.TextSecondary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            },
+            headlineContent = { Text(light.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = {
+                Text(
+                    when {
+                        !online -> "No signal"
+                        !on -> "Off"
+                        dims -> "${(held.value * 100).roundToInt()}%"
+                        else -> "On"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
                 )
-            }
-            Text(light.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                if (!online) "No signal" else if (on) "On" else "Off",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (!online) Ink.Alert else Ink.Text,
-            )
-        }
-        if (light.can(Capability.DIM) && online) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StepButton("−", "Dim ${light.name}", { graph.act(light.id, Command.SetLevel((level - 0.1f).coerceAtLeast(0.05f))) }, enabled = on, container = Ink.Card)
-                LevelBar(level, { graph.act(light.id, Command.SetLevel(it.coerceAtLeast(0.05f))) }, "${light.name} brightness", Modifier.weight(1f), track = Ink.Card, edge = Ink.Outline, showValue = on)
-                StepButton("+", "Brighten ${light.name}", { graph.act(light.id, Command.SetLevel((level + 0.1f).coerceAtMost(1f))) }, container = Ink.Card)
+            },
+            trailingContent = {
+                // As in Routines: an 88 x 56 dp area, the switch drawn only; the row handles the touch.
+                if (online) {
+                    Box(Modifier.size(width = 88.dp, height = Dim.Touch), contentAlignment = Alignment.Center) {
+                        Switch(checked = on, onCheckedChange = null, colors = lightSwitchColors(onLitCard = false))
+                    }
+                }
+            },
+        )
+        if (dims && online && on) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StepButton("−", "Dim ${light.name}", { held.step(-0.1f) { graph.act(light.id, Command.SetLevel(it)) } }, container = Ink.Card)
+                LevelBar(level, { graph.act(light.id, Command.SetLevel(it.coerceAtLeast(MIN_LEVEL))) }, "${light.name} brightness", Modifier.weight(1f), held = held, showValue = false)
+                StepButton("+", "Brighten ${light.name}", { held.step(0.1f) { graph.act(light.id, Command.SetLevel(it)) } }, container = Ink.Card)
             }
         }
         val range = light.colorTempRangeK ?: (2700..6000)
-        if (light.can(Capability.COLOR_TEMP) && online) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (light.can(Capability.COLOR_TEMP) && online && on) {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((label, kelvin) in listOf("Warm" to 2700, "Neutral" to 4000, "Cool" to 5000, "Daylight" to 6000)) {
                     val k = kelvin.coerceIn(range.first, range.last)
                     val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true

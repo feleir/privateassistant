@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +132,7 @@ private fun RoomDetail(
             else -> "${members.size} lights, shown on Home."
         },
     )
+    BackHandler(enabled = renaming) { renaming = false; newName = room }
     if (renaming) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Room name") }, singleLine = true, modifier = Modifier.weight(1f))

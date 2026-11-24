@@ -104,7 +104,8 @@ fun AppRoot(
         val snackbar = remember { SnackbarHostState() }
 
         LaunchedEffect(Unit) { graph.messages.collect { snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
-        // As the launcher there is nowhere to go "back" to; back returns to the dashboard.
+        // As the launcher there is nowhere to go "back" to; back returns to the dashboard. Panels, sub-views
+        // and setup steps register their own handlers after this one, so Back closes those first.
         BackHandler(enabled = true) { screen = Screen.HOME }
 
         val onboarding = !settings.onboardingDone || rerunSetup

@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
 /** The card for lights that are in no room. */
 const val OTHER_LIGHTS = "Other lights"
 
+/** The lowest brightness Home sends: below it a light looks off, and "off" is the switch's job. */
+const val MIN_LEVEL = 0.05f
+
 /** Lights that belong together. This, not the single fixture, is what people switch. */
 class Room(val name: String, val lights: List<Device>, private val group: Device?) {
     val lit: List<Device> get() = lights.filter { it.state.on == true }
@@ -35,8 +38,21 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
     /** What a command to the whole room goes to: the Casambi group when it is exactly this room's lights, otherwise each light. */
     val targets: List<String> get() = group?.let { listOf(it.id) } ?: lights.map { it.id }
 
+    /**
+     * What a brightness change goes to. In a partly lit room only the lit lights: a level sent to a
+     * light that is off turns it on, so dimming "1 of 2 on" must not light the other one
+     * (UX-CRITIQUE-M3 L6). The group is used only when every light is lit (or none is).
+     */
+    val levelTargets: List<String> get() = if (lit.isEmpty() || lit.size == lights.size) targets else lit.map { it.id }
+
     fun send(graph: AppGraph, command: Command) {
         for (id in targets) graph.act(id, command)
+    }
+
+    /** Sets the room's brightness on [levelTargets], never below the lowest level a light stays on at. */
+    fun sendLevel(graph: AppGraph, level: Float) {
+        val command = Command.SetLevel(level.coerceIn(MIN_LEVEL, 1f))
+        for (id in levelTargets) graph.act(id, command)
     }
 }
 

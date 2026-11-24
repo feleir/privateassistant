@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -93,6 +94,8 @@ fun AppsScreen(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val apps by produceState<List<AppEntry>?>(null) { value = withContext(Dispatchers.Default) { loadApps(context) } }
     var view by rememberSaveable { mutableStateOf(AppsView.FAVOURITES) }
+    // Back from All apps or Choose returns to the tiles before it leaves the screen.
+    BackHandler(enabled = view != AppsView.FAVOURITES) { view = AppsView.FAVOURITES }
     fun update(transform: (List<String>) -> List<String>) = graph.settings.update { it.copy(favouriteApps = transform(it.favouriteApps)) }
 
     val list = apps

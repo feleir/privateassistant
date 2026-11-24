@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,8 @@ private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Weather", "Home 
 fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt: Int = 0, onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startAt) }
     val last = STEPS.lastIndex
+    // System Back is the "Back" button: one step at a time.
+    BackHandler(enabled = step > 0) { step-- }
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Whether the current step has achieved its purpose decides the button: "Next" only when it has.

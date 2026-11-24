@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -79,6 +80,8 @@ enum class SettingsSection(val title: String) {
 @Composable
 fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (SettingsSection) -> Unit, onVoiceSettingChanged: () -> Unit, onRunSetup: () -> Unit) {
     val health = rememberHealth(graph)
+    // Back from a section returns to Status, and from Status to Home.
+    BackHandler(enabled = section != SettingsSection.STATUS) { onSection(SettingsSection.STATUS) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
         Column(Modifier.width(260.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))

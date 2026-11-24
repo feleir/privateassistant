@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -13,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,19 +40,29 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -64,16 +76,72 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/** How long a level the user set is shown while waiting for the lights to report it back. */
+const val HOLD_MILLIS = 2_500L
 
 /**
- * A brightness bar that only responds to a deliberate sideways drag.
+ * A brightness the user has just set, shown at once and held until the lights report it (or
+ * [HOLD_MILLIS] pass), so a bar never jumps back during the Bluetooth round trip. Shared by a bar and
+ * the − / + beside it, so quick steps go on from what is shown rather than resend the old level.
+ */
+@Stable
+class HeldLevel internal constructor(private val reported: State<Float>) {
+    private var held by mutableStateOf<Float?>(null)
+    internal var token by mutableIntStateOf(0)
+        private set
+
+    /** What to show and to step from: the level just set, else what the lights last reported. */
+    val value: Float get() = held ?: reported.value
+    internal val isHeld: Boolean get() = held != null
+
+    fun hold(level: Float) {
+        held = level
+        token++
+    }
+
+    /** One step of [by] from what is shown (as − and + do), held at once and passed to [send]. */
+    fun step(by: Float, send: (Float) -> Unit) {
+        val next = (value + by).coerceIn(MIN_LEVEL, 1f)
+        hold(next)
+        send(next)
+    }
+
+    internal fun release() {
+        held = null
+    }
+
+    internal fun onReported(level: Float) {
+        val h = held ?: return
+        if (abs(h - level) < 0.02f) held = null
+    }
+}
+
+@Composable
+fun rememberHeldLevel(reported: Float): HeldLevel {
+    val latest = rememberUpdatedState(reported)
+    val held = remember { HeldLevel(latest) }
+    LaunchedEffect(reported) { held.onReported(reported) }
+    LaunchedEffect(held.token) {
+        if (held.isHeld) {
+            delay(HOLD_MILLIS)
+            held.release()
+        }
+    }
+    return held
+}
+
+/**
+ * A brightness bar, drawn the same way everywhere: the level is the luminous fill on a dark inset track
+ * ([Palettes.levelBar]), with a handle at the edge of the fill and a dot marking 100%.
  *
- * A stock slider jumps to wherever it is touched, which on a kitchen tablet
- * means wet thumbs and children setting lights to 3%. Here a tap does nothing,
- * and a drag moves the level by how far the finger travels, starting from the
- * current level ([levelAfterDrag]) — never to where the finger happens to land.
- * The value is sent when the finger lifts. The − and + buttons beside it are the
- * precise, tremor-friendly way to change the same value.
+ * A stock slider jumps to wherever it is touched, which on a kitchen tablet means wet thumbs and
+ * children setting lights to 3%. Here a drag moves the level by how far the finger travels, starting
+ * from the current level ([levelAfterDrag]), never to where the finger happens to land, and is sent
+ * when the finger lifts. A tap is acknowledged by stepping 10% towards it ([levelAfterTap]), the same
+ * step as the − and + beside it, which stay the precise, tremor-friendly way to change it.
  */
 @Composable
 fun LevelBar(
@@ -83,59 +151,94 @@ fun LevelBar(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = Dim.Touch,
-    fill: Brush = Brush.horizontalGradient(listOf(Ink.LightOn, Ink.LightOn)),
-    track: Color = Ink.Raised,
+    held: HeldLevel = rememberHeldLevel(value),
     valueText: (Float) -> String = { "${(it * 100).roundToInt()}%" },
-    textOnFill: Color = Ink.OnLight,
-    textOnTrack: Color = Ink.Text,
-    /** Marks where 100% is when the empty track is close in tone to what surrounds it. */
-    edge: Color? = null,
-    /** False when the same value is already written beside the bar (e.g. a room's "On 80%"). */
+    /** False when the same value is already written beside the bar (e.g. a room's "On 80%"); it still shows while dragging. */
     showValue: Boolean = true,
 ) {
+    val colors = Palettes.levelBar(Ink.palette)
+    val track = Color(colors.track)
+    val fill = Color(colors.fill)
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(value) }
     var width by remember { mutableFloatStateOf(1f) }
-    val shown = if (dragging) dragValue else value
+    val shown = (if (dragging) dragValue else held.value).coerceIn(0f, 1f)
+    val commit = rememberUpdatedState { level: Float ->
+        held.hold(level)
+        onCommit(level)
+    }
+    val density = LocalDensity.current
     Box(
         modifier
             .height(height)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(track)
-            .then(if (edge != null) Modifier.border(2.dp, edge, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
-            // Its own node for TalkBack, not folded into a room card around it.
+            // Its own node for TalkBack ("Kitchen brightness, 40%"), not folded into a room card around it.
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = valueText(shown)
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
-                if (enabled) setProgress { target -> onCommit(target.coerceIn(0f, 1f)); true }
+                if (enabled) setProgress { target -> commit.value(target.coerceIn(0f, 1f)); true }
             }
             .then(
-                if (!enabled) Modifier else Modifier.pointerInput(value) {
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            dragging = true
-                            dragValue = value.coerceIn(0f, 1f)
-                        },
-                        onDragEnd = {
-                            dragging = false
-                            onCommit(dragValue)
-                        },
-                        onDragCancel = { dragging = false },
-                    ) { _, amount -> dragValue = levelAfterDrag(dragValue, amount, width) }
-                },
-            ),
+                if (!enabled) Modifier else Modifier
+                    // Keyed on nothing that changes with the level, so a report arriving mid-drag never cancels the drag.
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                dragging = true
+                                dragValue = held.value.coerceIn(0f, 1f)
+                            },
+                            onDragEnd = {
+                                dragging = false
+                                commit.value(dragValue)
+                            },
+                            onDragCancel = { dragging = false },
+                        ) { _, amount -> dragValue = levelAfterDrag(dragValue, amount, width) }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures { at ->
+                            val from = held.value
+                            // A tap within a finger's width of the handle is a touch on the handle, not a request to move.
+                            val next = levelAfterTap(from, at.x / width, deadZone = with(density) { 24.dp.toPx() } / width)
+                            if (next != from) commit.value(next)
+                        }
+                    },
+            )
+            .drawBehind {
+                // The dark track shows as a ring around the fill, so the bar is a dark inset pill on any
+                // surface, an amber card included, and the level is always the luminous part inside it.
+                val ring = 4.dp.toPx()
+                val innerRadius = CornerRadius((Dim.ControlRadius - 4.dp).toPx())
+                val handleWidth = (if (dragging) 10.dp else 6.dp).toPx()
+                val gap = 4.dp.toPx()
+                // The handle stays clear of the rounded ends, so it is whole at 0% and at 100%.
+                val edgeRoom = 14.dp.toPx()
+                val x = (ring + shown * (size.width - 2 * ring)).coerceIn(edgeRoom, size.width - edgeRoom)
+                val fillEnd = x - handleWidth / 2 - gap
+                if (fillEnd > ring) drawRoundRect(fill, topLeft = Offset(ring, ring), size = Size(fillEnd - ring, size.height - 2 * ring), cornerRadius = innerRadius)
+                if (shown < 0.97f) {
+                    // The stop dot: where 100% is, as on a Material slider.
+                    drawCircle(fill, radius = 3.dp.toPx(), center = Offset(size.width - 12.dp.toPx(), size.height / 2))
+                }
+                drawRoundRect(
+                    fill,
+                    topLeft = Offset(x - handleWidth / 2, ring),
+                    size = Size(handleWidth, size.height - ring * 2),
+                    cornerRadius = CornerRadius(handleWidth / 2),
+                )
+            },
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceIn(0f, 1f)).background(fill))
         // The label never straddles the edge of the fill: it sits wholly on the fill when that is
         // the larger part, otherwise wholly on the empty track, so its contrast is always known.
         val onFill = shown >= 0.5f
-        if (showValue) Text(
+        if (showValue || dragging) Text(
             valueText(shown),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (onFill) textOnFill else textOnTrack,
-            modifier = Modifier.align(if (onFill) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 10.dp),
+            style = if (dragging) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+            color = Color(if (onFill) colors.onFill else colors.onTrack),
+            modifier = Modifier.align(if (onFill) Alignment.CenterStart else Alignment.CenterEnd)
+                .padding(start = 14.dp, end = 26.dp),
         )
     }
 }
@@ -143,6 +246,17 @@ fun LevelBar(
 /** The level after a sideways drag of [deltaPx] on a bar [widthPx] wide: relative to where it was, kept within 0–1. */
 fun levelAfterDrag(current: Float, deltaPx: Float, widthPx: Float): Float =
     (current + deltaPx / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+/**
+ * The level after a tap at [tapFraction] of the bar's width: one 10% step towards the tap, never a jump
+ * to it, and kept between [MIN_LEVEL] and 100%. A tap within [deadZone] of the current level is on the
+ * handle and changes nothing.
+ */
+fun levelAfterTap(current: Float, tapFraction: Float, deadZone: Float = 0.03f): Float = when {
+    abs(tapFraction - current) <= deadZone -> current
+    tapFraction > current -> (current + 0.1f).coerceAtMost(1f)
+    else -> (current - 0.1f).coerceAtLeast(MIN_LEVEL)
+}
 
 /** A square control with its meaning written under the icon, so nothing depends on recognising a glyph. */
 @Composable
@@ -188,6 +302,8 @@ fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled
 /** A side panel that slides over the right of the screen; the dashboard stays visible behind it. */
 @Composable
 fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    // System Back closes the panel, one level at a time, as "Done" does (UX-CRITIQUE-M3 #5).
+    BackHandler(onBack = onClose)
     // A lighter veil over a light theme: the same black would turn the page behind it muddy.
     val veil = if (Ink.palette.isLight) Color(0x59000000) else Color(0x99000000)
     Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = "Close", onClick = onClose)) {
@@ -317,13 +433,13 @@ fun ChoiceChip(
  * so clipped content is never mistaken for the end.
  */
 @Composable
-fun ScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modifier = Modifier) {
+fun ScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modifier = Modifier, surface: Color = Ink.Background) {
     if (!state.canScrollForward) return
     Row(
         modifier
             .fillMaxWidth()
             .height(48.dp)
-            .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0f), Ink.Background, Ink.Background))),
+            .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface, surface))),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Bottom,
     ) {

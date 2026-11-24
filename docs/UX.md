@@ -40,7 +40,7 @@ All five agreed on the core problems:
 **Home** ([01](ux/proposed/01-home.png), [02](ux/proposed/02-home-scene-and-timer.png), [03](ux/proposed/03-home-all-off-undo.png))
 
 - Left pane is for reading: clock, weather with three days ahead, timers, warnings. Right pane is for acting: scenes, rooms, TV.
-- One card per room. The whole card is the switch and says so ("Tap to turn off"). − and + step 10%; the bar between them only responds to a sideways drag. The control row swallows taps, so a near miss never switches the room.
+- One card per room. The whole card is the switch, with an M3 switch drawn beside its status, and an off card says "Tap to turn on". − and + step 10%; the bar between them moves by a sideways drag, and a tap on it steps 10% towards the tap. The control row swallows taps, so a near miss never switches the room.
 - Nothing scrolls for up to six rooms.
 - "All lights off" becomes "Turn lights back on" for 20 seconds.
 - Pause and volume for the TV are always on screen. Switching it off takes two taps rather than a long press.
@@ -194,6 +194,18 @@ Home starts as Casambi has it: one card per group, the rest under "Other lights"
 - Hidden lights leave Home and the idle line only. They still answer to voice and routines, and "All lights off" still turns them off, so hiding a card never makes a light unreachable.
 - Voice and routines use the same rooms: "turn off the reading corner" works once that room exists, and a routine step can target a room or one light.
 - A card switches its Casambi group with one command only while the room holds exactly that group's lights; once you move a light in or out, it switches each light instead, so a light you moved elsewhere never follows its old group.
+
+## Lights made legible (M3 critique, phase 1)
+
+From [`ux/UX-CRITIQUE-M3.md`](ux/UX-CRITIQUE-M3.md) §6 phase 1. Renders: [lights on](ux/proposed/31-home-lights-on.png), [night](ux/proposed/36-home-night.png), [first week](ux/proposed/38-home-first-week.png), [room panel](ux/proposed/04-room-panel.png), [Paper panel](ux/proposed/25-theme-paper-room-panel.png), [own rooms](ux/proposed/46-home-own-rooms.png).
+
+- **One brightness bar** (critique #1). On a lit day card the level used to be the *dark* part, and in the panel and at night the *bright* part. Now it is the same everywhere: a dark inset pill with the level as the luminous fill inside it (amber by day, the warm edge colour at night), a handle at the edge of the fill that widens while dragging, and a stop dot at 100%. `PaletteTest` checks fill against track (≥ 3:1) and the percentage on either part (≥ 4.5:1) in every theme including Night.
+- **The bar answers a tap** (critique #1). The relative drag stays (no jump to the finger), but a tap now steps 10% towards it, the same step as − / +, instead of doing nothing. A tap on the handle itself changes nothing.
+- **No snap back** (critique #2, the part that is UI only). After a drag, tap or − / +, the bar and the light's "35%" show the new level at once and hold it until the lights report it, or 2.5 s pass. Quick − / + taps step on from what is shown, so they no longer resend the old level. Pending, failed and Retry states are phase 2.
+- **A visible switch** (critique #3, #4). Each room card shows an M3 `Switch` (bulb in the thumb, dark track and amber thumb on a lit card) beside "On 80%"; the whole card stays the touch target and the one TalkBack switch. Off cards always say "Tap to turn on"; lit cards still say "Tap the card to turn off" only until the first tap. In the room panel each light is a list row with a trailing `Switch` (the whole 72 dp row toggles), its level or "Off" or "No signal" in words, and its bar and white tone only while it is on. The panel shows "More below" when a light is cut off.
+- **Dimming a partly lit room changes only the lit lights** (critique #7). A level sent to an off light turns it on, so "1 of 2 on" dimmed used to light the other one. Brightness now goes to the lit lights one by one; the Casambi group is used only when every light is lit (`Room.levelTargets`, `HomeLogicTest`).
+- **System Back goes one level back** (critique #5). It closes any side panel (room, TV remote, alarms and lists, forecast), leaves All apps / Choose apps, leaves the routine editor and a room rename, returns from a Settings page to Status, and steps back through setup. Only then does it go to Home, and on Home it does nothing. `BackNavigationTest` covers the room panel and Settings.
+- TalkBack: the bar reads "Kitchen brightness, 40%" and can be set directly; the card and light rows are switches with their state in words.
 
 ## Not done
 
