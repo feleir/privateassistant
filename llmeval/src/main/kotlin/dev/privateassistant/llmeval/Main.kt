@@ -18,7 +18,7 @@ private const val USAGE = """
 Evaluates an on-device language model the way the app uses it, every request sent to the model.
 
   run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
-            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000]
+            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off]
             [--categories a,b] [--per-placeholder 3]
   compare:  --compare DIR [DIR ...] [--out FILE.md]
   variants: --list-variants
@@ -107,7 +107,7 @@ private fun run(opts: Map<String, String>) {
     var mark = 0
     val perCase = ArrayList<RecordedSession?>()
     val report = runBlocking {
-        EvalRunner(devices, config, recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000)
+        EvalRunner(devices, config, recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off")
             .run(cases) { done, total ->
                 synchronized(recorder.sessions) {
                     // The last session opened during a case is the case's own request; earlier ones are its "before" lines.
