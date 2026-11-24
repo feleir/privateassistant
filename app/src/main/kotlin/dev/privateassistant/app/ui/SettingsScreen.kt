@@ -289,7 +289,7 @@ private fun AdvancedPage(graph: AppGraph) {
     HorizontalDivider(color = Ink.Hairline)
     Evaluation(graph)
     HorizontalDivider(color = Ink.Hairline)
-    ToggleRow("Run the language model on the graphics chip", settings.llmUseGpu, "Usually faster. Turn off if answers fail to start.") { on ->
+    ToggleRow("Run the language model on the graphics chip", settings.llmUseGpu, "Can be faster, but some tablets give wrong answers on it. Off by default; check with Check the assistant before relying on it.") { on ->
         graph.settings.update { it.copy(llmUseGpu = on) }
         scope.launch { graph.llm.unload() }
     }
