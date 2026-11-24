@@ -1,0 +1,62 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds the release-signed APK and publishes it, with its SHA-256, as a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check the signing secrets exist
+        env:
+          PA_KEYSTORE_BASE64: ${{ secrets.PA_KEYSTORE_BASE64 }}
+          PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
+          PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
+          PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
+        # A release signed with the debug key could not be updated by later releases, so refuse to publish one.
+        run: |
+          for name in PA_KEYSTORE_BASE64 PA_KEYSTORE_PASSWORD PA_KEY_ALIAS PA_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Repository secret $name is missing. See docs/RELEASING.md."; exit 1; fi
+          done
+      - name: Unit tests
+        run: ./gradlew test
+      - name: Release APK
+        env:
+          PA_KEYSTORE_BASE64: ${{ secrets.PA_KEYSTORE_BASE64 }}
+          PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
+          PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
+          PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+      - name: Name the APK and its checksum
+        run: |
+          mkdir -p dist
+          apk="dist/privateassistant-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          (cd dist && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+          cat dist/*.sha256
+          echo "SHA256=$(cut -d' ' -f1 dist/*.sha256)" >> "$GITHUB_ENV"
+          # The same number Gradle used as versionCode; the app's "Check for updates" reads it from the notes.
+          echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Release-signed APK for the tablet.
+
+          SHA-256: \`$SHA256\`
+          versionCode: $VERSION_CODE"

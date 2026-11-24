@@ -147,7 +147,8 @@ fun AppRoot(
                                         screen = Screen.SETTINGS
                                     }
                                     Screen.APPS -> AppsScreen()
-                                    Screen.SETTINGS -> SettingsScreen(graph, section, { section = it }, onVoiceSettingChanged) { rerunSetup = true }
+                                    // With a PIN set, Settings asks for it unless it was unlocked in the last five minutes.
+                                    Screen.SETTINGS -> PinGate(graph) { SettingsScreen(graph, section, { section = it }, onVoiceSettingChanged) { rerunSetup = true } }
                                 }
                             }
                             AssistantBar(graph) {

@@ -38,6 +38,10 @@ data class AppSettings(
     val nightTheme: String = "midnight",
     /** How many times a room card has been tapped; the "Tap to turn off" hint retires once the gesture is learnt. */
     val roomTaps: Int = 0,
+    /** Salted PBKDF2 hash of the optional Settings PIN (see diag/Pin.kt); null when no PIN is set. The PIN itself is never stored. */
+    val pinHash: String? = null,
+    /** "owner/name" of the GitHub repository whose latest release "Check for updates" compares with. */
+    val updateRepository: String = "feleir/privateassistant",
 )
 
 /** App settings as one JSON file. Small, human-readable and trivially backed up. */

@@ -1,0 +1,123 @@
+package dev.privateassistant.app.diag
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Process
+import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.core.DeviceKind
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+/** Everything a diagnostics report says, gathered first so the text itself can be built and tested off-device. */
+data class DiagnosticsInput(
+    val appVersion: String,
+    val versionCode: Long,
+    val android: String,
+    val device: String,
+    val theme: String,
+    /** Status page rows: name, state, detail. */
+    val health: List<Triple<String, String, String>>,
+    /** Driver id → state, e.g. "casambi" → "CONNECTED, 12 lights, 1 silent". */
+    val drivers: Map<String, String>,
+    /** Model title → state. */
+    val models: Map<String, String>,
+    val voice: String,
+    val log: List<String>,
+    /** Quoted text equal to one of these is kept (the wake phrase). */
+    val keepPhrases: List<String> = emptyList(),
+    /** Literal strings that must never appear: network and TV names, the TV address, the town. */
+    val secrets: List<String> = emptyList(),
+    val createdAt: String = "",
+)
+
+object DiagnosticsReport {
+    /** Builds the plain-text report. Everything except the version header passes through [Redaction]. */
+    fun build(input: DiagnosticsInput): String {
+        val header = buildString {
+            appendLine("Private Assistant diagnostics")
+            if (input.createdAt.isNotEmpty()) appendLine("Created: ${input.createdAt}")
+            appendLine("App: ${input.appVersion} (versionCode ${input.versionCode})")
+            appendLine("Android: ${input.android}")
+            appendLine("Device: ${input.device}")
+        }
+        val body = buildString {
+            appendLine("Theme: ${input.theme}")
+            appendLine()
+            appendLine("== Status ==")
+            for ((name, state, detail) in input.health) appendLine("$name: $state. $detail")
+            appendLine()
+            appendLine("== Devices ==")
+            for ((id, state) in input.drivers) appendLine("$id: $state")
+            appendLine()
+            appendLine("== Models ==")
+            for ((id, state) in input.models) appendLine("$id: $state")
+            appendLine()
+            appendLine("== Voice ==")
+            appendLine(input.voice)
+            appendLine()
+            appendLine("== Log (last ${input.log.size} lines of this app only; quoted text, addresses and keys removed) ==")
+            for (line in input.log) appendLine(line)
+        }
+        return header + Redaction.redact(body, input.keepPhrases, input.secrets)
+    }
+
+    /** Reads this app's own recent log. Android lets an app read its own process's log without any permission. */
+    fun readOwnLog(lines: Int = 300): List<String> = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", lines.toString(), "--pid", Process.myPid().toString()))
+        val out = process.inputStream.bufferedReader().use { it.readLines() }
+        process.waitFor(5, TimeUnit.SECONDS)
+        process.destroy()
+        out.takeLast(lines)
+    }.getOrElse { listOf("(log unavailable: ${it.javaClass.simpleName})") }
+
+    /** Collects the current state of the app. Call off the main thread: it reads the log. */
+    fun collect(context: Context, graph: AppGraph, health: List<Triple<String, String, String>>): DiagnosticsInput {
+        val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        val settings = graph.settings.value
+        val devices = graph.home.devices.value
+        val drivers = buildMap {
+            val lights = devices.filter { it.kind == DeviceKind.LIGHT }
+            put("lights (casambi)", "${graph.casambi.status.value}, ${lights.size} lights, ${lights.count { !it.state.online }} without signal" + (graph.casambi.error.value?.let { ", error: $it" } ?: ""))
+            put("tv (androidtv)", "${graph.tv.status.value}, paired=${settings.tvPaired}")
+        }
+        val states = graph.models.states.value
+        val models = ModelCatalog.all.associate { spec ->
+            spec.title to when (val s = states[spec.id] ?: ModelState.Missing) {
+                ModelState.Ready -> "ready"
+                ModelState.Missing -> "not installed"
+                is ModelState.Downloading -> if (s.unpacking) "unpacking" else "downloading ${s.fraction?.let { "${(it * 100).toInt()}%" } ?: ""}".trim()
+                is ModelState.Failed -> "failed: ${s.reason}"
+            }
+        }
+        val v = graph.voice.state.value
+        val voice = "phase=${v.phase}, enabled=${settings.voiceEnabled}, wake word=${if (settings.wakeWordEnabled) "\"${settings.wakePhrase}\"" else "off"}, " +
+            "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
+            "language model on ${if (settings.llmUseGpu) "graphics chip" else "CPU"}"
+        return DiagnosticsInput(
+            appVersion = info?.versionName ?: "unknown",
+            versionCode = info?.longVersionCode ?: 0,
+            android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+            theme = "${settings.theme} (night: ${settings.nightTheme})",
+            health = health,
+            drivers = drivers,
+            models = models,
+            voice = voice,
+            log = readOwnLog(),
+            keepPhrases = listOf(settings.wakePhrase),
+            secrets = listOfNotNull(settings.casambiName, settings.casambiAddress, settings.tvName, settings.tvHost, settings.home.locationName),
+            createdAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+        )
+    }
+
+    fun share(context: Context, report: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "Private Assistant diagnostics")
+            .putExtra(Intent.EXTRA_TEXT, report)
+        runCatching { context.startActivity(Intent.createChooser(send, "Share diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}

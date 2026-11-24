@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import android.app.role.RoleManager
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,12 @@ data class HealthItem(
 
 fun Context.isBluetoothOn(): Boolean = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
 
+/** Asks Android's role service where it can; some tablet builds leave the home role out, so the intent check remains as a fallback. */
 fun Context.isDefaultHome(): Boolean {
+    val roles = runCatching { getSystemService(RoleManager::class.java) }.getOrNull()
+    if (roles != null && runCatching { roles.isRoleAvailable(RoleManager.ROLE_HOME) }.getOrDefault(false)) {
+        return runCatching { roles.isRoleHeld(RoleManager.ROLE_HOME) }.getOrDefault(false)
+    }
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     return packageManager.resolveActivity(home, 0)?.activityInfo?.packageName == packageName
 }
@@ -86,6 +92,8 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         speechModels.any { it is ModelState.Downloading } -> HealthItem("Voice", WAIT, "Speech models are downloading.", SettingsSection.VOICE, "Open")
         speechModels.any { it != ModelState.Ready } -> HealthItem("Voice", BAD, "Speech models are not installed.", SettingsSection.VOICE, "Fix")
         voice.problem != null -> HealthItem("Voice", BAD, voice.problem!!, SettingsSection.VOICE, "Fix")
+        // ── Another app is using the microphone (VoiceUiState.micSilenced, added by the voice stream). The lead adds:
+        // voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix")
         else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open")
     }
     val weatherItem = when {
@@ -96,6 +104,6 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         else -> HealthItem("Weather", WAIT, "Getting the forecast…", SettingsSection.TABLET, "Open")
     }
     val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open")
-    else HealthItem("Home screen", NONE, "Another app is the tablet's home screen.", SettingsSection.TABLET, "Change")
+    else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change")
     return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
 }
