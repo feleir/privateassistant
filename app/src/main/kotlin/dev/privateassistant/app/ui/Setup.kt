@@ -256,7 +256,7 @@ fun TvSetup(graph: AppGraph) {
                 busy = true
                 scope.launch {
                     pairError = graph.tv.finishPairing(code)
-                    if (pairError == null) awaitingCode = false
+                    if (pairError == null || !graph.tv.isPairing) awaitingCode = false
                     code = ""
                     busy = false
                 }

@@ -1,6 +1,7 @@
 package dev.privateassistant.app.drivers
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
@@ -9,6 +10,9 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import dev.privateassistant.casambi.BleNotification
 import dev.privateassistant.casambi.BleTransport
 import kotlinx.coroutines.CompletableDeferred
@@ -20,12 +24,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Bluetooth LE link to one Casambi node using Android's GATT client.
  *
  * Android allows a single outstanding GATT operation per connection, so every
  * call is serialised and suspends until the matching callback arrives.
+ *
+ * Casambi nodes very likely use random Bluetooth addresses, and Android connects reliably to
+ * such a node only through the [BluetoothDevice] of a recent scan, which knows the address type.
+ * The controller hands scan results to [rememberDevice]; [connect] uses them when fresh.
  */
 @SuppressLint("MissingPermission") // The controller checks BLUETOOTH_CONNECT before using this class.
 class AndroidBleTransport(private val context: Context) : BleTransport {
@@ -33,6 +42,15 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
     private var gatt: BluetoothGatt? = null
     @Volatile private var pending: CompletableDeferred<Any>? = null
     @Volatile private var connected = false
+    @Volatile private var lastStatus = BluetoothGatt.GATT_SUCCESS
+
+    private class Seen(val device: BluetoothDevice, val atMillis: Long)
+    private val scanned = ConcurrentHashMap<String, Seen>()
+
+    /** Remembers a device from a scan result so [connect] can use it (with its address type). */
+    fun rememberDevice(device: BluetoothDevice) {
+        scanned[device.address.uppercase()] = Seen(device, SystemClock.elapsedRealtime())
+    }
 
     private val _notifications = MutableSharedFlow<BleNotification>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _connectionLost = MutableSharedFlow<Unit>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -42,6 +60,7 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (g !== gatt) return
+            lastStatus = status
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 connected = true
                 if (!g.discoverServices()) fail("Service discovery could not start")
@@ -95,25 +114,43 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
         disconnect()
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw IOException("This device has no Bluetooth")
         if (!adapter.isEnabled) throw IOException("Bluetooth is turned off")
-        val device = try {
-            adapter.getRemoteDevice(address.uppercase())
+        val key = address.uppercase()
+        val fromScan = scanned[key]?.takeIf { SystemClock.elapsedRealtime() - it.atMillis < SCAN_FRESH_MS }?.device
+        val device = fromScan ?: try {
+            // Without a recent scan: Casambi nodes are expected to use random addresses, and
+            // getRemoteDevice() would assume a public one.
+            if (Build.VERSION.SDK_INT >= 34) adapter.getRemoteLeDevice(key, BluetoothDevice.ADDRESS_TYPE_RANDOM) else adapter.getRemoteDevice(key)
         } catch (e: IllegalArgumentException) {
             throw IOException("Bad Bluetooth address $address")
         }
         operation.withLock {
             val deferred = CompletableDeferred<Any>()
             pending = deferred
+            lastStatus = BluetoothGatt.GATT_SUCCESS
             try {
-                gatt = device.connectGatt(context, false, callback, android.bluetooth.BluetoothDevice.TRANSPORT_LE)
+                gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
                     ?: throw IOException("Could not open a Bluetooth connection")
                 // Completes when services have been discovered.
                 withTimeout(25_000) { deferred.await() }
             } catch (e: Exception) {
+                // 133 (GATT_ERROR) often leaves a stale cache in the Bluetooth stack that makes every retry fail too.
+                if (lastStatus == GATT_ERROR) refreshCache()
                 closeGatt()
                 throw if (e is IOException) e else IOException("Could not connect to the light: ${e.message}", e)
             } finally {
                 pending = null
             }
+        }
+    }
+
+    /** Calls the hidden BluetoothGatt.refresh(), which clears the stack's cache for this device. Best effort. */
+    private fun refreshCache() {
+        val g = gatt ?: return
+        try {
+            val ok = g.javaClass.getMethod("refresh").invoke(g) as? Boolean
+            Log.d(TAG, "GATT cache refresh after status 133: $ok")
+        } catch (e: Exception) {
+            Log.d(TAG, "GATT cache refresh unavailable: $e")
         }
     }
 
@@ -156,6 +193,10 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
     }
 
     companion object {
+        private const val TAG = "CasambiBle"
+        private const val GATT_ERROR = 133
+        /** How long a device from a scan is preferred over one made from the bare address. */
+        private const val SCAN_FRESH_MS = 5 * 60_000L
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     }
 }

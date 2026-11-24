@@ -55,7 +55,10 @@ class AppGraph(context: Context) {
     val settings = SettingsStore(File(context.filesDir, "settings.json"))
     private val driverStore = FileKeyValueStore(File(context.filesDir, "drivers"))
 
-    val models = ModelManager(File(context.filesDir, "models"), scope, context.assets) { settings.value.llmUrl }
+    val models = ModelManager(
+        File(context.filesDir, "models"), scope, context.assets,
+        appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
+    ) { settings.value.llmUrl }
 
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
@@ -93,7 +96,11 @@ class AppGraph(context: Context) {
         preferNeural = { settings.value.neuralVoice },
     )
 
-    val voice = VoiceController(context, settings, models, speaker, scope) { assistant.handle(it) }
+    val voice = VoiceController(
+        context, settings, models, speaker, scope,
+        // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
+        onListeningChanged = { listening -> tv.setDucked(listening) },
+    ) { assistant.handle(it) }
 
     private val _weather = MutableStateFlow<WeatherReport?>(null)
     val weather: StateFlow<WeatherReport?> = _weather.asStateFlow()

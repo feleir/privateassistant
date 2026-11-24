@@ -21,4 +21,14 @@ class ModelCatalogTest {
     fun everyCatalogAddressStartsOnAnAllowedSite() {
         for (spec in ModelCatalog.all) assertTrue(spec.url, ModelCatalog.isDownloadHost(java.net.URI(spec.url).host))
     }
+
+    @Test
+    fun everyModelIsPinnedAndTheBuildChecksTheSameHashes() {
+        val build = java.io.File("build.gradle.kts").readText()
+        for (spec in ModelCatalog.all) {
+            assertTrue(spec.id, Regex("[0-9a-f]{64}").matches(spec.sha256))
+            assertTrue(spec.id, spec.sizeBytes > 0 && kotlin.math.abs(spec.sizeBytes / 1_000_000 - spec.sizeMb) <= spec.sizeMb / 10 + 1)
+            if (spec.bundled) assertTrue("${spec.id} hash in FetchSpeechModels", spec.sha256 in build)
+        }
+    }
 }

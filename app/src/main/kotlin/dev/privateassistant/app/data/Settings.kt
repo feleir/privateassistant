@@ -7,6 +7,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 
 @Serializable
 data class AppSettings(
@@ -17,6 +23,8 @@ data class AppSettings(
     val tvHost: String? = null,
     val tvName: String? = null,
     val tvPaired: Boolean = false,
+    /** The TV's network service name, used to find it again when its address changes. */
+    val tvServiceName: String? = null,
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
     /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */
@@ -46,9 +54,21 @@ data class AppSettings(
     val updateRepository: String = "feleir/privateassistant",
 )
 
-/** App settings as one JSON file. Small, human-readable and trivially backed up. */
+/**
+ * App settings as one JSON file. Small, human-readable and trivially backed up.
+ *
+ * Writes are atomic ([DurableFiles]): a power cut leaves either the old or the new settings.
+ * The previous version is kept as `settings.json.bak`. A file that cannot be read falls back to
+ * the backup; if both are unreadable the damaged file is kept as `settings.json.corrupt` before
+ * the defaults are used, so nothing is silently thrown away.
+ */
 class SettingsStore(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+
+    /** For diagnostics: why the settings were not loaded from the main file at start, or why the last save failed; null when all went well. */
+    var loadProblem: String? = null
+        private set
+
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
@@ -59,19 +79,45 @@ class SettingsStore(private val file: File) {
         val next = transform(_settings.value)
         if (next == _settings.value) return
         _settings.value = next
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(AppSettings.serializer(), next))
-        tmp.renameTo(file)
+        try {
+            DurableFiles.write(file, json.encodeToString(AppSettings.serializer(), next).toByteArray(Charsets.UTF_8))
+        } catch (e: IOException) {
+            // Keep running on the in-memory value; the next change tries again.
+            loadProblem = "Settings could not be saved: ${e.message}"
+        }
     }
 
-    private fun load(): AppSettings = try {
-        if (file.exists()) json.decodeFromString(AppSettings.serializer(), file.readText()) else AppSettings()
+    private fun parse(f: File): AppSettings? = try {
+        if (f.isFile) json.decodeFromString(AppSettings.serializer(), f.readText(Charsets.UTF_8)) else null
     } catch (e: Exception) {
-        AppSettings()
+        null
+    }
+
+    private fun load(): AppSettings {
+        val backup = DurableFiles.backupOf(file)
+        parse(file)?.let { return it }
+        if (!file.exists()) {
+            // Never saved, or a power cut between the two renames of a write: the backup is the last good version.
+            return parse(backup)?.also { loadProblem = "Settings restored from the backup." } ?: AppSettings()
+        }
+        val fromBackup = parse(backup)
+        val corrupt = File(file.parentFile, file.name + ".corrupt")
+        corrupt.delete()
+        if (!file.renameTo(corrupt)) file.copyTo(corrupt, overwrite = true)
+        if (fromBackup != null) {
+            loadProblem = "The settings file was damaged; the previous version was restored."
+            runCatching { DurableFiles.write(file, backup.readBytes(), keepBackup = false) }
+            return fromBackup
+        }
+        loadProblem = "The settings file was damaged and has been kept as ${corrupt.name}; defaults are used."
+        return AppSettings()
     }
 }
 
-/** String key/value persistence for the drivers (network keys, certificates), one file per key. */
+/**
+ * String key/value persistence for the drivers (network keys, certificates), one file per key.
+ * Written like [SettingsStore]: atomically, with the previous value kept as `<key>.bak`.
+ */
 class FileKeyValueStore(private val dir: File) {
     init {
         dir.mkdirs()
@@ -80,11 +126,58 @@ class FileKeyValueStore(private val dir: File) {
     private fun fileFor(key: String) = File(dir, key.replace(Regex("[^A-Za-z0-9._-]"), "_"))
 
     @Synchronized
-    fun get(key: String): String? = fileFor(key).takeIf { it.exists() }?.readText()
+    fun get(key: String): String? {
+        val f = fileFor(key)
+        if (f.isFile) return f.readText(Charsets.UTF_8)
+        // Only after a power cut between the two renames of a write.
+        return DurableFiles.backupOf(f).takeIf { it.isFile }?.readText(Charsets.UTF_8)
+    }
 
     @Synchronized
     fun put(key: String, value: String?) {
         val f = fileFor(key)
-        if (value == null) f.delete() else f.writeText(value)
+        if (value == null) {
+            f.delete()
+            DurableFiles.backupOf(f).delete()
+        } else {
+            DurableFiles.write(f, value.toByteArray(Charsets.UTF_8))
+        }
+    }
+}
+
+/** Crash-safe file replacement: temp file, fsync, rename, check, with the previous version kept as a backup. */
+object DurableFiles {
+    fun backupOf(file: File) = File(file.parentFile, file.name + ".bak")
+
+    /**
+     * Replaces [file] with [bytes]. The data is on the disk before the rename, so after a power cut
+     * the file holds either the old or the new content. With [keepBackup] the old content is
+     * moved to [backupOf] first.
+     * @throws IOException if the data could not be written or a rename failed.
+     */
+    fun write(file: File, bytes: ByteArray, keepBackup: Boolean = true) {
+        val dir = file.absoluteFile.parentFile ?: throw IOException("No directory for $file")
+        dir.mkdirs()
+        val tmp = File(dir, file.name + ".tmp")
+        FileOutputStream(tmp).use { out ->
+            out.write(bytes)
+            out.fd.sync()
+        }
+        if (tmp.length() != bytes.size.toLong()) throw IOException("Short write to ${tmp.name}")
+        if (keepBackup && file.isFile) {
+            Files.move(file.toPath(), backupOf(file).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        try {
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: Exception) {
+            throw IOException("Could not replace ${file.name}: ${e.message}", e)
+        }
+        if (!file.isFile || file.length() != bytes.size.toLong()) throw IOException("${file.name} was not replaced")
+        syncDirectory(dir)
+    }
+
+    /** Makes the renames themselves durable. Not every platform can open a directory; then the rename is merely atomic. */
+    private fun syncDirectory(dir: File) {
+        runCatching { FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) } }
     }
 }

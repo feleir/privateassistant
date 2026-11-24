@@ -379,7 +379,7 @@ private fun ModelFiles(graph: AppGraph) {
                         Note("${(fraction * spec.sizeMb).toInt()} of ${spec.sizeMb} MB")
                     } else {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
-                        Note(if (state.unpacking) "Unpacking…" else "Starting…")
+                        Note(if (state.verifying) "Checking the file…" else if (state.unpacking) "Unpacking…" else "Starting…")
                     }
                 }
                 is ModelState.Failed -> Problem(state.reason)
