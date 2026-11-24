@@ -105,7 +105,8 @@ object ClockWords {
 
     /** "20 minutes", "an hour and a half", "half an hour", "90 seconds", "1 hour 15 minutes"; a bare number is minutes. */
     fun parseDurationSeconds(text: String): Long? {
-        var t = " ${normalize(text)} "
+        // normalize() turns punctuation into spaces; a decimal point ("1.5 hours") is kept.
+        var t = " ${normalize(text.replace(Regex("(\\d)\\.(\\d)"), "$1point$2")).replace(Regex("(\\d)point(\\d)"), "$1.$2")} "
         t = t.replace(" in ", " ")
             .replace(Regex(" half an? (hour|minute)"), " 0.5 $1")
             .replace(Regex(" (?:a )?quarter of an hour"), " 15 minutes")

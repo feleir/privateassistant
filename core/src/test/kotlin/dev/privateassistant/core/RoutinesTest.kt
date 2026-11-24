@@ -67,6 +67,10 @@ class RoutinesTest {
         assertEquals("Good morning", RoutineDirectory.callForPhrase("Good morning.", on)?.args?.str("name"))
         assertEquals("Wake-up light", RoutineDirectory.find("the wake up light routine", routines)?.name)
         assertEquals("Goodnight", RoutineDirectory.find("good night", routines)?.name)
+        assertEquals("Wake-up light", RoutineDirectory.find("the wake up routine", routines)?.name)
+        assertEquals("Lights at sunset", RoutineDirectory.find("sunset", routines)?.name)
+        assertEquals("Lights at sunset", RoutineDirectory.find("sunset lights", routines)?.name)
+        assertEquals("Good morning", RoutineDirectory.find("the morning routine", routines)?.name)
         assertNull(RoutineDirectory.find("party", routines))
     }
 

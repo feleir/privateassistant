@@ -60,6 +60,7 @@ class TimeAndListsTest {
         assertEquals(90, d("90 seconds"))
         assertEquals(9000, d("2 and a half hours"))
         assertEquals(600, d("10"))
+        assertEquals(5400, d("1.5 hours"))
         assertNull(d("soon"))
     }
 
@@ -265,6 +266,10 @@ class TimeAndListsTest {
         assertEquals("I've cleared the shopping list.", say("action" to "clear"))
         assertEquals("The shopping list is empty.", say("action" to "read", "list" to "shopping"))
         assertEquals("On the to-do list: call the plumber and the electrician.", say("action" to "read", "list" to "todo"))
+        // No list named: an item only on the to-do list comes off that one.
+        assertEquals("I've added fix the gate to the to-do list.", say("action" to "add", "list" to "todo", "items" to "fix the gate"))
+        assertEquals("I've taken fix the gate off the to-do list.", say("action" to "remove", "items" to "fix the gate"))
+        assertEquals("Fix the gate isn't on the shopping list.", say("action" to "remove", "items" to "fix the gate"))
         assertTrue(ListBook.same("Tomatoes", "a tomato"))
         assertTrue(ListBook.same("batteries", "Battery"))
     }

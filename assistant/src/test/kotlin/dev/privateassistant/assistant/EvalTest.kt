@@ -1,6 +1,7 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.assistant.AssistantReply.Route
+import dev.privateassistant.assistant.eval.AgendaJudge
 import dev.privateassistant.assistant.eval.EvalCase
 import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
@@ -10,9 +11,11 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.jsonArgs
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EvalTest {
@@ -95,6 +98,35 @@ class EvalTest {
         val text = report.toText()
         assertTrue(text.contains("Command model skipped"))
         assertTrue(text.contains("writing 9.5 tokens/s"), text)
+    }
+
+    /** Alarms, reminders and lists are judged by what the call does: the same alarm passes, another hour or day does not. */
+    @Test
+    fun agendaCallsAreJudgedByWhatTheyDo() = runBlocking {
+        val judge = AgendaJudge(this)
+        suspend fun same(a: ToolCall, b: ToolCall) = judge.effect(a) == judge.effect(b)
+        fun alarm(vararg a: Pair<String, Any?>) = ToolCall("alarm", jsonArgs(*a))
+        fun reminder(vararg a: Pair<String, Any?>) = ToolCall("reminder", jsonArgs(*a))
+        fun lists(vararg a: Pair<String, Any?>) = ToolCall("lists", jsonArgs(*a))
+        assertTrue(same(alarm("action" to "set", "time" to "6:30"), alarm("action" to "set", "time" to "half past six")))
+        assertTrue(same(alarm("action" to "set", "time" to "4 pm", "day" to "today"), alarm("action" to "set", "time" to "4", "day" to "this afternoon")))
+        assertTrue(same(alarm("action" to "set", "time" to "7", "repeat" to "weekdays"), alarm("action" to "set", "time" to "seven", "repeat" to "every weekday")))
+        assertFalse(same(alarm("action" to "set", "time" to "7"), alarm("action" to "set", "time" to "7", "day" to "friday")))
+        assertFalse(same(alarm("action" to "set", "time" to "6:30"), alarm("action" to "set", "time" to "6:15")))
+        assertFalse(same(alarm("action" to "stop"), alarm("action" to "list")))
+        assertTrue(same(alarm("action" to "snooze"), alarm("action" to "snooze", "minutes" to 10)))
+        assertFalse(same(alarm("action" to "snooze", "minutes" to 5), alarm("action" to "snooze")))
+        assertTrue(same(alarm("action" to "cancel", "time" to "7"), alarm("action" to "cancel", "time" to "7 o'clock")))
+        assertFalse(same(alarm("action" to "cancel", "time" to "7"), alarm("action" to "cancel", "time" to "7:15")))
+        assertTrue(same(reminder("action" to "add", "in" to "1.5 hours", "text" to "collect the parcel"), reminder("action" to "add", "in" to "an hour and a half", "text" to "to collect the parcel")))
+        assertFalse(same(reminder("action" to "add", "time" to "5", "text" to "call mum"), reminder("action" to "add", "time" to "5", "text" to "call dad")))
+        assertTrue(same(reminder("action" to "cancel", "about" to "bank"), reminder("action" to "cancel", "about" to "call the bank")))
+        assertFalse(same(reminder("action" to "cancel", "about" to "bank"), reminder("action" to "cancel", "about" to "call")))
+        assertTrue(same(lists("action" to "add", "list" to "shopping", "items" to "eggs, bread"), lists("action" to "add", "items" to "eggs and bread")))
+        assertFalse(same(lists("action" to "add", "list" to "todo", "items" to "milk"), lists("action" to "add", "items" to "milk")))
+        assertTrue(same(lists("action" to "remove", "list" to "todo", "items" to "fix the gate"), lists("action" to "remove", "items" to "fix the gate")))
+        assertFalse(same(lists("action" to "read", "list" to "todo"), lists("action" to "read")))
+        coroutineContext.cancelChildren()
     }
 
     /** "Undo" is judged by the lights' final state: doing nothing after a change fails. */

@@ -77,17 +77,47 @@ class CommandPlannerTest {
         assertEquals(ToolCall("activate_scene", jsonArgs("scene" to "Relax")), call(plan("lights_on", "target" to "relax")))
     }
 
-    /** Alarms, reminders, lists and routines: rows ready for the tools other branches add; without them, the language model. */
+    /** Alarms, reminders and lists: the real tools, with times, days and items passed on as said. */
     @Test
-    fun newIntentsWaitForTheirTools() {
-        val withTools = CommandPlanner(shippedTable)
-        val alarm = withTools.plan(Reading("alarm_set", 0.99f, mapOf("time" to "seven thirty")), devices, null)
-        assertEquals(ToolCall("alarm", jsonArgs("action" to "set", "time" to "seven thirty")), call(alarm))
-        val list = withTools.plan(Reading("list_add", 0.99f, mapOf("item" to "milk", "list" to "shopping")), devices, null)
-        assertEquals(ToolCall("lists", jsonArgs("action" to "add", "items" to "milk", "list" to "shopping")), call(list))
-        val today = CommandPlanner(shippedTable, hasTool = { it !in setOf("alarm", "lists", "reminder", "run_routine") })
-        assertIs<Plan.Model>(today.plan(Reading("alarm_set", 0.99f, mapOf("time" to "seven")), devices, null))
-        assertIs<Plan.Model>(today.plan(Reading("run_routine", 0.99f, mapOf("routine" to "goodnight")), devices, null))
+    fun alarmsRemindersAndListsCallTheirTools() {
+        fun r(intent: String, vararg slots: Pair<String, String>) = call(plan(intent, *slots))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "set", "time" to "half past six", "day" to "tomorrow")), r("alarm_set", "time" to "half past six", "day" to "tomorrow"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "set", "time" to "7", "repeat" to "every weekday", "label" to "gym")), r("alarm_set", "time" to "7", "repeat" to "every weekday", "label" to "gym"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "cancel", "time" to "6:30")), r("alarm_cancel", "time" to "6:30", "day" to "tomorrow's"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "cancel_all")), r("alarm_cancel_all"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "list")), r("alarm_list", "day" to "tomorrow"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "stop")), r("alarm_stop"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "snooze")), r("alarm_snooze"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "snooze", "minutes" to 5)), r("alarm_snooze", "duration" to "five"))
+        assertEquals(ToolCall("alarm", jsonArgs("action" to "snooze", "minutes" to 10)), r("alarm_snooze", "duration" to "10 minutes"))
+        assertEquals(ToolCall("reminder", jsonArgs("action" to "add", "text" to "call mum", "time" to "5", "day" to "friday")), r("reminder_set", "task" to "call mum", "time" to "5", "day" to "friday"))
+        assertEquals(ToolCall("reminder", jsonArgs("action" to "add", "text" to "check the oven", "in" to "an hour and a half")), r("reminder_set", "task" to "check the oven", "duration" to "an hour and a half"))
+        assertEquals(ToolCall("reminder", jsonArgs("action" to "list")), r("reminder_list"))
+        assertEquals(ToolCall("reminder", jsonArgs("action" to "cancel", "about" to "the bins")), r("reminder_cancel", "task" to "the bins"))
+        assertEquals(ToolCall("reminder", jsonArgs("action" to "cancel_all")), r("reminder_cancel_all"))
+        assertEquals(ToolCall("lists", jsonArgs("action" to "add", "items" to "eggs and bread")), r("list_add", "item" to "eggs and bread"))
+        assertEquals(ToolCall("lists", jsonArgs("action" to "add", "items" to "milk", "list" to "shopping")), r("list_add", "item" to "milk", "list" to "grocery"))
+        assertEquals(ToolCall("lists", jsonArgs("action" to "remove", "items" to "fix the gate", "list" to "todo")), r("list_remove", "item" to "fix the gate", "list" to "to-do"))
+        assertEquals(ToolCall("lists", jsonArgs("action" to "read", "list" to "todo")), r("list_show", "list" to "jobs"))
+        assertEquals(ToolCall("lists", jsonArgs("action" to "clear", "list" to "shopping")), r("list_clear", "list" to "shopping"))
+    }
+
+    /** Values the alarm, reminder and list tools would not understand go to the language model. */
+    @Test
+    fun alarmValuesTheToolsCannotReadGoToTheLanguageModel() {
+        assertIs<Plan.Model>(plan("alarm_set"))
+        assertIs<Plan.Model>(plan("alarm_set", "time" to "half six"))
+        assertIs<Plan.Model>(plan("alarm_set", "time" to "7", "day" to "next week"))
+        assertIs<Plan.Model>(plan("alarm_set", "time" to "7", "repeat" to "sometimes"))
+        assertIs<Plan.Model>(plan("alarm_cancel_all", "day" to "tomorrow"))
+        assertIs<Plan.Model>(plan("alarm_snooze", "duration" to "a bit"))
+        assertIs<Plan.Model>(plan("reminder_set", "time" to "5"))
+        assertIs<Plan.Model>(plan("reminder_set", "task" to "call mum", "duration" to "a while"))
+        assertIs<Plan.Model>(plan("list_add", "item" to "tent", "list" to "packing"))
+        assertIs<Plan.Model>(plan("list_add", "list" to "shopping"))
+        val noTools = CommandPlanner(shippedTable, hasTool = { it !in setOf("alarm", "lists", "reminder", "run_routine") })
+        assertIs<Plan.Model>(noTools.plan(Reading("alarm_set", 0.99f, mapOf("time" to "seven")), devices, null))
+        assertIs<Plan.Model>(noTools.plan(Reading("run_routine", 0.99f, mapOf("routine" to "goodnight")), devices, null))
     }
 
     @Test

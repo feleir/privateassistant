@@ -98,7 +98,10 @@ SLOT_OF = {
     "S": "scene", "A": "app", "P": "place", "D": "day",
     "L": "level", "V": "level", "M": "amount", "VM": "amount",
     "DUR": "duration", "DURA": "duration", "LAB": "label", "TONE": "tone", "COL": "color", "TV": "device",
-    "TIME": "time", "TASK": "task", "ITEM": "item", "LIST": "list", "R": "routine",
+    "TIME": "time", "TASK": "task", "ITEM": "item", "LIST": "list", "R": "routine", "RN": "routine", "CROOM": "target", "ALLT": "target",
+    "ATIME": "time", "ATIME2": "time", "ADAY": "day", "WDAY": "day", "ADAYS": "day", "REP": "repeat", "REPA": "repeat",
+    "ALAB": "label", "SNZ": "duration", "SNZM": "duration", "ABT": "task", "TODO": "item", "TLIST": "list",
+    "TLISTV": "list", "TLISTN": "list",
 }
 
 _cache = {}

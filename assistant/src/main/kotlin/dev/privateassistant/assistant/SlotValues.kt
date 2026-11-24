@@ -1,6 +1,8 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.ClockWords
 import dev.privateassistant.core.Colors
+import dev.privateassistant.core.ListBook
 
 /**
  * Turns a value the model has already found in a sentence ("forty percent", "an hour and a
@@ -186,7 +188,43 @@ object SlotValues {
         return "%02d:%02d".format(hour, minute)
     }
 
+    /** Whole minutes for a snooze: "5 minutes", "ten" (minutes is the unit when none is said), "half an hour"; 1-60. */
+    fun minutes(text: String): Int? {
+        val t = words(text)
+        val s = seconds(text) ?: when {
+            // A number said without its unit: "five more minutes" tags only "five".
+            t.size == 1 && t[0].toDoubleOrNull() != null -> seconds("${t[0]} minutes")
+            t == listOf("a", "few") || t == listOf("few") -> 180L
+            t == listOf("a", "couple") || t == listOf("couple") -> 120L
+            else -> null
+        } ?: return null
+        if (s % 60 != 0L) return null
+        return (s / 60).toInt().takeIf { it in 1..60 }
+    }
+
+    /** The list a list tool call names: "shopping", "grocery" → shopping; "to-do", "tasks", "jobs" → todo; any other list → null. */
+    fun listName(text: String): String? {
+        val key = text.lowercase().replace(Regex("\\b(the|my|our|list)\\b"), "").replace(Regex("[^a-z]"), "")
+        return when {
+            key in SHOPPING_LISTS -> ListBook.SHOPPING
+            ListBook.listKey(key) == ListBook.TODO -> ListBook.TODO
+            else -> null
+        }
+    }
+
+    /**
+     * True when a day as said is one the alarm and reminder tools can place (ClockWords.resolve):
+     * "tomorrow", "tonight", "this afternoon", "tomorrow morning", "friday". Not "next week" or "in the morning".
+     */
+    fun isSpokenDay(text: String): Boolean {
+        val t = ClockWords.normalize(text).split(' ')
+        if (t.any { it in setOf("today", "tonight", "tomorrow", "this") }) return true
+        val days = ClockWords.parseDays(text) ?: return false
+        return days.size == 1 && t.none { it.startsWith("week") || it == "every" || it == "daily" }
+    }
+
     const val DEFAULT_STEP = 25
+    private val SHOPPING_LISTS = setOf("shopping", "grocery", "groceries", "shop", "shops", "food", "supermarket", "")
     private val FULL = setOf("full", "fully", "max", "maximum", "brightest", "highest", "top")
     private val LOW = setOf("low", "lowest", "minimum", "min", "dimmest", "bottom")
     private val SMALL = setOf("bit", "little", "slightly", "touch", "tad", "smidge", "fraction", "notch", "fair")
