@@ -29,6 +29,12 @@ data class Palette(
     val listeningFill: Long,
     val timer: Long,
     val alert: Long,
+    /**
+     * The late-evening dashboard (22:00–07:00): no bright amber fills. A lit room is then a dark warm
+     * card with a warm edge and warm text ([lightOn] is that fill, [onLight] its text), so it still
+     * reads as "on" by edge, glyph and words without lighting up a dark room.
+     */
+    val night: Boolean = false,
 )
 
 object Palettes {
@@ -53,6 +59,26 @@ object Palettes {
         lightOn = 0xFFE5A52E, onLight = 0xFF2A1E00,
         assistant = 0xFF185F9C, listeningFill = 0xFFD6E8F7, timer = 0xFF116B43, alert = 0xFFB3261E,
     )
+
+    /**
+     * Used by Home between 22:00 and 07:00 whatever theme was chosen: dimmer text, a near-black page and
+     * lit rooms as muted warm cards rather than amber slabs. Not offered in Settings.
+     */
+    val Night = Palette(
+        "night", "Night", "Dim and warm, for late evening.", false,
+        background = 0xFF050709, card = 0xFF0E1218, raised = 0xFF19202A, outline = 0xFF6F7A88, hairline = 0xFF222A35,
+        text = 0xFFC9CFD6, textSecondary = 0xFF8F9AA7,
+        // A lit room: warm text on a dark warm fill, edged in the idle clock's night amber.
+        lightOn = 0xFF33240F, onLight = 0xFFF0C98A,
+        assistant = 0xFF6A9CC8, listeningFill = 0xFF0E2236, timer = 0xFF58B88A, alert = 0xFFE58872,
+        night = true,
+    )
+
+    /** The warm edge of a lit room at night (5:1 on the night page). */
+    const val NIGHT_LIT_EDGE = 0xFFB8793AL
+
+    /** The Stop button while something rings at night: warm, not white, with dark text (7:1). */
+    const val NIGHT_STOP = 0xFFD49A55L
 
     val all = listOf(Midnight, Dusk, Paper)
 

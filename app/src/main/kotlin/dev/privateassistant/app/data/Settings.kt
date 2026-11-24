@@ -46,8 +46,13 @@ data class AppSettings(
     val theme: String = "auto",
     /** The dark theme Automatic uses after dark: the last dark theme the household picked. */
     val nightTheme: String = "midnight",
-    /** How many times a room card has been tapped; the "Tap to turn off" hint retires once the gesture is learnt. */
+    /** How many times a room card has been tapped; the "Tap the card" hint retires after the first tap. */
     val roomTaps: Int = 0,
+    /**
+     * When this tablet was first used (epoch millis); 0 until the app records it on its first start.
+     * The assistant bar shows an example request only in the first week.
+     */
+    val firstUseAtMillis: Long = 0L,
     /** Salted PBKDF2 hash of the optional Settings PIN (see diag/Pin.kt); null when no PIN is set. The PIN itself is never stored. */
     val pinHash: String? = null,
     /** "owner/name" of the GitHub repository whose latest release "Check for updates" compares with. */

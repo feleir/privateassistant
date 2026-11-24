@@ -66,7 +66,7 @@ class AppsScreenshotTest {
     fun appsScreen() {
         install()
         app.graph.settings.update { it.copy(onboardingDone = true, theme = "midnight", favouriteApps = emptyList()) }
-        compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}) }
+        compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.onNodeWithText("Apps").performClick()
         shot("22-apps-none-chosen")
 

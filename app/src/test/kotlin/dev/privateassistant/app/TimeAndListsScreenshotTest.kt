@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.models.ModelCatalog
@@ -64,7 +65,7 @@ class TimeAndListsScreenshotTest {
             Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, voiceEnabled = true, theme = theme, roomTaps = 0) }
+        graph.settings.update { it.copy(onboardingDone = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)
@@ -101,8 +102,8 @@ class TimeAndListsScreenshotTest {
         agenda.addReminder("call mum", now.plusDays(1).withHour(17).withMinute(0).toInstant().toEpochMilli())
     }
 
-    private fun show(startIdle: Boolean = false) {
-        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, startIdle = startIdle) }
+    private fun show(startIdle: Boolean = false, night: Boolean = false) {
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, startIdle = startIdle, nightOverride = night) }
         compose.waitForIdle()
     }
 
@@ -126,23 +127,33 @@ class TimeAndListsScreenshotTest {
         shot("40-home-shopping-list-midnight")
         theme("paper")
         shot("40-home-shopping-list-paper")
-        // Ticking an item off removes it, with an undo for a few seconds.
-        compose.onNodeWithText("Milk").performClick()
+        // Home shows the list as one row; tapping it opens the whole list. Ticking an item off there
+        // removes it, with an undo for a few seconds.
+        compose.onNodeWithText("Shopping · 4 items").performClick()
+        compose.onNodeWithText("Milk").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(listOf("eggs", "sourdough bread", "batteries"), graph.timeAndLists.lists.items(ListBook.SHOPPING).map { it.text })
-        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithText("Undo").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("milk", graph.timeAndLists.lists.items(ListBook.SHOPPING).first().text)
-        // With a timer running as well, the list keeps what room is left and scrolls.
+        compose.onNodeWithText("Done").performClick()
+        // With a timer running as well, the column still fits: timer, list row.
         graph.timers.start(540, "pasta")
         shot("40-home-shopping-list-and-timer-paper")
+        // Add is one tap from Home.
+        compose.onNodeWithText("Add").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText("Milk, eggs…").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
     fun homeShowsNothingWhenThereIsNothing() {
         populate("midnight")
         show()
-        assertTrue(compose.onAllNodesWithText("Shopping list").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Shopping", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Alarm ", substring = true).fetchSemanticsNodes().isEmpty())
+        // Only a quiet way in to alarms and lists.
+        assertTrue(compose.onAllNodesWithText("Alarms and lists").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -150,7 +161,7 @@ class TimeAndListsScreenshotTest {
         populate("midnight")
         schedule()
         show()
-        compose.onAllNodesWithText("Shopping list")[0].performClick()
+        compose.onNodeWithText("Shopping · 4 items").performClick()
         shot("44-alarms-and-lists-midnight")
         theme("paper")
         shot("44-alarms-and-lists-paper")
@@ -169,6 +180,17 @@ class TimeAndListsScreenshotTest {
             ring(RingKind.REMINDER, "Reminder", "take the bread out")
             shot("43-ringing-reminder-$t")
         }
+        agenda.showRingingForPreview(null)
+    }
+
+    @Test
+    fun ringingAtNight() {
+        populate("midnight")
+        show(night = true)
+        ring(RingKind.TIMER, "Pasta timer")
+        shot("41-ringing-timer-night")
+        ring(RingKind.ALARM, "Alarm")
+        shot("42-ringing-alarm-night")
         agenda.showRingingForPreview(null)
     }
 

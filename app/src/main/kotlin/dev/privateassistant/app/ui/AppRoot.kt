@@ -62,6 +62,7 @@ private const val IDLE_MILLIS = 2 * 60_000L
  * every screen. It also decides when to fall back to the idle clock.
  *
  * @param startIdle test hook: show the idle screen immediately.
+ * @param nightOverride test hook: force night (22:00–07:00) on or off instead of reading the clock.
  */
 @Composable
 fun AppRoot(
@@ -69,6 +70,7 @@ fun AppRoot(
     onVoiceSettingChanged: () -> Unit,
     onScreenBrightness: (Float?) -> Unit = {},
     startIdle: Boolean = false,
+    nightOverride: Boolean? = null,
 ) {
     val themeSettings by graph.settings.settings.collectAsStateWithLifecycle()
     val forecast by graph.weather.collectAsStateWithLifecycle()
@@ -80,7 +82,9 @@ fun AppRoot(
     }
     var idle by remember { mutableStateOf(startIdle) }
     val today = forecast?.days?.firstOrNull { it.date == now.toLocalDate() }
-    val wanted = Palettes.resolve(themeSettings.theme, Palettes.isDaylight(now, today?.sunrise, today?.sunset), themeSettings.nightTheme)
+    val night = nightOverride ?: isNight(now)
+    // Late in the evening the dashboard dims whatever theme was chosen: no bright amber, softer text.
+    val wanted = if (night) Palettes.Night else Palettes.resolve(themeSettings.theme, Palettes.isDaylight(now, today?.sunrise, today?.sunset), themeSettings.nightTheme)
     var shown by remember { mutableStateOf(wanted) }
     var chosen by remember { mutableStateOf(themeSettings.theme to themeSettings.nightTheme) }
     // A theme the household picks applies at once. A change caused by sunrise or sunset waits until the
@@ -116,7 +120,7 @@ fun AppRoot(
             }
         }
         LaunchedEffect(Unit) { graph.timeAndLists.agenda.started.collect { lastTouch = System.currentTimeMillis() } }
-        LaunchedEffect(idle) { onScreenBrightness(if (!idle) null else if (isNight()) 0.05f else 0.3f) }
+        LaunchedEffect(idle) { onScreenBrightness(if (!idle) null else if (night) 0.05f else 0.3f) }
 
         Surface(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -136,7 +140,7 @@ fun AppRoot(
                         rerunSetup = false
                         screen = Screen.HOME
                     }
-                    idle && !voiceBusy && voice.notice == null && voice.reply.isEmpty() -> AmbientScreen(graph) { lastTouch = System.currentTimeMillis() }
+                    idle && !voiceBusy && voice.notice == null && voice.reply.isEmpty() -> AmbientScreen(graph, nightOverride = nightOverride) { lastTouch = System.currentTimeMillis() }
                     else -> Row(Modifier.fillMaxSize()) {
                         Rail(screen) { screen = it }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(end = Dim.Pad, top = Dim.Pad, bottom = Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
@@ -159,7 +163,7 @@ fun AppRoot(
                     }
                 }
                 // A ringing timer, alarm or reminder covers everything, the idle clock included.
-                if (!onboarding) RingingOverlay(graph)
+                if (!onboarding) RingingOverlay(graph, night)
                 SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
             }
         }

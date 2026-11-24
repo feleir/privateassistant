@@ -1,0 +1,134 @@
+package dev.privateassistant.app
+
+import dev.privateassistant.app.ui.HealthItem
+import dev.privateassistant.app.ui.Palettes
+import dev.privateassistant.app.ui.SettingsSection
+import dev.privateassistant.app.ui.homeFault
+import dev.privateassistant.app.ui.levelAfterDrag
+import dev.privateassistant.app.ui.onLine
+import dev.privateassistant.app.ui.roomsOf
+import dev.privateassistant.app.ui.tvStripShown
+import dev.privateassistant.app.ui.weatherLine
+import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.DeviceState
+import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.WeatherDay
+import dev.privateassistant.core.WeatherNow
+import dev.privateassistant.core.WeatherReport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/** The rules behind the minimal Home and idle screens, without rendering anything. */
+class HomeLogicTest {
+    private val dim = setOf(Capability.ON_OFF, Capability.DIM)
+    private fun light(n: Int, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
+        Device("l$n", "Light $n", DeviceKind.LIGHT, dim, DeviceState(online = online, on = on, level = level), room = room)
+    private fun tv(on: Boolean?) = Device("tv", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = on, currentApp = "Netflix"))
+
+    @Test
+    fun dragMovesTheLevelByHowFarTheFingerTravelsNotToWhereItLands() {
+        // A finger landing at 10% of a bar set to 50% and moving right by a fifth of its width: 70%, not 10% or 30%.
+        assertEquals(0.7f, levelAfterDrag(0.5f, 80f, 400f), 0.001f)
+        assertEquals(0.3f, levelAfterDrag(0.5f, -80f, 400f), 0.001f)
+        assertEquals(1f, levelAfterDrag(0.9f, 400f, 400f), 0f)
+        assertEquals(0f, levelAfterDrag(0.1f, -400f, 400f), 0f)
+        // A bar not yet measured never divides by zero.
+        assertEquals(1f, levelAfterDrag(0.5f, 10f, 0f), 0f)
+    }
+
+    @Test
+    fun roomStatusIsAlwaysInWords() {
+        val rooms = roomsOf(
+            listOf(
+                light(1, "Kitchen", true, 0.8f), light(2, "Kitchen", true, 0.8f),
+                light(3, "Living", true), light(4, "Living", false),
+                light(5, "Hall", false),
+                light(6, "Shed", false, online = false),
+            ),
+        ).associateBy { it.name }
+        assertEquals("On 80%", rooms["Kitchen"]!!.summary)
+        assertTrue(rooms["Kitchen"]!!.statusShowsLevel)
+        assertEquals("1 of 2 on", rooms["Living"]!!.summary)
+        assertFalse(rooms["Living"]!!.statusShowsLevel)
+        assertEquals("Off", rooms["Hall"]!!.summary)
+        assertEquals("No signal", rooms["Shed"]!!.summary)
+    }
+
+    @Test
+    fun tvStripOnlyWhileTheTvIsOnOrNotKnownYet() {
+        assertTrue(tvStripShown(tv(true), DriverStatus.CONNECTED))
+        assertFalse(tvStripShown(tv(false), DriverStatus.CONNECTED))
+        assertTrue(tvStripShown(tv(null), DriverStatus.CONNECTED))
+        assertTrue(tvStripShown(tv(false), DriverStatus.CONNECTING))
+        // A TV in standby drops off the network: that is "off", not something to show.
+        assertFalse(tvStripShown(tv(false), DriverStatus.DISCONNECTED))
+        assertFalse(tvStripShown(tv(true), DriverStatus.NOT_CONFIGURED))
+        assertFalse(tvStripShown(null, DriverStatus.CONNECTED))
+    }
+
+    @Test
+    fun weatherIsOneLineWithTheRainChanceFirst() {
+        val today = LocalDate.of(2026, 11, 23)
+        val report = WeatherReport("Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0), listOf(WeatherDay(today, 7.0, 14.0, 2, 30)))
+        assertEquals("12° Partly cloudy · Rain 30% · 7–14°", weatherLine(report))
+        val dry = report.copy(days = listOf(WeatherDay(today, 7.0, 14.0, 2, 5)))
+        assertEquals("12° Partly cloudy · 7–14°", weatherLine(dry))
+    }
+
+    @Test
+    fun aFaultIsOneLineAndAWholeOutageCollapsesToLightsUnreachable() {
+        val ok = HealthItem("TV", HealthItem.State.WORKING, "Connected.", SettingsSection.TV, "Open")
+        val bluetooth = HealthItem("Lights", HealthItem.State.PROBLEM, "Bluetooth is turned off on this tablet.", SettingsSection.LIGHTS, "Fix")
+        assertNull(homeFault(listOf(ok), lightsUnreachable = false))
+        val down = homeFault(listOf(bluetooth, ok), lightsUnreachable = true)!!
+        assertEquals("Lights unreachable. Bluetooth is turned off on this tablet.", down.text)
+        assertEquals("Fix", down.action)
+        assertEquals(SettingsSection.LIGHTS, down.section)
+        val one = HealthItem("Lights", HealthItem.State.PROBLEM, "No signal from Wardrobe. Check the wall switch.", SettingsSection.LIGHTS, "Details")
+        val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
+        val two = homeFault(listOf(one, mic), lightsUnreachable = false)!!
+        assertEquals("No signal from Wardrobe. Check the wall switch. And 1 more.", two.text)
+        assertEquals("Details", two.action)
+        assertEquals(SettingsSection.STATUS, two.section)
+    }
+
+    @Test
+    fun idleSaysWhatIsStillOn() {
+        assertNull(onLine(listOf(light(1, "Hall", false), tv(false))))
+        assertEquals("On: Living room, TV", onLine(listOf(light(1, "Living room", true), light(2, "Hall", false), tv(true))))
+        assertEquals("On: TV", onLine(listOf(tv(true))))
+    }
+
+    @Test
+    fun nightHomeKeepsTextReadableWithoutBrightAmber() {
+        val n = Palettes.Night
+        fun check(what: String, a: Long, b: Long, min: Double) {
+            val ratio = Palettes.contrast(a, b)
+            assertTrue("Night: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
+        }
+        assertTrue(n.night)
+        for (surface in listOf(n.background, n.card, n.raised)) {
+            check("text", n.text, surface, 7.0)
+            check("secondary text", n.textSecondary, surface, 4.5)
+            check("timer text", n.timer, surface, 4.5)
+            check("assistant text", n.assistant, surface, 4.5)
+            check("alert text", n.alert, surface, 4.5)
+        }
+        check("text on a lit room", n.onLight, n.lightOn, 7.0)
+        check("warm edge of a lit room against the page", Palettes.NIGHT_LIT_EDGE, n.background, 3.0)
+        check("warm edge of a lit room against an off card", Palettes.NIGHT_LIT_EDGE, n.card, 3.0)
+        check("text on a lit room's buttons", n.onLight, 0xFF4A361A, 4.5)
+        check("brightness fill against its track", Palettes.NIGHT_LIT_EDGE, n.lightOn, 3.0)
+        check("a partly lit room's level on the fill", 0xFF000000, Palettes.NIGHT_LIT_EDGE, 4.5)
+        check("the outline of an off control", n.outline, n.card, 3.0)
+        check("the night Stop slab", 0xFF1A1206, Palettes.NIGHT_STOP, 4.5)
+        // No bright amber: the lit fill stays dark.
+        assertTrue(Palettes.contrast(n.lightOn, 0xFF000000) < 2.0)
+    }
+}

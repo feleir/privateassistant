@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Info
@@ -47,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -74,9 +74,23 @@ private const val UNDO_MILLIS = 6_000L
 /** What can be undone after an item is ticked off. */
 private data class Ticked(val list: String, val item: ListItem, val index: Int)
 
+/** How far ahead Home and the idle clock look for an alarm or reminder. */
+const val SOON_MILLIS = 12 * 60 * 60_000L
+
+/** "Alarm 7:00 tomorrow", "Alarm 6:30 today · Gym": the next alarm, if it rings within 12 hours. */
+fun nextAlarmSoon(agenda: dev.privateassistant.core.Agenda, alarms: List<Alarm>): String? {
+    val now = agenda.now()
+    val nowMillis = now.toInstant().toEpochMilli()
+    val next = alarms.filter { it.atMillis >= nowMillis && it.atMillis - nowMillis <= SOON_MILLIS }.minByOrNull { it.atMillis } ?: return null
+    val at = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(next.atMillis), now.zone)
+    val day = ClockWords.dayPhrase(at.toLocalDate(), now.toLocalDate())
+    return "Alarm ${ClockWords.hm(at)} $day" + (next.label?.let { " · ${it.replaceFirstChar { c -> c.uppercase() }}" } ?: "")
+}
+
 /**
- * Home's left pane, under the weather: things missed while the tablet was off, the next alarms and
- * reminders, and the shopping list. Shows nothing at all when all of those are empty.
+ * Home's left pane, under the weather, showing only what is happening: things missed while the tablet
+ * was off, an alarm or reminder due within 12 hours, and the shopping list as one compact row with a
+ * large Add. With none of those it is a single quiet link to alarms and lists.
  */
 @Composable
 fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () -> Unit) {
@@ -87,18 +101,12 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
     val notices by agenda.notices.collectAsStateWithLifecycle()
     val lists by book.lists.collectAsStateWithLifecycle()
     val shopping = lists[ListBook.SHOPPING].orEmpty()
-    var ticked by remember { mutableStateOf<Ticked?>(null) }
-    LaunchedEffect(ticked) {
-        if (ticked != null) {
-            delay(UNDO_MILLIS)
-            ticked = null
-        }
-    }
-    // The next things due, alarms and reminders together: two, or one beside a shopping list. The panel has the rest.
-    val upcoming = (alarms.map { it.atMillis to it } + reminders.map { it.atMillis to it }).sortedBy { it.first }
-        .take(if (shopping.isEmpty()) 2 else 1).map { it.second }
+    var adding by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    val nowMillis = agenda.now().toInstant().toEpochMilli()
+    val alarm = nextAlarmSoon(agenda, alarms)
+    val reminder = reminders.filter { it.atMillis >= nowMillis && it.atMillis - nowMillis <= SOON_MILLIS }.minByOrNull { it.atMillis }
 
-    if (notices.isEmpty() && upcoming.isEmpty() && shopping.isEmpty() && ticked == null) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (notice in notices.takeLast(2)) {
             Row(
@@ -111,47 +119,85 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
                 OutlinedButton(onClick = { agenda.dismissNotice(notice.id) }, modifier = Modifier.height(Dim.Touch)) { Text("OK") }
             }
         }
-        if (upcoming.isEmpty() && shopping.isEmpty() && ticked == null) return@Column
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(vertical = 8.dp)) {
-            for (item in upcoming) {
-                val (icon, time, what) = when (item) {
-                    is Alarm -> Triple(Icons.Default.Alarm, agenda.describe(item), item.label ?: "Alarm")
-                    else -> {
-                        val r = item as dev.privateassistant.core.Reminder
-                        Triple(Icons.Default.NotificationsActive, agenda.whenPhrase(r.atMillis).removePrefix("at "), r.text.replaceFirstChar { it.uppercase() })
-                    }
-                }
+        if (alarm != null) PaneRow(Icons.Default.Alarm, alarm, onOpen)
+        if (reminder != null) {
+            PaneRow(Icons.Default.NotificationsActive, "${agenda.at(reminder.atMillis)} · ${reminder.text.replaceFirstChar { it.uppercase() }}", onOpen)
+        }
+        if (shopping.isNotEmpty() || adding) {
+            // One row, never a clipped list: the count, and Add. Tapping the row opens the whole list.
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clickable(onClickLabel = "Alarms and lists", onClick = onOpen).padding(horizontal = 20.dp),
+                    Modifier.weight(1f).heightIn(min = 72.dp).clickable(role = Role.Button, onClickLabel = "Open the shopping list", onClick = onOpen).padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(icon, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(24.dp))
-                    Text(time, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    Text(what, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(26.dp))
+                    Text(
+                        "Shopping · ${shopping.size} ${if (shopping.size == 1) "item" else "items"}",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!adding) {
+                    Button(onClick = { adding = true }, modifier = Modifier.padding(end = 8.dp).height(Dim.Touch)) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add")
+                    }
                 }
             }
-            if (shopping.isNotEmpty() || ticked != null) {
-                if (upcoming.isNotEmpty()) Box(Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(Ink.Hairline))
-                ListSection(
-                    modifier = Modifier.weight(1f, fill = false),
-                    title = "Shopping list",
-                    list = ListBook.SHOPPING,
-                    items = shopping,
-                    ticked = ticked,
-                    onTick = { id -> book.removeId(ListBook.SHOPPING, id)?.let { (item, index) -> ticked = Ticked(ListBook.SHOPPING, item, index) } },
-                    onUndo = { t -> book.restore(t.list, t.item, t.index); ticked = null },
-                    onAdd = { text -> book.add(ListBook.SHOPPING, ListBook.splitItems(text, ListBook.SHOPPING)) },
-                    scrollable = true,
-                    onOpen = onOpen,
+        }
+        if (adding) {
+            fun save() {
+                if (draft.isNotBlank()) book.add(ListBook.SHOPPING, ListBook.splitItems(draft.trim(), ListBook.SHOPPING))
+                draft = ""
+                adding = false
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    draft, { draft = it },
+                    modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
+                    singleLine = true,
+                    placeholder = { Text("Milk, eggs…") },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
                 )
+                Button(onClick = { save() }, modifier = Modifier.height(Dim.Touch)) { Text(if (draft.isBlank()) "Close" else "Add") }
+            }
+        }
+        if (alarm == null && reminder == null && shopping.isEmpty() && !adding) {
+            // Nothing is happening: one quiet way in, so alarms and lists are still reachable by touch.
+            Row(
+                Modifier.heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Default.Alarm, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
+                Text("Alarms and lists", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
             }
         }
     }
 }
 
+@Composable
+private fun PaneRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius)
+            .clickable(role = Role.Button, onClickLabel = "Alarms and lists", onClick = onOpen).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(26.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** A list with a tick per item, an undo after ticking, and a typed "Add". */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListSection(
     title: String,
@@ -161,22 +207,18 @@ private fun ListSection(
     onTick: (Int) -> Unit,
     onUndo: (Ticked) -> Unit,
     onAdd: (String) -> Unit,
-    scrollable: Boolean,
-    onOpen: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var adding by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val undo = ticked?.takeIf { it.list == list }
     Column(modifier.fillMaxWidth()) {
-        if (scrollable) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp))
-        } else Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
                 color = Ink.TextSecondary,
-                modifier = Modifier.weight(1f).then(if (onOpen != null) Modifier.clickable(onClickLabel = "Alarms and lists", onClick = onOpen) else Modifier),
+                modifier = Modifier.weight(1f),
             )
             if (undo != null) {
                 OutlinedButton(onClick = { onUndo(undo) }, modifier = Modifier.height(Dim.Touch)) {
@@ -210,30 +252,6 @@ private fun ListSection(
                 )
                 Button(onClick = { commit() }, modifier = Modifier.height(Dim.Touch)) { Text(if (draft.isBlank()) "Close" else "Add") }
             }
-        }
-        if (scrollable) {
-            // On Home, items wrap as chips so a short list takes two or three lines, not one per item.
-            FlowRow(
-                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // The action comes first so it is never scrolled out of sight.
-                if (undo != null) ActionChip(Icons.AutoMirrored.Filled.Undo, "Undo") { onUndo(undo) }
-                else if (!adding) ActionChip(Icons.Default.Add, "Add") { adding = true }
-                for (item in items) {
-                    Row(
-                        Modifier.heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
-                            .clickable(role = Role.Checkbox, onClickLabel = "Tick off") { onTick(item.id) }.padding(start = 12.dp, end = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Outlined.RadioButtonUnchecked, contentDescription = null, tint = Ink.Outline, modifier = Modifier.size(22.dp))
-                        Text(ListBook.display(item.text), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            return@Column
         }
         run {
             for (item in items) {
@@ -295,7 +313,6 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
                     onTick = { id -> book.removeId(key, id)?.let { (item, index) -> ticked = Ticked(key, item, index) } },
                     onUndo = { t -> book.restore(t.list, t.item, t.index); ticked = null },
                     onAdd = { text -> book.add(key, ListBook.splitItems(text, key)) },
-                    scrollable = false,
                 )
             }
         }
@@ -360,11 +377,13 @@ private fun NewAlarm(onAdd: (Int, Int) -> Unit) {
 }
 
 /**
- * The whole screen while a timer or alarm rings, or a reminder is due: what it is, the time, and one
- * large Stop button (Snooze for alarms). Drawn over everything, the idle clock included.
+ * The whole screen while a timer or alarm rings, or a reminder is due. What is ringing ("Pasta timer",
+ * "Gym", the reminder's words) is the largest thing on screen; the clock is small; one large Stop
+ * (and Snooze for alarms). At night the Stop slab is warm rather than white so it does not glare.
+ * Drawn over everything, the idle clock included.
  */
 @Composable
-fun RingingOverlay(graph: AppGraph) {
+fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
     val agenda = graph.timeAndLists.agenda
     val ringing by agenda.ringing.collectAsStateWithLifecycle()
     val first = ringing.firstOrNull() ?: return
@@ -374,10 +393,32 @@ fun RingingOverlay(graph: AppGraph) {
             delay(1000L * (60 - value.second).coerceAtLeast(1))
         }
     }
+    val hero = when (first.kind) {
+        RingKind.TIMER -> first.title
+        RingKind.ALARM -> first.detail?.replaceFirstChar { it.uppercase() } ?: first.title
+        RingKind.REMINDER -> first.detail?.replaceFirstChar { it.uppercase() } ?: first.title
+    }
+    val sub = when (first.kind) {
+        RingKind.TIMER -> "Done · finished at ${agenda.at(first.atMillis)}"
+        RingKind.ALARM -> if (first.detail != null) "Alarm · ${agenda.at(first.atMillis)}" else "Set for ${agenda.at(first.atMillis)}"
+        RingKind.REMINDER -> "Reminder · due at ${agenda.at(first.atMillis)}"
+    }
+    // Warm slab with dark text at night (5:1); by day the theme's own solid button.
+    val stopColors = if (night) {
+        androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(Palettes.NIGHT_STOP), contentColor = Color(0xFF1A1206))
+    } else androidx.compose.material3.ButtonDefaults.buttonColors()
     Box(
-        Modifier.fillMaxSize().background(Ink.Background).clickable(enabled = false) {},
+        Modifier.fillMaxSize().background(if (night) Color.Black else Ink.Background).clickable(enabled = false) {},
         contentAlignment = Alignment.Center,
     ) {
+        val heroInk = if (night) Color(0xFFE0B27A) else Ink.Timer
+        val softInk = if (night) Color(0xFFB8935F) else Ink.TextSecondary
+        Text(
+            now.format(DateTimeFormatter.ofPattern("HH:mm")),
+            style = MaterialTheme.typography.headlineMedium,
+            color = softInk,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = Dim.Pad),
+        )
         Column(Modifier.padding(Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(
@@ -386,51 +427,37 @@ fun RingingOverlay(graph: AppGraph) {
                         RingKind.ALARM -> Icons.Default.Alarm
                         RingKind.REMINDER -> Icons.Default.NotificationsActive
                     },
-                    contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(64.dp),
+                    contentDescription = null, tint = heroInk, modifier = Modifier.size(48.dp),
                 )
-                Text(
-                    when (first.kind) {
-                        RingKind.TIMER -> "${first.title} is done"
-                        else -> first.title
-                    },
-                    style = MaterialTheme.typography.displaySmall, color = Ink.Timer,
-                )
+                Text(sub, style = MaterialTheme.typography.headlineSmall, color = softInk)
             }
-            if (first.kind == RingKind.REMINDER) {
-                Text(first.detail?.replaceFirstChar { it.uppercase() } ?: "", style = MaterialTheme.typography.displayMedium, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text("Due at ${agenda.at(first.atMillis)}", style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
-            } else {
-                Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.displayLarge)
-                first.detail?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.headlineMedium) }
-                if (first.kind == RingKind.TIMER) Text("Finished at ${agenda.at(first.atMillis)}", style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
-            }
-            if (ringing.size > 1) Text("and ${ringing.size - 1} more", style = MaterialTheme.typography.titleMedium, color = Ink.TextSecondary)
+            Text(
+                hero,
+                style = MaterialTheme.typography.displayLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                color = heroInk,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (ringing.size > 1) Text("and ${ringing.size - 1} more", style = MaterialTheme.typography.titleMedium, color = softInk)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
                 if (first.kind == RingKind.ALARM) {
                     OutlinedButton(onClick = { agenda.snooze() }, modifier = Modifier.height(112.dp).width(300.dp), shape = RoundedCornerShape(Dim.CardRadius)) {
-                        Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(36.dp), tint = if (night) softInk else Ink.Text)
                         Spacer(Modifier.width(12.dp))
-                        Text("Snooze 10 min", style = MaterialTheme.typography.headlineSmall)
+                        Text("Snooze 10 min", style = MaterialTheme.typography.headlineSmall, color = if (night) heroInk else Ink.Text)
                     }
                 }
-                Button(onClick = { agenda.stopRinging() }, modifier = Modifier.height(112.dp).width(if (first.kind == RingKind.ALARM) 300.dp else 360.dp), shape = RoundedCornerShape(Dim.CardRadius)) {
+                Button(
+                    onClick = { agenda.stopRinging() },
+                    modifier = Modifier.height(112.dp).width(if (first.kind == RingKind.ALARM) 300.dp else 360.dp),
+                    shape = RoundedCornerShape(Dim.CardRadius),
+                    colors = stopColors,
+                ) {
                     Text(if (first.kind == RingKind.REMINDER) "Done" else "Stop", style = MaterialTheme.typography.headlineLarge)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).offOutline(Dim.ControlRadius)
-            .clickable(role = Role.Button, onClick = onClick).padding(start = 12.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }

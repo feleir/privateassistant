@@ -107,3 +107,25 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
     else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change")
     return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
 }
+
+/**
+ * The one line Home shows when something is wrong: what is wrong and what to do, in words, and where
+ * its button goes. Home shows faults here and nowhere else (a room card carries at most a ⚠ beside
+ * its status), so a fault is never repeated across the screen.
+ */
+data class HomeFault(val text: String, val action: String, val section: SettingsSection)
+
+/**
+ * @param lightsUnreachable the tablet has lost the lights as a whole (Bluetooth, out of range), so every
+ * room is out for one shared reason: that is "Lights unreachable" and a Fix button, not a warning per room.
+ */
+fun homeFault(health: List<HealthItem>, lightsUnreachable: Boolean): HomeFault? {
+    val problems = health.filter { it.isProblem }
+    val first = problems.firstOrNull() ?: return null
+    val more = if (problems.size > 1) " And ${problems.size - 1} more." else ""
+    return if (first.name == "Lights" && lightsUnreachable) {
+        HomeFault("Lights unreachable. ${first.detail}$more", "Fix", first.section)
+    } else {
+        HomeFault(first.detail + more, "Details", if (problems.size > 1) SettingsSection.STATUS else first.section)
+    }
+}

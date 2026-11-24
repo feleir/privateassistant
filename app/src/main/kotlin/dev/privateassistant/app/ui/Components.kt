@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -66,10 +69,11 @@ import kotlin.math.roundToInt
  * A brightness bar that only responds to a deliberate sideways drag.
  *
  * A stock slider jumps to wherever it is touched, which on a kitchen tablet
- * means wet thumbs and children setting lights to 3%. Here a tap does nothing;
- * the fill follows the finger once a drag has clearly started, and the value is
- * sent when the finger lifts. The − and + buttons beside it are the precise,
- * tremor-friendly way to change the same value.
+ * means wet thumbs and children setting lights to 3%. Here a tap does nothing,
+ * and a drag moves the level by how far the finger travels, starting from the
+ * current level ([levelAfterDrag]) — never to where the finger happens to land.
+ * The value is sent when the finger lifts. The − and + buttons beside it are the
+ * precise, tremor-friendly way to change the same value.
  */
 @Composable
 fun LevelBar(
@@ -86,6 +90,8 @@ fun LevelBar(
     textOnTrack: Color = Ink.Text,
     /** Marks where 100% is when the empty track is close in tone to what surrounds it. */
     edge: Color? = null,
+    /** False when the same value is already written beside the bar (e.g. a room's "On 80%"). */
+    showValue: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(value) }
@@ -98,7 +104,8 @@ fun LevelBar(
             .background(track)
             .then(if (edge != null) Modifier.border(2.dp, edge, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
-            .semantics {
+            // Its own node for TalkBack, not folded into a room card around it.
+            .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = valueText(shown)
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
@@ -107,16 +114,16 @@ fun LevelBar(
             .then(
                 if (!enabled) Modifier else Modifier.pointerInput(value) {
                     detectHorizontalDragGestures(
-                        onDragStart = { offset ->
+                        onDragStart = {
                             dragging = true
-                            dragValue = (offset.x / width).coerceIn(0f, 1f)
+                            dragValue = value.coerceIn(0f, 1f)
                         },
                         onDragEnd = {
                             dragging = false
                             onCommit(dragValue)
                         },
                         onDragCancel = { dragging = false },
-                    ) { change, _ -> dragValue = (change.position.x / width).coerceIn(0f, 1f) }
+                    ) { _, amount -> dragValue = levelAfterDrag(dragValue, amount, width) }
                 },
             ),
     ) {
@@ -124,7 +131,7 @@ fun LevelBar(
         // The label never straddles the edge of the fill: it sits wholly on the fill when that is
         // the larger part, otherwise wholly on the empty track, so its contrast is always known.
         val onFill = shown >= 0.5f
-        Text(
+        if (showValue) Text(
             valueText(shown),
             style = MaterialTheme.typography.titleMedium,
             color = if (onFill) textOnFill else textOnTrack,
@@ -132,6 +139,10 @@ fun LevelBar(
         )
     }
 }
+
+/** The level after a sideways drag of [deltaPx] on a bar [widthPx] wide: relative to where it was, kept within 0–1. */
+fun levelAfterDrag(current: Float, deltaPx: Float, widthPx: Float): Float =
+    (current + deltaPx / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
 /** A square control with its meaning written under the icon, so nothing depends on recognising a glyph. */
 @Composable
@@ -271,15 +282,24 @@ fun Modifier.offOutline(radius: Dp = Dim.CardRadius): Modifier = border(2.dp, In
  * An unchosen chip is an outline. So "selected" never depends on a subtle fill.
  */
 @Composable
-fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, height: Dp = Dim.Touch) {
+fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    height: Dp = Dim.Touch,
+    /** False for a tonal chip (filled, no outline), as in Home's scene row; the tick still marks the chosen one. */
+    outlined: Boolean = true,
+) {
     val shape = RoundedCornerShape(Dim.ControlRadius)
     val ink = if (selected) Ink.Background else Ink.Text
     Row(
         modifier
             .height(height)
             .clip(shape)
-            .background(if (selected) Ink.Text else Ink.Card)
-            .border(1.dp, Ink.Outline, shape)
+            .background(if (selected) Ink.Text else if (outlined) Ink.Card else Ink.Raised)
+            .then(if (outlined) Modifier.border(1.dp, Ink.Outline, shape) else Modifier)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 20.dp),
@@ -289,6 +309,46 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
+ * Shown at the bottom of a scrolling area while more lies below: a fade and the words "More below",
+ * so clipped content is never mistaken for the end.
+ */
+@Composable
+fun ScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modifier = Modifier) {
+    if (!state.canScrollForward) return
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0f), Ink.Background, Ink.Background))),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
+        Text("More below", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+    }
+}
+
+/** The sideways version of [ScrollCue]: a fade and an arrow at the right edge while more lies that way. */
+@Composable
+fun SideScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modifier = Modifier) {
+    if (!state.canScrollForward) return
+    Box(
+        modifier
+            .fillMaxHeight()
+            .width(56.dp)
+            .background(Brush.horizontalGradient(listOf(Ink.Background.copy(alpha = 0f), Ink.Background))),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = "More scenes to the right",
+            tint = Ink.TextSecondary,
+            modifier = Modifier.size(28.dp),
+        )
     }
 }
 

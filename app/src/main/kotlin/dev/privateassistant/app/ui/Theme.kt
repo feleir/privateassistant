@@ -41,6 +41,18 @@ object Ink {
     val ListeningFill get() = Color(palette.listeningFill)
     val Timer get() = Color(palette.timer)
     val Alert get() = Color(palette.alert)
+
+    /** Buttons on a lit room: solid dark with amber marks by day, a slightly lighter warm brown at night. */
+    val LitControl get() = if (palette.night) Color(0xFF4A361A) else Color(palette.onLight)
+    val LitControlInk get() = if (palette.night) Color(palette.onLight) else Color(palette.lightOn)
+    /** The edge of a lit room: none on a dark page, dark on a light page, warm at night. */
+    val LitEdge: Color? get() = when {
+        palette.night -> Color(Palettes.NIGHT_LIT_EDGE)
+        palette.isLight -> Color(palette.onLight)
+        else -> null
+    }
+    /** Small warnings that must not alarm: the idle screen and night use amber, never red. */
+    val Caution get() = Color(0xFFE0A24A)
 }
 
 /** Spacing and shape come from one 8 dp unit; nothing on Home is smaller than 56 dp to touch. */

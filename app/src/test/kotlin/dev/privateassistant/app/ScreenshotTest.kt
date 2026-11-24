@@ -29,6 +29,9 @@ import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import dev.privateassistant.core.ListBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +82,8 @@ class ScreenshotTest {
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         // Screenshots of the main screens use Midnight explicitly; the app's own default is Automatic.
-        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true, theme = "midnight", roomTaps = 0) }
+        // The card hint and the assistant's example are for a household's first days; most shots show the settled screen.
+        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
@@ -120,8 +124,8 @@ class ScreenshotTest {
 
     private fun idleVoice() = graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
 
-    private fun show() {
-        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}) }
+    private fun show(night: Boolean = false) {
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = night) }
         compose.waitForIdle()
     }
 
@@ -164,7 +168,7 @@ class ScreenshotTest {
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.7f))
         shot("24-theme-paper-listening")
         idleVoice()
-        compose.onNodeWithText("3 lights").performClick()
+        compose.onNodeWithContentDescription("Open Living Room").performClick()
         shot("25-theme-paper-room-panel")
     }
 
@@ -185,7 +189,7 @@ class ScreenshotTest {
     fun roomIconChooser() {
         populate()
         show()
-        compose.onNodeWithText("3 lights").performClick()
+        compose.onNodeWithContentDescription("Open Living Room").performClick()
         compose.onNodeWithContentDescription("Picture: Living room").performClick()
         shot("28-room-icon-chooser")
     }
@@ -194,7 +198,7 @@ class ScreenshotTest {
     fun roomPanel() {
         populate()
         show()
-        compose.onNodeWithText("3 lights").performClick()
+        compose.onNodeWithContentDescription("Open Living Room").performClick()
         shot("04-room-panel")
     }
 
@@ -202,6 +206,7 @@ class ScreenshotTest {
     fun remotePanel() {
         populate()
         show()
+        compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Remote").performClick()
         shot("05-tv-remote")
     }
@@ -234,6 +239,7 @@ class ScreenshotTest {
     fun idleClock() {
         populate()
         graph.timers.start(540, "pasta")
+        alarmSoon()
         compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
         shot("11-idle-day")
     }
@@ -274,6 +280,138 @@ class ScreenshotTest {
         shot("20-settings-privacy")
         compose.onAllNodesWithText("Advanced")[0].performClick()
         shot("21-settings-advanced")
+    }
+
+    /** Every light reachable, so the shot shows the state under test and not the Wardrobe fault. */
+    private fun allOnline() = lights.devices.update { all -> all.map { it.copy(state = it.state.copy(online = true)) } }
+
+    private fun setLights(on: Set<Int>) = lights.devices.update { all ->
+        all.map { d -> if (d.kind != DeviceKind.LIGHT) d else d.copy(state = d.state.copy(on = d.id.substringAfterLast(':').toInt() in on)) }
+    }
+
+    private fun tvOn(on: Boolean) {
+        val tv = graph.home.driver("androidtv") as FakeDriver
+        tv.devices.update { all -> all.map { it.copy(state = it.state.copy(on = on)) } }
+    }
+
+    private fun alarmSoon() {
+        val agenda = graph.timeAndLists.agenda
+        agenda.alarms.value.forEach { agenda.cancelAlarm(it.id) }
+        agenda.addAlarm(agenda.now().plusHours(5).withSecond(0).withNano(0))
+    }
+
+    @Test
+    fun homeNothingOn() {
+        populate()
+        allOnline()
+        setLights(emptySet())
+        tvOn(false)
+        show()
+        shot("30-home-nothing-on")
+        // Nothing is on, so there is nothing to switch off; the TV strip is replaced by one TV button.
+        assertTrue(compose.onAllNodesWithText("All lights off").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Play/pause").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("TV").assertExists()
+    }
+
+    @Test
+    fun homeLightsOn() {
+        populate()
+        allOnline()
+        setLights(setOf(1, 2, 3, 4))
+        tvOn(false)
+        show()
+        shot("31-home-lights-on")
+        compose.onNodeWithText("On 80%").assertExists()
+        compose.onNodeWithText("2 of 3 on").assertExists()
+        compose.onAllNodesWithText("Off")[0].assertExists()
+    }
+
+    @Test
+    fun homeTvPlaying() {
+        populate()
+        allOnline()
+        show()
+        shot("32-home-tv-playing")
+        compose.onNodeWithText("Living room TV · Netflix").assertExists()
+    }
+
+    @Test
+    fun homeTimerRunning() {
+        populate()
+        allOnline()
+        tvOn(false)
+        graph.timers.start(540, "pasta")
+        alarmSoon()
+        graph.timeAndLists.lists.clear(ListBook.SHOPPING)
+        graph.timeAndLists.lists.add(ListBook.SHOPPING, listOf("milk", "eggs", "bread"))
+        show()
+        shot("33-home-timer-running")
+        compose.onNodeWithText("Shopping · 3 items").assertExists()
+    }
+
+    @Test
+    fun homeFaultOneLight() {
+        populate()
+        show()
+        shot("34-home-fault-one-light")
+        // Said once, at the top, with what to do; the card only carries a mark and two words.
+        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertExists()
+        compose.onNodeWithText("Details").assertExists()
+        compose.onNodeWithText("Off · No signal").assertExists()
+    }
+
+    @Test
+    fun homeLightsUnreachable() {
+        populate()
+        lights.status.value = DriverStatus.DISCONNECTED
+        lights.devices.update { all -> all.map { if (it.kind == DeviceKind.LIGHT) it.copy(state = it.state.copy(online = false)) else it } }
+        show()
+        shot("35-home-lights-unreachable")
+        assertEquals(4, compose.onAllNodesWithText("Unavailable").fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodesWithText("Not connected").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Fix").assertExists()
+    }
+
+    @Test
+    fun homeAtNight() {
+        populate()
+        allOnline()
+        show(night = true)
+        shot("36-home-night")
+    }
+
+    @Test
+    fun forecast() {
+        populate()
+        allOnline()
+        show()
+        compose.onNodeWithText("12° Partly cloudy · Rain 30% · 7–14°").performClick()
+        shot("37-forecast")
+    }
+
+    @Test
+    fun firstWeek() {
+        populate()
+        allOnline()
+        // A new household: the card says what a tap does, and the bar gives an example request.
+        graph.settings.update { it.copy(roomTaps = 0, firstUseAtMillis = System.currentTimeMillis()) }
+        show()
+        shot("38-home-first-week")
+        assertEquals(2, compose.onAllNodesWithText("Tap the card to turn off", substring = true).fetchSemanticsNodes().size)
+        // One tap on a card and the hint is gone.
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText("Tap the card", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun idleWithThingsOn() {
+        populate()
+        alarmSoon()
+        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
+        compose.onNodeWithText("On: Kitchen, Living Room, TV").assertExists()
+        shot("39-idle-on-line")
     }
 
     // The Apps screen has its own test with installed apps: AppsScreenshotTest.

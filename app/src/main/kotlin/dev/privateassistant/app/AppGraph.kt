@@ -123,6 +123,7 @@ class AppGraph(context: Context) {
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     init {
+        if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()

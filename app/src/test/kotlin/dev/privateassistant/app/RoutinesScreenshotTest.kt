@@ -72,7 +72,7 @@ class RoutinesScreenshotTest {
         )
         graph.home.addDriver(FakeDriver("androidtv", listOf(Device("androidtv:main", "TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = false)))))
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
-        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}) }
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.waitForIdle()
         compose.onNodeWithText("Settings").performClick()
     }

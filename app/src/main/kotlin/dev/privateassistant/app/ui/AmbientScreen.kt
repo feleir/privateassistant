@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +23,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceKind
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -31,6 +39,13 @@ import kotlin.math.roundToInt
 
 /** Night is 22:00–07:00: the idle screen is dimmer and warmer so it does not light a dark room. */
 fun isNight(time: LocalDateTime = LocalDateTime.now()): Boolean = time.hour >= 22 || time.hour < 7
+
+/** "On: Living room, TV": rooms with a light on, and the TV if it is on; null when nothing is. */
+fun onLine(devices: List<Device>): String? {
+    val names = roomsOf(devices).filter { it.anyOn && !it.allSilent }.map { it.name } +
+        devices.filter { it.kind == DeviceKind.TV && it.state.on == true }.map { "TV" }
+    return if (names.isEmpty()) null else "On: " + names.joinToString(", ")
+}
 
 /**
  * What the tablet shows when nobody is using it: time, date, temperature and
@@ -41,6 +56,8 @@ fun isNight(time: LocalDateTime = LocalDateTime.now()): Boolean = time.hour >= 2
 fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () -> Unit) {
     val weather by graph.weather.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
+    val devices by graph.home.devices.collectAsStateWithLifecycle()
+    val alarms by graph.timeAndLists.agenda.alarms.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val now by produceState(LocalDateTime.now()) {
@@ -67,6 +84,9 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
                 weather?.let { Text("${it.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft) }
             }
+            // What is still on, so nobody walks over to check before bed. Nothing when nothing is.
+            onLine(devices)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft, modifier = Modifier.padding(top = 8.dp)) }
+            nextAlarmSoon(graph.timeAndLists.agenda, alarms)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft) }
             for (timer in timers) {
                 val left by produceState(0L, timer.id) {
                     while (true) {
@@ -75,16 +95,24 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                     }
                 }
                 Text(
-                    (timer.label?.replaceFirstChar { it.uppercase() }?.plus("  ") ?: "") + "%d:%02d".format(left / 60, left % 60),
+                    (timer.label?.replaceFirstChar { it.uppercase() }?.plus("  ") ?: "") + formatLeft(left),
                     style = MaterialTheme.typography.displayMedium,
                     color = if (night) ink else Color(0xFF5FCF9A),
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
         }
+        // A fault is a small amber mark and one word; the details wait on the dashboard. Never red here.
         val problems = rememberHealth(graph).filter { it.isProblem }
         if (problems.isNotEmpty()) {
-            Text(problems.first().detail, style = MaterialTheme.typography.titleMedium, color = if (night) ink else Color(0xFFFF8A75), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp))
+            Row(
+                Modifier.align(Alignment.TopCenter).padding(24.dp).semantics(mergeDescendants = true) { contentDescription = "Problem: ${problems.first().name}" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = if (night) ink else Ink.Caution, modifier = Modifier.size(24.dp))
+                Text(problems.first().name, style = MaterialTheme.typography.titleMedium, color = if (night) ink else Ink.Caution)
+            }
         }
         if (voice.phase == VoicePhase.IDLE && voice.micActive && settings.wakeWordEnabled) {
             Box(Modifier.align(Alignment.BottomCenter).padding(24.dp)) { MicDot(soft, soft) }
