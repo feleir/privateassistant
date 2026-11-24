@@ -7,7 +7,7 @@ class EvalReport(
     val outcomes: List<EvalOutcome>,
     val modelUsed: Boolean,
     val warmUpMillis: Long?,
-    /** True when every case went to the model, bypassing the rules. */
+    /** True when every case went to the language model, bypassing the command model. */
     val rulesSkipped: Boolean = false,
 ) {
     private val actionable = outcomes.filterNot { it.case.expectNothing }
@@ -17,7 +17,7 @@ class EvalReport(
     val total: Int get() = outcomes.size
     val passed: Int get() = outcomes.count { it.passed }
 
-    /** Share of real requests answered by rules alone, without the model. */
+    /** Share of real requests answered by the command model alone, without the language model. */
     val fastPathCoverage: Double get() = ratio(actionable.count { it.route == Route.FAST_PATH }, actionable.size)
     val fastPathAccuracy: Double get() = ratio(fast.count { it.passed }, fast.size)
     val modelAccuracy: Double get() = ratio(model.count { it.passed }, model.size)
@@ -40,7 +40,7 @@ class EvalReport(
     fun verdict(): String {
         val lines = ArrayList<String>()
         if (fast.isNotEmpty() && fastPathAccuracy < 0.97) {
-            lines += "The rule-based path gets ${fast.count { !it.passed }} of its ${fast.size} answers wrong. Fix those rules first: they act instantly and without the model."
+            lines += "The command model gets ${fast.count { !it.passed }} of its ${fast.size} answers wrong. Fix those first (more training sentences, or a higher threshold): they act instantly and without the language model."
         }
         if (!modelUsed) {
             lines += "The language model was not part of this run, so ${outcomes.count { it.route == Route.UNAVAILABLE }} requests went unanswered. Install it and run again to judge it."
@@ -50,7 +50,7 @@ class EvalReport(
         val accurate = modelAccuracy >= 0.85
         val quick = modelMedianMillis <= 4000
         lines += when {
-            accurate && quick -> "The language model is accurate and fast enough. No fine-tuning is called for; add rules for any common misses."
+            accurate && quick -> "The language model is accurate and fast enough. No fine-tuning is called for; retrain the command model on any common misses."
             accurate -> "The language model is accurate but slow (median ${seconds(modelMedianMillis)}). A small fine-tuned tool-calling model in front of it is the likely fix."
             modelAccuracy >= 0.6 -> "The language model makes too many mistakes (${percent(modelAccuracy)} right). Improve the prompt and tool descriptions first; fine-tune only if that does not help."
             else -> "The language model rarely chooses the right action (${percent(modelAccuracy)} right). Check that tool calling works at all with this model before tuning anything."
@@ -60,9 +60,9 @@ class EvalReport(
 
     fun toText(maxFailures: Int = 60): String = buildString {
         appendLine("Assistant evaluation: $passed of $total passed")
-        if (rulesSkipped) appendLine("Rules skipped: every request went to the language model.")
+        if (rulesSkipped) appendLine("Command model skipped: every request went to the language model.")
         appendLine()
-        appendLine("Handled by rules alone:   ${percent(fastPathCoverage)} of requests, ${percent(fastPathAccuracy)} correct, median ${fastPathMedianMillis} ms")
+        appendLine("Handled by the command model: ${percent(fastPathCoverage)} of requests, ${percent(fastPathAccuracy)} correct, median ${fastPathMedianMillis} ms")
         if (modelUsed) {
             appendLine("Handled by the model:     ${model.size} requests, ${percent(modelAccuracy)} correct, median ${seconds(modelMedianMillis)}, slowest tenth over ${seconds(modelP90Millis)}")
             warmUpMillis?.let { appendLine("Model load and first reply: ${seconds(it)}") }
@@ -71,9 +71,9 @@ class EvalReport(
             appendLine("Handled by the model:     not run")
         }
         appendLine()
-        appendLine("By category (passed / total, of which answered by rules):")
+        appendLine("By category (passed / total, of which answered by the command model):")
         for ((category, list) in outcomes.groupBy { it.case.category }) {
-            appendLine("  %-9s %3d / %-3d  rules: %d".format(category, list.count { it.passed }, list.size, list.count { it.route == Route.FAST_PATH }))
+            appendLine("  %-9s %3d / %-3d  command model: %d".format(category, list.count { it.passed }, list.size, list.count { it.route == Route.FAST_PATH }))
         }
         appendLine()
         appendLine(verdict())

@@ -4,6 +4,8 @@ import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.LlmEngine
 import dev.privateassistant.assistant.LlmStats
+import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.Understanding
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -54,6 +56,8 @@ data class EvalOutcome(
     val reply: String,
     /** The engine's own measurements of the last model turn, when it reports them. */
     val stats: LlmStats? = null,
+    /** The tool calls the assistant made for this case (not for the sentences said before it). */
+    val calls: List<ToolCall> = emptyList(),
 )
 
 /**
@@ -66,14 +70,16 @@ data class EvalOutcome(
  * "kitchen", "the kitchen lights" and the Kitchen group count as the same
  * answer when they reach the same lights.
  *
- * @param skipRules sends every case to the language model, bypassing the rule-based path, so the
- *   model is scored on all cases rather than only on what the rules leave to it.
+ * @param skipUnderstanding sends every case to the language model, bypassing the command model, so
+ *   the language model is scored on all cases rather than only on what the command model leaves to it.
+ * @param understanding the command model; by default the one in the repository's nlu/assets.
  */
 class EvalRunner(
     private val devices: List<Device>,
     private val config: HomeConfig = HomeConfig(),
     private val llm: LlmEngine? = null,
-    private val skipRules: Boolean = false,
+    private val skipUnderstanding: Boolean = false,
+    private val understanding: Understanding? = ModelUnderstanding.shared(),
 ) {
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
@@ -94,7 +100,7 @@ class EvalRunner(
                 outcomes += world.judge(case)
                 onProgress(index + 1, cases.size)
             }
-            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis, rulesSkipped = skipRules)
+            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis, rulesSkipped = skipUnderstanding)
         } finally {
             scope.cancel()
         }
@@ -127,7 +133,7 @@ class EvalRunner(
                     stub(NewsTool(home, NewsProvider(noHttp)), "Here are the headlines."),
                 ),
             )
-            assistant = Assistant(home, tools, llm, useRules = !skipRules)
+            assistant = Assistant(home, tools, llm, useUnderstanding = !skipUnderstanding, understanding = understanding)
         }
 
         fun clearLogs() {
@@ -210,6 +216,7 @@ class EvalRunner(
                 },
                 reply = reply.text,
                 stats = if (reply.route == AssistantReply.Route.MODEL) runCatching { llm?.lastStats }.getOrNull() else null,
+                calls = reply.actions.map { it.first },
             )
         }
     }

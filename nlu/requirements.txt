@@ -1,0 +1,8 @@
+# Training only; nothing here ships in the app. CPU is enough (about 10-30 minutes on 4 cores).
+torch==2.9.1
+transformers==4.57.1
+tokenizers==0.22.2
+huggingface_hub==0.36.2
+safetensors==0.8.0
+numpy==2.3.4
+pyarrow==22.0.0

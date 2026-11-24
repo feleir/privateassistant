@@ -21,7 +21,8 @@ import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeHit
 import dev.privateassistant.app.voice.pipeline.WakeSeed
-import dev.privateassistant.assistant.FastPath
+import dev.privateassistant.assistant.CommandPlanner
+import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.WakePhraseTokenizer
@@ -42,6 +43,12 @@ import kotlin.test.assertTrue
 class SpeechPipelineTest {
     private val models = File(System.getProperty("speech.models"))
     private val rate = 16000
+
+    /** The app's command model and intent table, with no earlier command in the conversation. */
+    private val commands by lazy { checkNotNull(ModelUnderstanding.shared()) { "command model not found" } }
+
+    private fun understand(text: String): ToolCall? =
+        (CommandPlanner(commands.table).plan(commands.read(text), SampleHome.devices, null) as? CommandPlanner.Plan.Call)?.call
 
     private val tts by lazy {
         val dir = File(models, "vits-piper-en_US-lessac-medium")
@@ -190,7 +197,7 @@ class SpeechPipelineTest {
     }
 
     /**
-     * Spoken commands go through voice detection, recognition and the command matcher, and must
+     * Spoken commands go through voice detection, recognition and the command model, and must
      * come out as the right action. Measured at 45 of 48 when this was written; the bar is set
      * lower because the synthetic voice varies from run to run.
      */
@@ -211,7 +218,7 @@ class SpeechPipelineTest {
         for ((sentence, tool) in commands) repeat(3) {
             total++
             val heard = utteranceFrom(silence(0.6) + say(sentence) + silence(1.5))?.let { transcribe(it) } ?: "<nothing detected>"
-            if (FastPath().parse(heard, SampleHome.devices)?.name != tool) misses += "\"$sentence\" heard as \"$heard\""
+            if (understand(heard)?.name != tool) misses += "\"$sentence\" heard as \"$heard\""
         }
         println("Spoken commands understood: ${total - misses.size} of $total. Misses: $misses")
         assertTrue(total - misses.size >= total * 8 / 10, "only ${total - misses.size} of $total understood: $misses")
@@ -305,7 +312,7 @@ class SpeechPipelineTest {
 
 
     /**
-     * The command said in the same breath as the wake phrase must reach the command matcher whole.
+     * The command said in the same breath as the wake phrase must reach the command model whole.
      * Before the recent-audio ring, everything said before the wake phrase was detected (up to 0.7 s
      * after it ended) was lost, so "turn" was missing. Saying the wake phrase, pausing, then the
      * command must keep working, and get its start tone.
@@ -348,7 +355,7 @@ class SpeechPipelineTest {
                 paused++
                 if (heard.chimed) chimeAfterPause++
             }
-            val call = FastPath().parse(heard.text, SampleHome.devices)
+            val call = understand(heard.text)
             if (!case.expected(call)) misses += "case $i heard as \"${heard.text}\" → $call"
         }
         spotter.release()

@@ -13,6 +13,8 @@ import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
+import dev.privateassistant.assistant.LazyUnderstanding
+import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
@@ -88,7 +90,10 @@ class AppGraph(context: Context) {
         scope = scope,
     )
 
-    val assistant = Assistant(home, tools, llm)
+    /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */
+    val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
+
+    val assistant = Assistant(home, tools, llm, understanding = understanding)
 
     val speaker = Speaker(
         context,
@@ -114,6 +119,7 @@ class AppGraph(context: Context) {
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     init {
+        scope.launch(Dispatchers.Default) { understanding.preload() }
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()

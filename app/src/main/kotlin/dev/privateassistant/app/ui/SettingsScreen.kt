@@ -405,7 +405,7 @@ private fun Evaluation(graph: AppGraph) {
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var report by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
-    var skipRules by remember { mutableStateOf(false) }
+    var skipUnderstanding by remember { mutableStateOf(false) }
     val modelReady = models[ModelCatalog.LLM.id] == ModelState.Ready
 
     fun run(withModel: Boolean) {
@@ -419,7 +419,7 @@ private fun Evaluation(graph: AppGraph) {
                 // The engine's own speed figures are only collected during model runs.
                 if (withModel) graph.llm.setBenchmark(true)
                 try {
-                    EvalRunner(devices, graph.settings.value.home, if (withModel) graph.llm else null, skipRules = withModel && skipRules)
+                    EvalRunner(devices, graph.settings.value.home, if (withModel) graph.llm else null, skipUnderstanding = withModel && skipUnderstanding, understanding = graph.understanding)
                         .run(cases) { done, total -> progress = done to total }
                 } finally {
                     if (withModel) graph.llm.setBenchmark(false)
@@ -448,7 +448,7 @@ private fun Evaluation(graph: AppGraph) {
             QuietButton("With the language model", enabled = modelReady) { run(withModel = true) }
         }
         if (!modelReady) Note("Download the language model above to test it. That run takes several minutes.")
-        else ToggleRow("Skip the rules", skipRules, "Send every test request to the language model, to judge it on all of them. Takes much longer.") { skipRules = it }
+        else ToggleRow("Skip the command model", skipUnderstanding, "Send every test request to the language model, to judge it on all of them. Takes much longer.") { skipUnderstanding = it }
     }
     Problem(note)
     val text = report

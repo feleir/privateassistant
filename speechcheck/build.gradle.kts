@@ -30,6 +30,7 @@ tasks.test {
     // The models are the ones packaged into the APK.
     dependsOn(":app:fetchSpeechModels")
     systemProperty("speech.models", rootProject.layout.projectDirectory.dir("app/build/speechModels/models").asFile.path)
+    systemProperty("nlu.model", rootProject.layout.projectDirectory.dir("nlu/assets/nlu").asFile.path)
     // Desktop natives are published for Linux x64 only; elsewhere the check is skipped rather than failed.
     onlyIf { System.getProperty("os.name").lowercase().contains("linux") && System.getProperty("os.arch") in setOf("amd64", "x86_64") }
     maxHeapSize = "2g"

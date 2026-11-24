@@ -16,13 +16,16 @@ import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.jsonArgs
 import dev.privateassistant.core.str
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -40,14 +43,17 @@ data class AssistantReply(
 /**
  * Turns one utterance into actions and an answer.
  *
- * Simple commands are handled by [FastPath] without the model, and so are follow-ups to the
- * previous command ([FollowUp]: "turn it off", "and the bedroom?", "undo"). Everything else goes
- * to the language model, which may only act through [tools].
+ * Every sentence is first read by [understanding], a small trained intent and slot model
+ * (docs/NLU.md). A confident reading becomes a tool call through its intent table
+ * ([CommandPlanner]), including follow-ups to the previous command ("turn it off", "and the
+ * bedroom?", "undo"). Everything else goes to the language model, which may only act through
+ * [tools]. [AssistantReply.Route.FAST_PATH] marks answers made without the language model.
  *
  * A short context is kept for [contextMillis]: the last light or TV command, the state of the
  * lights it changed (for undo), and the last two exchanges (for the model).
  *
- * @param useRules false sends every request to the model, for evaluating the model on its own.
+ * @param understanding null (or [useUnderstanding] false) sends every request to the language model.
+ * @param useUnderstanding false sends every request to the model, for evaluating the model on its own.
  */
 class Assistant(
     private val home: Home,
@@ -55,9 +61,12 @@ class Assistant(
     private val llm: LlmEngine?,
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
     private val modelTimeoutMillis: Long = 45_000,
-    private val useRules: Boolean = true,
+    private val useUnderstanding: Boolean = true,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val contextMillis: Long = 90_000,
+    private val understanding: Understanding? = null,
+    /** Where the command model runs; it takes a few to a few tens of milliseconds of CPU. */
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
@@ -113,19 +122,18 @@ class Assistant(
         val devices = home.devices.value
         val config = home.config.value
 
-        if (useRules) {
+        val reader = understanding
+        if (useUnderstanding && reader != null) {
             val last = freshAction()
-            when (val intent = FollowUp(config).parse(text, last?.call, devices)) {
-                FollowUp.Intent.Undo -> return undo(last)
-                is FollowUp.Intent.Repeat -> {
-                    val result = tracker.invoke(intent.call)
+            val reading = withContext(computeDispatcher) { reader.read(text) }
+            val plan = if (reading == null) null else CommandPlanner(reader.table, config, tools::has).plan(reading, devices, last?.call)
+            when (plan) {
+                CommandPlanner.Plan.Undo -> return undo(last)
+                is CommandPlanner.Plan.Call -> {
+                    val result = tracker.invoke(plan.call)
                     return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
                 }
-                null -> {}
-            }
-            FastPath(config).parse(text, devices)?.let { call ->
-                val result = tracker.invoke(call)
-                return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+                is CommandPlanner.Plan.Model, null -> {}
             }
         }
 

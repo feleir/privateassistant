@@ -1,0 +1,98 @@
+package dev.privateassistant.assistant
+
+import dev.privateassistant.assistant.CommandPlanner.Plan
+import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.jsonArgs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** The intent table on its own, with scripted readings: what each reading becomes, and when it goes to the language model. */
+class CommandPlannerTest {
+    private val devices = sampleLights() + sampleTv()
+    private val planner = CommandPlanner(shippedTable)
+
+    private fun plan(intent: String, vararg slots: Pair<String, String>, last: ToolCall? = null, confidence: Float = 0.99f, devices: List<dev.privateassistant.core.Device> = this.devices) =
+        planner.plan(Reading(intent, confidence, slots.toMap()), devices, last)
+
+    private fun call(p: Plan): ToolCall = assertIs<Plan.Call>(p, p.toString()).call
+
+    @Test
+    fun explicitCommandsBecomeToolCalls() {
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off", "target" to "kitchen")), call(plan("lights_off", "target" to "kitchen")))
+        assertEquals(ToolCall("control_lights", jsonArgs("target" to "floor lamp", "brightness" to 40)), call(plan("lights_set_brightness", "target" to "floor lamp", "level" to "forty percent")))
+        assertEquals(ToolCall("control_lights", jsonArgs("brightness_change" to -10, "target" to "kitchen")), call(plan("lights_dimmer", "target" to "kitchen", "amount" to "a bit")))
+        assertEquals(ToolCall("control_lights", jsonArgs("brightness_change" to 25, "target" to "kitchen")), call(plan("lights_brighter", "target" to "kitchen")))
+        assertEquals(ToolCall("control_lights", jsonArgs("white" to "warm", "target" to "bedroom")), call(plan("lights_white", "target" to "bedroom", "tone" to "warmer")))
+        assertEquals(ToolCall("activate_scene", jsonArgs("scene" to "Movie Time")), call(plan("scene_activate", "scene" to "movie time")))
+        assertEquals(ToolCall("timer", jsonArgs("action" to "start", "seconds" to 600, "label" to "pasta")), call(plan("timer_start", "duration" to "ten minutes", "label" to "pasta")))
+        assertEquals(ToolCall("control_tv", jsonArgs("action" to "set_volume", "amount" to 30)), call(plan("tv_set_volume", "level" to "thirty")))
+        assertEquals(ToolCall("open_tv_app", jsonArgs("app" to "netflix")), call(plan("tv_open_app", "app" to "netflix")))
+        assertEquals(ToolCall("get_weather", jsonArgs("day" to "tomorrow", "location" to "paris")), call(plan("weather", "day" to "tomorrow", "place" to "paris")))
+    }
+
+    @Test
+    fun followUpsUseTheLastCommand() {
+        val last = ToolCall("control_lights", jsonArgs("target" to "living room", "brightness" to 30))
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off", "target" to "living room")), call(plan("lights_off", last = last)))
+        assertEquals(ToolCall("control_lights", jsonArgs("target" to "bedroom", "brightness" to 30)), call(plan("followup_target", "target" to "bedroom", last = last)))
+        val tv = ToolCall("control_tv", jsonArgs("action" to "off"))
+        assertEquals(ToolCall("control_tv", jsonArgs("action" to "on")), call(plan("lights_on", last = tv)))
+        assertEquals(Plan.Undo, plan("undo"))
+    }
+
+    @Test
+    fun anythingThatDoesNotFitGoesToTheLanguageModel() {
+        // Not confident enough.
+        assertIs<Plan.Model>(plan("lights_off", "target" to "kitchen", confidence = 0.5f))
+        // Not a light in this home, and not a scene either.
+        assertIs<Plan.Model>(plan("lights_on", "target" to "garage"))
+        // The TV is not a light.
+        assertIs<Plan.Model>(plan("lights_off", "target" to "tv"))
+        // A follow-up with nothing to follow, or after a scene.
+        assertIs<Plan.Model>(plan("lights_off"))
+        assertIs<Plan.Model>(plan("lights_brighter", last = ToolCall("activate_scene")))
+        assertIs<Plan.Model>(plan("followup_target", "target" to "bedroom"))
+        assertIs<Plan.Model>(plan("followup_target", "target" to "bedroom", last = ToolCall("control_tv", jsonArgs("action" to "off"))))
+        // A slot the intent does not use ("turn on the kitchen at forty") would be dropped silently.
+        assertIs<Plan.Model>(plan("lights_on", "target" to "kitchen", "level" to "forty"))
+        // Values that do not convert.
+        assertIs<Plan.Model>(plan("lights_white", "target" to "kitchen", "tone" to "cosy"))
+        assertIs<Plan.Model>(plan("lights_color", "target" to "kitchen", "color" to "mauve"))
+        assertIs<Plan.Model>(plan("weather", "day" to "on monday"))
+        assertIs<Plan.Model>(plan("timer_start"))
+        // An app the TV is not known to have, without the TV being named.
+        assertIs<Plan.Model>(plan("tv_open_app", "app" to "front door"))
+        assertTrue(call(plan("tv_open_app", "app" to "mubi", "device" to "tv")).args.toString().contains("mubi"))
+        // No TV in this home.
+        assertIs<Plan.Model>(plan("tv_pause", devices = sampleLights()))
+        // The model's own "hand it on", and intents without a row.
+        assertIs<Plan.Model>(plan("other"))
+        assertIs<Plan.Model>(plan("order_pizza", "item" to "margherita"))
+    }
+
+    @Test
+    fun aSceneNameSaidLikeALightActivatesTheScene() {
+        assertEquals(ToolCall("activate_scene", jsonArgs("scene" to "Relax")), call(plan("lights_on", "target" to "relax")))
+    }
+
+    /** Alarms, reminders, lists and routines: rows ready for the tools other branches add; without them, the language model. */
+    @Test
+    fun newIntentsWaitForTheirTools() {
+        val withTools = CommandPlanner(shippedTable)
+        val alarm = withTools.plan(Reading("alarm_set", 0.99f, mapOf("time" to "seven thirty")), devices, null)
+        assertEquals(ToolCall("set_alarm", jsonArgs("time" to "07:30")), call(alarm))
+        val list = withTools.plan(Reading("list_add", 0.99f, mapOf("item" to "milk", "list" to "shopping")), devices, null)
+        assertEquals(ToolCall("add_to_list", jsonArgs("item" to "milk", "list" to "shopping")), call(list))
+        val today = CommandPlanner(shippedTable, hasTool = { it !in setOf("set_alarm", "add_to_list", "set_reminder", "run_routine") })
+        assertIs<Plan.Model>(today.plan(Reading("alarm_set", 0.99f, mapOf("time" to "seven")), devices, null))
+        assertIs<Plan.Model>(today.plan(Reading("run_routine", 0.99f, mapOf("routine" to "goodnight")), devices, null))
+    }
+
+    @Test
+    fun aToolTheAppLacksIsNotCalled() {
+        val noTimers = CommandPlanner(shippedTable, hasTool = { it != "timer" })
+        assertIs<Plan.Model>(noTimers.plan(Reading("timer_start", 0.99f, mapOf("duration" to "five minutes")), devices, null))
+    }
+}

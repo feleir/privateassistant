@@ -18,15 +18,15 @@ import kotlin.test.assertTrue
 class EvalTest {
     private val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices)
 
-    /** Guards the rule-based path: it may decline a request, but must never act wrongly. */
+    /** Guards the command model: it may decline a request, but must not act wrongly. */
     @Test
-    fun rulesNeverActWronglyOnTheSampleHome() = runBlocking {
-        val report = EvalRunner(SampleHome.devices).run(cases)
+    fun commandModelNeverActsWronglyOnTheSampleHome() = runBlocking {
+        val report = EvalRunner(SampleHome.devices, understanding = commandModel).run(cases)
         val wrong = report.outcomes.filter { it.route == Route.FAST_PATH && !it.passed }
         assertEquals(emptyList(), wrong.map { "${it.case.utterance} -> ${it.got} (wanted ${it.expected})" })
         val simple = report.outcomes.filter { it.case.category == "simple" }
         assertTrue(simple.size > 60)
-        assertTrue(simple.all { it.route == Route.FAST_PATH }, "every simple command should be handled by rules")
+        assertTrue(simple.count { it.route == Route.FAST_PATH } >= simple.size * 95 / 100, "simple commands should not need the language model")
         assertTrue(report.toText().contains("not run"))
     }
 
@@ -60,7 +60,7 @@ class EvalTest {
                 override fun close() {}
             }
         }
-        val report = EvalRunner(SampleHome.devices, llm = llm).run(cases)
+        val report = EvalRunner(SampleHome.devices, llm = llm, understanding = null).run(cases)
         fun outcomes(prefix: String) = report.outcomes.filter { it.case.utterance.startsWith(prefix) }
         assertTrue(outcomes("it's too dark").let { it.isNotEmpty() && it.all { o -> o.passed && o.route == Route.MODEL } })
         assertTrue(outcomes("we don't need").let { it.isNotEmpty() && it.none { o -> o.passed } })
@@ -72,9 +72,9 @@ class EvalTest {
         assertEquals("white:warm", EvalRunner.signature(Command.SetColorTemp(2700)))
     }
 
-    /** With the rules skipped every case reaches the model, follow-ups included, and engine speed is reported. */
+    /** With the command model skipped every case reaches the language model, follow-ups included, and engine speed is reported. */
     @Test
-    fun skippingTheRulesScoresTheModelOnEveryCase() = runBlocking {
+    fun skippingTheCommandModelScoresTheLanguageModelOnEveryCase() = runBlocking {
         val seen = ArrayList<String>()
         val llm = object : LlmEngine {
             override val isAvailable = true
@@ -88,12 +88,12 @@ class EvalTest {
                 override fun close() {}
             }
         }
-        val report = EvalRunner(SampleHome.devices, llm = llm, skipRules = true).run(cases)
+        val report = EvalRunner(SampleHome.devices, llm = llm, skipUnderstanding = true).run(cases)
         assertTrue(report.outcomes.all { it.route == Route.MODEL })
         assertTrue(seen.any { it.startsWith("turn on the ") })
         assertTrue(seen.contains("undo"))
         val text = report.toText()
-        assertTrue(text.contains("Rules skipped"))
+        assertTrue(text.contains("Command model skipped"))
         assertTrue(text.contains("writing 9.5 tokens/s"), text)
     }
 

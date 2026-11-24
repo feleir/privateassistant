@@ -16,14 +16,40 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.serialization.json)
     api(project(":core"))
+    implementation(project(":nlu"))
     testImplementation(libs.kotlin.test)
     testImplementation(libs.coroutines.test)
 }
 
-// Prints the rule-based path's results on a sample home. The language model is measured on the tablet.
+val nluModel = rootProject.layout.projectDirectory.dir("nlu/assets/nlu").asFile.path
+
+tasks.test {
+    systemProperty("nlu.model", nluModel)
+}
+
+// Scores the command model on a sample home: eval/templates.json and the hand-written set in nlu/data.
+// The language model is measured on the tablet.
 tasks.register<JavaExec>("eval") {
     group = "verification"
-    description = "Runs the assistant evaluation against a sample home (rules only)."
+    description = "Runs the assistant evaluation against a sample home (command model only)."
     classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("dev.privateassistant.assistant.eval.SampleHome")
+    mainClass.set("dev.privateassistant.assistant.eval.EvalMain")
+    systemProperty("nlu.model", nluModel)
+    args("--cases", "builtin", "--cases", rootProject.file("nlu/data/handwritten-test.json").path)
+    if (project.hasProperty("failures")) args("--failures")
+}
+
+// The same on another set and home: ./gradlew :assistant:evalBlind -Pcases=/path/cases.json -Phome=/path/home.json
+tasks.register<JavaExec>("evalBlind") {
+    group = "verification"
+    description = "Runs the command-model evaluation on a given case file and home file."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.privateassistant.assistant.eval.EvalMain")
+    systemProperty("nlu.model", nluModel)
+    doFirst {
+        val cases = project.findProperty("cases") as String? ?: throw GradleException("pass -Pcases=<cases.json>")
+        val home = project.findProperty("home") as String? ?: throw GradleException("pass -Phome=<home.json>")
+        args("--cases", cases, "--home", home)
+        if (project.hasProperty("failures")) args("--failures")
+    }
 }

@@ -7,7 +7,8 @@ Everything below compiles into one APK and 214 tests pass. **None of it has run 
 | Module | What it is | Tests |
 |---|---|---|
 | `core` | Device model, home registry, name matching, tools (lights, scenes, TV, timers, time, weather, news), allowlisted HTTP, wake-phrase tokenizer | 11 |
-| `assistant` | Rule-based fast path for common commands; tool-calling loop for the language model; evaluation harness | 21 |
+| `nlu` | Command model: WordPiece tokenizer and a small BERT encoder (intent + slots) in plain Kotlin; training code in `nlu/train` ([NLU.md](NLU.md)) | 5 |
+| `assistant` | Command understanding (model reading → intent table → tool call), follow-ups and undo; tool-calling loop for the language model; evaluation harness | 40 |
 | `casambi` | Casambi Bluetooth protocol, Evolution and Classic, pure Kotlin | 98 |
 | `androidtv` | Android TV Remote protocol v2: pairing, keys, app launch, state, reconnect | 63 |
 | `speechcheck` | Runs the speech models that ship in the app end to end on a desktop: the bundled voice speaks, and the wake-word, voice-detection and recognition models must understand it | 2 |
@@ -19,7 +20,7 @@ Everything below compiles into one APK and 214 tests pass. **None of it has run 
 - **Lights**: scan for a network, enter its password, then on/off, dimming, colour temperature, colour, groups and scenes, with live state.
 - **TV**: discovery on the network, PIN pairing, remote keys, volume, app shortcuts, power and current-app state.
 - **Voice**: wake phrase → record until you pause → transcribe → act → speak. Push-to-talk and typed input use the same path.
-- **Simple commands without the language model**: lights, scenes, TV, timers, time, weather, news.
+- **Simple commands without the language model**: lights, scenes, TV, timers, time, weather, news, follow-ups and undo, read by an 11 MB trained model ([NLU.md](NLU.md)); anything it is unsure of goes to the language model.
 - **Language model**: Gemma 4 E2B for everything else, restricted to the same tools.
 
 ## Speech, as measured
@@ -30,7 +31,7 @@ Measured with synthetic speech from the bundled voice, which is easier than a re
 
 - **Wake phrase.** "Hey computer", "hello house" and "hey jarvis" were detected 8 of 8 times at the default sensitivity. "Hey home" and "okay home" were detected 3 of 8, so short phrases automatically get a lower bar (8 of 8 at that setting). No false trigger occurred on unrelated speech, on a small sample. The default is now "hey computer".
 - **Commands.** 45 of 48 spoken commands became the right action (22–23 of 24 in the automated test). The larger recogniser scored the same, so the small, faster one is bundled; the larger one is an optional download.
-- **Found and fixed by this check:** the natural voice produced no sound at all (the speech library's version 2 dropped pronunciation support for it, so the app now uses version 1.13.8); the library's default wake-word boost missed short phrases; voice detection cut off first consonants ("Turn off" heard as "Run off"); and several consistent mishearings of the command word ("Twitch the lights on", "Didn't the kitchen") are now repaired.
+- **Found and fixed by this check:** the natural voice produced no sound at all (the speech library's version 2 dropped pronunciation support for it, so the app now uses version 1.13.8); the library's default wake-word boost missed short phrases; voice detection cut off first consonants ("Turn off" heard as "Run off"); and several consistent mishearings of the command word ("Twitch the lights on", "Didn't the kitchen") are now in the command model's training data instead of a repair table.
 
 One consequence to know about: version 1.13.8 of the speech library includes eSpeak NG for pronunciation, which is licensed under GPL-3.0. That is fine for a private install but would matter if the app were ever distributed.
 
