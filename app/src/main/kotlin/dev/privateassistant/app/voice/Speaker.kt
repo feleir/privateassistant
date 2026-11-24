@@ -2,10 +2,13 @@ package dev.privateassistant.app.voice
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -42,10 +45,34 @@ class Speaker(
     private val pending = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val tone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull() }
 
+    // Timer alarms use the alarm stream, which has its own volume: a muted TV or media volume must not
+    // silence a timer.
+    private val alarmTone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() }
+
+    private val audio by lazy { context.getSystemService(AudioManager::class.java) }
+    private val main = Handler(Looper.getMainLooper())
+
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANT)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
+
+    private val alarmAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    // Speech asks other apps (music, a cast stream) to duck or pause for a moment, and gives focus back after.
+    private val speechFocus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attributes)
+        .setOnAudioFocusChangeListener { }
+        .build()
+
+    private val alarmFocus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        .setAudioAttributes(alarmAttributes)
+        .setOnAudioFocusChangeListener { }
+        .build()
+    private val releaseAlarmFocus = Runnable { runCatching { audio.abandonAudioFocusRequest(alarmFocus) } }
 
     /** Short cue that the assistant is listening. */
     fun chime(listening: Boolean) {
@@ -57,19 +84,29 @@ class Speaker(
         tone?.startTone(ToneGenerator.TONE_PROP_ACK, 100)
     }
 
+    /** A timer went off: loud, on the alarm stream, with other audio paused for its length. */
     fun alarm() {
-        tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
+        runCatching { audio.requestAudioFocus(alarmFocus) }
+        alarmTone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, ALARM_MS)
+        main.removeCallbacks(releaseAlarmFocus)
+        main.postDelayed(releaseAlarmFocus, ALARM_MS + 200L)
     }
 
     /** Suspends until the sentence has been spoken or [stop] is called. */
     suspend fun speak(text: String) {
         if (text.isBlank()) return
         lock.withLock {
-            val spoken = preferNeural() && runCatching { speakNeural(text) }
-                .onFailure { Log.w(TAG, "Neural voice failed, using system voice", it) }
-                .getOrDefault(false)
-            // Neither voice available: a tone at least tells the listener that something was answered on screen.
-            if (!spoken && !speakSystem(text)) chime(false)
+            runCatching { audio.requestAudioFocus(speechFocus) }
+            try {
+                val spoken = preferNeural() && runCatching { speakNeural(text) }
+                    // Only the type: the message could quote the reply.
+                    .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
+                    .getOrDefault(false)
+                // Neither voice available: a tone at least tells the listener that something was answered on screen.
+                if (!spoken && !speakSystem(text)) chime(false)
+            } finally {
+                runCatching { audio.abandonAudioFocusRequest(speechFocus) }
+            }
         }
     }
 
@@ -168,5 +205,6 @@ class Speaker(
 
     companion object {
         private const val TAG = "Speaker"
+        private const val ALARM_MS = 1500
     }
 }

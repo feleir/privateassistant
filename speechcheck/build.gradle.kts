@@ -12,6 +12,9 @@ java {
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+    // The app's listening logic is plain Kotlin kept in one folder, so it is compiled here as well
+    // and checked against the real models rather than a copy of it.
+    sourceSets.getByName("test").kotlin.srcDir(rootProject.file("app/src/main/kotlin/dev/privateassistant/app/voice/pipeline"))
 }
 
 dependencies {

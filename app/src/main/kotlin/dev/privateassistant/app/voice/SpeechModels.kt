@@ -13,9 +13,10 @@ import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
+import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
+import dev.privateassistant.app.voice.pipeline.WakeHit
 import java.io.File
-
-const val SAMPLE_RATE = 16000
 
 /** Always-on wake phrase detector. Tiny (3 M parameters) so it can run continuously. */
 class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
@@ -41,23 +42,37 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
     )
     private var stream: OnlineStream = spotter.createStream()
 
-    /** Feeds audio; returns true when the wake phrase was heard. */
-    fun accept(samples: FloatArray): Boolean {
+    // Samples fed to the current stream; the detector's timestamps count from the stream's start.
+    private var fed = 0L
+
+    /** Feeds audio; returns where the wake phrase was when it has just been heard, else null. */
+    fun accept(samples: FloatArray): WakeHit? {
         stream.acceptWaveform(samples, SAMPLE_RATE)
-        var detected = false
+        fed += samples.size
         while (spotter.isReady(stream)) {
             spotter.decode(stream)
-            if (spotter.getResult(stream).keyword.isNotEmpty()) {
-                spotter.reset(stream)
-                detected = true
+            val result = spotter.getResult(stream)
+            if (result.keyword.isEmpty()) continue
+            val times = result.timestamps
+            val hit = if (times.isNotEmpty()) {
+                WakeHit(startAgo = ago(times.first()), endAgo = ago(times.last()))
+            } else {
+                // No timing reported: assume a phrase of about a second that has just ended.
+                WakeHit(startAgo = SAMPLE_RATE * 3 / 2, endAgo = SAMPLE_RATE / 2)
             }
+            // A fresh stream, rather than resetting this one, keeps the timestamps counted from zero.
+            reset()
+            return hit
         }
-        return detected
+        return null
     }
+
+    private fun ago(seconds: Float): Int = (fed - (seconds * SAMPLE_RATE).toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
     fun reset() {
         stream.release()
         stream = spotter.createStream()
+        fed = 0
     }
 
     fun release() {
@@ -66,8 +81,8 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
     }
 }
 
-/** Finds the end of the user's sentence so recognition starts as soon as they stop talking. */
-class UtteranceDetector(vadModel: File) {
+/** Silero voice detection: finds where the user's sentence starts and ends (see ListeningSession). */
+class SileroSegmenter(vadModel: File) : SpeechSegmenter {
     private val vad = Vad(
         config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
@@ -84,60 +99,26 @@ class UtteranceDetector(vadModel: File) {
         ),
     )
 
-    val speaking: Boolean get() = vad.isSpeechDetected()
+    override val speaking: Boolean get() = vad.isSpeechDetected()
 
-    // Everything heard since listening began. Voice detection reports where speech was, but trims it
-    // so tightly that first consonants are lost ("Turn off" was recognised as "Run off"), so the
-    // utterance handed on is cut from this recording with a little room either side.
-    private var heard = FloatArray(SAMPLE_RATE * 4)
-    private var heardSize = 0
+    override fun accept(samples: FloatArray) = vad.acceptWaveform(samples)
 
-    /** Feeds audio; returns the finished utterance once the speaker has paused, else null. */
-    fun accept(samples: FloatArray): FloatArray? {
-        if (heardSize + samples.size > heard.size) heard = heard.copyOf(maxOf(heard.size * 2, heardSize + samples.size))
-        samples.copyInto(heard, heardSize)
-        heardSize += samples.size
-        vad.acceptWaveform(samples)
-        return take()
-    }
+    override fun flush() = vad.flush()
 
-    /** Ends the utterance now, e.g. on timeout. */
-    fun finish(): FloatArray? {
-        vad.flush()
-        return take()
-    }
-
-    private fun take(): FloatArray? {
-        if (vad.empty()) return null
-        var from = Int.MAX_VALUE
-        var to = 0
+    override fun drain(): List<IntRange> {
+        val segments = ArrayList<IntRange>()
         while (!vad.empty()) {
             val segment = vad.front()
-            from = minOf(from, segment.start.toInt())
-            to = maxOf(to, segment.start.toInt() + segment.samples.size)
+            val start = segment.start.toInt()
+            segments += start until start + segment.samples.size
             vad.pop()
         }
-        return widen(heard, heardSize, from, to)
+        return segments
     }
 
-    fun reset() {
-        vad.reset()
-        heardSize = 0
-    }
+    override fun reset() = vad.reset()
 
     fun release() = vad.release()
-
-    companion object {
-        private const val LEAD_IN = SAMPLE_RATE * 3 / 10
-        private const val TAIL = SAMPLE_RATE * 2 / 10
-
-        /** The detected span plus 0.3 s before and 0.2 s after, taken from the full recording. */
-        fun widen(recording: FloatArray, size: Int, from: Int, to: Int): FloatArray {
-            val start = (from - LEAD_IN).coerceIn(0, size)
-            val end = (to + TAIL).coerceIn(start, size)
-            return recording.copyOfRange(start, end)
-        }
-    }
 }
 
 class Transcriber(modelDir: File, threads: Int = 4) {

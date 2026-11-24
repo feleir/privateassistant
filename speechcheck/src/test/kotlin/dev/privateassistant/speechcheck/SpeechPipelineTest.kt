@@ -15,8 +15,15 @@ import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import dev.privateassistant.app.voice.pipeline.AudioRing
+import dev.privateassistant.app.voice.pipeline.ListenResult
+import dev.privateassistant.app.voice.pipeline.ListeningSession
+import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
+import dev.privateassistant.app.voice.pipeline.WakeHit
+import dev.privateassistant.app.voice.pipeline.WakeSeed
 import dev.privateassistant.assistant.FastPath
 import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.WakePhraseTokenizer
 import dev.privateassistant.core.str
 import java.io.File
@@ -208,5 +215,149 @@ class SpeechPipelineTest {
         }
         println("Spoken commands understood: ${total - misses.size} of $total. Misses: $misses")
         assertTrue(total - misses.size >= total * 8 / 10, "only ${total - misses.size} of $total understood: $misses")
+    }
+
+
+    /** The app's SileroSegmenter, on the desktop build of the same library and with the same settings. */
+    private inner class DesktopSegmenter : SpeechSegmenter {
+        private val vad = Vad(
+            VadModelConfig.builder().setSileroVadModelConfig(
+                SileroVadModelConfig.builder().setModel(File(models, "silero_vad.onnx").path)
+                    .setThreshold(0.5f).setMinSilenceDuration(0.7f).setMinSpeechDuration(0.15f)
+                    .setWindowSize(512).setMaxSpeechDuration(15f).build(),
+            ).setSampleRate(rate).build(),
+        )
+        override val speaking: Boolean get() = vad.isSpeechDetected
+        override fun accept(samples: FloatArray) = vad.acceptWaveform(samples)
+        override fun flush() = vad.flush()
+        override fun drain(): List<IntRange> {
+            val out = ArrayList<IntRange>()
+            while (!vad.empty()) {
+                val s = vad.front()
+                out += s.start until s.start + s.samples.size
+                vad.pop()
+            }
+            return out
+        }
+        override fun reset() = vad.reset()
+        fun release() = vad.release()
+    }
+
+    /** What the app's WakeDetector reports: where the phrase was, from the detector's token timestamps. */
+    private fun wakeHit(spotter: KeywordSpotter, stream: com.k2fsa.sherpa.onnx.OnlineStream, fed: Long): WakeHit? {
+        while (spotter.isReady(stream)) {
+            spotter.decode(stream)
+            val result = spotter.getResult(stream)
+            if (result.keyword.isEmpty()) continue
+            val t = result.timestamps
+            return WakeHit((fed - (t.first() * rate).toLong()).toInt(), (fed - (t.last() * rate).toLong()).toInt())
+        }
+        return null
+    }
+
+    private class Heard(val text: String, val chimed: Boolean)
+
+    /**
+     * The app's listening path from wake phrase to text: 100 ms chunks into the wake detector with the
+     * recent-audio ring, a seeded ListeningSession, recognition, and removal of the wake phrase.
+     */
+    private fun listenLikeTheApp(spotter: KeywordSpotter, audio: FloatArray, wakePhrase: String): Heard? {
+        val stream = spotter.createStream()
+        val ring = AudioRing(WakeSeed.RING)
+        val vad = DesktopSegmenter()
+        val session = ListeningSession(vad)
+        var fed = 0L
+        var listening = false
+        var chimed = false
+        var now = 0L
+        try {
+            for (start in audio.indices step 1600) {
+                val chunk = audio.copyOfRange(start, minOf(start + 1600, audio.size))
+                now += 100
+                if (!listening) {
+                    ring.write(chunk)
+                    stream.acceptWaveform(chunk, rate)
+                    fed += chunk.size
+                    val hit = wakeHit(spotter, stream, fed) ?: continue
+                    val seed = WakeSeed.seed(ring, hit)
+                    chimed = !WakeSeed.stillTalking(seed)
+                    session.begin(now, seed.audio, seed.wakeEnd)
+                    listening = true
+                    continue
+                }
+                when (val r = session.accept(chunk, now)) {
+                    ListenResult.Continue -> {}
+                    ListenResult.NoSpeech -> return Heard("", chimed)
+                    is ListenResult.Utterance -> {
+                        val raw = transcribe(r.audio)
+                        val text = WakeSeed.strip(raw, wakePhrase)
+                        // As the app does: only the wake phrase caught, so keep listening for the command.
+                        if (raw.isNotBlank() && text.isBlank()) session.resume() else return Heard(text, chimed)
+                    }
+                }
+            }
+            return if (listening) Heard("", chimed) else null
+        } finally {
+            stream.release()
+            vad.release()
+        }
+    }
+
+
+    /**
+     * The command said in the same breath as the wake phrase must reach the command matcher whole.
+     * Before the recent-audio ring, everything said before the wake phrase was detected (up to 0.7 s
+     * after it ended) was lost, so "turn" was missing. Saying the wake phrase, pausing, then the
+     * command must keep working, and get its start tone.
+     */
+    @Test
+    fun commandSaidInTheSameBreathAsTheWakePhraseIsKept() {
+        val tokenizer = WakePhraseTokenizer.load(File(models, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/bpe.model").readBytes())
+        val phrase = "hey computer"
+        val spotter = spotter(phrase, appThreshold(phrase, tokenizer))
+        val kitchenOff = { call: ToolCall? ->
+            call?.name == "control_lights" && call.args.str("action") == "off" &&
+                call.args.str("target").orEmpty().contains("kitchen island", ignoreCase = true)
+        }
+
+        class Case(val audio: () -> FloatArray, val oneBreath: Boolean, val expected: (ToolCall?) -> Boolean)
+        val cases = listOf(
+            Case({ silence(0.5) + say("Hey computer, turn off the kitchen island.") + silence(2.0) }, true, kitchenOff),
+            Case({ silence(0.5) + say("hey computer turn off the kitchen island") + silence(2.0) }, true, kitchenOff),
+            Case({ silence(0.5) + say("Hey computer, what's the weather tomorrow?") + silence(2.0) }, true, { it?.name == "get_weather" }),
+            Case({ silence(0.5) + say("Hey computer.") + silence(1.2) + say("Turn off the kitchen island.") + silence(2.0) }, false, kitchenOff),
+        )
+        val misses = ArrayList<String>()
+        var total = 0
+        var oneBreath = 0
+        var chimeOverSpeech = 0
+        var paused = 0
+        var chimeAfterPause = 0
+        for ((i, case) in cases.withIndex()) repeat(3) {
+            total++
+            // A fresh rendering each time: the synthetic voice varies slightly.
+            val heard = listenLikeTheApp(spotter, case.audio(), phrase)
+            if (heard == null) {
+                misses += "case $i: wake phrase not detected"
+                return@repeat
+            }
+            if (case.oneBreath) {
+                oneBreath++
+                if (heard.chimed) chimeOverSpeech++
+            } else {
+                paused++
+                if (heard.chimed) chimeAfterPause++
+            }
+            val call = FastPath().parse(heard.text, SampleHome.devices)
+            if (!case.expected(call)) misses += "case $i heard as \"${heard.text}\" → $call"
+        }
+        spotter.release()
+        println(
+            "Wake phrase and command: ${total - misses.size} of $total understood; start tone over the command " +
+                "$chimeOverSpeech of $oneBreath, after a pause $chimeAfterPause of $paused. Misses: $misses",
+        )
+        assertTrue(total - misses.size >= total - 2, "only ${total - misses.size} of $total understood: $misses")
+        assertTrue(chimeOverSpeech <= 1, "the start tone would play over the command $chimeOverSpeech of $oneBreath times")
+        assertTrue(chimeAfterPause >= paused - 1, "the start tone was skipped for someone waiting for it")
     }
 }

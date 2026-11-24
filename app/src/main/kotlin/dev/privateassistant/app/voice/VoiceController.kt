@@ -5,27 +5,36 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
+import dev.privateassistant.app.voice.pipeline.AudioRing
+import dev.privateassistant.app.voice.pipeline.ListenResult
+import dev.privateassistant.app.voice.pipeline.ListeningSession
+import dev.privateassistant.app.voice.pipeline.MicRunner
+import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
+import dev.privateassistant.app.voice.pipeline.WakeSeed
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.core.WakePhraseTokenizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import kotlin.concurrent.thread
 
 enum class VoicePhase { OFF, IDLE, LISTENING, THINKING, SPEAKING }
 
@@ -43,12 +52,21 @@ data class VoiceUiState(
     /** Loudness of what the microphone hears while listening, 0–1, so the screen visibly reacts to speech. */
     val level: Float = 0f,
     val micActive: Boolean = false,
+    /**
+     * True while Android is feeding this app silence because another app (e.g. Alexa) has taken the
+     * microphone. Recording continues, so nothing else would show that the wake phrase cannot be heard.
+     */
+    val micSilenced: Boolean = false,
 )
 
 /**
  * The voice loop: wake phrase → record until the speaker pauses → transcribe →
- * assistant → speak. One thread owns the microphone; audio is processed in
- * memory and never written to disk or sent anywhere.
+ * assistant → speak. One thread owns the microphone and the speech models; audio
+ * is processed in memory and never written to disk or sent anywhere.
+ *
+ * [onListeningChanged] is called with true when listening starts (after the wake phrase or a tap)
+ * and with false when it ends, whatever the outcome, so e.g. the TV can be turned down meanwhile.
+ * It is called on the thread that changed the phase (the microphone thread or main) and must return quickly.
  */
 class VoiceController(
     private val context: Context,
@@ -56,23 +74,47 @@ class VoiceController(
     private val models: ModelManager,
     private val speaker: Speaker,
     private val scope: CoroutineScope,
+    private val onListeningChanged: (Boolean) -> Unit = {},
     private val handle: suspend (String) -> AssistantReply,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
 
-    @Volatile private var running = false
+    private val mic = MicRunner()
+    @Volatile private var run: MicRunner.Run? = null
+    private val running: Boolean get() = run?.current == true
+
     @Volatile private var phase = VoicePhase.OFF
     @Volatile private var listenRequested = false
-    private var micThread: Thread? = null
-    private var work: Job? = null
+    @Volatile private var work: Job? = null
     private var clearJob: Job? = null
     @Volatile private var retried = false
     @Volatile private var keepNotice = false
 
+    // Bumped by anything that abandons the current request (cancel, a new tap, typed text, stop), so a
+    // transcription finishing afterwards on the microphone thread is dropped instead of acted on.
+    @Volatile private var epoch = 0
+
+    private var listening = false
+
+    // Phase changes come from the main and microphone threads; the lock keeps the phase and the
+    // listening hook's true/false calls in the same order.
+    @Synchronized
     private fun setPhase(p: VoicePhase) {
         phase = p
         _state.update { it.copy(phase = p) }
+        val now = p == VoicePhase.LISTENING
+        if (now == listening) return
+        listening = now
+        runCatching { onListeningChanged(now) }.onFailure { Log.w(TAG, "Listening hook failed: ${it.javaClass.name}") }
+    }
+
+    /** For the microphone thread: a loop that has just been stopped or replaced must not change the phase. */
+    @Synchronized
+    private fun setPhaseIfCurrent(r: MicRunner.Run, p: VoicePhase): Boolean {
+        if (!r.current) return false
+        setPhase(p)
+        return true
     }
 
     fun hasMicPermission(): Boolean =
@@ -81,7 +123,7 @@ class VoiceController(
     private fun missingModel(): String? =
         listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).firstOrNull { !models.isReady(it) }?.title
 
-    /** Starts the microphone loop. Safe to call repeatedly. */
+    /** Starts the microphone loop. Safe to call repeatedly; never blocks. */
     @Synchronized
     fun start() {
         if (running) return
@@ -98,24 +140,27 @@ class VoiceController(
             _state.update { it.copy(phase = VoicePhase.OFF, problem = problem) }
             return
         }
-        running = true
         _state.update { it.copy(problem = null) }
         setPhase(VoicePhase.IDLE)
-        micThread = thread(name = "voice-mic", isDaemon = true) { micLoop() }
+        // The previous loop, if any, has been told to stop; the new thread waits for it to let go of
+        // the microphone, so the main thread never waits and only one loop ever listens.
+        run = mic.start { r -> micLoop(r) }
     }
 
     @Synchronized
     fun stop() {
-        running = false
+        mic.stop()
+        run = null
+        epoch++
+        listenRequested = false
         work?.cancel()
         speaker.stop()
-        micThread?.join(1500)
-        micThread = null
-        _state.update { it.copy(phase = VoicePhase.OFF, micActive = false) }
-        phase = VoicePhase.OFF
+        setPhase(VoicePhase.OFF)
+        _state.update { it.copy(micActive = false, micSilenced = false, level = 0f) }
     }
 
     /** Restarts with current settings, e.g. after the wake phrase changed or a model finished downloading. */
+    @Synchronized
     fun restart() {
         val wasRunning = running
         stop()
@@ -136,20 +181,24 @@ class VoiceController(
             }
         }
         if (phase == VoicePhase.SPEAKING) speaker.stop()
+        epoch++
         work?.cancel()
         listenRequested = true
     }
 
     /** Stops listening, thinking or talking and returns to idle. */
     fun cancel() {
+        epoch++
+        listenRequested = false
         work?.cancel()
         speaker.stop()
-        if (running) setPhase(VoicePhase.IDLE)
+        if (running) setPhase(VoicePhase.IDLE) else if (phase != VoicePhase.OFF) setPhase(VoicePhase.OFF)
     }
 
     /** Typed input goes through the same path as speech. */
     fun submitText(text: String, speak: Boolean = false) {
         if (text.isBlank()) return
+        epoch++
         work?.cancel()
         work = scope.launch { respond(text.trim(), speak) }
     }
@@ -169,7 +218,8 @@ class VoiceController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Request failed", e)
+                // Only the type: an exception message can quote the request.
+                Log.e(TAG, "Request failed: ${e.javaClass.name}")
                 null
             } finally {
                 slowJob.cancel()
@@ -228,20 +278,36 @@ class VoiceController(
         _state.update { it.copy(heard = "", reply = "", notice = null) }
     }
 
+    /** Records whether Android is silencing our recording session in favour of another app. */
+    private fun updateSilenced(configs: List<AudioRecordingConfiguration>, session: Int) {
+        val silenced = configs.any { it.clientAudioSessionId == session && it.isClientSilenced }
+        if (silenced != _state.value.micSilenced) {
+            Log.i(TAG, if (silenced) "Microphone silenced by another app" else "Microphone available again")
+            _state.update { it.copy(micSilenced = silenced) }
+        }
+    }
+
     @SuppressLint("MissingPermission")
-    private fun micLoop() {
+    private fun micLoop(r: MicRunner.Run) {
         var wake: WakeDetector? = null
-        var utterance: UtteranceDetector? = null
+        var vad: SileroSegmenter? = null
+        // Owned by this thread alone: it transcribes here and releases it in finally, so a released
+        // recogniser can never be used by queued work.
         var transcriber: Transcriber? = null
         var record: AudioRecord? = null
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        var silenceWatch: AudioManager.AudioRecordingCallback? = null
         try {
             val s = settings.value
             val keywords = File(context.filesDir, "keywords.txt")
             // The wake model is open-vocabulary: the phrase only has to be split into its sub-word pieces.
             val tokenizer = WakePhraseTokenizer.load(File(models.path(ModelCatalog.WAKE), "bpe.model").readBytes())
+            var wakePhrase = s.wakePhrase
             val tokens = tokenizer.tokenize(s.wakePhrase) ?: tokenizer.tokenize(DEFAULT_WAKE_PHRASE)!!.also {
+                wakePhrase = DEFAULT_WAKE_PHRASE
                 _state.update { st -> st.copy(problem = "“${s.wakePhrase}” can't be used as a wake phrase; using “$DEFAULT_WAKE_PHRASE”.") }
             }
+            if (!r.current) return
             keywords.writeText("$tokens @wake\n")
             // Sensitivity 0 → 0.05 (triggers easily), 1 → 0.45 (strict). Measured with the bundled models:
             // phrases of several syllables are caught reliably up to 0.3, while very short ones
@@ -249,106 +315,141 @@ class VoiceController(
             val base = 0.05f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f)
             val threshold = if (tokens.split(' ').size <= 3) base * 0.4f else base
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
-            utterance = UtteranceDetector(models.path(ModelCatalog.VAD))
+            vad = SileroSegmenter(models.path(ModelCatalog.VAD))
+            val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
             // The larger recogniser is used when the owner has chosen to download it.
             val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
             transcriber = Transcriber(models.path(recogniser))
+            if (!r.current) return
 
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             // VOICE_COMMUNICATION enables the platform echo canceller, so the assistant does not hear itself or the TV as loudly.
+            // Two seconds of buffer: audio keeps arriving while this thread transcribes.
             record = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE),
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE * 2 * 2),
             )
             check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
             if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.enabled = true }
             if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.enabled = true }
 
-            val pcm = ShortArray(CHUNK)
-            var recording = false
-            var listenStartedAt = 0L
-            var heardSpeech = false
+            val sessionId = record.audioSessionId
+            val recordingNow = java.util.concurrent.atomic.AtomicBoolean(false)
+            silenceWatch = object : AudioManager.AudioRecordingCallback() {
+                override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+                    // While we are not recording our session is absent; keep the last answer until we record again.
+                    if (r.current && recordingNow.get()) updateSilenced(configs, sessionId)
+                }
+            }
+            audioManager.registerAudioRecordingCallback(silenceWatch, Handler(Looper.getMainLooper()))
 
-            fun beginListening() {
-                utterance.reset()
-                heardSpeech = false
-                listenStartedAt = System.currentTimeMillis()
+            val pcm = ShortArray(CHUNK)
+            val ring = AudioRing(WakeSeed.RING)
+            var wakeSeeded = false
+
+            fun beginListening(seed: WakeSeed.Seed?) {
+                session.begin(System.currentTimeMillis(), seed?.audio ?: FloatArray(0), seed?.wakeEnd ?: 0)
+                wakeSeeded = seed != null
                 clearJob?.cancel()
                 val notice = if (keepNotice) _state.value.notice else null
                 if (!keepNotice) retried = false
                 keepNotice = false
                 _state.update { it.copy(heard = "", reply = "", notice = notice, slow = false, level = 0f) }
-                setPhase(VoicePhase.LISTENING)
-                speaker.chime(true)
+                if (!setPhaseIfCurrent(r, VoicePhase.LISTENING)) return
+                // Someone saying the command in one go is not waiting for the tone, and it would play over their words.
+                if (seed == null || !WakeSeed.stillTalking(seed)) speaker.chime(true)
             }
 
-            while (running) {
+            while (r.current) {
                 if (listenRequested) {
                     listenRequested = false
-                    beginListening()
+                    beginListening(null)
                 }
                 val wakeOn = settings.value.wakeWordEnabled
                 val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && wakeOn)
-                if (needMic != recording) {
+                if (needMic != recordingNow.get()) {
                     if (needMic) record.startRecording() else record.stop()
-                    recording = needMic
-                    if (needMic) wake.reset()
+                    recordingNow.set(needMic)
+                    if (needMic) {
+                        wake.reset()
+                        ring.clear()
+                        updateSilenced(audioManager.activeRecordingConfigurations, sessionId)
+                    }
                     _state.update { it.copy(micActive = needMic) }
                 }
-                if (!recording) {
+                if (!recordingNow.get()) {
                     Thread.sleep(40)
                     continue
                 }
                 val n = record.read(pcm, 0, pcm.size)
-                if (n <= 0) continue
+                if (n <= 0 || !r.current) continue
                 val samples = FloatArray(n) { pcm[it] / 32768f }
 
                 when (phase) {
-                    VoicePhase.IDLE -> if (wake.accept(samples)) beginListening()
+                    VoicePhase.IDLE -> {
+                        ring.write(samples)
+                        wake.accept(samples)?.let { hit -> beginListening(WakeSeed.seed(ring, hit)) }
+                    }
                     VoicePhase.LISTENING -> {
                         var sum = 0f
                         for (v in samples) sum += v * v
                         // Speech at arm's length is roughly 0.02–0.2 RMS; scale that range to 0–1.
                         val loudness = (kotlin.math.sqrt(sum / samples.size) * 6f).coerceIn(0f, 1f)
                         _state.update { it.copy(level = loudness) }
-                        var done = utterance.accept(samples)
-                        if (utterance.speaking) heardSpeech = true
-                        val elapsed = System.currentTimeMillis() - listenStartedAt
-                        if (done == null && elapsed > MAX_UTTERANCE_MS) done = utterance.finish()
-                        if (done != null && done.size >= SAMPLE_RATE / 4) {
-                            val audio = done
-                            val stt = transcriber
-                            // A second, softer tone: "got it, stop talking".
-                            speaker.heard()
-                            _state.update { it.copy(notice = null, level = 0f) }
-                            setPhase(VoicePhase.THINKING)
-                            work = scope.launch {
-                                val text = runCatching { stt.transcribe(audio) }.getOrDefault("")
-                                if (text.isBlank()) {
-                                    fail("Didn't catch that. Say it again.", listenAgain = true)
-                                } else {
-                                    respond(text, speak = true)
+                        when (val result = session.accept(samples, System.currentTimeMillis())) {
+                            ListenResult.Continue -> {}
+                            ListenResult.NoSpeech -> fail("I didn't hear anything.")
+                            is ListenResult.Utterance -> {
+                                // A second, softer tone: "got it, stop talking".
+                                speaker.heard()
+                                _state.update { it.copy(notice = null, level = 0f) }
+                                val turn = epoch
+                                if (!setPhaseIfCurrent(r, VoicePhase.THINKING)) continue
+                                // Recognition runs here, on the microphone thread, never on the main thread.
+                                val raw = try {
+                                    transcriber.transcribe(result.audio)
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Transcription failed: ${e.javaClass.name}")
+                                    ""
+                                }
+                                // Cancelled, restarted or interrupted by a tap while recognising: drop the result.
+                                if (!r.current || epoch != turn || phase != VoicePhase.THINKING) continue
+                                val text = if (wakeSeeded) WakeSeed.strip(raw, wakePhrase) else raw
+                                if (wakeSeeded && raw.isNotBlank() && text.isBlank()) {
+                                    // Only the wake phrase was caught; the command is still to come.
+                                    wakeSeeded = false
+                                    session.resume()
+                                    setPhaseIfCurrent(r, VoicePhase.LISTENING)
+                                    continue
+                                }
+                                work = scope.launch {
+                                    if (epoch != turn) return@launch
+                                    if (text.isBlank()) fail("Didn't catch that. Say it again.", listenAgain = true) else respond(text, speak = true)
                                 }
                             }
-                        } else if (!heardSpeech && elapsed > NO_SPEECH_MS) {
-                            fail("I didn't hear anything.")
                         }
                     }
                     else -> {}
                 }
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "Voice loop stopped", t)
-            running = false
-            _state.update { it.copy(phase = VoicePhase.OFF, problem = "Voice stopped: ${t.message ?: t.javaClass.simpleName}") }
-            phase = VoicePhase.OFF
+            // Only the type in the log; these come from the microphone and models, never from what was said.
+            Log.e(TAG, "Voice loop stopped: ${t.javaClass.name}")
+            if (r.current) {
+                mic.stop()
+                _state.update { it.copy(problem = "Voice stopped: ${t.message ?: t.javaClass.simpleName}") }
+                setPhase(VoicePhase.OFF)
+            }
         } finally {
+            silenceWatch?.let { cb -> runCatching { audioManager.unregisterAudioRecordingCallback(cb) } }
             runCatching { record?.stop() }
             runCatching { record?.release() }
             runCatching { wake?.release() }
-            runCatching { utterance?.release() }
+            runCatching { vad?.release() }
             runCatching { transcriber?.release() }
-            _state.update { it.copy(micActive = false) }
+            // A newer loop may already own the screen state.
+            val replaced = run.let { it != null && it !== r && it.current }
+            if (!replaced) _state.update { it.copy(micActive = false, micSilenced = false) }
         }
     }
 
