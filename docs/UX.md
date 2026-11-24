@@ -134,6 +134,54 @@ Added after the main redesign, then reviewed by the design director, the accessi
 - An ambient light sensor would be a better trigger for Automatic than sunrise and sunset.
 - Status dots on the Status page are still colour-coded (words sit beside them).
 
+## Minimalism round
+
+Four reviews of Home and the idle screens (design director, family glance test, calm technology, accessibility) were merged into one list. The aim: the screen shows what is happening and nothing else, without losing a labelled, tappable control for anything people do often.
+
+Before: [`ux/before-minimal/`](ux/before-minimal). After: [`ux/proposed/`](ux/proposed).
+
+| Before | After |
+|---|---|
+| ![Home before](ux/before-minimal/01-home.png) | ![Home with the TV playing](ux/proposed/32-home-tv-playing.png) |
+| ![Fault before](ux/before-minimal/10-home-lights-not-responding.png) | ![Lights unreachable](ux/proposed/35-home-lights-unreachable.png) |
+| ![Timer and list before](ux/before-minimal/40-home-shopping-list-and-timer-paper.png) | ![Timer, alarm and list](ux/proposed/33-home-timer-running.png) |
+| ![Idle before](ux/before-minimal/11-idle-day.png) | ![Idle with the On line](ux/proposed/39-idle-on-line.png) |
+| ![Ringing before](ux/before-minimal/41-ringing-timer-midnight.png) | ![Ringing at night](ux/proposed/41-ringing-timer-night.png) |
+
+More states: [nothing on](ux/proposed/30-home-nothing-on.png), [lights on](ux/proposed/31-home-lights-on.png), [one light without signal](ux/proposed/34-home-fault-one-light.png), [night](ux/proposed/36-home-night.png), [forecast](ux/proposed/37-forecast.png), [first week](ux/proposed/38-home-first-week.png), [Paper](ux/proposed/23-theme-paper.png), [ringing alarm](ux/proposed/42-ringing-alarm-paper.png).
+
+**What changed, and who asked**
+
+- **Room cards** (design director, family). The whole card still toggles. The "N lights" pill became a "›" button (56 dp, "Open Kitchen" to TalkBack) to the per-light panel; a long press opens it too. The status is always a word at 24 sp: "Off", "On 80%", "1 of 2 on". Off rooms show no brightness controls; lit rooms keep − / + and the bar, which no longer repeats "Off" or a percentage already in the status. Off cards lost their outline: one tonal surface, amber only for lit rooms. The tap hint goes after the first tap instead of the eighth.
+- **Brightness drag** (accessibility, bug). Dragging moved the level to wherever the finger landed. It now moves by how far the finger travels, from the current level (`levelAfterDrag`, tested in `HomeLogicTest` and `LevelBarTest`).
+- **Faults said once** (calm technology, family). One line across the top of Home, in words, with what to do and a 56 dp Details button to the right Settings page; the separate warning card is gone. A room with a fault shows ⚠ and "No signal" beside its status, nothing more. When the lights are lost as a whole (Bluetooth, out of range) the line reads "Lights unreachable … Fix" and the cards say a neutral "Unavailable" instead of repeating "Not connected". The idle screen shows at most an amber ⚠ and one word; no red anywhere.
+- **TV** (design director, calm technology). The strip shows only while the TV is on or its state is not known yet. It reads "Living room TV · Netflix", with a larger filled Play/pause, Vol − and Vol +, and More (Mute, Remote, Turn TV off). With the TV known to be off, a "TV" button in the scene row is the touch path to switching it on, because the remote panel has no power key.
+- **Weather** (family). Three forecast tiles became one line, "12° Partly cloudy · Rain 30% · 7–14°", with the rain chance before the range. Tapping it opens the four-day forecast.
+- **Assistant bar** (calm technology, accessibility). A 72 dp strip: mic, "Say 'Hey computer'", "Mic on"/"Mic off" in words, Type. The example request shows in the first week (a new `firstUseAtMillis` setting) and for ten minutes after a request it did not understand. It grows only to show an answer.
+- **Scenes** (design director). Tonal chips without outlines; the chosen one keeps its tick. "All lights off" appears only while a light is on (or as "Turn lights back on" while undo is possible).
+- **Left column** (calm technology). Only what is happening: a running timer (large, with Stop), an alarm or reminder within 12 hours ("Alarm 7:00 tomorrow"), and the shopping list as one row, "Shopping · 4 items", with a large Add. Tapping the row opens the whole list. With nothing to show it is a single quiet "Alarms and lists" link, so alarms stay reachable by touch. A "More below" cue appears whenever this column or a large room grid is clipped.
+- **Night Home** (calm technology). From 22:00 to 07:00 Home uses a Night palette whatever theme was chosen: softer text, a near-black page, and lit rooms as dark warm cards with a warm edge and warm words instead of amber slabs. Its contrast is tested like the other themes'. Like sunset changes, the switch waits for the idle clock.
+- **Idle** (family). One quiet line, "On: Living room, TV", when anything is on, and the next alarm within 12 hours. Otherwise unchanged.
+- **Ringing** (family). What is ringing ("Pasta timer", "Gym", the reminder's words) is the largest text; the clock is small at the top. At night the Stop slab is warm amber with dark text (7:1), not white.
+- **Rail** unchanged: its labels are needed.
+
+**The one disagreement: − / + on room cards.** The calm-technology and design-director reviews wanted the step buttons gone, leaving a drag-only bar, so a lit card is as quiet as an off one. Accessibility refused: a drag is hard with a tremor or wet hands, and the step buttons are the precise, one-tap way to change brightness. Resolved by showing them only where they can do something: an off room has no brightness controls at all, a lit room keeps − / + at 56 dp beside the bar. Brightness is never drag-only.
+
+**Checked against the accessibility rules**
+
+- Targets: every new control is at least 56 dp (chevron, − / +, Details/Fix, weather line, TV buttons and menu items, Add, Type, mic).
+- Text: nothing under 16 sp; room status words 24 sp.
+- Contrast: unchanged themes still pass `PaletteTest`; the Night palette, the night lit-room colours and the night Stop slab are checked in `HomeLogicTest`.
+- Two ways: on/off is fill, bulb glyph and the status word; faults are ⚠ and words; the mic is a dot and "Mic on"/"Mic off".
+- TalkBack: room cards are switches with a state description ("1 of 2 on"); the brightness bar is its own node; the chevron reads "Open Kitchen".
+- Nothing new hides by itself; actions fire on release, not on touch-down; snackbars stay 10 s.
+
+**Left for later**
+
+- The "Turn lights back on" undo still disappears after 20 seconds, and the list's tick-off undo after 6; both predate this round.
+- Changing the theme in Settings between 22:00 and 07:00 shows no change on screen until morning, because Night overrides it.
+- The More menu is not in a screenshot: Robolectric does not capture popups in the root image.
+
 ## Not done
 
 Raised by reviewers and left for later:
