@@ -49,14 +49,30 @@ first word) are part of the training data instead.
 `tv_home`, `tv_back`, `tv_up`/`down`/`left`/`right`, `tv_select`, `tv_menu`, `tv_settings`,
 `tv_channel_up`/`down`, `tv_volume_up`/`down`, `tv_set_volume`, `tv_open_app`, `timer_start`,
 `timer_cancel`, `timer_status`, `time_time`, `time_date`, `weather`, `news`, `home_status`,
-`followup_target`, `undo`, `other`.
+`followup_target`, `undo`, `run_routine`, `other`.
 
-Already trained, for tools other branches are adding: `alarm_set`, `alarm_cancel`, `reminder_set`,
-`list_add`, `list_remove`, `list_show`, `run_routine` (slots `time`, `day`, `task`, `duration`,
-`item`, `list`, `routine`). Their rows in `intents.json` name provisional tools (`set_alarm`,
-`cancel_alarm`, `set_reminder`, `add_to_list`, `remove_from_list`, `read_list`, `run_routine`) and
-arguments; when those tools merge, align the names in the table (data only). Until then the planner
-sees no such tool and hands these sentences to the language model, as before.
+Alarms, reminders and lists, one intent per action of the real tools (`core/TimeTools.kt`), each
+row a constant `action`:
+
+| Intent | Tool call | Slots → arguments |
+|---|---|---|
+| `alarm_set` | `alarm` set | `time` (required), `day`, `repeat`, `label` |
+| `alarm_cancel` | `alarm` cancel | `time`; `day` accepted, not used |
+| `alarm_cancel_all` | `alarm` cancel_all | none ("cancel all alarms for tomorrow" goes to the language model) |
+| `alarm_list` | `alarm` list | `day` accepted, not used |
+| `alarm_stop` / `alarm_snooze` | `alarm` stop / snooze | snooze: `duration` → `minutes` (integer, "ten more minutes" → 10) |
+| `reminder_set` | `reminder` add | `task` → `text` (required), `time`, `day`, `duration` → `in` |
+| `reminder_list` / `reminder_cancel_all` | `reminder` list / cancel_all | |
+| `reminder_cancel` | `reminder` cancel | `task` → `about` |
+| `list_add` / `list_remove` | `lists` add / remove | `item` → `items` (required), `list` |
+| `list_show` / `list_clear` | `lists` read / clear | `list` |
+
+Times, days, repeats, durations and items go to the tools as said ("half past six", "this
+afternoon", "every weekday", "eggs and bread"), because the tools read those words themselves
+(`ClockWords`, `ListBook.splitItems`). The planner only checks that the tool will understand them
+(`clock_said`, `day_said`, `repeat_said`, `duration_said`: "half six" or "next week" go to the
+language model) and normalises two values: snooze `minutes` to an integer and the list name to
+`shopping` or `todo` (`list_name`; any other list, such as "packing", goes to the language model).
 
 ## Retraining
 
@@ -71,7 +87,7 @@ fine-tunes `google/bert_uncased_L-4_H-256_A-4` (`train/train.py`, deterministic 
 `nlu/assets/nlu/model.bin`, `vocab.txt` and the Kotlin parity fixtures (`train/export.py`). The app
 packages `nlu/assets` as assets; JVM tests and the evaluation read the same files.
 
-**Adding an intent** (as was done for alarms, reminders, lists and `run_routine`):
+**Adding an intent** (as was done for alarms, reminders and lists):
 
 1. Add its sentences to `nlu/train/templates.py` under a new intent name, with slots in brackets,
    e.g. `"alarm_set": [(5, "<PRE> (set|make) an alarm (for|at) [TIME]")]`. Reuse slot generators or
@@ -79,9 +95,10 @@ packages `nlu/assets` as assets; JVM tests and the evaluation read the same file
    sentences from `OTHER`, and the matching CLINC150 intents from `CLINC_EXCLUDE_IDS`'s complement
    (they are "other" otherwise). Give it a count in `COUNTS`.
 2. Add its row to `nlu/assets/nlu/intents.json`, e.g.
-   `"alarm_set": {"tool": "set_alarm", "slots": {"time": {"arg": "time", "as": "clock_time", "required": true}}}`
-   (converters: `text`, `percent`, `step`, `count`, `seconds`, `clock_time`, `white_tone`, `color`,
-   `day`, `scene`, `light_target`, `status_target`, `tv_app`, `ignore`).
+   `"alarm_set": {"tool": "alarm", "args": {"action": "set"}, "slots": {"time": {"arg": "time", "as": "clock_said", "required": true}}}`
+   (converters: `text`, `percent`, `step`, `count`, `seconds`, `minutes`, `clock_time`, `clock_said`,
+   `day_said`, `repeat_said`, `duration_said`, `list_name`, `white_tone`, `color`, `day`, `scene`,
+   `light_target`, `status_target`, `tv_app`, `ignore`).
    A row whose tool the app does not register is ignored (the sentence goes to the language model).
 3. Run `nlu/train.sh`, then the tests and `./gradlew :assistant:eval`; add a few cases to the
    hand-written sets in `nlu/data`.
@@ -97,17 +114,29 @@ set). Each prints per-category scores, wrong actions, coverage, a per-intent con
 threshold sweep and the time per sentence. Without the language model, "passed" counts only what
 the command model does itself; the rest is "sent to the language model".
 
+Lights are judged by their effect on the devices. Alarm, reminder and list calls are judged the same
+way (`eval/AgendaJudge.kt`): the expected call and the call made each run through the real tool on
+their own copy of a fixed agenda, at a fixed clock (Wednesday 10:00), and the alarms, reminders and
+list items they leave must be the same. So "half past six" and "6:30", or "4" with "this afternoon"
+and "4 pm" with "today", are the same alarm, and another hour, day, text or list is a wrong action.
+Calls that change nothing there (list, stop, read) are compared by action, snooze by its minutes.
+The other information tools are still compared by their arguments.
+
 Data sets:
 
-- **Generated** (train 67k including 12k CLINC150 sentences as "other", validation 8k): validation uses held-out name lists and a different seed.
-- **Dev** (`nlu/data/dev.txt`, 174 hand-written sentences, intent and slots marked): used to choose
-  model and settings. Its failures were looked at to fix data problems, so it is not a test.
+- **Generated** (train 75k including 12k CLINC150 sentences as "other", validation 9k): validation uses held-out name lists and a different seed.
+- **Dev** (`nlu/data/dev.txt`, 206 hand-written sentences, intent and slots marked; the last 32,
+  for alarms, reminders and lists, were added with them): used to choose model and settings. Its
+  failures were looked at to fix data problems, so it is not a test.
 - **Hand-written test** (`nlu/data/handwritten-test.json`, 120 templates → 258 cases): written before
   the generator, never trained on. Its failures were not used for tuning, except the wrong actions,
   which were looked at once (all three are "no, go back" after a lights command, read as the TV's Back
-  key).
-- **eval/templates.json** (228 cases): its phrasings were folded into the generator's phrase lists by
-  hand, so it is not held out; it shows the new model does what the old rules did.
+  key). When the alarm, reminder and list intents were added, three of its "negative" cases ("set an
+  alarm for seven", "add eggs to the shopping list", "remind me to call the dentist tomorrow") had
+  been written as "nothing" because the app had no such tools; they now expect the tool call.
+- **eval/templates.json** (552 cases, 158 of them alarms, reminders and timers and 93 lists): its
+  phrasings were folded into the generator's phrase lists by hand, so it is not held out; it shows the
+  model does what the old rules did and covers the tools' phrasings.
 - **Blind** (302 cases, a home with unusual names, written by someone who never saw the generator):
   scored once at the end; not committed.
 
@@ -118,6 +147,49 @@ frozen), threshold **0.88**. Numbers without the language model: "handled" means
 acted (or answered) itself; everything else went to the language model. A **wrong action** is a
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
+
+### Alarms, reminders and lists (iteration 9, shipped)
+
+Same architecture and settings, retrained with the 14 alarm, reminder and list intents above, hard
+negatives against timers, home status, the TV and talk about alarms and lists, and more bare common
+room names ("turn off the bedroom" had dropped to 0.70 confidence in an intermediate run). "Before"
+is the previous model (iteration 7) with the six old alarm and list rows sent to the language model
+(judged before the effect judging existed; it changes nothing there, since every alarm, reminder and
+list case went to the language model or to another tool).
+
+| Set | | Handled (in-domain) | Correct when handled | Wrong actions in-domain | Wrong actions on negative + ambiguous |
+|---|---|---|---|---|---|
+| eval/templates.json, 552 | before | 46.4% | 97.6% | 6 / 526 | 0 / 26 |
+| | **after** | **88.8%** | **100%** | **0 / 526** | **0 / 26** |
+| hand-written test, 258 | before | 91.7% | 98.5% | 3 / 218 | 0 / 40 |
+| | **after** (3 cases moved from negative, see above) | **91.4%** | **98.5%** | **3 / 221** | **0 / 37** |
+| **blind, 302** | before (iteration 7) | 69.8% | 89.5% | 10 / 222 | 7 / 80 |
+| | **after** | **62.2%** | **89.6%** | **9 / 222** | **6 / 80** |
+
+Templates per category after (cases / passed / handled / wrong): time (alarms, reminders, timers)
+158/151/151/0, lists 93/89/89/0, routines 67/40/37/0, simple 86/83/82/0, followup 32/32/27/0,
+natural 50/36/33/0, info 18/18/18/0, tv 15/15/15/0, undo 17/17/17/0, negative 16/16/0/0. Before:
+time 158/24/28/4 (snooze phrases as timers, "which alarms are on" as home status), lists 93/0/0/0,
+routines 67/29/28/2.
+
+Dev: 99.4% intent / 97.7% exact on the original 174 sentences (iteration 7: 98.9 / 97.7), 100 / 100
+on the 32 new ones. Validation (held-out names): 99.1 / 97.8.
+
+**The blind set has no alarm, reminder or list cases, and on it this model handles less**: 62.2% of
+in-domain cases against 69.8%, with about the same accuracy when it acts and 15 wrong actions
+instead of 17 (two of them now a list or routine call on a sentence that wanted nothing). By
+category (cases / passed / handled / wrong): lights 71/35/37/2, scenes 15/5/5/0, tv 31/24/25/1,
+timers 15/12/12/0, info 25/19/19/0, followup 25/14/16/2, noisy 40/20/24/4, negative 60/56/4/4,
+ambiguous 20/18/2/2. The loss is in confidence on unusual names (scenes, lights) and some timers;
+14 more intents share the same encoder. It was scored once, on the final weights, after all
+choices were made; nothing was tuned on it. Whether to trade this for the new coverage is the
+owner's call; the previous weights are in git (commit 4acd9b4).
+
+Speech end to end: 21 of 24 spoken commands (one fewer than before: "Movie night" heard correctly
+now scores 0.85 on "night", just under the threshold; probably a side effect of teaching "night
+night" as not a command after it had activated the Movie Night scene) and 12 of 12 wake-phrase-plus-command cases.
+
+The tables below are for iteration 7.
 
 ### Against the old rules
 
@@ -201,6 +273,9 @@ All on the same generated data unless noted; validation = held-out names and see
 | 7c | L2-H256 | same data | 3, 2e-4 | 98.8 / 96.5 | 98.3 / 95.4 | |
 | 7d | MiniLM-L6 (22.6M) | same data | — | — | — | not finished: over 35 minutes for one epoch on the shared machine; 2x the latency and size |
 | 8 | L4-H256 | more full stops in the noise | 3, 1.5e-4 | 98.9 / 97.5 | 99.4 / 98.3 | not shipped: lower confidence on "turn off the kitchen" |
+| 9a | L4-H256 | + 14 alarm, reminder, list intents, hard negatives; 74k | 3, 1.5e-4 | 99.0 / 97.3 | 99.0 / 98.1 (206) | "turn on the kitchen" → other 0.79; common rooms rare as bare targets |
+| 9b | L4-H256 | + bare common rooms, "night night" as other | 3, 1.5e-4 | 99.1 / 97.8 | 99.5 / 98.5 | "turn off the bedroom" 0.70 |
+| 9 | **L4-H256** | **more bare common rooms in lights_off** (shipped) | **3, 1.5e-4** | **99.1 / 97.8** | **99.5 / 98.1** | templates 0 wrong; blind coverage 62.2% |
 
 L4-H256 was kept over L4-H128 (7b) because it is 3 points better on validation with held-out names,
 which is what a new home looks like, at 15-20 ms instead of 4-5 ms. L4-H128 is the choice if the
@@ -211,7 +286,8 @@ iteration 7 with the first confidence measure, again after the confidence was ch
 and I- tags of one slot together (prompted by the speech check, not by blind failures: it moved
 blind coverage at 0.9 from 67.6% to 69.4% and wrong actions from 13 to 15), and finally at the
 shipped threshold. The threshold was chosen from these curves. No blind sentence or failure was
-read, and nothing was trained after scoring. The old rules were scored on it once.
+read, and nothing was trained after scoring. The old rules were scored on it once. Iteration 9
+was scored once, on its final weights, with only the summary and per-intent counts printed.
 
 ## Runtime: why not ONNX Runtime
 
@@ -233,6 +309,6 @@ same sentences, accents, CJK, emoji and over-long words included). The speech ch
   waits for the JIT (the app warms the model up at start).
 - Accuracy on real voices and the real recogniser output in a kitchen; the training noise imitates
   the synthetic-voice errors seen so far.
-- The blind wrong-action rate (5.6% at 0.88) is too high for the owner's rule; see the threshold
+- The blind wrong-action rate (5.0% at 0.88 for iteration 9, 5.6% for iteration 7) is too high for the owner's rule; see the threshold
   table. More "other" data like overheard speech and statements, and a second-opinion check on
   low-margin cases, are the next things to try.
