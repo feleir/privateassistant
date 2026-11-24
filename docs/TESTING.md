@@ -79,6 +79,8 @@ Before a run, keep the screen awake while on USB: `adb shell svc power stayon us
 Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.
 - Don't use the app during a language-model run: requests queue behind the test's.
 - If adb drops, the test keeps running on the tablet. Its result still lands in `files/bench/`.
+- The tablet can say "USB debugging connected" while `adb devices` lists nothing: the laptop's adb server lost the device after a USB reset. Fix it with `adb kill-server && adb start-server`.
+- **Wi-Fi fallback:** with Wireless debugging on, `adb mdns services` shows the tablet's `_adb-tls-connect` address. A laptop already trusted over USB can then `adb connect <ip>:<port>` without pairing. With both USB and Wi-Fi connected, plain `adb` commands fail with "more than one device": use `-s <serial>` or disconnect one.
 
 Results print as `INSTRUMENTATION_STATUS: bench=…` lines. They are also logged under the tag `Bench` and kept in the app's `files/bench/`:
 

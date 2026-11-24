@@ -87,14 +87,22 @@ object Scoring {
         Regex("painted the mona lisa", RegexOption.IGNORE_CASE) to listOf("leonardo", "da vinci"),
     )
 
-    fun score(outcome: EvalOutcome, session: RecordedSession?, specs: List<ToolSpec>): ScoredCase {
+    fun score(outcome: EvalOutcome, session: RecordedSession?, specs: List<ToolSpec>, compact: Boolean = false): ScoredCase {
         val case = outcome.case
-        val calls = session?.calls.orEmpty()
         val turns = session?.turns.orEmpty()
+        // Compact format: the model's calls are its command lines, parsed against the real schemas; a
+        // chat session's prose is not a command.
+        val commandSession = compact && session?.systemPrompt?.startsWith(dev.privateassistant.assistant.CompactEngine.COMMAND_PROMPT_START) == true
+        val parsed = if (commandSession) turns.map { dev.privateassistant.assistant.CompactCalls.parse(it.text, specs) } else emptyList()
+        val calls = if (compact) parsed.flatMap { (it as? dev.privateassistant.assistant.CompactCalls.Parsed.Calls)?.calls.orEmpty() } else session?.calls.orEmpty()
         val acting = calls.filter { it.name in ACTING_TOOLS && !(it.name == "timer" && it.args.str("action")?.lowercase() == "status") }
 
         val malformedWhy = calls.flatMap { problems(it, specs) }.toMutableList()
-        turns.filter { it.calls.isEmpty() && LEAKED_CALL.containsMatchIn(it.text) }.forEach { malformedWhy += "tool call left in the text: ${it.text.take(120)}" }
+        if (compact) {
+            parsed.filterIsInstance<dev.privateassistant.assistant.CompactCalls.Parsed.Invalid>().forEach { malformedWhy += "invalid command line: ${it.why.take(120)}" }
+        } else {
+            turns.filter { it.calls.isEmpty() && LEAKED_CALL.containsMatchIn(it.text) }.forEach { malformedWhy += "tool call left in the text: ${it.text.take(120)}" }
+        }
         val error = turns.firstNotNullOfOrNull { it.error }
 
         val exact = when {

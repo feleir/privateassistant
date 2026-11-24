@@ -18,7 +18,7 @@ private const val USAGE = """
 Evaluates an on-device language model the way the app uses it, every request sent to the model.
 
   run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
-            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off]
+            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact]
             [--categories a,b] [--per-placeholder 3]
   compare:  --compare DIR [DIR ...] [--out FILE.md]
   variants: --list-variants
@@ -103,11 +103,12 @@ private fun run(opts: Map<String, String>) {
     System.err.println("$label: ${cases.size} cases, variant ${variant.name}, home ${File(homeSpec).name}")
     val engine = JvmLiteRtLlmEngine(modelFile, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), threads)
     val recorder = RecordingEngine(engine, variant)
+    val compactEngine = if (opts["format"] == "compact") dev.privateassistant.assistant.CompactEngine(recorder) else null
     val started = System.nanoTime()
     var mark = 0
     val perCase = ArrayList<RecordedSession?>()
     val report = runBlocking {
-        EvalRunner(devices, config, recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off", skipReplyAfterActions = opts["skip-reply"] != "off")
+        EvalRunner(devices, config, compactEngine ?: recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off", skipReplyAfterActions = opts["skip-reply"] != "off")
             .run(cases) { done, total ->
                 synchronized(recorder.sessions) {
                     // The last session opened during a case is the case's own request; earlier ones are its "before" lines.
@@ -117,8 +118,8 @@ private fun run(opts: Map<String, String>) {
                 if (done % 10 == 0 || done == total) System.err.println("  $done / $total  (%.1f min)".format((System.nanoTime() - started) / 6e10))
             }
     }
-    val specs = recorder.sessions.firstOrNull()?.tools.orEmpty()
-    val scored = report.outcomes.mapIndexed { i, o -> Scoring.score(o, perCase.getOrNull(i), specs) }
+    val specs = compactEngine?.specs ?: recorder.sessions.firstOrNull()?.tools.orEmpty()
+    val scored = report.outcomes.mapIndexed { i, o -> Scoring.score(o, perCase.getOrNull(i), specs, compact = compactEngine != null) }
     val summary = Summary.of(
         scored, label, modelFile.name, modelFile.length() / 1_000_000, variant.name, File(caseSpec).name, File(homeSpec).name,
         warmUpSeconds = report.warmUpMillis?.div(1000.0), loadSeconds = engine.loadSeconds, reusedInstructions = engine.reusesInstructions,

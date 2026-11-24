@@ -38,6 +38,73 @@ Each request reads only about 35 new tokens, so `clone()` of the processed instr
 
 **Mac, all 552 built-in cases, Gemma alone with the skip:** 77% right, 1% wrong actions, 3% malformed, median 1.3 s on the M2.
 
+### Candidate models with a short prompt (tablet, 24 November, late)
+
+`SmallModelBenchmark` settings, the same for every model:
+- a ~150-token instruction with the home's names and a compact command-line format;
+- no tool declarations;
+- context 1,024, or 2,048 for E2B;
+- processed instructions reused per request;
+- CPU;
+- at most 16 output tokens.
+
+| Model | Load + instructions | Median per command | Writing | Peak memory | Output |
+|---|---|---|---|---|---|
+| FunctionGemma 270M (community LiteRT build) | 4.0 + 2.0 s | 1.9 s | 17.8 tok/s | 1.6 GB | fluent but wrong (untrained) |
+| Qwen3-0.6B, 4-bit | 4.6 + 3.5 s | 4.4 s | 12.1 tok/s | 1.9 GB | empty: the prompt was not templated |
+| Qwen3-0.6B, int8 | 6.4 + 7.5 s | 12.8 s | 3.2 tok/s | 3.9 GB | empty |
+| **Gemma 4 E2B** | **2.6 + 4.7 s** | **1.6 s** | 9.9 tok/s | **1.9 GB** | right commands zero-shot on 8 of 11 hand-picked requests, including "I'll do the kitchen myself" → `none` |
+
+**What this means:**
+- Most of Gemma's cost came from the prompt: 13 tool declarations, 2,300 tokens and native tool-call syntax. Its size was not the problem.
+- Qwen is out on LiteRT.
+- FunctionGemma would still need fine-tuning, and saves only about 0.3 GB over E2B.
+
+**Candidate architecture: one model.**
+1. The command model.
+2. Then Gemma 4 E2B with the compact, schema-derived command format (proposal B's format, without fine-tuning). Code parses and validates its line against `ToolSpec` and the veto can block it.
+3. A `chat` answer goes to a short chat conversation on the same loaded engine.
+
+**Next:** score the compact format on the 552 built-in cases and the blind set before adopting it.
+
+### Compact format scored (Mac M2, Gemma 4 E2B alone, all 552 built-in cases)
+
+The code is in `assistant/.../CompactCalls.kt` and `CompactEngine.kt`; run it with `llmeval --format compact`. The parser only checks the model's line against `ToolSpec`. An invented action such as `action=dim` is refused, never rewritten. Values are normalised the way the command model's are ("40 percent" → 40).
+
+| Variant | Right | Wrong actions | Wrong on do-nothing | Malformed | Median | Load + instructions + first reply |
+|---|---|---|---|---|---|---|
+| Native tool declarations (today) | 77% | 1% | 0/26 | 3% | 1.3 s | 21.3 s |
+| Compact, one-line descriptions | 60% | 2% | 2/26 | 7% | 0.7 s | – |
+| Compact, full descriptions (~1,530 tokens) | 68% | 1% | 1/26 | 9% | 0.7 s | 5.4 s |
+| Compact, full descriptions + 6 examples from other homes | 75% | 1% | 0/26 | 2% | 0.8 s | 6.5 s |
+
+**What changed between variants:**
+- Cutting descriptions to one sentence lost what the tools mean: the routine names, the default list, and "there is no dim action".
+- The examples fixed the invented `action=dim` and `action=brighten`.
+
+**Compact versus native tools:**
+- Compact is better on simple commands (84 vs 74 of 86), natural phrasing, follow-ups, routines and undo.
+- It is worse on alarms and reminders (79 vs 114 of 158). There it fills in optional arguments nobody said (`day=Tuesday`, `repeat=daily`). It also read "are the bedroom lights on" as "turn them on".
+
+A last variant tells the model to leave out unsaid arguments and adds an alarm example and a status example. The blind set is scored once on the final variant; that result is below.
+
+**Final variant (v4) and the blind set.** Mac, Gemma alone, veto on in both:
+
+| | Built-in 552, native | Built-in 552, compact v4 | Blind 302, native | Blind 302, compact v4 |
+|---|---|---|---|---|
+| Right | 77% | 76% | 72% | 73% |
+| Wrong actions | 1% | 1% | **4% (12)** | 6% (18) |
+| Wrong on do-nothing | 0/26 | 0/26 | **11/80** | 14/80 |
+| Malformed | 3% | 2% | 6% | 3% |
+| Median | 1.3 s | 0.8 s | 1.4 s | **0.8 s** |
+| Load + instructions + first reply | 21.3 s | ~6.5 s | 11.0 s | **8.0 s** |
+
+The two formats are equally accurate, and compact is about twice as fast. On the tablet, compact also means about 7 s instead of 30–45 s cold, and about 1 GB less memory.
+
+**Not adopted yet.** On the blind set compact made 6 more wrong actions, concentrated in ambiguous requests (8 vs 5) and lights (4 vs 1). That is within noise at n=302 but in the direction decision rule 1 forbids.
+
+The native prompt's measured sentence about names that don't exist ("call no tool and say so or ask which one") has only a weaker paraphrase in the compact instructions. Porting it is the obvious next change. The frozen blind set has now been used for this decision, so the next comparison must be on **blind set 2** (day 6–7 of the plan), not on the frozen set again.
+
 ## Revised next steps (24 November, after the tablet measurements)
 
 The multi-tier plan below still stands, and the tablet numbers make the middle tier urgent. Every request that falls through the command model costs 4–6 s, or 30–45 s cold, plus 2.7 GB of memory. The goal is for Gemma to load only for questions and conversation.
