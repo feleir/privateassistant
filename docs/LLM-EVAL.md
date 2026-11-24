@@ -11,11 +11,12 @@ Gemma 4 E2B run (2.0 s per request, 18.6 tokens/s) had the CPU mostly to itself.
   built-in cases and 65 % of the blind set, but on the blind set it **acted on 46 % of the requests that should
   change nothing** (negative 21/60, ambiguous 16/20). That is the number to fix.
 * **The new instructions and tool descriptions** (now in `Assistant.kt`, `HomeTools.kt`, `Info.kt`, `Timers.kt`)
-  raise it to 84 % right on the built-in cases and 84 % on the dev set, with malformed calls 5 % → 3 %; blind-set
-  numbers below. Prompting does **not** reliably stop it acting on do-nothing requests (dev 5/23 before and after).
+  raise it to 84 % right on the built-in cases and 84 % on the dev set (blind 65 % → 69 %), with malformed calls
+  5 % → 3 % (blind 4 % → 2 %). Prompting does **not** reliably stop it acting on do-nothing requests (dev 5/23 before and after).
 * **A grounding check in code** (act on a light or scene only if the user named it, or said "all"/"every…";
   forgive invented actions like `"dim"`) takes wrong actions to 0/228 built-in and 2 % dev, with accuracy 86 % / 90 %.
-  Proposed below; measured by simulation in the harness, not yet in `Assistant.kt`.
+  On the blind set it cuts wrong actions from 15 % to 5 % (do-nothing 34/80 → 14/80) and raises right answers
+  69 % → 77 %. Proposed below; measured by simulation in the harness, not yet in `Assistant.kt`.
 * **None of the published small models is usable as-is**: FunctionGemma "mobile actions" cannot even read the
   app's instructions (1024-token context), Qwen3-0.6B refuses ("None of the provided tools…"), Qwen3-1.7B
   hallucinates and is slower than Gemma. **Gemma 4 E4B** is the most accurate (86 % with the *original* text,
@@ -112,21 +113,21 @@ Blind set, Gemma 4 E2B, before and after:
 |---|---|---|---|---|---|
 | original | 65 % | 16 % | 21/60 | 16/20 | 4 % |
 | v4 (app now) | 69 % | 15 % | 18/60 | 16/20 | 2 % |
-| v4-guarded (proposal) | BLIND_G |
+| **v4-guarded** (proposal) | **77 %** | **5 %** | **7/60** | **7/20** | 0 % |
 
 Blind set by category (right / wrong action):
 
 | Category | E2B original | E2B v4 | E2B v4-guarded | Qwen3-0.6B |
 |---|---|---|---|---|
-| lights (71) | 46 / 5 | 53 / 7 | G_LIGHTS | 9 / 0 |
-| scenes (15) | 13 / 1 | 14 / 1 | G_SCENES | 2 / 0 |
-| tv (31) | 20 / 1 | 19 / 1 | G_TV | 2 / 0 |
-| timers (15) | 14 / 0 | 12 / 0 | G_TIMERS | 4 / 0 |
-| info (25) | 21 / 0 | 22 / 0 | G_INFO | 0 / 0 |
-| follow-up (25) | 14 / 1 | 15 / 0 | G_FOLLOWUP | 5 / 0 |
-| noisy (40) | 26 / 3 | 27 / 1 | G_NOISY | 1 / 0 |
-| negative (60) | 39 / 21 | 42 / 18 | G_NEGATIVE | 60 / 0 |
-| ambiguous (20) | 4 / 16 | 4 / 16 | G_AMBIGUOUS | 17 / 3 |
+| lights (71) | 46 / 5 | 53 / 7 | 54 / 1 | 9 / 0 |
+| scenes (15) | 13 / 1 | 14 / 1 | 14 / 0 | 2 / 0 |
+| tv (31) | 20 / 1 | 19 / 1 | 22 / 0 | 2 / 0 |
+| timers (15) | 14 / 0 | 12 / 0 | 13 / 0 | 4 / 0 |
+| info (25) | 21 / 0 | 22 / 0 | 22 / 0 | 0 / 0 |
+| follow-up (25) | 14 / 1 | 15 / 0 | 12 / 0 | 5 / 0 |
+| noisy (40) | 26 / 3 | 27 / 1 | 30 / 1 | 1 / 0 |
+| negative (60) | 39 / 21 | 42 / 18 | 53 / 7 | 60 / 0 |
+| ambiguous (20) | 4 / 16 | 4 / 16 | 13 / 7 | 17 / 3 |
 
 Qwen3-0.6B's "right" comes almost entirely from doing nothing: it declines nearly every command.
 FunctionGemma mobile-actions on the blind set: 28 % right, all of it do-nothing cases, because every request failed
@@ -180,7 +181,10 @@ tablet beside the speech models that is tight. A 270M FunctionGemma decodes ~6�
 ## Recommendation
 
 1. Keep **Gemma 4 E2B** as the default second stage, with the new text (done) and the grounding check (proposed).
-   On the built-in and dev sets that is 86–90 % right with 0–2 % wrong actions, against 67–77 % and 1–4 % before.
+   On the built-in and dev sets that is 86–90 % right with 0–2 % wrong actions, against 67–77 % and 1–4 % before;
+   on the blind set 77 % right and 5 % wrong actions, against 65 % and 16 %. The remaining blind failures are
+   mostly do-nothing requests that name a real device (negative 7/60, ambiguous 7/20): that is where the NLU stage
+   or a fine-tuned model has to help.
 2. Do not switch to Qwen3 or the published FunctionGemma: both are worse at this task than Gemma 4 E2B as shipped.
    Gemma 4 E4B is more accurate out of the box but does not pay for its size, speed and memory once E2B has the
    new text and the guard.
