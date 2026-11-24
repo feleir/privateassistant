@@ -1,0 +1,46 @@
+// Measures the on-device language model on this computer: the same LiteRT-LM library (its desktop
+// build), the same instructions, tools and limits as the app, over the assistant's evaluation cases
+// with the rules skipped. See docs/LLM-EVAL.md.
+//
+//   ./gradlew :llmeval:run --args="--model /path/to/gemma-4-E2B-it.litertlm --out build/reports/gemma4-e2b"
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    application
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(project(":assistant"))
+    implementation(libs.litertlm.jvm)
+    implementation(libs.coroutines.core)
+    implementation(libs.serialization.json)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.coroutines.test)
+}
+
+application {
+    mainClass.set("dev.privateassistant.llmeval.MainKt")
+    applicationDefaultJvmArgs = listOf("-Xmx2g")
+}
+
+tasks.named<JavaExec>("run") {
+    // Relative --out paths land in this module's folder, not wherever Gradle was started.
+    workingDir = projectDir
+}
+
+tasks.test {
+    // A test reads the app's engine source to keep the two engines' settings in step.
+    systemProperty("app.engine.source", rootProject.file("app/src/main/kotlin/dev/privateassistant/app/llm/LiteRtLlmEngine.kt").path)
+    // A real model enables the end-to-end smoke test: -Pllmeval.model=/path/model.litertlm
+    (findProperty("llmeval.model") as String?)?.let { systemProperty("llmeval.model", it) }
+    maxHeapSize = "2g"
+}
