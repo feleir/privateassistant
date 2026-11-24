@@ -1,10 +1,50 @@
 import java.net.URI
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/**
+ * Release identity, all supplied from outside the repository. Each value is read from a Gradle property
+ * (-P or ~/.gradle/gradle.properties) or else an environment variable of the same name. See docs/RELEASING.md.
+ */
+fun outside(name: String): String? = (findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() }
+
+/** Number of commits up to HEAD; every build of a later commit gets a higher versionCode. CI must clone with full history. */
+val commitCount: Int = outside("PA_VERSION_CODE")?.toInt() ?: runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
+}.getOrElse {
+    logger.warn("w: Could not count git commits; versionCode falls back to 1. Set PA_VERSION_CODE to override.")
+    1
+}
+
+/** "1.2.3" when building the tag v1.2.3, otherwise "0.1.<commit count>". */
+val releaseVersionName: String = outside("PA_VERSION_NAME")
+    ?: System.getenv("GITHUB_REF_NAME")?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }?.removePrefix("v")
+    ?: runCatching {
+        providers.exec { commandLine("git", "describe", "--tags", "--exact-match", "--match", "v*"); isIgnoreExitValue = true }
+            .standardOutput.asText.get().trim().removePrefix("v").takeIf { it.isNotEmpty() }
+    }.getOrNull()
+    ?: "0.1.$commitCount"
+
+/** The release key file: PA_KEYSTORE_FILE as is, or PA_KEYSTORE_BASE64 decoded into the build directory (never into the source tree). */
+val releaseKeystore: File? = outside("PA_KEYSTORE_FILE")?.let { file(it) }
+    ?: outside("PA_KEYSTORE_BASE64")?.let { encoded ->
+        layout.buildDirectory.file("signing/release.keystore").get().asFile.apply {
+            parentFile.mkdirs()
+            writeBytes(Base64.getMimeDecoder().decode(encoded))
+        }
+    }
+val releaseSigning: Boolean = releaseKeystore != null && listOf("PA_KEYSTORE_PASSWORD", "PA_KEY_ALIAS", "PA_KEY_PASSWORD").all { outside(it) != null }
+if (!releaseSigning && gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
+    logger.warn(
+        "w: No release key supplied (PA_KEYSTORE_FILE or PA_KEYSTORE_BASE64, PA_KEYSTORE_PASSWORD, PA_KEY_ALIAS, PA_KEY_PASSWORD). " +
+            "The release APK is signed with the DEBUG key: fine for testing, but it cannot later be updated by a properly signed build without uninstalling.",
+    )
 }
 
 android {
@@ -15,15 +55,28 @@ android {
         applicationId = "dev.privateassistant.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = commitCount
+        versionName = releaseVersionName
         ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    signingConfigs {
+        if (releaseSigning) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = outside("PA_KEYSTORE_PASSWORD")
+                keyAlias = outside("PA_KEY_ALIAS")
+                keyPassword = outside("PA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // Not debuggable: nobody with a USB cable can read the light and TV keys out of the app's storage.
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName(if (releaseSigning) "release" else "debug")
         }
     }
 

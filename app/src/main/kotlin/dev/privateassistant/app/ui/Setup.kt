@@ -149,7 +149,7 @@ fun LightsSetup(graph: AppGraph) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             QuietButton("Reconnect") { graph.casambi.reconnect() }
-            ConfirmButton("Remove this network", "Remove ${settings.casambiName ?: "this network"}? Its lights disappear from the tablet until you add it again.", "Remove") { graph.casambi.forget() }
+            PinConfirmButton(graph, "Remove this network", "Remove ${settings.casambiName ?: "this network"}? Its lights disappear from the tablet until you add it again.", "Remove") { graph.casambi.forget() }
         }
         return
     }
@@ -231,7 +231,7 @@ fun TvSetup(graph: AppGraph) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Problem(error)
-        ConfirmButton("Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
+        PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
         return
     }
 
@@ -452,7 +452,7 @@ fun WeatherSetup(graph: AppGraph) {
     Problem(cityError)
     if (location.blocked) PermissionBlocked("Location")
     else QuietButton("Use this tablet's location instead") { if (location.granted) graph.detectLocation(force = true) else location.ask() }
-    Note("Asks for approximate location only: accurate to about a kilometre, never an address.")
+    Note("Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet's own location service, run by Amazon or Google, which may use nearby Wi-Fi networks.")
 }
 
 @Composable
@@ -476,5 +476,8 @@ fun HomeScreenSetup() {
 }
 
 const val PRIVACY_STATEMENT =
-    "Everything you say is processed on this tablet. No audio or transcript is stored or leaves it. " +
-        "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi."
+    "What you say is processed on this tablet. No audio or transcript is stored or leaves it. " +
+        "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. " +
+        "A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, " +
+        "and “use this tablet's location” goes through the tablet's own location service, run by Amazon or Google. " +
+        "The tablet's own software, including Alexa, sends its own data whatever this app does; turn off Alexa hands-free in the tablet's settings."

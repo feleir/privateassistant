@@ -1,6 +1,7 @@
 package dev.privateassistant.app.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,6 +56,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.diag.DiagnosticsReport
+import dev.privateassistant.app.diag.UpdateCheck
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.models.ModelState
@@ -107,7 +110,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
             Text(section.title, style = MaterialTheme.typography.headlineMedium)
             Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 when (section) {
-                    SettingsSection.STATUS -> StatusPage(health, onSection, onRunSetup)
+                    SettingsSection.STATUS -> StatusPage(graph, health, onSection, onRunSetup)
                     SettingsSection.LIGHTS -> LightsSetup(graph)
                     SettingsSection.TV -> TvSetup(graph)
                     SettingsSection.VOICE -> {
@@ -129,7 +132,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
 
 /** "Is everything working?" on one page: each row says what is wrong in plain words and leads to the fix. */
 @Composable
-private fun StatusPage(health: List<HealthItem>, onSection: (SettingsSection) -> Unit, onRunSetup: () -> Unit) {
+private fun StatusPage(graph: AppGraph, health: List<HealthItem>, onSection: (SettingsSection) -> Unit, onRunSetup: () -> Unit) {
     for (item in health) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).clickable { onSection(item.section) }.padding(16.dp),
@@ -153,7 +156,30 @@ private fun StatusPage(health: List<HealthItem>, onSection: (SettingsSection) ->
             }
         }
     }
-    QuietButton("Run setup again", onClick = onRunSetup)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        QuietButton("Run setup again", onClick = onRunSetup)
+        ShareDiagnosticsButton(graph, health)
+    }
+}
+
+/**
+ * Builds a plain-text report of versions, every status row, the devices, models and voice, plus this
+ * app's recent log, with quoted text, addresses and keys removed, and hands it to the share sheet.
+ */
+@Composable
+private fun ShareDiagnosticsButton(graph: AppGraph, health: List<HealthItem>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    QuietButton(if (busy) "Preparing…" else "Share diagnostics", enabled = !busy) {
+        busy = true
+        val rows = health.map { Triple(it.name, it.state.name.lowercase().replace('_', ' '), it.detail) }
+        scope.launch {
+            val report = withContext(Dispatchers.IO) { DiagnosticsReport.build(DiagnosticsReport.collect(context, graph, rows)) }
+            busy = false
+            DiagnosticsReport.share(context, report)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -209,10 +235,12 @@ private fun PrivacyPage(graph: AppGraph) {
     Text("What uses the internet", style = MaterialTheme.typography.titleMedium)
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(
-        "Weather: the position of your town, and its name if you typed one" to "api.open-meteo.com, geocoding-api.open-meteo.com",
+        "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
         "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
         "Downloads you start: speech models, voice, language model" to "github.com, huggingface.co and the download servers they hand over to",
+        "Check for updates: only when you press the button under Advanced. Asks for the latest release of ${settings.updateRepository}" to UpdateCheck.HOST,
+        "“Use this tablet's location”: Android's own location service, run by Amazon or Google, not this app" to "the tablet's operating system",
     )) {
         Column {
             Text(what, style = MaterialTheme.typography.bodyLarge)
@@ -220,6 +248,11 @@ private fun PrivacyPage(graph: AppGraph) {
         }
     }
     Note("Weather and news requests are refused by the app itself unless they go to the addresses above. While the microphone is in use, the bar at the bottom of every screen says “Mic on”, and Android shows its own indicator.")
+    Text("The tablet itself", style = MaterialTheme.typography.titleMedium)
+    Note("The tablet's own software, from Amazon and including Alexa, sends its own data independently of this app, and this app cannot stop it. Turn off Alexa hands-free in the tablet's settings so it is not also listening.")
+    Note("Nothing from this app is included in the tablet's backups or copied to a new device.")
+    HorizontalDivider(color = Ink.Hairline)
+    PinSettings(graph)
 }
 
 @Composable
@@ -260,6 +293,51 @@ private fun AdvancedPage(graph: AppGraph) {
         graph.settings.update { it.copy(llmUseGpu = on) }
         scope.launch { graph.llm.unload() }
     }
+    HorizontalDivider(color = Ink.Hairline)
+    UpdateCheckSection(graph)
+}
+
+/** Asks api.github.com for the latest release, only when the button is pressed. Never in the background. */
+@Composable
+private fun UpdateCheckSection(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UpdateCheck.Result?>(null) }
+    var repo by remember(settings.updateRepository) { mutableStateOf(settings.updateRepository) }
+    val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
+    val installedName = info?.versionName ?: "0"
+    val installedCode = info?.longVersionCode ?: 0L
+
+    Text("Check for updates", style = MaterialTheme.typography.titleMedium)
+    Note("Installed: version $installedName ($installedCode). Asks GitHub (${UpdateCheck.HOST}) once, when you press the button. Nothing is downloaded or installed by itself.")
+    OutlinedTextField(value = repo, onValueChange = { repo = it.trim() }, label = { Text("GitHub repository (owner/name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        QuietButton(if (checking) "Checking…" else "Check for updates", enabled = !checking) {
+            if (repo != settings.updateRepository && UpdateCheck.isValidRepository(repo)) graph.settings.update { it.copy(updateRepository = repo) }
+            checking = true
+            result = null
+            val asked = repo
+            scope.launch {
+                result = withContext(Dispatchers.IO) { UpdateCheck.check(asked, installedName, installedCode) }
+                checking = false
+            }
+        }
+        if (repo != UpdateCheck.DEFAULT_REPOSITORY) TextButton(onClick = { repo = UpdateCheck.DEFAULT_REPOSITORY }) { Text("Use the default") }
+    }
+    when (val r = result) {
+        is UpdateCheck.Result.Newer -> {
+            Text("Version ${r.version} is available.", style = MaterialTheme.typography.bodyLarge)
+            BigButton("Open the release page") {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.pageUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        is UpdateCheck.Result.UpToDate -> Text("Up to date. The latest release is ${r.latest}.", style = MaterialTheme.typography.bodyLarge, color = Ink.Timer)
+        UpdateCheck.Result.NotFound -> Problem("GitHub found no release for $repo. The repository may be private (this check cannot see private ones), misspelt, or have no releases yet.")
+        is UpdateCheck.Result.Failed -> Problem(r.reason)
+        null -> {}
+    }
 }
 
 @Composable
@@ -285,7 +363,7 @@ private fun ModelFiles(graph: AppGraph) {
                     Note(spec.purpose)
                 }
                 when (state) {
-                    ModelState.Ready -> ConfirmButton("Remove", "Remove ${spec.title.lowercase()}? It can be downloaded again.", "Remove") { graph.models.delete(spec) }
+                    ModelState.Ready -> PinConfirmButton(graph, "Remove", "Remove ${spec.title.lowercase()}? It can be downloaded again.", "Remove") { graph.models.delete(spec) }
                     is ModelState.Downloading -> TextButton(onClick = { graph.models.cancel(spec) }) { Text("Cancel") }
                     else -> {
                         TextButton(onClick = { importing = spec; picker.launch(arrayOf("*/*")) }) { Text("From file") }

@@ -75,10 +75,11 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge)
                     Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
-                        "Weather, for your town",
+                        "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
                         "News headlines when you ask for them (BBC unless you change it)",
                         "Casambi, once, to fetch your lights' keys",
-                        "Downloads you start yourself, such as the speech models",
+                        "Downloads you start yourself, such as the language model",
+                        "Checking for updates, only when you press that button (GitHub)",
                     )) Text("•  $line", style = MaterialTheme.typography.bodyLarge)
                     Note("Setup takes a few minutes. You can skip any step and come back to it in Settings.")
                 }

@@ -9,3 +9,4 @@ local.properties
 .robolectric/
 # Temporary working copies used by parallel agents
 .claude/
+*.jks
