@@ -1,0 +1,427 @@
+{
+  "_doc": "Intent -> tool call table for the command model (docs/NLU.md). Data only: 'args' are fixed arguments; each slot names the argument it fills and how its words are converted; 'target' says how the lights target is found; 'or_last' replaces the call when the target comes from a previous command of another tool; 'needs' a device kind that must exist; 'special' is undo, repeat_with_target or model. Any slot the model finds that a row does not use, any value that does not convert, a tool the app does not have, or confidence below 'threshold' sends the sentence to the language model. The alarm, reminder, list and routine rows are for tools other branches are adding: their tool and argument names must match those tools at merge; until a tool is registered those sentences go to the language model.",
+  "threshold": 0.88,
+  "intents": {
+    "lights_on": {
+      "tool": "control_lights",
+      "args": {
+        "action": "on"
+      },
+      "target": "lights",
+      "or_scene": true,
+      "or_last": {
+        "control_tv": {
+          "tool": "control_tv",
+          "args": {
+            "action": "on"
+          }
+        }
+      }
+    },
+    "lights_off": {
+      "tool": "control_lights",
+      "args": {
+        "action": "off"
+      },
+      "target": "lights",
+      "or_last": {
+        "control_tv": {
+          "tool": "control_tv",
+          "args": {
+            "action": "off"
+          }
+        }
+      }
+    },
+    "lights_toggle": {
+      "tool": "control_lights",
+      "args": {
+        "action": "toggle"
+      },
+      "target": "lights"
+    },
+    "lights_set_brightness": {
+      "tool": "control_lights",
+      "target": "lights",
+      "slots": {
+        "level": {
+          "arg": "brightness",
+          "as": "percent",
+          "required": true
+        }
+      }
+    },
+    "lights_brighter": {
+      "tool": "control_lights",
+      "target": "lights",
+      "slots": {
+        "amount": {
+          "arg": "brightness_change",
+          "as": "step",
+          "default": 25
+        }
+      }
+    },
+    "lights_dimmer": {
+      "tool": "control_lights",
+      "target": "lights",
+      "slots": {
+        "amount": {
+          "arg": "brightness_change",
+          "as": "negative_step",
+          "default": -25
+        }
+      }
+    },
+    "lights_white": {
+      "tool": "control_lights",
+      "target": "lights",
+      "slots": {
+        "tone": {
+          "arg": "white",
+          "as": "white_tone",
+          "required": true
+        }
+      }
+    },
+    "lights_color": {
+      "tool": "control_lights",
+      "target": "lights",
+      "slots": {
+        "color": {
+          "arg": "color",
+          "as": "color",
+          "required": true
+        }
+      }
+    },
+    "scene_activate": {
+      "tool": "activate_scene",
+      "slots": {
+        "scene": {
+          "arg": "scene",
+          "as": "scene",
+          "required": true
+        }
+      }
+    },
+    "tv_on": {
+      "tool": "control_tv",
+      "args": {
+        "action": "on"
+      },
+      "needs": "TV"
+    },
+    "tv_off": {
+      "tool": "control_tv",
+      "args": {
+        "action": "off"
+      },
+      "needs": "TV"
+    },
+    "tv_play": {
+      "tool": "control_tv",
+      "args": {
+        "action": "play"
+      },
+      "needs": "TV"
+    },
+    "tv_pause": {
+      "tool": "control_tv",
+      "args": {
+        "action": "pause"
+      },
+      "needs": "TV"
+    },
+    "tv_stop": {
+      "tool": "control_tv",
+      "args": {
+        "action": "stop"
+      },
+      "needs": "TV"
+    },
+    "tv_next": {
+      "tool": "control_tv",
+      "args": {
+        "action": "next"
+      },
+      "needs": "TV"
+    },
+    "tv_previous": {
+      "tool": "control_tv",
+      "args": {
+        "action": "previous"
+      },
+      "needs": "TV"
+    },
+    "tv_rewind": {
+      "tool": "control_tv",
+      "args": {
+        "action": "rewind"
+      },
+      "needs": "TV"
+    },
+    "tv_fast_forward": {
+      "tool": "control_tv",
+      "args": {
+        "action": "fast_forward"
+      },
+      "needs": "TV"
+    },
+    "tv_mute": {
+      "tool": "control_tv",
+      "args": {
+        "action": "mute"
+      },
+      "needs": "TV"
+    },
+    "tv_home": {
+      "tool": "control_tv",
+      "args": {
+        "action": "home"
+      },
+      "needs": "TV"
+    },
+    "tv_back": {
+      "tool": "control_tv",
+      "args": {
+        "action": "back"
+      },
+      "needs": "TV"
+    },
+    "tv_up": {
+      "tool": "control_tv",
+      "args": {
+        "action": "up"
+      },
+      "needs": "TV"
+    },
+    "tv_down": {
+      "tool": "control_tv",
+      "args": {
+        "action": "down"
+      },
+      "needs": "TV"
+    },
+    "tv_left": {
+      "tool": "control_tv",
+      "args": {
+        "action": "left"
+      },
+      "needs": "TV"
+    },
+    "tv_right": {
+      "tool": "control_tv",
+      "args": {
+        "action": "right"
+      },
+      "needs": "TV"
+    },
+    "tv_select": {
+      "tool": "control_tv",
+      "args": {
+        "action": "select"
+      },
+      "needs": "TV"
+    },
+    "tv_menu": {
+      "tool": "control_tv",
+      "args": {
+        "action": "menu"
+      },
+      "needs": "TV"
+    },
+    "tv_settings": {
+      "tool": "control_tv",
+      "args": {
+        "action": "settings"
+      },
+      "needs": "TV"
+    },
+    "tv_channel_up": {
+      "tool": "control_tv",
+      "args": {
+        "action": "channel_up"
+      },
+      "needs": "TV"
+    },
+    "tv_channel_down": {
+      "tool": "control_tv",
+      "args": {
+        "action": "channel_down"
+      },
+      "needs": "TV"
+    },
+    "tv_volume_up": {
+      "tool": "control_tv",
+      "args": {
+        "action": "volume_up"
+      },
+      "needs": "TV",
+      "slots": {
+        "amount": {
+          "arg": "amount",
+          "as": "count"
+        }
+      }
+    },
+    "tv_volume_down": {
+      "tool": "control_tv",
+      "args": {
+        "action": "volume_down"
+      },
+      "needs": "TV",
+      "slots": {
+        "amount": {
+          "arg": "amount",
+          "as": "count"
+        }
+      }
+    },
+    "tv_set_volume": {
+      "tool": "control_tv",
+      "args": {
+        "action": "set_volume"
+      },
+      "needs": "TV",
+      "slots": {
+        "level": {
+          "arg": "amount",
+          "as": "percent",
+          "required": true
+        }
+      }
+    },
+    "tv_open_app": {
+      "tool": "open_tv_app",
+      "needs": "TV",
+      "slots": {
+        "app": {
+          "arg": "app",
+          "as": "tv_app",
+          "required": true
+        }
+      }
+    },
+    "timer_start": {
+      "tool": "timer",
+      "args": {
+        "action": "start"
+      },
+      "slots": {
+        "duration": {
+          "arg": "seconds",
+          "as": "seconds",
+          "required": true
+        },
+        "label": {
+          "arg": "label",
+          "as": "text"
+        }
+      }
+    },
+    "timer_cancel": {
+      "tool": "timer",
+      "args": {
+        "action": "cancel"
+      },
+      "slots": {
+        "label": {
+          "as": "ignore"
+        }
+      }
+    },
+    "timer_status": {
+      "tool": "timer",
+      "args": {
+        "action": "status"
+      },
+      "slots": {
+        "label": {
+          "as": "ignore"
+        }
+      }
+    },
+    "time_time": {
+      "tool": "get_time",
+      "args": {
+        "what": "time"
+      }
+    },
+    "time_date": {
+      "tool": "get_time",
+      "args": {
+        "what": "date"
+      }
+    },
+    "weather": {
+      "tool": "get_weather",
+      "slots": {
+        "day": {
+          "arg": "day",
+          "as": "day"
+        },
+        "place": {
+          "arg": "location",
+          "as": "text"
+        }
+      }
+    },
+    "news": {
+      "tool": "get_news"
+    },
+    "home_status": {
+      "tool": "home_status",
+      "slots": {
+        "target": {
+          "arg": "target",
+          "as": "status_target"
+        }
+      }
+    },
+    "alarm_set": {
+      "special": "model"
+    },
+    "alarm_cancel": {
+      "special": "model"
+    },
+    "reminder_set": {
+      "special": "model"
+    },
+    "list_add": {
+      "special": "model"
+    },
+    "list_remove": {
+      "special": "model"
+    },
+    "list_show": {
+      "special": "model"
+    },
+    "run_routine": {
+      "tool": "run_routine",
+      "slots": {
+        "routine": {
+          "arg": "name",
+          "as": "text",
+          "required": true
+        }
+      }
+    },
+    "followup_target": {
+      "special": "repeat_with_target",
+      "slots": {
+        "target": {
+          "arg": "target",
+          "as": "light_target",
+          "required": true
+        }
+      }
+    },
+    "undo": {
+      "special": "undo"
+    },
+    "other": {
+      "special": "model"
+    }
+  }
+}

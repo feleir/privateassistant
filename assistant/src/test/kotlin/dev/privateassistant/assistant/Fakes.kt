@@ -40,3 +40,17 @@ fun sampleTv(on: Boolean? = true) = listOf(
         DeviceState(on = on, currentApp = "Netflix"),
     ),
 )
+
+/** The trained command model from nlu/assets, loaded once for all tests. */
+val commandModel: ModelUnderstanding by lazy { checkNotNull(ModelUnderstanding.shared()) { "command model files not found" } }
+
+/** The intent table shipped next to the model. */
+val shippedTable: IntentTable by lazy {
+    IntentTable.parse(java.io.File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu not found" }, "intents.json").readText())
+}
+
+/** An [Understanding] that returns scripted readings, with the shipped intent table. */
+class FakeUnderstanding(private val readings: Map<String, Reading>) : Understanding {
+    override val table: IntentTable get() = shippedTable
+    override fun read(utterance: String): Reading? = readings[utterance]
+}

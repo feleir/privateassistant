@@ -89,7 +89,10 @@ android {
     buildFeatures { compose = true }
 
     // Model files do not compress; storing them as-is keeps builds and first launch fast.
-    androidResources { noCompress += listOf("onnx") }
+    androidResources { noCompress += listOf("onnx", "bin") }
+
+    // The command model (docs/NLU.md): model.bin, vocab.txt and intents.json under assets/nlu.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("nlu/assets"))
 
     testOptions {
         unitTests {

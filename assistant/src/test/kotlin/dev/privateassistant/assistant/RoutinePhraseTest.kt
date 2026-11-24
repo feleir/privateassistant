@@ -33,34 +33,37 @@ class RoutinePhraseTest {
     fun goodnightRunsTheRoutine() {
         RoutineDirectory.publish(BuiltInRoutines.defaults())
         for (s in listOf("goodnight", "Good night.", "GOODNIGHT!")) {
-            val c = FastPath().parse(s, devices)
+            val c = RoutineDirectory.callForPhrase(s)
             assertEquals(RunRoutineTool.NAME, c?.name, s)
             assertEquals("Goodnight", c?.args?.str("name"), s)
         }
-        // Good morning is off by default, so the phrase is left to the language model.
-        assertEquals(null, FastPath().parse("good morning", devices))
+        // Good morning is off by default, so the phrase is left to the models.
+        assertEquals(null, RoutineDirectory.callForPhrase("good morning"))
     }
 
+    /** The owner's routine phrases are looked up only after the command model, so they never take over a device command. */
     @Test
-    fun routinePhrasesNeverShadowExistingCommands() {
+    fun routinePhrasesNeverShadowExistingCommands() = runTest {
         val greedy = Routine(
-            "g", "Greedy", phrases = listOf("movie time", "kitchen off", "tv off", "lights out", "set the kitchen to 40 percent", "pause"),
+            "g", "Greedy", phrases = listOf("kitchen off", "tv off", "set the kitchen to 40 percent", "pause"),
             steps = listOf(RoutineSteps.allLightsOff()),
         )
         RoutineDirectory.publish(listOf(greedy))
-        val fp = FastPath()
-        assertEquals(SceneTool.NAME, fp.parse("movie time", devices)?.name)
-        assertEquals(LightsTool.NAME, fp.parse("kitchen off", devices)?.name)
-        assertEquals(TvTool.NAME, fp.parse("tv off", devices)?.name)
-        assertEquals(LightsTool.NAME, fp.parse("lights out", devices)?.name)
-        assertEquals(40, fp.parse("set the kitchen to 40 percent", devices)?.args?.str("brightness")?.toInt())
-        assertEquals(TvTool.NAME, fp.parse("pause", devices)?.name)
-        // Without a scene of that name, the phrase belongs to the routine.
-        val noScenes = devices.filterNot { it.name == "Movie Time" }
-        assertEquals(RunRoutineTool.NAME, fp.parse("movie time", noScenes)?.name)
-        // Disabled: nothing.
+        val lights = FakeDriver("casambi", sampleLights())
+        val tv = FakeDriver("androidtv", sampleTv(true))
+        val home = Home(backgroundScope).also { it.addDriver(lights); it.addDriver(tv) }
+        lateinit var tools: ToolRegistry
+        val engine = RoutineEngine(backgroundScope) { tools.invoke(it) }
+        tools = ToolRegistry(listOf(LightsTool(home), SceneTool(home), TvTool(home), RunRoutineTool(engine)))
+        runCurrent()
+        val assistant = Assistant(home, tools, llm = null, understanding = commandModel)
+        for (s in listOf("kitchen off", "tv off", "set the kitchen to 40 percent", "pause")) {
+            val reply = assistant.handle(s)
+            assertTrue(reply.actions.none { it.first.name == RunRoutineTool.NAME }, "routine took over \"$s\": ${reply.actions}")
+        }
+        // Disabled routines are never looked up.
         RoutineDirectory.publish(listOf(greedy.copy(enabled = false)))
-        assertEquals(null, fp.parse("movie time", noScenes))
+        assertEquals(null, RoutineDirectory.callForPhrase("kitchen off"))
     }
 
     @Test

@@ -6,6 +6,8 @@ import dev.privateassistant.assistant.LlmEngine
 import dev.privateassistant.assistant.LlmStats
 import dev.privateassistant.core.Agenda
 import dev.privateassistant.core.AlarmTool
+import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.Understanding
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -67,6 +69,8 @@ data class EvalOutcome(
     val gotInfo: List<ToolCall> = emptyList(),
     /** The device effects of each acceptable answer, in the same form as [gotEffects]. */
     val acceptableEffects: List<Set<String>> = emptyList(),
+    /** The tool calls the assistant made for this case (not for the sentences said before it). */
+    val calls: List<ToolCall> = emptyList(),
 )
 
 /**
@@ -79,17 +83,21 @@ data class EvalOutcome(
  * "kitchen", "the kitchen lights" and the Kitchen group count as the same
  * answer when they reach the same lights.
  *
- * @param skipRules sends every case to the language model, bypassing the rule-based path, so the
- *   model is scored on all cases rather than only on what the rules leave to it.
+ * @param skipUnderstanding sends every case to the language model, bypassing the command model, so
+ *   the language model is scored on all cases rather than only on what the command model leaves to it.
+ * @param understanding the command model; by default the one in the repository's nlu/assets.
  * @param modelTimeoutMillis the assistant's limit on one model answer.
  */
 class EvalRunner(
     private val devices: List<Device>,
     private val config: HomeConfig = HomeConfig(),
     private val llm: LlmEngine? = null,
-    private val skipRules: Boolean = false,
+    private val skipUnderstanding: Boolean = false,
+    private val understanding: Understanding? = ModelUnderstanding.shared(),
     /** How long the assistant waits for the model; the app's own limit by default. */
     private val modelTimeoutMillis: Long = 45_000,
+    /** Apply the app's [dev.privateassistant.assistant.ActionVeto], as the app does by default. */
+    private val veto: Boolean = true,
 ) {
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
@@ -110,7 +118,7 @@ class EvalRunner(
                 outcomes += world.judge(case)
                 onProgress(index + 1, cases.size)
             }
-            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis, rulesSkipped = skipRules)
+            EvalReport(outcomes, modelUsed = llm?.isAvailable == true, warmUpMillis = warmUpMillis, rulesSkipped = skipUnderstanding)
         } finally {
             scope.cancel()
         }
@@ -152,7 +160,7 @@ class EvalRunner(
                 ),
             )
             registry = tools
-            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useRules = !skipRules)
+            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto })
         }
 
         fun clearLogs() {
@@ -239,6 +247,7 @@ class EvalRunner(
                 gotEffects = gotEffects,
                 gotInfo = gotInfo,
                 acceptableEffects = acceptable.map { it.effects },
+                calls = reply.actions.map { it.first },
             )
         }
     }

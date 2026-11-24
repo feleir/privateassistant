@@ -33,6 +33,8 @@ data class AppSettings(
     val wakeSensitivity: Float = 0.5f,
     val neuralVoice: Boolean = true,
     val llmUseGpu: Boolean = false,
+    /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
+    val vetoUnnamedTargets: Boolean = true,
     /** Overrides the catalog's download address for the language model. */
     val llmUrl: String? = null,
     /** True when the weather location was guessed from the time zone rather than measured or typed. */

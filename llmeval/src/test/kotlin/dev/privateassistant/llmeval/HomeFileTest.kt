@@ -39,7 +39,7 @@ class HomeFileTest {
         val engine = JvmLiteRtLlmEngine(File(path), File(System.getProperty("java.io.tmpdir"), "llmeval-cache"))
         val cases = loadCases("builtin", dev.privateassistant.assistant.eval.SampleHome.devices, 1).filter { it.category == "simple" }.take(2)
         val report = runBlocking {
-            dev.privateassistant.assistant.eval.EvalRunner(dev.privateassistant.assistant.eval.SampleHome.devices, llm = engine, skipRules = true, modelTimeoutMillis = 120_000).run(cases)
+            dev.privateassistant.assistant.eval.EvalRunner(dev.privateassistant.assistant.eval.SampleHome.devices, llm = engine, skipUnderstanding = true, modelTimeoutMillis = 120_000).run(cases)
         }
         assertTrue(report.outcomes.all { it.route == dev.privateassistant.assistant.AssistantReply.Route.MODEL })
         engine.close()

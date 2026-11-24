@@ -1,0 +1,44 @@
+package dev.privateassistant.assistant
+
+import dev.privateassistant.core.LightsTool
+import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.ToolCall
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * A safety veto on the language model's light and scene calls: the call is carried out only if its
+ * target was actually said, in this request or the one it follows up.
+ *
+ * This follows the project rule "models decide what a request means; code may validate, normalise
+ * values and veto". The veto never chooses or changes an action, it only blocks one. It stops
+ * "turn it off" with nothing before it from switching off every light, and a room that does not
+ * exist from being matched to a different one. Measured on the blind set (docs/LLM-EVAL.md): wrong
+ * actions 15% to 5%. It is a stopgap until a learned check matches it (docs/MODEL-PLAN.md); it can
+ * be switched off, and every block is reported so its cost can be seen.
+ */
+object ActionVeto {
+    private val FILLER = setOf("the", "a", "an", "light", "lights", "lamp", "lamps", "in", "of", "and", "my", "on", "off", "room", "scene", "mode")
+    private val ALL = setOf("all", "every", "everything", "everywhere", "whole", "house", "home")
+    private val HERE = setOf("", "here", "this", "this room")
+
+    private fun tokens(s: String) = s.lowercase().split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
+    private fun words(s: String) = tokens(s).filter { it.length >= 3 && it !in FILLER }
+
+    /** True when [call] may run, given what the user [said]. Calls other than lights and scenes always may. */
+    fun allows(call: ToolCall, said: String): Boolean {
+        val key = when (call.name) {
+            LightsTool.NAME -> "target"
+            SceneTool.NAME -> "scene"
+            else -> return true
+        }
+        val target = (call.args[key] as? JsonPrimitive)?.content?.lowercase()?.trim() ?: return true
+        if (target in HERE) return true
+        if (target.split(' ').any { it in ALL }) return tokens(said).any { it in ALL }
+        val wanted = words(target)
+        if (wanted.isEmpty()) return true
+        val heard = words(said)
+        // A word sharing its first four letters counts, so "hall" grounds "Hallway".
+        fun close(a: String, b: String) = a == b || (a.length >= 4 && b.length >= 4 && a.take(4) == b.take(4))
+        return wanted.any { w -> heard.any { close(w, it) } }
+    }
+}

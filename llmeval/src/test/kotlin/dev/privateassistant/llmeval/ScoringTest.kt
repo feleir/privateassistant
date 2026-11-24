@@ -60,7 +60,7 @@ class ScoringTest {
         val recorder = RecordingEngine(scripted)
         val perCase = ArrayList<RecordedSession?>()
         var mark = 0
-        val report = EvalRunner(SampleHome.devices, llm = recorder, skipRules = true).run(cases) { _, _ ->
+        val report = EvalRunner(SampleHome.devices, llm = recorder, skipUnderstanding = true).run(cases) { _, _ ->
             perCase += recorder.sessions.drop(mark).lastOrNull()
             mark = recorder.sessions.size
         }

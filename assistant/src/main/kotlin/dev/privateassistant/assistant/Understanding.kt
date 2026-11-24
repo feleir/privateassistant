@@ -1,0 +1,90 @@
+package dev.privateassistant.assistant
+
+import dev.privateassistant.nlu.JointNlu
+import java.io.File
+import java.io.InputStream
+
+/** What a sentence asks for, as read by the command model: an intent, its slots and how sure it is. */
+data class Reading(
+    val intent: String,
+    /** 0-1: the least certain of the intent and slot decisions. */
+    val confidence: Float,
+    /** Slot name → words from the sentence, e.g. "target" → "kitchen lights", "level" → "forty percent". */
+    val slots: Map<String, String> = emptyMap(),
+)
+
+/**
+ * The step that reads a sentence before anything acts on it. The app and the evaluation use
+ * [ModelUnderstanding]; tests can supply a fake. Returning null means "no reading": the sentence
+ * goes to the language model. [table] turns a reading into a tool call.
+ */
+interface Understanding {
+    val table: IntentTable
+
+    fun read(utterance: String): Reading?
+}
+
+/**
+ * Loads the real [Understanding] on first use (or when [preload] is called from a background
+ * thread). If loading fails, nothing is read and every sentence goes to the language model.
+ */
+class LazyUnderstanding(load: () -> Understanding) : Understanding {
+    private val delegate = lazy { runCatching(load) }
+
+    /** Loads now; call from a background thread at startup so the first request does not wait. */
+    fun preload(): Boolean {
+        val loaded = delegate.value.getOrNull() ?: return false
+        // A few readings let the runtime compile the hot loops before anyone speaks.
+        repeat(5) { loaded.read("turn on the kitchen lights") }
+        return true
+    }
+
+    override val table: IntentTable get() = delegate.value.getOrThrow().table
+
+    override fun read(utterance: String): Reading? = delegate.value.getOrNull()?.read(utterance)
+}
+
+/**
+ * The trained intent and slot model (nlu module) plus its intent → tool table, loaded from the
+ * files `nlu/train/export.py` writes: model.bin, vocab.txt and intents.json.
+ */
+class ModelUnderstanding(private val nlu: JointNlu, override val table: IntentTable) : Understanding {
+    override fun read(utterance: String): Reading? {
+        if (utterance.isBlank()) return null
+        val r = nlu.parse(utterance)
+        // A sentence longer than the model reads is not a simple command.
+        if (r.truncated) return null
+        return Reading(r.intent, r.confidence, r.slots)
+    }
+
+    companion object {
+        /** [open] returns the named file (model.bin, vocab.txt or intents.json), e.g. from Android assets. */
+        fun load(open: (String) -> InputStream): ModelUnderstanding {
+            val nlu = JointNlu.load(open("model.bin"), open("vocab.txt"))
+            val table = IntentTable.parse(open("intents.json").use { it.readBytes().decodeToString() })
+            return ModelUnderstanding(nlu, table)
+        }
+
+        fun load(dir: File): ModelUnderstanding = load { name -> File(dir, name).inputStream() }
+
+        /**
+         * The model files on a development machine: the `nlu.model` system property (set by the
+         * Gradle test and evaluation tasks), else `nlu/assets/nlu` above the working directory.
+         */
+        fun findModelDir(): File? {
+            System.getProperty("nlu.model")?.let { File(it) }?.takeIf { File(it, "model.bin").exists() }?.let { return it }
+            var dir: File? = File(System.getProperty("user.dir") ?: return null).absoluteFile
+            while (dir != null) {
+                val candidate = File(dir, "nlu/assets/nlu")
+                if (File(candidate, "model.bin").exists()) return candidate
+                dir = dir.parentFile
+            }
+            return null
+        }
+
+        private val shared: ModelUnderstanding? by lazy { findModelDir()?.let { load(it) } }
+
+        /** One loaded copy per process for tests and evaluation; null when the files cannot be found. */
+        fun shared(): ModelUnderstanding? = shared
+    }
+}

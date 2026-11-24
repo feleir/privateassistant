@@ -1,0 +1,177 @@
+# Hand-written development set: used to choose the model, data and training settings.
+# Never generated, never trained on. One utterance per line: intent<TAB>text, with slots
+# marked [words](slot). Different sentences from handwritten-test.json.
+lights_on	please turn the [porch light](target) on
+lights_on	[garden lamps](target) on please
+lights_on	can we have the [study lights](target) on
+lights_on	switch on [both bedside lamps](target)
+lights_on	I need the [utility room light](target) on
+lights_on	put the [lights](target) on
+lights_on	turn on [everything](target)
+lights_off	switch the [desk lamp](target) off thanks
+lights_off	[landing](target) off
+lights_off	could you turn the [nursery](target) off
+lights_off	turn off [all the lights](target) downstairs
+lights_off	shut the [lights](target) off
+lights_off	turn the [cellar light](target) off now
+lights_off	no more [lights](target) in the [office](target)
+lights_off	off with the [reading lamp](target)
+lights_toggle	toggle the [pantry](target)
+lights_toggle	flip the [hall light](target)
+lights_set_brightness	set the [lounge](target) to [fifty](level)
+lights_set_brightness	[study](target) at [ninety percent](level)
+lights_set_brightness	dim the [snug](target) to [10%](level)
+lights_set_brightness	brightness [sixty](level) in the [kitchen](target)
+lights_set_brightness	turn the [office lights](target) up to [maximum](level)
+lights_set_brightness	put the [den](target) at [half brightness](level)
+lights_set_brightness	can you set the [stairs](target) to [thirty five percent](level)
+lights_set_brightness	make the [patio](target) [twenty percent](level)
+lights_brighter	brighten the [office](target) [a little](amount)
+lights_brighter	the [study](target) needs to be brighter
+lights_brighter	turn up the [lounge lights](target)
+lights_brighter	make the [porch](target) [much](amount) brighter
+lights_brighter	raise the [kitchen](target) brightness
+lights_dimmer	dim the [lights](target) in the [den](target)
+lights_dimmer	make the [snug](target) [a bit](amount) darker
+lights_dimmer	lower the [landing lights](target)
+lights_dimmer	the [hall](target) is way too bright
+lights_dimmer	turn the [study](target) down [a touch](amount)
+lights_white	set the [lounge](target) to [warm](tone)
+lights_white	[daylight](tone) in the [office](target) please
+lights_white	make the [bathroom](target) [cooler](tone)
+lights_white	switch the [hall](target) to [soft white](tone)
+lights_white	[warmer](tone) light in the [bedroom](target) please
+lights_color	make the [stairs](target) [pink](color)
+lights_color	[den lights](target) [red](color)
+lights_color	change the [porch light](target) to [yellow](color)
+lights_color	can the [garden](target) be [blue](color)
+scene_activate	activate the [evening](scene) scene
+scene_activate	[reading](scene) mode
+scene_activate	start [party time](scene)
+scene_activate	switch on the [bright](scene) scene
+scene_activate	set the scene to [cosy night](scene)
+tv_on	turn the tv on
+tv_on	switch on the television please
+tv_off	tv off please
+tv_off	turn the telly off
+tv_pause	pause the film
+tv_pause	hold on pause it
+tv_play	play
+tv_play	keep playing
+tv_stop	stop playback
+tv_next	next episode please
+tv_previous	previous episode
+tv_rewind	rewind
+tv_fast_forward	skip ahead
+tv_mute	mute
+tv_mute	silence the tv
+tv_volume_up	volume up [three](amount)
+tv_volume_up	turn the volume up
+tv_volume_up	louder please
+tv_volume_down	quieter
+tv_volume_down	lower the volume [a bit](amount)
+tv_set_volume	set the volume to [twenty five](level)
+tv_set_volume	volume [ten](level)
+tv_home	go home on the tv
+tv_back	back
+tv_select	select
+tv_up	up
+tv_menu	open the menu
+tv_channel_down	previous channel
+tv_open_app	open [youtube](app)
+tv_open_app	launch [prime video](app)
+tv_open_app	put [netflix](app) on the tv
+tv_open_app	can you start [plex](app)
+timer_start	set a timer for [eight minutes](duration)
+timer_start	[twenty minute](duration) timer please
+timer_start	start a [pizza](label) timer for [fifteen minutes](duration)
+timer_start	timer for [an hour](duration)
+timer_start	set a timer [half an hour](duration)
+timer_start	count down [two minutes](duration)
+timer_start	set the timer for [90 seconds](duration)
+timer_start	set a timer for [4 minutes](duration) for the [tea](label)
+timer_cancel	cancel my timer
+timer_cancel	turn off the timer
+timer_cancel	delete all timers
+timer_status	how much time is left on the timer
+timer_status	timer status
+timer_status	how long until the timer goes off
+time_time	what time is it now
+time_time	tell me the time please
+time_time	time please
+time_date	what's the date
+time_date	which day is it
+weather	what's the weather
+weather	is it raining
+weather	will it rain [today](day)
+weather	weather [tomorrow](day)
+weather	what's the weather like in [berlin](place)
+weather	how hot will it be [tomorrow](day)
+weather	forecast for [manchester](place)
+news	news please
+news	what are the headlines
+news	tell me the news
+home_status	what lights are on
+home_status	is the [kitchen light](target) on
+home_status	are any lights on
+home_status	is anything on
+followup_target	and the [bedroom](target)
+followup_target	the [hall](target) too
+followup_target	also the [landing](target)
+followup_target	same in the [office](target)
+followup_target	how about the [lounge](target)
+followup_target	[study](target) as well
+lights_off	turn it off
+lights_off	switch them off
+lights_off	off
+lights_on	turn them on again
+lights_on	back on
+lights_brighter	brighter
+lights_brighter	[a bit](amount) brighter please
+lights_dimmer	[a little](amount) dimmer
+lights_dimmer	darker
+lights_set_brightness	make it [forty percent](level)
+undo	undo
+undo	undo that
+undo	put it back
+undo	change it back
+undo	put them back the way they were
+undo	revert
+other	what is the capital of france
+other	tell me a story
+other	how are you
+other	what's two plus two
+other	who is the prime minister
+other	what should I cook tonight
+alarm_set	set an alarm for [six thirty](time)
+reminder_set	remind me to [water the plants](task)
+list_add	add [milk](item) to my [shopping](list) list
+list_show	what's on my [to do](list) list
+other	play the beatles
+other	call mum
+other	open the front door
+other	turn on the oven
+other	switch on the fan
+other	lock the doors
+other	I turned the lights off before I left
+other	the tv was on all night
+other	he always leaves the kitchen lights on
+other	my phone is on silent
+other	the lamp is broken
+other	do you like movies
+other	that's great thanks
+other	stop talking
+other	hello
+other	goodbye
+other	what's the meaning of life
+other	how do I set a timer on my phone
+other	what's the time in tokyo
+other	turn on the radio
+other	increase the heating
+other	what can you do
+other	I don't know
+other	yes
+other	no thanks
+other	it's cold in here
+other	the weather was lovely yesterday
+other	we watched netflix last night

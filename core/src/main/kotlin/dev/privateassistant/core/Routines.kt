@@ -167,6 +167,8 @@ object RoutineDirectory {
         fun names(r: Routine) = (listOf(r.name) + r.phrases).map(::key)
         return routines.firstOrNull { r -> phrase in names(r) }
             ?: routines.firstOrNull { r -> names(r).any { it.length >= 5 && EntityResolver.similar(it, phrase) } }
+            // "the morning routine" for "Good morning": the name said without its first words.
+            ?: routines.filter { r -> phrase.length >= 5 && names(r).any { it.endsWith(phrase) } }.singleOrNull()
     }
 
     /**

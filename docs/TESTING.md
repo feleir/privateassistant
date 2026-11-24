@@ -34,10 +34,10 @@ Then on Home:
 
 Settings → Advanced → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
 
-- **Simple commands only** takes a second and checks the rule-based path against your real light, room and scene names.
-- **With the language model** takes several minutes. Its three numbers — share handled by rules, the model's accuracy, and the model's median time — are what decide whether fine-tuning is worth doing; the report ends with a plain-language reading of them.
+- **Simple commands only** takes a second and checks the command model against your real light, room and scene names.
+- **With the language model** takes several minutes. Its three numbers — share handled by the command model, the language model's accuracy, and the model's median time — are what decide whether fine-tuning is worth doing; the report ends with a plain-language reading of them.
 
-Use **Share report** to send the result. The phrases live in `assistant/src/main/resources/eval/templates.json`; add the ways your household actually talks. Without a tablet, `./gradlew :assistant:eval` runs the rule-based part on a sample home.
+Use **Share report** to send the result. The phrases live in `assistant/src/main/resources/eval/templates.json`; add the ways your household actually talks. Without a tablet, `./gradlew :assistant:eval` runs the command model on a sample home (see [NLU.md](NLU.md)); retrain it on phrasings it misses rather than adding rules.
 
 One caveat: requests like "turn on the garage lights" are expected to do nothing, which is only correct if you have no light called that.
 

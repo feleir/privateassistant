@@ -107,7 +107,7 @@ private fun run(opts: Map<String, String>) {
     var mark = 0
     val perCase = ArrayList<RecordedSession?>()
     val report = runBlocking {
-        EvalRunner(devices, config, recorder, skipRules = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000)
+        EvalRunner(devices, config, recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000)
             .run(cases) { done, total ->
                 synchronized(recorder.sessions) {
                     // The last session opened during a case is the case's own request; earlier ones are its "before" lines.

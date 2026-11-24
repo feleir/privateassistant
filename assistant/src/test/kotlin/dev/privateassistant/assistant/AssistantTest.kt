@@ -57,7 +57,7 @@ class AssistantTest {
     fun roomCommandReachesEveryLightInTheRoom() = runTest {
         val rig = Rig(this)
         runCurrent()
-        val reply = Assistant(rig.home, rig.tools, null).handle("turn off the living room")
+        val reply = Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("turn off the living room")
         assertEquals(AssistantReply.Route.FAST_PATH, reply.route)
         assertEquals("Living Room off.", reply.text)
         assertEquals<List<Pair<String, Command>>>(
@@ -70,7 +70,7 @@ class AssistantTest {
     fun groupNameWinsOverUnitsThatShareIt() = runTest {
         val rig = Rig(this)
         runCurrent()
-        Assistant(rig.home, rig.tools, null).handle("set the kitchen to 30 percent")
+        Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("set the kitchen to 30 percent")
         assertEquals<List<Pair<String, Command>>>(listOf("casambi:group:1" to Command.SetLevel(0.3f)), rig.lights.log)
     }
 
@@ -78,7 +78,7 @@ class AssistantTest {
     fun unsupportedCapabilityIsSkippedNotSent() = runTest {
         val rig = Rig(this)
         runCurrent()
-        val reply = Assistant(rig.home, rig.tools, null).handle("make the living room blue")
+        val reply = Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("make the living room blue")
         // Only the floor lamp has colour.
         assertEquals<List<Pair<String, Command>>>(listOf("casambi:unit:3" to Command.SetColor(0x0000FF)), rig.lights.log)
         assertTrue(reply.text.contains("blue"))
@@ -88,7 +88,7 @@ class AssistantTest {
     fun theLightsMeansDefaultRoomWhenSet() = runTest {
         val rig = Rig(this, HomeConfig(defaultRoom = "Kitchen"))
         runCurrent()
-        Assistant(rig.home, rig.tools, null).handle("turn on the lights")
+        Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("turn on the lights")
         assertEquals(setOf("casambi:unit:1", "casambi:unit:2"), rig.lights.log.map { it.first }.toSet())
     }
 
@@ -96,7 +96,7 @@ class AssistantTest {
     fun tvPowerIsNotToggledWhenAlreadyInThatState() = runTest {
         val rig = Rig(this, tvOn = true)
         runCurrent()
-        val a = Assistant(rig.home, rig.tools, null)
+        val a = Assistant(rig.home, rig.tools, null, understanding = commandModel)
         assertEquals("The TV is already on.", a.handle("turn on the tv").text)
         assertTrue(rig.tv.log.isEmpty())
         a.handle("turn off the tv")
@@ -113,7 +113,7 @@ class AssistantTest {
                 LlmTurn("I've made the **living room** cosy."),
             ),
         )
-        val reply = Assistant(rig.home, rig.tools, llm).handle("make it cozy in the living room")
+        val reply = Assistant(rig.home, rig.tools, llm, understanding = commandModel).handle("make it cozy in the living room")
         assertEquals(AssistantReply.Route.MODEL, reply.route)
         assertEquals("I've made the living room cosy.", reply.text)
         assertEquals(1, reply.actions.size)
@@ -127,7 +127,7 @@ class AssistantTest {
         val rig = Rig(this)
         runCurrent()
         val llm = ScriptedLlm(listOf(LlmTurn("", listOf(ToolCall("unlock_door"))), LlmTurn("I can't do that.")))
-        val reply = Assistant(rig.home, rig.tools, llm).handle("unlock the front door")
+        val reply = Assistant(rig.home, rig.tools, llm, understanding = commandModel).handle("unlock the front door")
         assertEquals("I can't do that.", reply.text)
         assertTrue(llm.received.last().contains("unlock_door"))
         assertTrue(rig.lights.log.isEmpty() && rig.tv.log.isEmpty())
@@ -137,6 +137,6 @@ class AssistantTest {
     fun withoutModelComplexRequestsAreDeclined() = runTest {
         val rig = Rig(this)
         runCurrent()
-        assertEquals(AssistantReply.Route.UNAVAILABLE, Assistant(rig.home, rig.tools, null).handle("tell me a joke").route)
+        assertEquals(AssistantReply.Route.UNAVAILABLE, Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("tell me a joke").route)
     }
 }
