@@ -11,6 +11,7 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.routines.RoutinesFeature
+import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
@@ -73,7 +74,9 @@ class AppGraph(context: Context) {
     private val http = AllowlistHttp { allowedHosts }
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
-    val timers = TimerManager(scope)
+    val timers = TimerManager(scope, TimeAndLists.timerStore(context))
+    // Alarms, reminders, shopping and to-do lists (app/time/), and the tools for them.
+    val timeAndLists = TimeAndLists(context, scope, timers)
     val location = LocationDetector(context, weatherProvider)
 
     // Routines and wall switches: routines/RoutinesFeature.kt. Built before the tools it runs through.
@@ -84,7 +87,7 @@ class AppGraph(context: Context) {
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-        ),
+        ) + timeAndLists.tools,
     )
 
     val llm = LiteRtLlmEngine(
@@ -148,12 +151,8 @@ class AppGraph(context: Context) {
                 }
         }
 
-        scope.launch {
-            timers.fired.collect { timer ->
-                speaker.alarm()
-                speaker.speak(if (timer.label != null) "Your ${timer.label} timer is done." else "Your timer is done.")
-            }
-        }
+        // Restores saved timers, alarms and reminders, schedules the system alarm and rings what is due.
+        timeAndLists.start(speaker)
 
         routines.start()
 

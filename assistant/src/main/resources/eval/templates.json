@@ -2606,5 +2606,4072 @@
   "category": "routines",
   "say": "how do i make a routine",
   "expectNothing": true
+ },
+ {
+  "category": "time",
+  "say": "wake me up at 7",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "wake me at seven",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "wake me up at six thirty tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:30",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 6:30 am",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:30 am"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for half past six",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:30"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "alarm at 7 tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set my alarm for 7:15",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7:15"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "can you set an alarm for eight o'clock",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "8"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "I need to get up at 5:45 tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "5:45",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "get me up at quarter to seven",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:45"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 9 on saturday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "9",
+      "day": "saturday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "make an alarm for 6 a.m.",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6 am"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "put an alarm on for seven fifteen",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7:15"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "alarm for 7 tomorrow morning please",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a 6am alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6 am"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "wake up call at 7:30",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7:30"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set the alarm to go off at 8",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "8"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 4 this afternoon",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "4 pm",
+      "day": "today"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "wake me up at 7 on friday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "day": "friday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a alarm for twenty past six",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:20"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "wake me up at 7 every weekday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "repeat": "weekdays"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 6:30 on weekdays",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:30",
+      "repeat": "weekdays"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a daily alarm for 7",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "repeat": "daily"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 9 at weekends",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "9",
+      "repeat": "weekends"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "alarm every monday at 6",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6",
+      "repeat": "monday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set an alarm for 7 called gym",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7",
+      "label": "gym"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel my alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "turn off my alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete the alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "I don't need the alarm any more",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remove my alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "switch off the alarm for tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel tomorrow's alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel the 7 o'clock alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "7"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete my 6:30 alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "6:30"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel the alarm for 8",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "8"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "turn off the alarm at 7:15",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "7:15"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel all my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete all alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "clear all the alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "get rid of every alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what alarms do I have",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "do I have any alarms set",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "when is my alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what time is my alarm set for",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "is my alarm set",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "list my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "which alarms are on",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "have I got an alarm for tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what time do I have to get up",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "tell me my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "show me my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "when's my next alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "any alarms tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "did I set an alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what's my alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "stop the alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "stop ringing",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "silence the alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "dismiss the alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "turn that noise off",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "ok I'm up",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "shut the alarm up",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "stop the beeping",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "I'm awake stop it",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "quiet alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "that's enough alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "snooze",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "snooze the alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "snooze for 5 minutes",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 5
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "ten more minutes",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "give me five more minutes",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 5
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "snooze it",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "hit snooze",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "snooze for ten",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me at 5 to call mum",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "5",
+      "text": "call mum"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me tomorrow at 9 to book the dentist",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "9",
+      "text": "book the dentist",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me to take the bins out at 8 tonight",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "8",
+      "text": "take the bins out",
+      "day": "today"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me to water the plants at 6",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "6",
+      "text": "water the plants"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "at half past four remind me to pick up the kids",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "4:30",
+      "text": "pick up the kids"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me on friday at 10 to pay the rent",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "10",
+      "text": "pay the rent",
+      "day": "friday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a reminder for 3 pm to phone the bank",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "3 pm",
+      "text": "phone the bank"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "can you remind me at seven to feed the cat",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "7",
+      "text": "feed the cat"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me about the dentist tomorrow at 2",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "2",
+      "text": "the dentist",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me at 6:15 to start dinner",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "6:15",
+      "text": "start dinner"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "reminder at noon to take my pills",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "noon",
+      "text": "take my pills"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me tonight at 9 to lock the back door",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "9",
+      "text": "lock the back door",
+      "day": "today"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me to ring grandma at 11 on sunday",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "11",
+      "text": "ring grandma",
+      "day": "sunday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "don't let me forget to move the car at 7:30",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "7:30",
+      "text": "move the car"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me at five that the plumber is coming",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "5",
+      "text": "the plumber is coming"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me tomorrow morning at 8 to buy bread",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "time": "8",
+      "text": "buy bread",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in 20 minutes to take the bread out",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "20 minutes",
+      "text": "take the bread out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in twenty minutes about the bread",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "20 minutes",
+      "text": "the bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "in an hour remind me to check the oven",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "1 hour",
+      "text": "check the oven"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me to turn the oven off in 45 minutes",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "45 minutes",
+      "text": "turn the oven off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in half an hour to call Sam back",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "30 minutes",
+      "text": "call Sam back"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in 10 minutes to stir the soup",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "10 minutes",
+      "text": "stir the soup"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "in two hours remind me to bring the washing in",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "2 hours",
+      "text": "bring the washing in"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me to hang the washing in 15 minutes",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "15 minutes",
+      "text": "hang the washing"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a reminder in 5 minutes to check the rice",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "5 minutes",
+      "text": "check the rice"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in an hour and a half to collect the parcel",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "1.5 hours",
+      "text": "collect the parcel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "give me a reminder in 30 minutes to leave for the station",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "30 minutes",
+      "text": "leave for the station"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in 3 minutes to flip the pancakes",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "3 minutes",
+      "text": "flip the pancakes"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in forty minutes that the cake is in",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "40 minutes",
+      "text": "the cake is in"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remind me in 1 hour about the laundry",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "1 hour",
+      "text": "the laundry"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "reminder in 25 minutes to take the chicken out",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "in": "25 minutes",
+      "text": "take the chicken out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what are my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what reminders do I have",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "do I have any reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "list my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "read my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "any reminders today",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what have I got to remember",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "show me my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what did I ask you to remind me about",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "tell me my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "have I got any reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what reminders are set",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "check my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "what's on my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "reminders please",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel the reminder about mum",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "mum"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete the dentist reminder",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "dentist"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "forget the reminder about the bins",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "bins"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remove the reminder to call the bank",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "bank"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel my reminder about the oven",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "oven"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "I don't need the plants reminder",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "plants"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "stop reminding me about the rent",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "rent"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel the bread reminder",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel all my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete all reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "clear my reminders",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "remove every reminder",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a timer for 12 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 720
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "timer 3 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 180
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "put a timer on for 20 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 1200
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "start a 45 second timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 45
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "can you time 8 minutes for the rice",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 480,
+      "label": "rice"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a pizza timer for 15 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 900,
+      "label": "pizza"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "count down 2 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 120
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "timer for an hour",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 3600
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a timer for one hour and twenty minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 4800
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set a timer for four and a half minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 270
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "start a timer for the eggs for 6 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 360,
+      "label": "eggs"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "give me a 25 minute timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 1500
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set the oven timer for 40 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 2400,
+      "label": "oven"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "time 90 seconds",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 90
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "set timer two minutes thirty seconds",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 150
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "stop the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "cancel all timers",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "delete my timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "kill the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "turn off the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "how long is left on the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "how much time is left",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "how's my timer doing",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "check the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "time",
+  "say": "how long until the pasta is done",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add milk to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add eggs and bread to the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "eggs and bread"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "eggs, bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put batteries on the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "batteries"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put eggs on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "eggs"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "we need milk",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add coffee to my shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "coffee"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "stick toilet roll on the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "toilet roll"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "we're out of butter, add it to the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "butter"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "can you add bananas apples and pears to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "bananas apples and pears"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "bananas, apples and pears"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add washing up liquid to the shopping",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "washing up liquid"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put cheese on the grocery list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "cheese"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add two pints of milk to the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "two pints of milk"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "2 pints of milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "shopping list add tomatoes",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "tomatoes"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add olive oil",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "olive oil"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "write down that we need flour",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "flour"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "ad milk to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add bin bags and kitchen roll to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "bin bags and kitchen roll"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "bin bags, kitchen roll"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put a loaf of bread on my list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "a loaf of bread"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "loaf of bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "remove milk from the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "take eggs off the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "eggs"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "cross bread off the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "I've got the batteries, take them off the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "batteries"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "delete coffee from my shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "coffee"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "tick off the butter",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "butter"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "we don't need cheese any more",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "cheese"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "remove the bananas from the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "bananas"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "scratch milk off the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "milk"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "take toilet roll off",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "toilet roll"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "got the flour, remove it from the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "flour"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "cross off tomatoes",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "tomatoes"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "remove olive oil from shopping",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "olive oil"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "delete eggs from the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "eggs"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "we already have bread, take it off the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "bread"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read me the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what do we need from the shops",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on my list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what do I need to buy",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "is there anything on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "tell me the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on the grocery list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "show me the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "whats on the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what have we got on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "do we need anything",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's left on the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "empty the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "delete everything on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "wipe the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "start a new shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear my list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "remove everything from the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "I've done the shopping, clear the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "reset the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear the grocery list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "empty my shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "get rid of the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear out the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "erase the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "scrap the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add call the plumber to my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "call the plumber"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put fix the gate on my to do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "fix the gate"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add renew the car insurance to the to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "renew the car insurance"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "to do list add clean the gutters",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "clean the gutters"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add book a haircut to my todo list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "book a haircut"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put pay the electricity bill on the to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "pay the electricity bill"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add send the birthday card to my tasks",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "send the birthday card"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "I need to mow the lawn, add it to my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "mow the lawn"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add sort out the garage to the to do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "sort out the garage"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "new task: email the school",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "email the school"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add return the library books to my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "return the library books"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put defrost the freezer on the todo list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "defrost the freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add change the smoke alarm battery to my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "change the smoke alarm battery"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "to-do: phone the vet",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "phone the vet"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add wash the car to my jobs list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "wash the car"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "remove call the plumber from my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "call the plumber"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "tick off fix the gate",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "fix the gate"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "I've done the gutters, take it off the to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "the gutters"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "cross pay the bill off my to do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "pay the bill"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "mark mow the lawn as done",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "mow the lawn"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read my to do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what do I have to do",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on the todo list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what tasks do I have",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read me my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's left on my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "empty the to do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "delete everything on my todo list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "negative",
+  "say": "what is a shopping list",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "I hate making lists",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "my alarm clock is broken",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "remind me what the weather is like",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "how do you set an alarm on a phone",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "the list of films was long",
+  "expectNothing": true
  }
 ]

@@ -115,7 +115,7 @@ fun AppRoot(
                 idle = true
             }
         }
-        LaunchedEffect(Unit) { graph.timers.fired.collect { lastTouch = System.currentTimeMillis() } }
+        LaunchedEffect(Unit) { graph.timeAndLists.agenda.started.collect { lastTouch = System.currentTimeMillis() } }
         LaunchedEffect(idle) { onScreenBrightness(if (!idle) null else if (isNight()) 0.05f else 0.3f) }
 
         Surface(
@@ -158,6 +158,8 @@ fun AppRoot(
                         }
                     }
                 }
+                // A ringing timer, alarm or reminder covers everything, the idle clock included.
+                if (!onboarding) RingingOverlay(graph)
                 SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
             }
         }

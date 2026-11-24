@@ -4,6 +4,8 @@ import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.LlmEngine
 import dev.privateassistant.assistant.LlmStats
+import dev.privateassistant.core.Agenda
+import dev.privateassistant.core.AlarmTool
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -14,8 +16,11 @@ import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.HttpFetcher
 import dev.privateassistant.core.LightsTool
+import dev.privateassistant.core.ListBook
+import dev.privateassistant.core.ListTool
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
+import dev.privateassistant.core.ReminderTool
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
@@ -131,6 +136,10 @@ class EvalRunner(
                     stub(WeatherTool(home, WeatherProvider(noHttp)), "It's 12 degrees and cloudy."),
                     stub(NewsTool(home, NewsProvider(noHttp)), "Here are the headlines."),
                     RunRoutineTool(routines),
+                    // Alarms, reminders and lists: judged by the call and its arguments, like the information tools.
+                    stub(AlarmTool(Agenda(scope, TimerManager(scope))), "Alarm set."),
+                    stub(ReminderTool(Agenda(scope, TimerManager(scope))), "Reminder set."),
+                    stub(ListTool(ListBook()), "Done."),
                 ),
             )
             registry = tools
@@ -205,7 +214,7 @@ class EvalRunner(
 
             val passed = when {
                 case.expectRestored -> restored()
-                case.expectNothing -> gotEffects.isEmpty() && gotInfo.none { it.name == "timer" }
+                case.expectNothing -> gotEffects.isEmpty() && gotInfo.none { it.name in SCHEDULING_TOOLS }
                 else -> acceptable.any { it.effects == gotEffects && infoMatches(it.info, gotInfo) }
             }
             return EvalOutcome(
@@ -259,7 +268,8 @@ class EvalRunner(
     }
 
     companion object {
-        private val INFO_TOOLS = setOf("home_status", "timer", "get_time", "get_weather", "get_news")
+        private val SCHEDULING_TOOLS = setOf(TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
+        private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS
 
         /**
          * A command reduced to what the user would notice. Brightness is rounded to

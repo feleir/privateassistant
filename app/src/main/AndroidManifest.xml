@@ -15,8 +15,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Routines (wake-up light, sunset) on time while the tablet sleeps. Granted at install, no prompt. -->
+    <!-- Routines, timers, alarms and reminders on time while the tablet sleeps (setAlarmClock and exact
+         alarms need this on Android 12+; granted at install, no prompt), and the ringing screen over the lock screen. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -69,6 +71,9 @@
             android:name=".voice.VoiceService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- The system alarm for the next timer, alarm or reminder. Only the system sends it. -->
+        <receiver android:name=".time.AlarmReceiver" android:exported="false" />
 
         <!-- Boot and package-replaced broadcasts come from the system, which still reaches an unexported receiver. -->
         <receiver android:name=".BootReceiver" android:exported="false">

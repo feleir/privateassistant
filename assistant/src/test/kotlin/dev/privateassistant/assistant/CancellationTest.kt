@@ -102,14 +102,18 @@ class CancellationTest {
         val order = AtomicInteger()
 
         runner.acquire()
+        val started = CountDownLatch(1)
         val first = async(Dispatchers.Default) {
             runner.call(onCancel = { cancelAsked.set(true) }) {
+                started.countDown()
                 // A native call that ignores interrupts and only stops when told to.
                 while (!release.await(10, TimeUnit.MILLISECONDS)) { /* busy */ }
                 order.incrementAndGet()
             }
         }
-        delay(100)
+        // Wait until the call is really running: a call cancelled before it starts is skipped instead
+        // (tested separately), and a fixed delay made this test fail on a busy machine.
+        assertTrue(started.await(5, TimeUnit.SECONDS), "the first call never started")
         withTimeout(1000) { first.cancelAndJoin() }
         assertTrue(cancelAsked.get(), "the native call was asked to stop")
         runner.release { cleanedUp.set(true) }
