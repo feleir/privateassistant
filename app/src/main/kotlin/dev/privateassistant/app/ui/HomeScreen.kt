@@ -126,6 +126,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val tv = devices.firstOrNull { it.kind == DeviceKind.TV }
     var openRoom by remember { mutableStateOf<String?>(null) }
     var remoteOpen by remember { mutableStateOf(false) }
+    var agendaOpen by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf<AppGraph.LightsSnapshot?>(null) }
     LaunchedEffect(undo) {
         if (undo != null) {
@@ -139,6 +140,8 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
             Column(Modifier.width(352.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 ClockBlock(weather)
                 for (timer in timers) TimerCard(timer) { graph.timers.cancel(timer.id) }
+                // Shopping list, next alarms and reminders, missed things; nothing at all when there are none.
+                TimeAndListsPane(graph, Modifier.weight(100f, fill = false)) { agendaOpen = true }
                 Spacer(Modifier.weight(1f))
                 for (item in health.filter { it.isProblem }) Warning(item) { onOpenSettings(item.section) }
             }
@@ -178,6 +181,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
 
         rooms.firstOrNull { it.name == openRoom }?.let { room -> RoomPanel(room, graph) { openRoom = null } }
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
+        if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
     }
 }
 

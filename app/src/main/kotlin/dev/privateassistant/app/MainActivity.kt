@@ -18,6 +18,8 @@ class MainActivity : ComponentActivity() {
         graph.models.installBundled()
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // While a timer, alarm or reminder rings, show over the lock screen and switch the screen on.
+        graph.timeAndLists.attach(this)
         // Permissions are asked for inside the UI, one at a time, next to the feature that needs them.
         setContent { AppRoot(graph, onVoiceSettingChanged = ::syncVoiceService, onScreenBrightness = ::setBrightness) }
     }
