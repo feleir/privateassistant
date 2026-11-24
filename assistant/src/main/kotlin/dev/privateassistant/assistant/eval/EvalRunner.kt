@@ -129,6 +129,7 @@ class EvalRunner(
         val drivers = driverIds.map { id -> RecordingDriver(id, devices.filter { it.id.startsWith("$id:") }) }
         val home = Home(scope, config).also { h -> drivers.forEach(h::addDriver) }
         val infoCalls = ArrayList<ToolCall>()
+        private val agendaJudge = AgendaJudge(scope)
         val tools: ToolRegistry
         val assistant: Assistant
         // Routines run through the same recorded tools; their fades are stopped between cases.
@@ -153,7 +154,7 @@ class EvalRunner(
                     stub(WeatherTool(home, WeatherProvider(noHttp)), "It's 12 degrees and cloudy."),
                     stub(NewsTool(home, NewsProvider(noHttp)), "Here are the headlines."),
                     RunRoutineTool(routines),
-                    // Alarms, reminders and lists: judged by the call and its arguments, like the information tools.
+                    // Alarms, reminders and lists: recorded like the information tools, judged by what the call would do (AgendaJudge).
                     stub(AlarmTool(Agenda(scope, TimerManager(scope))), "Alarm set."),
                     stub(ReminderTool(Agenda(scope, TimerManager(scope))), "Reminder set."),
                     stub(ListTool(ListBook()), "Done."),
@@ -162,6 +163,8 @@ class EvalRunner(
             registry = tools
             assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto })
         }
+
+        suspend fun effect(call: ToolCall): String = agendaJudge.effect(call)
 
         fun clearLogs() {
             routines.cancelFades()
@@ -252,6 +255,26 @@ class EvalRunner(
         }
     }
 
+    /**
+     * Same information tools were used, and every argument the case cares about has the expected
+     * value. Alarm, reminder and list calls are compared by what they do instead ([AgendaJudge]).
+     */
+    private suspend fun World.infoMatches(expected: List<ToolCall>, got: List<ToolCall>): Boolean {
+        if (expected.map { it.name }.toSet() != got.map { it.name }.toSet()) return false
+        return expected.all { want ->
+            got.any { have ->
+                have.name == want.name && if (want.name in AGENDA_TOOLS) {
+                    effect(want) == effect(have)
+                } else {
+                    want.args.keys.all { key ->
+                        val a = want.args.num(key)
+                        if (a != null) a == have.args.num(key) else want.args.str(key).equals(have.args.str(key), ignoreCase = true)
+                    }
+                }
+            }
+        }
+    }
+
     private class Expected(val effects: Set<String>, val info: List<ToolCall>)
 
     /** Records commands and imitates their effect on the light and TV snapshot. */
@@ -290,6 +313,7 @@ class EvalRunner(
 
     companion object {
         private val SCHEDULING_TOOLS = setOf(TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
+        private val AGENDA_TOOLS = setOf(AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS
 
         /**
@@ -314,19 +338,6 @@ class EvalRunner(
             is Command.SetVolume -> "volume:${(command.level * 10).roundToInt() * 10}"
             is Command.AdjustVolume -> if (command.steps < 0) "volume_down" else "volume_up"
             is Command.TypeText -> "text"
-        }
-
-        /** Same information tools were used, and every argument the case cares about has the expected value. */
-        private fun infoMatches(expected: List<ToolCall>, got: List<ToolCall>): Boolean {
-            if (expected.map { it.name }.toSet() != got.map { it.name }.toSet()) return false
-            return expected.all { want ->
-                got.any { have ->
-                    have.name == want.name && want.args.keys.all { key ->
-                        val a = want.args.num(key)
-                        if (a != null) a == have.args.num(key) else want.args.str(key).equals(have.args.str(key), ignoreCase = true)
-                    }
-                }
-            }
         }
 
         private fun describe(effects: Set<String>, info: List<ToolCall>): String {

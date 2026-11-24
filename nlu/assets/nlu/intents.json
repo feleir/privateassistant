@@ -1,5 +1,5 @@
 {
-  "_doc": "Intent -> tool call table for the command model (docs/NLU.md). Data only: 'args' are fixed arguments; each slot names the argument it fills and how its words are converted; 'target' says how the lights target is found; 'or_last' replaces the call when the target comes from a previous command of another tool; 'needs' a device kind that must exist; 'special' is undo, repeat_with_target or model. Any slot the model finds that a row does not use, any value that does not convert, a tool the app does not have, or confidence below 'threshold' sends the sentence to the language model. The alarm, reminder, list and routine rows are for tools other branches are adding: their tool and argument names must match those tools at merge; until a tool is registered those sentences go to the language model.",
+  "_doc": "Intent -> tool call table for the command model (docs/NLU.md). Data only: 'args' are fixed arguments; each slot names the argument it fills and how its words are converted; 'target' says how the lights target is found; 'or_last' replaces the call when the target comes from a previous command of another tool; 'needs' a device kind that must exist; 'special' is undo, repeat_with_target or model. Any slot the model finds that a row does not use, any value that does not convert, a tool the app does not have, or confidence below 'threshold' sends the sentence to the language model. Alarm and reminder times and days, and list items, are passed on as said (the tools read them); the '_said' converters only check that the tool will understand them.",
   "threshold": 0.88,
   "intents": {
     "lights_on": {
@@ -380,22 +380,191 @@
       }
     },
     "alarm_set": {
-      "special": "model"
+      "tool": "alarm",
+      "args": {
+        "action": "set"
+      },
+      "slots": {
+        "time": {
+          "arg": "time",
+          "as": "clock_said",
+          "required": true
+        },
+        "day": {
+          "arg": "day",
+          "as": "day_said"
+        },
+        "repeat": {
+          "arg": "repeat",
+          "as": "repeat_said"
+        },
+        "label": {
+          "arg": "label",
+          "as": "text"
+        }
+      }
     },
     "alarm_cancel": {
-      "special": "model"
+      "tool": "alarm",
+      "args": {
+        "action": "cancel"
+      },
+      "slots": {
+        "time": {
+          "arg": "time",
+          "as": "clock_said"
+        },
+        "day": {
+          "as": "ignore"
+        }
+      }
+    },
+    "alarm_cancel_all": {
+      "tool": "alarm",
+      "args": {
+        "action": "cancel_all"
+      }
+    },
+    "alarm_list": {
+      "tool": "alarm",
+      "args": {
+        "action": "list"
+      },
+      "slots": {
+        "day": {
+          "as": "ignore"
+        }
+      }
+    },
+    "alarm_stop": {
+      "tool": "alarm",
+      "args": {
+        "action": "stop"
+      }
+    },
+    "alarm_snooze": {
+      "tool": "alarm",
+      "args": {
+        "action": "snooze"
+      },
+      "slots": {
+        "duration": {
+          "arg": "minutes",
+          "as": "minutes"
+        }
+      }
     },
     "reminder_set": {
-      "special": "model"
+      "tool": "reminder",
+      "args": {
+        "action": "add"
+      },
+      "slots": {
+        "task": {
+          "arg": "text",
+          "as": "text",
+          "required": true
+        },
+        "time": {
+          "arg": "time",
+          "as": "clock_said"
+        },
+        "day": {
+          "arg": "day",
+          "as": "day_said"
+        },
+        "duration": {
+          "arg": "in",
+          "as": "duration_said"
+        }
+      }
+    },
+    "reminder_list": {
+      "tool": "reminder",
+      "args": {
+        "action": "list"
+      },
+      "slots": {
+        "day": {
+          "as": "ignore"
+        }
+      }
+    },
+    "reminder_cancel": {
+      "tool": "reminder",
+      "args": {
+        "action": "cancel"
+      },
+      "slots": {
+        "task": {
+          "arg": "about",
+          "as": "text"
+        }
+      }
+    },
+    "reminder_cancel_all": {
+      "tool": "reminder",
+      "args": {
+        "action": "cancel_all"
+      }
     },
     "list_add": {
-      "special": "model"
+      "tool": "lists",
+      "args": {
+        "action": "add"
+      },
+      "slots": {
+        "item": {
+          "arg": "items",
+          "as": "text",
+          "required": true
+        },
+        "list": {
+          "arg": "list",
+          "as": "list_name"
+        }
+      }
     },
     "list_remove": {
-      "special": "model"
+      "tool": "lists",
+      "args": {
+        "action": "remove"
+      },
+      "slots": {
+        "item": {
+          "arg": "items",
+          "as": "text",
+          "required": true
+        },
+        "list": {
+          "arg": "list",
+          "as": "list_name"
+        }
+      }
     },
     "list_show": {
-      "special": "model"
+      "tool": "lists",
+      "args": {
+        "action": "read"
+      },
+      "slots": {
+        "list": {
+          "arg": "list",
+          "as": "list_name"
+        }
+      }
+    },
+    "list_clear": {
+      "tool": "lists",
+      "args": {
+        "action": "clear"
+      },
+      "slots": {
+        "list": {
+          "arg": "list",
+          "as": "list_name"
+        }
+      }
     },
     "run_routine": {
       "tool": "run_routine",

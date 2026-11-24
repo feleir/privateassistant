@@ -175,3 +175,35 @@ other	no thanks
 other	it's cold in here
 other	the weather was lovely yesterday
 other	we watched netflix last night
+alarm_set	could you wake me at [quarter past five](time) on [thursday](day)
+alarm_set	i want an alarm at [nine thirty](time) [tomorrow](day) please
+alarm_set	set an alarm for [ten to eight](time) [every weekday](repeat)
+alarm_set	make a [running](label) alarm for [5:30 am](time)
+alarm_cancel	switch off the [8 o'clock](time) alarm
+alarm_cancel	please get rid of my alarm
+alarm_cancel_all	wipe all the alarms
+alarm_list	have I set any alarms
+alarm_list	what time's my alarm
+alarm_stop	alright alright stop the ringing
+alarm_snooze	snooze it for [seven minutes](duration)
+alarm_snooze	just [two](duration) more minutes
+reminder_set	remind me on [saturday](day) at [11](time) to [book a table](task)
+reminder_set	in [a quarter of an hour](duration) remind me to [check the potatoes](task)
+reminder_set	don't let me forget to [phone the vet](task) [tonight](day) at [seven](time)
+reminder_list	read out my reminders
+reminder_cancel	delete my reminder about [the car](task)
+reminder_cancel_all	get rid of all of my reminders
+list_add	stick [some lemons](item) on the [shopping](list) list
+list_add	we're nearly out of [ketchup](item), put it on the list
+list_add	add [clean the oven](item) to my [jobs](list) list
+list_remove	take [the yoghurt](item) off my [shopping](list) list
+list_remove	cross [paint the shed](item) off the [to-do](list) list
+list_show	what's still on the [grocery](list) list
+list_show	can you read me my [chores](list) list
+list_clear	empty out the [shopping](list) list please
+list_clear	wipe my [todo](list) list
+run_routine	kick off the [leaving home](routine) routine
+other	my alarm went off far too early today
+other	the shopping list app keeps crashing
+other	remind me what that film was called
+other	who invented the snooze button

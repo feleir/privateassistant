@@ -1,6 +1,7 @@
 package dev.privateassistant.core
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -238,6 +239,16 @@ class ListTool(private val lists: ListBook) : Tool {
             }
             "remove" -> {
                 if (items.isEmpty()) return ToolResult(false, "What should I take off the $name?")
+                // No list named and nothing found on the shopping list: "tick off fix the gate" means the to-do list.
+                if (args.str("list") == null) {
+                    val other = if (list == ListBook.TODO) ListBook.SHOPPING else ListBook.TODO
+                    val otherItems = args.str("items")?.let { ListBook.splitItems(it, other) }.orEmpty()
+                    if (lists.items(list).none { have -> items.any { ListBook.same(have.text, it) } } &&
+                        lists.items(other).any { have -> otherItems.any { ListBook.same(have.text, it) } }
+                    ) {
+                        return invoke(JsonObject(args + ("list" to JsonPrimitive(other))))
+                    }
+                }
                 val (removed, missing) = lists.remove(list, items)
                 val sentences = listOfNotNull(
                     removed.takeIf { it.isNotEmpty() }?.let { "I've taken ${ClockWords.joinWords(it)} off the $name." },

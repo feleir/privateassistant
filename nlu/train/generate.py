@@ -20,7 +20,7 @@ from templates import CHAT, INTENTS, OTHER, OTHER_DEVICES, POST, PRE, QUESTIONS
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
-    "lights_on": 3000, "lights_off": 3200, "lights_toggle": 700, "lights_set_brightness": 3000,
+    "lights_on": 3000, "lights_off": 3600, "lights_toggle": 700, "lights_set_brightness": 3000,
     "lights_brighter": 2400, "lights_dimmer": 2400, "lights_white": 1800, "lights_color": 1800,
     "scene_activate": 2400, "followup_target": 1800, "undo": 1200, "home_status": 1200,
     "timer_start": 2600, "timer_cancel": 700, "timer_status": 700, "time_time": 700, "time_date": 600,
@@ -28,8 +28,10 @@ COUNTS = {
     "tv_volume_up": 900, "tv_volume_down": 900, "tv_set_volume": 700, "tv_play": 600, "tv_pause": 700,
 }
 DEFAULT_COUNT = 300  # the remaining TV keys
-COUNTS.update({"alarm_set": 1200, "alarm_cancel": 500, "reminder_set": 1500, "list_add": 1200, "list_remove": 500,
-               "list_show": 500, "run_routine": 800})
+COUNTS.update({"alarm_set": 2000, "alarm_cancel": 800, "alarm_cancel_all": 400, "alarm_list": 800, "alarm_stop": 600,
+               "alarm_snooze": 600, "reminder_set": 2200, "reminder_list": 500, "reminder_cancel": 600,
+               "reminder_cancel_all": 300, "list_add": 2200, "list_remove": 1000, "list_show": 800, "list_clear": 500,
+               "run_routine": 900})
 OTHER_GENERATED = 9000
 
 # CLINC150 intents that overlap with what this assistant does itself; they are not "other".
@@ -57,7 +59,69 @@ ITEMS = ["milk", "eggs", "bread", "butter", "apples", "coffee", "batteries", "to
          "call the bank", "fix the gate", "oat milk", "teabags", "sugar", "onions", "nappies", "shampoo"]
 LISTS = ["shopping", "shopping", "grocery", "to do", "todo", "to-do", "packing", "christmas", "hardware", "chores"]
 ROUTINES = ["goodnight", "good night", "good morning", "morning", "bedtime", "leaving home", "leaving", "arriving home",
-            "welcome home", "wake up", "movie", "dinner", "away", "holiday", "school run", "weekend", "evening"]
+            "welcome home", "wake up", "movie", "dinner", "away", "holiday", "school run", "weekend", "evening",
+            "wake up light", "wake-up light", "sunset", "lights at sunset", "sunset lights", "night", "home"]
+# Routine names that do not sound like a scene, for "run the wake up light" without the word "routine".
+ROUTINE_NAMES = ["wake up light", "wake-up light", "lights at sunset", "sunset lights", "school run", "leaving home",
+                 "morning lights", "bedtime lights", "arriving home", "holiday lights"]
+
+# Alarms and reminders. Times and days are labelled as said; the tools read them (ClockWords).
+DAY_REL = ["tomorrow", "tomorrow", "today", "tonight", "tomorrow morning", "this afternoon", "this evening",
+           "tomorrow night", "tomorrow afternoon", "this morning", "later today", "tomorrow evening"]
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+DAY_POSS = ["tomorrow's", "tomorrows", "today's", "tonight's", "friday's", "monday's", "saturday's", "sunday's",
+            "the morning", "weekend"]
+REPEATS = ["every day", "daily", "every weekday", "on weekdays", "weekdays", "at weekends", "on weekends",
+           "every weekend", "on the weekend", "every morning", "each day", "monday to friday", "every {d}",
+           "on {d}s", "every {d} and {e}", "on {d}s and {e}s", "{d}s and {e}s", "every single day"]
+REPEAT_ADJ = ["daily", "weekday", "weekend", "everyday", "every day"]
+ALARM_LABELS = ["gym", "work", "school", "pills", "medicine", "meds", "the train", "the bus", "yoga", "football",
+                "swimming", "flight", "the meeting", "school run", "dentist", "church", "running", "class"]
+REMINDER_ABOUT = ["mum", "the dentist", "dentist", "the bins", "bins", "the bank", "call the bank", "the oven", "oven",
+                  "the plants", "plants", "the rent", "rent", "bread", "the bread", "call mum", "the parcel", "the car",
+                  "my pills", "pills", "the meeting", "the plumber", "grandma", "the cat", "the washing", "the vet",
+                  "the school", "the insurance", "the laundry", "dinner", "the kids", "the chicken"]
+TASK_VERBS = {
+    "call": ["mum", "dad", "the bank", "the vet", "sam", "grandma", "the school", "the doctor", "the garage", "tom back",
+             "the council", "my sister"],
+    "phone": ["the bank", "the dentist", "the plumber", "the landlord", "the gp"],
+    "ring": ["grandma", "the office", "dad", "the hairdresser"],
+    "text": ["anna", "my brother", "the babysitter"],
+    "take": ["the bins out", "the bread out", "the chicken out", "my pills", "the washing out", "the cake out",
+             "the recycling out", "the dog out", "the kids to football"],
+    "check": ["the oven", "the rice", "the post", "the potatoes", "the tyres", "the washing"],
+    "turn": ["the oven off", "the heating down", "the iron off", "the hob off"],
+    "pick up": ["the kids", "the prescription", "the dry cleaning", "a parcel"],
+    "buy": ["bread", "milk", "a birthday card", "stamps", "flowers"],
+    "book": ["the dentist", "a taxi", "the mot", "a table"],
+    "pay": ["the rent", "the gas bill", "the window cleaner", "the council tax"],
+    "bring": ["the washing in", "the bins in", "the chairs in"],
+    "put": ["the washing on", "the kettle on", "the dinner on", "the bins out"],
+    "start": ["dinner", "the dishwasher", "the washing", "cooking"],
+    "feed": ["the cat", "the dog", "the fish", "the baby"],
+    "water": ["the plants", "the garden", "the tomatoes"],
+    "stir": ["the soup", "the risotto", "the sauce"],
+    "leave": ["for the station", "for work", "for school"],
+}
+TASK_FIXED = ["the plumber is coming", "the cake is in", "the bins go out", "the dentist", "the laundry", "my mum",
+              "the meeting", "the match starts", "flip the pancakes", "hang the washing", "move the car",
+              "lock the back door", "go to bed", "do my homework", "send the email", "charge my phone",
+              "renew the insurance", "defrost the chicken", "walk the dog", "collect the parcel", "drink some water"]
+SHOPPING_ITEMS = [i for i in ITEMS if i not in ("call the bank", "fix the gate")] + ["pears", "flour", "olive oil", "kitchen roll", "tea bags", "yoghurt", "chicken",
+                               "carrots", "ketchup", "crisps", "cereal", "wine", "beer", "soap", "toothpaste",
+                               "foil", "cling film", "nappies", "cat food", "potatoes", "lemons"]
+QUANTITIES = ["two pints of", "a pint of", "a loaf of", "a dozen", "a bag of", "a box of", "a bottle of", "some",
+              "more", "a packet of", "a tin of", "6", "two", "three"]
+TODO_ITEMS = ["call the plumber", "fix the gate", "mow the lawn", "clean the gutters", "book a haircut",
+              "pay the electricity bill", "renew the car insurance", "email the school", "phone the vet", "wash the car",
+              "sort out the garage", "return the library books", "defrost the freezer", "change the smoke alarm battery",
+              "send the birthday card", "paint the fence", "clean the windows", "tidy the shed", "service the boiler",
+              "write to the council", "pay the bill", "book the mot", "order a new kettle", "fix the tap",
+              "change the bed", "change the light bulb in the hall", "change the hoover bag", "change the car oil",
+              "turn the mattress", "set up the printer", "check the smoke alarm", "make a dentist appointment"]
+SHOP_LISTS = ["shopping", "shopping", "shopping", "grocery", "groceries", "food", "shop", "supermarket", "packing",
+              "christmas", "hardware"]
+TODO_LISTS = ["to do", "to-do", "todo", "to do", "to-do", "tasks", "jobs", "chores", "task"]
 
 
 class Pools:
@@ -72,6 +136,13 @@ class Pools:
         self.places = N.split(N.PLACES, 6)[pick]
         self.labels = N.split(N.LABELS, 7)[pick]
         self.devices = N.split(OTHER_DEVICES, 8)[pick]
+        self.items = N.split(SHOPPING_ITEMS, 9)[pick]
+        self.todo = N.split(TODO_ITEMS, 10)[pick]
+        self.tasks = N.split(TASK_FIXED + TASKS, 11)[pick]
+        self.about = N.split(REMINDER_ABOUT, 12)[pick]
+        self.alarm_labels = N.split(ALARM_LABELS, 13)[pick]
+        verbs = N.split(sorted(TASK_VERBS), 14)[pick]
+        self.task_verbs = {v: TASK_VERBS[v] for v in verbs}
 
 
 def make_gens(pools):
@@ -147,6 +218,57 @@ def make_gens(pools):
     def chat(r):
         return " ".join(w for w, _ in render(r.choice(CHAT), r, gens))
 
+    def alarm_time(r):
+        k = r.random()
+        if k < 0.55:
+            return N.clock_time(r)
+        h = r.randint(1, 12)
+        m = r.choice([0, 0, 15, 30, 45, 5, 10, 20, 40, 50, 25, 35])
+        if k < 0.7:
+            return (f"{h}:{m:02d}" if m else str(h)) + r.choice(["am", "pm", " am", " pm", " a.m.", " p.m.", "", ""])
+        if k < 0.8:
+            return r.choice(["twenty past", "ten past", "five past", "twenty to", "ten to", "five to", "quarter past",
+                             "half past", "quarter to", "twenty five past"]) + " " + N.number(r, h)
+        if k < 0.87:
+            return r.choice(["noon", "midday", "midnight", "12 noon"])
+        if k < 0.94:
+            return f"{r.randint(13, 23)}:{m:02d}"
+        return N.number_words(h) + " " + r.choice(["in the morning", "in the evening", "this afternoon", "at night", "tonight"])
+
+    def alarm_time_short(r):
+        h = r.randint(1, 12)
+        m = r.choice([0, 0, 0, 15, 30, 45])
+        return r.choice([f"{h}am", f"{h} am", f"{h} o'clock", f"{h}:{m:02d}", N.number_words(h) + " o'clock",
+                         N.number_words(h) + (" " + N.number_words(m) if m else " am"), str(h), f"{h}pm"])
+
+    def repeat(r):
+        d, e = r.sample(WEEKDAYS, 2)
+        return r.choice(REPEATS).format(d=d, e=e)
+
+    def snooze(r):
+        n = r.choice([2, 3, 5, 5, 10, 10, 15, 20, 30])
+        return r.choice([f"{N.number(r, n)} minutes", f"{N.number(r, n)} minutes", f"{n} mins", N.number(r, n),
+                         "a few minutes", "a couple of minutes", "half an hour", "a minute"])
+
+    def task(r):
+        if r.random() < 0.7:
+            verb = r.choice(sorted(p.task_verbs))
+            return f"{verb} {r.choice(p.task_verbs[verb])}"
+        return r.choice(p.tasks)
+
+    def shopping_item(r):
+        def one():
+            if r.random() < 0.06:
+                return N.nonce(r)
+            item = r.choice(p.items)
+            return f"{r.choice(QUANTITIES)} {item}" if r.random() < 0.12 else item
+        k = r.random()
+        if k < 0.72:
+            return one()
+        if k < 0.9:
+            return f"{one()}{r.choice([' and ', ', ', ' '])}{one()}"
+        return f"{one()}{r.choice([', ', ' '])}{one()}{r.choice([' and ', ', and ', ', '])}{one()}"
+
     gens = {
         "T": target, "T2": target, "LIGHTS": lambda r: r.choice(["lights", "lights", "light", "lamps", "lighting", "all the lights"]), "ROOM": room, "LIGHT": light, "S": scene, "ST": scene, "A": lambda r: r.choice(APP_VARIANTS),
         "P": place, "D": lambda r: r.choice(DAYS), "L": level, "V": volume, "M": amount, "VM": vol_amount,
@@ -156,7 +278,17 @@ def make_gens(pools):
         "PER": lambda r: r.choice(N.PEOPLE), "X": lambda r: r.choice(p.devices),
         "QUESTION": question, "CHAT": chat,
         "TASK": lambda r: r.choice(TASKS), "ITEM": lambda r: r.choice(ITEMS) if r.random() < 0.9 else N.nonce(r),
-        "LIST": lambda r: r.choice(LISTS), "R": lambda r: r.choice(ROUTINES) if r.random() < 0.85 else N.nonce(r),
+        "LIST": lambda r: r.choice(SHOP_LISTS) if r.random() < 0.85 else r.choice(TODO_LISTS), "R": lambda r: r.choice(ROUTINES) if r.random() < 0.85 else N.nonce(r),
+        "RN": lambda r: r.choice(ROUTINE_NAMES),
+        "CROOM": lambda r: r.choice(N.COMMON_ROOMS) + r.choice(["", "", "", " lights", " light"]),
+        "ALLT": lambda r: r.choice(["everything", "everything", "all the lights", "all lights", "every light"]),
+        "ATIME": alarm_time, "ATIME2": alarm_time_short, "ADAY": lambda r: r.choice(DAY_REL),
+        "WDAY": lambda r: r.choice(WEEKDAYS), "ADAYS": lambda r: r.choice(DAY_POSS), "REP": repeat,
+        "REPA": lambda r: r.choice(REPEAT_ADJ), "ALAB": lambda r: r.choice(p.alarm_labels), "SNZ": snooze,
+        "SNZM": lambda r: N.number(r, r.choice([2, 3, 5, 5, 10, 10, 15, 20])) if r.random() < 0.9 else "a few",
+        "ABT": lambda r: r.choice(p.about), "TASK": task, "ITEM": shopping_item, "TODO": lambda r: r.choice(p.todo),
+        "TLIST": lambda r: r.choice(TODO_LISTS), "TLISTV": lambda r: "to do",
+        "TLISTN": lambda r: r.choice(["tasks", "jobs", "chores", "to dos", "things to do"]),
     }
     return gens
 

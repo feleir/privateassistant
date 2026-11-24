@@ -1,5 +1,6 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.ClockWords
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.EntityResolver
@@ -110,6 +111,14 @@ class CommandPlanner(private val table: IntentTable, config: HomeConfig = HomeCo
         "color" -> SlotValues.color(value)?.let(::JsonPrimitive)
         "day" -> SlotValues.day(value)?.let(::JsonPrimitive)
         "clock_time" -> SlotValues.clockTime(value)?.let(::JsonPrimitive)
+        // Passed on as said, because the alarm and reminder tools read time words themselves;
+        // checked here so that a value they would not understand goes to the language model.
+        "clock_said" -> JsonPrimitive(value).takeIf { ClockWords.parseTime(value) != null }
+        "day_said" -> JsonPrimitive(value).takeIf { SlotValues.isSpokenDay(value) }
+        "repeat_said" -> JsonPrimitive(value).takeIf { ClockWords.parseDays(value) != null }
+        "duration_said" -> JsonPrimitive(value).takeIf { ClockWords.parseDurationSeconds(value) != null }
+        "minutes" -> SlotValues.minutes(value)?.let(::JsonPrimitive)
+        "list_name" -> SlotValues.listName(value)?.let(::JsonPrimitive)
         "scene" -> resolver.resolveScene(value, devices)?.let { JsonPrimitive(it.name) }
         "light_target" -> lightTarget(value, devices)?.let(::JsonPrimitive)
         "status_target" -> JsonPrimitive(value).takeIf { resolver.isTvPhrase(value) || lightTarget(value, devices) != null }

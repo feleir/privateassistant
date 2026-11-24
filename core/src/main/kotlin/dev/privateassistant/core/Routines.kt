@@ -165,10 +165,12 @@ object RoutineDirectory {
         val phrase = key(spoken.trim().lowercase().removePrefix("the ").removeSuffix(" routine"))
         if (phrase.isEmpty()) return null
         fun names(r: Routine) = (listOf(r.name) + r.phrases).map(::key)
+        val said = words(spoken)
         return routines.firstOrNull { r -> phrase in names(r) }
             ?: routines.firstOrNull { r -> names(r).any { it.length >= 5 && EntityResolver.similar(it, phrase) } }
-            // "the morning routine" for "Good morning": the name said without its first words.
-            ?: routines.filter { r -> phrase.length >= 5 && names(r).any { it.endsWith(phrase) } }.singleOrNull()
+            // "the morning routine" for "Good morning", "the wake up routine" for "Wake-up light",
+            // "sunset lights" for "Lights at sunset": the name said without some of its words.
+            ?: routines.filter { r -> phrase.length >= 5 && said.isNotEmpty() && (listOf(r.name) + r.phrases).any { words(it).containsAll(said) } }.singleOrNull()
     }
 
     /**
@@ -185,6 +187,9 @@ object RoutineDirectory {
     /** Lowercase, punctuation removed (apostrophes dropped, so "we're" is "were"), single spaces. */
     fun phraseForm(text: String): String =
         text.lowercase().replace("'", "").replace("’", "").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    private fun words(text: String): Set<String> =
+        text.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() && it !in setOf("the", "my", "our", "routine") }.toSet()
 
     /** "Good night", "goodnight" and "good-night!" compare equal. */
     fun key(text: String): String = text.lowercase().replace(Regex("[^a-z0-9]"), "")

@@ -2,7 +2,9 @@ package dev.privateassistant.assistant
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SlotValuesTest {
     @Test
@@ -93,5 +95,32 @@ class SlotValuesTest {
         assertEquals("07:30", SlotValues.clockTime("730"))
         assertNull(SlotValues.clockTime("soon"))
         assertNull(SlotValues.clockTime("25:00"))
+    }
+
+    @Test
+    fun snoozeMinutesListNamesAndDays() {
+        assertEquals(5, SlotValues.minutes("five"))
+        assertEquals(5, SlotValues.minutes("5 minutes"))
+        assertEquals(10, SlotValues.minutes("ten mins"))
+        assertEquals(30, SlotValues.minutes("half an hour"))
+        assertNull(SlotValues.minutes("a bit"))
+        assertNull(SlotValues.minutes("two hours"))
+        assertNull(SlotValues.minutes("90 seconds"))
+        assertEquals("shopping", SlotValues.listName("shopping"))
+        assertEquals("shopping", SlotValues.listName("grocery"))
+        assertEquals("todo", SlotValues.listName("to-do"))
+        assertEquals("todo", SlotValues.listName("to do"))
+        assertEquals("todo", SlotValues.listName("tasks"))
+        assertEquals("todo", SlotValues.listName("jobs"))
+        assertNull(SlotValues.listName("packing"))
+        assertNull(SlotValues.listName("christmas"))
+        assertTrue(SlotValues.isSpokenDay("tomorrow morning"))
+        assertTrue(SlotValues.isSpokenDay("this afternoon"))
+        assertTrue(SlotValues.isSpokenDay("tonight"))
+        assertTrue(SlotValues.isSpokenDay("friday"))
+        assertTrue(SlotValues.isSpokenDay("tomorrow's"))
+        assertFalse(SlotValues.isSpokenDay("next week"))
+        assertFalse(SlotValues.isSpokenDay("weekdays"))
+        assertFalse(SlotValues.isSpokenDay("in the morning"))
     }
 }
