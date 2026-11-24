@@ -34,17 +34,17 @@ Each request goes through these stages in order:
    - Its light and scene calls pass through `ActionVeto`: the call runs only if the user named its target in this request or the one before.
    - The veto can be switched off in Settings, and every block is logged.
 
-The alarm, reminder and list commands currently go to Gemma 4, because the command model was trained before those tools existed. A retrain is in progress.
+The command model covers alarms, reminders and lists too, through the real tools. A request it can't handle confidently, such as an unusual list name, goes to Gemma 4.
 
 ## Measured results
 
-**Blind set:** 302 cases written separately, never used for tuning. It is in `assistant/src/test/resources/blind/` and frozen: score on it only for final decisions.
+**Blind set:** 302 cases written separately, never used for tuning. It is in `eval-blind/` and frozen: score on it only for final decisions.
 
 | Stage | Handled | Right when handled | Wrong actions |
 |---|---|---|---|
 | Old rules (deleted) | 43.7% | 91.2% | 9 (3.0%) |
-| Command model, threshold 0.88 | 69.8% | 89.5% | 17 (5.6%) |
-| Command model, threshold 0.99 | 50.0% | — | 7 |
+| Command model, first version, threshold 0.88 | 69.8% | 89.5% | 17 (5.6%) |
+| **Command model, retrained with alarms, reminders and lists (shipping), 0.88** | 62.2% | 89.6% | 15 (5.0%) |
 
 | Language model alone (every case) | Right | Wrong actions | Malformed |
 |---|---|---|---|
@@ -149,7 +149,8 @@ Pinned versions are in `finetune/README.md` and LLM-EVAL.md. The conversion brea
 
 ## Open
 
-- **The command model's alarm, reminder and list intents:** retrain in progress.
+- **The blind-set dip:** the retrain cost 7.6 points of blind-set coverage on lights, scenes and timers with unusual names (wrong actions slightly fewer). The shared generator and hard negatives in the plan should win it back; the earlier weights are in git (commit 4acd9b4) if needed.
+- **"Movie night" just under the threshold:** spoken, it scores 0.85, so it goes to Gemma 4.
 - **Correction intents:** "no, go back", "not that one".
 - **The re-downloaded Gemma 4 build** (after 5 May 2026) for speculative decoding: check whether the pinned revision has it.
 - **Model licences:** FunctionGemma is under the Gemma Terms (gated). Gemma 4 E2B is Apache-2.0. xLAM-2 and Hammer are non-commercial.

@@ -1,0 +1,326 @@
+{
+ "_format": "Mirrors core Model.kt Device: id (driver prefix 'blind:' before the first colon), name, kind (LIGHT, LIGHT_GROUP, SCENE, TV), capabilities (Capability enum names), room (string or null), state {on, level 0.0-1.0, online, optional colorTempK, and for the TV volume 0.0-1.0, muted, currentApp}, memberIds for groups. 'config' mirrors HomeConfig: defaultRoom is the room the tablet is in (the kitchen tablet), so 'the lights' / 'in here' means Kitchen-diner. Groups have no room so a room never resolves to a group. The TV starts ON (so 'turn the TV on' has no effect).",
+ "config": {
+  "defaultRoom": "Kitchen-diner",
+  "locationName": "Hexham",
+  "latitude": 54.97,
+  "longitude": -2.1,
+  "useFahrenheit": false
+ },
+ "devices": [
+  {
+   "id": "blind:light:1",
+   "name": "Pendant over the island",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Kitchen-diner",
+   "state": {
+    "on": true,
+    "level": 0.7,
+    "online": true,
+    "colorTempK": 2700
+   }
+  },
+  {
+   "id": "blind:light:2",
+   "name": "Cabinet strip",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Kitchen-diner",
+   "state": {
+    "on": true,
+    "level": 0.4,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:3",
+   "name": "Dresser lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Kitchen-diner",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:4",
+   "name": "Uplighter",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Snug",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true,
+    "colorTempK": 2700
+   }
+  },
+  {
+   "id": "blind:light:5",
+   "name": "Reading lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Snug",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:6",
+   "name": "Fairy lights",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Snug",
+   "state": {
+    "on": true,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:7",
+   "name": "Bedside left",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Granny's room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:8",
+   "name": "Bedside right",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Granny's room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:9",
+   "name": "Ceiling rose",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Granny's room",
+   "state": {
+    "on": true,
+    "level": 0.3,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:10",
+   "name": "Coat hook spot",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Boot room",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:11",
+   "name": "Landing globe",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Upstairs landing",
+   "state": {
+    "on": true,
+    "level": 0.2,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:12",
+   "name": "Night light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Upstairs landing",
+   "state": {
+    "on": true,
+    "level": 0.1,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:light:13",
+   "name": "Desk light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP",
+    "COLOR"
+   ],
+   "room": "Garden studio",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind:group:1",
+   "name": "Bedsides",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind:light:7",
+    "blind:light:8"
+   ]
+  },
+  {
+   "id": "blind:group:2",
+   "name": "Downstairs",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   },
+   "memberIds": [
+    "blind:light:1",
+    "blind:light:2",
+    "blind:light:3",
+    "blind:light:4",
+    "blind:light:5",
+    "blind:light:6",
+    "blind:light:10"
+   ]
+  },
+  {
+   "id": "blind:scene:1",
+   "name": "Film night",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind:scene:2",
+   "name": "Breakfast",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind:scene:3",
+   "name": "Calm",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind:scene:4",
+   "name": "Granny's bedtime",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind:tv:1",
+   "name": "Snug TV",
+   "kind": "TV",
+   "capabilities": [
+    "ON_OFF",
+    "MEDIA_REMOTE",
+    "VOLUME",
+    "APP_LAUNCH",
+    "TEXT_INPUT"
+   ],
+   "room": "Snug",
+   "state": {
+    "on": true,
+    "online": true,
+    "volume": 0.25,
+    "muted": false,
+    "currentApp": "Netflix"
+   }
+  }
+ ]
+}

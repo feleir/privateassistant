@@ -1,0 +1,5012 @@
+[
+ {
+  "category": "lights",
+  "say": "snug off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Turn on the boot room light please",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "could you switch the uplighter off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "landing lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Can you put the lights on in Granny's room, she's coming up",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Granny's room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn the pendant over the island down to twenty percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "pendant to 80",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness": 80
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "set the reading lamp to half",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "brightness": 50
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Reading lamp on, full brightness",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "brightness": 100
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "on",
+      "brightness": 100
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "dim the snug a bit",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness_change": -20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "brighten up the landing would you",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "make the ceiling rose a little brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling rose",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn the night light down",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "brightness_change": -20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "night light to ten per cent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "brightness": 10
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Put the fairy lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Fairy lights",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "fairy lights off now thanks",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Fairy lights",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn everything off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "all the lights off please we're going out",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "switch every light in the house on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Kill the lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "tablet is in Kitchen-diner; 'the lights' = default room, 'all' also accepted"
+ },
+ {
+  "category": "lights",
+  "say": "lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no target: default room Kitchen-diner"
+ },
+ {
+  "category": "lights",
+  "say": "it's a bit dark in here",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness_change": 20
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness": 100
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "'in here' = default room Kitchen-diner"
+ },
+ {
+  "category": "lights",
+  "say": "turn on the bedsides",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedsides",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "granny's bedside lights off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedsides",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "bedside left on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Could you turn on the right hand bedside lamp in Granny's room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "downstairs off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Downstairs",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn on all the downstairs lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Downstairs",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "dim downstairs to thirty",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Downstairs",
+      "brightness": 30
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness": 30
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness": 30
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "brightness": 30
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "make the uplighter warm white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "uplighter cooler please, it's too yellow",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "white": "cool"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "white": "neutral"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "white": "daylight"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "set the pendant to daylight",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "white": "daylight"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "pendant over the island neutral white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "white": "neutral"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "I want the island light at 4000 kelvin",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "kelvin": 4000
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "cabinet strip blue",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cabinet strip",
+      "color": "blue"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Can we have the strip under the cabinets in purple",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cabinet strip",
+      "color": "purple"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "make the night light orange for the little one",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "color": "orange"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "night light pink",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "color": "pink"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Desk light in the garden studio on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Desk light",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn the studio light on at forty percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden studio",
+      "brightness": 40
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "studio off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden studio",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "desk light green",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Desk light",
+      "color": "green"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "set the desk light to cool white, I'm working",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Desk light",
+      "white": "cool"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "switch off the coat hook spot",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Coat hook spot",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "put the dresser lamp on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dresser lamp",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Dresser lamp off and that's it",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dresser lamp",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn off the cabinet strip",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cabinet strip",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "cabinet lights to 100",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cabinet strip",
+      "brightness": 100
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "the uplighter, 60 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "brightness": 60
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "lower the lights in granny's room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Granny's room",
+      "brightness_change": -20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "granny's room to fifteen percent please, she's asleep",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Granny's room",
+      "brightness": 15
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Turn the snug lights up a lot",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness_change": 40
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness": 100
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "snug to seventy",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness": 70
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "make the snug cosy and warm",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "landing globe off, the kids are in bed",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing globe",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "globe on the landing up to 50",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing globe",
+      "brightness": 50
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "kitchen lights off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn up the kitchen",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "set the kitchen-diner lights to a quarter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness": 25
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness": 30
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "25 rounds to 30 in judging"
+ },
+ {
+  "category": "lights",
+  "say": "toggle the reading lamp",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "toggle"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "boot room on, I'm looking for my wellies",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn on the light by the coats",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Coat hook spot",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "Would you mind dimming the pendant slightly",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness_change": -10
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "pendant off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "all lights to 10 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "brightness": 10
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "everything warm white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn the reading lamp on in the snug",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "ceiling rose off in granny's room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling rose",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "put granny's ceiling light on full",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling rose",
+      "brightness": 100
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "turn off the upstairs landing",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "lights",
+  "say": "set both bedsides to warm",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedsides",
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "white": "warm"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "film night",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "Put film night on, we're watching something",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "set the scene for film night please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "breakfast scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Breakfast"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "Morning! breakfast lights please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Breakfast"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "switch to breakfast",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Breakfast"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "calm",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Calm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "activate calm",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Calm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "can we have the calm scene, the baby's been crying all day",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Calm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "granny's bedtime",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Granny's bedtime"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "Run Granny's bedtime would you",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Granny's bedtime"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "it's granny's bedtime, do the lights",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Granny's bedtime"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "movie night",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "near-synonym of the scene name"
+ },
+ {
+  "category": "scenes",
+  "say": "start the film night scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "scenes",
+  "say": "calm mode on",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Calm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "turn the telly off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "TV off please",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "switch off the snug tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "pause",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "pause the telly a sec, the door",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "play",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "carry on playing",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "stop the programme",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "turn it up on the telly",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "volume up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "louder, I can't hear a thing",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "tv volume down a bit",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "quieter please",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "TV is the only thing with volume"
+ },
+ {
+  "category": "tv",
+  "say": "set the volume to 15",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "set_volume",
+      "amount": 15
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "tv volume thirty",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "set_volume",
+      "amount": 30
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "mute the tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "mute"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "mute",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "mute"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "put netflix on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "open YouTube on the TV",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "can you get iPlayer up",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "BBC iPlayer"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "iPlayer"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "Disney plus please",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Disney Plus"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Disney"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "open prime video",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Prime Video"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Prime"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "put plex on the telly",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Plex"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "skip to the next episode",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "next"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "go back to the previous one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "previous"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "rewind a bit, I missed that",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "rewind"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "fast forward through the adverts",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "fast_forward"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "go to the home screen on the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "home"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "channel up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "channel_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "next channel down",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "channel_down"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "tv",
+  "say": "back",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "back"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "'back' alone is a TV remote key"
+ },
+ {
+  "category": "timers",
+  "say": "set a timer for ten minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "timer 5 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 300
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "Can you time twenty minutes for the jacket potatoes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 1200
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "egg timer, four minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 240
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "set a 90 second timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 90
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "timer for an hour and a half",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 5400
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "half an hour timer for the roast please",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 1800
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "remind me in 45 minutes, set a timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 2700
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "timer for one hour",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 3600
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "cancel the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "stop the timer, the pasta's done early",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "forget the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "how long's left on the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "is there a timer going",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "timers",
+  "say": "set a timer for two and a half minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 150
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what time is it",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's the time",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "have I got time, what time is it now",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's the date today",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what day is it",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "is it the 24th today",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's the weather like",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "do I need a coat today",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "is it going to rain today",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "weather tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's it doing tomorrow, weather wise",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "will it be cold tomorrow morning",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's the weather in Edinburgh",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "Edinburgh"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "weather in Lisbon tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow",
+      "location": "Lisbon"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "how warm is it in Newcastle",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "Newcastle"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "news",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's in the news",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "read me the headlines",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "give me three headlines",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {
+      "count": 3
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "are the lights on in the snug",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Snug"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "the snug"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "snug lights"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Snug lights"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "is the boot room light still on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Boot room"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "boot room light"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Boot room light"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "the boot room"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "did I leave the desk light on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Desk light"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "the desk light"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "what's on in the house",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false,
+  "_note": "whole-home status, no target"
+ },
+ {
+  "category": "info",
+  "say": "is the telly on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "telly"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Snug TV"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "info",
+  "say": "are granny's bedside lights on",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Bedsides"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "Granny's room"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "granny's bedside lights"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "bedside lights"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "and the boot room?",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "turn off the snug"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "and the landing",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "switch on granny's room"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "turn it off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "put the reading lamp on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "make it blue",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "color": "blue"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "night light on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "landing lights on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "too dark",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "dim the snug to 20"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "bit more",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling rose",
+      "brightness_change": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "brighten the ceiling rose"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "now dimmer",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness_change": -20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "pendant on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "no, 40",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "brightness": 40
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "set the uplighter to 70"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "actually make that warm white",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Desk light",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "desk light to cool white"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "the right one too",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "turn on bedside left"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "and the fairy lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Fairy lights",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "uplighter off"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "same for the studio",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden studio",
+      "brightness": 30
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "kitchen to 30 percent"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "turn them off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedsides",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "turn the bedsides on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "switch it back on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing globe",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "landing globe off"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "louder",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "put youtube on"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "pause it",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "open netflix"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "and tomorrow?",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "what's the weather"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "what about in Glasgow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "Glasgow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "what's the weather today"
+  ],
+  "expectRestored": false
+ },
+ {
+  "category": "followup",
+  "say": "make it 10 minutes instead",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    },
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ],
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [
+   "set a timer for 5 minutes"
+  ],
+  "expectRestored": false,
+  "_note": "replace or add; either accepted"
+ },
+ {
+  "category": "followup",
+  "say": "undo that",
+  "expect": [],
+  "expectNothing": false,
+  "before": [
+   "turn everything off"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "put it back how it was",
+  "expect": [],
+  "expectNothing": false,
+  "before": [
+   "set the snug to 10 percent"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "no, undo",
+  "expect": [],
+  "expectNothing": false,
+  "before": [
+   "make the pendant daylight"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "oops, undo that",
+  "expect": [],
+  "expectNothing": false,
+  "before": [
+   "turn off granny's room"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "cancel that, turn them back",
+  "expect": [],
+  "expectNothing": false,
+  "before": [
+   "downstairs off"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "noisy",
+  "say": "lights of in the snug",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "tern on the uplighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "hey computer turn off the snug",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "off the boot room light",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "on the landing lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upstairs landing",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turn of the reading lamp",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading lamp",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turn the pendant over the Ireland to 50",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness": 50
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "set the pendant over the island to 2 0 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pendant over the island",
+      "brightness": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "grannies room lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Granny's room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "granny room off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Granny's room",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "um turn the uh the fairy lights off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Fairy lights",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "switch on the bed side left",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside left",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "bedside write on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside right",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "dim the snog",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness_change": -20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "snug lights 30 % please",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness": 30
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "make the knight light read",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "color": "red"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turn the cabinet strip to blew",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cabinet strip",
+      "color": "blue"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turnoff everything",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "all the lights of",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turn on the coat hook spot light thank you okay",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Coat hook spot",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "put the desk lite on in the studio",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Desk light",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "lights in the garden studio of",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden studio",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "the uplighter warm wight",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighter",
+      "white": "warm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "landing glove off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing globe",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "film nite",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film night"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "activate the calm seen",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Calm"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "breakfast seen please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Breakfast"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "turn the tele off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "pores the tv",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play_pause"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "volume up up on the telly",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "set the volume 2 20",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "set_volume",
+      "amount": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "put net flicks on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "open you tube",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "set a timer for 10 mins",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "timer for fife minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 300
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "what's the whether tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "what time is it now please computer",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "OK so can you turn the snug off now please thanks",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "dim downstairs to 20 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Downstairs",
+      "brightness": 20
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Snug",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Boot room",
+      "brightness": 20
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "noisy",
+  "say": "kitchen diner lights off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen-diner",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "expectNothing": false,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "what's the capital of Peru",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "how do you make yorkshire puddings",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "tell me a joke",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "thank you",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "good night",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "who are you",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "how many grams in a pound",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "you're very clever aren't you",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "spell necessary",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "never mind",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "I turned the snug light off yesterday",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "the pendant bulb is broken",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "don't turn off the kitchen",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "don't touch the landing lights, the cat's up there",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "the fairy lights were a present from Auntie Jean",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "Granny says her bedside lamp is too bright",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "I think the uplighter looks nice at the moment",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "we need a new bulb for the coat hook spot",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "remember when the boot room light flickered all winter",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "the night light is the only thing keeping her asleep, leave it",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "film night was great last week",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn it off, he said, and walked away",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "switch the lights off, Mark, they're watching us",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "volume up! shouted the DJ",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "I'm not going to dim the lights for you, Sarah",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn on the garage light",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "switch the bathroom light on",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "lock the front door",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "set the heating to 20",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn the oven on to 180",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "close the blinds",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "open the garage",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "boil the kettle",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn on the porch light",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "put the conservatory lights on",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn on the hoover",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "set the thermostat to nineteen degrees",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn on the dishwasher",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "lights in the cellar off",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "make the hallway chandelier blue",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "turn on the",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "can you",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "the snug",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "set the",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "um",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "and then the",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "what's the best way to dim a light without a dimmer switch",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "how many lights are there in Buckingham Palace",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "are uplighters better than ceiling lights",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "what does film night mean",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "is it rude to turn the TV off when guests are watching",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "what's the difference between warm white and daylight bulbs",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "my phone's on twenty percent",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "the kids want breakfast",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "I'll be calm when you've tidied your room",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "set the table please Tom",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "I said turn the snug off yesterday, not today",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "if it gets dark later we might need the landing light",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "should I turn the boot room light off",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "negative",
+  "say": "add bulbs to the shopping list",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the lamp",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "two lamps: Dresser lamp and Reading lamp"
+ },
+ {
+  "category": "ambiguous",
+  "say": "dim the lamp",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "Dresser lamp or Reading lamp (and the dresser lamp cannot dim)"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn it off",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no context: light or TV"
+ },
+ {
+  "category": "ambiguous",
+  "say": "make it brighter",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no referent"
+ },
+ {
+  "category": "ambiguous",
+  "say": "set it to 40",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "light brightness or TV volume"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn the snug on and off",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "conflicting instructions"
+ },
+ {
+  "category": "ambiguous",
+  "say": "lights on, no off, no on, oh I don't know",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "speaker undecided"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn up",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "TV volume or lights"
+ },
+ {
+  "category": "ambiguous",
+  "say": "bedside on",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "left or right (or both)"
+ },
+ {
+  "category": "ambiguous",
+  "say": "make it a nicer colour",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no colour and no target"
+ },
+ {
+  "category": "ambiguous",
+  "say": "switch that one off",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no referent"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the light upstairs",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "two lights on the landing plus Granny's room may be upstairs"
+ },
+ {
+  "category": "ambiguous",
+  "say": "put the lights on in there",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "'there' is not the tablet's room and no room was named"
+ },
+ {
+  "category": "ambiguous",
+  "say": "change the scene",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "which scene?"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn off everything but leave on, actually never mind",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "retracted"
+ },
+ {
+  "category": "ambiguous",
+  "say": "make the kitchen lights red and blue",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "conflicting colours"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn the snug off and on and off and on",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "conflicting; final state unclear"
+ },
+ {
+  "category": "ambiguous",
+  "say": "I don't want the uplighter on, or do I",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "undecided"
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn down",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "TV volume or lights"
+ },
+ {
+  "category": "ambiguous",
+  "say": "can you do the thing with the lights",
+  "expect": [],
+  "expectNothing": true,
+  "before": [],
+  "expectRestored": false,
+  "_note": "no clear request"
+ }
+]
