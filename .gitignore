@@ -7,3 +7,5 @@ local.properties
 *.apk
 *.keystore
 .robolectric/
+# Temporary working copies used by parallel agents
+.claude/
