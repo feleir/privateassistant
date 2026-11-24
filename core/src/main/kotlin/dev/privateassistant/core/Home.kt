@@ -25,12 +25,16 @@ class Home(private val scope: CoroutineScope, config: HomeConfig = HomeConfig())
     private val drivers = MutableStateFlow<List<DeviceDriver>>(emptyList())
     private val _config = MutableStateFlow(config)
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
+    private val _reported = MutableStateFlow<List<Device>>(emptyList())
     private var collectJob: Job? = null
 
     val config: StateFlow<HomeConfig> = _config.asStateFlow()
 
     /** All visible devices with rooms from [HomeConfig] applied. */
     val devices: StateFlow<List<Device>> = _devices.asStateFlow()
+
+    /** Every device exactly as its driver reports it, before [HomeConfig] is applied; for the room editor. */
+    val reported: StateFlow<List<Device>> = _reported.asStateFlow()
 
     fun updateConfig(transform: (HomeConfig) -> HomeConfig) {
         _config.update(transform)
@@ -58,12 +62,14 @@ class Home(private val scope: CoroutineScope, config: HomeConfig = HomeConfig())
             val flows = current.map { it.devices }
             if (flows.isEmpty()) {
                 _devices.value = emptyList()
+                _reported.value = emptyList()
                 return@launch
             }
-            combine(combine(flows) { lists -> lists.flatMap { it } }, _config) { all, cfg ->
-                all.filterNot { it.id in cfg.hiddenDeviceIds }
-                    .map { d -> cfg.rooms[d.id]?.let { d.copy(room = it) } ?: d }
-            }.collect { _devices.value = it }
+            combine(combine(flows) { lists -> lists.flatMap { it } }, _config) { all, cfg -> all to cfg.applyTo(all) }
+                .collect { (all, visible) ->
+                    _reported.value = all
+                    _devices.value = visible
+                }
         }
     }
 }

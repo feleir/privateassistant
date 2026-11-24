@@ -97,6 +97,9 @@ class AppGraph(context: Context) {
         cacheDir = context.cacheDir,
         useGpu = { settings.value.llmUseGpu },
         scope = scope,
+        // Measured on the tablet: 2.5-2.9 GB while loaded, which pushes it into swap and makes Android
+        // kill other apps (docs/MODEL-PLAN.md). Release it soon after use; a reload costs 30-45 s.
+        idleUnloadMillis = 2 * 60_000,
     )
 
     /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */

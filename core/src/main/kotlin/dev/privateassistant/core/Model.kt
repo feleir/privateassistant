@@ -71,11 +71,18 @@ class CommandException(message: String, cause: Throwable? = null) : Exception(me
 data class HomeConfig(
     /** Room this tablet lives in; "the lights" with no target means this room when set. */
     val defaultRoom: String? = null,
-    /** Device id → room name, for devices the driver does not place in a room. */
+    /**
+     * Device id → room name chosen by the user. It replaces whatever room the driver reports
+     * (for Casambi, the first group holding the light); a blank name means "in no room".
+     * Devices without an entry keep the driver's room, so a home nobody has edited looks as Casambi has it.
+     */
     val rooms: Map<String, String> = emptyMap(),
     /** Device id → extra spoken names. */
     val aliases: Map<String, List<String>> = emptyMap(),
+    /** Devices removed everywhere: from Home, the voice assistant, routines and "all lights off". The app does not offer this; see [hiddenOnHome]. */
     val hiddenDeviceIds: Set<String> = emptySet(),
+    /** Lights left off the Home cards (and the idle screen). They still answer to voice and routines and are switched by "All lights off". */
+    val hiddenOnHome: Set<String> = emptySet(),
     /** Room name → icon key chosen by the user; rooms without an entry get one guessed from their name. */
     val roomIcons: Map<String, String> = emptyMap(),
     val locationName: String? = null,
@@ -83,4 +90,11 @@ data class HomeConfig(
     val longitude: Double? = null,
     val useFahrenheit: Boolean = false,
     val newsFeeds: List<String> = listOf("https://feeds.bbci.co.uk/news/rss.xml"),
-)
+) {
+    /** The room [device] is in once [rooms] is applied to what its driver reported; null for no room. */
+    fun roomOf(device: Device): String? = rooms[device.id]?.takeIf { it.isNotBlank() } ?: device.room.takeIf { device.id !in rooms }
+
+    /** The drivers' devices as everyone else sees them: [hiddenDeviceIds] removed and [rooms] applied. */
+    fun applyTo(devices: List<Device>): List<Device> =
+        devices.filterNot { it.id in hiddenDeviceIds }.map { d -> if (d.id in rooms) d.copy(room = roomOf(d)) else d }
+}

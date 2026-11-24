@@ -54,7 +54,23 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
-data class FoundNetwork(val name: String, val address: String, val rssi: Int)
+data class FoundNetwork(val name: String, val address: String, val rssi: Int) {
+    /**
+     * What the setup screen shows. The advertised Bluetooth name is not the network's name in the
+     * Casambi app (that is only known after the password), so lights of different networks can
+     * advertise the same one. Then the label adds the signal and the address's last four digits,
+     * which stay the same while the list re-sorts by signal.
+     */
+    fun label(all: List<FoundNetwork>): String {
+        if (all.count { it.name == name } < 2) return name
+        val signal = when {
+            rssi >= -65 -> "strong"
+            rssi >= -80 -> "medium"
+            else -> "weak"
+        }
+        return "$name · $signal signal · ${address.filter { it != ':' }.takeLast(4)}"
+    }
+}
 
 /**
  * Adapts the Casambi Bluetooth client to the home model: scanning, first-time

@@ -182,6 +182,19 @@ More states: [nothing on](ux/proposed/30-home-nothing-on.png), [lights on](ux/pr
 - Changing the theme in Settings between 22:00 and 07:00 shows no change on screen until morning, because Night overrides it.
 - The More menu is not in a screenshot: Robolectric does not capture popups in the root image.
 
+## Your own rooms
+
+([Home](ux/proposed/46-home-own-rooms.png), [editor](ux/proposed/47-room-editor-midnight.png), [Paper](ux/proposed/47-room-editor-paper.png), [add](ux/proposed/48-room-editor-add.png), [hidden](ux/proposed/49-room-editor-hidden.png))
+
+Home starts as Casambi has it: one card per group, the rest under "Other lights". Settings → Rooms (also "Edit rooms" at the foot of a room's panel) changes that.
+
+- One chip per room, as on Home, then "Hidden from Home" and "Add room". The chosen room lists every light as a 72 dp tick row that says where the light is now ("In Kitchen"). Ticking moves a light here; a light is in one room at a time. The room's own lights are listed first, and rows keep their place while being ticked.
+- Rename, Hide from Home / Show on Home, and Delete room (only for rooms you made or renamed; their lights go back to their Casambi groups). Unticking a light sends it back to its group, or to Other lights when it was in its own group's room.
+- "Add room" takes a name, then you tick its lights. "Or give one light a card of its own" puts a single light on Home by itself in one tap.
+- Hidden lights leave Home and the idle line only. They still answer to voice and routines, and "All lights off" still turns them off, so hiding a card never makes a light unreachable.
+- Voice and routines use the same rooms: "turn off the reading corner" works once that room exists, and a routine step can target a room or one light.
+- A card switches its Casambi group with one command only while the room holds exactly that group's lights; once you move a light in or out, it switches each light instead, so a light you moved elsewhere never follows its old group.
+
 ## Not done
 
 Raised by reviewers and left for later:

@@ -119,6 +119,7 @@ class Speaker(
     private suspend fun speakNeural(text: String): Boolean {
         val dir = voiceDir()?.takeIf { it.isDirectory } ?: return false
         val tts = neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
+            val loadStart = System.nanoTime()
             neural?.release()
             val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return@withContext null
             OfflineTts(
@@ -135,11 +136,15 @@ class Speaker(
             ).also {
                 neural = it
                 neuralDir = dir.path
+                Log.i(TAG, "Voice loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
             }
         } ?: return false
 
+        val genStart = System.nanoTime()
         val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = 1.0f) }
         if (audio.samples.isEmpty()) return false
+        // Lengths and times only, never the text.
+        Log.i(TAG, "Made %.1f s of speech in %d ms".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
         withContext(Dispatchers.IO) { play(audio.samples, audio.sampleRate) }
         return true
     }

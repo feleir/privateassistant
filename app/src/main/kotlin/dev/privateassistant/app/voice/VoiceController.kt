@@ -213,6 +213,7 @@ class VoiceController(
                 delay(SLOW_MS)
                 _state.update { it.copy(slow = true) }
             }
+            val started = System.nanoTime()
             val reply = try {
                 handle(text)
             } catch (e: CancellationException) {
@@ -228,15 +229,19 @@ class VoiceController(
                 fail("Something went wrong. Try again.")
                 return
             }
+            val answered = System.nanoTime()
             _state.update { it.copy(reply = reply.text, slow = false) }
             if (speak) {
                 setPhase(VoicePhase.SPEAKING)
                 speaker.speak(reply.text)
             }
+            // Timings and lengths only: diagnostics must not carry what was said.
+            Log.i(TAG, "Answered by ${reply.route} in ${(answered - started) / 1_000_000} ms" +
+                if (speak) ", spoke ${reply.text.length} characters in ${(System.nanoTime() - answered) / 1_000_000} ms" else "")
         } finally {
             // A new push-to-talk may already have moved on to listening; don't undo it.
             if (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING) setPhase(idlePhase)
-            scheduleClear()
+            scheduleClear(answerClearMillis(spoken = speak))
         }
     }
 
@@ -260,10 +265,10 @@ class VoiceController(
     }
 
     /** Old transcripts and answers should not linger on an always-on screen. */
-    private fun scheduleClear() {
+    private fun scheduleClear(after: Long = CLEAR_MS) {
         clearJob?.cancel()
         clearJob = scope.launch {
-            delay(CLEAR_MS)
+            delay(after)
             if (phase == VoicePhase.IDLE || phase == VoicePhase.OFF) _state.update { it.copy(heard = "", reply = "", notice = null) }
         }
     }
@@ -460,6 +465,13 @@ class VoiceController(
         private const val NO_SPEECH_MS = 6000L
         private const val SLOW_MS = 3000L
         private const val CLEAR_MS = 12_000L
+
+        /**
+         * How long an answer stays on the bar. A spoken one was heard, so the bar soon goes back to the
+         * wake prompt (the microphone already listens again; "OK" was only ever a way to clear it early).
+         * A typed one is read, so it stays longer.
+         */
+        fun answerClearMillis(spoken: Boolean): Long = if (spoken) 4_000L else CLEAR_MS
         private const val MAX_UTTERANCE_MS = 15000L
     }
 }

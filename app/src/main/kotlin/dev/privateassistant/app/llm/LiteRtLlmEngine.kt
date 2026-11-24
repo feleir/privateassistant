@@ -281,8 +281,12 @@ class LiteRtLlmEngine(
     companion object {
         private const val TAG = "LiteRtLlm"
 
-        /** Context window: instructions, tools, two earlier exchanges and the answer fit with room to spare. */
-        const val MAX_CONTEXT_TOKENS = 2048
+        /**
+         * Context window. The instructions and tool descriptions alone are about 2,300 tokens since the
+         * alarm, reminder, list and routine tools were added (2,048 rejected every request); 4,096 leaves
+         * room for two earlier exchanges, tool results and the answer.
+         */
+        const val MAX_CONTEXT_TOKENS = 4096
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
         const val MAX_OUTPUT_TOKENS = 256

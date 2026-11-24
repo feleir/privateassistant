@@ -22,9 +22,25 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         }
         if (phrase in ALL_WORDS) return everything(lights)
 
-        best(phrase, lights)?.let { return Match(listOf(it), it.name) }
+        best(phrase, lights)?.let { found ->
+            groupOutOfStep(found, lights)?.let { return it }
+            return Match(listOf(found), found.name)
+        }
         roomMatch(phrase, lights)?.let { return it }
         return null
+    }
+
+    /**
+     * A group shares its name with a room, but the user has moved lights in or out of that room:
+     * the room's own lights, not the group, so a light moved elsewhere is not switched with it.
+     * Null while the group and the room agree (or the group's members are unknown).
+     */
+    private fun groupOutOfStep(group: Device, lights: List<Device>): Match? {
+        if (group.kind != DeviceKind.LIGHT_GROUP || group.memberIds.isEmpty()) return null
+        val room = roomMatch(normalize(group.name), lights)?.takeIf { normalize(it.label) == normalize(group.name) } ?: return null
+        val units = room.devices.filter { it.kind == DeviceKind.LIGHT }
+        if (units.isEmpty() || units.map { it.id }.toSet() == group.memberIds.toSet()) return null
+        return Match(units, room.label)
     }
 
     fun resolveScene(target: String, devices: List<Device>): Device? {

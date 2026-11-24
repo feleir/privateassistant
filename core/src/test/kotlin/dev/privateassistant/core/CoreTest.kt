@@ -136,6 +136,42 @@ class CoreTest {
         assertFailsWith<CommandException> { home.execute("zigbee:1", Command.Toggle) }
         assertNotNull(home.device("tv:1"))
     }
+
+    @Test
+    fun homeRoomsOverrideTheDriverAndABlankRoomMeansNone() = runTest {
+        val driver = object : DeviceDriver {
+            override val id = "c"
+            override val devices = kotlinx.coroutines.flow.MutableStateFlow(this@CoreTest.devices)
+            override val status = kotlinx.coroutines.flow.MutableStateFlow(DriverStatus.CONNECTED)
+            override suspend fun execute(deviceId: String, command: Command) {}
+        }
+        // The owner moved Kitchen Island to their own room and took Floor Lamp out of its Casambi group.
+        val cfg = HomeConfig(rooms = mapOf("c:unit:1" to "Reading Nook", "c:unit:3" to ""))
+        val home = Home(backgroundScope, cfg)
+        home.addDriver(driver)
+        val list = home.devices.first { it.isNotEmpty() }
+        assertEquals("Reading Nook", list.first { it.id == "c:unit:1" }.room)
+        assertNull(list.first { it.id == "c:unit:3" }.room)
+        assertEquals("Kitchen", list.first { it.id == "c:unit:2" }.room)
+        // The drivers' own view stays available, for the room editor.
+        val reported = home.reported.first { it.isNotEmpty() }
+        assertEquals("Kitchen", reported.first { it.id == "c:unit:1" }.room)
+        assertEquals("Living Room", reported.first { it.id == "c:unit:3" }.room)
+        assertEquals("Reading Nook", cfg.roomOf(reported.first { it.id == "c:unit:1" }))
+    }
+
+    @Test
+    fun aGroupWhoseMembersLeftItsRoomIsNotUsedForThatRoom() {
+        val group = Device("c:group:1", "Kitchen", DeviceKind.LIGHT_GROUP, dim, room = "Kitchen", memberIds = listOf("c:unit:1", "c:unit:2"))
+        val home = devices.filterNot { it.id == "c:group:1" } + group
+        val r = EntityResolver()
+        // Members and room agree: one command to the group.
+        assertEquals(listOf("c:group:1"), r.resolveLights("the kitchen", home)!!.devices.map { it.id })
+        // Kitchen Ceiling was moved to the pantry: "the kitchen" must not switch it through the group.
+        val moved = home.map { if (it.id == "c:unit:2") it.copy(room = "Pantry") else it }
+        assertEquals(listOf("c:unit:1"), r.resolveLights("the kitchen", moved)!!.devices.map { it.id })
+        assertEquals(listOf("c:unit:2"), r.resolveLights("the pantry", moved)!!.devices.map { it.id })
+    }
 }
 
 private fun kotlinx.coroutines.CoroutineScope.launchCollect(manager: TimerManager, into: MutableList<CountdownTimer>) {

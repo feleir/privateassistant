@@ -16,4 +16,5 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 held=()
 [ $# -gt 0 ] && held=(--held-out "$@")
 "$here/gradlew" -q -p "$here" :llmeval:installDist
-"$here/llmeval/build/install/llmeval/bin/llmeval" --generate-training "$count" --seed "$seed" --out "$out" "${held[@]}"
+# ${held[@]+...}: bash 3.2 (macOS) treats an empty array as unbound under set -u.
+"$here/llmeval/build/install/llmeval/bin/llmeval" --generate-training "$count" --seed "$seed" --out "$out" ${held[@]+"${held[@]}"}

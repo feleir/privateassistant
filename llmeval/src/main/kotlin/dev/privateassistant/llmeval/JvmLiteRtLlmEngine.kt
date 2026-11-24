@@ -244,7 +244,7 @@ class JvmLiteRtLlmEngine(
 
     companion object {
         /** Same as the app's `LiteRtLlmEngine.MAX_CONTEXT_TOKENS`. */
-        const val MAX_CONTEXT_TOKENS = 2048
+        const val MAX_CONTEXT_TOKENS = 4096
 
         /** Same as the app's `LiteRtLlmEngine.MAX_OUTPUT_TOKENS`. */
         const val MAX_OUTPUT_TOKENS = 256

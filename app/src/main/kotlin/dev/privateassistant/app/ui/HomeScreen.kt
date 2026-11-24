@@ -89,40 +89,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Lights that belong together. This, not the single fixture, is what people switch. */
-class Room(val name: String, val lights: List<Device>, private val group: Device?) {
-    val lit: List<Device> get() = lights.filter { it.state.on == true }
-    val anyOn: Boolean get() = lit.isNotEmpty()
-    val allSilent: Boolean get() = lights.none { it.state.online }
-    val silentCount: Int get() = lights.count { !it.state.online }
-    val canDim: Boolean get() = lights.any { it.can(Capability.DIM) }
-    val level: Float get() = lit.mapNotNull { it.state.level }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: if (anyOn) 1f else 0f
-
-    /** True when the status word already carries the brightness ("On 80%"), so the bar need not repeat it. */
-    val statusShowsLevel: Boolean get() = anyOn && lit.size == lights.size && canDim
-
-    /** The room in words, always shown: "Off", "On 80%", "1 of 2 on", "No signal". */
-    val summary: String
-        get() = when {
-            allSilent -> "No signal"
-            !anyOn -> "Off"
-            lit.size == lights.size -> if (canDim) "On ${(level * 100).roundToInt()}%" else "On"
-            else -> "${lit.size} of ${lights.size} on"
-        }
-
-    /** One command to the Casambi group when the room is one; otherwise one per light. */
-    fun send(graph: AppGraph, command: Command) {
-        if (group != null) graph.act(group.id, command) else lights.forEach { graph.act(it.id, command) }
-    }
-}
-
-fun roomsOf(devices: List<Device>): List<Room> {
-    val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }
-    return devices.filter { it.kind == DeviceKind.LIGHT }
-        .groupBy { it.room ?: "Other lights" }
-        .map { (name, lights) -> Room(name, lights, groups.firstOrNull { it.name == name }) }
-}
-
 /** Whether Home shows the TV strip: while the TV is on, or while its state is not yet known. Known off, it hides. */
 fun tvStripShown(tv: Device?, status: DriverStatus): Boolean = when {
     tv == null || status == DriverStatus.NOT_CONFIGURED -> false
@@ -150,7 +116,9 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val health = rememberHealth(graph)
 
-    val rooms = remember(devices) { roomsOf(devices) }
+    val rooms = remember(devices, settings.home.hiddenOnHome) { roomsOf(devices, settings.home.hiddenOnHome) }
+    // Lights exist but the owner has left every one off Home: say so, rather than "not set up".
+    val allHidden = rooms.isEmpty() && devices.any { it.kind == DeviceKind.LIGHT }
     val scenes = devices.filter { it.kind == DeviceKind.SCENE }
     val tv = devices.firstOrNull { it.kind == DeviceKind.TV }
     // When the tablet itself has lost the lights, every room is out for one shared reason: one line, not one per card.
@@ -187,7 +155,15 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                 }
 
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                    if (rooms.isEmpty()) {
+                    if (allHidden) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            SetupPrompt(
+                                title = "No lights on Home",
+                                detail = "Every light is hidden from Home. Voice and routines still work them.",
+                                action = "Edit rooms",
+                            ) { onOpenSettings(SettingsSection.ROOMS) }
+                        }
+                    } else if (rooms.isEmpty()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             SetupPrompt(
                                 title = if (found.isNotEmpty()) "Found your lights" else "Lights aren't set up yet",
@@ -235,7 +211,9 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
             }
         }
 
-        rooms.firstOrNull { it.name == openRoom }?.let { room -> RoomPanel(room, graph) { openRoom = null } }
+        rooms.firstOrNull { it.name == openRoom }?.let { room ->
+            RoomPanel(room, graph, onEditRooms = { openRoom = null; onOpenSettings(SettingsSection.ROOMS) }) { openRoom = null }
+        }
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
         if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
         if (forecastOpen && weather != null) ForecastPanel(weather!!) { forecastOpen = false }
@@ -550,7 +528,7 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
 
 /** Every light in a room, each with its own switch, brightness and (where the fitting supports it) white tone. */
 @Composable
-private fun RoomPanel(room: Room, graph: AppGraph, onClose: () -> Unit) {
+private fun RoomPanel(room: Room, graph: AppGraph, onEditRooms: () -> Unit, onClose: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val current = RoomIcons.forRoom(room.name, settings.home.roomIcons)
     var choosing by remember { mutableStateOf(false) }
@@ -575,6 +553,8 @@ private fun RoomPanel(room: Room, graph: AppGraph, onClose: () -> Unit) {
                 }
             }
             for (light in room.lights) LightRow(light, graph)
+            // Which lights are in which room, and which rooms Home shows, is edited in one place.
+            OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text("Edit rooms") }
         }
     }
 }

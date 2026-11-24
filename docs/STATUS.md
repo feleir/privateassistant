@@ -16,7 +16,7 @@ Everything below compiles into one APK and 368 tests pass (24 November 2026). Co
 
 ## What works in principle
 
-- **Launcher**: registers as a home screen; dashboard with clock, weather, lights by room, scenes, TV remote, timers; app drawer for everything else.
+- **Launcher**: registers as a home screen; dashboard with clock, weather, lights by room, scenes, TV remote, timers; app drawer for everything else. Rooms start as the Casambi groups; Settings → Rooms makes your own from any lights, gives a single light its own card, renames, deletes and hides them from Home (voice and routines use the same rooms).
 - **Lights**: scan for a network, enter its password, then on/off, dimming, colour temperature, colour, groups and scenes, with live state.
 - **TV**: discovery on the network, PIN pairing, remote keys, volume, app shortcuts, power and current-app state.
 - **Voice**: wake phrase → record until you pause → transcribe → act → speak. Push-to-talk and typed input use the same path.
@@ -53,4 +53,4 @@ Highest risk first.
 
 ## Not built
 
-Sensors and switches, routines, per-device rooms and aliases in the UI (the data model supports them), custom wake-word training, FunctionGemma, Matter, multiple tablets.
+Sensors and switches, routines, aliases in the UI (the data model supports them), custom wake-word training, FunctionGemma, Matter, multiple tablets.

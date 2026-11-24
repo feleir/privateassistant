@@ -41,7 +41,8 @@ data class EvalCase(
 
 object EvalSuite {
     private val json = Json { ignoreUnknownKeys = true }
-    private val PLACEHOLDER = Regex("\\{(room2|room|light|group|scene)}")
+    private val PLACEHOLDER = Regex("\\{(room2|room|light|group|scene)\\}") // Both braces escaped: Android's ICU regex rejects a bare "}".
+
 
     fun loadTemplates(): List<EvalTemplate> {
         val text = EvalSuite::class.java.getResourceAsStream("/eval/templates.json")?.use { it.readBytes().decodeToString() }

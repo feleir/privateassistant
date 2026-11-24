@@ -87,6 +87,21 @@ fine-tunes `google/bert_uncased_L-4_H-256_A-4` (`train/train.py`, deterministic 
 `nlu/assets/nlu/model.bin`, `vocab.txt` and the Kotlin parity fixtures (`train/export.py`). The app
 packages `nlu/assets` as assets; JVM tests and the evaluation read the same files.
 
+The pins need Python 3.11-3.14. `train.sh` uses `NLU_PYTHON` if set, else uv's managed 3.12, else
+`python3.12`/`3.13`/`3.11`/`python3`, and stops if the interpreter is too old or, on Apple silicon,
+an x86_64 build (Intel Homebrew under Rosetta gets no current torch wheels). Training is CPU-only
+(the reproducible path). On an Apple M2 MacBook (16 GB, macOS bash 3.2):
+
+```
+~/.local/bin/uv python install 3.12          # arm64 CPython; train.sh then finds it
+nlu/train.sh                                  # about 5 minutes: data 2 s, 1.2 min per epoch (4 threads)
+# Smoke run that leaves nlu/assets and the parity fixtures alone (about 4 minutes on a fresh venv):
+NLU_WORK=/tmp/nlu NLU_SCALE=0.05 NLU_EPOCHS=1 NLU_ASSETS=/tmp/nlu/assets NLU_FIXTURES=/tmp/nlu/parity nlu/train.sh
+```
+
+`NLU_SCALE` scales the generated sentences (CLINC150 "other" is not scaled); `NLU_ASSETS` and
+`NLU_FIXTURES` redirect the export.
+
 **Adding an intent** (as was done for alarms, reminders and lists):
 
 1. Add its sentences to `nlu/train/templates.py` under a new intent name, with slots in brackets,

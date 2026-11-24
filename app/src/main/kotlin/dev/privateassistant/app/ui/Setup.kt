@@ -170,7 +170,9 @@ fun LightsSetup(graph: AppGraph) {
         Text(
             when {
                 found.size == 1 -> "Found one network nearby."
-                found.isNotEmpty() -> "Found ${found.size} networks nearby. Choose yours."
+                // Each entry is one light; several can belong to one network, and the Bluetooth name is
+                // not the network's name in the Casambi app, which shows once the password is accepted.
+                found.isNotEmpty() -> "Found ${found.size} Casambi lights nearby. Choose one and enter its network's password: the network's name shows once it is accepted."
                 scanning -> "Looking for lights nearby…"
                 else -> "No Casambi network found nearby. Move the tablet closer to a light."
             },
@@ -179,7 +181,7 @@ fun LightsSetup(graph: AppGraph) {
         if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text("Search again") }
     }
     for (network in found) {
-        ChoiceChip(network.name, selected == network.address, { selected = network.address })
+        ChoiceChip(network.label(found), selected == network.address, { selected = network.address })
     }
     val choice = found.firstOrNull { it.address == selected }
     if (choice != null) {

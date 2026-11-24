@@ -40,9 +40,9 @@ import kotlin.math.roundToInt
 /** Night is 22:00–07:00: the idle screen is dimmer and warmer so it does not light a dark room. */
 fun isNight(time: LocalDateTime = LocalDateTime.now()): Boolean = time.hour >= 22 || time.hour < 7
 
-/** "On: Living room, TV": rooms with a light on, and the TV if it is on; null when nothing is. */
-fun onLine(devices: List<Device>): String? {
-    val names = roomsOf(devices).filter { it.anyOn && !it.allSilent }.map { it.name } +
+/** "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is. */
+fun onLine(devices: List<Device>, hiddenOnHome: Set<String> = emptySet()): String? {
+    val names = roomsOf(devices, hiddenOnHome).filter { it.anyOn && !it.allSilent }.map { it.name } +
         devices.filter { it.kind == DeviceKind.TV && it.state.on == true }.map { "TV" }
     return if (names.isEmpty()) null else "On: " + names.joinToString(", ")
 }
@@ -85,7 +85,7 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 weather?.let { Text("${it.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft) }
             }
             // What is still on, so nobody walks over to check before bed. Nothing when nothing is.
-            onLine(devices)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft, modifier = Modifier.padding(top = 8.dp)) }
+            onLine(devices, settings.home.hiddenOnHome)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft, modifier = Modifier.padding(top = 8.dp)) }
             nextAlarmSoon(graph.timeAndLists.agenda, alarms)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft) }
             for (timer in timers) {
                 val left by produceState(0L, timer.id) {

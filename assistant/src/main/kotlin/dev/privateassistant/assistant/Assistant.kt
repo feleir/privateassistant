@@ -1,6 +1,11 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.AlarmTool
 import dev.privateassistant.core.Capability
+import dev.privateassistant.core.ListTool
+import dev.privateassistant.core.ReminderTool
+import dev.privateassistant.core.TimerTool
+import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
@@ -18,6 +23,7 @@ import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.jsonArgs
 import dev.privateassistant.core.str
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +79,18 @@ class Assistant(
     private val vetoUnnamedTargets: () -> Boolean = { true },
     /** Told about every call the veto blocked, with what the user said, so its cost can be reviewed. */
     private val onVeto: (ToolCall, String) -> Unit = { _, _ -> },
+    /**
+     * After a round of home actions that all succeeded, speak the tools' own confirmations instead
+     * of asking the model for a reply (docs/model-research/proposals-v2.md §0, about 40% of a command's
+     * time). False always asks the model, for comparing the two in evaluation.
+     */
+    private val skipReplyAfterActions: Boolean = true,
+    /**
+     * Separate, longer limit for loading the model and reading its instructions, which [modelTimeoutMillis]
+     * does not include: on the tablet that alone took 30-45 s (docs/MODEL-PLAN.md), so a shared limit
+     * made every first request after a load fail.
+     */
+    private val loadTimeoutMillis: Long = 150_000,
 ) {
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
@@ -163,10 +181,14 @@ class Assistant(
         // if an engine's call does not notice cancellation; the run is cancelled, and it checks
         // before every action, so it cannot act on the home after the user has moved on.
         val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
-        val run = scope.async(start = CoroutineStart.UNDISPATCHED) { runModel(engine, text, devices, history, tracker) }
+        val opened = CompletableDeferred<Unit>()
+        val run = scope.async(start = CoroutineStart.UNDISPATCHED) { runModel(engine, text, devices, history, tracker, opened) }
+        // A run that fails before its session opens must not leave the wait below hanging.
+        run.invokeOnCompletion { opened.complete(Unit) }
+        val tooLong = { AssistantReply("Sorry, that took too long.", AssistantReply.Route.MODEL, tracker.actions.toList()) }
         return try {
-            withTimeoutOrNull(modelTimeoutMillis) { run.await() }
-                ?: AssistantReply("Sorry, that took too long.", AssistantReply.Route.MODEL, tracker.actions.toList())
+            if (withTimeoutOrNull(loadTimeoutMillis) { opened.await() } == null) return tooLong()
+            withTimeoutOrNull(modelTimeoutMillis) { run.await() } ?: tooLong()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -178,8 +200,10 @@ class Assistant(
 
     private suspend fun runModel(
         engine: LlmEngine, text: String, devices: List<Device>, history: List<LlmExchange>, tracker: Tracker,
+        opened: CompletableDeferred<Unit>,
     ): AssistantReply {
         engine.newSession(systemPrompt(devices), tools.specs, history).use { session ->
+            opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
             val said = (history.lastOrNull()?.user.orEmpty() + " " + text).trim()
             var turn = session.send(text, timePreamble(now()))
@@ -199,6 +223,11 @@ class Assistant(
                     // to the model: a hostile headline must not be able to steer it into acting.
                     val spoken = results.joinToString(" ") { it.second.message }
                     return AssistantReply(tidy(spoken), AssistantReply.Route.MODEL, tracker.actions.toList())
+                }
+                if (skipReplyAfterActions && results.all { (call, result) -> result.ok && call.name in SELF_CONFIRMING }) {
+                    // The tool's own confirmation is the answer; a failure, a veto or a lookup still
+                    // goes back to the model so it can explain or interpret the result.
+                    return AssistantReply(tidy(results.joinToString(" ") { it.second.message }), AssistantReply.Route.MODEL, tracker.actions.toList())
                 }
                 currentCoroutineContext().ensureActive()
                 turn = session.sendToolResults(results)
@@ -286,6 +315,16 @@ class Assistant(
         private const val MAX_TOOL_ROUNDS = 3
         private const val MAX_CALLS_PER_ROUND = 6
         private const val MAX_HISTORY = 2
+
+        /**
+         * Tools whose result message is already a complete spoken answer, the same one the command
+         * model's path speaks. Lookups whose answer may need interpreting (weather, time, home
+         * status) are not here, and neither is any tool added later until it is checked.
+         */
+        private val SELF_CONFIRMING = setOf(
+            LightsTool.NAME, SceneTool.NAME, TvTool.NAME, TvAppTool.NAME, RunRoutineTool.NAME,
+            TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
+        )
 
         /** Name under which an undo appears in [AssistantReply.actions]; it is not a model tool. */
         const val UNDO = "undo"

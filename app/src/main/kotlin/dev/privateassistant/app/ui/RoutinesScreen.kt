@@ -126,7 +126,9 @@ private fun kindOf(t: RoutineTrigger?) = when (t) {
 private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
+    // Rooms as Home has them (the owner's own included), and every light on its own: LightsTool takes either name.
     val rooms = remember(devices) { devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }.distinct() }
+    val lights = remember(devices) { devices.filter { it.kind == DeviceKind.LIGHT }.map { it.name }.distinct() }
     val scenes = remember(devices) { devices.filter { it.kind == DeviceKind.SCENE }.map { it.name } }
     var draft by remember(original.id) { mutableStateOf(original) }
     var newPhrase by remember { mutableStateOf("") }
@@ -157,7 +159,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     Text("Steps, in order", style = MaterialTheme.typography.titleMedium)
     draft.steps.forEachIndexed { i, step ->
         if (editingStep == i) {
-            StepPicker(step, rooms, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
+            StepPicker(step, rooms, lights, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
         } else {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(start = 20.dp, end = 8.dp),
@@ -170,7 +172,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
         }
     }
     if (editingStep == draft.steps.size) {
-        StepPicker(null, rooms, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps + s); editingStep = null }, onCancel = { editingStep = null })
+        StepPicker(null, rooms, lights, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps + s); editingStep = null }, onCancel = { editingStep = null })
     } else if (editingStep == null) {
         QuietButton("Add a step") { editingStep = draft.steps.size }
     }
@@ -219,7 +221,7 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepPicker(initial: RoutineStep?, rooms: List<String>, scenes: List<String>, onDone: (RoutineStep) -> Unit, onCancel: () -> Unit) {
+private fun StepPicker(initial: RoutineStep?, rooms: List<String>, lights: List<String>, scenes: List<String>, onDone: (RoutineStep) -> Unit, onCancel: () -> Unit) {
     val tool = initial as? RoutineStep.Tool
     val fade = initial as? RoutineStep.Fade
     val startKind = when {
@@ -252,7 +254,13 @@ private fun StepPicker(initial: RoutineStep?, rooms: List<String>, scenes: List<
             Text("Which lights", style = MaterialTheme.typography.bodyLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceChip("This room", room == null, { room = null })
-                for (r in (rooms + listOfNotNull(room)).distinct()) ChoiceChip(r, room == r, { room = r })
+                for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights })).distinct()) ChoiceChip(r, room == r, { room = r })
+            }
+            if (lights.isNotEmpty()) {
+                Text("Or one light", style = MaterialTheme.typography.bodyLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { room = l })
+                }
             }
         }
         when (kind) {

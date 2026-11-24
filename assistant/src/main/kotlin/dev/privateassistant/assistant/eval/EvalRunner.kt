@@ -98,6 +98,8 @@ class EvalRunner(
     private val modelTimeoutMillis: Long = 45_000,
     /** Apply the app's [dev.privateassistant.assistant.ActionVeto], as the app does by default. */
     private val veto: Boolean = true,
+    /** Speak the tools' confirmations after successful actions instead of a second model turn, as the app does. */
+    private val skipReplyAfterActions: Boolean = true,
 ) {
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
@@ -161,7 +163,7 @@ class EvalRunner(
                 ),
             )
             registry = tools
-            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto })
+            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto }, skipReplyAfterActions = skipReplyAfterActions)
         }
 
         suspend fun effect(call: ToolCall): String = agendaJudge.effect(call)

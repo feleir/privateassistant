@@ -8,7 +8,54 @@ Written 24 November 2026, after:
 
 This is the hand-over for the next steps on the owner's MacBook M2.
 
-**Nothing here has been measured on the tablet.** All speeds are from an x86 container CPU unless marked. Tablet figures are estimates.
+**Update, evening of 24 November 2026: first measurements on the tablet.** See "Measured on the tablet" below. They change the plan's order: memory, not accuracy, is the binding limit. Older figures elsewhere in this document are from an x86 container CPU unless marked.
+
+## Measured on the tablet
+
+The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
+
+Measured with `DeviceBenchmark` ([TESTING.md](TESTING.md)).
+
+| What | Result |
+|---|---|
+| Command model | Load 0.5 s; first sentence 367 ms; then median **31.5 ms**, 90th percentile 49 ms |
+| Piper voice | Load 2.2 s once; 0.3–0.85 s per reply (0.2–0.35× real time) |
+| Gemma 4 E2B, CPU, 40 simple commands, second turn kept | 37/40 right; median **6.4 s** |
+| Same, second turn skipped (now the default) | 36/40 right; median **4.3 s**, slowest tenth 6.7 s |
+| Gemma 4 E2B, first request after loading | **30–45 s** to load and read the 2,300-token instructions. It hit the 45 s timeout every time, until the separate load limit below. |
+| Gemma 4 E2B speed | 7.6–8 tokens/s writing |
+| Gemma 4 E2B memory | **2.5–2.9 GB** in the app (PSS) with the 4,096 context, CPU or GPU alike |
+
+Each request reads only about 35 new tokens, so `clone()` of the processed instructions works on the tablet.
+
+**Gemma is too heavy to keep loaded.** With it in memory, free memory falls to about 1.1 GB and 2.8 of 3.7 GB of swap is in use. The low-memory killer closes other apps ("device is not responding"), the tablet stalls, and adb drops off USB. A third-party sizing guide ([gemma-4.run](https://gemma-4.run/devices/android/), estimates only) agrees: on 8 GB devices it suggests "E2B or Qwen 3 0.6B/1.7B" and "keep context <= 2K". E2B is already the smallest Gemma 4.
+
+**Found and fixed on 24 November:**
+- **2,048-token limit:** the instructions plus 13 tool descriptions had grown to 2,306 tokens, so every Gemma request was rejected. The context is now 4,096 in both engines.
+- **Load and answer limits:** loading and reading the instructions now has its own 150 s limit. The 45 s limit covers only the answer.
+- **Second turn:** after successful home actions, the tool's own confirmation is spoken instead of asking the model again. That is −33% on the tablet.
+- **Regex:** the in-app "Check the assistant" crashed on Android because of an unescaped `}` in a regex that desktop Java accepts.
+
+**Mac, all 552 built-in cases, Gemma alone with the skip:** 77% right, 1% wrong actions, 3% malformed, median 1.3 s on the M2.
+
+## Revised next steps (24 November, after the tablet measurements)
+
+The multi-tier plan below still stands, and the tablet numbers make the middle tier urgent. Every request that falls through the command model costs 4–6 s, or 30–45 s cold, plus 2.7 GB of memory. The goal is for Gemma to load only for questions and conversation.
+
+1. **Now, no training needed.**
+   - Unload Gemma after about 2 idle minutes instead of 10, so the tablet does not sit in swap. Done.
+   - Say "one moment" while it loads.
+   - Loading it when the wake phrase is heard is **not** worth it: it would load the model for every simple command too.
+2. **Command model: ask/nothing and corrections** (proposal A). It retrains in about 5 minutes on the M2 (`nlu/train.sh`, now macOS-ready).
+3. **Middle tier: measure before training.** Put the base `.litertlm` files on the tablet with a short prompt and measure memory and median latency. Candidates:
+   - FunctionGemma 270M (Gemma Terms, gated);
+   - Qwen3-0.6B (Apache-2.0, a LiteRT build exists).
+
+   Qwen3-0.6B *as is* is not an option: 29–33% right, because it declines nearly every command. On the container its LiteRT build used 4.3 GB and wrote at 5.1 tokens/s, worse than E2B. That must be re-measured on the tablet with a short prompt and a small context before it is trained.
+
+   **Kill rule:** more than 1.2 GB, or more than 1.5 s median for a command.
+4. **Fine-tune the survivor** on the shared generator's data, with no tool declarations in the prompt (about 150 tokens instead of 2,300). On the M2 a long-prompt turn trains at about 13 s, so short prompts are what make a Mac run feasible: roughly an hour per epoch, estimated. Conversion still needs Linux or Colab.
+5. **Gemma 4 E2B for questions only**, with a short preface and few or no home tools. That should let the context return to 2,048 and cut both the cold start and memory. This step depends on step 3 or 4, otherwise commands the command model misses would have nowhere to go.
 
 ## The rule
 
@@ -30,7 +77,8 @@ Each request goes through these stages in order:
    - It is plain Kotlin, with no ONNX Runtime; [NLU.md](NLU.md) explains why.
 2. **The owner's routine phrases.** "Goodnight" or "movie time" runs a routine, by exact lookup. This comes after the command model, so a routine phrase can never take over a device command.
 3. **Gemma 4 E2B** through LiteRT-LM, for everything else.
-   - It uses the improved instructions and tool descriptions.
+   - It uses the improved instructions and tool descriptions, with a 4,096-token context (the instructions alone are about 2,300 tokens).
+   - After successful home actions the tools' own confirmations are spoken, with no second model turn.
    - Its light and scene calls pass through `ActionVeto`: the call runs only if the user named its target in this request or the one before.
    - The veto can be switched off in Settings, and every block is logged.
 

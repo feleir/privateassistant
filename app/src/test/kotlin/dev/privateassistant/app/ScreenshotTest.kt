@@ -301,6 +301,37 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ownRoomsAndTheRoomEditor() {
+        populate()
+        allOnline()
+        // The owner's own room from two Casambi rooms' lights, and the Hallway left off Home.
+        graph.settings.update {
+            it.copy(home = it.home.copy(rooms = mapOf("casambi:unit:3" to "Reading Corner", "casambi:unit:6" to "Reading Corner"), hiddenOnHome = setOf("casambi:unit:8")))
+        }
+        show()
+        shot("46-home-own-rooms")
+        assertTrue(compose.onAllNodesWithText("Hall").fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithContentDescription("Open Reading Corner").performClick()
+        compose.onNodeWithText("Edit rooms").performClick()
+        compose.onNodeWithText("Reading Corner").performClick()
+        shot("47-room-editor-midnight")
+        graph.settings.update { it.copy(theme = "paper") }
+        shot("47-room-editor-paper")
+        graph.settings.update { it.copy(theme = "midnight") }
+
+        // Ticking a light moves it here; the Casambi room it left keeps the rest.
+        compose.onNodeWithText("Wardrobe").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("Reading Corner", graph.settings.value.home.rooms["casambi:unit:7"])
+
+        compose.onNodeWithText("Add room").performScrollTo().performClick()
+        shot("48-room-editor-add")
+        compose.onNodeWithText("Hidden from Home").performScrollTo().performClick()
+        shot("49-room-editor-hidden")
+    }
+
+    @Test
     fun homeNothingOn() {
         populate()
         allOnline()

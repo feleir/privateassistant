@@ -16,7 +16,7 @@ convert it to `.litertlm`. Results, the exact training format and the reasoning 
 
 | Step | macOS (Apple silicon) | Linux x86-64 / Colab |
 |---|---|---|
-| `generate_data.sh` (needs JDK 17) | yes | yes |
+| `generate_data.sh` (needs JDK 17; 21 works) | yes | yes |
 | `render.py`, `train.py`, merging | yes (`--device mps`, float32) | yes |
 | `convert.py` | **no**: litert-torch's converter, `ai-edge-litert` and TensorFlow wheels are Linux x86-64 only | yes |
 | Scoring: `./gradlew :llmeval:run` | yes (litertlm-jvm ships macOS arm64 natives) | yes |
@@ -25,6 +25,24 @@ So on a MacBook: generate, train and merge locally, copy the merged folder (~1.1
 machine or Colab for `convert.py`, and copy the `.litertlm` back to score it.
 MLX (`mlx-lm lora`) is a faster alternative for training on Apple silicon; feed it the text from `render.py` and fuse
 the adapter into Hugging Face safetensors before converting. Not tried here.
+
+### macOS (Apple silicon) setup that works
+
+Use an arm64 Python 3.12 (an x86_64 Intel Homebrew Python runs under Rosetta: no MPS, no current torch wheels;
+3.15 has no torch wheels). Checked on an Apple M2 MacBook, 16 GB:
+
+```
+~/.local/bin/uv python install 3.12
+"$(~/.local/bin/uv python find --managed-python 3.12)" -m venv ~/.cache/privateassistant-finetune-venv
+~/.cache/privateassistant-finetune-venv/bin/pip install "torch==2.10.0" "transformers==5.24.0" "peft==0.22.0" accelerate jinja2 sentencepiece
+finetune/generate_data.sh 200 /tmp/ft-train.jsonl 1
+~/.cache/privateassistant-finetune-venv/bin/python finetune/train.py --base Qwen/Qwen3-0.6B --data /tmp/ft-train.jsonl \
+    --out /tmp/ft-out --device mps --max-steps 3 --grad-accum 4
+```
+
+Measured (Qwen3-0.6B, LoRA, float32 on MPS, ~1700-token turns): about 13 s per turn (3 steps x 4 turns in
+2.5 minutes), peak memory footprint 12.5 GB, so the 16 GB machine swaps beside other apps; close them for a real run.
+A 4000-conversation epoch (~7000 turns) would take about a day at that speed.
 
 ## Commands
 

@@ -41,6 +41,62 @@ Use **Share report** to send the result. The phrases live in `assistant/src/main
 
 One caveat: requests like "turn on the garage lights" are expected to do nothing, which is only correct if you have no light called that.
 
+### From a laptop, with adb
+
+`app/src/androidTest/.../DeviceBenchmark.kt` takes the measurements listed in [MODEL-PLAN.md](MODEL-PLAN.md) inside the app's own process, against a recorded sample home; no light or TV is touched.
+
+**Never run `connectedAndroidTest`:** it uninstalls the app afterwards, wiping the pairing, the lights and the downloaded model. Install and run by hand instead.
+
+Install for the tablet user who has the app; `adb shell am get-current-user` gives the number, here 10:
+
+```
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk
+adb install -r --user 10 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+```
+
+Install only builds signed with the same key as the one on the tablet. Otherwise Android refuses the update, and the only way past is an uninstall.
+
+Run one test at a time:
+
+```
+R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
+B=dev.privateassistant.app.DeviceBenchmark
+adb shell am instrument --user 10 -w -e class $B#commandModel $R
+adb shell am instrument --user 10 -w -e class $B#languageModel -e limit 60 $R
+adb shell am instrument --user 10 -w -e class $B#languageModel -e limit 60 -e skipReply off $R
+adb shell am instrument --user 10 -w -e class $B#heatLoop -e minutes 30 $R
+```
+
+| Test | What it measures |
+|---|---|
+| `commandModel` | Load time, cold first sentence, then median and 90th-percentile latency, and memory. |
+| `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
+| `heatLoop` | One command every 20 s, logging latency, thermal status and headroom. |
+
+Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
+
+Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.
+- Don't use the app during a language-model run: requests queue behind the test's.
+- If adb drops, the test keeps running on the tablet. Its result still lands in `files/bench/`.
+
+Results print as `INSTRUMENTATION_STATUS: bench=…` lines. They are also logged under the tag `Bench` and kept in the app's `files/bench/`:
+
+```
+adb shell run-as dev.privateassistant.app --user 10 cat files/bench/languageModel-skip.txt
+```
+
+To test without downloading the language model on the tablet, copy a verified file from the laptop:
+
+```
+adb push gemma-4-E2B-it.litertlm /data/local/tmp/llm.litertlm
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'cp /data/local/tmp/llm.litertlm files/models/llm.litertlm && echo download:181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > files/models/.llm.ready'"
+adb shell rm /data/local/tmp/llm.litertlm
+adb shell am force-stop --user 10 dev.privateassistant.app
+```
+
+The marker must hold the file's SHA-256 as pinned in `ModelCatalog.LLM`, so check the file with `shasum -a 256` first. The app reads markers only at start-up, which is why it is stopped afterwards.
+
 ## If something fails
 
 The useful things to report:

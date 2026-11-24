@@ -59,6 +59,9 @@ android {
         versionCode = commitCount
         versionName = releaseVersionName
         ndk { abiFilters += listOf("arm64-v8a") }
+        // On-device measurements (app/src/androidTest, docs/MODEL-PLAN.md). Run with am instrument, never
+        // connectedAndroidTest, which uninstalls the app and its data afterwards.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -264,4 +267,7 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.junit)
 }
