@@ -5,6 +5,7 @@ A private, on-device home assistant and launcher for an Android tablet: voice an
 - [docs/PLAN.md](docs/PLAN.md) — investigation, architecture and decisions
 - [docs/STATUS.md](docs/STATUS.md) — what is built, what is tested, known gaps
 - [docs/UX.md](docs/UX.md) — the UX review, the redesign and screenshots of every screen
+- [docs/ROADMAP.md](docs/ROADMAP.md) — what to do next, from five investigations
 - [docs/TESTING.md](docs/TESTING.md) — installing and trying it on the tablet
 
 Build: `./gradlew test :app:assembleDebug` (JDK 21, Android SDK 36).
