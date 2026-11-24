@@ -7,9 +7,32 @@ import dev.privateassistant.core.ToolSpec
 /** What the model produced in one turn: text for the user, tool calls, or both. */
 data class LlmTurn(val text: String, val toolCalls: List<ToolCall> = emptyList())
 
-/** One conversation with the model. Not thread-safe; calls are sequential. */
+/** One earlier request and the answer that was spoken, for follow-ups like "and the bedroom?". */
+data class LlmExchange(val user: String, val assistant: String)
+
+/** Speed of the most recent model turn, when the engine can measure it. */
+data class LlmStats(
+    val prefillTokens: Int,
+    val prefillTokensPerSecond: Double,
+    val decodeTokens: Int,
+    val decodeTokensPerSecond: Double,
+    val timeToFirstTokenSeconds: Double,
+)
+
+/**
+ * One conversation with the model. Not thread-safe; calls are sequential.
+ *
+ * [send] and [sendToolResults] must stop promptly when the calling coroutine is cancelled (the
+ * timeout and the Stop button rely on it), and [close] must return promptly too: an
+ * implementation backed by a blocking native call cancels it and finishes closing in the
+ * background. Until that has happened the engine must not start another session.
+ */
 interface LlmSession : AutoCloseable {
-    suspend fun send(userText: String): LlmTurn
+    /**
+     * The user's request. [preamble] is per-request context, such as the current time, that
+     * belongs in the same user turn ahead of the text and never in the cached instructions.
+     */
+    suspend fun send(userText: String, preamble: String? = null): LlmTurn
 
     /** Returns the results of the tool calls from the previous turn and gets the model's follow-up. */
     suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn
@@ -24,5 +47,31 @@ interface LlmEngine {
     /** False until a model is downloaded and can be loaded. */
     val isAvailable: Boolean
 
-    suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>): LlmSession
+    /**
+     * Opens a conversation. [systemPrompt] and [tools] stay the same from one request to the next
+     * (no clock in them), so an implementation may process them once and reuse the result.
+     * [history] holds the last one or two exchanges, oldest first, for follow-up questions.
+     * Sessions never overlap: a second call waits until the first session is closed.
+     */
+    suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange> = emptyList()): LlmSession
+
+    /** Measurements of the most recent turn, or null when the engine does not measure. */
+    val lastStats: LlmStats? get() = null
+}
+
+/** How the first user turn is written when an engine cannot keep history as separate messages. */
+object LlmPrompt {
+    fun firstTurn(userText: String, preamble: String?, history: List<LlmExchange>): String = buildString {
+        if (history.isNotEmpty()) {
+            append("Earlier in this conversation:\n")
+            for (h in history) {
+                append("User: ").append(h.user).append('\n')
+                append("You: ").append(h.assistant).append('\n')
+            }
+            append('\n')
+        }
+        if (!preamble.isNullOrBlank()) append(preamble.trim()).append('\n')
+        if (history.isNotEmpty() || !preamble.isNullOrBlank()) append("Request: ")
+        append(userText)
+    }
 }

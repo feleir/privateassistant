@@ -327,6 +327,7 @@ private fun Evaluation(graph: AppGraph) {
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var report by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    var skipRules by remember { mutableStateOf(false) }
     val modelReady = models[ModelCatalog.LLM.id] == ModelState.Ready
 
     fun run(withModel: Boolean) {
@@ -337,7 +338,14 @@ private fun Evaluation(graph: AppGraph) {
             note = if (real.isEmpty()) "No devices are connected, so a sample home was used." else null
             val result: EvalReport = withContext(Dispatchers.Default) {
                 val cases = EvalSuite.build(EvalSuite.loadTemplates(), devices)
-                EvalRunner(devices, graph.settings.value.home, if (withModel) graph.llm else null).run(cases) { done, total -> progress = done to total }
+                // The engine's own speed figures are only collected during model runs.
+                if (withModel) graph.llm.setBenchmark(true)
+                try {
+                    EvalRunner(devices, graph.settings.value.home, if (withModel) graph.llm else null, skipRules = withModel && skipRules)
+                        .run(cases) { done, total -> progress = done to total }
+                } finally {
+                    if (withModel) graph.llm.setBenchmark(false)
+                }
             }
             val text = result.toText()
             report = text
@@ -348,7 +356,7 @@ private fun Evaluation(graph: AppGraph) {
     }
 
     Text("Check the assistant", style = MaterialTheme.typography.titleMedium)
-    Note("Tries about 180 test requests against a copy of your home and reports accuracy and speed. Lights and the TV are not touched.")
+    Note("Tries about 230 test requests, follow-ups and undo included, against a copy of your home and reports accuracy and speed. Lights and the TV are not touched.")
     if (job?.isActive == true) {
         val p = progress
         if (p != null) {
@@ -362,6 +370,7 @@ private fun Evaluation(graph: AppGraph) {
             QuietButton("With the language model", enabled = modelReady) { run(withModel = true) }
         }
         if (!modelReady) Note("Download the language model above to test it. That run takes several minutes.")
+        else ToggleRow("Skip the rules", skipRules, "Send every test request to the language model, to judge it on all of them. Takes much longer.") { skipRules = it }
     }
     Problem(note)
     val text = report

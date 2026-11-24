@@ -205,6 +205,7 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
             string("day", "Which day.", enum = listOf("today", "tomorrow"))
             string("location", "City name. Omit for home.")
         },
+        untrustedOutput = true,
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult {
@@ -248,7 +249,7 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
 }
 
 class NewsTool(private val home: Home, private val news: NewsProvider) : Tool {
-    override val spec = ToolSpec(NAME, "Read the latest news headlines.", schema { integer("count", "How many headlines, default 4.") })
+    override val spec = ToolSpec(NAME, "Read the latest news headlines.", schema { integer("count", "How many headlines, default 4.") }, untrustedOutput = true)
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val count = (args.int("count") ?: 4).coerceIn(1, 8)

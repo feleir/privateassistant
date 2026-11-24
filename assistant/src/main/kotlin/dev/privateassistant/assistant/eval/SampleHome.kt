@@ -13,7 +13,11 @@ object SampleHome {
     private val dim = setOf(Capability.ON_OFF, Capability.DIM)
 
     private fun light(n: Int, name: String, room: String, caps: Set<Capability>, on: Boolean = false) =
-        Device("casambi:unit:$n", name, DeviceKind.LIGHT, caps, DeviceState(on = on, level = if (on) 0.8f else 0f), room = room, colorTempRangeK = 2200..6000)
+        Device(
+            "casambi:unit:$n", name, DeviceKind.LIGHT, caps,
+            DeviceState(on = on, level = if (on) 0.8f else 0f, colorTempK = if (Capability.COLOR_TEMP in caps) 3000 else null),
+            room = room, colorTempRangeK = 2200..6000,
+        )
 
     val devices: List<Device> = listOf(
         light(1, "Kitchen Island", "Kitchen", full, on = true),
