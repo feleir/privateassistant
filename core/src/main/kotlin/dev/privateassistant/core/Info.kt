@@ -266,8 +266,8 @@ class NewsTool(private val home: Home, private val news: NewsProvider) : Tool {
 class TimeTool(private val now: () -> LocalDateTime = { LocalDateTime.now() }) : Tool {
     override val spec = ToolSpec(
         NAME,
-        "Get the current time or date.",
-        schema { string("what", "What to report.", enum = listOf("time", "date")) },
+        "Get the current time or date. Only when the user asks for the time or date.",
+        schema { string("what", "\"date\" for the day or date, \"time\" for the time.", enum = listOf("time", "date")) },
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult {

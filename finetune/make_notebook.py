@@ -23,7 +23,7 @@ TEMPLATE_FILE = {"google/functiongemma-270m-it": None,
 MODEL_TYPE = {"google/functiongemma-270m-it": "function_gemma", "Qwen/Qwen3-0.6B": None}[BASE]
 EPOCHS = 2
 """),
-    ("code", """!pip -q install litert-torch==0.10.0 tensorflow-cpu peft accelerate
+    ("code", """!pip -q install litert-torch==0.10.0 litert-lm-builder==0.18.1 jax==0.8.3 jaxlib==0.8.3 tensorflow-cpu peft==0.22.0 accelerate
 !git clone -q https://github.com/OWNER/privateassistant.git repo || true   # or upload the finetune/ folder
 import os; os.chdir("repo/finetune") if os.path.isdir("repo/finetune") else None"""),
     ("code", """import os
@@ -37,7 +37,7 @@ if TEMPLATE_FILE:
 !python train.py --base $BASE --data /content/train.jsonl --out /content/out/merged --epochs $EPOCHS \\
     --lora-r 16 --grad-accum 8 --lr 2e-4 {"--litertlm-template base.litertlm" if TEMPLATE_FILE else ""}"""),
     ("code", """!python convert.py --model /content/out/merged --out /content/out/litertlm --name home-assistant.litertlm \\
-    --quant dynamic_wi8_afp32 {"--template-from base.litertlm" if TEMPLATE_FILE else ""} {"--model-type " + MODEL_TYPE if MODEL_TYPE else ""}
+    --quant dynamic_wi8_afp32 {"--template-from base.litertlm" if TEMPLATE_FILE else ""} {"--model-type " + MODEL_TYPE + " --set use_jinja_template=false" if MODEL_TYPE else ""} --lightweight
 from google.colab import files
 files.download("/content/out/litertlm/home-assistant.litertlm")"""),
     ("md", """Then, on your computer:

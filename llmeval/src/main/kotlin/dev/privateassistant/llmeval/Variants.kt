@@ -94,14 +94,77 @@ object Variants {
         }
     }
 
+    /** V2 with V3's sentence that chat and general knowledge need no tool. */
+    val V4_PROMPT = V2_PROMPT.replace(
+        "no lists, no markdown. ",
+        "no lists, no markdown. You answer general questions, tell jokes and chat from your own knowledge, with no tool. ",
+    )
+
+    private val FILLER = setOf("the", "a", "an", "light", "lights", "lamp", "lamps", "in", "of", "and", "my", "on", "off", "room", "scene", "mode")
+    private val ALL = setOf("all", "every", "everything", "everywhere", "whole", "house", "home")
+
+    private fun words(s: String) = s.lowercase().split(Regex("[^a-z0-9']+")).filter { it.length >= 3 && it !in FILLER }
+
+    /**
+     * A stricter assistant: a light or scene call is carried out only if its target was said, in this
+     * request or the earlier one it follows up. "all" needs a word like all, every or house; a name
+     * needs one of its words (or a word sharing its first four letters, so "hall" grounds "Hallway").
+     * Catches "set it to 20 percent" with nothing before it becoming every light, and a missing room
+     * becoming a different one.
+     */
+    fun grounded(call: ToolCall, said: String): ToolCall? {
+        val key = when (call.name) {
+            "control_lights" -> "target"
+            "activate_scene" -> "scene"
+            else -> return call
+        }
+        val target = (call.args[key] as? JsonPrimitive)?.content?.lowercase()?.trim() ?: return call
+        val spoken = said.lowercase().split(Regex("[^a-z0-9']+"))
+        val heard = words(said).toSet()
+        if (target in setOf("", "here", "this", "this room")) return call
+        if (target.split(' ').any { it in ALL }) return call.takeIf { spoken.any { it in ALL } }
+        val wanted = words(target)
+        if (wanted.isEmpty()) return call
+        fun close(a: String, b: String) = a == b || (a.length >= 4 && b.length >= 4 && a.take(4) == b.take(4))
+        return call.takeIf { wanted.any { w -> heard.any { close(w, it) } } }
+    }
+
+    /** The app's text before this evaluation (commit c934546), to reproduce the "before" numbers. */
+    val ORIGINAL_PROMPT = "You are a home assistant running privately on a tablet. " +
+        "You are heard through a speaker: answer in one or two short plain sentences, no lists, no markdown. " +
+        "Use the tools to control the home; never claim to have done something without calling a tool. " +
+        "If a tool fails, say so briefly. For general questions answer from your own knowledge and say when you are unsure. " +
+        "A request may start with the current time and the last exchanges; \"it\" or \"them\" means what was controlled last."
+
+    val ORIGINAL_TOOLS = mapOf(
+        "control_lights" to "Control lights. Use for turning lights on or off, dimming, and changing colour or white tone.",
+        "control_lights.target" to "Name of a light, group or room, or \"all\" for every light.",
+        "control_lights.action" to "What to do. Omit when only setting brightness or colour.",
+        "control_lights.brightness" to "Absolute brightness in percent, 0-100.",
+        "control_lights.brightness_change" to "Relative brightness change in percent, e.g. -20 to dim or 20 to brighten.",
+        "control_tv" to "Control the TV: power, playback, volume and navigation.",
+        "control_tv.action" to "The action to perform.",
+        "timer.seconds" to "Duration in seconds, for start.",
+        "get_time" to "Get the current time or date.",
+        "get_time.what" to "What to report.",
+        "home_status" to "Report the current state of lights and the TV.",
+    )
+
     val all: List<PromptVariant> = listOf(
         PromptVariant.APP,
+        PromptVariant("original", "The app's instructions and tool descriptions before this evaluation (the \"app\" runs of the first round).", header(ORIGINAL_PROMPT), describe(ORIGINAL_TOOLS)),
         PromptVariant("v1", "Revised instructions and tool descriptions (V1_PROMPT, V1_TOOLS).", header(V1_PROMPT), describe(V1_TOOLS)),
         PromptVariant("v1-prompt", "V1 instructions only, the app's tool descriptions.", header(V1_PROMPT)),
         PromptVariant("v1-tools", "V1 tool descriptions only, the app's instructions.", tools = describe(V1_TOOLS)),
         PromptVariant("v2", "V1 plus clearer light arguments (V2_PROMPT, V2_TOOLS).", header(V2_PROMPT), describe(V2_TOOLS)),
         PromptVariant("v3", "V3 instructions with the V2 tool descriptions.", header(V3_PROMPT), describe(V2_TOOLS)),
-        PromptVariant("v2-lenient", "V2, with a light tool that forgives invented actions.", header(V2_PROMPT), describe(V2_TOOLS), rewrite = ::lenient),
+        PromptVariant("v2-lenient", "V2, with a light tool that forgives invented actions.", header(V2_PROMPT), describe(V2_TOOLS), rewrite = { c, _ -> lenient(c) }),
+        PromptVariant("v4", "V2 plus the V3 sentence on chat and knowledge (V4_PROMPT, V2_TOOLS).", header(V4_PROMPT), describe(V2_TOOLS)),
+        PromptVariant("v4-lenient", "V4 with the forgiving light tool.", header(V4_PROMPT), describe(V2_TOOLS), rewrite = { c, _ -> lenient(c) }),
+        PromptVariant(
+            "v4-guarded", "V4 with the forgiving light tool, and lights or scenes the user did not name are not acted on.",
+            header(V4_PROMPT), describe(V2_TOOLS), rewrite = { c, said -> grounded(lenient(c), said) },
+        ),
     )
 
     fun byName(name: String): PromptVariant = all.firstOrNull { it.name == name }

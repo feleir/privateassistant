@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--prefill-lengths", default="128,512", help="comma separated prefill signature lengths")
     ap.add_argument("--lightweight", action="store_true", help="litert-torch experimental lightweight conversion (less RAM and time)")
     ap.add_argument("--model-type", help="LiteRT-LM model type override, e.g. function_gemma for FunctionGemma")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="any other export_hf option, e.g. use_bool_mask=true (repeatable)")
     args = ap.parse_args()
 
     from litert_torch.generative.export_hf import export as hf_export
@@ -48,6 +50,13 @@ def main():
             print(f"shipping the prompt template of {args.template_from}")
     if args.lightweight:
         extra["experimental_lightweight_conversion"] = True
+    for kv in args.set:
+        key, value = kv.split("=", 1)
+        extra[key] = {"true": True, "false": False}.get(value.lower(), int(value) if value.isdigit() else value)
+    if args.model_type == "function_gemma":
+        # LiteRT-LM formats FunctionGemma prompts itself (as in Google's published file). Shipping the Hugging Face
+        # template breaks every conversation: it expects tools as {"type": "function", "function": {...}}.
+        extra.setdefault("use_jinja_template", False)
     if args.model_type:
         extra["litert_lm_model_type_override"] = args.model_type
     start = time.time()

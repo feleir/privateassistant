@@ -64,6 +64,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="use only the first N conversations")
     ap.add_argument("--bf16", action="store_true", help="bfloat16 weights (GPU, or a CPU with AMX/AVX512-BF16)")
     ap.add_argument("--no-checkpointing", action="store_true", help="keep activations (faster, much more memory)")
+    ap.add_argument("--device", choices=["cpu", "cuda", "mps"], help="default: cuda if available, else cpu; mps on Apple silicon (trains in float32)")
     args = ap.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -72,9 +73,9 @@ def main():
     torch.manual_seed(args.seed)
     if args.threads:
         torch.set_num_threads(args.threads)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    # bfloat16 where the hardware has it (Ampere or newer GPUs, CPUs with AMX); a T4 trains in float32.
-    bf16_ok = torch.cuda.is_bf16_supported() if device == "cuda" else True
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    # bfloat16 where the hardware has it (Ampere or newer GPUs, CPUs with AMX); a T4 or MPS trains in float32.
+    bf16_ok = torch.cuda.is_bf16_supported() if device == "cuda" else device == "cpu"
     dtype = torch.bfloat16 if (args.bf16 or device == "cuda") and bf16_ok else torch.float32
 
     tok = AutoTokenizer.from_pretrained(args.base)
@@ -88,7 +89,7 @@ def main():
         for prompt, target in renderer.training_pairs(row):
             p = tok(prompt, add_special_tokens=False)["input_ids"]
             t = tok(target, add_special_tokens=False)["input_ids"]
-            if renderer.bos_id is not None:
+            if renderer.bos_id is not None and not prompt.startswith(tok.bos_token or "\0"):
                 p = [renderer.bos_id] + p
             ids = (p + t)[: args.max_len]
             labels = ([-100] * len(p) + t)[: args.max_len]

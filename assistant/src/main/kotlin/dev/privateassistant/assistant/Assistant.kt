@@ -299,11 +299,17 @@ class Assistant(
             val hasTv = devices.any { it.kind == DeviceKind.TV }
             fun list(items: List<String>) = items.take(40).joinToString(", ")
             return buildString {
+                // Wording measured with llmeval on Gemma 4 E2B (docs/LLM-EVAL.md, variant v4): each sentence
+                // answers a failure seen with the earlier text. Change it only with a new measurement.
                 append("You are a home assistant running privately on a tablet. ")
                 append("You are heard through a speaker: answer in one or two short plain sentences, no lists, no markdown. ")
-                append("Use the tools to control the home; never claim to have done something without calling a tool. ")
-                append("If a tool fails, say so briefly. For general questions answer from your own knowledge and say when you are unsure. ")
-                append("A request may start with the current time and the last exchanges; \"it\" or \"them\" means what was controlled last.\n")
+                append("You answer general questions, tell jokes and chat from your own knowledge, with no tool. ")
+                append("To change something in the home, call a tool; never claim to have done something without calling one, and if a tool fails, say so briefly. ")
+                append("Act on what the user asks or describes without checking the state first: too dark means on or brighter, too bright means dimmer (not off), leaving a room means off. ")
+                append("Call only the tools the request needs. ")
+                append("Only lights, rooms, groups and scenes listed below exist: if a request names anything else, or says \"it\" or \"them\" when nothing was controlled before, call no tool and say so or ask which one. ")
+                append("For general questions, chat or anything no tool covers, answer from your own knowledge without a tool, and say when you are unsure. ")
+                append("A request starts with the current time and may include the last exchanges; \"it\" or \"them\" means what was controlled last.\n")
                 if (lights.isNotEmpty()) append("Lights: ").append(list(lights.map { it.name })).append('\n')
                 if (groups.isNotEmpty()) append("Light groups: ").append(list(groups)).append('\n')
                 if (rooms.isNotEmpty()) append("Rooms: ").append(list(rooms)).append('\n')

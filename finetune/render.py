@@ -85,7 +85,8 @@ class Renderer:
                 msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": [
                     {"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in m["tool_calls"]]})
             elif m["role"] == "tool":
-                msgs.append({"role": "tool", "name": m["name"], "content": json.dumps(m["content"], ensure_ascii=False)})
+                # As the app sends it: an object, which the template writes field by field.
+                msgs.append({"role": "tool", "name": m["name"], "content": m["content"]})
             else:
                 msgs.append({"role": m["role"], "content": m["content"]})
         return msgs
