@@ -88,3 +88,7 @@ Fine for a private tablet, but these would have to change:
 - From 2027, Google's developer verification makes installing an unregistered APK from the browser harder. Installing with `adb` is exempt.
 
 Gemma 4 is Apache-2.0. The other bundled models (Moonshine, Silero, the wake-word model) have permissive licences that need attribution.
+
+## Status, 24 November 2026
+
+Phases 0–2 are built (untested on hardware). Since then: the hand-written command rules were replaced by a trained command model, the language model was measured and given a safety veto, and Home was simplified. Next: [MODEL-PLAN.md](MODEL-PLAN.md), starting with putting the app on the tablet.

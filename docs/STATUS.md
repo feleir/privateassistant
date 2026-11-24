@@ -1,6 +1,6 @@
 # Status
 
-Everything below compiles into one APK and 214 tests pass. **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
+Everything below compiles into one APK and 368 tests pass (24 November 2026). Commands are understood by a trained command model with Gemma 4 E2B behind it; no hand-written command rules remain (see MODEL-PLAN.md). **None of it has run on a real tablet, light or TV.** The tests exercise protocol logic against in-process fakes and published test vectors, which catches encoding mistakes but not wrong assumptions about real devices.
 
 ## Modules
 
