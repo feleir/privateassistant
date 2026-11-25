@@ -25,6 +25,7 @@ import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.LazyUnderstanding
+import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -129,7 +131,26 @@ class AppGraph(context: Context) {
             idleUnloadMillis = 2 * 60_000,
         ),
         nativeTools = { settings.value.llmNativeTools },
+        answerGeneralQuestions = { settings.value.answerGeneralQuestions },
     )
+
+    /**
+     * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
+     * when Settings → Advanced → "Word replies with a small model" is on and its file is installed. Its own engine
+     * with a small context and short answers; it never overlaps the command model's sessions.
+     */
+    val replyEngine = LiteRtLlmEngine(
+        modelFile = { models.path(ModelCatalog.REPLY).takeIf { models.isReady(ModelCatalog.REPLY) } },
+        cacheDir = context.cacheDir,
+        useGpu = { false },
+        scope = scope,
+        // About 0.3-0.6 GB while loaded (docs/MODEL-PLAN.md, "Reply writer"): kept while the house is in use.
+        idleUnloadMillis = 30 * 60_000,
+        contextTokens = 1024,
+        outputTokens = 64,
+        tag = "ReplyWriter",
+    )
+    val replyWriter = ModelReplyWriter(replyEngine, budgetMillis = 2_000)
 
     /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */
     val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
@@ -137,6 +158,7 @@ class AppGraph(context: Context) {
     val assistant = Assistant(
         home, tools, llm, understanding = understanding,
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
+        replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The target only, never the sentence: diagnostics must not carry transcripts.
         onVeto = { call, _ -> android.util.Log.i("Assistant", "Veto blocked ${call.name} on an unnamed target: ${call.args}") },
     )
@@ -197,6 +219,12 @@ class AppGraph(context: Context) {
     init {
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
         scope.launch(Dispatchers.Default) { understanding.preload() }
+        // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
+        scope.launch {
+            combine(models.states.map { it[ModelCatalog.REPLY.id] == ModelState.Ready }, settings.settings.map { it.replyWithSmallModel }) { ready, on -> ready && on }
+                .distinctUntilChanged()
+                .collect { if (it) replyWriter.warmUp() }
+        }
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()

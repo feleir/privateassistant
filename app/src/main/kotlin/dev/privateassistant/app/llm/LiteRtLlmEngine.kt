@@ -65,6 +65,10 @@ class LiteRtLlmEngine(
     private val useGpu: () -> Boolean,
     private val scope: CoroutineScope,
     private val idleUnloadMillis: Long = 10 * 60_000,
+    /** The context window and the longest answer; the reply writer's small model uses less (AppGraph). */
+    private val contextTokens: Int = MAX_CONTEXT_TOKENS,
+    private val outputTokens: Int = MAX_OUTPUT_TOKENS,
+    private val tag: String = TAG,
 ) : LlmEngine {
     private val runner = SerialRunner("language-model")
 
@@ -133,7 +137,7 @@ class LiteRtLlmEngine(
                 }
                 return base!!.clone()
             } catch (t: Throwable) {
-                Log.w(TAG, "Reusing the processed instructions failed; each request will read them afresh", t)
+                Log.w(tag, "Reusing the processed instructions failed; each request will read them afresh", t)
                 cloneWorks = false
                 closeBase()
             }
@@ -149,14 +153,14 @@ class LiteRtLlmEngine(
             automaticToolCalling = false,
             extraContext = if (withThinkingOff) mapOf("enable_thinking" to false) else emptyMap(),
             prefillPrefaceOnInit = prefill,
-            maxOutputToken = MAX_OUTPUT_TOKENS,
+            maxOutputToken = outputTokens,
             thinkingConfig = if (withThinkingOff) ThinkingConfig(enableThinking = false) else null,
         )
         if (thinkingConfigWorks) {
             try {
                 return e.createConversation(config(withThinkingOff = true))
             } catch (t: Throwable) {
-                Log.w(TAG, "Conversation with thinking turned off was refused; using the model's default", t)
+                Log.w(tag, "Conversation with thinking turned off was refused; using the model's default", t)
                 thinkingConfigWorks = false
             }
         }
@@ -178,17 +182,17 @@ class LiteRtLlmEngine(
         for (backend in backends) {
             // A bounded context keeps memory and the worst-case answer time in check; if the model
             // file does not accept the size, it is loaded with its own default instead.
-            for (maxTokens in listOf<Int?>(MAX_CONTEXT_TOKENS, null)) {
+            for (maxTokens in listOf<Int?>(contextTokens, null)) {
                 try {
                     val candidate = Engine(EngineConfig(modelPath = file.path, backend = backend, maxNumTokens = maxTokens, cacheDir = cacheDir.path))
                     candidate.initialize()
-                    Log.i(TAG, "Language model loaded on ${backend.javaClass.simpleName}, context ${maxTokens ?: "default"}")
+                    Log.i(tag, "Language model loaded on ${backend.javaClass.simpleName}, context ${maxTokens ?: "default"}")
                     engine = candidate
                     loadedKey = key
                     _loading.value = false
                     return candidate
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Loading on ${backend.javaClass.simpleName} with context ${maxTokens ?: "default"} failed", t)
+                    Log.w(tag, "Loading on ${backend.javaClass.simpleName} with context ${maxTokens ?: "default"} failed", t)
                     last = t
                 }
             }

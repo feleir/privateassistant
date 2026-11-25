@@ -324,6 +324,22 @@ private fun AdvancedPage(graph: AppGraph) {
         graph.settings.update { it.copy(llmNativeTools = on) }
     }
     HorizontalDivider(color = Ink.Hairline)
+    ToggleRow(
+        "Word replies with a small model", settings.replyWithSmallModel,
+        "Off: the assistant says the tools' own sentences, such as \"Kitchen off. Timer set for 10 minutes.\" On: a small model on the tablet joins and smooths them, " +
+            "and says the tools' sentences whenever its wording adds anything they did not say or takes too long. Needs the reply model below. Off by default.",
+    ) { on ->
+        graph.settings.update { it.copy(replyWithSmallModel = on) }
+        scope.launch { if (on) graph.replyWriter.warmUp() else graph.replyEngine.unload() }
+    }
+    HorizontalDivider(color = Ink.Hairline)
+    ToggleRow(
+        "Answer general questions", settings.answerGeneralQuestions,
+        "Off: questions the home can't answer get a short list of what the assistant can do. On: the large language model answers them from its own knowledge; it needs the language model download. Off by default.",
+    ) { on ->
+        graph.settings.update { it.copy(answerGeneralQuestions = on) }
+    }
+    HorizontalDivider(color = Ink.Hairline)
     ToggleRow("Only act on lights and scenes you named", settings.vetoUnnamedTargets, "Stops the language model guessing which lights you meant. On by default; it may now and then ask you to say the room.") { on ->
         graph.settings.update { it.copy(vetoUnnamedTargets = on) }
     }

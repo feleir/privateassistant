@@ -21,8 +21,11 @@ import kotlinx.coroutines.flow.StateFlow
 class AssistantLanguageModel(
     val engine: LiteRtLlmEngine,
     private val nativeTools: () -> Boolean,
+    /** Off (the default): a `chat` answer is a fixed reply listing what the assistant can do, not an answer from knowledge. */
+    private val answerGeneralQuestions: () -> Boolean = { false },
 ) : LlmEngine {
     private val compact = CompactEngine(engine)
+    private val compactNoChat = CompactEngine(engine, chatEngine = null, noChatReply = CompactEngine.GENERAL_QUESTIONS_OFF_REPLY)
 
     override val isAvailable: Boolean get() = engine.isAvailable
     override val lastStats: LlmStats? get() = engine.lastStats
@@ -31,7 +34,7 @@ class AssistantLanguageModel(
     val loading: StateFlow<Boolean> get() = engine.loading
 
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession =
-        (if (nativeTools()) engine else compact).newSession(systemPrompt, tools, history)
+        (if (nativeTools()) engine else if (answerGeneralQuestions()) compact else compactNoChat).newSession(systemPrompt, tools, history)
 
     suspend fun unload() = engine.unload()
 
