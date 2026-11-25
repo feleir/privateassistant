@@ -161,6 +161,20 @@ class GoodnightTest {
     }
 
     @Test
+    fun aLightThatOnlySwitchesIsSwitchedOffAtTheEnd() = runTest {
+        val plain = Device("c:unit:9", "Porch", DeviceKind.LIGHT, setOf(Capability.ON_OFF), DeviceState(on = true), room = "Porch")
+        val w = World(this, evening() + plain)
+        w.ready()
+        w.engine.run(Routine("f", "Fade", steps = listOf(RoutineStep.Fade("all", null, 0, 5, except = listOf("Bedroom")))))
+        advanceTimeBy(2 * 60_000L)
+        runCurrent()
+        assertTrue(w.driver.on("c:unit:9"), "no level to step down, so it stays on during the fade")
+        finish()
+        assertFalse(w.driver.on("c:unit:9"), "and goes off with the others at the end")
+        assertFalse(w.driver.on("c:unit:3"))
+    }
+
+    @Test
     fun aFadeFromTheCurrentLevelWithEverythingOffDoesNothing() = runTest {
         val w = World(this, evening().map { if (it.kind == DeviceKind.LIGHT) it.copy(state = DeviceState(on = false, level = 0.4f)) else it })
         w.ready()

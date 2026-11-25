@@ -154,6 +154,8 @@ class RoutineEngine(
         launchFade(step) {
             val active = LinkedHashMap(lit)
             val sent = HashMap<String, Int>()
+            // Lights that took no level (on/off only, or not answering): only the final "off" is tried.
+            val noLevel = HashSet<String>()
             for (k in 1..steps) {
                 delay(wait)
                 val now = source.of(step.target, step.except)?.associate { it.id to it.percent } ?: return@launchFade
@@ -161,10 +163,12 @@ class RoutineEngine(
                 if (active.isEmpty()) return@launchFade
                 val last = k == steps
                 for ((id, start) in active.entries.toList()) {
+                    val off = last && to == 0
+                    if (!off && id in noLevel) continue
                     val level = (start + (to - start) * k.toDouble() / steps).roundToInt()
                     if (!last && sent[id] == level) continue
-                    val call = if (last && to == 0) offCall(id, emptyList()) else levelCall(id, if (to == 0) level.coerceAtLeast(1) else level, emptyList())
-                    if (invoke(call).ok) sent[id] = level else active.remove(id)
+                    val call = if (off) offCall(id, emptyList()) else levelCall(id, if (to == 0) level.coerceAtLeast(1) else level, emptyList())
+                    if (invoke(call).ok) sent[id] = level else noLevel += id
                 }
             }
         }
