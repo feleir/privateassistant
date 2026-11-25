@@ -10,7 +10,13 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import java.time.Duration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import dev.privateassistant.app.models.ModelCatalog
 import org.robolectric.Shadows
 import androidx.compose.ui.test.onAllNodesWithText
@@ -140,8 +146,14 @@ class ScreenshotTest {
 
     private fun idleVoice() = graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
 
-    private fun show(night: Boolean = false) {
-        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = night) }
+    private fun show(night: Boolean = false, fontScale: Float = 1f) {
+        compose.setContent {
+            // The system font size, as Settings → Display → Font size sets it: every sp grows, dp do not.
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = night)
+            }
+        }
         compose.waitForIdle()
     }
 
@@ -533,6 +545,139 @@ class ScreenshotTest {
         compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
         compose.onNodeWithText("On: Kitchen, Living Room, TV").assertExists()
         shot("39-idle-on-line")
+    }
+
+    /** Fails unless [node] is drawn whole: not cut by the card, panel or screen it sits in. */
+    private fun assertWhole(node: SemanticsNodeInteraction, what: String) {
+        val n = node.assertIsDisplayed().fetchSemanticsNode()
+        val shown = n.boundsInRoot
+        assertTrue("$what is cut off: ${n.size} drawn as $shown", shown.width >= n.size.width - 1 && shown.height >= n.size.height - 1)
+    }
+
+    /** At least 56 dp each way, the house minimum on Home, whatever the font size. */
+    private fun assertTouchTarget(node: SemanticsNodeInteraction, what: String) {
+        val n = node.fetchSemanticsNode()
+        val min = with(n.layoutInfo.density) { 56.dp.toPx() } - 1
+        assertTrue("$what is ${n.size}, below 56 dp", n.size.width >= min && n.size.height >= min)
+    }
+
+    @Test
+    fun largeText13() = largeText(1.3f)
+
+    @Test
+    fun largeText20() = largeText(2.0f)
+
+    /**
+     * Larger text (WCAG 1.4.4): Home, a room, Settings and an answer at the font sizes a household picks.
+     * Nothing a hand needs is cut off: what does not fit reflows, and a grid that grows scrolls with its cue.
+     */
+    private fun largeText(scale: Float) {
+        run {
+            populate()
+            allOnline()
+            show(fontScale = scale)
+            val tag = "52-text-${(scale * 10).toInt()}"
+            shot("$tag-home")
+            // Every lit card keeps − and + whole and touchable; every card keeps its name and its "›".
+            for (room in listOf("Kitchen", "Living Room")) {
+                for (button in listOf("Dim $room", "Brighten $room")) {
+                    compose.onNodeWithContentDescription(button).performScrollTo()
+                    assertWhole(compose.onNodeWithContentDescription(button), button)
+                    assertTouchTarget(compose.onNodeWithContentDescription(button), button)
+                }
+            }
+            for (room in listOf("Kitchen", "Living Room", "Bedroom", "Hall")) {
+                compose.onNodeWithContentDescription("Open $room").performScrollTo()
+                assertWhole(compose.onNodeWithContentDescription("Open $room"), "Open $room")
+                assertTouchTarget(compose.onNodeWithContentDescription("Open $room"), "Open $room")
+                assertWhole(compose.onNodeWithText(room).performScrollTo(), "The name $room")
+            }
+
+            setLights(emptySet())
+            tvOn(false)
+            compose.waitForIdle()
+            shot("$tag-home-nothing-on")
+            for (room in listOf("Kitchen", "Living Room", "Bedroom", "Hall")) {
+                compose.onNodeWithText(room).performScrollTo()
+                assertWhole(compose.onNodeWithText(room), "The name $room")
+            }
+
+            setLights(setOf(1, 3, 4))
+            compose.onNodeWithContentDescription("Open Living Room").performClick()
+            shot("$tag-room-panel")
+            assertWhole(compose.onNodeWithText("Done"), "Done")
+            compose.onNodeWithText("Done").performClick()
+
+            graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "is the hall light on", reply = "The hall light is off. The kitchen island is on at 80%.", micActive = true))
+            compose.waitForIdle()
+            shot("$tag-assistant-answer")
+            assertWhole(compose.onNodeWithText("Stop"), "Stop")
+            idleVoice()
+
+            compose.onNodeWithText("Settings").performClick()
+            shot("$tag-settings-status")
+            compose.onAllNodesWithText("Voice")[0].performClick()
+            shot("$tag-settings-voice")
+            compose.onNodeWithText("Home").performClick()
+            compose.waitForIdle()
+        }
+    }
+
+    /**
+     * Six rooms: two across, as wide as with four, so names, state and − bar + are never squeezed. The
+     * third row peeks out under "More below" and the grid scrolls to it.
+     */
+    @Test
+    fun sixRooms() {
+        populate()
+        allOnline()
+        tvOn(false)
+        lights.devices.update { all ->
+            all + listOf(
+                Device("casambi:unit:9", "Dining Lamp", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(online = true, on = true, level = 0.6f), room = "Dining Room"),
+                Device("casambi:unit:10", "Desk Lamp", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(online = true, on = false, level = 0.6f), room = "Office"),
+            )
+        }
+        show()
+        shot("53-home-six-rooms")
+        compose.onNodeWithText("More below").assertExists()
+        for (room in listOf("Kitchen", "Living Room", "Bedroom", "Hall", "Dining Room", "Office")) {
+            compose.onNodeWithContentDescription("Open $room").performScrollTo()
+            assertWhole(compose.onNodeWithContentDescription("Open $room"), "Open $room")
+            assertWhole(compose.onNodeWithText(room).performScrollTo(), "The name $room")
+        }
+        for (room in listOf("Kitchen", "Living Room", "Dining Room")) {
+            compose.onNodeWithContentDescription("Dim $room").performScrollTo()
+            assertWhole(compose.onNodeWithContentDescription("Dim $room"), "Dim $room")
+            assertWhole(compose.onNodeWithContentDescription("Brighten $room"), "Brighten $room")
+        }
+        compose.onNodeWithText("More below").assertDoesNotExist()
+        shot("53-home-six-rooms-scrolled")
+    }
+
+    @Test
+    fun sixRoomsWithLargerText() {
+        populate()
+        allOnline()
+        tvOn(false)
+        lights.devices.update { all ->
+            all + listOf(
+                Device("casambi:unit:9", "Dining Lamp", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(online = true, on = true, level = 0.6f), room = "Dining Room"),
+                Device("casambi:unit:10", "Desk Lamp", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(online = true, on = false, level = 0.6f), room = "Office"),
+            )
+        }
+        show(fontScale = 1.3f)
+        shot("53-home-six-rooms-text-13")
+        // With more rooms than fit, the grid scrolls (with its cue); each card the user scrolls to is whole.
+        for (room in listOf("Kitchen", "Living Room", "Bedroom", "Hall", "Dining Room", "Office")) {
+            compose.onNodeWithContentDescription("Open $room").performScrollTo()
+            assertWhole(compose.onNodeWithContentDescription("Open $room"), "Open $room")
+        }
+        for (room in listOf("Kitchen", "Living Room", "Dining Room")) {
+            compose.onNodeWithContentDescription("Dim $room").performScrollTo()
+            assertWhole(compose.onNodeWithContentDescription("Dim $room"), "Dim $room")
+            assertWhole(compose.onNodeWithContentDescription("Brighten $room"), "Brighten $room")
+        }
     }
 
     // The Apps screen has its own test with installed apps: AppsScreenshotTest.

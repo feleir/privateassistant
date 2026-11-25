@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -211,15 +213,23 @@ fun AppRoot(
 /** True when [text] is already on screen or waiting, so a burst of the same message shows once. */
 private fun SnackbarHostState.isShowing(text: String): Boolean = currentSnackbarData?.visuals?.message == text
 
-/** Three destinations, each a 72 dp target with its name written out. */
+/**
+ * Three destinations, each a 72 dp target with its name written out. With larger text the rail widens to
+ * keep each name on one line, rather than breaking "Settings" in two.
+ */
 @Composable
 private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
-    Column(Modifier.width(96.dp).fillMaxHeight().padding(vertical = Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+    Column(
+        Modifier.widthIn(min = 96.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).fillMaxHeight().padding(vertical = Dim.Pad, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
         for (s in Screen.entries) {
             val selected = s == current
             Column(
                 Modifier
-                    .size(width = 80.dp, height = 88.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 88.dp)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(if (selected) Ink.Raised else Ink.Background)
                     .clickable(role = Role.Tab) { onSelect(s) }
@@ -237,7 +247,7 @@ private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
                     tint = if (selected) Ink.Text else Ink.TextSecondary,
                     modifier = Modifier.size(28.dp),
                 )
-                Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary)
+                Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp))
                 Box(Modifier.padding(top = 4.dp).width(28.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink.Text else Ink.Background))
             }
         }

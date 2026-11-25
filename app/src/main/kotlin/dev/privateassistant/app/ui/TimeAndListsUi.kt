@@ -148,7 +148,7 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
                     Text(
                         "Shopping · ${shopping.size} ${if (shopping.size == 1) "item" else "items"}",
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

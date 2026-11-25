@@ -423,18 +423,27 @@ private fun TonalButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     }
 }
 
+/** Below this a card cannot hold its name, its state and − bar + side by side, so the grid stays two across. */
+private val MinCardWidth = 320.dp
+
+/**
+ * The rooms, two across (three only where each card stays at least [MinCardWidth]). Up to two rows share
+ * the height. A third row, or text too large for a card's share, does not cut anything off: each row
+ * grows to what its cards need and the grid scrolls, with "More below" while there is more.
+ */
 @Composable
 private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
-    val columns = if (rooms.size <= 4) 2 else 3
-    val rows = rooms.chunked(columns)
-    // Up to six rooms fit without scrolling; a larger home scrolls this area only, with a cue that there is more.
-    val scrolls = rows.size > 2
-    val state = rememberScrollState()
-    Box(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(state) else Modifier), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = if (rooms.size > 4 && maxWidth >= MinCardWidth * 3 + Dim.Gap * 2) 3 else 2
+        val rows = rooms.chunked(columns)
+        // Two rows fill the area; with more, a little of the next row shows, so it reads as "there is more".
+        val visible = if (rows.size > 2) 2.4f else rows.size.toFloat()
+        val share = (maxHeight - Dim.Gap * (kotlin.math.ceil(visible).toInt() - 1)) / visible
+        val state = rememberScrollState()
+        Column(Modifier.fillMaxSize().verticalScroll(state), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             for (row in rows) {
                 Row(
-                    (if (scrolls) Modifier.height(232.dp) else Modifier.weight(1f)).fillMaxWidth(),
+                    Modifier.fillMaxWidth().heightIn(min = share).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(Dim.Gap),
                 ) {
                     for (room in row) RoomCard(room, requests.activity(room.lightIds), graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint) { onOpen(room) }
@@ -442,7 +451,7 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
                 }
             }
         }
-        if (scrolls) ScrollCue(state, Modifier.align(Alignment.BottomCenter))
+        ScrollCue(state, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -455,7 +464,7 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
  * A tap shows its result at once ([room] carries the requested state) with "Turning on…" until the lights
  * confirm it. A command that didn't take shows what the lights report again plus "Didn't respond · Retry".
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
@@ -504,8 +513,13 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
             // The room's own picture identifies it from across the kitchen; the bulb beside the status carries on/off.
             Icon(RoomIcons.forRoom(room.name, settings.home.roomIcons).image, contentDescription = null, tint = content, modifier = Modifier.padding(top = 8.dp).size(44.dp))
             Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Larger text wraps a long name rather than cutting it; only a third line is elided.
+                Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     // A visible switch shows the state and that the card is the control (UX-CRITIQUE-M3 #3).
                     // It draws only: the whole card stays the touch target and the one TalkBack switch.
                     if (!silent && !unavailable) RoomSwitch(on)
@@ -698,6 +712,7 @@ private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
  * M3 [Switch]; the whole row is the switch's touch target. Brightness and white tone show only while
  * the light is on, since a level sent to an off light would turn it on.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
     val on = light.state.on == true
@@ -764,7 +779,12 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
         }
         val range = light.colorTempRangeK ?: (2700..6000)
         if (light.can(Capability.COLOR_TEMP) && online && on) {
-            Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Four across while they fit; with larger text they wrap to a second line rather than elide.
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 for ((label, kelvin) in listOf("Warm" to 2700, "Neutral" to 4000, "Cool" to 5000, "Daylight" to 6000)) {
                     val k = kelvin.coerceIn(range.first, range.last)
                     val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
@@ -779,7 +799,7 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
 @Composable
 private fun TvNotPaired(onPair: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -802,7 +822,7 @@ private fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, onRemote:
     val ready = connected && isOn
     var more by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -822,17 +842,18 @@ private fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, onRemote:
         // Play/pause is what is reached for most while watching: larger and filled.
         Column(
             Modifier
-                .width(148.dp)
-                .height(72.dp)
+                .widthIn(min = 148.dp)
+                .heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(if (ready) Ink.Text else Ink.Raised)
-                .clickable(enabled = ready, role = Role.Button, onClickLabel = "Play or pause") { key(TvKey.PLAY_PAUSE) },
+                .clickable(enabled = ready, role = Role.Button, onClickLabel = "Play or pause") { key(TvKey.PLAY_PAUSE) }
+                .padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             val ink = if (ready) Ink.Background else Ink.TextSecondary
             Icon(Icons.Default.PlayArrow, contentDescription = null, tint = ink, modifier = Modifier.size(36.dp))
-            Text("Play/pause", style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+            Text("Play/pause", style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
         }
         LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Vol −", { key(TvKey.VOLUME_DOWN) }, enabled = ready)
         LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Vol +", { key(TvKey.VOLUME_UP) }, enabled = ready)

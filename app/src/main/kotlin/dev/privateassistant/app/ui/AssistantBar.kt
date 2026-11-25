@@ -101,12 +101,15 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     Box(
         modifier
             .fillMaxWidth()
-            .height(if (expanded) AssistantBarAnswerHeight else AssistantBarHeight)
+            // At least the slim strip (or the answer's height); larger text or a long answer makes it taller
+            // rather than cutting it off.
+            .heightIn(min = if (expanded) AssistantBarAnswerHeight else AssistantBarHeight)
             .clip(shape)
             .background(if (listening) Ink.ListeningFill else Ink.Card)
             .border(if (listening || working) 3.dp else 1.dp, if (listening || working) Ink.Assistant else Ink.Hairline, shape),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             // The round button always does the obvious thing: talk when idle, stop when busy.
             Box(
                 Modifier
@@ -162,7 +165,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                         )
                     }
                     voice.reply.isNotEmpty() -> {
-                        Text(voice.reply, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(voice.reply, style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text("You said: “${voice.heard}”", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     phase == VoicePhase.OFF -> {

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -272,7 +273,7 @@ fun LabeledButton(
     Column(
         modifier
             .widthIn(min = 72.dp)
-            .height(72.dp)
+            .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(container)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
@@ -281,7 +282,7 @@ fun LabeledButton(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = if (enabled) tint else Ink.TextSecondary, modifier = Modifier.size(28.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (enabled) Ink.Text else Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (enabled) Ink.Text else Ink.TextSecondary, maxLines = 1, softWrap = false)
     }
 }
 
