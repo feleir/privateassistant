@@ -1,5 +1,6 @@
 package dev.privateassistant.llmeval
 
+import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.eval.EvalOutcome
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolSpec
@@ -54,6 +55,10 @@ data class ScoredCase(
     val modelTurns: Int,
     /** For general questions with a known answer: whether the reply contains it. */
     val knowledgeCorrect: Boolean? = null,
+    /** Who answered: MODEL (the language model), FAST_PATH (the command model or a routine phrase), or UNAVAILABLE. */
+    val route: String = "MODEL",
+    /** What the command model did when it answered: DONE, ASKED or DECLINED. */
+    val outcome: String = "DONE",
 )
 
 object Scoring {
@@ -87,17 +92,22 @@ object Scoring {
         Regex("painted the mona lisa", RegexOption.IGNORE_CASE) to listOf("leonardo", "da vinci"),
     )
 
+    /**
+     * [session] is the language model's session for this request; when the command model answered
+     * instead (`--rules on`), the calls scored are the command model's own.
+     */
     fun score(outcome: EvalOutcome, session: RecordedSession?, specs: List<ToolSpec>, compact: Boolean = false): ScoredCase {
         val case = outcome.case
-        val turns = session?.turns.orEmpty()
+        val byModel = outcome.route == AssistantReply.Route.MODEL
+        val turns = if (byModel) session?.turns.orEmpty() else emptyList()
         // Compact format: the model's calls are its command lines, parsed against the real schemas; a
         // chat session's prose is not a command.
-        val commandSession = compact && session?.systemPrompt?.startsWith(dev.privateassistant.assistant.CompactEngine.COMMAND_PROMPT_START) == true
+        val commandSession = byModel && compact && session?.systemPrompt?.startsWith(dev.privateassistant.assistant.CompactEngine.COMMAND_PROMPT_START) == true
         val parsed = if (commandSession) turns.map { dev.privateassistant.assistant.CompactCalls.parse(it.text, specs) } else emptyList()
-        val calls = if (compact) parsed.flatMap { (it as? dev.privateassistant.assistant.CompactCalls.Parsed.Calls)?.calls.orEmpty() } else session?.calls.orEmpty()
+        val calls = if (!byModel) outcome.calls else if (compact) parsed.flatMap { (it as? dev.privateassistant.assistant.CompactCalls.Parsed.Calls)?.calls.orEmpty() } else session?.calls.orEmpty()
         val acting = calls.filter { it.name in ACTING_TOOLS && !(it.name == "timer" && it.args.str("action")?.lowercase() == "status") }
 
-        val malformedWhy = calls.flatMap { problems(it, specs) }.toMutableList()
+        val malformedWhy = (if (byModel) calls.flatMap { problems(it, specs) } else emptyList()).toMutableList()
         if (compact) {
             parsed.filterIsInstance<dev.privateassistant.assistant.CompactCalls.Parsed.Invalid>().forEach { malformedWhy += "invalid command line: ${it.why.take(120)}" }
         } else {
@@ -156,6 +166,8 @@ object Scoring {
             decodeTps = first?.stats?.decodeTokensPerSecond,
             modelTurns = turns.size,
             knowledgeCorrect = knowledge?.let { words -> words.any { outcome.reply.contains(it, ignoreCase = true) } },
+            route = outcome.route.name,
+            outcome = outcome.outcome.name,
         )
     }
 

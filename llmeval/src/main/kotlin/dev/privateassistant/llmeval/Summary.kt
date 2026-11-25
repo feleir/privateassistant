@@ -44,13 +44,24 @@ data class Summary(
     val threads: Int?,
     val machine: String,
     val wallMinutes: Double,
+    /** True when the command model was in front (`--rules on`), as in the app; false sent every request to the model. */
+    val rulesUsed: Boolean = false,
+    /** Requests that reached the language model. */
+    val reachedModel: Int? = null,
+    /** Actionable requests the command model answered with a question or a refusal instead of acting. */
+    val heldBackActionable: Int? = null,
+    /** Median time of the requests that reached the language model. */
+    val medianModelSeconds: Double? = null,
+    /** Most tokens one conversation held, by how its instructions begin (command or chat), to size the context. */
+    val peakContextTokens: Map<String, Int> = emptyMap(),
 ) {
     fun pct(n: Int, of: Int = cases) = if (of == 0) "–" else "%.0f%%".format(100.0 * n / of)
 
     fun toMarkdown(scored: List<ScoredCase>): String = buildString {
         appendLine("# $label")
         appendLine()
-        appendLine("Model `$model` ($modelMegabytes MB), prompt variant `$variant`, cases `$caseSet` on home `$home`. Every request went to the model (rules skipped).")
+        val route = if (rulesUsed) "The command model answered first, as in the app; ${reachedModel ?: "?"} of $cases requests reached the language model." else "Every request went to the model (rules skipped)."
+        appendLine("Model `$model` ($modelMegabytes MB), prompt variant `$variant`, cases `$caseSet` on home `$home`. $route")
         appendLine()
         appendLine("Speed measured on **$machine** — not the tablet.")
         appendLine()
@@ -67,6 +78,11 @@ data class Summary(
         if (knowledgeAsked > 0) appendLine("| General questions answered correctly | $knowledgeCorrect / $knowledgeAsked |")
         appendLine("| Median time per request / slowest tenth | %.1f s / %.1f s |".format(medianCaseSeconds, p90CaseSeconds))
         appendLine("| Median first model turn | %.1f s |".format(medianFirstTurnSeconds))
+        if (rulesUsed) {
+            appendLine("| Reached the language model | ${reachedModel ?: "?"} / $cases; their median %s |".format(medianModelSeconds?.let { "%.1f s".format(it) } ?: "–"))
+            appendLine("| Command model asked or refused on an actionable request | ${heldBackActionable ?: "?"} / $actionable |")
+        }
+        if (peakContextTokens.isNotEmpty()) appendLine("| Most tokens in one conversation | ${peakContextTokens.entries.joinToString { "${it.value} (${it.key}…)" }} |")
         if (meanPrefillTps != null) appendLine("| Prefill (request only, %.0f tokens on average) | %.0f tokens/s |".format(meanPrefillTokens ?: 0.0, meanPrefillTps))
         meanDecodeTps?.let { appendLine("| Decode | %.1f tokens/s |".format(it)) }
         loadSeconds?.let { appendLine("| Model load | %.1f s |".format(it)) }
@@ -112,6 +128,7 @@ data class Summary(
         fun of(
             scored: List<ScoredCase>, label: String, model: String, modelMegabytes: Long, variant: String, caseSet: String, home: String,
             warmUpSeconds: Double?, loadSeconds: Double?, reusedInstructions: Boolean?, contextTokens: Int?, threads: Int?, wallMinutes: Double,
+            rulesUsed: Boolean = false, peakContextTokens: Map<String, Int> = emptyMap(),
         ): Summary {
             fun median(xs: List<Double>) = if (xs.isEmpty()) 0.0 else xs.sorted()[(xs.size - 1) / 2]
             fun p90(xs: List<Double>) = if (xs.isEmpty()) 0.0 else xs.sorted()[((xs.size - 1) * 0.9).toInt()]
@@ -148,6 +165,11 @@ data class Summary(
                 threads = threads,
                 machine = machineName(),
                 wallMinutes = wallMinutes,
+                rulesUsed = rulesUsed,
+                reachedModel = scored.count { it.route == "MODEL" },
+                heldBackActionable = scored.count { !it.expectNothing && it.route == "FAST_PATH" && it.outcome != "DONE" },
+                medianModelSeconds = scored.filter { it.route == "MODEL" }.map { it.millis / 1000.0 }.takeIf { it.isNotEmpty() }?.let(::median),
+                peakContextTokens = peakContextTokens,
             )
         }
 

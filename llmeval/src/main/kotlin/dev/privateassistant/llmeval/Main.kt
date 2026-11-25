@@ -1,5 +1,6 @@
 package dev.privateassistant.llmeval
 
+import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.eval.EvalCase
 import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
@@ -16,10 +17,12 @@ private val json = Json { prettyPrint = true; encodeDefaults = true }
 
 private const val USAGE = """
 Evaluates an on-device language model the way the app uses it, every request sent to the model.
+--rules on puts the command model in front, as the app does (the whole stack); --nlu DIR picks its
+weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/assets/nlu.
 
   run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
             [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact]
-            [--categories a,b] [--per-placeholder 3]
+            [--rules off|on] [--nlu DIR] [--categories a,b] [--per-placeholder 3]
   compare:  --compare DIR [DIR ...] [--out FILE.md]
   variants: --list-variants
   training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...]
@@ -107,8 +110,14 @@ private fun run(opts: Map<String, String>) {
     val started = System.nanoTime()
     var mark = 0
     val perCase = ArrayList<RecordedSession?>()
+    val rules = opts["rules"] == "on"
+    val understanding = opts["nlu"]?.let { ModelUnderstanding.load(File(it)) } ?: ModelUnderstanding.shared()
+    if (rules) System.err.println("Command model in front: ${opts["nlu"] ?: "the repository's nlu/assets/nlu"}")
     val report = runBlocking {
-        EvalRunner(devices, config, compactEngine ?: recorder, skipUnderstanding = true, modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off", skipReplyAfterActions = opts["skip-reply"] != "off")
+        EvalRunner(
+            devices, config, compactEngine ?: recorder, skipUnderstanding = !rules, understanding = understanding,
+            modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off", skipReplyAfterActions = opts["skip-reply"] != "off",
+        )
             .run(cases) { done, total ->
                 synchronized(recorder.sessions) {
                     // The last session opened during a case is the case's own request; earlier ones are its "before" lines.
@@ -124,6 +133,7 @@ private fun run(opts: Map<String, String>) {
         scored, label, modelFile.name, modelFile.length() / 1_000_000, variant.name, File(caseSpec).name, File(homeSpec).name,
         warmUpSeconds = report.warmUpMillis?.div(1000.0), loadSeconds = engine.loadSeconds, reusedInstructions = engine.reusesInstructions,
         contextTokens = engine.loadedContext, threads = threads, wallMinutes = (System.nanoTime() - started) / 6e10,
+        rulesUsed = rules, peakContextTokens = engine.peakTokens.toSortedMap(),
     )
     File(out, "summary.json").writeText(json.encodeToString(summary))
     File(out, "cases.json").writeText(json.encodeToString(scored))
