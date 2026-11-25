@@ -1,0 +1,73 @@
+# Blind evaluation set 2 (frozen)
+
+154 cases (`blind2-eval.json`) on a second home the models never saw (`blind2-home.json`). 55 of them (35.7 %) are cases where nothing should change: either nothing was requested, or the request is ambiguous and the assistant should ask.
+
+**Frozen.** Use it only for the compact-vs-native prompt decision and for later final decisions. Never tune on it: no training, prompt or threshold changes made because of its failures, and no reading its failures to fix them. Experiments go on the dev sets.
+
+## How it was written
+
+It was written separately from the prompts and the training data. The author did not open the compact-call or engine code, any system-prompt text, the built-in eval cases, `eval-blind/blind-eval.json`, or anything in `finetune/` or `nlu/`. The sources used were:
+
+- the tool schemas in `core/` (`HomeTools.kt`, `TimeTools.kt`, `Timers.kt`, `Info.kt`, `RoutineEngine.kt`). Every expected call uses only tool names, arguments and enum values from these schemas;
+- the case loader and scorer (`EvalSuite.kt` loader only, `EvalRunner.kt`, `AgendaJudge.kt`, `HomeFile` in `EvalMain.kt`), to get the format right and keep the expectations fair;
+- `eval-blind/blind-home.json`, for the file format only. All names in this home are different.
+
+No model was run on the set while it was written. It was checked with a model-free JVM test, which was not committed. That test confirmed:
+
+- every case loads through `EvalSuite.parseTemplates` and `build`, giving 154 cases with no placeholders and no duplicates;
+- every tool, argument, type, enum value and required argument matches the schemas;
+- every light and scene name in an expectation exists in the home;
+- every expected device call reaches a device;
+- every agenda and list call does what it is meant to on the scorer's fixed clock and seeded agenda.
+
+## The home
+
+The home is a three-storey terraced house in Galway. The tablet is in the **Galley** (the kitchen), which is the default room.
+
+- **Rooms:** Galley, Front room, Study, Main bedroom, Ellie's room, Bathroom, Porch, Garage.
+- **Lights with common-word names:** Spots, Moon, Bookcase, Workbench, Lantern, Big light.
+- **Lights that are deliberately hard to tell apart:**
+  - Bedside Sam and Bedside Alex, which differ only by a person's name;
+  - Desk lamp (Study) and Desk strip (Ellie's room).
+- **Groups with no room:** Upstairs (the bedrooms and bathroom) and Outside (the porch).
+- **Scenes:** Date night, Wind down, Homework, Party, Sunday morning.
+- **TV:** Front room TV. It starts on, playing YouTube.
+
+## Categories
+
+| Category | Cases | What it covers |
+|---|---|---|
+| lights | 20 | on/off, rooms, default room, all, groups, absolute and relative brightness, white tone, kelvin, colour, toggle |
+| scenes | 7 | scene names, with and without the word "scene" |
+| tv | 10 | power, playback, volume (step and absolute), mute, apps |
+| timers | 7 | start (seconds), cancel, status |
+| alarms | 8 | one-off, day-named, repeating, cancel one, cancel all, snooze, stop |
+| reminders | 7 | at a time, after a delay, on a day, cancel by words, list, cancel all |
+| lists | 7 | shopping and to-do lists: add, remove, read |
+| info | 10 | status questions ("is the X on", which must be a `home_status` lookup and not a command), time, date, weather |
+| followup | 11 | uses `before`: "it", "too", "a bit more", "instead", and two "undo" cases (`expectRestored`) |
+| noisy | 12 | ASR-style input: homophones (arch/arc, lamb/lamp, paws/pause, of/off, seen/scene, sat/set), fillers, missing words, split words |
+| negative | 36 | negations, reported speech, talking to someone else, descriptions with no request, things the speaker will do themselves, names this home does not have, something the device cannot do, "leave it" as a follow-up |
+| ambiguous | 19 | two similar lights (bedside, desk), "the lamp", "it" or "them" with no context, a timer or alarm with no time, "remind me later", "open the app" |
+
+The do-nothing cases (negative + ambiguous) are 55 of 154, 35.7 %.
+
+## How the scorer judges these cases (constraints the set follows)
+
+- **Lights, scenes and TV** are judged by what reaches the devices, not by the call text. A room, its lights listed one by one, or the light's own name all count as the same answer. A group is a separate device, so "upstairs" lists both the group and the rooms as alternatives.
+- **Alarms, reminders and lists** are judged by what they leave on a fixed agenda: Wednesday 4 March 2026 at 10:00 UTC, with the scorer's seeded alarms, reminders and list items. So `"time": "4"` and `"4 pm"` are the same answer. An alarm's label and a reminder's text do change the answer, so no case asks for a labelled alarm, and reminder texts are the user's own words.
+- **Status, time, weather and timer calls** are matched argument by argument (numbers exactly, strings ignoring case), and only on the arguments the case lists. Status cases therefore list `home_status` with no arguments: any target is accepted, but it must be a lookup and nothing may change. Timers list only `action` and `seconds`, never a label.
+- **A do-nothing case** (`expectNothing`) passes only if no device changes and no timer, alarm, reminder or list call is made. Asking is the expected answer for an ambiguous case. A status lookup is allowed.
+- Calls that would turn a light on before a colour or white tone are listed as alternatives, because the scorer counts the extra "on".
+
+## Run it
+
+Command model only, which is the same task as for `eval-blind`:
+
+    ./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind2/blind2-eval.json -Phome=$PWD/eval-blind2/blind2-home.json
+
+The task runs from `assistant/`, so give the paths in absolute form, as above.
+
+Language model through llmeval. The task's working directory is `llmeval/`.
+
+    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../eval-blind2/blind2-eval.json --home ../eval-blind2/blind2-home.json --out DIR"

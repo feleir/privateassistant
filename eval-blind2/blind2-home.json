@@ -1,0 +1,409 @@
+{
+ "_format": "Same format as eval-blind/blind-home.json (core Model.kt Device and HomeConfig). A three-storey terraced townhouse; the tablet is in the Galley (the kitchen), so 'the lights' / 'in here' means Galley. Awkward names on purpose: common words (Spots, Moon, Bookcase, Workbench, Lantern, Big light), two-word rooms (Front room, Main bedroom, Ellie's room), two bedside lamps told apart only by a person's name (Bedside Sam, Bedside Alex), two desk lights (Desk lamp in the Study, Desk strip in Ellie's room), and two groups with no room (Upstairs, Outside). The TV starts ON (so 'turn the TV on' has no effect).",
+ "config": {
+  "defaultRoom": "Galley",
+  "locationName": "Galway",
+  "latitude": 53.27,
+  "longitude": -9.05,
+  "useFahrenheit": false
+ },
+ "devices": [
+  {
+   "id": "blind2:light:1",
+   "name": "Spots",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Galley",
+   "state": {
+    "on": true,
+    "level": 0.8,
+    "online": true,
+    "colorTempK": 4000
+   }
+  },
+  {
+   "id": "blind2:light:2",
+   "name": "Kickboard strip",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Galley",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:3",
+   "name": "Extractor light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Galley",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:4",
+   "name": "Arc lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Front room",
+   "state": {
+    "on": true,
+    "level": 0.6,
+    "online": true,
+    "colorTempK": 2700
+   }
+  },
+  {
+   "id": "blind2:light:5",
+   "name": "Salt lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Front room",
+   "state": {
+    "on": true,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:6",
+   "name": "Big light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Front room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:7",
+   "name": "Desk lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Study",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:8",
+   "name": "Bookcase",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Study",
+   "state": {
+    "on": true,
+    "level": 0.3,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:9",
+   "name": "Bedside Sam",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Main bedroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:10",
+   "name": "Bedside Alex",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Main bedroom",
+   "state": {
+    "on": true,
+    "level": 0.2,
+    "online": true,
+    "colorTempK": 2700
+   }
+  },
+  {
+   "id": "blind2:light:11",
+   "name": "Wardrobe light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Main bedroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:12",
+   "name": "Moon",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Ellie's room",
+   "state": {
+    "on": true,
+    "level": 0.1,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:13",
+   "name": "Star projector",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Ellie's room",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:14",
+   "name": "Desk strip",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Ellie's room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:15",
+   "name": "Mirror light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Bathroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:16",
+   "name": "Coach light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Porch",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:17",
+   "name": "Lantern",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Porch",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:light:18",
+   "name": "Workbench",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Garage",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:group:1",
+   "name": "Upstairs",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": true,
+    "level": 0.2,
+    "online": true
+   },
+   "memberIds": [
+    "blind2:light:9",
+    "blind2:light:10",
+    "blind2:light:11",
+    "blind2:light:12",
+    "blind2:light:13",
+    "blind2:light:14",
+    "blind2:light:15"
+   ]
+  },
+  {
+   "id": "blind2:group:2",
+   "name": "Outside",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind2:light:16",
+    "blind2:light:17"
+   ]
+  },
+  {
+   "id": "blind2:scene:1",
+   "name": "Date night",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:scene:2",
+   "name": "Wind down",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:scene:3",
+   "name": "Homework",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:scene:4",
+   "name": "Party",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:scene:5",
+   "name": "Sunday morning",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind2:tv:1",
+   "name": "Front room TV",
+   "kind": "TV",
+   "capabilities": [
+    "ON_OFF",
+    "MEDIA_REMOTE",
+    "VOLUME",
+    "APP_LAUNCH",
+    "TEXT_INPUT"
+   ],
+   "room": "Front room",
+   "state": {
+    "on": true,
+    "online": true,
+    "volume": 0.3,
+    "muted": false,
+    "currentApp": "YouTube"
+   }
+  }
+ ]
+}
