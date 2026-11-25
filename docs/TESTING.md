@@ -15,7 +15,7 @@ The app opens on a setup flow. Each step isolates one part; note what happens at
 3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
 4. **Voice.** Turn on voice → allow the microphone. Nothing needs downloading: the speech models are inside the app and unpack in a few seconds on first start.
 5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
-6. **Home screen.** Choose home app → pick "Home".
+6. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home".
 7. **Ready** shows what is set up. Go to the dashboard.
 
 Then on Home:
@@ -98,6 +98,38 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 ```
 
 The marker must hold the file's SHA-256 as pinned in `ModelCatalog.LLM`, so check the file with `shasum -a 256` first. The app reads markers only at start-up, which is why it is stopped afterwards.
+
+## Home key, reboot and power cut
+
+These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tests in `LauncherDutiesTest` cover the logic, but the tablet still has to be checked by hand, in both OS dark modes. On the test tablet the app lives in **Android user 10**, so every `adb` command takes `--user 10`.
+
+### Home key
+
+1. Open a room panel, then press Home (`adb shell input keyevent KEYCODE_HOME`). The panel closes and the dashboard shows.
+2. Open Settings → Privacy and press Home. You get the dashboard. Settings then opens on Status, and asks for the PIN again if one is set.
+3. Let the idle clock come up (2 min), then press Home. The dashboard shows at full brightness. At night it shows at the dimmed night level.
+4. Open another app from Apps, wait more than 2 minutes, then press Home or Back. You get the dashboard, not the dim clock.
+5. Check the status-bar and navigation-bar icons on Paper (dark icons) and on Midnight and at night (light icons). On the idle clock and the ringing screen the bars are hidden, and a swipe from the edge brings them back.
+6. Leave the idle clock running from before 22:00 until after it (or from before 07:00 until after it). It dims or brightens on the minute.
+
+### Reboot and power cut
+
+Do this only with the owner present: it restarts the tablet.
+
+Before you start: set an alarm for about 10 minutes ahead and a 15-minute timer. Note `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app`.
+
+1. Cut the power or run `adb reboot`. Do not touch the tablet.
+2. `adb shell am get-current-user`. If it says **0**, the tablet booted into the owner profile. The app is installed only in user 10, so it is **not running**, and nothing rings until someone switches to that profile and unlocks it. Record which profile the tablet starts in and whether it asks for a PIN.
+3. Once user 10 is unlocked (by itself or by hand), the dashboard should appear with no touch. This needs the app to be the default home app for that user: check Settings → This tablet.
+4. `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app` should again list the `TIME_DUE` alarm (alarms, timers and reminders) and, if any routine has a time trigger, `ROUTINE_ALARM`. `BootReceiver` sets them again on `BOOT_COMPLETED`. Android sends that to each user only after the user unlocks.
+5. The alarm rings on time, and so does the timer if it is still running. Anything that came due while the app was not running rings on start-up if it is less than 10 minutes late. Anything later shows as a notice ("Your 07:00 alarm went off while the tablet was not running").
+6. Voice starts once the dashboard is on screen. Lights and TV reconnect by themselves.
+
+Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_COMPLETED`. Between a reboot and the first unlock of user 10, **no alarm rings**. If the step 2 result shows that the tablet waits for an unlock, the options are a lock screen without a PIN for user 10, installing for the profile the tablet boots into, or moving the alarm store to device-protected storage (a larger change). Record the results here:
+
+| Date | Build | Boots into user | Dashboard without touch | Alarm re-set | Alarm rang | Notes |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 ## If something fails
 

@@ -194,6 +194,15 @@ class AppGraph(context: Context) {
         lightRequests.send(target, command, lights, label)
     }
 
+    /**
+     * Sets the system alarms again: the earliest timer, alarm or reminder, and the next routine run.
+     * Android drops every alarm at a reboot; the boot receiver calls this once the user has unlocked.
+     */
+    fun rescheduleAlarms() {
+        timeAndLists.reschedule()
+        routines.reschedule()
+    }
+
     /** Runs a command from the touch UI, reporting failures instead of throwing. */
     fun act(deviceId: String, command: Command) {
         _activeScene.value = if (command is Command.Activate) deviceId else if (deviceId.startsWith("casambi:")) null else _activeScene.value

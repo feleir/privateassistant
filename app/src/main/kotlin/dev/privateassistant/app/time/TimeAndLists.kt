@@ -107,6 +107,14 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
         }
     }
 
+    /**
+     * Sets the system alarm for the earliest thing due again. Android forgets every alarm at a reboot,
+     * and the schedule above only reacts to changes, so the boot receiver calls this.
+     */
+    fun reschedule() {
+        schedule(agenda.nextWakeMillis())
+    }
+
     /** The system alarm went off: ring whatever is due now. */
     fun onSystemAlarm() {
         agenda.checkDue()

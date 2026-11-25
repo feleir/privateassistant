@@ -1,8 +1,12 @@
 package dev.privateassistant.app.ui
 
 import android.Manifest
+import android.app.role.RoleManager
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -457,23 +461,60 @@ fun WeatherSetup(graph: AppGraph) {
     Note("Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet's own location service, run by Amazon or Google, which may use nearby Wi-Fi networks.")
 }
 
+/**
+ * The ways to make this app the home screen: [ask] is Android's own "use Home as your home app?"
+ * question (the home role), null where the build leaves the role out or it is already held. If that
+ * is missing, refused or does nothing, [settings] are tried in order: the system's list of home apps,
+ * Default apps, then Settings itself.
+ */
+class HomeAppRequests(val ask: Intent?, val settings: List<Intent>)
+
+fun Context.homeAppRequests(): HomeAppRequests {
+    val roles = runCatching { getSystemService(RoleManager::class.java) }.getOrNull()
+    val ask = roles
+        ?.takeIf { runCatching { it.isRoleAvailable(RoleManager.ROLE_HOME) && !it.isRoleHeld(RoleManager.ROLE_HOME) }.getOrDefault(false) }
+        ?.let { runCatching { it.createRequestRoleIntent(RoleManager.ROLE_HOME) }.getOrNull() }
+    return HomeAppRequests(
+        ask,
+        listOf(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent(Settings.ACTION_SETTINGS)),
+    )
+}
+
+/** Starts the first of [intents] that this tablet can open; false if none could be. */
+private fun Context.startFirst(intents: List<Intent>): Boolean = intents.any { intent ->
+    runCatching { startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+}
+
 @Composable
 fun HomeScreenSetup() {
     val context = LocalContext.current
     // Re-checked whenever this is shown again, e.g. after returning from system settings.
     var isHome by remember { mutableStateOf(context.isDefaultHome()) }
+    var failed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             isHome = context.isDefaultHome()
             delay(1500)
         }
     }
+    // Android's question came back. A "no", or a build that answers it by itself, still leaves the list of home apps.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isHome = context.isDefaultHome()
+        if (!isHome) failed = !context.startFirst(context.homeAppRequests().settings)
+    }
     if (isHome) {
         Text("This app is the tablet's home screen.", style = MaterialTheme.typography.bodyLarge)
+        Note("To check, press the tablet's Home button: the dashboard should come back. If another home screen appears instead, the tablet has overridden the choice; set it again here.")
     } else {
-        Text("Make this the home screen so the tablet always returns here.", style = MaterialTheme.typography.bodyLarge)
-        Note("Android opens a list of home apps. Choose “Home”. Your other apps stay available under Apps.")
-        BigButton("Choose home app") { runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        Text("Make this the home screen so the tablet always returns here, also after a restart.", style = MaterialTheme.typography.bodyLarge)
+        Note("Android asks whether to use “Home” as the home app, or opens its list of home apps to choose it from. Your other apps stay available under Apps.")
+        BigButton("Make this the home screen") {
+            failed = false
+            val requests = context.homeAppRequests()
+            val asked = requests.ask?.let { runCatching { ask.launch(it) }.isSuccess } ?: false
+            if (!asked) failed = !context.startFirst(requests.settings)
+        }
+        if (failed) Problem("This tablet did not open its home-app setting. Open the tablet's Settings, then Apps, Default apps, Home app, and choose “Home”.")
     }
 }
 

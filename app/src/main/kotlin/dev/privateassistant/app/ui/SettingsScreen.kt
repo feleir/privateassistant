@@ -194,6 +194,17 @@ private fun TabletPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // While another app is the home screen, that comes first: it is what Status sends people here for.
+    val homeFirst = remember { !context.isDefaultHome() }
+    val homeScreen: @Composable () -> Unit = {
+        Text("Home screen", style = MaterialTheme.typography.titleMedium)
+        HomeScreenSetup()
+        QuietButton("Open the tablet's own settings") { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+    if (homeFirst) {
+        homeScreen()
+        HorizontalDivider(color = Ink.Hairline)
+    }
 
     val rooms = devices.mapNotNull { it.room }.distinct()
     if (rooms.isNotEmpty()) {
@@ -225,13 +236,13 @@ private fun TabletPage(graph: AppGraph) {
     WeatherSetup(graph)
     ToggleRow("Fahrenheit", settings.home.useFahrenheit) { on -> graph.settings.update { it.copy(home = it.home.copy(useFahrenheit = on)) } }
     HorizontalDivider(color = Ink.Hairline)
-    ToggleRow("Dim to a clock when idle", settings.ambientMode, "After two minutes without use the screen shows only the time, dimmer at night. Touch it to bring everything back.") { on ->
+    ToggleRow("Dim to a clock when idle", settings.ambientMode, "After two minutes without use the screen shows only the time, dimmer at night. Touch it to bring everything back. From 22:00 to 07:00 the dashboard is dimmer too, either way.") { on ->
         graph.settings.update { it.copy(ambientMode = on) }
     }
-    HorizontalDivider(color = Ink.Hairline)
-    Text("Home screen", style = MaterialTheme.typography.titleMedium)
-    HomeScreenSetup()
-    QuietButton("Open the tablet's own settings") { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    if (!homeFirst) {
+        HorizontalDivider(color = Ink.Hairline)
+        homeScreen()
+    }
 }
 
 @Composable
