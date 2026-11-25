@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,14 +37,20 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
+import dev.privateassistant.core.TvApp
+import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
 
 /** Navigation, transport and app shortcuts: what is needed to choose something to watch, not while watching. */
@@ -85,18 +93,37 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
             LabeledButton(Icons.Default.FastForward, "Forward", { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
             LabeledButton(Icons.Default.SkipNext, "Next", { key(TvKey.NEXT) }, Modifier.weight(1f))
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (app in listOf("Netflix", "YouTube", "Prime Video", "Disney+", "Spotify")) {
-                Box(
-                    Modifier
-                        .height(Dim.Touch)
-                        .clip(RoundedCornerShape(Dim.ControlRadius))
-                        .background(Ink.Raised)
-                        .clickable(role = Role.Button, onClickLabel = "Open $app") { graph.act(tv.id, Command.LaunchApp(app)) }
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(app, style = MaterialTheme.typography.labelLarge) }
-            }
+        TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
+    }
+}
+
+/**
+ * The household's TV apps (Settings → TV), most recently used first, or a few well-known ones until the
+ * TV has reported any. The order is taken when the panel opens, so a button never moves under a finger.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TvAppButtons(graph: AppGraph, onOpen: (TvApp) -> Unit) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val apps = TvApps.forPanel(settings.home.tvApps)
+    val order = remember { apps.map { it.packageName } }
+    val shown = apps.sortedBy { order.indexOf(it.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } }.take(MAX_APP_BUTTONS)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (app in shown) {
+            Box(
+                Modifier
+                    .heightIn(min = Dim.Touch)
+                    .widthIn(min = 96.dp, max = 260.dp)
+                    .clip(RoundedCornerShape(Dim.ControlRadius))
+                    .background(Ink.Raised)
+                    .clickable(role = Role.Button, onClickLabel = "Open ${app.name} on the TV") { onOpen(app) }
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(app.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
+
+/** Two rows on the panel; the rest are a voice request away ("open …"). */
+private const val MAX_APP_BUTTONS = 8
+

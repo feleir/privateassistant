@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -237,6 +238,8 @@ fun TvSetup(graph: AppGraph) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Problem(error)
+        TvAppsSection(graph)
+        HorizontalDivider(color = Ink.Hairline)
         PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
         return
     }

@@ -1,0 +1,135 @@
+package dev.privateassistant.app
+
+import android.Manifest
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.ui.AppRoot
+import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.app.voice.VoiceUiState
+import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceDriver
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.DeviceState
+import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.TvApp
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The remote's app buttons from the household's TV apps, and Settings → TV with the list of apps. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
+class TvAppsScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
+
+    private class FakeTv : DeviceDriver {
+        override val id = "androidtv"
+        override val devices = MutableStateFlow(
+            listOf(Device("androidtv:main", "MiTV-AFKR0", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE, Capability.APP_LAUNCH), DeviceState(on = true, currentApp = "HBO Max"))),
+        )
+        override val status = MutableStateFlow(DriverStatus.CONNECTED)
+        val sent = ArrayList<Command>()
+        override suspend fun execute(deviceId: String, command: Command) {
+            sent += command
+        }
+    }
+
+    private lateinit var tv: FakeTv
+    private val day = 86_400_000L
+
+    private fun populate(apps: List<TvApp>) {
+        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
+            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
+        )
+        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
+        graph.settings.update {
+            it.copy(
+                onboardingDone = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L,
+                tvHost = "192.168.1.40", tvName = "MiTV-AFKR0", tvPaired = true,
+                home = it.home.copy(tvApps = apps),
+            )
+        }
+        tv = FakeTv()
+        graph.home.addDriver(tv)
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
+        compose.waitForIdle()
+    }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+    }
+
+    private fun learned(): List<TvApp> {
+        val now = System.currentTimeMillis()
+        return listOf(
+            TvApp("com.netflix.ninja", "Netflix", now - 2 * day),
+            TvApp("com.wbd.stream", "HBO Max", now - 60_000),
+            TvApp("com.a3.sgt", "ATRESplayer", now - 1 * day),
+            TvApp("com.google.android.youtube.tv", "YouTube", now - 3 * day),
+            TvApp("es.plus.yomvi", "Movistar Plus+", now - 6 * day),
+            TvApp("com.example.cooking.tv", "Cooking Channel", now - 9 * day),
+            TvApp("com.android.vending", "Play Store", now - 20 * day, hidden = true),
+        )
+    }
+
+    @Test
+    fun remoteWithTheHouseholdsApps() {
+        populate(learned())
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Remote").performClick()
+        shot("60-tv-remote-household-apps")
+        // A button opens its app by package, the way the TV's own launcher does.
+        compose.onNodeWithText("ATRESplayer").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(Command.LaunchApp("com.a3.sgt")), tv.sent)
+        // Hidden apps are not on the remote.
+        assertEquals(0, compose.onAllNodesWithText("Play Store").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun remoteBeforeAnyAppIsLearned() {
+        populate(emptyList())
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Remote").performClick()
+        for (name in listOf("Netflix", "YouTube", "Prime Video", "Disney+", "Spotify")) compose.onNodeWithText(name).assertExists()
+    }
+
+    @Test
+    fun settingsTvApps() {
+        populate(learned())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("TV")[0].performClick()
+        compose.onNodeWithText("TV apps").performScrollTo()
+        shot("61-settings-tv-apps")
+        compose.onNodeWithText("Name or package, e.g. Filmin or com.filmin.filmin").performScrollTo().performTextInput("fil")
+        // The catalog's apps that match what is typed, as one-tap choices.
+        compose.onNodeWithText("Filmin").performScrollTo()
+        shot("62-settings-tv-add-app")
+        compose.onNodeWithText("Filmin").performClick()
+        compose.waitForIdle()
+        assertEquals("com.filmin.filmin", graph.settings.value.home.tvApps.last().packageName)
+    }
+
+}

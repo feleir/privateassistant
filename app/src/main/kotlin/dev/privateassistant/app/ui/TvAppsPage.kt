@@ -1,0 +1,148 @@
+package dev.privateassistant.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppGraph
+import dev.privateassistant.core.TvApp
+import dev.privateassistant.core.TvAppCatalog
+import dev.privateassistant.core.TvApps
+
+/**
+ * Settings → TV, below the paired TV: the household's TV apps. They are learned from what the TV shows,
+ * and their names are what the remote's buttons and voice use. Rename, hide, remove, or add one by name
+ * (from [TvAppCatalog]) or by package.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TvAppsSection(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val apps = settings.home.tvApps
+    fun edit(transform: (List<TvApp>) -> List<TvApp>) = graph.settings.update { it.copy(home = it.home.copy(tvApps = transform(it.home.tvApps))) }
+
+    HorizontalDivider(color = Ink.Hairline)
+    Text("TV apps", style = MaterialTheme.typography.headlineSmall)
+    Note("Apps opened on the TV are added here by themselves. Their names are what the remote shows and what you say, as in “open Netflix”. Hidden apps stay off the remote and out of the assistant's list.")
+    // Most recent first, in the order they had when the page was opened: rows never jump under a finger.
+    val order = remember { apps.sortedByDescending { it.lastUsedAt }.map { it.packageName } }
+    val rows = apps.sortedWith(compareBy<TvApp> { order.indexOf(it.packageName).let { i -> if (i < 0) -1 else i } }.thenByDescending { it.lastUsedAt })
+    if (rows.isEmpty()) Text("No apps yet. Open one on the TV, or add it below.", style = MaterialTheme.typography.bodyLarge)
+    val now = System.currentTimeMillis()
+    for (app in rows) {
+        TvAppRow(
+            app, now,
+            onRename = { name -> edit { TvApps.rename(it, app.packageName, name) } },
+            onHidden = { hidden -> edit { TvApps.setHidden(it, app.packageName, hidden) } },
+            onRemove = { edit { TvApps.remove(it, app.packageName) } },
+        )
+    }
+
+    var text by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+    fun add(nameOrPackage: String) {
+        val next = TvApps.add(graph.settings.value.home.tvApps, nameOrPackage, System.currentTimeMillis())
+        if (next == null) {
+            problem = "“${nameOrPackage.trim()}” isn't an app this tablet knows. Type its package name instead, e.g. com.example.app."
+        } else {
+            edit { next }
+            problem = null
+            text = ""
+        }
+    }
+    Text("Add an app", style = MaterialTheme.typography.titleMedium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it; problem = null },
+            label = { Text("Name or package, e.g. Filmin or com.filmin.filmin") }, singleLine = true, modifier = Modifier.weight(1f),
+        )
+        BigButton("Add", enabled = text.isNotBlank()) { add(text) }
+    }
+    Problem(problem)
+    val have = apps.map { it.packageName }.toSet()
+    val typed = TvApps.key(text)
+    val suggestions = TvAppCatalog.entries
+        .filter { e -> e.packages.none { it in have } }
+        .filter { e -> typed.isEmpty() || (listOf(e.name) + e.aliases).any { TvApps.key(it).contains(typed) } }
+        .take(MAX_SUGGESTIONS)
+    if (suggestions.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (e in suggestions) ChoiceChip(e.name, false, { add(e.name) })
+        }
+    }
+}
+
+private const val MAX_SUGGESTIONS = 10
+
+@Composable
+private fun TvAppRow(app: TvApp, now: Long, onRename: (String) -> Unit, onHidden: (Boolean) -> Unit, onRemove: () -> Unit) {
+    var renaming by remember(app.packageName) { mutableStateOf(false) }
+    var newName by remember(app.packageName) { mutableStateOf(app.name) }
+    BackHandler(enabled = renaming) { renaming = false; newName = app.name }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(Ink.Raised)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (renaming) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("App name") }, singleLine = true, modifier = Modifier.weight(1f))
+                BigButton("Save", enabled = newName.isNotBlank()) { onRename(newName); renaming = false }
+                QuietButton("Cancel") { renaming = false; newName = app.name }
+            }
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(app.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (app.hidden) Ink.TextSecondary else Ink.Text)
+                Text(
+                    (if (app.hidden) "Hidden" else lastUsed(app.lastUsedAt, now)) + " · " + app.packageName,
+                    style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            QuietButton("Rename") { newName = app.name; renaming = true }
+            QuietButton(if (app.hidden) "Show" else "Hide") { onHidden(!app.hidden) }
+            // Not asked twice: a removed app comes back by itself the next time the TV shows it.
+            QuietButton("Remove", onClick = onRemove)
+        }
+    }
+}
+
+/** "Opened today", "Opened yesterday", "Opened 3 days ago"; "Not opened yet" for one added by hand. */
+internal fun lastUsed(at: Long, now: Long): String {
+    if (at <= 0L) return "Not opened yet"
+    val zone = java.time.ZoneId.systemDefault()
+    fun day(millis: Long) = java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+    val days = java.time.temporal.ChronoUnit.DAYS.between(day(at), day(now)).coerceAtLeast(0L)
+    return when (days) {
+        0L -> "Opened today"
+        1L -> "Opened yesterday"
+        else -> "Opened $days days ago"
+    }
+}
