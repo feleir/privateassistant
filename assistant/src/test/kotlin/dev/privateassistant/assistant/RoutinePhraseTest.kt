@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Home
+import dev.privateassistant.core.HomeLightLevels
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineDirectory
@@ -14,6 +15,7 @@ import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.str
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -73,13 +75,19 @@ class RoutinePhraseTest {
         val tv = FakeDriver("androidtv", sampleTv(true))
         val home = Home(backgroundScope).also { it.addDriver(lights); it.addDriver(tv) }
         lateinit var tools: ToolRegistry
-        val engine = RoutineEngine(backgroundScope) { tools.invoke(it) }
+        // No Do Not Disturb here, so that step is skipped.
+        val engine = RoutineEngine(backgroundScope, lightLevels = HomeLightLevels(home)) { tools.invoke(it) }
         tools = ToolRegistry(listOf(LightsTool(home), SceneTool(home), TvTool(home), RunRoutineTool(engine)))
         runCurrent()
         val reply = Assistant(home, tools, llm = null).handle("Goodnight")
         assertEquals(AssistantReply.Route.FAST_PATH, reply.route)
-        assertEquals("All lights off. TV off.", reply.text)
-        assertTrue(lights.log.isNotEmpty() && lights.log.all { it.second == Command.SetPower(false) })
+        assertEquals("Goodnight: bedroom at 20 percent, other lights fading off over 5 minutes, TV off.", reply.text)
+        assertTrue(("casambi:unit:5" to Command.SetLevel(0.2f)) in lights.log, "${lights.log}")
         assertEquals(listOf<Pair<String, Command>>("androidtv:main" to Command.SetPower(false)), tv.log.toList())
+        advanceTimeBy(6 * 60_000L)
+        runCurrent()
+        // The one light that was on faded to off; lights that were off were never touched.
+        assertEquals(Command.SetPower(false), lights.log.last { it.first == "casambi:unit:1" }.second)
+        assertTrue(lights.log.none { it.first in setOf("casambi:unit:2", "casambi:unit:3", "casambi:unit:4") }, "${lights.log}")
     }
 }

@@ -2,6 +2,7 @@ package dev.privateassistant.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -19,21 +22,50 @@ data class RoutineRun(val routine: Routine, val results: List<Pair<RoutineStep, 
     val anyOk: Boolean get() = results.any { it.second.ok }
 }
 
+/** A light and its brightness now, in percent; null when it is off or its state is not known. */
+data class LightLevel(val id: String, val percent: Int?)
+
+/** The lights a fade target stands for, each with its level now. Null when the target matches nothing. */
+fun interface LightLevels {
+    fun of(target: String?, except: List<String>): List<LightLevel>?
+}
+
+/** [LightLevels] from what the lights last reported to [home], resolved the way [LightsTool] resolves them. */
+class HomeLightLevels(private val home: Home) : LightLevels {
+    override fun of(target: String?, except: List<String>): List<LightLevel>? =
+        EntityResolver(home.config.value).resolveLights(target, home.devices.value, except)?.devices?.map { LightLevel(it.id, percentOf(it)) }
+
+    companion object {
+        fun percentOf(d: Device): Int? = when {
+            d.state.on == false -> null
+            d.state.level != null -> (d.state.level * 100).roundToInt().takeIf { it > 0 }?.coerceAtMost(100)
+            d.state.on == true -> 100
+            else -> null
+        }
+    }
+}
+
 /**
  * Runs routines: each step in order through the normal tools, so a routine does exactly what the
  * same spoken commands would. A failing step does not stop the others; it is named in the summary.
  *
- * A fade sets its first level straight away (so an unreachable light is reported) and then
- * continues in [scope]; the routine does not wait for it to finish.
+ * A fade from a set level sets that level straight away (so an unreachable light is reported) and
+ * then continues in [scope]; the routine does not wait for it to finish. A fade from the current
+ * level sends nothing at first, so nothing jumps: each light that is on goes from its own level,
+ * and lights that are off are never touched.
  *
  * @param invoke runs one tool call, normally [ToolRegistry.invoke].
  * @param isOff tells whether every light of a fade target is now off; a fade stops when someone
- *   switches its lights off part way. Null when unknown.
+ *   switches its lights off part way. Null when unknown. Used only without [lightLevels].
+ * @param lightLevels the lights of a target and their levels now; needed for fades from the current level.
+ * @param doNotDisturb carries out Do Not Disturb steps; without it they are skipped.
  */
 class RoutineEngine(
     private val scope: CoroutineScope,
     private val minFadeStepMillis: Long = 15_000,
     private val isOff: (target: String?) -> Boolean? = { null },
+    private val lightLevels: LightLevels? = null,
+    private val doNotDisturb: DoNotDisturbControl? = null,
     private val invoke: suspend (ToolCall) -> ToolResult,
 ) {
     private val fades = HashMap<String, Job>()
@@ -47,13 +79,15 @@ class RoutineEngine(
 
     suspend fun run(routine: Routine): RoutineRun {
         val results = ArrayList<Pair<RoutineStep, ToolResult>>()
-        for (step in routine.steps) {
+        routine.steps.forEachIndexed { index, step ->
             val result = try {
                 when (step) {
                     is RoutineStep.Tool ->
                         // A routine never starts another routine: that could loop for ever.
                         if (step.tool == RunRoutineTool.NAME) ToolResult(false, "A routine can't start another routine.") else invoke(step.toCall())
-                    is RoutineStep.Fade -> startFade(step)
+                    is RoutineStep.Fade -> startFade(step, lightTargets(routine.steps.take(index)))
+                    is RoutineStep.DoNotDisturb -> doNotDisturb?.let { if (step.on) it.turnOn(step.hour, step.minute) else it.turnOff() }
+                        ?: ToolResult(false, "Do Not Disturb can't be changed here.", notApplicable = true)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -71,48 +105,136 @@ class RoutineEngine(
         fades.clear()
     }
 
-    private suspend fun startFade(step: RoutineStep.Fade): ToolResult {
-        val from = step.fromPercent.coerceIn(1, 100)
+    private fun lightTargets(steps: List<RoutineStep>): List<String> = steps.mapNotNull { s ->
+        when (s) {
+            is RoutineStep.Fade -> s.target
+            is RoutineStep.Tool -> s.args.str("target").takeIf { s.tool == LightsTool.NAME }
+            is RoutineStep.DoNotDisturb -> null
+        }
+    }
+
+    private suspend fun startFade(step: RoutineStep.Fade, earlierTargets: List<String>): ToolResult {
         val to = step.toPercent.coerceIn(0, 100)
-        val first = invoke(levelCall(step.target, from))
+        val name = fadeName(step, earlierTargets)
+        val from = step.fromPercent ?: return startFadeFromNow(step, to, name)
+        return startFixedFade(step, from.coerceIn(1, 100), to, name)
+    }
+
+    /** The old kind: the whole target set to [from] at once, then stepped together. */
+    private suspend fun startFixedFade(step: RoutineStep.Fade, from: Int, to: Int, name: String): ToolResult {
+        val first = invoke(levelCall(step.target, from, step.except))
         if (!first.ok) return first
-        val key = EntityResolver.normalize(step.target.orEmpty())
         val plan = FadePlan.of(from, to, step.minutes, minFadeStepMillis)
-        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        launchFade(step) {
+            plan.forEachIndexed { i, (waitMillis, level) ->
+                delay(waitMillis)
+                if (targetIsOff(step) == true) return@launchFade // switched off by hand: leave it off
+                val last = i == plan.lastIndex
+                val call = if (last && to == 0) offCall(step.target, step.except) else levelCall(step.target, if (to == 0) level.coerceAtLeast(1) else level, step.except)
+                if (!invoke(call).ok) return@launchFade
+            }
+        }
+        return ToolResult(true, describe(name, if (to >= from) "up" else "down", to, step.minutes))
+    }
+
+    /**
+     * Each light that is on goes from its own level to [to]; one switched off by hand part way is
+     * dropped, so nothing is ever switched back on. A fade to 0 ends with the lights off.
+     */
+    private fun startFadeFromNow(step: RoutineStep.Fade, to: Int, name: String): ToolResult {
+        val source = lightLevels ?: return ToolResult(false, "I can't tell how bright the lights are now, so I can't fade them from there.")
+        val levels = source.of(step.target, step.except) ?: return ToolResult(false, "I couldn't find a light called ${step.target ?: "that"}.")
+        val lit = levels.mapNotNull { l -> l.percent?.takeIf { it > 0 }?.let { l.id to it } }.toMap()
+        if (lit.isEmpty()) return ToolResult(true, if (to == 0) "$name already off." else "$name are off, so they stay off.")
+        val span = lit.values.maxOf { abs(to - it) }
+        if (span == 0) return ToolResult(true, "$name already at $to percent.")
+        val total = step.minutes.coerceAtLeast(0) * 60_000L
+        val steps = if (total == 0L) 1 else minOf(span.toLong(), (total / minFadeStepMillis.coerceAtLeast(1)).coerceAtLeast(1)).toInt()
+        val wait = total / steps
+        launchFade(step) {
+            val active = LinkedHashMap(lit)
+            val sent = HashMap<String, Int>()
+            for (k in 1..steps) {
+                delay(wait)
+                val now = source.of(step.target, step.except)?.associate { it.id to it.percent } ?: return@launchFade
+                active.keys.retainAll { id -> now[id] != null }
+                if (active.isEmpty()) return@launchFade
+                val last = k == steps
+                for ((id, start) in active.entries.toList()) {
+                    val level = (start + (to - start) * k.toDouble() / steps).roundToInt()
+                    if (!last && sent[id] == level) continue
+                    val call = if (last && to == 0) offCall(id, emptyList()) else levelCall(id, if (to == 0) level.coerceAtLeast(1) else level, emptyList())
+                    if (invoke(call).ok) sent[id] = level else active.remove(id)
+                }
+            }
+        }
+        val direction = when {
+            lit.values.all { it > to } -> "down"
+            lit.values.all { it < to } -> "up"
+            else -> null
+        }
+        return ToolResult(true, describe(name, direction, to, step.minutes))
+    }
+
+    private fun describe(name: String, direction: String?, to: Int, minutes: Int): String =
+        if (to == 0) "$name fading off over ${minutesText(minutes)}."
+        else "$name fading ${direction?.let { "$it " }.orEmpty()}to $to percent over ${minutesText(minutes)}."
+
+    private fun targetIsOff(step: RoutineStep.Fade): Boolean? =
+        lightLevels?.of(step.target, step.except)?.takeIf { it.isNotEmpty() }?.all { it.percent == null } ?: isOff(step.target)
+
+    /** Runs [body] as the fade of [step]'s lights; a new fade of the same lights replaces the old one. */
+    private fun launchFade(step: RoutineStep.Fade, body: suspend () -> Unit) {
+        val key = EntityResolver.normalize(step.target.orEmpty()) + step.except.map { "-" + EntityResolver.normalize(it) }.sorted().joinToString("")
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             _activeFades.update { it + 1 }
             try {
-                for ((waitMillis, level) in plan) {
-                    delay(waitMillis)
-                    if (isOff(step.target) == true) break // switched off by hand: leave it off
-                    val r = invoke(levelCall(step.target, level))
-                    if (!r.ok) break
-                }
+                body()
             } finally {
                 _activeFades.update { it - 1 }
                 synchronized(fades) { if (fades[key] === coroutineContext[Job]) fades.remove(key) }
             }
         }
         synchronized(fades) {
-            // A new fade of the same lights replaces the old one.
             fades.remove(key)?.cancel()
             fades[key] = job
         }
         job.start()
-        val name = (step.target ?: "The lights").replaceFirstChar { it.uppercase() }
-        return ToolResult(true, "$name fading ${if (to >= from) "up" else "down"} to $to percent over ${minutesText(step.minutes)}.")
     }
 
-    private fun levelCall(target: String?, percent: Int) =
-        ToolCall(LightsTool.NAME, jsonArgs("target" to target, "brightness" to percent))
+    private fun exceptArg(except: List<String>) = except.takeIf { it.isNotEmpty() }?.let { list -> JsonArray(list.map(::JsonPrimitive)) }
+
+    private fun levelCall(target: String?, percent: Int, except: List<String>) =
+        ToolCall(LightsTool.NAME, jsonArgs("target" to target, "brightness" to percent, "except" to exceptArg(except)))
+
+    private fun offCall(target: String?, except: List<String>) =
+        ToolCall(LightsTool.NAME, jsonArgs("target" to target, "action" to "off", "except" to exceptArg(except)))
 
     companion object {
-        private const val SAY_EACH_UP_TO = 3
+        private const val SAY_EACH_UP_TO = 4
 
         fun minutesText(minutes: Int) = if (minutes == 1) "1 minute" else "$minutes minutes"
 
         /**
-         * One sentence: what was done for up to three steps, otherwise "<name> done."; failures are
-         * always named, so a step that did not work is never hidden.
+         * "Bedroom", "All lights", "All lights except Bedroom", or "Other lights" when everything
+         * left out was named by an earlier step of the routine (Goodnight: the bedroom on, the rest off).
+         */
+        fun fadeName(step: RoutineStep.Fade, earlierTargets: List<String> = emptyList()): String {
+            val target = step.target
+            val base = when (target) {
+                null -> "The lights"
+                "all" -> "All lights"
+                else -> target.replaceFirstChar { it.uppercase() }
+            }
+            if (step.except.isEmpty()) return base
+            val earlier = earlierTargets.map { EntityResolver.normalize(it) }.toSet()
+            if (target == "all" && step.except.all { EntityResolver.normalize(it) in earlier }) return "Other lights"
+            return "$base except ${step.except.joinToString(" and ")}"
+        }
+
+        /**
+         * One sentence: for one step its own sentence, for up to four "<name>: this, that, …",
+         * otherwise "<name> done."; failures are always named, so a step that did not work is never hidden.
          */
         fun summarize(routine: Routine, results: List<Pair<RoutineStep, ToolResult>>): String {
             if (results.isEmpty()) return "${routine.name} has no steps yet."
@@ -126,11 +248,26 @@ class RoutineEngine(
             val failed = results.filter { !it.second.ok }.map { it.second.message.trim() }.distinct()
             val worked = results.filter { it.second.ok }.map { it.second.message.trim() }
             return when {
-                failed.isEmpty() && results.size <= SAY_EACH_UP_TO -> worked.joinToString(" ")
+                failed.isEmpty() && results.size == 1 -> worked.single()
+                failed.isEmpty() && results.size <= SAY_EACH_UP_TO -> "${routine.name}: ${worked.joinToString(", ") { clause(it) }}."
                 failed.isEmpty() -> "${routine.name} done."
                 worked.isEmpty() -> "${routine.name} didn't work. ${failed.joinToString(" ")}"
                 else -> "${routine.name} done, except: ${failed.joinToString(" ")}"
             }
+        }
+
+        /**
+         * A tool's sentence as part of a list: without its full stop, and with a plain first word in
+         * lower case ("Bedroom at 20 percent" → "bedroom at 20 percent"). Names stay as they are:
+         * "TV off", "Do Not Disturb off", "Living Room off".
+         */
+        fun clause(sentence: String): String {
+            val s = sentence.trim().trimEnd('.', '!')
+            val words = s.split(' ')
+            val first = words.first()
+            val plain = first.length > 1 && first[0].isUpperCase() && first.drop(1).all { it.isLowerCase() || it == '\'' || it == '-' }
+            val nextIsName = words.getOrNull(1)?.firstOrNull()?.isUpperCase() == true
+            return if (plain && !nextIsName) s.replaceFirstChar { it.lowercase() } else s
         }
     }
 }

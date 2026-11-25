@@ -46,13 +46,16 @@ class RoutinesTest {
         assertEquals(listOf("Goodnight", "Good morning", "Lights at sunset", "Wake-up light"), r.map { it.name })
         assertEquals(listOf(true, false, false, false), r.map { it.enabled })
         assertEquals("Main Bedroom", (r[3].steps.single() as RoutineStep.Fade).target)
-        assertEquals("Kitchen", r[1].steps.single().let { (it as RoutineStep.Tool).args.str("target") })
+        assertEquals("Kitchen", r[1].steps.first().let { (it as RoutineStep.Tool).args.str("target") })
         assertEquals(15, r[3].leadMinutes)
         assertEquals("Weekdays at 07:00 (starts 06:45)", RoutineText.triggers(r[3]))
         assertEquals("At sunset", RoutineText.triggers(r[2]))
         assertEquals("Voice only", RoutineText.triggers(r[0]))
-        assertEquals(listOf("All lights off", "TV off"), r[0].steps.map(RoutineText::step))
-        assertEquals("Kitchen on, 60%, neutral", RoutineText.step(r[1].steps.single()))
+        assertEquals(
+            listOf("Do Not Disturb until 07:00", "Main Bedroom on, 20%, warm", "Fade all lights except Main Bedroom from current level to off over 5 min", "TV off"),
+            r[0].steps.map(RoutineText::step),
+        )
+        assertEquals(listOf("Kitchen on, 60%, neutral", "Turn off Do Not Disturb"), r[1].steps.map(RoutineText::step))
         assertEquals("This room on", RoutineText.step(r[2].steps.single()))
     }
 
@@ -101,8 +104,8 @@ class RoutinesTest {
     fun runningReportsOneSummaryAndAFailingStepDoesNotStopTheRest() = runTest {
         val rec = Recorder()
         val engine = RoutineEngine(backgroundScope) { rec.invoke(it) }
-        val goodnight = BuiltInRoutines.defaults().first()
-        assertEquals("All lights off. TV off.", engine.run(goodnight).summary)
+        val goodnight = BuiltInRoutines.v1Goodnight()
+        assertEquals("Goodnight: all lights off, TV off.", engine.run(goodnight).summary)
 
         rec.failTv = true
         val failing = goodnight.copy(steps = listOf(RoutineSteps.tvOff(), RoutineSteps.allLightsOff()))

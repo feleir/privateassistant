@@ -1,6 +1,9 @@
 package dev.privateassistant.core
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 object Colors {
     /** Spoken colour → 0xRRGGBB. */
@@ -40,8 +43,11 @@ class LightsTool(private val home: Home) : Tool {
     override suspend fun invoke(args: JsonObject): ToolResult {
         val all = home.devices.value
         val resolver = EntityResolver(home.config.value)
-        val match = resolver.resolveLights(args.str("target"), all)
+        // "except" is for routines ("all lights except the bedroom") and deliberately not in the schema.
+        val except = (args["except"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+        val match = resolver.resolveLights(args.str("target"), all, except)
             ?: return ToolResult(false, "I couldn't find a light called ${args.str("target") ?: "that"}.")
+        if (match.devices.isEmpty()) return ToolResult(true, "${match.label.replaceFirstChar { it.uppercase() }}: no lights left to change.")
 
         val action = args.str("action")?.lowercase()
         val brightness = args.int("brightness")?.coerceIn(0, 100)

@@ -13,6 +13,8 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
     fun resolveLights(target: String?, devices: List<Device>): Match? {
         val lights = devices.filter { it.isLight }
         if (lights.isEmpty()) return null
+        // A device id: routines fade light by light. Nothing spoken looks like "casambi:unit:12".
+        lights.firstOrNull { it.id == target }?.let { return Match(listOf(it), it.name) }
         val phrase = normalize(target.orEmpty())
 
         if (phrase.isEmpty() || phrase in HERE_WORDS) {
@@ -28,6 +30,34 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         }
         roomMatch(phrase, lights)?.let { return it }
         return null
+    }
+
+    /**
+     * [target] without the lights of [except] (rooms, groups or lights), for "all lights except the
+     * bedroom". A name in [except] that matches nothing leaves nothing out. Null when [target] matches nothing.
+     */
+    fun resolveLights(target: String?, devices: List<Device>, except: List<String>): Match? {
+        val match = resolveLights(target, devices) ?: return null
+        if (except.isEmpty()) return match
+        val lights = devices.filter { it.isLight }
+        val named = except.filter { it.isNotBlank() && unitIds(it, lights).isNotEmpty() }
+        if (named.isEmpty()) return match
+        val left = named.flatMap { unitIds(it, lights) }.toSet()
+        val kept = match.devices.filterNot { d ->
+            d.id in left || (d.kind == DeviceKind.LIGHT_GROUP && d.memberIds.isNotEmpty() && d.memberIds.all { it in left })
+        }
+        return Match(kept, "${match.label} except ${named.joinToString(" and ")}")
+    }
+
+    /** Every device id [name] stands for: the light itself, a group's members, a room's lights. */
+    private fun unitIds(name: String, lights: List<Device>): Set<String> {
+        val found = resolveLights(name, lights)?.devices.orEmpty()
+        val room = roomMatch(normalize(name), lights)?.devices.orEmpty()
+        return (found + room).flatMap { d ->
+            if (d.kind == DeviceKind.LIGHT_GROUP) {
+                listOf(d.id) + d.memberIds.ifEmpty { lights.filter { it.room != null && it.room == d.room && it.kind == DeviceKind.LIGHT }.map { it.id } }
+            } else listOf(d.id)
+        }.toSet()
     }
 
     /**
