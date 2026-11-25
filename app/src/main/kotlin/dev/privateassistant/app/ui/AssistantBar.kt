@@ -46,7 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +99,18 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     val showExample = (settings.firstUseAtMillis > 0 && now - settings.firstUseAtMillis < WEEK_MILLIS) || now - misheardAt < AFTER_MISHEAR_MILLIS
     val expanded = hasResult && !typing && !listening && !working
     val shape = RoundedCornerShape(Dim.CardRadius)
+
+    // Type puts the cursor in the field and opens the keyboard. Without the focus the keys went to the
+    // dashboard instead: a hardware keyboard (or adb input) moved the focus to the first scene chip and
+    // its Space and Enter activated that scene, while the request was never sent (25 November).
+    val field = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(typing, busy) {
+        if (typing && !busy) {
+            runCatching { field.requestFocus() }
+            keyboard?.show()
+        }
+    }
 
     fun send() {
         if (typed.isNotBlank()) graph.voice.submitText(typed)
@@ -150,7 +165,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     typing && !busy -> OutlinedTextField(
                         value = typed,
                         onValueChange = { typed = it },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(field),
                         placeholder = { Text("Type a request") },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge,
