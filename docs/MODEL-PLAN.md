@@ -306,9 +306,29 @@ invents `action=undo`. "Open Netflix" is asked about because the evaluation's pr
 and sound, alarm and list questions, bedtime phrases for routines, list names that are not lists), the
 "TV apps:" line in the app's prompt, then retrain (2 h) and re-score; then the tablet, then blind set 2.
 
-**Not yet measured:** the tablet (target well under 1 s a command; the untrained community build ran 1.9 s median
-at 17.8 tok/s with 1.6 GB peak; this file is the same architecture and int8 with a 1,024 context, and answers in
-~10–15 tokens instead of 16 untrained ones), and blind set 2 (only for the final decision, not run).
+**v1 on the tablet (25 November, late).** `SmallModelBenchmark -e prompt short -e limit 40 -e out 64`: the sample
+home's `CompactFormat.shortPrompt` (the exact prompt `llmeval --format short` gives), 40 single-turn built-in cases
+spread over every category, each with the app's time preamble, CPU, context 1,024, processed instructions cloned per
+request, greedy. The app was stopped; no light or TV was touched.
+
+| | FunctionGemma v1 (fine-tuned, 284 MB) | Untrained community build, 24 November | Gemma 4 E2B compact v4, shipped |
+|---|---|---|---|
+| Engine load | **1.1 s** | 4.0 s | 1.5–1.6 s |
+| Instructions processed (~110 tokens) | **0.7 s** | 2.0 s | load + ~1,800 tokens of instructions + first reply: 22–33 s |
+| Median per command / slowest | **0.87 s** / 1.16 s | 1.9 s | 2.6–3.1 s |
+| Writing | 38 tokens/s (2–21 tokens an answer) | 17.8 tokens/s | 7–8 tokens/s |
+| Peak memory | **PSS 742 MB** (RSS 891 MB, high-water 929 MB) | 1.6 GB | 2.2–2.6 GB |
+| Tablet's lowest MemAvailable during the run | 3.2 GB | – | 1.9–2.7 GB |
+
+- **The kill rule (more than 1.2 GB or 1.5 s median) is passed with room:** about 0.74 GB and 0.87 s. A resident
+  command tier is realistic on this tablet: it is a third of Gemma's memory, and loading plus instructions take
+  1.8 s, against 22–33 s for Gemma cold.
+- Of the 0.87 s, writing ~10 tokens takes ~0.27 s; the rest is reading the ~35-token request at ~60 tokens/s.
+- **Same answers as the Mac:** 35 of the 40 parsed to the same outcome as `llmeval` on the M2. The five that differ
+  were malformed or vague on the Mac and a (mostly wrong) command on the tablet; llmeval samples at temperature 0.3
+  and the benchmark is greedy, so some difference is expected. The tablet showed the same weaknesses as the Mac run:
+  routine names sent to `activate_scene`, "any reminders today" adding a reminder, "erase the shopping list"
+  inventing `action=cancel`, and "launch youtube on the tv" asked about (the sample home has no "TV apps:" line).
 
 ## Revised next steps (24 November, after the tablet measurements)
 
