@@ -56,6 +56,7 @@ sealed interface Command {
     /** Activate a scene. */
     data object Activate : Command
     data class PressKey(val key: TvKey, val longPress: Boolean = false) : Command
+    /** [app] is a package name (what [TvAppTool] sends), a deep link, or an app's name. */
     data class LaunchApp(val app: String) : Command
     data class SetVolume(val level: Float) : Command
     data class AdjustVolume(val steps: Int) : Command
@@ -90,6 +91,8 @@ data class HomeConfig(
     val longitude: Double? = null,
     val useFahrenheit: Boolean = false,
     val newsFeeds: List<String> = listOf("https://feeds.bbci.co.uk/news/rss.xml"),
+    /** The TV's apps as the household knows them, see [TvApps]. Their names are what voice and the remote use. */
+    val tvApps: List<TvApp> = emptyList(),
 ) {
     /** The room [device] is in once [rooms] is applied to what its driver reported; null for no room. */
     fun roomOf(device: Device): String? = rooms[device.id]?.takeIf { it.isNotBlank() } ?: device.room.takeIf { device.id !in rooms }

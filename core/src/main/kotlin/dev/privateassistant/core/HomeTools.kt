@@ -209,22 +209,28 @@ class TvAppTool(private val home: Home) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Open an app on the TV, e.g. Netflix or YouTube.",
-        schema { string("app", "App name.", required = true) },
+        schema { string("app", "App name, as in the list of TV apps when there is one.", required = true) },
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
             ?: return ToolResult(false, "No TV is set up yet.", notApplicable = true)
-        val app = args.str("app") ?: return ToolResult(false, "Which app?")
-        home.execute(tv.id, Command.LaunchApp(app))
-        return ToolResult(true, "Opening $app on the TV.")
+        val said = args.str("app")?.trim()?.takeIf { it.isNotEmpty() } ?: return ToolResult(false, "Which app?")
+        // Only an app the household has, or one the catalog knows by that exact name: never a guess.
+        val app = TvApps.resolve(said, home.config.value.tvApps)
+            ?: return ToolResult(false, "I don't see $said on the TV. Say the app's name as it appears, or add it in Settings under TV.")
+        home.execute(tv.id, Command.LaunchApp(app.packageName))
+        return ToolResult(true, "Opening ${app.name} on the TV.")
     }
 
     companion object {
         const val NAME = "open_tv_app"
 
-        /** Apps the rule-based path may open without the words "on the TV". */
-        val KNOWN_APPS = setOf("netflix", "youtube", "prime video", "prime", "disney plus", "disney", "spotify", "plex", "kodi")
+        /**
+         * True when the rule-based path may open [app] without the words "on the TV": an app of the
+         * household ([HomeConfig.tvApps]) or of [TvAppCatalog].
+         */
+        fun knownApp(app: String, config: HomeConfig): Boolean = TvApps.isKnown(app, config.tvApps)
     }
 }
 

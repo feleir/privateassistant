@@ -68,7 +68,7 @@ class CompactEngine(private val inner: LlmEngine) : LlmEngine {
         /** How the command instructions begin, so a recorded session can be told apart from a chat one. */
         val COMMAND_PROMPT_START: String = CompactCalls.instructions(emptyList(), "").substringBefore('.')
 
-        private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is")
+        private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 
         private const val CHAT_PROMPT =
             "You are a home assistant running privately on a tablet. You are heard through a speaker: answer in one or two short " +

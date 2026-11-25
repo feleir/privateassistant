@@ -6,6 +6,7 @@ import dev.privateassistant.core.ListTool
 import dev.privateassistant.core.ReminderTool
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
@@ -130,7 +131,7 @@ class Assistant(
     /** Loads the model and processes the fixed instructions, so the first real request is quick. */
     suspend fun warmUp() {
         val engine = llm?.takeIf { it.isAvailable } ?: return
-        engine.newSession(systemPrompt(home.devices.value), tools.specs).use { it.send("Say ok.", timePreamble(now())) }
+        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).use { it.send("Say ok.", timePreamble(now())) }
     }
 
     suspend fun handle(utterance: String): AssistantReply {
@@ -202,7 +203,7 @@ class Assistant(
         engine: LlmEngine, text: String, devices: List<Device>, history: List<LlmExchange>, tracker: Tracker,
         opened: CompletableDeferred<Unit>,
     ): AssistantReply {
-        engine.newSession(systemPrompt(devices), tools.specs, history).use { session ->
+        engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), tools.specs, history).use { session ->
             opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
             val said = (history.lastOrNull()?.user.orEmpty() + " " + text).trim()
@@ -360,8 +361,9 @@ class Assistant(
         /**
          * Fixed instructions: they change only when devices are added, removed or renamed, never
          * with the clock or device state, so an engine can process them once and reuse them.
+         * [tvApps] are the household's TV app names ([TvApps.promptNames]), in an order that does not change with use.
          */
-        fun systemPrompt(devices: List<Device>): String {
+        fun systemPrompt(devices: List<Device>, tvApps: List<String> = emptyList()): String {
             val lights = devices.filter { it.kind == DeviceKind.LIGHT }
             val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }.map { it.name }
             val rooms = lights.mapNotNull { it.room }.distinct()
@@ -385,6 +387,7 @@ class Assistant(
                 if (rooms.isNotEmpty()) append("Rooms: ").append(list(rooms)).append('\n')
                 if (scenes.isNotEmpty()) append("Scenes: ").append(list(scenes)).append('\n')
                 append(if (hasTv) "There is one TV.\n" else "There is no TV.\n")
+                if (hasTv && tvApps.isNotEmpty()) append("TV apps: ").append(list(tvApps)).append('\n')
             }
         }
     }

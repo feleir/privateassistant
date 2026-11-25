@@ -23,7 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * not use, a value that does not convert, a name that is not in the home, a follow-up with
  * nothing to follow) the answer is [Plan.Model]: a slow answer is better than a wrong action.
  */
-class CommandPlanner(private val table: IntentTable, config: HomeConfig = HomeConfig(), private val hasTool: (String) -> Boolean = { true }) {
+class CommandPlanner(private val table: IntentTable, private val config: HomeConfig = HomeConfig(), private val hasTool: (String) -> Boolean = { true }) {
     private val resolver = EntityResolver(config)
 
     sealed interface Plan {
@@ -126,11 +126,14 @@ class CommandPlanner(private val table: IntentTable, config: HomeConfig = HomeCo
         else -> null
     }
 
-    /** An app the TV is known to have, or any app when the sentence also named the TV ("open plex on the tv"). */
+    /**
+     * An app the household's TV has or the catalog knows ([TvAppTool.knownApp]), or any app when the
+     * sentence also named the TV ("open plex on the tv"). The tool then finds the app or says it can't.
+     */
     private fun tvApp(value: String, reading: Reading): String? {
         val name = EntityResolver.normalize(value.replace("+", " plus"), emptySet())
-        val known = TvAppTool.KNOWN_APPS.firstOrNull { it.replace(" ", "") == name.replace(" ", "") }
-        return known ?: name.takeIf { it.isNotEmpty() && "device" in reading.slots }
+        if (name.isEmpty()) return null
+        return name.takeIf { TvAppTool.knownApp(it, config) || "device" in reading.slots }
     }
 
     companion object {

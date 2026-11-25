@@ -1,7 +1,9 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.assistant.CommandPlanner.Plan
+import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.jsonArgs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +67,7 @@ class CommandPlannerTest {
         // An app the TV is not known to have, without the TV being named.
         assertIs<Plan.Model>(plan("tv_open_app", "app" to "front door"))
         assertTrue(call(plan("tv_open_app", "app" to "mubi", "device" to "tv")).args.toString().contains("mubi"))
+        assertIs<Plan.Model>(plan("tv_open_app", "app" to "cooking channel"))
         // No TV in this home.
         assertIs<Plan.Model>(plan("tv_pause", devices = sampleLights()))
         // The model's own "hand it on", and intents without a row.
@@ -124,5 +127,17 @@ class CommandPlannerTest {
     fun aToolTheAppLacksIsNotCalled() {
         val noTimers = CommandPlanner(shippedTable, hasTool = { it != "timer" })
         assertIs<Plan.Model>(noTimers.plan(Reading("timer_start", 0.99f, mapOf("duration" to "five minutes")), devices, null))
+    }
+
+    @Test
+    fun theHouseholdsTvAppsAreKnownApps() {
+        val config = HomeConfig(tvApps = listOf(TvApp("com.example.cooking.tv", "Cooking Channel"), TvApp("com.a3.sgt", "ATRESplayer")))
+        val withApps = CommandPlanner(shippedTable, config)
+        fun open(app: String) = withApps.plan(Reading("tv_open_app", 0.99f, mapOf("app" to app)), devices, null)
+        assertEquals(ToolCall("open_tv_app", jsonArgs("app" to "cooking channel")), call(open("cooking channel")))
+        assertEquals(ToolCall("open_tv_app", jsonArgs("app" to "atresplayer")), call(open("atresplayer")))
+        // Catalog apps the household hasn't used yet are known too; anything else still goes to the model.
+        assertEquals(ToolCall("open_tv_app", jsonArgs("app" to "hbo")), call(open("hbo")))
+        assertIs<Plan.Model>(open("front door"))
     }
 }

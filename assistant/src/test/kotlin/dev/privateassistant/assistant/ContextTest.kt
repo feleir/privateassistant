@@ -9,6 +9,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.jsonArgs
 import dev.privateassistant.core.schema
@@ -197,6 +198,26 @@ class ContextTest {
         assertFalse(llm.prompts[0].contains("18:05"))
         assertEquals<List<String?>>(listOf("Now: Tuesday 24 November 2026, 18:05", "Now: Tuesday 24 November 2026, 18:12"), llm.preambles)
         assertNotEquals(Assistant.systemPrompt(sampleLights()), Assistant.systemPrompt(sampleLights().drop(1)), "a changed device list must change the instructions")
+    }
+
+    @Test
+    fun theInstructionsListTheHouseholdsTvApps() {
+        val home = sampleLights() + sampleTv()
+        val prompt = Assistant.systemPrompt(home, listOf("HBO Max", "Netflix"))
+        assertTrue(prompt.lines().contains("TV apps: HBO Max, Netflix"), prompt)
+        assertTrue(prompt.indexOf("There is one TV.") < prompt.indexOf("TV apps:"))
+        assertFalse(Assistant.systemPrompt(home).contains("TV apps:"), "no line until the household has apps")
+        assertFalse(Assistant.systemPrompt(sampleLights(), listOf("Netflix")).contains("TV apps:"), "no TV, no apps")
+    }
+
+    @Test
+    fun theModelIsToldTheTvAppsTheHomeHas() = runTest {
+        val llm = Recorder(LlmTurn("Hello."))
+        val rig = Rig(this, llm)
+        rig.home.updateConfig { it.copy(tvApps = listOf(TvApp("com.netflix.ninja", "Netflix", 5), TvApp("com.wbd.stream", "HBO Max", 9), TvApp("com.example.junk", "Junk", hidden = true))) }
+        runCurrent()
+        rig.say("hello there")
+        assertTrue(llm.prompts[0].lines().contains("TV apps: HBO Max, Netflix"), llm.prompts[0])
     }
 
     @Test
