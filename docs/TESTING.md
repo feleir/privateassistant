@@ -87,6 +87,15 @@ adb shell run-as dev.privateassistant.app --user 10 cat files/bench/speech-recog
 
 The first run synthesises the recordings into `files/bench/speech/`, and later runs reuse them. Other options are `-e limit N`, `-e pad MS` (silence around each recording for Android) and `-e language en-US`.
 
+The reply writer (MODEL-PLAN.md, "Reply writer") has its own, `ReplyWriterBenchmark`: the app's engine and writer over the ~120 reply cases, with load, first reply, median, guard pass rate and peak memory. Copy the model into `files/models/bench/` as for `SmallModelBenchmark`, then:
+
+```
+adb shell am instrument --user 10 -w -e class dev.privateassistant.app.ReplyWriterBenchmark -e model gemma3-270m-it-q8.litertlm $R
+adb shell run-as dev.privateassistant.app --user 10 cat files/bench/reply-gemma3-270m-it-q8.txt
+```
+
+`-e budget MS` (default 30000, the app uses 2000), `-e limit N`, `-e prompting inline`.
+
 Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
 
 Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.

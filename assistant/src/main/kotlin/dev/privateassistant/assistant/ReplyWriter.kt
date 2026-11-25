@@ -220,20 +220,23 @@ object ReplyGuard {
             if (kind.none { k -> sourceWords.any { it == k || it.startsWith(k) } }) out += "not in the input: $w"
         }
 
-        // "On" and "off" as a state: "off" needs an "off" in the input; "on" as a state (not "on the list",
-        // "on Friday") needs an "on" when the input only says "off".
+        // "On" and "off" as a state are facts about what happened, so only the results can give them, not the
+        // request: "turn off the lights" that failed must not become "the lights are off". "On" as a state
+        // (not "on the list", "on Friday") counts only where a result says "off" and none says "on".
         val replyNorm = words.map(::norm)
-        if ("off" in replyNorm && "off" !in sourceWords) out += "not in the input: off"
-        if ("off" in sourceWords && "on" !in sourceWords) {
-            val state = replyNorm.withIndex().any { (i, w) -> w == "on" && replyNorm.getOrNull(i + 1).let { it == null || it !in ON_FOLLOWERS } }
-            if (state) out += "not in the input: on"
-        }
+        val resultWords = input.steps.flatMap { words(it.message) }.map(::norm).toSet()
+        if ("off" in replyNorm && "off" !in resultWords) out += "not in the input: off"
+        val onAsState = replyNorm.withIndex().any { (i, w) -> w == "on" && replyNorm.getOrNull(i + 1).let { it == null || it !in ON_FOLLOWERS } }
+        if (onAsState && "on" !in resultWords && ("off" in resultWords || input.steps.none { it.ok })) out += "not in the input: on"
 
         val failed = input.steps.any { !it.ok }
         val sourceNegative = input.steps.any { NEGATIVE.containsMatchIn(it.message) }
         val replyNegative = NEGATIVE.containsMatchIn(text)
-        // A failure is said with a "not", "sorry" or the like, or in the failed result's own words ("That time has already passed today.").
-        val failureRepeated = input.steps.filter { !it.ok }.all { step -> keyTokens(step.message).let { keys -> keys.isNotEmpty() && keys.all { k -> replyNorm.any { same(it, k) } } } }
+        // A failure is said with a "not", "sorry" or the like, or in the failed result's own words when those have no
+        // negative ("That time has already passed today."): a "You don't have an alarm at 8:00." needs its "not".
+        val failureRepeated = input.steps.filter { !it.ok }.all { step ->
+            !NEGATIVE.containsMatchIn(step.message) && keyTokens(step.message).let { keys -> keys.size >= 2 && keys.all { k -> replyNorm.any { same(it, k) } } }
+        }
         if (failed && !replyNegative && '?' !in text && !failureRepeated) out += "a failure is not mentioned"
         if (!failed && !sourceNegative && replyNegative) out += "says something failed when nothing did"
         if ('?' in text && input.steps.none { '?' in it.message }) out += "asks a question no result asked"

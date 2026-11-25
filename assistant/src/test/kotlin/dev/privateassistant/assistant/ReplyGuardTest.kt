@@ -150,6 +150,18 @@ class ReplyGuardTest {
         fails("The Floor Lamp is on.", i, "a failure")
     }
 
+    /** Seen on the tablet with Gemma 3 270M: the request's words echoed back as if they had happened. */
+    @Test
+    fun aFailedRequestEchoedAsDoneFails() {
+        val alarm = input("cancel the alarm at 8", fail("alarm", "You don't have an alarm at 8:00."))
+        fails("Alarm at 8:00.", alarm, "a failure")
+        val lights = input("turn off the lights", fail("control_lights", "I couldn't find a light called those."))
+        fails("The lights are off, and I couldn't find those.", lights, "not in the input: off")
+        val tvOn = input("turn on the tv", fail("control_tv", "The TV isn't reachable."))
+        fails("The TV is on, but it isn't reachable.", tvOn, "not in the input: on")
+        passes("Sorry, the TV isn't reachable.", tvOn)
+    }
+
     @Test
     fun aSuccessDescribedAsAFailureFails() {
         fails("Sorry, I couldn't turn off the kitchen, but the timer is set for 10 minutes.", kitchenAndTimer, "says something failed")
