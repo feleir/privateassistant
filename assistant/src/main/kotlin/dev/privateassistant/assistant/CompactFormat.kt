@@ -79,7 +79,7 @@ object CompactFormat {
         return description.substringAfter("Routines: ").trim().removeSuffix(".").split(", ").map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is")
+    private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 
     /** A value holding ` word=` would be split there by the parser. */
     private val KEY_INSIDE = Regex("""(?<![\S])[a-z_]+=""")

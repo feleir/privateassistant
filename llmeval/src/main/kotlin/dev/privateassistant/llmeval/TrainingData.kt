@@ -96,7 +96,13 @@ class TrainingData(private val random: Random) {
         "Movie Time", "Cinema", "Dinner Party", "Breakfast Time", "Bedtime", "Wake Up", "Romantic", "Reading", "Focus", "Party",
         "Cosy Evening", "Chill", "Good Night", "Morning", "Homework", "Gaming", "Sunset", "Bright", "Nightlight", "Away", "Concentrate", "Energise",
     )
-    private val apps = listOf("Netflix", "YouTube", "Prime Video", "Disney Plus", "Spotify", "Plex", "Kodi", "BBC iPlayer", "Apple TV", "Twitch", "ITVX", "Paramount Plus")
+    /** TV apps a home may have installed; each home's own list goes in the prompt's "TV apps:" line. */
+    private val apps = listOf(
+        "Netflix", "YouTube", "Prime Video", "Disney Plus", "Spotify", "Plex", "Kodi", "BBC iPlayer", "Apple TV", "Twitch", "ITVX", "Paramount Plus",
+        "Crunchyroll", "Hulu", "Peacock", "Channel 4", "My5", "Pluto TV", "Tubi", "Vimeo", "YouTube Music", "Amazon Music", "Deezer", "Tidal",
+        "Apple Music", "Jellyfin", "Emby", "VLC", "Mubi", "BritBox", "Rakuten TV", "Sky Go", "Discovery Plus", "DAZN", "Red Bull TV", "TED",
+        "YouTube Kids", "Steam Link", "Moonlight", "Xbox Cloud Gaming", "Plex Music", "SoundCloud", "Curiosity Stream", "Shudder", "Viki",
+    )
     private val cities = listOf("London", "Berlin", "Madrid", "Rome", "New York", "Tokyo", "Dublin", "Edinburgh", "Lisbon", "Oslo", "Vienna", "Chicago", "Sydney", "Toronto", "Prague", "Athens", "Manchester", "Bristol", "Leeds", "Cardiff")
     private val timerLabels = listOf("pasta", "rice", "pizza", "tea", "laundry", "cake", "bread", "potatoes", "nap", "homework", "workout", "chicken")
 
@@ -162,7 +168,22 @@ class TrainingData(private val random: Random) {
         }
         val config = HomeConfig(defaultRoom = if (random.nextInt(3) == 0) rooms.random(random) else null, locationName = "home", latitude = 51.5, longitude = 0.0)
         homeRoutines = routines()
+        homeApps = if (devices.any { it.kind == DeviceKind.TV }) apps.shuffled(random).take(random.nextInt(3, 13)) else emptyList()
         return devices to config
+    }
+
+    /** TV apps of the home made by the last [home] call (empty without a TV). */
+    var homeApps: List<String> = emptyList()
+        private set
+
+    /**
+     * The app's instructions for [devices], with the home's "TV apps:" line after the TV line, as the app
+     * gives the models the TV's installed apps.
+     */
+    fun systemPrompt(devices: List<Device>, tvApps: List<String>): String {
+        val base = Assistant.systemPrompt(devices)
+        if (tvApps.isEmpty() || "TV apps:" in base) return base
+        return base.replace("There is one TV.\n", "There is one TV.\nTV apps: ${tvApps.joinToString(", ")}\n")
     }
 
     /** Routines of the home made by the last [home] call (routines live outside [Device]s). */
@@ -202,7 +223,7 @@ class TrainingData(private val random: Random) {
 
     private fun lights(call: Map<String, Any?>) = ToolCall(LightsTool.NAME, jsonArgs(*call.toList().toTypedArray()))
 
-    fun examples(devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines): List<Example> {
+    fun examples(devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, tvApps: List<String> = homeApps): List<Example> {
         val lights = devices.filter { it.kind == DeviceKind.LIGHT }
         val rooms = lights.mapNotNull { it.room }.distinct()
         val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }
@@ -344,8 +365,7 @@ class TrainingData(private val random: Random) {
                 ).pick()
                 out += Example("tv", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action, "amount" to amount))))
             }
-            val app = apps.pick()
-            out += Example("tv_app", listOf("open ${lc(app)} on the tv", "start ${lc(app)}", "launch ${lc(app)}", "put ${lc(app)} on the telly", "I want to watch ${lc(app)}", "switch the tv to ${lc(app)}").pick(), listOf(ToolCall(TvAppTool.NAME, jsonArgs("app" to app))))
+            out += tvApps(tvApps)
         } else if (random.nextInt(3) == 0) {
             out += Example("no_tv", listOf("pause the tv", "turn the telly on", "tv volume up").pick(), emptyList(), "There's no TV set up, so I can't do that.")
         }
@@ -525,6 +545,38 @@ class TrainingData(private val random: Random) {
         }
         if (random.nextBoolean()) {
             out += none("negation", listOf("don't set an alarm tomorrow, it's Saturday", "no need for a timer", "don't put milk on the list, we have some", "I don't need a reminder for that").pick())
+        }
+        return out
+    }
+
+    /**
+     * Opening the home's TV apps by the name in its "TV apps:" line; an app it does not have is a question,
+     * and a mention that asks for nothing changes nothing.
+     */
+    private fun tvApps(installed: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        val installedKeys = installed.map { it.lowercase() }.toSet()
+        repeat(if (installed.isEmpty()) 0 else 2) {
+            val app = installed.pick()
+            val a = lc(app)
+            out += Example("tv_app", listOf(
+                "open $a on the tv", "open $a", "start $a", "launch $a", "put $a on the telly", "put $a on", "I want to watch $a", "switch the tv to $a",
+                "$a on the tv please", "can you open $a", "go to $a", "fire up $a", "let's watch something on $a", "bring up $a on the television",
+                "$a please", "could you put $a on for the kids", "load $a",
+            ).pick(), listOf(ToolCall(TvAppTool.NAME, jsonArgs("app" to app))))
+        }
+        apps.filter { it.lowercase() !in installedKeys && installedKeys.none { k -> k.startsWith(it.lowercase()) || it.lowercase().startsWith(k) } }.randomOrNull(random)?.let { app ->
+            if (installed.isNotEmpty() && random.nextBoolean()) out += Example(
+                "missing_app", listOf("open ${lc(app)}", "put ${lc(app)} on the tv", "start ${lc(app)} on the telly", "launch ${lc(app)}").pick(), emptyList(),
+                "${app} isn't on the TV.", compact = CompactFormat.ask("I don't see $app on the TV. Which app do you mean?"),
+            )
+        }
+        if (installed.isNotEmpty() && random.nextBoolean()) {
+            val a = lc(installed.pick())
+            out += Example("mention", listOf(
+                "I watched $a all weekend", "$a has a new series out", "my friend recommended a show on $a", "we should cancel $a", "is $a worth paying for",
+                "the kids were on $a until late", "$a put their prices up again", "I don't like the new $a menu",
+            ).pick(), emptyList(), "Okay.", compact = CompactFormat.NOTHING)
         }
         return out
     }
@@ -775,7 +827,7 @@ class TrainingData(private val random: Random) {
     }
 
     /** One example in the compact format, or null when its calls cannot be written as lines that parse back. */
-    fun renderCompact(example: Example, devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, sandbox: Any? = null): JsonObject? {
+    fun renderCompact(example: Example, devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, sandbox: Any? = null, tvApps: List<String> = homeApps): JsonObject? {
         val time = LocalDateTime.of(2026, random.nextInt(1, 13), random.nextInt(1, 29), random.nextInt(0, 24), random.nextInt(0, 60))
         val box = sandbox as? Sandbox ?: Sandbox(devices, config, routines)
         try {
@@ -784,7 +836,7 @@ class TrainingData(private val random: Random) {
             val user = LlmPrompt.firstTurn(example.say, Assistant.timePreamble(time), example.history)
             return buildJsonObject {
                 put("kind", example.kind)
-                put("system", CompactFormat.shortPrompt(Assistant.systemPrompt(devices), specs))
+                put("system", CompactFormat.shortPrompt(systemPrompt(devices, tvApps), specs))
                 put("tools", JsonArray(emptyList()))
                 put("messages", buildJsonArray {
                     add(buildJsonObject { put("role", "user"); put("content", user) })
@@ -924,15 +976,16 @@ class TrainingData(private val random: Random) {
                 while (written < count) {
                     val (devices, config) = gen.home()
                     val routines = gen.homeRoutines
+                    val tvApps = gen.homeApps
                     Sandbox(devices, config, routines).use { box ->
-                        for (ex in gen.examples(devices, config, routines).shuffled(random)) {
+                        for (ex in gen.examples(devices, config, routines, tvApps).shuffled(random)) {
                             if (written >= count) break
                             val said = normalise(ex.say)
                             if (heldOut.any { it.matches(said) }) {
                                 dropped++
                                 continue
                             }
-                            val row = if (compact) gen.renderCompact(ex, devices, config, routines, box) else gen.render(ex, devices, config, box, routines)
+                            val row = if (compact) gen.renderCompact(ex, devices, config, routines, box, tvApps) else gen.render(ex, devices, config, box, routines)
                             if (row == null) {
                                 unwritable++
                                 continue

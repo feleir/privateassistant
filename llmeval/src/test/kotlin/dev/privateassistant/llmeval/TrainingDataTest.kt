@@ -72,6 +72,11 @@ class TrainingDataTest {
             val system = row["system"]!!.jsonPrimitive.content
             for (light in devices.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT }) assertTrue(light.name in system)
             for (r in gen.homeRoutines) assertTrue(r in system, "routine $r")
+            if (gen.homeApps.isNotEmpty()) assertTrue("TV apps: ${gen.homeApps.joinToString(", ")}" in system, system)
+            // Apps opened are the home's own; others are asked about.
+            for (ex in gen.examples(devices, config)) for (call in ex.calls) {
+                if (call.name == "open_tv_app") assertTrue(call.args.str("app") in gen.homeApps, "${call.args} not in ${gen.homeApps}")
+            }
             lengths += system.length
         }
         // ~4 characters a token: well under 300 tokens even for the largest generated home.
