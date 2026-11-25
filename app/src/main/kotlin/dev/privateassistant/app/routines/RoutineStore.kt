@@ -1,6 +1,7 @@
 package dev.privateassistant.app.routines
 
 import dev.privateassistant.app.data.DurableFiles
+import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.Routine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
+/** [version] missing means 1, the first format. */
 @Serializable
 private data class RoutineFile(val version: Int = 1, val routines: List<Routine> = emptyList())
 
@@ -17,6 +19,11 @@ private data class RoutineFile(val version: Int = 1, val routines: List<Routine>
  * The household's routines as their own JSON file (`routines.json`), written atomically like the
  * settings. The built-ins are created only when no file exists yet, so routines the household
  * deleted or changed stay that way.
+ *
+ * Versions: 1 had Goodnight as "all lights off, TV off". 2 brought Do Not Disturb, fades from the
+ * current level and "except"; loading a version 1 file replaces a Goodnight or Good morning that is
+ * still exactly as version 1 made it ([BuiltInRoutines.upgradeV1]) and writes the file back as 2,
+ * so the upgrade happens once and never overwrites the household's own edits.
  */
 class RoutineStore(private val file: File, private val seed: () -> List<Routine>) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -42,25 +49,32 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
 
     private fun save(list: List<Routine>) {
         try {
-            DurableFiles.write(file, json.encodeToString(RoutineFile.serializer(), RoutineFile(routines = list)).toByteArray(Charsets.UTF_8))
+            DurableFiles.write(file, json.encodeToString(RoutineFile.serializer(), RoutineFile(VERSION, list)).toByteArray(Charsets.UTF_8))
             problem = null
         } catch (e: IOException) {
             problem = "Routines could not be saved: ${e.message}"
         }
     }
 
-    private fun parse(f: File): List<Routine>? = try {
-        if (f.isFile) json.decodeFromString(RoutineFile.serializer(), f.readText(Charsets.UTF_8)).routines else null
+    private fun parse(f: File): RoutineFile? = try {
+        if (f.isFile) json.decodeFromString(RoutineFile.serializer(), f.readText(Charsets.UTF_8)) else null
     } catch (e: Exception) {
         null
     }
 
+    /** An older file's routines brought up to [VERSION] and written back; a current one as it is. */
+    private fun current(loaded: RoutineFile): List<Routine> {
+        if (loaded.version >= VERSION) return loaded.routines
+        return loaded.routines.map(BuiltInRoutines::upgradeV1).also { save(it) }
+    }
+
     private fun load(): List<Routine> {
-        parse(file)?.let { return it }
+        parse(file)?.let { return current(it) }
         val backup = DurableFiles.backupOf(file)
         parse(backup)?.let {
+            val list = current(it)
             problem = "Routines restored from the backup."
-            return it
+            return list
         }
         if (file.exists()) {
             // Damaged and no backup: keep the damaged file for inspection rather than overwrite it with the built-ins.
@@ -70,5 +84,10 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
             problem = "The routines file was damaged and has been kept as ${corrupt.name}; the built-in routines were created again."
         }
         return seed().also { save(it) }
+    }
+
+    companion object {
+        /** The format this build writes. */
+        const val VERSION = 2
     }
 }

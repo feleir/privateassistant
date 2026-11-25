@@ -5,6 +5,8 @@ import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.app.routines.PressClassifier
 import dev.privateassistant.app.routines.RoutineStore
 import dev.privateassistant.core.BuiltInRoutines
+import dev.privateassistant.core.RoutineStep
+import dev.privateassistant.core.RoutineSteps
 import dev.privateassistant.core.RoutineTrigger
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +48,67 @@ class RoutineStoreTest {
         val seeded = RoutineStore(f) { BuiltInRoutines.defaults().take(1) }
         assertEquals(1, seeded.value.size)
         assertTrue(File(tmp.root, "routines.json.corrupt").isFile)
+    }
+
+    /** routines.json exactly as version 1 wrote it: the old Goodnight, Good morning fitted to "Kitchen Area", a fade of the household's own. */
+    private fun v1File(goodnightPhrases: String = "\"goodnight\", \"good night\"") = """
+        {
+            "version": 1,
+            "routines": [
+                {
+                    "id": "goodnight", "name": "Goodnight", "phrases": [$goodnightPhrases],
+                    "steps": [
+                        { "type": "tool", "tool": "control_lights", "args": { "target": "all", "action": "off" } },
+                        { "type": "tool", "tool": "control_tv", "args": { "action": "off" } }
+                    ],
+                    "triggers": [], "enabled": true, "fadeEndsAtTrigger": false, "builtIn": "goodnight"
+                },
+                {
+                    "id": "good-morning", "name": "Good morning", "phrases": ["good morning"],
+                    "steps": [ { "type": "tool", "tool": "control_lights", "args": { "target": "Kitchen Area", "action": "on", "brightness": 60, "white": "neutral" } } ],
+                    "triggers": [], "enabled": true, "fadeEndsAtTrigger": false, "builtIn": "good-morning"
+                },
+                {
+                    "id": "r-1", "name": "Reading", "phrases": [],
+                    "steps": [ { "type": "fade", "target": "Living Room", "fromPercent": 70, "toPercent": 20, "minutes": 10 } ],
+                    "triggers": [ { "type": "time", "hour": 21, "minute": 30, "days": [1, 2, 3] } ],
+                    "enabled": true, "fadeEndsAtTrigger": false, "builtIn": null
+                }
+            ]
+        }
+    """.trimIndent()
+
+    @Test
+    fun aVersionOneFileLoadsAndItsUntouchedGoodnightIsUpgraded() {
+        val f = File(tmp.root, "routines.json")
+        f.writeText(v1File())
+        val store = RoutineStore(f) { error("must not seed") }
+        assertNull(store.problem)
+        val goodnight = store.value.first { it.id == BuiltInRoutines.GOODNIGHT }
+        assertEquals(BuiltInRoutines.defaults().first(), goodnight, "the new Goodnight, still naming the plain Bedroom until the lights are known")
+        assertTrue(goodnight.steps.first() is RoutineStep.DoNotDisturb)
+        val morning = store.value.first { it.id == BuiltInRoutines.GOOD_MORNING }
+        assertTrue(morning.enabled, "switched on by the household: kept")
+        assertEquals(listOf(RoutineSteps.lights("Kitchen Area", on = true, brightness = 60, white = "neutral"), RoutineSteps.doNotDisturbOff()), morning.steps)
+        val reading = store.value.first { it.id == "r-1" }
+        assertEquals(listOf(RoutineStep.Fade("Living Room", 70, 20, 10)), reading.steps, "an old fade keeps its starting level")
+        assertEquals(listOf(RoutineTrigger.AtTime(21, 30, setOf(1, 2, 3))), reading.triggers)
+        assertTrue("\"version\": 2" in f.readText(), "written back as version 2")
+
+        // Upgraded once: putting Goodnight back to "all lights off" afterwards is the household's choice.
+        store.put(goodnight.copy(steps = BuiltInRoutines.v1Goodnight().steps))
+        val again = RoutineStore(f) { error("must not seed") }
+        assertEquals(BuiltInRoutines.v1Goodnight().steps, again.value.first { it.id == BuiltInRoutines.GOODNIGHT }.steps)
+    }
+
+    @Test
+    fun anEditedVersionOneGoodnightIsLeftAlone() {
+        val f = File(tmp.root, "routines.json")
+        f.writeText(v1File(goodnightPhrases = "\"goodnight\", \"night night\""))
+        val store = RoutineStore(f) { error("must not seed") }
+        val goodnight = store.value.first { it.id == BuiltInRoutines.GOODNIGHT }
+        assertEquals(BuiltInRoutines.v1Goodnight().copy(phrases = listOf("goodnight", "night night")), goodnight)
+        assertTrue("\"version\": 2" in f.readText())
     }
 
     @Test

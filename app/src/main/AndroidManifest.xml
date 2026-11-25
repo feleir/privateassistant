@@ -19,6 +19,9 @@
          alarms need this on Android 12+; granted at install, no prompt), and the ringing screen over the lock screen. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Goodnight's Do Not Disturb (alarms only, until the morning). Listed here, the app appears under
+         Settings → Notifications → Do Not Disturb access, where the user has to allow it (per Android user). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

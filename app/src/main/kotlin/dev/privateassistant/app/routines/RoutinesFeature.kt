@@ -8,12 +8,17 @@ import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.app.time.FileTextStore
+import dev.privateassistant.core.DoNotDisturbKeeper
 import dev.privateassistant.core.EntityResolver
+import dev.privateassistant.core.HomeLightLevels
+import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineDirectory
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RoutineRun
 import dev.privateassistant.core.RoutineSchedule
+import dev.privateassistant.core.RoutineStep
 import dev.privateassistant.core.RoutineTrigger
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
@@ -80,15 +85,20 @@ object PressClassifier {
 class RoutinesFeature(private val context: Context, private val graph: AppGraph) {
     val store: RoutineStore = RoutineStore(File(context.filesDir, "routines.json")) { BuiltInRoutines.defaults() }
 
+    private val alarms = RoutineAlarms(context)
+
+    /** Android's Do Not Disturb for the night (the Goodnight step), ended in the morning by [alarms]. */
+    val doNotDisturb = DoNotDisturbKeeper(AndroidDnd(context), FileTextStore(File(context.filesDir, "dnd.json")), schedule = alarms::setDndEnd)
+
     val engine: RoutineEngine = RoutineEngine(
         graph.scope,
         isOff = { target ->
             val match = EntityResolver(graph.home.config.value).resolveLights(target, graph.home.devices.value)
             match?.devices?.takeIf { it.isNotEmpty() }?.all { it.state.on == false }
         },
+        lightLevels = HomeLightLevels(graph.home),
+        doNotDisturb = doNotDisturb,
     ) { call: ToolCall -> val result: ToolResult = graph.tools.invoke(call); result }
-
-    private val alarms = RoutineAlarms(context)
     private val previewPresses = MutableSharedFlow<SwitchPress>(extraBufferCapacity = 16)
     private val previewRecent = MutableStateFlow<List<SwitchPress>>(emptyList())
 
@@ -107,6 +117,13 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
     }
 
     val exactAlarmsAllowed: Boolean get() = alarms.canExact()
+
+    /** "Do Not Disturb access" is granted to this app in this Android user. */
+    val dndAccessGranted: Boolean get() = doNotDisturb.accessGranted
+
+    /** True when [routines] contain a step that turns Do Not Disturb on, in a routine that is on. */
+    fun usesDoNotDisturb(routines: List<Routine>): Boolean =
+        routines.any { r -> r.enabled && r.steps.any { it is RoutineStep.DoNotDisturb && it.on } }
 
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -144,13 +161,34 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
         graph.scope.launch {
             engine.activeFades.map { it > 0 }.distinctUntilChanged().collect { fading -> holdAwake(fading) }
         }
+
+        // One of the household's alarms ringing ends the night's Do Not Disturb. The ringing list,
+        // not the event, so an alarm that rang while the app was starting is seen too.
+        graph.scope.launch {
+            graph.timeAndLists.agenda.ringing.map { list -> list.any { it.kind == RingKind.ALARM } }.distinctUntilChanged().collect { ringing ->
+                if (ringing && doNotDisturb.holding) {
+                    Log.i(TAG, "An alarm rang: Do Not Disturb ends")
+                    doNotDisturb.onAlarmRang()
+                }
+            }
+        }
     }
 
-    /** Sets the one system alarm for the soonest run. Safe to call at any time. */
+    /**
+     * Sets the one system alarm for the soonest run, and the end of the night's Do Not Disturb (or
+     * ends it now, after a restart past its morning time). Safe to call at any time.
+     */
     fun reschedule() {
         val alarm = RoutineSchedule.next(store.value, ZonedDateTime.now(), ::sunTimes)
         _nextRun.value = alarm?.at
         alarms.set(alarm)
+        doNotDisturb.reschedule()
+    }
+
+    /** The morning time of a night's Do Not Disturb has come. */
+    fun onDndEnd() {
+        Log.i(TAG, "Do Not Disturb end alarm")
+        doNotDisturb.onEndAlarm()
     }
 
     private fun sunTimes(date: java.time.LocalDate) = graph.settings.value.home.let { h ->

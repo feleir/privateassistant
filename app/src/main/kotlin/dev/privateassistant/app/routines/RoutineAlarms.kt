@@ -43,6 +43,26 @@ class RoutineAlarms(private val context: Context) {
         Log.i(TAG, "Next routine run at ${alarm.at} for ${alarm.routineIds.size} routine(s)${if (canExact()) "" else " (inexact)"}")
     }
 
+    /** The end of a night's Do Not Disturb (DoNotDisturbKeeper), or none. Its own request code, beside the routine alarm. */
+    fun setDndEnd(at: Instant?) {
+        val manager = alarms ?: return
+        val intent = PendingIntent.getBroadcast(
+            context, DND_REQUEST_CODE, Intent(context, RoutineAlarmReceiver::class.java).setAction(ACTION_DND_END),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (at == null) {
+            manager.cancel(intent)
+            return
+        }
+        try {
+            if (canExact()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
+            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
+        } catch (e: SecurityException) {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
+        }
+        Log.i(TAG, "Do Not Disturb ends at $at")
+    }
+
     private fun fireIntent(alarm: RoutineAlarm?) = Intent(context, RoutineAlarmReceiver::class.java).setAction(ACTION_FIRE).apply {
         if (alarm != null) {
             putExtra(EXTRA_AT, alarm.at.toEpochMilli())
@@ -54,13 +74,15 @@ class RoutineAlarms(private val context: Context) {
         const val ACTION_FIRE = "dev.privateassistant.app.ROUTINE_ALARM"
         const val EXTRA_AT = "at"
         const val EXTRA_IDS = "ids"
+        const val ACTION_DND_END = "dev.privateassistant.app.DND_END"
         private const val REQUEST_CODE = 0x5254 // "RT"
+        private const val DND_REQUEST_CODE = 0x444E // "DN"
         private const val TAG = "Routines"
     }
 }
 
 /**
- * The routine alarm itself, plus the system events after which the next run must be worked out
+ * The routine alarm and the Do Not Disturb end, plus the system events after which the next run must be worked out
  * again: the clock or time zone changed, or exact alarms were allowed or withdrawn. After a reboot
  * or an app update the app process starts (BootReceiver) and reschedules from scratch, so runs
  * missed while the tablet was off are not made up for.
@@ -75,6 +97,8 @@ class RoutineAlarmReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 routines.onAlarm(Instant.ofEpochMilli(at), ids) { runCatching { pending.finish() } }
             }
+            // The morning time of a night's Do Not Disturb.
+            RoutineAlarms.ACTION_DND_END -> routines.onDndEnd()
             else -> routines.reschedule()
         }
     }
