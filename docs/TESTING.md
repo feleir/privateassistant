@@ -76,6 +76,16 @@ adb shell am instrument --user 10 -w -e class $B#heatLoop -e minutes 30 $R
 | `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>`format native` uses native tool declarations instead of the compact format the app ships, for this run only.<br>`skipUnderstanding false` puts the command model in front, as in the app (the whole stack).<br>It also reports how long the model's own load took ("Getting ready…" on screen).<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
 | `heatLoop` | One command every 20 s, logging latency, thermal status and headroom. |
 
+A small command model (the FunctionGemma fine-tune, [MODEL-PLAN.md](MODEL-PLAN.md)) is measured with `SmallModelBenchmark`, outside the app's own engines. `-e prompt short` gives it the sample home's `CompactFormat.shortPrompt`, the prompt it was trained on, and sends `limit` single-turn built-in cases; each answer is also printed parsed, to compare with `llmeval --format short` on the Mac. Stop the app first, so Gemma is not loaded beside it:
+
+```
+adb push functiongemma-home_q8_ekv1024.litertlm /data/local/tmp/fg.litertlm
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models/bench && cp /data/local/tmp/fg.litertlm files/models/bench/fg.litertlm'"
+adb shell rm /data/local/tmp/fg.litertlm
+adb shell am force-stop --user 10 dev.privateassistant.app
+adb shell am instrument --user 10 -w -e class dev.privateassistant.app.SmallModelBenchmark -e model fg.litertlm -e prompt short -e limit 40 -e out 64 $R
+```
+
 Speech recognition has its own benchmark, `SpeechBenchmark` ([SPEECH.md](SPEECH.md)). It compares Android's on-device recogniser with Moonshine on the same recordings and never passes text to the assistant:
 
 ```
