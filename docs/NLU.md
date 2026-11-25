@@ -244,7 +244,9 @@ hand-written (11 declined, 11 asked), 62 of 69 on the new set. Coverage of in-do
   28.6–30.4 ms before, 28.4 ms after (90th percentile about 50 ms both); 19–20 ms on an idle run.
   The intent head has 5 more rows out of 65. Not yet measured on the tablet (31.5 ms before).
 
-The blind sets were not run for this change; they are scored separately for the decision.
+The blind sets were not run while it was trained. Scored afterwards on blind set 2 (frozen, 154 cases, docs/MODEL-PLAN.md
+"The whole stack on blind set 2"): right when it handles a request 91.4% → 94.9%, wrong actions on do-nothing
+cases 6 → 3 of 55, passed on to the language model 47.4% → 28.6%, 4 questions on 99 actionable requests.
 
 **Training log for this iteration** (all 3 epochs, lr 1.5e-4):
 

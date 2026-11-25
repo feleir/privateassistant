@@ -10,6 +10,8 @@ This is the hand-over for the next steps on the owner's MacBook M2.
 
 **Update, evening of 24 November 2026: first measurements on the tablet.** See "Measured on the tablet" below. They change the plan's order: memory, not accuracy, is the binding limit. Older figures elsewhere in this document are from an x86 container CPU unless marked.
 
+**Update, 25 November 2026: the app ships the compact command format v4.** The whole stack on blind set 2 went from 26 wrong actions to 10 and from 73% to 85% right ("The whole stack on blind set 2"). On the tablet a Gemma command takes 2.6 s and a cold start 22–33 s, at about 2.2–2.6 GB ("The shipped stack").
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -31,12 +33,47 @@ Each request reads only about 35 new tokens, so `clone()` of the processed instr
 **Gemma is too heavy to keep loaded.** With it in memory, free memory falls to about 1.1 GB and 2.8 of 3.7 GB of swap is in use. The low-memory killer closes other apps ("device is not responding"), the tablet stalls, and adb drops off USB. A third-party sizing guide ([gemma-4.run](https://gemma-4.run/devices/android/), estimates only) agrees: on 8 GB devices it suggests "E2B or Qwen 3 0.6B/1.7B" and "keep context <= 2K". E2B is already the smallest Gemma 4.
 
 **Found and fixed on 24 November:**
-- **2,048-token limit:** the instructions plus 13 tool descriptions had grown to 2,306 tokens, so every Gemma request was rejected. The context is now 4,096 in both engines.
+- **2,048-token limit:** the instructions plus 13 tool descriptions had grown to 2,306 tokens, so every Gemma request was rejected. The context became 4,096 in both engines (3,072 since 25 November, with the compact format).
 - **Load and answer limits:** loading and reading the instructions now has its own 150 s limit. The 45 s limit covers only the answer.
 - **Second turn:** after successful home actions, the tool's own confirmation is spoken instead of asking the model again. That is −33% on the tablet.
 - **Regex:** the in-app "Check the assistant" crashed on Android because of an unescaped `}` in a regex that desktop Java accepts.
 
 **Mac, all 552 built-in cases, Gemma alone with the skip:** 77% right, 1% wrong actions, 3% malformed, median 1.3 s on the M2.
+
+### The shipped stack: compact v4 (tablet, 25 November, evening)
+
+Same build for every row, CPU, context 4,096, `DeviceBenchmark#languageModel` on the sample home's built-in cases. Peak PSS, the app's swapped memory and the tablet's free memory were read every 3 s with `dumpsys meminfo` and `/proc/meminfo` from the laptop.
+
+| | Native tools, 60 simple commands, Gemma alone | **Compact v4, same 60** | **Compact v4, whole stack, all 552 cases** |
+|---|---|---|---|
+| Right | 53/60 | **59/60** | 542/552 (command model 473 of 473 it took, Gemma 69 of 79) |
+| Model load ("Getting ready…") | 2.6 s | 1.6 s | 1.5 s |
+| Load + instructions + first reply | 42.7 s | **30.9 s** | 33.0 s |
+| Median per command, Gemma | 4.5 s | **3.1 s**, slowest tenth 3.5 s | 3.0 s, slowest tenth 5.3 s |
+| Median, command model | – | – | 35 ms |
+| Reading / writing speed | 25 / 7.2 tokens/s, 21 tokens written | 24 / 7.1 tokens/s, 12 tokens written | 28 / 6.9 tokens/s |
+| Peak PSS | 2.68 GB | **2.18 GB** | 2.60 GB |
+| The app's own memory in swap | 0 | 0 | up to 0.2 GB |
+| Tablet's lowest free memory (MemAvailable) | 2.14 GB | 2.62 GB | 1.93 GB |
+| Tablet swap free, start → lowest | 1.25 → 1.15 GB | 1.83 → 1.38 GB | 1.56 → 0.89 GB |
+
+- **Compact is faster and lighter than native, but by less than the short-prompt test promised.** The ~7 s cold start, 1.6 s per command and ~1 GB saving came from `SmallModelBenchmark`'s ~150-token instruction. Compact v4 carries the full tool descriptions and examples, about 1,800 tokens, and the tablet reads instructions at only about 60 tokens/s: 31–33 s cold instead of 43 s, 3.0–3.1 s per command instead of 4.5 s, about 0.5 GB less.
+- **Swap:** no stall, no killed foreground app and adb stayed up in all three runs. In the long whole-stack run the app's PSS rose to 2.6 GB and about 0.2 GB of it went to swap, and the tablet's free swap fell by about 0.7 GB. That is lighter than native on 24 November (free memory down to 1.1 GB, 2.8 of 3.7 GB swap used), but Gemma still should not stay loaded: the 2-minute idle unload stays.
+- The cold start is still above a spoken request's patience. Making the instructions shorter, or the fine-tuned middle tier, is what would cut it; the short prompt measured 2.6 + 4.7 s.
+- "Getting ready…" works through the wrapper: the benchmark reads the model's load time from the same `loading` flag the screen uses.
+
+**Context size on the tablet.** Compact v4, the same 60 commands, Gemma alone, one run each, back to back:
+
+| Context | Load + instructions + first reply | Median per command / slowest tenth | Writing | Peak PSS | Lowest MemAvailable |
+|---|---|---|---|---|---|
+| 2,048 | 27.8 s | **2.3 s** / 2.6 s | 9.2 tokens/s | 2.13 GB | 2.67 GB |
+| **3,072 (shipped)** | 22.2 s | 2.6 s / 2.9 s | 8.3 tokens/s | 2.29 GB | 2.61 GB |
+| 4,096, first run | 30.9 s | 3.1 s / 3.5 s | 7.1 tokens/s | 2.18 GB | 2.62 GB |
+| 4,096, repeated | 24.4 s | 2.9 s / 3.2 s | 7.6 tokens/s | 2.42 GB | 2.45 GB |
+
+- The time per command follows the window size: writing slows as the window grows.
+- Memory does not differ beyond run-to-run noise (±0.15 GB), and the cold start mostly depends on whether the model file is still in the page cache (load 0.8–1.8 s).
+- 2,048 is fastest but does not leave room (see "Context size" under blind set 2), so the app now uses 3,072. The rows above the context table were measured at 4,096.
 
 ### Candidate models with a short prompt (tablet, 24 November, late)
 
@@ -99,7 +136,7 @@ A last variant tells the model to leave out unsaid arguments and adds an alarm e
 | Median | 1.3 s | 0.8 s | 1.4 s | **0.8 s** |
 | Load + instructions + first reply | 21.3 s | ~6.5 s | 11.0 s | **8.0 s** |
 
-The two formats are equally accurate, and compact is about twice as fast. On the tablet, compact also means about 7 s instead of 30–45 s cold, and about 1 GB less memory.
+The two formats are equally accurate, and compact is about twice as fast. On the tablet, compact also means about 7 s instead of 30–45 s cold, and about 1 GB less memory. (That was the ~150-token short prompt. Measured on 25 November with v4's ~1,800 tokens: 31 s instead of 43 s cold, 3.1 s instead of 4.5 s per command, about 0.5 GB less; see "The shipped stack" above.)
 
 **Not adopted yet.** On the blind set compact made 6 more wrong actions, concentrated in ambiguous requests (8 vs 5) and lights (4 vs 1). That is within noise at n=302 but in the direction decision rule 1 forbids.
 
@@ -151,6 +188,48 @@ All 552 built-in cases, Gemma 4 E2B alone, veto on, one build. Tuned on this sui
 - v5's ported rule did not carry over to unseen requests: more wrong actions than v4 (19 vs 16), and ambiguous requests 6/19 right against v4's 10/19. **v5's instruction text is reverted**; its `CompactEngine` change (an `ask(...)` ending in "." is spoken as written) stays.
 - Gemma alone still acts on about 3 in 10 do-nothing requests. In the app the command model is in front and now claims "nothing" and "ask" (docs/NLU.md), so the number that decides is the whole stack on blind set 2, measured next.
 
+### The whole stack on blind set 2 (25 November)
+
+The app's pipeline: the command model first, then Gemma 4 E2B for what it passes on, veto on. Scored with `llmeval --rules on` (`--nlu DIR` picks the command model's weights), 154 cases, Mac M2 while FunctionGemma was training on it (load average 6–34), so the times are inflated. Blind set 2 was only scored: nothing was changed because of it.
+
+- **Before today:** the code and weights of commit c6a8fa1, i.e. command model iteration 9, native tool declarations. This is what the app did until 25 November.
+- **Shipped:** command model iteration 10 ("nothing", "ask", corrections), compact v4.
+- New command model with native tools is there to separate the two changes.
+
+| | Before today: iteration 9 + native | Iteration 10 + native | **Shipped: iteration 10 + compact v4** |
+|---|---|---|---|
+| Right | 113 (73%) | 124 (81%) | **131 (85%)** |
+| Exact call | 52% | 66% | **71%** |
+| Wrong actions | 26 | 15 | **10** |
+| … of them by the command model / by Gemma | 5 / 21 | 3 / 12 | 3 / 7 |
+| Wrong on do-nothing | 26/55 | 14/55 | **10/55** |
+| Malformed | 5 | **1** | 2 |
+| Refused an actionable request | **0** | 1 | **0** |
+| Command model asked or refused on an actionable request | – (iteration 9 cannot) | 4/99 | 4/99 |
+| Reached Gemma | 72 | 43 | **42** |
+| Median of the requests that reached Gemma | 3.1 s | 3.1 s | **1.7 s** |
+| Most tokens in one conversation | 2,457 | 2,472 | 1,828 (chat: 103) |
+
+- **Wrong actions fell from 26 to 10**, all ten on do-nothing or ambiguous requests. The command model's "nothing" and "ask" did most of it (26 → 15, and 30 fewer requests reach Gemma); compact did the rest (15 → 10).
+- The command model's four questions on actionable requests are the "unneeded questions" of decision rule 2: 4% of 99, under the 5% bar.
+- 31 of the 55 do-nothing requests never reach Gemma now (17 declined, 10 asked, 4 handled otherwise), against 7 before.
+
+**The command model alone on blind set 2** (`./gradlew :assistant:evalBlind`, `-Pnlu=DIR` for other weights; requests it passes on count as passed on, not as wrong):
+
+| | Iteration 9 (c6a8fa1) | **Iteration 10** |
+|---|---|---|
+| In-domain requests it handles itself | 74.7% | 75.8% |
+| Right when it handles them | 91.4% | **94.9%** |
+| Wrong actions, in-domain / do-nothing | 1/99 / 6/55 | 1/99 / **3/55** |
+| Asked back / declined | – | 14 / 17 |
+| Do-nothing requests answered without Gemma | – | 27/55 |
+| Questions on actionable requests | – | 4/99 |
+| Passed on to the language model | 47.4% | **28.6%** |
+
+Iteration 9's weights with today's code pass on 35.7% and ask back 18 times: the code now asks when "the lamp" fits several lights, whichever weights read it.
+
+**Context size.** On blind set 2's home a compact command conversation holds at most 1,828 tokens, history included, and the chat conversation 103. 2,048 would leave about 200 tokens for a home with more names or a longer earlier exchange (an earlier chat answer may be up to 256 tokens). On the tablet a smaller window answers faster at the same memory ("Context size on the tablet" under "Measured on the tablet"), so the context is now **3,072** in both engines: about 1,200 tokens to spare. Native tools (about 2,450 tokens here) still fit, for diagnosis.
+
 ## Revised next steps (24 November, after the tablet measurements)
 
 The multi-tier plan below still stands, and the tablet numbers make the middle tier urgent. Every request that falls through the command model costs 4–6 s, or 30–45 s cold, plus 2.7 GB of memory. The goal is for Gemma to load only for questions and conversation.
@@ -191,7 +270,8 @@ Each request goes through these stages in order:
    - It is plain Kotlin, with no ONNX Runtime; [NLU.md](NLU.md) explains why.
 2. **The owner's routine phrases.** "Goodnight" or "movie time" runs a routine, by exact lookup. This comes after the command model, so a routine phrase can never take over a device command.
 3. **Gemma 4 E2B** through LiteRT-LM, for everything else.
-   - It uses the improved instructions and tool descriptions, with a 4,096-token context (the instructions alone are about 2,300 tokens).
+   - Since 25 November it uses the **compact command format v4** (`CompactEngine`, wired in `app/.../llm/AssistantLanguageModel.kt`): one command line per action, parsed and checked against the tools' schemas. A `chat` answer goes to a short chat conversation on the same engine. The instructions are about 1,800 tokens on blind set 2's home (native: about 2,450), with a 3,072-token context.
+   - Native tool declarations are still there for diagnosis: Settings → Advanced → "Use the language model's older command format".
    - After successful home actions the tools' own confirmations are spoken, with no second model turn.
    - Its light and scene calls pass through `ActionVeto`: the call runs only if the user named its target in this request or the one before.
    - The veto can be switched off in Settings, and every block is logged.

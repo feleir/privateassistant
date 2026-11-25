@@ -59,6 +59,9 @@ Sampling at temperature 0.3 makes runs vary by roughly ±2 points.
 
 Run it: `./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME [--variant v4] [--cases blind.json --home home.json] --out DIR"`,
 then `--compare DIR1 DIR2 …` for the tables below. `--list-variants` shows the prompt variants.
+`--format compact` uses the compact command format the app ships (MODEL-PLAN.md). `--rules on` puts the command model
+in front, as in the app, so the whole stack is scored; `--nlu DIR` picks its weights (default `nlu/assets/nlu`). The
+report then counts the requests that reached the language model and the most tokens one conversation held.
 
 ## Results
 

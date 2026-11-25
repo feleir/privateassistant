@@ -47,12 +47,12 @@ One caveat: requests like "turn on the garage lights" are expected to do nothing
 
 **Never run `connectedAndroidTest`:** it uninstalls the app afterwards, wiping the pairing, the lights and the downloaded model. Install and run by hand instead.
 
-Install for the tablet user who has the app; `adb shell am get-current-user` gives the number, here 10:
+Install for the tablet user who has the app (`-d` because version codes differ between builds); `adb shell am get-current-user` gives the number, here 10:
 
 ```
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk
-adb install -r --user 10 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
+adb install -r -d --user 10 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 ```
 
 Install only builds signed with the same key as the one on the tablet. Otherwise Android refuses the update, and the only way past is an uninstall.
@@ -65,13 +65,15 @@ B=dev.privateassistant.app.DeviceBenchmark
 adb shell am instrument --user 10 -w -e class $B#commandModel $R
 adb shell am instrument --user 10 -w -e class $B#languageModel -e limit 60 $R
 adb shell am instrument --user 10 -w -e class $B#languageModel -e limit 60 -e skipReply off $R
+adb shell am instrument --user 10 -w -e class $B#languageModel -e limit 60 -e format native $R
+adb shell am instrument --user 10 -w -e class $B#languageModel -e skipUnderstanding false $R
 adb shell am instrument --user 10 -w -e class $B#heatLoop -e minutes 30 $R
 ```
 
 | Test | What it measures |
 |---|---|
 | `commandModel` | Load time, cold first sentence, then median and 90th-percentile latency, and memory. |
-| `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
+| `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>`format native` uses native tool declarations instead of the compact format the app ships, for this run only.<br>`skipUnderstanding false` puts the command model in front, as in the app (the whole stack).<br>It also reports how long the model's own load took ("Getting ready…" on screen).<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
 | `heatLoop` | One command every 20 s, logging latency, thermal status and headroom. |
 
 Speech recognition has its own benchmark, `SpeechBenchmark` ([SPEECH.md](SPEECH.md)). It compares Android's on-device recogniser with Moonshine on the same recordings and never passes text to the assistant:
