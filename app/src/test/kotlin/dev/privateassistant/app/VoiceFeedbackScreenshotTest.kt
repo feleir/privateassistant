@@ -1,0 +1,282 @@
+package dev.privateassistant.app
+
+import android.Manifest
+import android.provider.Settings
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.ui.AppRoot
+import dev.privateassistant.app.voice.VoiceDone
+import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.app.voice.VoiceUiState
+import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceDriver
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.DeviceState
+import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.WeatherDay
+import dev.privateassistant.core.WeatherNow
+import dev.privateassistant.core.WeatherReport
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import dev.privateassistant.core.RingKind
+import dev.privateassistant.core.Ringing
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * The three proposed voice feedback directions (docs/ux/VOICE-FEEDBACK.md), every state, by day (Paper) and at
+ * night, over the real dashboard. The clock is paused so each frame is taken at a known point of its animation.
+ * Images: docs/ux/proposed/70-voice-<direction>-<state>-<palette>.png.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
+class VoiceFeedbackScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app get() = ApplicationProvider.getApplicationContext<App>()
+    private val graph get() = app.graph
+
+    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
+        override val devices = MutableStateFlow(list)
+        override val status = MutableStateFlow(DriverStatus.CONNECTED)
+        override suspend fun execute(deviceId: String, command: Command) {}
+    }
+
+    private lateinit var lights: FakeDriver
+
+    private fun populate(direction: String, theme: String) {
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)
+        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
+        graph.settings.update { it.copy(onboardingDone = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = direction) }
+        val dim = setOf(Capability.ON_OFF, Capability.DIM)
+        fun light(n: Int, name: String, room: String, on: Boolean) =
+            Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)
+        lights = FakeDriver(
+            "casambi",
+            listOf(
+                light(1, "Kitchen Island", "Kitchen", true), light(2, "Floor Lamp", "Living Room", true),
+                light(3, "Bedside Lamp", "Bedroom", false), light(4, "Hallway", "Hall", false),
+                Device("casambi:scene:1", "Movie Night", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+                Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+            ),
+        )
+        graph.home.addDriver(lights)
+        val today = LocalDate.of(2026, 11, 23)
+        graph.showWeatherForPreview(
+            WeatherReport(
+                "Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0),
+                listOf(WeatherDay(today, 7.0, 14.0, 2, 30), WeatherDay(today.plusDays(1), 5.0, 11.0, 61, 80), WeatherDay(today.plusDays(2), 4.0, 12.0, 3, 20), WeatherDay(today.plusDays(3), 6.0, 15.0, 0, 0)),
+            ),
+        )
+        idle()
+    }
+
+    private fun idle() = graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
+
+    private fun show(night: Boolean) {
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = night) }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+    }
+
+    private fun advance(millis: Long) = compose.mainClock.advanceTimeBy(millis)
+
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+
+    private fun voice(state: VoiceUiState) {
+        graph.voice.showForPreview(state)
+        advance(32)
+    }
+
+    /** Back to the dashboard between states, so each one starts with its own entrance. */
+    private fun reset() {
+        idle()
+        advance(1_000)
+    }
+
+    private fun setLights(room: String, on: Boolean) = lights.devices.update { all -> all.map { if (it.room == room) it.copy(state = it.state.copy(on = on)) else it } }
+
+    /** A voice saying a few words: loud syllables with short dips, 100 ms apart as the microphone reports them. */
+    private val speech = floatArrayOf(0.1f, 0.5f, 0.8f, 0.6f, 0.2f, 0.7f, 0.9f, 0.75f, 0.3f, 0.15f, 0.6f, 0.85f, 0.5f, 0.25f, 0.7f, 0.95f, 0.8f, 0.4f, 0.55f, 0.7f)
+
+    private fun speak() {
+        for (l in speech) voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = l)).also { advance(68) }
+    }
+
+    private fun everyState(direction: String, night: Boolean) {
+        val palette = if (night) "night" else "paper"
+        populate(direction, "paper")
+        show(night)
+        fun name(state: String) = "70-voice-$direction-$state-$palette"
+
+        // The wake phrase heard: 120 ms in, the overlay is up and its entrance is still moving.
+        voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.1f))
+        advance(90)
+        shot(name("wake"))
+        speak()
+        shot(name("listening"))
+        // The same listening state at three voice levels, so the motion can be judged from stills.
+        for (l in listOf(0f, 0.4f, 0.9f)) {
+            voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = l))
+            advance(500)
+            shot(name("listening-level-${(l * 100).toInt().toString().padStart(2, '0')}"))
+        }
+        voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "set a timer for ten minutes", micActive = true))
+        advance(500)
+        shot(name("heard"))
+        voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "make the living room cosy", slow = true, micActive = true))
+        advance(700)
+        shot(name("working"))
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "what should I cook tonight", preparing = true, micActive = true))
+        advance(4_000)
+        shot(name("preparing"))
+
+        // Done: the peak, 300 ms after the confirmation appears.
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "turn off the kitchen", micActive = true))
+        advance(400)
+        setLights("Kitchen", false)
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false), micActive = true))
+        advance(270)
+        shot(name("done"))
+        advance(1_200)
+        shot(name("done-settled"))
+        reset()
+        setLights("Kitchen", true)
+        voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "turn on the bedroom", micActive = true))
+        advance(400)
+        setLights("Bedroom", true)
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn on the bedroom", reply = "Bedroom on.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "bedroom", on = true), micActive = true))
+        advance(270)
+        shot(name("done-on"))
+        reset()
+        setLights("Bedroom", false)
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "set a timer for ten minutes", reply = "Timer set for 10 minutes.", done = VoiceDone(VoiceDone.Kind.TIMER, on = true), micActive = true))
+        advance(270)
+        shot(name("done-timer"))
+
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "what's the weather like", reply = "It's 12 degrees and partly cloudy. Up to 14 today, with a 30% chance of rain.", micActive = true))
+        advance(600)
+        shot(name("answer"))
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "how do I make a quick tomato sauce", reply = LONG_ANSWER, micActive = true))
+        advance(600)
+        shot(name("answer-long"))
+
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.IDLE, heard = "", notice = "Didn't catch that. Say it again.", micActive = true))
+        advance(600)
+        shot(name("missed"))
+        reset()
+        voice(VoiceUiState(phase = VoicePhase.IDLE, notice = "Something went wrong. Try again.", micActive = true))
+        advance(600)
+        shot(name("error"))
+
+        // The exit: half way through the fade back to the dashboard.
+        reset()
+        setLights("Kitchen", false)
+        voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false), micActive = true))
+        advance(1_000)
+        voice(VoiceUiState(phase = VoicePhase.IDLE, heard = "turn off the kitchen", reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false), micActive = true))
+        advance(1_500 + 200)
+        shot(name("exit"))
+    }
+
+    /** With "Remove animations" on: still frames that still tell the states apart. */
+    private fun stillStates(direction: String) {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            populate(direction, "paper")
+            show(night = false)
+            voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.6f))
+            advance(100)
+            shot("70-voice-$direction-still-listening-paper")
+            voice(VoiceUiState(phase = VoicePhase.THINKING, heard = "make the living room cosy", slow = true, micActive = true))
+            advance(100)
+            shot("70-voice-$direction-still-working-paper")
+            voice(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false), micActive = true))
+            advance(100)
+            shot("70-voice-$direction-still-done-paper")
+        } finally {
+            Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
+
+    private fun overlays() = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Assistant")).fetchSemanticsNodes().size
+
+    /** The overlay appears with listening, steps aside for a ringing alarm, and Close puts a result away. */
+    @Test
+    fun overlayStepsAsideForAnAlarmAndCloses() {
+        populate("edge", "paper")
+        show(night = false)
+        assertEquals(0, overlays())
+        voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.3f))
+        assertEquals(1, overlays())
+        val now = System.currentTimeMillis()
+        graph.timeAndLists.agenda.showRingingForPreview(Ringing(RingKind.ALARM, "Alarm", null, now, now))
+        advance(600)
+        assertEquals("the ringing screen comes first", 0, overlays())
+        graph.timeAndLists.agenda.showRingingForPreview(null)
+        advance(100)
+        assertEquals(1, overlays())
+        // A confirmation once the tablet has finished talking: Close gives the screen back at once.
+        voice(VoiceUiState(phase = VoicePhase.IDLE, heard = "turn off the kitchen", reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false), micActive = true))
+        compose.onNodeWithText("Close").performClick()
+        advance(600)
+        assertEquals(0, overlays())
+    }
+
+    /** Settings → Voice → Voice feedback, and choosing one applies it. */
+    @Test
+    fun theChoiceInSettings() {
+        populate("edge", "paper")
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("Voice")[0].performClick()
+        compose.onNodeWithText("Bar only").performScrollTo()
+        compose.onNodeWithText("Spotlight").performClick()
+        compose.waitForIdle()
+        assertEquals("spotlight", graph.settings.value.voiceFeedback)
+        compose.onNodeWithText("Edge glow (recommended)").performClick()
+        compose.waitForIdle()
+        shot("70-voice-settings-paper")
+    }
+
+    @Test fun edgeGlowByDay() = everyState("edge", night = false)
+    @Test fun edgeGlowAtNight() = everyState("edge", night = true)
+    @Test fun fullScreenByDay() = everyState("wash", night = false)
+    @Test fun fullScreenAtNight() = everyState("wash", night = true)
+    @Test fun spotlightByDay() = everyState("spotlight", night = false)
+    @Test fun spotlightAtNight() = everyState("spotlight", night = true)
+    @Test fun edgeGlowStill() = stillStates("edge")
+    @Test fun fullScreenStill() = stillStates("wash")
+    @Test fun spotlightStill() = stillStates("spotlight")
+
+    private companion object {
+        const val LONG_ANSWER = "Warm two spoons of olive oil and soften a sliced garlic clove for a minute. Add a tin of chopped tomatoes, a pinch of salt and a little sugar. " +
+            "Let it bubble gently for ten to fifteen minutes, stirring now and then, until it thickens. Tear in some basil at the end and taste for salt. " +
+            "If it is too sharp, a knob of butter rounds it off. It keeps for three days in the fridge, or freezes well in portions."
+    }
+}

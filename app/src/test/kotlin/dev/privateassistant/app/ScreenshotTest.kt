@@ -107,7 +107,8 @@ class ScreenshotTest {
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         // Screenshots of the main screens use Midnight explicitly; the app's own default is Automatic.
         // The card hint and the assistant's example are for a household's first days; most shots show the settled screen.
-        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+        // These shots document the assistant bar itself; the full-screen feedback is VoiceFeedbackScreenshotTest.
+        graph.settings.update { it.copy(onboardingDone = done, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar") }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)

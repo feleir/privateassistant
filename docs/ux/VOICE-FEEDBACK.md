@@ -1,0 +1,92 @@
+# Voice feedback across the room
+
+"Hey computer" used to change only the assistant bar at the bottom of the screen, and that bar can't be read from the hob. This page describes three full-screen directions, each built in Compose behind one setting, with screenshots of every state. The default is **Edge glow**. The reasons are at the end of the page.
+
+- Setting: **Settings → Voice → Voice feedback: Edge glow (recommended) / Full screen / Spotlight / Bar only** (`AppSettings.voiceFeedback`; `bar` keeps the old behaviour).
+- Code: `ui/VoiceFeedback.kt` holds the shared state model, text, buttons and motion helpers. Each direction has its own file: `ui/VoiceEdgeGlow.kt`, `ui/VoiceWash.kt` and `ui/VoiceSpotlight.kt`. `voice/VoiceDone.kt` decides when a reply confirms an action. `AppRoot` hosts the overlay.
+- Screenshots: `docs/ux/proposed/70-voice-<direction>-<state>-<palette>.png`, with `<direction>` = `edge` | `wash` | `spotlight` and `<palette>` = `paper` (day) | `night`. They are rendered by `VoiceFeedbackScreenshotTest` with the clock paused, so each frame is taken at a known point in its animation.
+
+## One state model, three drawings
+
+All three directions draw the same `VoiceView`, which `voiceViewOf(VoiceUiState)` derives. A direction only decides how each state looks.
+
+| State | When (from `VoiceController`) | Headline (≥ 56 sp) | Under it | Edge glow | Full screen | Spotlight |
+|---|---|---|---|---|---|---|
+| Wake heard | First 700 ms of `LISTENING` | "Listening…" | — | The band blooms in from the edge (`wake`) | A ring leaves the orb | The card grows out of the mic button (280 ms) |
+| Listening | `LISTENING`, `level` 0–1 at 10 Hz | "Listening…" | "Didn't catch that. Say it again." when retrying | The band thickens with the voice (18 → 118 dp), breathes when silent, and a bright patch drifts round it | The orb swells and its outline ripples with the voice; echo rings follow it | A scrolling waveform of the last 2.4 s |
+| Heard | `THINKING`, transcript known | The transcript, in quotes (56 → 40 sp to fit) | "Working on it…" | A comet runs round the edge | A still orb with a circling arc | A travelling ripple of dots |
+| Working | `THINKING`, recognising, or `slow` (> 3 s) | "One moment…" / "Still working on it…" | The transcript at 40 sp | as Heard | as Heard | as Heard |
+| Getting ready | `THINKING` + `preparing` (cold model load) | "Getting ready…" | Transcript at 40 sp, a one-line reason, a progress bar and the seconds so far | The band fills clockwise round the screen | The arc becomes a progress ring | A progress bar |
+| Done | Reply with `VoiceDone` (a tool changed something) | The reply ("Kitchen off.") at 112 sp if it fits on one line, else 56 sp | "You said: …" | The band takes the result's colour and swells once | The field takes the result's colour, the orb becomes the room's mark and pops, and one ring goes out | The card edge takes the result's colour, the mark pops, and one ring goes out |
+| Answer | Reply without `VoiceDone` | The reply: 56 sp (up to 3 lines), else 40 sp (up to 6), else pages of 6 lines | "You said: …", "1 of 2 · tap for more" | A thin, still blue edge | The orb shrinks to the top | The card grows to 700 dp |
+| Didn't catch | A notice with "catch" / "hear anything" | "Didn't catch that" | "Say it again. For example: …" plus Try again | A thin grey edge, ear icon | A neutral field, a grey disc with an ear | A quiet card with an ear |
+| Problem | Any other notice | First sentence ("Something went wrong") | What to do next, plus Try again | Thin grey edge, outline "!" | Neutral field | Quiet card |
+| Exit | Result put away | — | — | 400 ms fade back to the dashboard. The bar keeps the result until it clears | same | same |
+
+The **done** colour follows the app's colour rules. Amber means a light came on, using the warm night edge at night. Green means a timer. Blue means the assistant did something else, including turning a light off. A grey or black "peak" would read as a failure. The mark is the room's own icon (`RoomIcons`) on a disc drawn like that room's card: an amber disc when the light is on, an outline when it is off. A small tick on the disc says the request is done.
+
+`VoiceDone` is taken from the tool calls the assistant made, so nothing is guessed from the spoken words. A failed call, a question back ("which one?"), or a status or read request ("is there a timer?", "read the list") counts as an answer.
+
+**Endings.** A confirmation stays full screen for 1.5 s after the tablet stops talking, then gives the screen back. With Edge glow, the card that changed is already visible under the overlay, and it pulses as it did before (S-10). A mishear or problem stays 5 s, then hands over to the bar. An answer stays until the controller clears it, at the bar's reading pace of 400 ms a word. Long answers turn their pages at that pace too, and a tap turns a page sooner. All of these times go through Android's accessibility "time to take action" (`recommendedTimeout`).
+
+## Every state can be stopped
+
+- A large **Stop** button (72 dp tall, at least 200 dp wide) is on screen in every busy state. It cancels and dismisses.
+- **Tapping anywhere** does the obvious thing. It stops the assistant while it listens or works, turns an answer's page, or closes a result. The overlay also keeps a tap meant for the assistant from switching a light underneath.
+- After a mishear, **Try again** reopens the microphone. **Close** is always there once the assistant has finished.
+
+## Readable from 3 m
+
+The overlay uses sizes from `TypeScale`. Visual angles at 3 m follow the Tier 1 audit's figure for this panel (112 sp ≈ 16.9 arcmin). A 20/20 letter is about 5 arcmin.
+
+| Text | Size | At 3 m | Compared with a 20/20 letter |
+|---|---|---|---|
+| Confirmation peak ("Kitchen off.") | 112 sp (`Clock`) | 16.9′ | 3.4× |
+| Status words, short answers | 56 sp (`BigNumber`) | 8.4′ | 1.7× |
+| Transcript, long answers | 40 sp (`Heading`) | 6.0′ | 1.2× |
+| Hints, "You said", buttons | 24 sp (`State`) | 3.6′ | Below it: read up close, never needed from across the room |
+
+The glow, orb and card each change visibly between voice levels 0, 0.4 and 0.9 (`70-voice-*-listening-level-{00,40,90}-*`), so people can see they are being heard before they can read anything.
+
+## Night
+
+Late in the evening (the `Night` palette at 22:00–07:00 and the dimmed window), nothing flashes:
+
+- **Edge glow** draws the band at 70 % opacity and 75 % depth. The done swell is a third of the daytime one. Behind it, the dashboard dims to 90 %.
+- **Full screen** uses the palette's own deep navy (`listeningFill` 0E2236), not a bright field. Done fields are only a 16 % tint, the halo is at 45 %, and the burst ring is faint.
+- **Spotlight** dims the page to 84 % black. The card is the night card colour, and its edge is at 60 %.
+- Highlights are only 10 % lighter than the base colour at night, against 30–35 % by day. A light that came on shows as the warm night edge (B8793A), never as a bright amber disc.
+
+The window brightness stays as `ScreenBrightness` sets it for night. The overlay never raises it.
+
+## Remove animations
+
+With Android's "Remove animations" on (`Motion.enabled` false), there is no bloom, swell, drift, ripple, comet, crossfade or card growth. Each state is a still frame, and the states still look different: different headlines, icons and colours, an empty or filled progress bar, and a different edge depth or field colour. The voice level still shows, as five stepped bars in place of the moving glow, orb or waveform, because it is information rather than decoration. The "Getting ready" progress moves once a second. See `70-voice-<direction>-still-{listening,working,done}-paper.png`.
+
+## TalkBack, lock screen, screen saver, alarms
+
+- The overlay is a pane titled "Assistant". The headline block is a polite live region whose description announces each new state once: "Listening", "Heard: … Working on it.", the reply, or the notice. Stop, Try again and Close are real buttons. The tap-anywhere layer is invisible to TalkBack.
+- The overlay sits in `AppRoot`, outside onboarding. It therefore shows over the lock screen like the dashboard it covers. When the wake phrase ends the screen saver, `ClockDream` ends on `LISTENING` and the dashboard comes forward already listening, so the overlay is there in the first frame with its wake bloom.
+- A ringing timer, alarm or reminder always wins. The overlay hides while anything rings, so the ringing screen and its Stop button are never covered.
+- The wake acknowledgement takes one frame. The overlay has no enter fade, and the edge, field or card is drawn on the first frame after `phase` becomes `LISTENING`. That is usually under 50 ms after the wake detector fires, and the chime plays at the same time.
+
+## The three directions
+
+**A. Edge glow.** The dashboard stays, dimmed to a backdrop with a clear area in the middle for the words. A soft band of blue light runs round the whole edge of the screen. It grows with the voice, carries a comet while the assistant works, fills round the screen while the model loads, and turns amber, green or blue for one swell when something is done. *Strengths:* the edge is visible from anywhere in the kitchen, even out of the corner of an eye. The dashboard keeps its place, so you see the Kitchen card go off behind "Kitchen off." It is the least light at night. *Weaknesses:* the dimmed dashboard is still faintly there behind the words. By day on Paper, a blue band on cream is softer than a full field.
+
+**B. Full screen.** A full-bleed field in the state's colour, with one large orb whose outline ripples with the voice. The field turns warm for a light that came on and green for a timer. *Strengths:* the strongest signal and the cleanest page for the words. *Weaknesses:* every "kitchen off" becomes a change of mode that hides the dashboard, including the card that changed. At night a whole screen of navy is the most light of the three. On Paper the "off" field is plain white.
+
+**C. Spotlight.** The page darkens and a large card grows out of the microphone button. Inside it are a waveform of the voice, then the transcript, then the answer. *Strengths:* it is clear where the card came from and where it goes back to. The waveform is the most literal "it hears me". *Weaknesses:* a modal card in the middle limits the room for long answers. By day on Paper, the dark page turns a bright kitchen screen dark for every request. The card's edge is the only state colour, which is weaker from 3 m than an edge or a field.
+
+## Default: Edge glow
+
+1. **It works from across the room without taking over.** The whole perimeter, about 6,000 dp of edge, moves with the voice. That shows in peripheral vision from the hob, while the big words in the middle carry the meaning.
+2. **The peak lands where the change is.** With the dashboard still under the overlay, "Kitchen off." appears over the Kitchen card as it turns off, and the existing card pulse finishes the story. In Full screen the card that changed is hidden. In Spotlight it is under a dark page.
+3. **It is calm at night.** It emits light only at the edges, never a full field, and it dims further on the night palette.
+4. **It keeps one meaning per colour.** The band's colour is the state's colour (blue for the assistant, amber for a light that came on, green for a timer), as everywhere else in the app.
+
+Full screen is the better choice for anyone who is far away or has poor sight. Spotlight suits people who want voice to feel like a dialog. Both are one tap away in Settings.
+
+## Live check on the tablet
+
+To be done by eye, from 3 m: listening, a timer request and "what time is it", in the Paper and Night palettes. Record the results here.
