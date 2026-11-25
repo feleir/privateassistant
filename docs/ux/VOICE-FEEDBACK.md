@@ -1,6 +1,6 @@
 # Voice feedback across the room
 
-"Hey computer" used to change only the assistant bar at the bottom of the screen, and that bar can't be read from the hob. This page describes three full-screen directions, each built in Compose behind one setting, with screenshots of every state. The default is **Edge glow**. The reasons are at the end of the page.
+"Hey computer" used to change only the assistant bar at the bottom of the screen, and that bar can't be read from the hob. This page describes three full-screen directions, each built in Compose behind one setting, with screenshots of every state. The default is **Full screen**, the owner's choice after seeing all three (25 November); the designer's case for Edge glow is at the end of the page.
 
 - Setting: **Settings → Voice → Voice feedback: Edge glow (recommended) / Full screen / Spotlight / Bar only** (`AppSettings.voiceFeedback`; `bar` keeps the old behaviour).
 - Code: `ui/VoiceFeedback.kt` holds the shared state model, text, buttons and motion helpers. Each direction has its own file: `ui/VoiceEdgeGlow.kt`, `ui/VoiceWash.kt` and `ui/VoiceSpotlight.kt`. `voice/VoiceDone.kt` decides when a reply confirms an action. `AppRoot` hosts the overlay.

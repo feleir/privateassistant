@@ -92,7 +92,9 @@ class VoiceFeedbackTest {
         assertEquals(1_500L, lingerMillis(VoiceStage.DONE))
         assertEquals("a typed request is read, not heard", 3_000L, lingerMillis(VoiceStage.DONE, spoken = false))
         assertNull("an answer stays to be read", lingerMillis(VoiceStage.ANSWER))
-        assertEquals(VoiceFeedbackStyle.EDGE, VoiceFeedbackStyle.fromKey("nonsense"))
+        // The owner chose Full screen as the default (25 November): an unknown or missing setting falls back to it.
+        assertEquals(VoiceFeedbackStyle.WASH, VoiceFeedbackStyle.DEFAULT)
+        assertEquals(VoiceFeedbackStyle.WASH, VoiceFeedbackStyle.fromKey("nonsense"))
         assertEquals(VoiceFeedbackStyle.BAR, VoiceFeedbackStyle.fromKey("bar"))
     }
 }
