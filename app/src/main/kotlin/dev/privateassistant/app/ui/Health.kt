@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 
@@ -66,26 +67,11 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
     val WAIT = HealthItem.State.WAITING
     val NONE = HealthItem.State.NOT_SET_UP
     val BAD = HealthItem.State.PROBLEM
-    val L = SettingsSection.LIGHTS
 
-    val units = devices.filter { it.kind == DeviceKind.LIGHT }
-    val silent = units.filter { !it.state.online }
-    val lightsItem = when {
-        lights == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", NONE, "Not set up yet.", L, "Set up")
-        lights == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", W, "${units.size} lights connected.", L, "Open")
-        // Not one light answering is an outage (often a Bluetooth link that keeps dropping), so Home shows it.
-        lights == DriverStatus.CONNECTED && silent.size == units.size ->
-            HealthItem("Lights", BAD, "None of the lights is answering. The tablet may be too far from the nearest light.", L, "Fix")
-        lights == DriverStatus.CONNECTED -> {
-            val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
-            HealthItem("Lights", BAD, "No signal from $names. Check the wall switch.", L, "Details", showOnHome = false)
-        }
-        !graph.casambi.hasPermission() -> HealthItem("Lights", BAD, "This app is no longer allowed to use Bluetooth.", L, "Fix")
-        !context.isBluetoothOn() -> HealthItem("Lights", BAD, "Bluetooth is turned off on this tablet.", L, "Fix")
-        lights == DriverStatus.CONNECTING -> HealthItem("Lights", WAIT, "Connecting to the lights…", L, "Open")
-        lights == DriverStatus.ERROR -> HealthItem("Lights", BAD, lightsError ?: "The saved lights setup is damaged. Remove it and add it again.", L, "Fix")
-        else -> HealthItem("Lights", BAD, lightsError ?: "Lights are not responding. The tablet may be too far from the nearest light.", L, "Fix")
-    }
+    val lightsItem = lightsHealth(
+        lights, devices.filter { it.kind == DeviceKind.LIGHT },
+        hasPermission = graph.casambi.hasPermission(), bluetoothOn = context.isBluetoothOn(), error = lightsError,
+    )
     val tvItem = when (tv) {
         DriverStatus.NOT_CONFIGURED -> HealthItem("TV", NONE, "Not paired yet.", SettingsSection.TV, "Pair")
         DriverStatus.CONNECTED -> HealthItem("TV", W, "Connected.", SettingsSection.TV, "Open")
@@ -117,6 +103,36 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
 }
 
 /**
+ * The lights' state in words. Lights that don't answer (one, several, all of them, or the link to them)
+ * can be normal, e.g. wall switches turned off, so the owner sees them in Settings only ([HealthItem.showOnHome]
+ * false). What only the household can fix on the tablet itself (Bluetooth off, permission removed, a
+ * damaged setup) is shown on Home as well.
+ */
+fun lightsHealth(status: DriverStatus, units: List<Device>, hasPermission: Boolean, bluetoothOn: Boolean, error: String?): HealthItem {
+    val bad = HealthItem.State.PROBLEM
+    val l = SettingsSection.LIGHTS
+    val silent = units.filter { !it.state.online }
+    return when {
+        status == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", HealthItem.State.NOT_SET_UP, "Not set up yet.", l, "Set up")
+        status == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", HealthItem.State.WORKING, "${units.size} lights connected.", l, "Open")
+        status == DriverStatus.CONNECTED && silent.size == units.size ->
+            HealthItem("Lights", bad, "None of the lights is answering. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false)
+        status == DriverStatus.CONNECTED -> {
+            val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
+            HealthItem("Lights", bad, "No signal from $names. Check the wall switch.", l, "Details", showOnHome = false)
+        }
+        !hasPermission -> HealthItem("Lights", bad, "This app is no longer allowed to use Bluetooth.", l, "Fix")
+        !bluetoothOn -> HealthItem("Lights", bad, "Bluetooth is turned off on this tablet.", l, "Fix")
+        status == DriverStatus.CONNECTING -> HealthItem("Lights", HealthItem.State.WAITING, "Connecting to the lights…", l, "Open")
+        status == DriverStatus.ERROR -> HealthItem("Lights", bad, error ?: "The saved lights setup is damaged. Remove it and add it again.", l, "Fix")
+        else -> HealthItem("Lights", bad, error ?: "Lights are not responding. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false)
+    }
+}
+
+/** Problems shown outside Settings (Home's fault line, the idle clock's mark): never lights that merely don't answer. */
+fun outsideSettings(health: List<HealthItem>): List<HealthItem> = health.filter { it.isProblem && it.showOnHome }
+
+/**
  * The one line Home shows when something is wrong: what is wrong and what to do, in words, and where
  * its button goes. Home shows faults here and nowhere else, so a fault is never repeated across the
  * screen; problems marked [HealthItem.showOnHome] false (a few silent lights) appear only in Settings.
@@ -128,7 +144,7 @@ data class HomeFault(val text: String, val action: String, val section: Settings
  * room is out for one shared reason: that is "Lights unreachable" and a Fix button, not a warning per room.
  */
 fun homeFault(health: List<HealthItem>, lightsUnreachable: Boolean): HomeFault? {
-    val problems = health.filter { it.isProblem && it.showOnHome }
+    val problems = outsideSettings(health)
     val first = problems.firstOrNull() ?: return null
     val more = if (problems.size > 1) " And ${problems.size - 1} more." else ""
     return if (first.name == "Lights" && lightsUnreachable) {

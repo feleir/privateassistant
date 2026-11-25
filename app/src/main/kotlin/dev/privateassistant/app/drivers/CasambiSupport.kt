@@ -59,7 +59,8 @@ object CasambiNodePicker {
      * Candidates for one connection round: nodes of the network heard within [maxAgeMs], strongest
      * first; then (in case the nodes use changing private addresses) other Casambi nodes heard,
      * strongest first, at most [maxUnknown]; finally the saved address itself if not tried yet.
-     * At most [limit] addresses.
+     * At most [limit] addresses. Non-members in [rejected] (nodes that refused our key, i.e. of
+     * another network) are left out; members never are.
      */
     fun candidates(
         seen: Collection<SeenNode>,
@@ -69,11 +70,12 @@ object CasambiNodePicker {
         maxAgeMs: Long = 30_000,
         maxUnknown: Int = 2,
         limit: Int = 4,
+        rejected: Set<String> = emptySet(),
     ): List<String> {
         val fresh = seen.filter { now - it.atMillis <= maxAgeMs }.sortedByDescending { it.rssi }
         val saved = CasambiAdvertisementParser.normalizeMac(savedAddress) ?: savedAddress
         val ours = fresh.filter { it.address in members }.map { it.address }
-        val unknown = fresh.filter { it.address !in members }.map { it.address }.take(maxUnknown)
+        val unknown = fresh.filter { it.address !in members && it.address !in rejected }.map { it.address }.take(maxUnknown)
         return (ours + unknown + saved).distinct().take(limit)
     }
 }

@@ -6,6 +6,8 @@ import dev.privateassistant.app.ui.SettingsSection
 import dev.privateassistant.app.ui.homeFault
 import dev.privateassistant.app.ui.levelAfterDrag
 import dev.privateassistant.app.ui.lightsDown
+import dev.privateassistant.app.ui.lightsHealth
+import dev.privateassistant.app.ui.outsideSettings
 import dev.privateassistant.app.ui.levelAfterTap
 import dev.privateassistant.app.ui.onLine
 import dev.privateassistant.app.ui.roomsOf
@@ -139,14 +141,35 @@ class HomeLogicTest {
     }
 
     @Test
-    fun whenNoLightAnswersAtAllHomeSaysLightsUnreachable() {
+    fun whenNoLightAnswersAtAllTheCardsSayUnavailable() {
         // Bluetooth to the lights keeps dropping while the driver still says "connected": every light is
-        // silent. That is an outage, not a light or two at a wall switch, so Home must say so.
+        // silent. The cards say "Unavailable" in plain words (no warning; that is for Settings).
         val rooms = roomsOf(listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false, online = false)))
         assertTrue(lightsDown(rooms))
         // One room still answering: not an outage.
         assertFalse(lightsDown(roomsOf(listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false)))))
         assertFalse(lightsDown(emptyList()))
+    }
+
+    @Test
+    fun lightsThatDontAnswerAreASettingsMatterHoweverManyThereAre() {
+        // Lights not answering can be normal (wall switches off, a lamp unplugged): never a warning on Home
+        // or the idle clock, only in Settings, whether it is one light, all of them or the link to them.
+        val units = listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false))
+        val allSilent = units.map { it.copy(state = it.state.copy(online = false)) }
+        for (item in listOf(
+            lightsHealth(DriverStatus.CONNECTED, units, hasPermission = true, bluetoothOn = true, error = null),
+            lightsHealth(DriverStatus.CONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
+            lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
+        )) {
+            assertTrue(item.detail, item.isProblem)
+            assertFalse(item.detail, item.showOnHome)
+            assertTrue(outsideSettings(listOf(item)).isEmpty())
+        }
+        // Problems only the household can fix on the tablet itself are still shown.
+        assertTrue(lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = false, error = null).showOnHome)
+        assertTrue(lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = false, bluetoothOn = true, error = null).showOnHome)
+        assertEquals(HealthItem.State.WORKING, lightsHealth(DriverStatus.CONNECTED, units.map { it.copy(state = it.state.copy(online = true)) }, true, true, null).state)
     }
 
     @Test

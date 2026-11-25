@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.util.Log
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.casambi.AuthenticationFailedException
 import dev.privateassistant.casambi.CasambiClient
 import dev.privateassistant.casambi.CasambiAdvertisementParser
 import dev.privateassistant.casambi.CasambiConfig
@@ -123,8 +124,11 @@ class CasambiController(
     /** Casambi nodes heard by any scan, by address. Feeds the choice of node to connect through. */
     private val seen = ConcurrentHashMap<String, SeenNode>()
 
-    /** Nodes not in the network's configuration that turned out to be ours (connected successfully). */
+    /** Nodes not in the network's configuration that turned out to be ours (authenticated successfully). */
     private val learned = ConcurrentHashMap.newKeySet<String>()
+
+    /** Nodes not in the network's configuration that refused our key: another network's, not tried again. */
+    private val rejected = ConcurrentHashMap.newKeySet<String>()
     private val scanLimiter = ScanStartLimiter { SystemClock.elapsedRealtime() }
 
     init {
@@ -197,21 +201,34 @@ class CasambiController(
     private suspend fun connectThroughNearestNode(savedAddress: String) {
         scanForNodes()
         val members = CasambiNodePicker.networkAddresses(savedAddress, client.units.value.map { it.address }, learned)
-        val candidates = CasambiNodePicker.candidates(seen.values, members, savedAddress, SystemClock.elapsedRealtime())
+        val candidates = CasambiNodePicker.candidates(seen.values, members, savedAddress, SystemClock.elapsedRealtime(), rejected = rejected).sortedBy { it in members } // TEMP-DBG
+        Log.d(TAG, "TEMP-DBG candidates=$candidates rejected=$rejected learned=$learned")
         var failure: Exception? = null
+        var failureFromMember = false
         for (candidate in candidates) {
+            val member = candidate in members
             try {
                 client.connect(candidate)
-                if (candidate !in members) learned += candidate
+                if (!member) learned += candidate
                 return
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.d(TAG, "Connecting through one node failed: ${e.message}")
+                Log.d(TAG, "Connecting through ${if (member) "a node of the network" else "an unknown node"} failed: ${e.message}")
                 // A node that failed is tried last next time.
                 seen.remove(candidate)
-                // Keep the most telling error: a wrong key matters more than a node out of range.
-                if (failure == null || e is CasambiException) failure = e
+                if (!member && e is AuthenticationFailedException) rejected += candidate
+                // Keep the most telling error: one of our own nodes over a stranger, and a wrong
+                // key over a node out of range.
+                val better = when {
+                    failure == null -> true
+                    member != failureFromMember -> member
+                    else -> e is CasambiException
+                }
+                if (better) {
+                    failure = e
+                    failureFromMember = member
+                }
             }
         }
         throw failure ?: IOException("No light of this network was found nearby.")
@@ -305,6 +322,7 @@ class CasambiController(
             _recentSwitchPresses.value = emptyList()
             seen.clear()
             learned.clear()
+            rejected.clear()
             _error.value = null
             _status.value = DriverStatus.NOT_CONFIGURED
             startScan()
@@ -319,6 +337,9 @@ class CasambiController(
     suspend fun setup(address: String, name: String, password: String): String? {
         stopScan()
         stopLoop()
+        // What was learned about other nodes holds for the previous network only.
+        learned.clear()
+        rejected.clear()
         return try {
             val info = client.setup(address, password)
             settings.update { it.copy(casambiAddress = address, casambiName = info.name.ifBlank { name }) }

@@ -34,6 +34,30 @@ class DriverRulesTest {
         assertEquals(listOf("AA:BB:CC:DD:EE:01"), CasambiNodePicker.candidates(emptyList(), members, "AA:BB:CC:DD:EE:01", now = 0))
     }
 
+    /**
+     * Tablet, 25 Nov 2026: a neighbouring network's node (same advertised name, stronger signal)
+     * rejects our key. Once it has, it is not tried again, even though unknown nodes are otherwise
+     * tried in case ours changed their private address; the saved address always stays.
+     */
+    @Test
+    fun aNodeThatRejectedOurKeyIsNotTriedAgain() {
+        val members = CasambiNodePicker.networkAddresses("871109c07434", emptyList())
+        val seen = listOf(
+            SeenNode("CA:99:A3:4D:F6:4F", -56, 1_000), // the other network, closer
+            SeenNode("87:11:09:C0:74:34", -81, 1_000),
+            SeenNode("11:22:33:44:55:66", -90, 1_000),
+        )
+        assertEquals(
+            listOf("87:11:09:C0:74:34", "11:22:33:44:55:66"),
+            CasambiNodePicker.candidates(seen, members, "871109c07434", now = 2_000, rejected = setOf("CA:99:A3:4D:F6:4F")),
+        )
+        // A member is never excluded: if our own key is rejected, the error must still be seen.
+        assertEquals(
+            listOf("87:11:09:C0:74:34"),
+            CasambiNodePicker.candidates(emptyList(), members, "871109c07434", now = 0, rejected = setOf("87:11:09:C0:74:34")),
+        )
+    }
+
     @Test
     fun scanStartsStayUnderAndroidsLimit() {
         var now = 0L

@@ -102,8 +102,9 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 )
             }
         }
-        // A fault is a small amber mark and one word; the details wait on the dashboard. Never red here.
-        val problems = rememberHealth(graph).filter { it.isProblem }
+        // A fault is a small amber mark and one word; the details wait on the dashboard. Never red here,
+        // and never for lights that merely don't answer: those are for Settings only.
+        val problems = outsideSettings(rememberHealth(graph))
         if (problems.isNotEmpty()) {
             Row(
                 Modifier.align(Alignment.TopCenter).padding(24.dp).semantics(mergeDescendants = true) { contentDescription = "Problem: ${problems.first().name}" },
