@@ -81,6 +81,8 @@ class RoutinePhraseTest {
         runCurrent()
         val reply = Assistant(home, tools, llm = null).handle("Goodnight")
         assertEquals(AssistantReply.Route.FAST_PATH, reply.route)
+        assertEquals(AssistantReply.Source.ROUTINE, reply.source)
+        assertEquals("Request: routine phrase, done, tools run_routine, 12 ms", reply.logLine(12))
         assertEquals("Goodnight: bedroom at 20 percent, other lights fading off over 5 minutes, TV off.", reply.text)
         assertTrue(("casambi:unit:5" to Command.SetLevel(0.2f)) in lights.log, "${lights.log}")
         assertEquals(listOf<Pair<String, Command>>("androidtv:main" to Command.SetPower(false)), tv.log.toList())

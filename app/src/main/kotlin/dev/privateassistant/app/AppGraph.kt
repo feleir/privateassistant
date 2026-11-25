@@ -168,7 +168,13 @@ class AppGraph(context: Context) {
                 lists = listOf(ListBook.SHOPPING, ListBook.TODO).map { ListBook.spokenName(it) },
             )
         },
-    ) { assistant.handle(it) }
+    ) { text ->
+        val started = android.os.SystemClock.elapsedRealtime()
+        val reply = assistant.handle(text)
+        // What answered, the outcome and the tool names only: never the transcript or device names.
+        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started))
+        reply
+    }
 
     private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
