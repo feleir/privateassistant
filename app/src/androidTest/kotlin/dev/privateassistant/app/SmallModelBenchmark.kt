@@ -14,10 +14,27 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.SamplerConfig
+import dev.privateassistant.assistant.Assistant
+import dev.privateassistant.assistant.CompactCalls
+import dev.privateassistant.assistant.CompactEngine
+import dev.privateassistant.assistant.LlmEngine
+import dev.privateassistant.assistant.LlmExchange
+import dev.privateassistant.assistant.LlmPrompt
+import dev.privateassistant.assistant.LlmSession
+import dev.privateassistant.assistant.LlmTurn
+import dev.privateassistant.assistant.eval.EvalRunner
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.HomeConfig
+import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.ToolSpec
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDateTime
 
 /**
  * Speed and memory of a candidate middle-tier model on the tablet (docs/MODEL-PLAN.md, revised step 3),
@@ -27,6 +44,9 @@ import java.io.File
  *
  * Copy the file into the app's `files/models/bench/` first (docs/TESTING.md), then:
  * `am instrument --user 10 -w -e class dev.privateassistant.app.SmallModelBenchmark -e model NAME.litertlm [-e ctx 1024] [-e out 16]`.
+ * `-e prompt short [-e limit 40]` gives the sample home's [dev.privateassistant.assistant.CompactFormat.shortPrompt], exactly
+ * what `llmeval --format short` gives a fine-tuned model, and sends single-turn built-in cases with the app's time preamble;
+ * each answer is also parsed against the tools' schemas, to compare with llmeval's `cases.json` on the Mac.
  * The app's own language model must not be loaded at the same time (stop the app first).
  */
 @RunWith(AndroidJUnit4::class)
@@ -51,6 +71,10 @@ class SmallModelBenchmark {
         assumeTrue("No model file $name in files/models/bench or files/models", file != null)
         val ctx = args.getString("ctx")?.toIntOrNull() ?: 1024
         val maxOut = args.getString("out")?.toIntOrNull() ?: 16
+        val short = args.getString("prompt") == "short"
+        val (prompt, specs) = if (short) sampleShortPrompt() else PROMPT to emptyList<ToolSpec>()
+        val utterances = if (short) caseUtterances(args.getString("limit")?.toIntOrNull() ?: 40) else UTTERANCES
+        report("prompt: ${if (short) "short (CompactFormat.shortPrompt, sample home)" else "built-in"}, ${prompt.length} characters, ${utterances.size} requests")
         report("model ${file!!.name} (${file.length() / 1_000_000} MB), context $ctx, at most $maxOut output tokens; ${DeviceBenchmark.memory()}, PSS ${pssMb()} MB")
 
         ExperimentalFlags.enableBenchmark = true
@@ -62,7 +86,7 @@ class SmallModelBenchmark {
         val prefillStart = SystemClock.elapsedRealtimeNanos()
         val base = engine.createConversation(
             ConversationConfig(
-                systemInstruction = Contents.of(PROMPT),
+                systemInstruction = Contents.of(prompt),
                 samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
                 prefillPrefaceOnInit = true,
                 maxOutputToken = maxOut,
@@ -72,18 +96,21 @@ class SmallModelBenchmark {
 
         val millis = ArrayList<Double>()
         val decode = ArrayList<Double>()
-        for ((i, utterance) in UTTERANCES.withIndex()) {
+        for ((i, utterance) in utterances.withIndex()) {
             val start = SystemClock.elapsedRealtimeNanos()
             val c = base.clone()
-            val answer = runCatching { c.sendMessage(utterance) }
+            val user = if (short) LlmPrompt.firstTurn(utterance, Assistant.timePreamble(LocalDateTime.now()), emptyList()) else utterance
+            val answer = runCatching { c.sendMessage(user) }
             val took = ms(start)
             val info = runCatching { c.getBenchmarkInfo() }.getOrNull()
             runCatching { c.close() }
             millis += took
             info?.lastDecodeTokensPerSecond?.let { decode += it }
-            val text = answer.getOrNull()?.toString()?.replace('\n', ' ')?.take(60) ?: "error: ${answer.exceptionOrNull()?.javaClass?.simpleName}"
-            report("%2d  %5.0f ms  read %d tok, wrote %d tok at %.1f tok/s  | %s".format(
-                i, took, info?.lastPrefillTokenCount ?: -1, info?.lastDecodeTokenCount ?: -1, info?.lastDecodeTokensPerSecond ?: 0.0, text,
+            val raw = answer.getOrNull()?.toString()
+            val text = raw?.replace('\n', ' ')?.take(if (short) 120 else 60) ?: "error: ${answer.exceptionOrNull()?.javaClass?.simpleName}"
+            val parsed = if (short && raw != null) "  => " + parsedLine(CompactCalls.parse(raw, specs)) else ""
+            report("%2d  %5.0f ms  read %d tok, wrote %d tok at %.1f tok/s  | %s | %s%s".format(
+                i, took, info?.lastPrefillTokenCount ?: -1, info?.lastDecodeTokenCount ?: -1, info?.lastDecodeTokensPerSecond ?: 0.0, utterance, text, parsed,
             ))
         }
         val warm = millis.drop(1).sorted()
@@ -93,7 +120,42 @@ class SmallModelBenchmark {
         report("peak: ${DeviceBenchmark.memory()}, PSS ${pssMb()} MB")
         runCatching { base.close() }
         runCatching { engine.close() }
-        runCatching { File(context.filesDir, "bench").apply { mkdirs() }.resolve("small-${file.nameWithoutExtension}-$ctx.txt").writeText(lines.joinToString("\n") + "\n") }
+        runCatching { File(context.filesDir, "bench").apply { mkdirs() }.resolve("small-${file.nameWithoutExtension}-$ctx${if (short) "-short" else ""}.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    /** The prompt `llmeval --format short` builds for the sample home, caught from one case run through [CompactEngine]. */
+    private fun sampleShortPrompt(): Pair<String, List<ToolSpec>> {
+        var seen: Pair<String, List<ToolSpec>>? = null
+        val catcher = object : LlmEngine {
+            override val isAvailable = true
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
+                if (seen == null) seen = systemPrompt to tools
+                return object : LlmSession {
+                    override suspend fun send(userText: String, preamble: String?) = LlmTurn("none")
+                    override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
+                    override fun close() {}
+                }
+            }
+        }
+        val engine = CompactEngine(catcher, CompactEngine.Style.SHORT, chatEngine = null)
+        val case = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).first { it.before.isEmpty() && !it.expectNothing }
+        runBlocking { EvalRunner(SampleHome.devices, HomeConfig(), engine, skipUnderstanding = true).run(listOf(case)) }
+        return checkNotNull(seen).first to engine.specs
+    }
+
+    /** Single-turn built-in cases, spread evenly over the suite so every category is in. */
+    private fun caseUtterances(limit: Int): List<String> {
+        val all = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.before.isEmpty() }.map { it.utterance }.distinct()
+        val step = maxOf(1, all.size / limit)
+        return all.filterIndexed { i, _ -> i % step == 0 }.take(limit)
+    }
+
+    private fun parsedLine(p: CompactCalls.Parsed): String = when (p) {
+        is CompactCalls.Parsed.Calls -> p.calls.joinToString("; ") { it.name + it.args.toString() }
+        CompactCalls.Parsed.Nothing -> "nothing"
+        CompactCalls.Parsed.Chat -> "chat"
+        is CompactCalls.Parsed.Ask -> "ask"
+        is CompactCalls.Parsed.Invalid -> "malformed (${p.why})"
     }
 
     private fun pssMb(): Long = Debug.getPss() / 1024
