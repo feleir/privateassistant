@@ -74,6 +74,17 @@ adb shell am instrument --user 10 -w -e class $B#heatLoop -e minutes 30 $R
 | `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
 | `heatLoop` | One command every 20 s, logging latency, thermal status and headroom. |
 
+Speech recognition has its own benchmark, `SpeechBenchmark` ([SPEECH.md](SPEECH.md)). It compares Android's on-device recogniser with Moonshine on the same recordings and never passes text to the assistant:
+
+```
+S=dev.privateassistant.app.SpeechBenchmark
+adb shell am instrument --user 10 -w -e class $S#availability $R
+adb shell am instrument --user 10 -w -e class $S#recognition -e engines tiny,base,android,android-nohints,android-stream -e voices piper,system $R
+adb shell run-as dev.privateassistant.app --user 10 cat files/bench/speech-recognition.txt
+```
+
+The first run synthesises the recordings into `files/bench/speech/`, and later runs reuse them. Other options are `-e limit N`, `-e pad MS` (silence around each recording for Android) and `-e language en-US`.
+
 Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
 
 Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.
