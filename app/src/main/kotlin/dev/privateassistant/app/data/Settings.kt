@@ -35,6 +35,8 @@ data class AppSettings(
     /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
     val llmUseGpu: Boolean = false,
+    /** Give the language model native tool declarations instead of the compact command format: for diagnosis only, slower and heavier. */
+    val llmNativeTools: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,
     /** Overrides the catalog's download address for the language model. */

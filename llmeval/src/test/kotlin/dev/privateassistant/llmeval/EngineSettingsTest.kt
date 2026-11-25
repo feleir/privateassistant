@@ -29,6 +29,7 @@ class EngineSettingsTest {
         "c.sendMessage(Message.tool(Contents.of(responses)))",
         "override fun getToolDescriptionJsonString(): String = spec.toJson().toString()",
         "for (maxTokens in listOf<Int?>(MAX_CONTEXT_TOKENS, null))",
+        "if (tools.isEmpty() && systemPrompt.length < SHORT_PROMPT_CHARS && base?.isAlive == true && baseKey != key) return create(e, systemPrompt, tools, prefill = false)",
     )
 
     @Test
@@ -43,10 +44,11 @@ class EngineSettingsTest {
     @Test
     fun limitsAreTheApps() {
         fun constant(src: String, name: String) = Regex("const val $name = (\\d+)").find(src)?.groupValues?.get(1)
-        for (name in listOf("MAX_CONTEXT_TOKENS", "MAX_OUTPUT_TOKENS")) {
+        for (name in listOf("MAX_CONTEXT_TOKENS", "MAX_OUTPUT_TOKENS", "SHORT_PROMPT_CHARS")) {
             assertEquals(constant(app, name), constant(desktop, name), name)
             assertEquals(constant(app, name), when (name) {
                 "MAX_CONTEXT_TOKENS" -> JvmLiteRtLlmEngine.MAX_CONTEXT_TOKENS
+                "SHORT_PROMPT_CHARS" -> JvmLiteRtLlmEngine.SHORT_PROMPT_CHARS
                 else -> JvmLiteRtLlmEngine.MAX_OUTPUT_TOKENS
             }.toString())
         }

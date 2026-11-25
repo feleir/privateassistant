@@ -320,6 +320,10 @@ private fun AdvancedPage(graph: AppGraph) {
         scope.launch { graph.llm.unload() }
     }
     HorizontalDivider(color = Ink.Hairline)
+    ToggleRow("Use the language model's older command format", settings.llmNativeTools, "For finding problems only. The older format is slower, takes longer to get ready and uses more memory. Off by default.") { on ->
+        graph.settings.update { it.copy(llmNativeTools = on) }
+    }
+    HorizontalDivider(color = Ink.Hairline)
     ToggleRow("Only act on lights and scenes you named", settings.vetoUnnamedTargets, "Stops the language model guessing which lights you meant. On by default; it may now and then ask you to say the room.") { on ->
         graph.settings.update { it.copy(vetoUnnamedTargets = on) }
     }

@@ -1,0 +1,39 @@
+package dev.privateassistant.app.llm
+
+import dev.privateassistant.assistant.CompactEngine
+import dev.privateassistant.assistant.LlmEngine
+import dev.privateassistant.assistant.LlmExchange
+import dev.privateassistant.assistant.LlmSession
+import dev.privateassistant.assistant.LlmStats
+import dev.privateassistant.core.ToolSpec
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The language model as the assistant uses it: Gemma with the compact command format
+ * ([CompactEngine]) by default, or with native tool declarations when [nativeTools] is set
+ * (Settings → Advanced, for diagnosis).
+ *
+ * Compact replaced native on blind set 2 (docs/MODEL-PLAN.md): 72% right and 16 wrong actions
+ * against 67% and 24, about half the time per request, and on the tablet a cold start of about 7 s
+ * instead of 30-45 s. Loading, the idle unload and benchmarking stay with [engine]; each request
+ * picks the format when its session opens, so a change applies from the next request.
+ */
+class AssistantLanguageModel(
+    val engine: LiteRtLlmEngine,
+    private val nativeTools: () -> Boolean,
+) : LlmEngine {
+    private val compact = CompactEngine(engine)
+
+    override val isAvailable: Boolean get() = engine.isAvailable
+    override val lastStats: LlmStats? get() = engine.lastStats
+
+    /** True while the model is being loaded, for "Getting ready…". */
+    val loading: StateFlow<Boolean> get() = engine.loading
+
+    override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession =
+        (if (nativeTools()) engine else compact).newSession(systemPrompt, tools, history)
+
+    suspend fun unload() = engine.unload()
+
+    fun setBenchmark(enabled: Boolean) = engine.setBenchmark(enabled)
+}

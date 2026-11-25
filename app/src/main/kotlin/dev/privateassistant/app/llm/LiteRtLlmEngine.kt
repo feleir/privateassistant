@@ -41,7 +41,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Gemma running on the tablet through LiteRT-LM, with native tool calling.
+ * Gemma running on the tablet through LiteRT-LM. It takes native tool declarations; the app wraps it
+ * in the compact command format instead (AssistantLanguageModel), which gives it none.
  *
  * The model costs well over a gigabyte of memory, so it is loaded on first use
  * and released after [idleUnloadMillis] without a request.
@@ -55,6 +56,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (`prefillPrefaceOnInit`), and each request runs on a `clone()` of it, so only the request itself
  * is read by the model. The base is rebuilt when the instructions change, i.e. when devices are
  * added, removed or renamed. If cloning fails, each request falls back to a fresh conversation.
+ * A short prompt without tools (the compact format's chat conversation) is read afresh instead of
+ * replacing the base, so a question does not make the next command read its instructions again.
  */
 class LiteRtLlmEngine(
     private val modelFile: () -> File?,
@@ -121,6 +124,7 @@ class LiteRtLlmEngine(
         val e = ensureEngine()
         if (cloneWorks) {
             val key = systemPrompt + "\u0000" + tools.joinToString("\u0000") { it.toJson().toString() }
+            if (tools.isEmpty() && systemPrompt.length < SHORT_PROMPT_CHARS && base?.isAlive == true && baseKey != key) return create(e, systemPrompt, tools, prefill = false)
             try {
                 if (baseKey != key || base?.isAlive != true) {
                     closeBase()
@@ -302,6 +306,9 @@ class LiteRtLlmEngine(
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
         const val MAX_OUTPUT_TOKENS = 256
+
+        /** Prompts shorter than this with no tools (the compact chat prompt, ~330 characters) do not replace the base conversation. */
+        const val SHORT_PROMPT_CHARS = 1000
 
         fun toJson(value: Any?): JsonElement = when (value) {
             null -> JsonNull

@@ -77,9 +77,15 @@ class JvmLiteRtLlmEngine(
     /** False when cloning the processed instructions failed and each request reads them afresh. */
     val reusesInstructions: Boolean get() = cloneWorks
 
+    /**
+     * Most tokens one conversation held after a turn (instructions, history, request and answer), by
+     * the first words of its instructions: what decides the context size ([MAX_CONTEXT_TOKENS]).
+     */
+    val peakTokens = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
         runner.acquire()
-        val session = Session(history)
+        val session = Session(history, systemPrompt.take(40))
         try {
             runner.call { session.conversation = open(systemPrompt, tools) }
         } catch (t: Throwable) {
@@ -99,6 +105,8 @@ class JvmLiteRtLlmEngine(
         val e = ensureEngine()
         if (cloneWorks) {
             val key = systemPrompt + "\u0000" + tools.joinToString("\u0000") { it.toJson().toString() }
+            // The compact format's chat conversation is read afresh, so the processed command instructions stay.
+            if (tools.isEmpty() && systemPrompt.length < SHORT_PROMPT_CHARS && base?.isAlive == true && baseKey != key) return create(e, systemPrompt, tools, prefill = false)
             try {
                 if (baseKey != key || base?.isAlive != true) {
                     closeBase()
@@ -189,7 +197,7 @@ class JvmLiteRtLlmEngine(
         }.getOrNull()
     }
 
-    private inner class Session(private val history: List<LlmExchange>) : LlmSession {
+    private inner class Session(private val history: List<LlmExchange>, private val promptStart: String) : LlmSession {
         @Volatile var conversation: Conversation? = null
         private val closed = AtomicBoolean(false)
         private val busy = AtomicBoolean(false)
@@ -209,7 +217,11 @@ class JvmLiteRtLlmEngine(
                 val c = conversation ?: error("Conversation is not open")
                 busy.set(true)
                 try {
-                    block(c).also { recordStats(c) }
+                    block(c).also {
+                        recordStats(c)
+                        val tokens: Int? = try { c.getTokenCount() } catch (t: Throwable) { null }
+                        if (tokens != null) peakTokens.merge(promptStart, tokens) { a, b -> maxOf(a, b) }
+                    }
                 } finally {
                     busy.set(false)
                 }
@@ -248,6 +260,9 @@ class JvmLiteRtLlmEngine(
 
         /** Same as the app's `LiteRtLlmEngine.MAX_OUTPUT_TOKENS`. */
         const val MAX_OUTPUT_TOKENS = 256
+
+        /** Same as the app's `LiteRtLlmEngine.SHORT_PROMPT_CHARS`. */
+        const val SHORT_PROMPT_CHARS = 1000
 
         fun toJson(value: Any?): JsonElement = when (value) {
             null -> JsonNull

@@ -6,6 +6,7 @@ import dev.privateassistant.app.data.LocationDetector
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.TvController
+import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.LiteRtLlmEngine
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
@@ -101,14 +102,21 @@ class AppGraph(context: Context) {
         ) + timeAndLists.tools,
     )
 
-    val llm = LiteRtLlmEngine(
-        modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
-        cacheDir = context.cacheDir,
-        useGpu = { settings.value.llmUseGpu },
-        scope = scope,
-        // Measured on the tablet: 2.5-2.9 GB while loaded, which pushes it into swap and makes Android
-        // kill other apps (docs/MODEL-PLAN.md). Release it soon after use; a reload costs 30-45 s.
-        idleUnloadMillis = 2 * 60_000,
+    /**
+     * Gemma for what the command model passes on, in the compact command format; native tool
+     * declarations only when switched on in Settings → Advanced (AssistantLanguageModel).
+     */
+    val llm = AssistantLanguageModel(
+        LiteRtLlmEngine(
+            modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
+            cacheDir = context.cacheDir,
+            useGpu = { settings.value.llmUseGpu },
+            scope = scope,
+            // Measured on the tablet: 2.5-2.9 GB while loaded with native tools, which pushes it into swap
+            // and makes Android kill other apps (docs/MODEL-PLAN.md). Release it soon after use.
+            idleUnloadMillis = 2 * 60_000,
+        ),
+        nativeTools = { settings.value.llmNativeTools },
     )
 
     /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */

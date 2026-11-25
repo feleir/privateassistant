@@ -18,7 +18,9 @@ import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
 import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.core.HomeConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -36,6 +38,7 @@ import java.io.File
  *
  * Arguments (`-e name value`): `limit` cases (default all), `skipReply` on|off (default on, as in
  * the app), `skipUnderstanding` true|false (default true: every case goes to the language model),
+ * `format` compact|native (default the owner's setting, compact unless changed under Advanced),
  * `minutes` and `everySeconds` for the heat loop.
  *
  * Results are printed as instrumentation status lines, logged under the tag `Bench`, and written to
@@ -101,9 +104,21 @@ class DeviceBenchmark {
         // `-e gpu true|false` overrides the owner's setting for this run only; it is put back afterwards.
         val ownGpu = graph.settings.value.llmUseGpu
         args.getString("gpu")?.let { g -> graph.settings.update { it.copy(llmUseGpu = g == "true") } }
+        // `-e format native|compact` likewise, for the command format.
+        val ownNative = graph.settings.value.llmNativeTools
+        args.getString("format")?.let { f -> graph.settings.update { it.copy(llmNativeTools = f == "native") } }
         val cases = cases()
-        report("device: ${android.os.Build.MODEL} ${android.os.Build.SOC_MODEL}; ${cases.size} cases; skipReply=$skipReply skipUnderstanding=$skipUnderstanding; gpu=${graph.settings.value.llmUseGpu}")
+        report(
+            "device: ${android.os.Build.MODEL} ${android.os.Build.SOC_MODEL}; ${cases.size} cases; skipReply=$skipReply skipUnderstanding=$skipUnderstanding; " +
+                "gpu=${graph.settings.value.llmUseGpu}; format=${if (graph.settings.value.llmNativeTools) "native" else "compact"}",
+        )
         report("before: ${memory()}; ${thermal()}")
+        // How long the screen says "Getting ready…": the model's own load, without its instructions.
+        var loadingSince = 0L
+        val loads = ArrayList<Long>()
+        val watch = launch(Dispatchers.Default) {
+            llm.loading.collect { on -> if (on) loadingSince = SystemClock.elapsedRealtime() else if (loadingSince > 0) loads += SystemClock.elapsedRealtime() - loadingSince }
+        }
         llm.setBenchmark(true)
         val start = SystemClock.elapsedRealtimeNanos()
         val result = try {
@@ -113,11 +128,13 @@ class DeviceBenchmark {
             ).run(cases) { done, total -> if (done % 10 == 0 || done == total) Log.i(TAG, "$done / $total, ${thermal()}") }
         } finally {
             llm.setBenchmark(false)
-            graph.settings.update { it.copy(llmUseGpu = ownGpu) }
-            // 2.5-2.9 GB while loaded: release it now rather than leave the tablet in swap.
+            graph.settings.update { it.copy(llmUseGpu = ownGpu, llmNativeTools = ownNative) }
+            // Gigabytes while loaded: release it now rather than leave the tablet in swap.
             llm.unload()
+            watch.cancel()
         }
         report("wall time: %.1f min".format(ms(start) / 60_000))
+        report("model load (\"Getting ready…\" shown): ${loads.joinToString { "%.1f s".format(it / 1000.0) }.ifEmpty { "not seen" }}")
         report("load and instructions (first request): ${result.warmUpMillis?.let { "%.1f s".format(it / 1000.0) } ?: "n/a"}")
         result.speedLine()?.let(::report)
         report("after: ${memory()}; ${thermal()}")
