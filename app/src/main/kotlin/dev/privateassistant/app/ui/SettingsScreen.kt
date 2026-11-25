@@ -161,6 +161,7 @@ private fun StatusPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
             }
         }
     }
+    DndAccessRow(graph)
     SwitchPressesSection(graph)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton("Run setup again", onClick = onRunSetup)

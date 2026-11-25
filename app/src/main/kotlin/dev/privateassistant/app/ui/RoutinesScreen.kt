@@ -37,11 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.drivers.SwitchPress
+import dev.privateassistant.app.routines.AndroidDnd
 import dev.privateassistant.app.routines.ButtonBinding
 import dev.privateassistant.app.routines.PressClassifier
 import dev.privateassistant.core.DeviceKind
@@ -54,6 +57,7 @@ import dev.privateassistant.core.RoutineTrigger
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.SunEvent
 import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.except
 import dev.privateassistant.core.int
 import dev.privateassistant.core.str
 import kotlinx.coroutines.launch
@@ -84,6 +88,7 @@ fun RoutinesPage(graph: AppGraph) {
 private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (String) -> Unit) {
     val next by graph.routines.nextRun.collectAsStateWithLifecycle()
     Note("A routine does several things at once: by voice, at a time, at sunrise or sunset, or from a button on a wall switch.")
+    DndAccessRow(graph)
     for (r in routines) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
@@ -114,7 +119,13 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
     Problem(graph.routines.store.problem)
 }
 
-private enum class StepKind(val label: String) { ALL_OFF("All lights off"), ROOM("A room"), SCENE("A scene"), TV_OFF("TV off"), FADE("Fade a room") }
+private enum class StepKind(val label: String) {
+    ALL_OFF("All lights off"), ROOM("A room"), SCENE("A scene"), TV_OFF("TV off"), FADE("Fade a room"),
+    DND_ON("Do Not Disturb until…"), DND_OFF("Turn off Do Not Disturb"),
+}
+/** The target of "All lights except…". */
+private const val ALL = "all"
+
 private enum class TriggerKind(val label: String) { VOICE("Voice only"), TIME("At a time"), SUNRISE("At sunrise"), SUNSET("At sunset"), SWITCH("Wall switch") }
 
 private fun kindOf(t: RoutineTrigger?) = when (t) {
@@ -162,7 +173,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     Text("Steps, in order", style = MaterialTheme.typography.titleMedium)
     draft.steps.forEachIndexed { i, step ->
         if (editingStep == i) {
-            StepPicker(step, rooms, lights, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
+            StepPicker(step, rooms, lights, scenes, dndAccess = { DndAccessRow(graph, always = true) }, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
         } else {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(start = 20.dp, end = 8.dp),
@@ -175,7 +186,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
         }
     }
     if (editingStep == draft.steps.size) {
-        StepPicker(null, rooms, lights, scenes, onDone = { s -> draft = draft.copy(steps = draft.steps + s); editingStep = null }, onCancel = { editingStep = null })
+        StepPicker(null, rooms, lights, scenes, dndAccess = { DndAccessRow(graph, always = true) }, onDone = { s -> draft = draft.copy(steps = draft.steps + s); editingStep = null }, onCancel = { editingStep = null })
     } else if (editingStep == null) {
         QuietButton("Add a step") { editingStep = draft.steps.size }
     }
@@ -224,26 +235,38 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepPicker(initial: RoutineStep?, rooms: List<String>, lights: List<String>, scenes: List<String>, onDone: (RoutineStep) -> Unit, onCancel: () -> Unit) {
+private fun StepPicker(
+    initial: RoutineStep?, rooms: List<String>, lights: List<String>, scenes: List<String>,
+    dndAccess: @Composable () -> Unit, onDone: (RoutineStep) -> Unit, onCancel: () -> Unit,
+) {
     val tool = initial as? RoutineStep.Tool
     val fade = initial as? RoutineStep.Fade
+    val dnd = initial as? RoutineStep.DoNotDisturb
+    val lightsTool = tool?.tool == LightsTool.NAME
     val startKind = when {
         fade != null -> StepKind.FADE
+        dnd != null -> if (dnd.on) StepKind.DND_ON else StepKind.DND_OFF
         tool?.tool == SceneTool.NAME -> StepKind.SCENE
         tool?.tool == TvTool.NAME -> StepKind.TV_OFF
-        tool?.tool == LightsTool.NAME && tool.args.str("target") == "all" && tool.args.str("action") == "off" -> StepKind.ALL_OFF
-        tool?.tool == LightsTool.NAME -> StepKind.ROOM
+        lightsTool && tool.args.str("target") == "all" && tool.args.str("action") == "off" && tool.except().isEmpty() -> StepKind.ALL_OFF
+        lightsTool -> StepKind.ROOM
         else -> StepKind.ALL_OFF
     }
     var kind by remember { mutableStateOf(startKind) }
-    var room by remember { mutableStateOf(fade?.target ?: tool?.args?.str("target")?.takeIf { it != "all" && tool.tool == LightsTool.NAME }) }
+    // "all" with [except] is "All lights except…"; null is this room.
+    var room by remember { mutableStateOf(fade?.target ?: tool?.args?.str("target")?.takeIf { lightsTool && (it != "all" || tool.except().isNotEmpty()) }) }
+    var except by remember { mutableStateOf(fade?.except ?: tool?.takeIf { lightsTool }?.except().orEmpty()) }
     var on by remember { mutableStateOf(tool?.args?.str("action") != "off") }
     var brightness by remember { mutableStateOf(tool?.args?.int("brightness")) }
     var white by remember { mutableStateOf(tool?.args?.str("white")) }
     var scene by remember { mutableStateOf(tool?.args?.str("scene") ?: scenes.firstOrNull()) }
+    // A new fade is a fade-out from where the lights are: "slowly turn off the rest".
+    var fromCurrent by remember { mutableStateOf(if (fade != null) fade.fromPercent == null else true) }
     var from by remember { mutableStateOf(fade?.fromPercent ?: 1) }
-    var to by remember { mutableStateOf(fade?.toPercent ?: 80) }
-    var minutes by remember { mutableStateOf(fade?.minutes ?: 15) }
+    var to by remember { mutableStateOf(fade?.toPercent ?: 0) }
+    var minutes by remember { mutableStateOf(fade?.minutes ?: 5) }
+    var dndHour by remember { mutableStateOf(dnd?.takeIf { it.on }?.hour ?: 7) }
+    var dndMinute by remember { mutableStateOf(dnd?.takeIf { it.on }?.minute ?: 0) }
 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).border(2.dp, Ink.Outline, RoundedCornerShape(Dim.ControlRadius)).padding(16.dp),
@@ -254,15 +277,24 @@ private fun StepPicker(initial: RoutineStep?, rooms: List<String>, lights: List<
         }
         @Composable
         fun roomChips() {
+            val allBut = room == ALL
             Text("Which lights", style = MaterialTheme.typography.bodyLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceChip("This room", room == null, { room = null })
-                for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights })).distinct()) ChoiceChip(r, room == r, { room = r })
+                ChoiceChip("This room", room == null, { room = null; except = emptyList() })
+                ChoiceChip("All lights except…", allBut, { room = ALL })
+                for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights && it != ALL })).distinct()) ChoiceChip(r, room == r, { room = r; except = emptyList() })
             }
-            if (lights.isNotEmpty()) {
+            if (allBut) {
+                // Several rooms may be left out: each chip turns on and off on its own.
+                Text("Leave out", style = MaterialTheme.typography.bodyLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (r in (rooms + except).distinct()) ChoiceChip(r, r in except, { except = if (r in except) except - r else except + r })
+                }
+                Note(if (except.isEmpty()) "Nothing left out yet: every light." else "Every light except ${except.joinToString(" and ")}.")
+            } else if (lights.isNotEmpty()) {
                 Text("Or one light", style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { room = l })
+                    for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { room = l; except = emptyList() })
                 }
             }
         }
@@ -293,22 +325,38 @@ private fun StepPicker(initial: RoutineStep?, rooms: List<String>, lights: List<
             }
             StepKind.FADE -> {
                 roomChips()
-                Stepper("From", "$from%", { from = if (from <= 10) 1 else from - 10 }, { from = if (from == 1) 10 else (from + 10).coerceAtMost(100) }, from > 1, from < 100)
-                Stepper("To", "$to%", { to = (to - 10).coerceAtLeast(0) }, { to = (to + 10).coerceAtMost(100) }, to > 0, to < 100)
+                Text("Start from", style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChoiceChip("Current level", fromCurrent, { fromCurrent = true })
+                    ChoiceChip("A set level", !fromCurrent, { fromCurrent = false })
+                }
+                if (fromCurrent) Note("Each light fades from where it is now. Lights that are off stay off.")
+                else Stepper("From", "$from%", { from = if (from <= 10) 1 else from - 10 }, { from = if (from == 1) 10 else (from + 10).coerceAtMost(100) }, from > 1, from < 100)
+                Stepper("To", if (to == 0) "Off" else "$to%", { to = (to - 10).coerceAtLeast(0) }, { to = (to + 10).coerceAtMost(100) }, to > 0, to < 100)
                 Stepper("Over", "$minutes min", { minutes = if (minutes <= 5) (minutes - 1).coerceAtLeast(1) else minutes - 5 }, { minutes = if (minutes < 5) minutes + 1 else (minutes + 5).coerceAtMost(120) }, minutes > 1, minutes < 120)
             }
+            StepKind.DND_ON -> {
+                Stepper("Hour", "%02d".format(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
+                Stepper("Minute", "%02d".format(dndMinute), { dndMinute = (dndMinute + 55) % 60 / 5 * 5 }, { dndMinute = (dndMinute / 5 * 5 + 5) % 60 })
+                Note("The tablet stays quiet until ${RoutineText.clock(dndHour, dndMinute)}. Alarms and timers still ring. It ends earlier when an alarm rings or a routine turns it off.")
+                dndAccess()
+            }
+            StepKind.DND_OFF -> Note("Ends the Do Not Disturb a routine turned on. If someone turned it on by hand, it stays on.")
             StepKind.ALL_OFF, StepKind.TV_OFF -> {}
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val ready = kind != StepKind.SCENE || scene != null
             BigButton(if (initial == null) "Add this step" else "Keep this step", enabled = ready) {
+                val leftOut = if (room == ALL) except else emptyList()
                 onDone(
                     when (kind) {
                         StepKind.ALL_OFF -> RoutineSteps.allLightsOff()
                         StepKind.TV_OFF -> RoutineSteps.tvOff()
                         StepKind.SCENE -> RoutineSteps.scene(scene!!)
-                        StepKind.ROOM -> RoutineSteps.lights(room, on, brightness, white)
-                        StepKind.FADE -> RoutineStep.Fade(room, from, to, minutes)
+                        StepKind.ROOM -> RoutineSteps.lights(room, on, brightness, white, leftOut)
+                        StepKind.FADE -> RoutineStep.Fade(room, if (fromCurrent) null else from, to, minutes, leftOut)
+                        StepKind.DND_ON -> RoutineSteps.doNotDisturb(dndHour, dndMinute)
+                        StepKind.DND_OFF -> RoutineSteps.doNotDisturbOff()
                     },
                 )
             }
@@ -409,6 +457,35 @@ private fun SwitchBinder(graph: AppGraph, bound: RoutineTrigger.WallSwitch?, onB
             QuietButton(if (bound == null) "Press the button now" else "Choose another button") { graph.routines.listenForButton() }
             Note("The button keeps doing whatever it does in the Casambi app as well.")
         }
+    }
+}
+
+/**
+ * "Allow Do Not Disturb access", on Status, on the routine list and in the Do Not Disturb step:
+ * shown while a routine that is on turns Do Not Disturb on (or [always]) and Android has not allowed
+ * it. Not a fault of the home, so Home never mentions it. Checked again on coming back from Android's settings.
+ */
+@Composable
+fun DndAccessRow(graph: AppGraph, always: Boolean = false) {
+    val context = LocalContext.current
+    val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
+    var granted by remember { mutableStateOf(graph.routines.dndAccessGranted) }
+    LifecycleResumeEffect(Unit) {
+        granted = graph.routines.dndAccessGranted
+        onPauseOrDispose {}
+    }
+    if (granted || !(always || graph.routines.usesDoNotDisturb(routines))) return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Allow Do Not Disturb access", style = MaterialTheme.typography.titleMedium)
+            val who = if (always) "This step" else routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name ?: "A routine"
+            Note("$who turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.")
+        }
+        BigButton("Allow") { AndroidDnd.openAccessSettings(context) }
     }
 }
 

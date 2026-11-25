@@ -131,6 +131,18 @@ Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_
 |---|---|---|---|---|---|---|
 | | | | | | | |
 
+## Goodnight and Do Not Disturb
+
+Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts the bedroom at 20 % warm, fades every other light that is on from its own level to off over 5 minutes, and switches the TV off. Unit tests: `GoodnightTest` (core), `RoutineStoreTest` (the upgrade of an untouched old Goodnight).
+
+**Grant once, in user 10.** The permission is per Android user, so it must be given in the profile the app runs in.
+
+1. In the app: Settings → Status (or Settings → Routines) shows "Allow Do Not Disturb access". Press **Allow**.
+2. Android opens its "Do Not Disturb access" list. Find **Private Assistant**, switch it on, confirm, and press Back. The row disappears.
+3. Without touching the tablet: `adb shell cmd notification allow_dnd dev.privateassistant.app --user 10` does the same.
+
+**Check by hand.** Say "good night". The answer is "Goodnight: Do Not Disturb until 7:00, bedroom at 20 percent, other lights fading off over 5 minutes, TV off." The status bar shows the Do Not Disturb icon, and `adb shell dumpsys alarm | grep -A3 DND_END` lists the end alarm. A household alarm still rings, and when it does, Do Not Disturb goes off. If you change Do Not Disturb by hand during the night, the app leaves your setting alone in the morning. After a reboot the end alarm is set again (or Do Not Disturb ends at once if 07:00 has passed).
+
 ## If something fails
 
 The useful things to report:

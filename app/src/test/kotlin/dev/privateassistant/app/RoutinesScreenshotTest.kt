@@ -109,6 +109,39 @@ class RoutinesScreenshotTest {
         shots("41-routine-editor-wake-up-when")
     }
 
+    /** Goodnight: Do Not Disturb until 07:00, the bedroom on low, everything else fading off, TV off. */
+    @Test
+    fun goodnightEditor() {
+        populate()
+        openRoutines()
+        compose.onNodeWithText("Goodnight").performClick()
+        compose.onNodeWithText("Add a step").performScrollTo()
+        shots("52-routine-editor-goodnight")
+    }
+
+    /** The Do Not Disturb step: the same hour and minute steppers as a time trigger, and the permission it needs. */
+    @Test
+    fun doNotDisturbStep() {
+        populate()
+        openRoutines()
+        compose.onNodeWithText("Goodnight").performClick()
+        compose.onAllNodesWithText("Change")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Allow Do Not Disturb access").performScrollTo()
+        compose.onNodeWithText("Keep this step").performScrollTo()
+        shots("53-routine-step-do-not-disturb")
+    }
+
+    /** Fading every light except the bedroom from where it is now to off. */
+    @Test
+    fun fadeEverythingExceptTheBedroom() {
+        populate()
+        openRoutines()
+        compose.onNodeWithText("Goodnight").performClick()
+        compose.onAllNodesWithText("Change")[2].performScrollTo().performClick()
+        compose.onNodeWithText("Keep this step").performScrollTo()
+        shots("54-routine-step-fade-except")
+    }
+
     @Test
     fun pressTheButtonNow() {
         populate()
