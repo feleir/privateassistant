@@ -84,6 +84,50 @@ class ScoringTest {
         assertTrue(Compare.table(listOf(summary, summary)).contains("| negative |"))
     }
 
+    /** A model fine-tuned on the compact format: it sees the short prompt and no tools, and answers with lines. */
+    private val shortModel = object : LlmEngine {
+        override val isAvailable = true
+        val prompts = ArrayList<Pair<String, List<ToolSpec>>>()
+        override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
+            prompts += systemPrompt to tools
+            return object : LlmSession {
+                override suspend fun send(userText: String, preamble: String?) = LlmTurn(
+                    when (userText) {
+                        "turn on the Hall" -> "control_lights target=Hall action=on"
+                        "turn on the Bedroom" -> "control_lights target=Kitchen action=on"
+                        "pause" -> "control_tv action=pause glow=1"
+                        "tell me a joke" -> "chat"
+                        else -> "none"
+                    },
+                )
+                override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("Done.")
+                override fun close() {}
+            }
+        }
+    }
+
+    @Test
+    fun shortFormatIsScoredFromTheCommandLines() = runBlocking {
+        val wanted = setOf("turn on the Hall", "turn on the Bedroom", "pause", "tell me a joke")
+        val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.utterance in wanted && it.before.isEmpty() }
+        val recorder = RecordingEngine(shortModel)
+        val engine = dev.privateassistant.assistant.CompactEngine(recorder, dev.privateassistant.assistant.CompactEngine.Style.SHORT, chatEngine = null)
+        val perCase = ArrayList<RecordedSession?>()
+        var mark = 0
+        val report = EvalRunner(SampleHome.devices, llm = engine, skipUnderstanding = true, veto = false).run(cases) { _, _ ->
+            perCase += recorder.sessions.drop(mark).lastOrNull()
+            mark = recorder.sessions.size
+        }
+        val (prompt, tools) = shortModel.prompts.last()
+        assertTrue(prompt.startsWith(dev.privateassistant.assistant.CompactFormat.SHORT_PROMPT_START) && "Lights:" in prompt, prompt)
+        assertTrue(tools.isEmpty(), "no tool declarations")
+        val s = report.outcomes.mapIndexed { i, o -> Scoring.score(o, perCase[i], engine.specs, compact = true) }.associateBy { it.utterance }
+        s.getValue("turn on the Hall").let { assertTrue(it.passed && it.exact && !it.wrongAction, it.toString()) }
+        s.getValue("turn on the Bedroom").let { assertTrue(!it.passed && it.wrongAction) }
+        s.getValue("pause").let { assertTrue(it.malformed && !it.passed) }
+        s.getValue("tell me a joke").let { assertTrue(!it.wrongAction && it.reply == dev.privateassistant.assistant.CompactEngine.NO_CHAT_REPLY && it.calls.isEmpty()) }
+    }
+
     @Test
     fun schemaProblems() {
         val specs = listOf(TimerTool(TimerManager(CoroutineScope(Dispatchers.Default))).spec)

@@ -166,7 +166,8 @@ def main():
     per_step = args.batch * args.grad_accum
     steps_per_epoch = math.ceil(len(examples) / per_step)
     total = args.max_steps or max(1, int(steps_per_epoch * args.epochs))
-    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.0)
+    # foreach=False: the fused multi-tensor step allocates temporaries for every weight at once (over 1 GB on MPS).
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.0, foreach=False)
     warm = max(1, total // 20)
 
     def factor(s):
@@ -200,10 +201,14 @@ def main():
             loss = batch_loss(model, batch, pad_id, device)
             (loss / args.grad_accum).backward()
             loss_sum += loss.item()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0, foreach=False)
         opt.step()
         sched.step()
         opt.zero_grad(set_to_none=True)
+        if device == "mps":
+            # The MPS allocator's cache grows with every differently shaped batch; without this a long run
+            # creeps past the memory limit.
+            torch.mps.empty_cache()
         if step % 10 == 0 or step == total - 1:
             el = time.time() - start
             mem = f", MPS {torch.mps.driver_allocated_memory() / 1e9:.1f} GB" if device == "mps" else ""

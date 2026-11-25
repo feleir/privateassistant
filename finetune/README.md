@@ -6,7 +6,9 @@ convert it to `.litertlm`. Results, the exact training format and the reasoning 
 
 | File | What it does |
 |---|---|
-| `generate_data.sh` | Writes training conversations (JSONL) with the app's own prompt builder and tools on random homes (`llmeval/.../TrainingData.kt`). The built-in evaluation templates are always held out (any request matching one, with any names, is dropped); pass the blind set's file to hold it out too. |
+| `generate_data.sh` | Writes training conversations (JSONL) with the app's own prompt builder and tools on random homes (`llmeval/.../TrainingData.kt`). The built-in evaluation templates are always held out (any request matching one, with any names, is dropped); pass the blind sets' files to hold them out too. `--format compact`: the short prompt and compact command lines (below). |
+| `dev_eval.py` | Exact match of a checkpoint's compact answers on a generated dev split, per kind of request, with transformers (before conversion). |
+| `convert_functiongemma.py` | FunctionGemma checkpoint → `.litertlm` the way Google's FunctionGemma notebook does it (litert-torch's Gemma 3 270M, int8, context 1024). **Runs on macOS arm64.** |
 | `render.py` | Renders a conversation exactly as LiteRT-LM shows it to the model: the Jinja template stored in the base model's published `.litertlm` (Qwen 3), or the model's Hugging Face template when the file has none (Gemma, FunctionGemma). `--show 2` prints examples, `--count-tokens` lengths. |
 | `train.py` | LoRA (r 16, all projections) or `--full` fine-tuning with transformers + peft. One example per model turn, loss on that turn only, logits computed only for it. Saves `adapter/` and a merged checkpoint. `--device cpu|cuda|mps`. |
 | `convert.py` | Merged checkpoint → `.litertlm` with Google's `litert-torch export_hf` (the exporter behind the litert-community files): int8 weights, **2048-token context** (the app's instructions alone are ~1150–1250 tokens), optional `--template-from` to ship a published file's template, `--model-type function_gemma` for FunctionGemma. |
