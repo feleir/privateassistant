@@ -19,6 +19,8 @@
          alarms need this on Android 12+; granted at install, no prompt), and the ringing screen over the lock screen. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- The wake phrase switches the screen on (from off or from the screen saver) to show the answer. -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <!-- Goodnight's Do Not Disturb (alarms only, until the morning). Listed here, the app appears under
          Settings → Notifications → Do Not Disturb access, where the user has to allow it (per Android user). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
@@ -69,6 +71,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The screen saver: the idle clock, started by Android after the screen timeout while charging.
+             Chosen in Android's Settings → Display → Screen saver; only the system may bind it. -->
+        <service
+            android:name=".ClockDream"
+            android:exported="true"
+            android:label="@string/dream_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.service.dream" android:resource="@xml/dream" />
+        </service>
 
         <service
             android:name=".voice.VoiceService"

@@ -245,9 +245,9 @@ private fun TabletPage(graph: AppGraph) {
     WeatherSetup(graph)
     ToggleRow("Fahrenheit", settings.home.useFahrenheit) { on -> graph.settings.update { it.copy(home = it.home.copy(useFahrenheit = on)) } }
     HorizontalDivider(color = Ink.Hairline)
-    ToggleRow("Dim to a clock when idle", settings.ambientMode, "After two minutes without use the screen shows only the time, dimmer at night. Touch it to bring everything back. From 22:00 to 07:00 the dashboard is dimmer too, either way.") { on ->
-        graph.settings.update { it.copy(ambientMode = on) }
-    }
+    SubHeading("When idle")
+    Note("After Android's screen timeout the tablet shows its screen saver while charging. A touch brings the dashboard back; so do the wake phrase and a ringing alarm. From 22:00 to 07:00 the dashboard is dimmer too.")
+    ScreenSaverSetup()
     if (!homeFirst) {
         HorizontalDivider(color = Ink.Hairline)
         homeScreen()

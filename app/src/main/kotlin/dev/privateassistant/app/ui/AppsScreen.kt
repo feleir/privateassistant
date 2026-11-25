@@ -86,10 +86,11 @@ private enum class AppsView { FAVOURITES, ALL, CHOOSE }
 /**
  * The household's few apps as large tiles, like a TV home screen. Everything
  * else installed on the tablet stays one tap away under "All apps", so this
- * launcher can still fully replace the stock one.
+ * launcher can still fully replace the stock one. [onLaunch] runs a launch, or holds it for Android's
+ * unlock if the tablet locked meanwhile (another app never opens over the lock screen).
  */
 @Composable
-fun AppsScreen(graph: AppGraph) {
+fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() }) {
     val context = LocalContext.current
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val apps by produceState<List<AppEntry>?>(null) { value = withContext(Dispatchers.Default) { loadApps(context) } }
@@ -129,10 +130,10 @@ fun AppsScreen(graph: AppGraph) {
         when (view) {
             AppsView.FAVOURITES ->
                 if (chosen.isEmpty()) EmptyFavourites(hasApps = list.isNotEmpty()) { view = AppsView.CHOOSE }
-                else FavouriteTiles(chosen) { context.launch(it) }
+                else FavouriteTiles(chosen) { app -> onLaunch { context.launch(app) } }
             AppsView.ALL ->
                 if (list.isEmpty()) Note("No other apps are installed on this tablet.")
-                else AllApps(list) { context.launch(it) }
+                else AllApps(list) { app -> onLaunch { context.launch(app) } }
             AppsView.CHOOSE -> ChooseApps(
                 list = list,
                 chosen = chosen,

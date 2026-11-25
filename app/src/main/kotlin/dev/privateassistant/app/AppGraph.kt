@@ -133,7 +133,12 @@ class AppGraph(context: Context) {
     val voice = VoiceController(
         context, settings, models, speaker, scope,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
-        onListeningChanged = { listening -> tv.setDucked(listening) },
+        // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
+        // From the screen saver, the screen saver itself hands over (ClockDream).
+        onListeningChanged = { listening ->
+            tv.setDucked(listening)
+            if (listening && ScreenWake.screenOff(context)) ScreenWake.wake(context, "voice")
+        },
         modelLoading = llm.loading,
         androidSpeech = androidSpeech,
         speechHints = {

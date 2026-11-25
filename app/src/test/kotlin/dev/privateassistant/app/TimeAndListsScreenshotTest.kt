@@ -10,7 +10,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.models.ModelCatalog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.privateassistant.app.ui.AppRoot
+import dev.privateassistant.app.ui.HomeTheme
+import dev.privateassistant.app.ui.ScreenSaverContent
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
@@ -102,8 +107,8 @@ class TimeAndListsScreenshotTest {
         agenda.addReminder("call mum", now.plusDays(1).withHour(17).withMinute(0).toInstant().toEpochMilli())
     }
 
-    private fun show(startIdle: Boolean = false, night: Boolean = false) {
-        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, startIdle = startIdle, nightOverride = night) }
+    private fun show(night: Boolean = false) {
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = night) }
         compose.waitForIdle()
     }
 
@@ -229,12 +234,21 @@ class TimeAndListsScreenshotTest {
         agenda.showRingingForPreview(null)
     }
 
+    /**
+     * An alarm while the screen saver shows: the screen saver shows it at once, then hands over to the
+     * app (ClockDream ends itself), whose ringing screen has the Stop that works.
+     */
     @Test
-    fun ringingShowsOverTheIdleClockAndStops() {
+    fun ringingShowsOverTheScreenSaverAndStopsInTheApp() {
         populate("midnight")
-        show(startIdle = true)
+        var dreaming by mutableStateOf(true)
+        compose.setContent {
+            if (dreaming) HomeTheme { ScreenSaverContent(graph, nightOverride = false) } else AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false)
+        }
         ring(RingKind.ALARM, "Alarm")
         shot("45-ringing-alarm-over-idle")
+        dreaming = false
+        compose.waitForIdle()
         compose.onNodeWithText("Stop").performClick()
         compose.waitForIdle()
         assertTrue(agenda.ringing.value.isEmpty())

@@ -139,30 +139,34 @@ private fun rememberPinCheck(graph: AppGraph, onCorrect: () -> Unit): Triple<Str
 }
 
 /**
- * Shows [content] only when no PIN is set or Settings was unlocked in the last five minutes.
- * Leaving Settings keeps it unlocked for another five minutes.
+ * Shows [content] only when no PIN is set or it was entered in the last five minutes. Leaving keeps it
+ * unlocked for another five minutes. [enabled] false skips the PIN: with a screen lock, Android's own
+ * unlock guards [what] instead ([LockPolicy]), and the PIN is only the fallback for a tablet without one.
  */
 @Composable
-fun PinGate(graph: AppGraph, content: @Composable () -> Unit) {
+fun PinGate(graph: AppGraph, enabled: Boolean = true, what: String = "Settings", content: @Composable () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     var unlocked by remember { mutableStateOf(settings.pinHash == null || PinSession.isUnlocked()) }
     DisposableEffect(Unit) { onDispose { PinSession.extendIfUnlocked() } }
-    if (settings.pinHash == null || unlocked) {
+    if (!enabled || settings.pinHash == null || unlocked) {
         content()
         return
     }
     val (message, attempt, submit) = rememberPinCheck(graph) { unlocked = true }
     Column(Modifier.fillMaxSize().padding(Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dim.Gap, Alignment.CenterVertically)) {
-        PinPad("Enter the PIN to open Settings", message, submit, resetKey = attempt)
+        PinPad("Enter the PIN to open $what", message, submit, resetKey = attempt)
         Box(Modifier.width(560.dp)) { Note(FORGOTTEN_PIN) }
     }
 }
 
-/** [ConfirmButton], but when a PIN is set the confirmation also asks for it. */
+/**
+ * [ConfirmButton], but when a PIN is set the confirmation also asks for it. With a screen lock the
+ * tablet was unlocked to get here, so a plain confirmation is enough.
+ */
 @Composable
 fun PinConfirmButton(graph: AppGraph, label: String, question: String, confirmLabel: String, onConfirm: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    if (settings.pinHash == null) {
+    if (settings.pinHash == null || LocalDeviceSecure.current) {
         ConfirmButton(label, question, confirmLabel, onConfirm)
         return
     }
@@ -191,10 +195,16 @@ fun PinSettings(graph: AppGraph) {
     var attempt by remember { mutableStateOf(0) }
     var saved by remember { mutableStateOf(false) }
 
+    val secure = LocalDeviceSecure.current
     Text("PIN for Settings", style = MaterialTheme.typography.titleMedium)
     Note(
-        if (settings.pinHash == null) "Optional. With a PIN, opening Settings and removing the lights, TV or downloads asks for it. Settings then stays open for five minutes."
-        else "Set. Settings asks for it, and stays open for five minutes after. Removing the lights, the TV or a download also asks for it.",
+        when {
+            secure -> "The tablet's own screen lock protects Settings, Apps and other apps: over the lock screen only the dashboard, voice and alarms work. " +
+                "This PIN is used only if the screen lock is removed." + if (settings.pinHash == null) "" else " A PIN is set."
+            settings.pinHash == null -> "Optional. With a PIN, opening Settings or Apps and removing the lights, TV or downloads asks for it. They then stay open for five minutes. " +
+                "A screen lock set in Android's settings does this instead, and keeps the dashboard usable over the lock screen."
+            else -> "Set. Settings and Apps ask for it, and stay open for five minutes after. Removing the lights, the TV or a download also asks for it."
+        },
     )
     if (saved) Text("PIN saved.", style = MaterialTheme.typography.bodyMedium, color = Ink.Timer)
     if (!setting) {

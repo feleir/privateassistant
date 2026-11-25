@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import androidx.compose.runtime.snapshots.Snapshot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -94,8 +95,12 @@ class MotionAndReadinessTest {
         show()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Open Kitchen").performClick()
+        // With the clock paused nothing pumps the main looper, so a tap's state change is never announced
+        // to the recomposer unless something else is; announce it, as the running looper does on the tablet.
+        Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(50)
         compose.onNodeWithText("Done").performClick()
+        Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(50)
         compose.onNodeWithText("Done").assertDoesNotExist()
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)

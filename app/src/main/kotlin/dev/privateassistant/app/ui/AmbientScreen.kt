@@ -17,12 +17,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,24 +50,44 @@ fun onLine(devices: List<Device>, hiddenOnHome: Set<String> = emptySet()): Strin
 }
 
 /**
- * What the tablet shows when nobody is using it: time, date, temperature and
- * running timers on black. The block moves a little every minute so nothing is
- * burned into the panel, and any touch brings the dashboard back.
+ * The screen saver's page ([dev.privateassistant.app.ClockDream]): the idle clock, and over it whatever
+ * rings, so an alarm shows even in the moment before the dashboard takes over. [onBrightness] gets the
+ * window level for the screen saver ([ScreenBrightness.dream]) now and whenever night begins or ends.
  */
 @Composable
-fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () -> Unit) {
+fun ScreenSaverContent(graph: AppGraph, nightOverride: Boolean? = null, onBrightness: (Float) -> Unit = {}) {
+    val now by minuteClock()
+    val night = nightOverride ?: isNight(now)
+    val context = LocalContext.current
+    LaunchedEffect(night) { onBrightness(ScreenBrightness.dream(night, ScreenBrightness.system(context.contentResolver))) }
+    Box(Modifier.fillMaxSize()) {
+        AmbientScreen(graph, nightOverride = night)
+        RingingOverlay(graph, night)
+    }
+}
+
+@Composable
+private fun minuteClock() = produceState(LocalDateTime.now()) {
+    while (true) {
+        value = LocalDateTime.now()
+        delay(1000L * (60 - value.second).coerceAtLeast(1))
+    }
+}
+
+/**
+ * What the tablet shows when nobody is using it, as its screen saver: time, date, temperature and
+ * running timers on black. The block moves a little every minute so nothing is burned into the panel.
+ * [onWake] makes it touchable; the screen saver leaves it null, since there a touch ends the dream itself.
+ */
+@Composable
+fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -> Unit)? = null) {
     val weather by graph.weather.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val alarms by graph.timeAndLists.agenda.alarms.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val now by produceState(LocalDateTime.now()) {
-        while (true) {
-            value = LocalDateTime.now()
-            delay(1000L * (60 - value.second).coerceAtLeast(1))
-        }
-    }
+    val now by minuteClock()
     val night = nightOverride ?: isNight(now)
     // The idle screen is black in every theme, so its colours do not follow the theme.
     val ink = if (night) Color(0xFFB8793A) else Color(0xFFE8ECF1)
@@ -75,7 +97,10 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
     val drift = listOf(0 to 0, 14 to 8, 0 to 16, -14 to 8)[now.minute % 4]
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show the dashboard", onClick = onWake),
+        Modifier.fillMaxSize().background(Color.Black).then(
+            if (onWake == null) Modifier
+            else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show the dashboard", onClick = onWake),
+        ),
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.offset(drift.first.dp, drift.second.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +43,11 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -63,20 +68,20 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
-import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.app.ScreenWake
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val IDLE_MILLIS = 2 * 60_000L
-
 /**
  * The app's frame: a slim rail, the current screen, and the assistant bar under
- * every screen. It also decides when to fall back to the idle clock, how bright
- * the window is ([ScreenBrightness]) and how the system bars look ([SystemBars]).
+ * every screen. It also decides how bright the window is ([ScreenBrightness]), when the screen
+ * stays on ([dev.privateassistant.app.ScreenWake]), how the system bars look ([SystemBars]) and what
+ * opens over the lock screen ([LockPolicy]). Idling is Android's screen timeout and screen saver.
  *
  * @param launcher where the launcher is; the activity passes its own so the Home key can reach it.
  * @param onScreenBrightness the window brightness 0–1, or null for the system's; called on every change.
- * @param startIdle test hook: show the idle screen immediately (when [launcher] is not given).
+ * @param onKeepScreenOn whether the window keeps the screen on (while talking or ringing); called on every change.
+ * @param lockGate Android's lock screen; none (never locked) when not given, as in previews.
  * @param nightOverride test hook: force night (22:00–07:00) on or off instead of reading the clock.
  */
 @Composable
@@ -84,11 +89,13 @@ fun AppRoot(
     graph: AppGraph,
     onVoiceSettingChanged: () -> Unit,
     onScreenBrightness: (Float?) -> Unit = {},
-    startIdle: Boolean = false,
+    onKeepScreenOn: (Boolean) -> Unit = {},
     nightOverride: Boolean? = null,
     launcher: LauncherState? = null,
+    lockGate: LockGate? = null,
 ) {
-    val nav = launcher ?: remember { LauncherState(startIdle) }
+    val nav = launcher ?: remember { LauncherState() }
+    val gate = lockGate ?: remember { LockGate.none() }
     val themeSettings by graph.settings.settings.collectAsStateWithLifecycle()
     val forecast by graph.weather.collectAsStateWithLifecycle()
     val now by produceState(java.time.LocalDateTime.now()) {
@@ -103,12 +110,14 @@ fun AppRoot(
     val wanted = if (night) Palettes.Night else Palettes.resolve(themeSettings.theme, Palettes.isDaylight(now, today?.sunrise, today?.sunset), themeSettings.nightTheme)
     var shown by remember { mutableStateOf(wanted) }
     var chosen by remember { mutableStateOf(themeSettings.theme to themeSettings.nightTheme) }
-    // A theme the household picks applies at once. A change caused by sunrise or sunset waits until the
-    // idle clock is showing (or happens at once if idling is off), so the screen never flips in someone's hands.
-    LaunchedEffect(wanted, nav.idle, themeSettings.theme, themeSettings.nightTheme, themeSettings.ambientMode) {
+    var appliedAt by remember { mutableIntStateOf(nav.resets) }
+    // A theme the household picks applies at once. A change caused by sunrise, sunset or 22:00 waits until
+    // the dashboard is next shown afresh (back from the screen saver, Home), so it never flips in someone's hands.
+    LaunchedEffect(wanted, nav.resets, themeSettings.theme, themeSettings.nightTheme) {
         val picked = themeSettings.theme to themeSettings.nightTheme
-        if (picked != chosen || nav.idle || !themeSettings.ambientMode || !themeSettings.onboardingDone) shown = wanted
+        if (picked != chosen || nav.resets != appliedAt || !themeSettings.onboardingDone) shown = wanted
         chosen = picked
+        appliedAt = nav.resets
     }
     HomeTheme(shown) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
@@ -121,7 +130,7 @@ fun AppRoot(
         // screen, or a light hidden from Home) does it need a message: naming the light, with Retry.
         LaunchedEffect(Unit) {
             graph.lightRequests.failed.collect { failure ->
-                val homeShown = nav.screen == Screen.HOME && !nav.idle && graph.settings.value.onboardingDone && !nav.rerunSetup
+                val homeShown = nav.screen == Screen.HOME && graph.settings.value.onboardingDone && !nav.rerunSetup
                 if (!needsMessage(failure, homeShown, graph.settings.value.home.hiddenOnHome)) return@collect
                 val text = failureMessage(failure)
                 if (snackbar.isShowing(text)) return@collect
@@ -136,26 +145,33 @@ fun AppRoot(
         BackHandler(enabled = true) { nav.screen = Screen.HOME }
 
         val onboarding = !settings.onboardingDone || nav.rerunSetup
-        val voiceBusy = voice.phase == VoicePhase.LISTENING || voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING
 
-        // Idle after two minutes without touch or speech. Voice activity and a finishing timer wake the screen.
-        LaunchedEffect(nav.activity, settings.ambientMode, onboarding, voiceBusy) {
-            nav.countdownRestarted()
-            if (settings.ambientMode && !onboarding && !voiceBusy) {
-                delay(IDLE_MILLIS)
-                nav.screen = Screen.HOME
-                nav.idle = true
+        // The dashboard's brightness, recomputed as night begins and ends (night is re-read every minute).
+        // The screen saver dims itself (ClockDream).
+        val context = LocalContext.current
+        LaunchedEffect(night) { onScreenBrightness(ScreenBrightness.dashboard(night, ScreenBrightness.system(context.contentResolver))) }
+        // Otherwise Android's screen timeout applies, and after it the screen saver.
+        val keepOn = ScreenWake.keepOn(ringing.isNotEmpty(), voice)
+        LaunchedEffect(keepOn) { onKeepScreenOn(keepOn) }
+        val bars = SystemBars.of(shown, ringing.isNotEmpty() && !onboarding)
+        LaunchedEffect(bars) { context.findActivity()?.applySystemBars(bars) }
+
+        // What opens over the lock screen. A page left open when the tablet locked goes back to the dashboard.
+        val lock = gate.state
+        val pinSet = settings.pinHash != null
+        val screenBlocked = LockPolicy.access(LockPolicy.of(nav.screen), lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE
+        val setupBlocked = onboarding && LockPolicy.access(Destination.SETUP, lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE
+        val screen = if (screenBlocked) Screen.HOME else nav.screen
+        LaunchedEffect(screenBlocked) { if (screenBlocked) nav.screen = Screen.HOME }
+        val pinApplies = LockPolicy.pinApplies(lock)
+        // Settings and Apps ask for Android's unlock first while the lock screen is up; a cancelled unlock stays here.
+        fun go(target: Screen, section: SettingsSection? = null) {
+            gate.open(LockPolicy.of(target), pinSet, beforeUnlock = { nav.leaving() }) {
+                if (section != null) nav.section = section
+                nav.screen = target
             }
         }
-        LaunchedEffect(Unit) { graph.timeAndLists.agenda.started.collect { nav.touched() } }
-        val idleClock = nav.idle && !onboarding && !voiceBusy && voice.notice == null && voice.reply.isEmpty()
-
-        // One brightness for (idle clock, night), recomputed whenever either changes: night is re-read every minute,
-        // so an idle clock started at 21:59 dims at 22:00 and one from the night brightens at 07:00.
-        val context = LocalContext.current
-        LaunchedEffect(idleClock, night) { onScreenBrightness(ScreenBrightness.level(idleClock, night, ScreenBrightness.system(context.contentResolver))) }
-        val bars = SystemBars.of(shown, idleClock, ringing.isNotEmpty() && !onboarding)
-        LaunchedEffect(bars) { context.findActivity()?.applySystemBars(bars) }
+        val locked = Screen.entries.filter { LockPolicy.access(LockPolicy.of(it), lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE }.toSet()
 
         Surface(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -168,44 +184,43 @@ fun AppRoot(
             },
             color = MaterialTheme.colorScheme.background,
         ) {
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { CompositionLocalProvider(LocalDeviceSecure provides lock.deviceSecure) {
                 when {
+                    // Setup shows network passwords and pairs the TV: not over the lock screen.
+                    setupBlocked -> UnlockToContinue(if (settings.onboardingDone) "continue setting up" else "set it up") {
+                        gate.open(Destination.SETUP, pinSet, beforeUnlock = { nav.leaving() }) {}
+                    }
                     onboarding -> OnboardingScreen(graph, onVoiceSettingChanged) {
                         graph.settings.update { it.copy(onboardingDone = true) }
                         nav.rerunSetup = false
                         nav.screen = Screen.HOME
                     }
-                    idleClock -> AmbientScreen(graph, nightOverride = nightOverride) { nav.touched() }
                     // The Home key bumps resets: everything below is composed afresh, so every panel and dialog closes.
                     else -> key(nav.resets) { Row(Modifier.fillMaxSize()) {
-                        Rail(nav.screen) { nav.screen = it }
+                        Rail(screen, locked) { go(it) }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(end = Dim.Pad, top = Dim.Pad, bottom = Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                             Box(Modifier.weight(1f).fillMaxWidth()) {
-                                when (nav.screen) {
-                                    Screen.HOME -> HomeScreen(graph) {
-                                        nav.section = it
-                                        nav.screen = Screen.SETTINGS
+                                when (screen) {
+                                    Screen.HOME -> HomeScreen(graph) { go(Screen.SETTINGS, it) }
+                                    // Without a screen lock, a PIN (when set) guards Apps and Settings for five minutes at a time.
+                                    Screen.APPS -> PinGate(graph, enabled = pinApplies, what = "Apps") {
+                                        AppsScreen(graph) { launch -> gate.open(Destination.OTHER_APP, pinSet, go = launch) }
                                     }
-                                    Screen.APPS -> AppsScreen(graph)
-                                    // With a PIN set, Settings asks for it unless it was unlocked in the last five minutes.
-                                    Screen.SETTINGS -> PinGate(graph) { SettingsScreen(graph, nav.section, { nav.section = it }, onVoiceSettingChanged) { nav.rerunSetup = true } }
+                                    Screen.SETTINGS -> PinGate(graph, enabled = pinApplies) { SettingsScreen(graph, nav.section, { nav.section = it }, onVoiceSettingChanged) { nav.rerunSetup = true } }
                                 }
                             }
-                            AssistantBar(graph) {
-                                nav.section = SettingsSection.VOICE
-                                nav.screen = Screen.SETTINGS
-                            }
+                            AssistantBar(graph) { go(Screen.SETTINGS, SettingsSection.VOICE) }
                         }
                     } }
                 }
-                // A ringing timer, alarm or reminder covers everything, the idle clock included.
+                // A ringing timer, alarm or reminder covers everything, over the lock screen too.
                 if (!onboarding) RingingOverlay(graph, night)
                 // At the bottom, as M3 places it, just above the assistant bar so it never covers it.
                 // In the palette's own inverse (its text colour as the surface), not M3's stock purple action.
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = AssistantBarHeight + Dim.Gap * 2)) {
                     Snackbar(it, containerColor = Ink.Text, contentColor = Ink.Background, actionColor = Ink.Background)
                 }
-            }
+            } }
         }
     }
 }
@@ -215,10 +230,11 @@ private fun SnackbarHostState.isShowing(text: String): Boolean = currentSnackbar
 
 /**
  * Three destinations, each a 72 dp target with its name written out. With larger text the rail widens to
- * keep each name on one line, rather than breaking "Settings" in two.
+ * keep each name on one line, rather than breaking "Settings" in two. Over the lock screen the [locked]
+ * ones carry a small padlock: a tap asks for Android's unlock first.
  */
 @Composable
-private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
+private fun Rail(current: Screen, locked: Set<Screen>, onSelect: (Screen) -> Unit) {
     Column(
         Modifier.widthIn(min = 96.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).fillMaxHeight().padding(vertical = Dim.Pad, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,20 +250,33 @@ private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
                     .background(if (selected) Ink.Raised else Ink.Background)
                     .focusRing()
                     .clickable(role = Role.Tab) { onSelect(s) }
-                    .semantics { this.selected = selected },
+                    .semantics {
+                        this.selected = selected
+                        if (s in locked) stateDescription = "Locked"
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    when (s) {
-                        Screen.HOME -> Icons.Default.Home
-                        Screen.APPS -> Icons.Default.Apps
-                        Screen.SETTINGS -> Icons.Default.Settings
-                    },
-                    contentDescription = null,
-                    tint = if (selected) Ink.Text else Ink.TextSecondary,
-                    modifier = Modifier.size(28.dp),
-                )
+                Box {
+                    Icon(
+                        when (s) {
+                            Screen.HOME -> Icons.Default.Home
+                            Screen.APPS -> Icons.Default.Apps
+                            Screen.SETTINGS -> Icons.Default.Settings
+                        },
+                        contentDescription = null,
+                        tint = if (selected) Ink.Text else Ink.TextSecondary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    if (s in locked) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = Ink.TextSecondary,
+                            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 4.dp).size(16.dp).background(if (selected) Ink.Raised else Ink.Background, RoundedCornerShape(4.dp)),
+                        )
+                    }
+                }
                 Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp))
                 Box(Modifier.padding(top = 4.dp).width(28.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink.Text else Ink.Background))
             }
@@ -262,7 +291,7 @@ private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
     else -> null
 }
 
-/** Transparent bars over the page, icons dark or light to suit it, hidden on the idle clock and the ringing screen. */
+/** Transparent bars over the page, icons dark or light to suit it, hidden on the ringing screen. */
 private fun ComponentActivity.applySystemBars(bars: SystemBars) {
     val style = if (bars.darkIcons) SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) else SystemBarStyle.dark(AndroidColor.TRANSPARENT)
     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)

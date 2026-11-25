@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Home</string>
+    <!-- The screen saver's name in Android's Settings → Display → Screen saver. -->
+    <string name="dream_name">Private Assistant clock</string>
 </resources>

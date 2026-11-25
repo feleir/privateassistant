@@ -9,13 +9,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import dev.privateassistant.app.App
 import dev.privateassistant.app.MainActivity
 import dev.privateassistant.app.R
+import dev.privateassistant.app.ScreenWake
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.core.Agenda
@@ -153,13 +150,13 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
         }
     }
 
-    /** As the home app the activity may usually be started from here; the notification covers the cases where it may not. */
+    /**
+     * Switches the screen on (also ending a screen saver) and brings the activity forward over the lock
+     * screen. As the home app the activity may usually be started from here; the full-screen
+     * notification covers the cases where it may not.
+     */
     private fun bringToFront() {
-        runCatching {
-            context.startActivity(
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-            )
-        }
+        ScreenWake.wake(context, "ringing")
     }
 
     private fun notify(r: Ringing) {
@@ -167,7 +164,7 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
             notifications.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Timers, alarms and reminders", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
             )
-            val open = PendingIntent.getActivity(context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val open = PendingIntent.getActivity(context, 2, ScreenWake.intent(context), PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_alarm)
                 .setContentTitle(r.title)
@@ -181,17 +178,6 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
         }
     }
 
-    /** While something rings, the activity shows over the lock screen and switches the screen on. */
-    fun attach(activity: ComponentActivity) {
-        activity.lifecycleScope.launch {
-            activity.repeatOnLifecycle(Lifecycle.State.CREATED) {
-                agenda.ringing.map { it.isNotEmpty() }.distinctUntilChanged().collect { on ->
-                    activity.setShowWhenLocked(on)
-                    activity.setTurnScreenOn(on)
-                }
-            }
-        }
-    }
 
     companion object {
         const val ACTION_DUE = "dev.privateassistant.app.action.TIME_DUE"

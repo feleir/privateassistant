@@ -27,9 +27,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.ui.AmbientScreen
+import dev.privateassistant.app.ui.ScreenSaverContent
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeTheme
+import dev.privateassistant.app.ui.LockGate
+import dev.privateassistant.app.ui.LockState
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
@@ -213,6 +215,37 @@ class ScreenshotTest {
         shot("27-settings-appearance")
     }
 
+    /** Over Android's lock screen: the whole dashboard works; Apps and Settings carry a padlock and ask for the unlock. */
+    @Test
+    fun dashboardOverTheLockScreen() {
+        populate()
+        val locked = LockGate(read = { LockState(keyguardLocked = true, deviceSecure = true) }) { it(false) }
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false, lockGate = locked) }
+        shot("63-dashboard-over-lock-screen")
+        // Settings stays shut: the unlock was cancelled.
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText("Privacy").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun setupWaitsForTheUnlock() {
+        populate(done = false)
+        val locked = LockGate(read = { LockState(keyguardLocked = true, deviceSecure = true) }) { it(false) }
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false, lockGate = locked) }
+        shot("64-setup-unlock-first")
+    }
+
+    @Test
+    fun settingsScreenSaverRow() {
+        populate()
+        show()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("This tablet")[0].performClick()
+        compose.onNodeWithText("Open screen saver settings").performScrollTo()
+        shot("65-settings-screen-saver")
+    }
+
     @Test
     fun roomIconChooser() {
         populate()
@@ -268,14 +301,14 @@ class ScreenshotTest {
         populate()
         graph.timers.start(540, "pasta")
         alarmSoon()
-        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
+        compose.setContent { HomeTheme { ScreenSaverContent(graph, nightOverride = false) } }
         shot("11-idle-day")
     }
 
     @Test
     fun idleClockAtNight() {
         populate()
-        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = true) {} } }
+        compose.setContent { HomeTheme { ScreenSaverContent(graph, nightOverride = true) } }
         shot("12-idle-night")
     }
 
@@ -542,7 +575,7 @@ class ScreenshotTest {
     fun idleWithThingsOn() {
         populate()
         alarmSoon()
-        compose.setContent { HomeTheme { AmbientScreen(graph, nightOverride = false) {} } }
+        compose.setContent { HomeTheme { ScreenSaverContent(graph, nightOverride = false) } }
         compose.onNodeWithText("On: Kitchen, Living Room, TV").assertExists()
         shot("39-idle-on-line")
     }

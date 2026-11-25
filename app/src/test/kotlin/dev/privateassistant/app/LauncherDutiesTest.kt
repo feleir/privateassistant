@@ -1,6 +1,11 @@
 package dev.privateassistant.app
 
+import android.app.KeyguardManager
 import android.app.role.RoleManager
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -11,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
+import dev.privateassistant.app.diag.Pin
 import dev.privateassistant.app.diag.PinSession
 import dev.privateassistant.app.ui.Screen
 import dev.privateassistant.app.ui.ScreenBrightness
@@ -41,9 +47,10 @@ import org.robolectric.annotation.Config
 
 /**
  * The launcher's duties in the real [MainActivity] (UX-TIER1-AUDIT §4 #1, LCH-01, LCH-04, LCH-10):
- * the Home key and coming back from another app return to the dashboard, the window brightness
- * leaves the idle level on waking, the bar icons suit the palette, and Settings > This tablet asks
- * Android for the home role. The policies themselves are in [LauncherPolicyTest].
+ * the Home key and coming back after the screen saver return to the dashboard, the screen timeout is
+ * Android's, the bar icons suit the palette, Settings > This tablet asks Android for the home role, and
+ * nothing sensitive opens over Android's lock screen. The policies themselves are in [LauncherPolicyTest]
+ * and [LockPolicyTest].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
@@ -108,11 +115,29 @@ class LauncherDutiesTest {
 
     private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
 
-    private fun goIdle() {
-        compose.runOnUiThread { launcher.idle = true }
+    private val keyguard get() = shadowOf(activity.getSystemService(KeyguardManager::class.java))
+
+    /** The tablet's lock screen: up or not, and whether it needs a PIN, pattern or password. */
+    private fun lockScreen(locked: Boolean, secure: Boolean = true) {
+        keyguard.setIsDeviceSecure(secure)
+        keyguard.setIsKeyguardSecure(secure)
+        keyguard.setKeyguardLocked(locked)
+        compose.runOnUiThread { activity.lockGate.refresh() }
         compose.waitForIdle()
-        assertEquals("the idle clock should be showing", 0, count("Settings"))
     }
+
+    /** The screen saver ran, or the screen was off: the activity was stopped and started again. */
+    private fun awayAndBack() {
+        compose.runOnUiThread { activityRule.controller.pause().stop().restart().resume() }
+        compose.waitForIdle()
+    }
+
+    private fun openSettings() {
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun settingsShown() = count("Privacy") > 0
 
     @Test
     fun homeKeyClosesTheRoomPanel() {
@@ -137,14 +162,6 @@ class LauncherDutiesTest {
     }
 
     @Test
-    fun homeKeyWakesTheIdleClock() {
-        goIdle()
-        deliver(homeKey())
-        assertFalse(launcher.idle)
-        compose.onNodeWithContentDescription("Open Living Room").assertIsDisplayed()
-    }
-
-    @Test
     fun otherIntentsLeaveThePanelOpen() {
         compose.onNodeWithContentDescription("Open Living Room").performClick()
         // A ringing alarm brings the activity forward with a plain intent: that must not close what is open.
@@ -153,24 +170,121 @@ class LauncherDutiesTest {
     }
 
     @Test
-    fun comingBackFromAnotherAppShowsTheDashboardNotTheIdleClock() {
-        // Two minutes in another app: the idle countdown ran out meanwhile. Then the activity is started again.
-        goIdle()
-        compose.runOnUiThread { activityRule.controller.pause().stop().restart().start().resume() }
+    fun comingBackAfterTheScreenSaverShowsTheDashboard() {
+        openSettings()
+        compose.onAllNodesWithText("Privacy")[0].performClick()
         compose.waitForIdle()
-        assertFalse(launcher.idle)
+        awayAndBack()
+        assertEquals(Screen.HOME, launcher.screen)
         compose.onNodeWithContentDescription("Open Living Room").assertIsDisplayed()
     }
 
     @Test
-    fun wakingNeverLeavesTheWindowAtTheIdleLevel() {
-        goIdle()
-        val idle = activity.window.attributes.screenBrightness
-        assertTrue("idle dims the window ($idle)", idle in 0f..ScreenBrightness.IDLE_DAY)
-        deliver(homeKey())
-        // By day the system's own level (no override), at night the night level: never the idle one.
-        val woken = activity.window.attributes.screenBrightness
-        assertTrue("woken at $woken", woken < 0f || woken == ScreenBrightness.NIGHT)
+    fun comingBackFromAndroidsScreenSaverSettingsKeepsThePage() {
+        openSettings()
+        compose.onAllNodesWithText("This tablet")[0].performClick()
+        compose.onNodeWithText("Open screen saver settings").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(Settings.ACTION_DREAM_SETTINGS, shadowOf(activity).nextStartedActivity?.action)
+        awayAndBack()
+        assertEquals(Screen.SETTINGS, launcher.screen)
+        assertEquals(SettingsSection.TABLET, launcher.section)
+    }
+
+    @Test
+    fun theScreenTimeoutIsAndroidsAndTheDashboardShowsOverTheLockScreen() {
+        val flags = activity.window.attributes.flags
+        assertEquals("no keep-screen-on while idle, or the screen saver never starts", 0, flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        assertTrue(shadowOf(activity).showWhenLocked)
+        assertFalse("only a wake phrase or an alarm switches the screen on", shadowOf(activity).turnScreenOn)
+        // A wake from the screen saver or the screen off (ScreenWake) asks for the screen on.
+        deliver(ScreenWake.intent(activity))
+        assertTrue(shadowOf(activity).turnScreenOn)
+    }
+
+    @Test
+    fun theDashboardBrightnessIsTheSystemsByDayAndDimAtNight() {
+        val level = activity.window.attributes.screenBrightness
+        if (isNight()) assertEquals(ScreenBrightness.NIGHT, level) else assertTrue("by day no override ($level)", level < 0f)
+    }
+
+    // --- The lock screen ---
+
+    @Test
+    fun overTheLockScreenSettingsAsksForAndroidsUnlock() {
+        lockScreen(locked = true)
+        openSettings()
+        assertFalse("Settings opened over the lock screen", settingsShown())
+        assertEquals(Screen.HOME, launcher.screen)
+        compose.onNodeWithContentDescription("Open Living Room").assertIsDisplayed()
+
+        // The owner unlocks on Android's prompt: Settings opens, without the app's PIN.
+        keyguard.setKeyguardLocked(false)
+        compose.waitForIdle()
+        assertEquals(Screen.SETTINGS, launcher.screen)
+        assertTrue(settingsShown())
+    }
+
+    @Test
+    fun aCancelledUnlockStaysOnTheDashboard() {
+        lockScreen(locked = true)
+        compose.onNodeWithText("Apps").performClick()
+        compose.waitForIdle()
+        // Still locked when the prompt goes away: cancelled.
+        keyguard.setKeyguardLocked(true)
+        compose.waitForIdle()
+        assertEquals(Screen.HOME, launcher.screen)
+        assertEquals("the apps list opened over the lock screen", 0, count("All apps"))
+    }
+
+    @Test
+    fun theRailMarksWhatNeedsTheUnlock() {
+        val locked = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Locked")
+        assertEquals(0, compose.onAllNodes(locked).fetchSemanticsNodes().size)
+        lockScreen(locked = true)
+        assertEquals("Apps and Settings", 2, compose.onAllNodes(locked).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aPageLeftOpenWhenTheTabletLocksGoesBackToTheDashboard() {
+        openSettings()
+        assertTrue(settingsShown())
+        // The tablet locks itself (screen timeout); the activity is shown over the lock screen again.
+        lockScreen(locked = true)
+        assertFalse("Settings stayed open over the lock screen", settingsShown())
+        assertEquals(Screen.HOME, launcher.screen)
+    }
+
+    @Test
+    fun withAScreenLockThePinIsNotAskedFor() {
+        graph.settings.update { it.copy(pinHash = Pin.hash("4321")) }
+        lockScreen(locked = false, secure = true)
+        openSettings()
+        assertEquals(0, count("Enter the PIN to open Settings"))
+        assertTrue(settingsShown())
+    }
+
+    @Test
+    fun withoutAScreenLockThePinGuardsSettingsAndApps() {
+        graph.settings.update { it.copy(pinHash = Pin.hash("4321")) }
+        lockScreen(locked = false, secure = false)
+        openSettings()
+        assertEquals(1, count("Enter the PIN to open Settings"))
+        assertFalse(settingsShown())
+        compose.onNodeWithText("Apps").performClick()
+        compose.waitForIdle()
+        assertEquals(1, count("Enter the PIN to open Apps"))
+    }
+
+    @Test
+    fun setupWaitsForTheUnlock() {
+        graph.settings.update { it.copy(onboardingDone = false) }
+        lockScreen(locked = true)
+        compose.onNodeWithText("Unlock the tablet to set it up").assertIsDisplayed()
+        compose.onNodeWithText("Unlock").performClick()
+        keyguard.setKeyguardLocked(false)
+        compose.waitForIdle()
+        assertEquals(0, count("Unlock the tablet to set it up"))
     }
 
     @Test
