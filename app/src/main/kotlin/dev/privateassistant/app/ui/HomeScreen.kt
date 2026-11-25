@@ -132,7 +132,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val scenes = devices.filter { it.kind == DeviceKind.SCENE }
     val tv = devices.firstOrNull { it.kind == DeviceKind.TV }
     // When the tablet itself has lost the lights, every room is out for one shared reason: one line, not one per card.
-    val linkDown = rooms.isNotEmpty() && lightsStatus != DriverStatus.CONNECTED && rooms.all { it.allSilent }
+    val linkDown = lightsDown(rooms)
     val fault = homeFault(health, linkDown)
     var openRoom by remember { mutableStateOf<String?>(null) }
     var remoteOpen by remember { mutableStateOf(false) }

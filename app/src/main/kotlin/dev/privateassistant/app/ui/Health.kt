@@ -73,6 +73,9 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
     val lightsItem = when {
         lights == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", NONE, "Not set up yet.", L, "Set up")
         lights == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", W, "${units.size} lights connected.", L, "Open")
+        // Not one light answering is an outage (often a Bluetooth link that keeps dropping), so Home shows it.
+        lights == DriverStatus.CONNECTED && silent.size == units.size ->
+            HealthItem("Lights", BAD, "None of the lights is answering. The tablet may be too far from the nearest light.", L, "Fix")
         lights == DriverStatus.CONNECTED -> {
             val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
             HealthItem("Lights", BAD, "No signal from $names. Check the wall switch.", L, "Details", showOnHome = false)

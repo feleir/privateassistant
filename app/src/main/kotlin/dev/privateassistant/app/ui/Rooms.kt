@@ -173,3 +173,10 @@ object RoomEdits {
     fun setHidden(cfg: HomeConfig, ids: Collection<String>, hidden: Boolean): HomeConfig =
         cfg.copy(hiddenOnHome = if (hidden) cfg.hiddenOnHome + ids else cfg.hiddenOnHome - ids.toSet())
 }
+
+/**
+ * The lights are out as a whole: Home has rooms and not one light in any of them answers. Whatever the
+ * driver says (it can report "connected" while the Bluetooth link keeps dropping), that is an outage for
+ * Home to show, unlike a light or two at a wall switch, which is a Settings matter.
+ */
+fun lightsDown(rooms: List<Room>): Boolean = rooms.isNotEmpty() && rooms.all { it.allSilent }

@@ -5,6 +5,7 @@ import dev.privateassistant.app.ui.Palettes
 import dev.privateassistant.app.ui.SettingsSection
 import dev.privateassistant.app.ui.homeFault
 import dev.privateassistant.app.ui.levelAfterDrag
+import dev.privateassistant.app.ui.lightsDown
 import dev.privateassistant.app.ui.levelAfterTap
 import dev.privateassistant.app.ui.onLine
 import dev.privateassistant.app.ui.roomsOf
@@ -135,6 +136,17 @@ class HomeLogicTest {
         // Only the fault Home shows is counted: no "And 1 more" pointing at the silent light.
         assertEquals("This app is not allowed to use the microphone.", fault.text)
         assertEquals(SettingsSection.VOICE, fault.section)
+    }
+
+    @Test
+    fun whenNoLightAnswersAtAllHomeSaysLightsUnreachable() {
+        // Bluetooth to the lights keeps dropping while the driver still says "connected": every light is
+        // silent. That is an outage, not a light or two at a wall switch, so Home must say so.
+        val rooms = roomsOf(listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false, online = false)))
+        assertTrue(lightsDown(rooms))
+        // One room still answering: not an outage.
+        assertFalse(lightsDown(roomsOf(listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false)))))
+        assertFalse(lightsDown(emptyList()))
     }
 
     @Test
