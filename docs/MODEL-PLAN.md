@@ -160,6 +160,7 @@ The multi-tier plan below still stands, and the tablet numbers make the middle t
    - Say "one moment" while it loads.
    - Loading it when the wake phrase is heard is **not** worth it: it would load the model for every simple command too.
 2. **Command model: ask/nothing and corrections** (proposal A). It retrains in about 5 minutes on the M2 (`nlu/train.sh`, now macOS-ready).
+   **Done (iteration 10, [NLU.md](NLU.md)), not yet scored on the blind sets.** The model now says `nothing`, `ask` and three corrections; code asks back when a light reference fits several lights or none, and never picks one. On the sample home: hand-written wrong actions 3 → 0, the new ask/nothing set's wrong actions 8 → 0, and it answers 62 of 69 do-nothing cases there itself instead of passing them on; coverage of the built-in cases unchanged.
 3. **Middle tier: measure before training.** Put the base `.litertlm` files on the tablet with a short prompt and measure memory and median latency. Candidates:
    - FunctionGemma 270M (Gemma Terms, gated);
    - Qwen3-0.6B (Apache-2.0, a LiteRT build exists).
@@ -312,6 +313,6 @@ Pinned versions are in `finetune/README.md` and LLM-EVAL.md. The conversion brea
 
 - **The blind-set dip:** the retrain cost 7.6 points of blind-set coverage on lights, scenes and timers with unusual names (wrong actions slightly fewer). The shared generator and hard negatives in the plan should win it back; the earlier weights are in git (commit 4acd9b4) if needed.
 - **"Movie night" just under the threshold:** spoken, it scores 0.85, so it goes to Gemma 4.
-- **Correction intents:** "no, go back", "not that one".
+- **Correction intents:** done for the lights (iteration 10). "No, 40" and other value corrections still go to the language model.
 - **The re-downloaded Gemma 4 build** (after 5 May 2026) for speculative decoding: check whether the pinned revision has it.
 - **Model licences:** FunctionGemma is under the Gemma Terms (gated). Gemma 4 E2B is Apache-2.0. xLAM-2 and Hammer are non-commercial.

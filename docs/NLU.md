@@ -29,13 +29,42 @@ sentence ──► WordPiece tokenizer ──► BERT encoder (4 layers, 256 wid
    - the confidence is below the table's `threshold`;
    - the intent is `other`, or has no row, or its tool is not in the app;
    - the model found a slot the row does not use ("turn on the kitchen at forty" would lose the forty);
-   - a value does not convert ("make it cosy", "weather on Monday") or a name is not in the home
-     ("the garage", "the oven") — the safety net that keeps wrong actions near zero;
-   - a follow-up has nothing to follow (no recent light or TV command).
+   - a value does not convert ("make it cosy", "weather on Monday") — the safety net that keeps
+     wrong actions near zero;
+   - a follow-up comes after the TV or a scene, or while the language model is in the conversation
+     ("it" may be something said there).
 4. **Follow-ups** are ordinary intents without a target: "turn it off" is `lights_off` with no
    `target`, so the planner uses the last command's target, or the TV when that was last
    (`or_last`). "And the bedroom?" is `followup_target`, which repeats the last lights call with a
    new target. "Undo" restores the snapshot `Assistant` keeps. Context expires after 90 seconds.
+5. **Nothing, ask and corrections** (iteration 10). The model can also say that a sentence asks for
+   nothing, that it is too vague, or that it corrects the last command; the app answers these at
+   once, without loading the language model (`AssistantReply.outcome` is `DECLINED` or `ASKED`):
+   - `nothing` ("don't turn off the hall", "she switched it off", "Tom, can you turn the kitchen
+     off?", "the lamp is already on", "I'll do it myself", "never mind"): "Okay, I'll leave things
+     as they are." No action.
+   - `ask` ("do the thing", "make it nicer"): "What would you like me to do?"
+   - **Questions about the home, decided by code, not the model.** The model reads the intent and
+     the target words; `EntityResolver.lookupLights` says whether those words fit one light, group or
+     room, several, or none. Several ("the lamp" with a Floor Lamp and a Bedside Lamp, "ceiling" with
+     two ceilings): "Which one do you mean: Floor Lamp or Bedside Lamp?". None ("the garage"): "I
+     don't know a light called garage. Which one do you mean?". A follow-up with nothing to follow
+     and no conversation: "Which lights do you mean?". Code never picks one of several: the model's
+     call waits (`Plan.Ask.pending`) and the answer completes it ("the floor lamp", "the bedside
+     one", read as `followup_target`), for the next request only. A singular "the lamp" or "the
+     light" used to mean every light (`resolveLights` drops "lamp" as a filler word); with no default
+     room it is now asked about, unless the home has only one light or only one lamp.
+   - Corrections of the last lights command, from the previous turn the `Assistant` keeps:
+     `correct_target` ("I meant the bedroom", "not the kitchen, the hall") takes the last change
+     back and repeats the call with the new target; `correct_other` ("no, the other one") takes it
+     back and asks which; `correct_less` ("not that much") takes back half of the last brightness
+     change. "No, go back" is `undo`. A correction after the TV, a scene or an absolute level goes
+     to the language model. What the architecture cannot carry: "the other one" has no referent
+     when nothing offered a choice, so the model's reading only takes the change back and asks;
+     corrections of values other than a brightness step ("no, 40", "warmer than that") are left to
+     the language model; and the model reads only the current sentence, so "no" alone, or a
+     correction that only makes sense against the words of the last turn, is not seen as one.
+   - An owner's exact routine phrase still wins over a question or a refusal ("the usual").
 
 Nothing in the assistant looks at the words of a sentence to decide what it means. `FastPath.kt`,
 `FollowUp.kt` and the mishearing repair table are gone; mishearings ("twitch the lights on", a lost
@@ -49,7 +78,8 @@ first word) are part of the training data instead.
 `tv_home`, `tv_back`, `tv_up`/`down`/`left`/`right`, `tv_select`, `tv_menu`, `tv_settings`,
 `tv_channel_up`/`down`, `tv_volume_up`/`down`, `tv_set_volume`, `tv_open_app`, `timer_start`,
 `timer_cancel`, `timer_status`, `time_time`, `time_date`, `weather`, `news`, `home_status`,
-`followup_target`, `undo`, `run_routine`, `other`.
+`followup_target`, `undo`, `run_routine`, `nothing`, `ask`, `correct_target`, `correct_other`,
+`correct_less`, `other`.
 
 Alarms, reminders and lists, one intent per action of the real tools (`core/TimeTools.kt`), each
 row a constant `action`:
@@ -123,7 +153,7 @@ No Kotlin changes are needed unless a slot needs a new kind of conversion (`Comm
 ## Evaluation
 
 `./gradlew :assistant:eval` runs `assistant/src/main/resources/eval/templates.json` and the
-hand-written test set `nlu/data/handwritten-test.json` on the sample home;
+hand-written test sets `nlu/data/handwritten-test.json` and `nlu/data/ask-nothing-test.json` on the sample home;
 `./gradlew :assistant:evalBlind -Pcases=… -Phome=…` runs any case file on any home file (the blind
 set). Each prints per-category scores, wrong actions, coverage, a per-intent confusion table, a
 threshold sweep and the time per sentence. Without the language model, "passed" counts only what
@@ -152,6 +182,12 @@ Data sets:
 - **eval/templates.json** (552 cases, 158 of them alarms, reminders and timers and 93 lists): its
   phrasings were folded into the generator's phrase lists by hand, so it is not held out; it shows the
   model does what the old rules did and covers the tools' phrasings.
+- **Ask and nothing** (`nlu/data/ask-nothing-test.json`, 60 templates → 99 cases): sentences that
+  ask for nothing (58), vague and ambiguous ones (10), corrections with the turn before (10),
+  look-alike requests (13) and TV apps (8), on the sample home. Written before the generator's new
+  templates and never trained on, but by the same author, so it is not independent; blind set 2
+  is the real test. Two of its look-alikes failing in an intermediate run led to a generic hard
+  positive ("don't turn off the X, turn off the Y"), not to its own phrasings.
 - **Blind** (302 cases, a home with unusual names, written by someone who never saw the generator):
   scored once at the end; not committed.
 
@@ -163,7 +199,65 @@ acted (or answered) itself; everything else went to the language model. A **wron
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
 
-### Alarms, reminders and lists (iteration 9, shipped)
+### Ask, nothing and corrections (iteration 10, shipped)
+
+Same architecture and settings (L4-H256, 3 epochs, lr 1.5e-4, seed 13), 83.8k generated sentences
+plus 12k CLINC150: `nothing` 3,048, `ask` 622, `correct_target` 1,598, `correct_other` 393,
+`correct_less` 258 (after duplicates are removed), `undo` 993 with "no, go back", and
+`tv_open_app` 2,171 with about 90 app names (78 beyond the planner's known list, a held-out part for
+validation, and made-up ones), with hard negatives such as "I watched Netflix yesterday" and "is
+Hulu any good" as `other`. Names in all of them are random, from the same pools as the commands.
+"Before" is iteration 9 with the code before this change. Numbers without the language model; a
+question or refusal on a real request counts as "unneeded", not as a wrong action.
+
+| Set | | Right | Wrong actions in-domain | Wrong on do-nothing | Claimed / passed on | Unneeded questions, refusals |
+|---|---|---|---|---|---|---|
+| eval/templates.json, 552 | before | 497 (90.0%) | 0 / 526 | 0 / 26 | 85.0% / 15.0% | — |
+| | **after** | **496 (89.9%)** | **0 / 526** | **0 / 26** | **85.7% / 14.3%** | 0, 0 |
+| hand-written test, 258 | before | 239 (92.6%) | 3 / 221 | 0 / 37 | 78.3% / 21.7% | — |
+| | **after** | **240 (93.0%)** | **0 / 221** | **0 / 37** | **86.8% / 13.2%** | 1, 0 |
+| ask and nothing, 99 | before | 72 (72.7%) | 2 / 30 | 6 / 69 | 20.2% / 79.8% | — |
+| | **after** | **89 (89.9%)** | **0 / 30** | **0 / 69** | **84.8% / 15.2%** | 2, 0 |
+
+"Right" counts only what the command model got right itself; what it passes on is not right yet.
+Do-nothing cases it now answers itself instead of passing on: 3 of 26 on the templates, 22 of 37
+hand-written (11 declined, 11 asked), 62 of 69 on the new set. Coverage of in-domain requests at
+0.88: templates 88.8% → 89.0%, hand-written 91.4% → 91.0%, new set 36.7% → 66.7%.
+
+- The hand-written set's three wrong actions ("no, go back" after a lights command, read as the
+  TV's Back key) are now undo.
+- Small losses, each a confidence just under 0.88: "turn on Relax", "turn on Movie Night", "run
+  lights at sunset", "lamp in the Bedroom off", "turn of the Hall", "we don't need the Sofa Spots on
+  any more"; gains of about the same size elsewhere ("turn off all the lights", warm and cool white).
+  "Turn on the X" still has `nothing` as its second guess at about 0.1, so plain "on" commands with
+  unusual names are the ones to watch on the blind sets.
+- The unneeded questions: "don't leave the Hall on, switch it off" (two rooms) loses its target
+  ("it") and asks "Which lights do you mean?"; "and the Kitchen as well", after a request only the
+  language model could have done, asks "What should I do with the kitchen?" (with the language
+  model installed, that request would have gone to it, and so would this one).
+- "Twitch on the telly" goes to the language model: "twitch" is also the speech recogniser's
+  "switch", taught as noise.
+- Dev: 99.5% intent / 98.5% exact on the original 206 sentences (5 of them now `nothing`;
+  iteration 9: 99.5 / 98.1), 97.9 / 95.8 on the 48 new ones. Validation (held-out names): 98.8 /
+  97.4.
+- Speed: unchanged. Back to back on the M2 while a language-model evaluation was running: median
+  28.6–30.4 ms before, 28.4 ms after (90th percentile about 50 ms both); 19–20 ms on an idle run.
+  The intent head has 5 more rows out of 65. Not yet measured on the tablet (31.5 ms before).
+
+The blind sets were not run for this change; they are scored separately for the decision.
+
+**Training log for this iteration** (all 3 epochs, lr 1.5e-4):
+
+| # | Change | Val intent / exact | Dev intent / exact | Templates / hand-written passed | Notes |
+|---|---|---|---|---|---|
+| 10a | new intents, their words unlabelled | 99.1 / 97.6 | 98.8 / 98.0 | 473 / 219 | "turn on the Hall" lost its target tag; plain commands unsure |
+| 10b | names in `nothing`, `ask`, corrections tagged as targets | 98.8 / 97.2 | 99.6 / 92.5* | 489 / 232 | "turn off the Bedroom" 0.82, `nothing` second at 0.16 |
+| 10 | lights and scenes sampled more, `nothing` 4.5k → 3.2k, fewer vocative templates (shipped) | 98.8 / 97.4 | 99.2 / 98.0 | 496 / 240 | |
+
+\* 10b's dev "exact" still scored the target tags of `nothing` sentences; from 10 on, slots of
+intents that use none are not scored.
+
+### Alarms, reminders and lists (iteration 9)
 
 Same architecture and settings, retrained with the 14 alarm, reminder and list intents above, hard
 negatives against timers, home status, the TV and talk about alarms and lists, and more bare common
