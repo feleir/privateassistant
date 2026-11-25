@@ -50,8 +50,19 @@ object TemplateReplyWriter : ReplyWriter {
 class ModelReplyWriter(
     private val engine: LlmEngine?,
     private val budgetMillis: Long = 2_000,
+    private val prompting: Prompting = Prompting.SYSTEM,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ReplyWriter {
+    /**
+     * Where the instructions go. [SYSTEM]: the engine's system instruction, processed once and reused.
+     * [INLINE]: at the top of every request, for a model that answers the instruction itself when it is a
+     * separate turn ("Okay, I understand…"); it costs reading them every time.
+     */
+    enum class Prompting { SYSTEM, INLINE }
+
+    private fun system() = if (prompting == Prompting.SYSTEM) SYSTEM_PROMPT else ""
+    private fun request(input: ReplyInput) = if (prompting == Prompting.SYSTEM) render(input) else SYSTEM_PROMPT + "\n\n" + render(input)
+
     /** What one attempt produced, for evaluation: [text] is what would be spoken. */
     data class Draft(
         val text: String,
@@ -74,7 +85,7 @@ class ModelReplyWriter(
         val e = engine?.takeIf { it.isAvailable } ?: return done(null, "no engine")
         val raw = try {
             withTimeoutOrNull(budgetMillis) {
-                e.newSession(SYSTEM_PROMPT, emptyList()).use { it.send(render(input)).text }
+                e.newSession(system(), emptyList()).use { it.send(request(input)).text }
             }
         } catch (c: CancellationException) {
             throw c
@@ -89,14 +100,14 @@ class ModelReplyWriter(
     /** Loads the model and reads the fixed instructions, so the first real reply fits the budget. */
     suspend fun warmUp() {
         val e = engine?.takeIf { it.isAvailable } ?: return
-        runCatching { e.newSession(SYSTEM_PROMPT, emptyList()).use { it.send(render(WARM_UP)) } }
+        runCatching { e.newSession(system(), emptyList()).use { it.send(request(WARM_UP)) } }
     }
 
     companion object {
         /** Fixed, so an engine processes it once and reuses it (no clock, no names). */
         val SYSTEM_PROMPT: String = """
-            You turn a home assistant's results into one or two short spoken sentences. Use only the facts given. No lists, no markdown.
-            Keep every name, number and time exactly as given. If something failed, say so kindly. Do not ask anything unless a result asks.
+            You are the voice of a home assistant. Tell the user what happened in one or two short, natural spoken sentences, as the assistant ("I've...", "The kitchen is off").
+            Use only the facts in the results: keep every name, number and time exactly as given, and add nothing. If something failed, say so kindly. No lists, no markdown.
 
             Example:
             Request: kitchen off and a timer for ten minutes
@@ -124,9 +135,15 @@ class ModelReplyWriter(
         /** A model may repeat the "Reply:" label, quote its answer or start a second example; only the reply is kept. */
         fun clean(raw: String): String {
             var t = raw.trim()
-            t = t.removePrefix("Reply:").trim()
+            // A model that first repeats the results and then answers: the answer is what follows "Reply:".
+            if (Regex("(?m)^\\s*Reply:").containsMatchIn(t)) t = t.substring(Regex("(?m)^\\s*Reply:").findAll(t).last().range.last + 1)
+            t = t.trim().removePrefix("Reply:").trim()
             // Anything after a new example or a blank line is not part of the reply.
             t = t.split(Regex("\\n\\s*\\n|\\n(?=Request:|Results:|Example)")).first().trim()
+            // A small model may copy the results' labels, one per line ("done: Kitchen off."): the sentences
+            // are kept, on one line. A bulleted or numbered list stays as it is, for the guard to refuse.
+            t = t.replace(Regex("(?im)^\\s*(done|failed):\\s*"), "").replace(Regex("(?i)(?<=[.!?]\\s)(done|failed):\\s*"), "")
+            if (t.lines().none { Regex("^\\s*([-•*]|\\d+[.)])\\s").containsMatchIn(it) }) t = t.lines().joinToString(" ") { it.trim() }.trim()
             if (t.length >= 2 && t.first() == '"' && t.last() == '"') t = t.substring(1, t.length - 1).trim()
             return t
         }
@@ -157,22 +174,27 @@ object ReplyGuard {
     const val MAX_SENTENCES = 2
 
     /** Null when the reply may be spoken, else the first problem found. */
-    fun check(reply: String, input: ReplyInput, maxWords: Int = MAX_WORDS, maxSentences: Int = MAX_SENTENCES): String? {
+    fun check(reply: String, input: ReplyInput, maxWords: Int = MAX_WORDS, maxSentences: Int = MAX_SENTENCES): String? =
+        problems(reply, input, maxWords, maxSentences).firstOrNull()
+
+    /** Every problem found, in the order [check] looks for them; for evaluation. */
+    fun problems(reply: String, input: ReplyInput, maxWords: Int = MAX_WORDS, maxSentences: Int = MAX_SENTENCES): List<String> {
+        val out = ArrayList<String>()
         val text = reply.trim()
-        if (text.isEmpty()) return "empty"
-        if ('\n' in text || Regex("[*#`|]|^\\s*[-•]\\s|^\\s*\\d+[.)]\\s").containsMatchIn(text)) return "list or markdown"
+        if (text.isEmpty()) return listOf("empty")
+        if ('\n' in text || Regex("[*#`|]|^\\s*[-•]\\s|^\\s*\\d+[.)]\\s").containsMatchIn(text)) out += "list or markdown"
 
         val words = words(text)
-        if (words.size > maxWords) return "too long: ${words.size} words"
+        if (words.size > maxWords) out += "too long: ${words.size} words"
         val sentences = sentences(text)
-        if (sentences.size > maxSentences) return "too many sentences: ${sentences.size}"
+        if (sentences.size > maxSentences) out += "too many sentences: ${sentences.size}"
 
         val source = sourceText(input)
         val sourceWords = words(source).map(::norm).toSet()
         val sourceNumbers = numbers(source)
 
         val invented = numbers(text) - sourceNumbers
-        if (invented.isNotEmpty()) return "number not in the input: ${invented.sorted().joinToString()}"
+        if (invented.isNotEmpty()) out += "number not in the input: ${invented.sorted().joinToString()}"
 
         for (sentence in sentences) {
             val ws = words(sentence)
@@ -182,7 +204,7 @@ object ReplyGuard {
                 if (n in sourceWords) continue
                 if (i == 0 && n in COMMON) continue
                 if (n == "i" || n.startsWith("i'")) continue
-                return "name not in the input: $w"
+                out += "name not in the input: $w"
             }
         }
 
@@ -191,20 +213,20 @@ object ReplyGuard {
         for (name in input.names) {
             val n = " " + words(name).joinToString(" ") { norm(it) } + " "
             if (n.isBlank()) continue
-            if (n in replyLower && n !in sourceLower) return "home name not in the input: ${name.trim()}"
+            if (n in replyLower && n !in sourceLower) out += "home name not in the input: ${name.trim()}"
         }
         for (w in words.map(::norm)) {
             val kind = KIND_WORDS[w] ?: continue
-            if (kind.none { k -> sourceWords.any { it == k || it.startsWith(k) } }) return "not in the input: $w"
+            if (kind.none { k -> sourceWords.any { it == k || it.startsWith(k) } }) out += "not in the input: $w"
         }
 
         // "On" and "off" as a state: "off" needs an "off" in the input; "on" as a state (not "on the list",
         // "on Friday") needs an "on" when the input only says "off".
         val replyNorm = words.map(::norm)
-        if ("off" in replyNorm && "off" !in sourceWords) return "not in the input: off"
+        if ("off" in replyNorm && "off" !in sourceWords) out += "not in the input: off"
         if ("off" in sourceWords && "on" !in sourceWords) {
             val state = replyNorm.withIndex().any { (i, w) -> w == "on" && replyNorm.getOrNull(i + 1).let { it == null || it !in ON_FOLLOWERS } }
-            if (state) return "not in the input: on"
+            if (state) out += "not in the input: on"
         }
 
         val failed = input.steps.any { !it.ok }
@@ -212,18 +234,18 @@ object ReplyGuard {
         val replyNegative = NEGATIVE.containsMatchIn(text)
         // A failure is said with a "not", "sorry" or the like, or in the failed result's own words ("That time has already passed today.").
         val failureRepeated = input.steps.filter { !it.ok }.all { step -> keyTokens(step.message).let { keys -> keys.isNotEmpty() && keys.all { k -> replyNorm.any { same(it, k) } } } }
-        if (failed && !replyNegative && '?' !in text && !failureRepeated) return "a failure is not mentioned"
-        if (!failed && !sourceNegative && replyNegative) return "says something failed when nothing did"
-        if ('?' in text && input.steps.none { '?' in it.message }) return "asks a question no result asked"
+        if (failed && !replyNegative && '?' !in text && !failureRepeated) out += "a failure is not mentioned"
+        if (!failed && !sourceNegative && replyNegative) out += "says something failed when nothing did"
+        if ('?' in text && input.steps.none { '?' in it.message }) out += "asks a question no result asked"
 
         for (step in input.steps) {
             val keys = keyTokens(step.message)
             if (keys.isEmpty()) continue
             val mentioned = keys.any { k -> words.any { w -> same(norm(w), k) } } ||
                 numbers(step.message).let { it.isNotEmpty() && it.any { n -> n in numbers(text) } }
-            if (!mentioned) return "a result is not mentioned: ${step.message.trim()}"
+            if (!mentioned) out += "a result is not mentioned: ${step.message.trim()}"
         }
-        return null
+        return out.distinct()
     }
 
     // ---- pieces, public for tests ------------------------------------------------

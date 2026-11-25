@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * unload and the GPU option are left out: the evaluation runs on the CPU, as the app does by default.
  *
  * @param threads CPU threads for the native engine, or null for the library's default (as in the app).
+ * @param contextTokens, outputTokens the app's limits by default; smaller for the reply writer (`--writer`), as in the app.
  */
 class JvmLiteRtLlmEngine(
     private val modelFile: File,
@@ -50,6 +51,8 @@ class JvmLiteRtLlmEngine(
     private val threads: Int? = null,
     private val benchmark: Boolean = true,
     private val log: (String) -> Unit = { System.err.println(it) },
+    private val contextTokens: Int = MAX_CONTEXT_TOKENS,
+    private val outputTokens: Int = MAX_OUTPUT_TOKENS,
 ) : LlmEngine, AutoCloseable {
     private val runner = SerialRunner("language-model")
 
@@ -131,7 +134,7 @@ class JvmLiteRtLlmEngine(
             automaticToolCalling = false,
             extraContext = if (withThinkingOff) mapOf("enable_thinking" to false) else emptyMap(),
             prefillPrefaceOnInit = prefill,
-            maxOutputToken = MAX_OUTPUT_TOKENS,
+            maxOutputToken = outputTokens,
             thinkingConfig = if (withThinkingOff) ThinkingConfig(enableThinking = false) else null,
         )
         if (thinkingConfigWorks) {
@@ -151,7 +154,7 @@ class JvmLiteRtLlmEngine(
         ExperimentalFlags.enableBenchmark = benchmark
         var last: Throwable? = null
         val backend = if (threads != null) Backend.CPU(threads) else Backend.CPU()
-        for (maxTokens in listOf<Int?>(MAX_CONTEXT_TOKENS, null)) {
+        for (maxTokens in listOf<Int?>(contextTokens, null)) {
             try {
                 val start = System.nanoTime()
                 cacheDir.mkdirs()
