@@ -122,7 +122,7 @@ All 552 built-in cases, Gemma 4 E2B alone, veto on, one build. Tuned on this sui
 | Native tool declarations | 76.6% | 8 | 2/26 | 18 | 1.09 s | 1.5 + 10.6 s |
 | Compact v4 (before) | **77.2%** | 5 | 0/26 | 10 | 1.33 s* | 1.6 + 7.0 s |
 | A: the three rules | 73.7% | 7 | 1/26 | 10 | 0.78 s | 1.6 + 9.0 s |
-| **B: A + sauna example (v5, adopted in code)** | 75.0% | **4** | **0/26** | **9** | 0.97 s* | 1.6 + 8.2 s |
+| **B: A + sauna example (v5)** | 75.0% | **4** | **0/26** | **9** | 0.97 s* | 1.6 + 8.2 s |
 | C: only the exist rule + example | 75.5% | 5 | 1/26 | 12 | 1.58 s* | 2.0 + 15.7 s* |
 
 \* Other jobs were training on the Mac during these runs (load average 15–30, against about 8 for native and A), so their latencies are inflated. Only native and A are a fair speed comparison.
@@ -134,12 +134,22 @@ All 552 built-in cases, Gemma 4 E2B alone, veto on, one build. Tuned on this sui
 
 **Caveat.** B is 2.2 points below v4 on right %, more than the ~1-point bar. It is kept because the decision is about wrong actions on unseen requests, and that is what it targets.
 
-**Pending:** compare native and B on **blind set 2** (not yet run). B is adopted only if it does not make more wrong actions than native there. Commands, same build:
+**Blind set 2 (25 November): v4 adopted, v5 reverted.** Same build for all three, Gemma alone (rules skipped), 154 unseen cases on an unseen home, 55 of them do-nothing or ambiguous. Latencies on a busy Mac:
 
-```
-./gradlew :llmeval:run --args="--model $HOME/.cache/privateassistant/models/gemma-4-E2B-it.litertlm --label native --format native --cases BLIND2.json --home BLIND2-HOME.json --out OUT/native"
-./gradlew :llmeval:run --args="--model $HOME/.cache/privateassistant/models/gemma-4-E2B-it.litertlm --label compact-v5 --format compact --cases BLIND2.json --home BLIND2-HOME.json --out OUT/compact-v5"
-```
+| | Native | **Compact v4** | Compact v5 |
+|---|---|---|---|
+| Right | 103 (67%) | **111 (72%)** | 108 (70%) |
+| Exact call | 51% | **55%** | 53% |
+| Wrong actions | 24 | **16** | 19 |
+| Wrong on do-nothing | 24/55 | **16/55** | 19/55 |
+| Malformed | 6 | **4** | 6 |
+| Refused an actionable request | **1** | 2 | 4 |
+| Median per request | 3.7 s | 1.9 s | **1.8 s** |
+| Load + instructions + first reply | 35.0 s | 29.0 s | 17.3 s |
+
+- Compact v4 beats native on every accuracy measure and halves the time per request: **adopted**.
+- v5's ported rule did not carry over to unseen requests: more wrong actions than v4 (19 vs 16), and ambiguous requests 6/19 right against v4's 10/19. **v5's instruction text is reverted**; its `CompactEngine` change (an `ask(...)` ending in "." is spoken as written) stays.
+- Gemma alone still acts on about 3 in 10 do-nothing requests. In the app the command model is in front and now claims "nothing" and "ask" (docs/NLU.md), so the number that decides is the whole stack on blind set 2, measured next.
 
 ## Revised next steps (24 November, after the tablet measurements)
 

@@ -74,22 +74,6 @@ class CompactCallsTest {
     }
 
     @Test
-    fun instructionsCarryTheNativeRuleForNamesThatDoNotExist() = runTest {
-        // The native prompt's measured sentence (Assistant.systemPrompt): only listed names exist, and
-        // "it" with nothing controlled before is not a command; the model says so or asks which one.
-        val native = Assistant.systemPrompt(SampleHome.devices)
-        assertTrue("Only lights, rooms, groups and scenes listed below exist" in native)
-        val text = CompactCalls.instructions(specs(backgroundScope), "Lights: Floor Lamp\n")
-        assertTrue(CompactCalls.EXIST_RULE in text)
-        assertTrue("Only the lights, rooms, groups and scenes listed below exist" in text)
-        assertTrue("says \"it\" or \"them\" when nothing was controlled before" in text)
-        assertTrue("give no command" in text && "ask(say so or ask which one)" in text)
-        assertTrue("\"it\" or \"them\" means what was controlled last" in text)
-        // The rule comes before the home's names it refers to ("listed below").
-        assertTrue(text.indexOf(CompactCalls.EXIST_RULE) < text.indexOf("Lights: Floor Lamp"))
-    }
-
-    @Test
     fun severalCommandsOnSeparateLinesOrAfterSemicolons() = runTest {
         val parsed = CompactCalls.parse("control_lights target=Kitchen action=off; timer action=start seconds=600", specs(backgroundScope)) as CompactCalls.Parsed.Calls
         assertEquals(listOf("control_lights", "timer"), parsed.calls.map { it.name })
