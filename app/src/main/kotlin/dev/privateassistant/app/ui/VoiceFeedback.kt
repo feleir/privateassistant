@@ -125,11 +125,13 @@ data class VoiceView(
     val done: VoiceDone? = null,
     val slow: Boolean = false,
     val level: Float = 0f,
+    /** The tablet is saying the reply out loud. */
+    val speaking: Boolean = false,
 ) {
     val busy: Boolean get() = stage == VoiceStage.LISTENING || stage == VoiceStage.HEARD || stage == VoiceStage.WORKING || stage == VoiceStage.PREPARING
 
     /** Identifies a result, so a result that has been put away does not come back until the next request. */
-    val resultKey: String get() = "$stage|$reply|$notice"
+    val resultKey: String get() = "$stage|$reply|$notice|$heard"
 }
 
 /** What the voice feedback shows for [s], or null when there is nothing to show (idle, or the result was cleared). */
@@ -138,7 +140,7 @@ fun voiceViewOf(s: VoiceUiState): VoiceView? = when {
     s.phase == VoicePhase.THINKING && s.preparing -> VoiceView(VoiceStage.PREPARING, heard = s.heard)
     s.phase == VoicePhase.THINKING && (s.heard.isEmpty() || s.slow) -> VoiceView(VoiceStage.WORKING, heard = s.heard, slow = s.slow)
     s.phase == VoicePhase.THINKING -> VoiceView(VoiceStage.HEARD, heard = s.heard)
-    s.reply.isNotEmpty() -> VoiceView(if (s.done != null) VoiceStage.DONE else VoiceStage.ANSWER, heard = s.heard, reply = s.reply, done = s.done)
+    s.reply.isNotEmpty() -> VoiceView(if (s.done != null) VoiceStage.DONE else VoiceStage.ANSWER, heard = s.heard, reply = s.reply, done = s.done, speaking = s.phase == VoicePhase.SPEAKING)
     s.notice != null -> VoiceView(if (isMishear(s.notice)) VoiceStage.MISSED else VoiceStage.PROBLEM, heard = s.heard, notice = s.notice)
     else -> null
 }
@@ -150,8 +152,9 @@ fun isMishear(notice: String): Boolean = notice.contains("catch", ignoreCase = t
  * How long a result stays full screen once the tablet has stopped talking, before the dashboard comes back
  * (the bar keeps it a while longer). A confirmation is a short peak; an answer stays until it is cleared, to be read.
  */
-fun lingerMillis(stage: VoiceStage): Long? = when (stage) {
-    VoiceStage.DONE -> 1_500L
+fun lingerMillis(stage: VoiceStage, spoken: Boolean = true): Long? = when (stage) {
+    // Heard said aloud, a confirmation needs only a moment more; a typed one is only ever read.
+    VoiceStage.DONE -> if (spoken) 1_500L else 3_000L
     VoiceStage.MISSED, VoiceStage.PROBLEM -> 5_000L
     else -> null
 }
@@ -296,11 +299,13 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
 
     // A confirmation or a mishear gives the screen back to the dashboard soon after the tablet stops talking.
     var putAway by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(view?.busy) { if (view?.busy == true) putAway = null }
+    var spoke by remember { mutableStateOf(false) }
     val talking = voice.phase == VoicePhase.SPEAKING
-    val linger = view?.let { lingerMillis(it.stage) }
+    LaunchedEffect(view?.busy) { if (view?.busy == true) { putAway = null; spoke = false } }
+    LaunchedEffect(talking) { if (talking) spoke = true }
+    val linger = view?.let { lingerMillis(it.stage, spoke) }
     val lingerFor = recommendedTimeout(linger ?: 0L)
-    LaunchedEffect(view?.resultKey, talking) {
+    LaunchedEffect(view?.resultKey, talking, linger) {
         if (view != null && !view.busy && !talking && linger != null) {
             delay(lingerFor)
             putAway = view.resultKey
@@ -618,7 +623,7 @@ fun VoiceButtons(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modif
         if (v.stage == VoiceStage.MISSED || v.stage == VoiceStage.PROBLEM) {
             VoicePill("Try again", Icons.Default.Mic, actions.tryAgain, container, content)
             VoicePill("Close", Icons.Default.Close, actions.close, container, content)
-        } else if (v.busy || v.stage == VoiceStage.ANSWER) {
+        } else if (v.busy || v.speaking) {
             VoicePill("Stop", Icons.Default.Stop, actions.stop, container, content)
         } else {
             VoicePill("Close", Icons.Default.Close, actions.close, container, content)

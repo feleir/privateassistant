@@ -27,7 +27,7 @@ The **done** colour follows the app's colour rules. Amber means a light came on,
 
 `VoiceDone` is taken from the tool calls the assistant made, so nothing is guessed from the spoken words. A failed call, a question back ("which one?"), or a status or read request ("is there a timer?", "read the list") counts as an answer.
 
-**Endings.** A confirmation stays full screen for 1.5 s after the tablet stops talking, then gives the screen back. With Edge glow, the card that changed is already visible under the overlay, and it pulses as it did before (S-10). A mishear or problem stays 5 s, then hands over to the bar. An answer stays until the controller clears it, at the bar's reading pace of 400 ms a word. Long answers turn their pages at that pace too, and a tap turns a page sooner. All of these times go through Android's accessibility "time to take action" (`recommendedTimeout`).
+**Endings.** A confirmation stays full screen for 1.5 s after the tablet stops talking, or 3 s for a typed request, which is read rather than heard. Then it gives the screen back. With Edge glow, the card that changed is already visible under the overlay, and it pulses as it did before (S-10). A mishear or problem stays 5 s, then hands over to the bar. An answer stays until the controller clears it, at the bar's reading pace of 400 ms a word. Long answers turn their pages at that pace too, and a tap turns a page sooner. All of these times go through Android's accessibility "time to take action" (`recommendedTimeout`).
 
 ## Every state can be stopped
 
@@ -87,6 +87,15 @@ With Android's "Remove animations" on (`Motion.enabled` false), there is no bloo
 
 Full screen is the better choice for anyone who is far away or has poor sight. Spotlight suits people who want voice to feel like a dialog. Both are one tap away in Settings.
 
-## Live check on the tablet
+## On the tablet (25 Nov, Fire MT8189, Edge glow, Midnight after 22:00)
 
-To be done by eye, from 3 m: listening, a timer request and "what time is it", in the Paper and Night palettes. Record the results here.
+Three typed requests were sent through the bar's Type path: "what time is it", "set a timer for ten minutes" and "cancel the timer". No speech, light or TV commands were used.
+
+- The overlay was on screen in the first captured frame after Enter, with the fast path answering in about 150 ms.
+- The answer "It's 10:27 PM." showed at 56 sp over the dimmed dashboard with a thin blue edge. From across the room it was the only thing to read.
+- "Timer set for 10 minutes." showed with the green timer disc and a green edge. The timer card was already visible on the dimmed dashboard behind it, and was still there once the overlay faded.
+- "Timer cancelled." came out at the 112 sp peak size on one line, with a blue disc. The timer card had gone when the dashboard came back.
+- While the keyboard was closing, one frame laid the overlay out above it; the next frame was centred.
+- A typed confirmation went away after 1.5 s, which was too soon for something that is only read. Typed confirmations now stay 3 s.
+- An answer that was not being spoken offered **Stop**. It now offers **Close**, and Stop appears only while the tablet is talking.
+- Not tried live: the wake phrase and listening by voice (no speaking near the tablet). Those states are covered by the screenshots and by the `level` flow, which the microphone loop already updates every 100 ms.

@@ -90,6 +90,7 @@ class VoiceFeedbackTest {
     @Test
     fun resultsGiveTheScreenBack() {
         assertEquals(1_500L, lingerMillis(VoiceStage.DONE))
+        assertEquals("a typed request is read, not heard", 3_000L, lingerMillis(VoiceStage.DONE, spoken = false))
         assertNull("an answer stays to be read", lingerMillis(VoiceStage.ANSWER))
         assertEquals(VoiceFeedbackStyle.EDGE, VoiceFeedbackStyle.fromKey("nonsense"))
         assertEquals(VoiceFeedbackStyle.BAR, VoiceFeedbackStyle.fromKey("bar"))
