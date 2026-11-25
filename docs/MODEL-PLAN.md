@@ -105,6 +105,42 @@ The two formats are equally accurate, and compact is about twice as fast. On the
 
 The native prompt's measured sentence about names that don't exist ("call no tool and say so or ask which one") has only a weaker paraphrase in the compact instructions. Porting it is the obvious next change. The frozen blind set has now been used for this decision, so the next comparison must be on **blind set 2** (day 6–7 of the plan), not on the frozen set again.
 
+### Native ambiguity rule ported to compact (Mac M2, 25 November)
+
+Compact v5 (`CompactCalls.instructions`) adds what the native prompt has and compact lacked:
+- **The exist rule, replacing "If it is unclear which device is meant".** Only the listed lights, rooms, groups and scenes exist. If a request names anything else, says "it" or "them" when nothing was controlled before, or is unclear, give no command and answer `ask(...)` to say so or ask which one.
+- **"It" or "them" means what was controlled last.**
+- **"Give only the commands the request needs."**
+- **One example from another home:** `light up the sauna (that home has none) -> ask(There is no sauna. Which light do you mean?)`.
+
+`ask(...)` now speaks the model's sentence when it ends in "." as well as "?".
+
+All 552 built-in cases, Gemma 4 E2B alone, veto on, one build. Tuned on this suite only; the blind sets were not run.
+
+| Variant | Right | Wrong actions | Wrong on do-nothing | Malformed | Median | Load + instructions |
+|---|---|---|---|---|---|---|
+| Native tool declarations | 76.6% | 8 | 2/26 | 18 | 1.09 s | 1.5 + 10.6 s |
+| Compact v4 (before) | **77.2%** | 5 | 0/26 | 10 | 1.33 s* | 1.6 + 7.0 s |
+| A: the three rules | 73.7% | 7 | 1/26 | 10 | 0.78 s | 1.6 + 9.0 s |
+| **B: A + sauna example (v5, adopted in code)** | 75.0% | **4** | **0/26** | **9** | 0.97 s* | 1.6 + 8.2 s |
+| C: only the exist rule + example | 75.5% | 5 | 1/26 | 12 | 1.58 s* | 2.0 + 15.7 s* |
+
+\* Other jobs were training on the Mac during these runs (load average 15–30, against about 8 for native and A), so their latencies are inflated. Only native and A are a fair speed comparison.
+
+**What changed:**
+- B is the only variant with fewer wrong actions than v4. Its four are three alarm requests read as TV or timer commands ("I'm awake stop it", "ten more minutes", "give me five more minutes") and "are the Dining Room lights on" → on. v4 makes the same four plus one more.
+- C, without the "it means what was controlled last" sentence, turned the TV off for "turn it off" with nothing before. That is exactly the class the rule targets.
+- Every change to the instructions lost 4–11 alarm and reminder cases against v4 (time category: v4 88, A 80, B 83, C 77 of 158). Most of B's loss is argument formatting (`time="2 hours"`, list `todo` vs `shopping`), not ambiguity. v4 was itself tuned on this suite's alarm cases, so this is partly v4 fitting the suite.
+
+**Caveat.** B is 2.2 points below v4 on right %, more than the ~1-point bar. It is kept because the decision is about wrong actions on unseen requests, and that is what it targets.
+
+**Pending:** compare native and B on **blind set 2** (not yet run). B is adopted only if it does not make more wrong actions than native there. Commands, same build:
+
+```
+./gradlew :llmeval:run --args="--model $HOME/.cache/privateassistant/models/gemma-4-E2B-it.litertlm --label native --format native --cases BLIND2.json --home BLIND2-HOME.json --out OUT/native"
+./gradlew :llmeval:run --args="--model $HOME/.cache/privateassistant/models/gemma-4-E2B-it.litertlm --label compact-v5 --format compact --cases BLIND2.json --home BLIND2-HOME.json --out OUT/compact-v5"
+```
+
 ## Revised next steps (24 November, after the tablet measurements)
 
 The multi-tier plan below still stands, and the tablet numbers make the middle tier urgent. Every request that falls through the command model costs 4–6 s, or 30–45 s cold, plus 2.7 GB of memory. The goal is for Gemma to load only for questions and conversation.

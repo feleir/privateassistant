@@ -1,5 +1,7 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.LightsTool
@@ -53,6 +55,38 @@ class CompactCallsTest {
         assertTrue("Examples" in text)
         // Examples show the format only; they must not teach this home's names or the test phrasings.
         assertTrue("Floor Lamp" !in text.substringAfter("Examples").substringBefore("Lights:"))
+    }
+
+    @Test
+    fun examplesUseNeitherTheSampleHomesNamesNorTheBuiltInPhrasings() = runTest {
+        val examples = CompactCalls.instructions(specs(backgroundScope), "")
+            .substringAfter("Examples").lines().drop(1).filter { "->" in it }
+        assertTrue(examples.isNotEmpty())
+        val names = SampleHome.devices.map { it.name.lowercase() } + SampleHome.devices.mapNotNull { it.room?.lowercase() }
+        // Built-in requests as they are said: with no sample name in an example, a templated phrasing
+        // filled with the home's names cannot equal one, so the literal ones ("turn it off") are what is left.
+        val literal = EvalSuite.loadTemplates().flatMap { listOf(it.say) + it.before }.filter { '{' !in it }.map { it.lowercase().trim() }.toSet()
+        for (line in examples) {
+            val said = line.substringBefore("->").trim().lowercase()
+            for (name in names) assertTrue(!Regex("\\b${Regex.escape(name)}\\b").containsMatchIn(line.lowercase()), "$name in: $line")
+            assertTrue(said !in literal, "built-in request in: $line")
+        }
+    }
+
+    @Test
+    fun instructionsCarryTheNativeRuleForNamesThatDoNotExist() = runTest {
+        // The native prompt's measured sentence (Assistant.systemPrompt): only listed names exist, and
+        // "it" with nothing controlled before is not a command; the model says so or asks which one.
+        val native = Assistant.systemPrompt(SampleHome.devices)
+        assertTrue("Only lights, rooms, groups and scenes listed below exist" in native)
+        val text = CompactCalls.instructions(specs(backgroundScope), "Lights: Floor Lamp\n")
+        assertTrue(CompactCalls.EXIST_RULE in text)
+        assertTrue("Only the lights, rooms, groups and scenes listed below exist" in text)
+        assertTrue("says \"it\" or \"them\" when nothing was controlled before" in text)
+        assertTrue("give no command" in text && "ask(say so or ask which one)" in text)
+        assertTrue("\"it\" or \"them\" means what was controlled last" in text)
+        // The rule comes before the home's names it refers to ("listed below").
+        assertTrue(text.indexOf(CompactCalls.EXIST_RULE) < text.indexOf("Lights: Floor Lamp"))
     }
 
     @Test

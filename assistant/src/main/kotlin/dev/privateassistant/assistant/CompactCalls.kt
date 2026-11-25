@@ -35,12 +35,14 @@ object CompactCalls {
     /** Instructions for the model: the format, then each tool's line, then the home's names. */
     fun instructions(specs: List<ToolSpec>, homeNames: String): String = buildString {
         append("You turn one spoken request to a home assistant into commands. Answer with command lines only, one per line, nothing else.\n")
-        append("Format: tool key=value key=\"two words\". Give only the arguments the user said or the tool requires; leave out the rest.\n")
+        append("Format: tool key=value key=\"two words\". Give only the commands the request needs, and only the arguments the user said or the tool requires; leave out the rest.\n")
         append("Use only these tools, arguments and values:\n")
         for (spec in specs) append(line(spec)).append('\n')
         append("If nothing should be done (the user says not to, is talking to someone else, or describes without asking), answer: none\n")
-        append("If it is unclear which device is meant, answer: ask(the question to ask)\n")
+        // Ported from the native prompt's measured sentence (Assistant.systemPrompt).
+        append(EXIST_RULE).append('\n')
         append("If it is a question or conversation that no tool answers, answer: chat\n")
+        append("The last exchanges may come before the request; \"it\" or \"them\" means what was controlled last.\n")
         append(EXAMPLES)
         append(homeNames.trim()).append('\n')
     }
@@ -90,6 +92,14 @@ object CompactCalls {
     }
 
     /**
+     * The native prompt's rule for names that do not exist and for "it" with nothing before, in the
+     * compact format's terms: no command, and the model says so or asks which one.
+     */
+    const val EXIST_RULE: String =
+        "Only the lights, rooms, groups and scenes listed below exist: if a request names anything else, or says \"it\" or \"them\" " +
+            "when nothing was controlled before, or it is unclear which one is meant, give no command; answer: ask(say so or ask which one)"
+
+    /**
      * The format by example, with names that are not this home's and phrasings that are not in the
      * evaluation sets: they teach the shape of a line, never which device a request means.
      */
@@ -102,6 +112,7 @@ object CompactCalls {
         wake me at 6 -> alarm action=set time=6
         is the porch light on -> home_status target=Porch
         don't touch the porch light -> none
+        light up the sauna (that home has none) -> ask(There is no sauna. Which light do you mean?)
         who wrote Hamlet -> chat
 
     """.trimIndent()

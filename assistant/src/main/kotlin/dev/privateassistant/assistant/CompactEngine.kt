@@ -39,7 +39,8 @@ class CompactEngine(private val inner: LlmEngine) : LlmEngine {
             return when (val parsed = CompactCalls.parse(answer.text, tools)) {
                 is CompactCalls.Parsed.Calls -> LlmTurn("", parsed.calls)
                 CompactCalls.Parsed.Nothing -> LlmTurn("Okay, I'll leave it.")
-                is CompactCalls.Parsed.Ask -> LlmTurn(parsed.question.takeIf { it.endsWith("?") } ?: "Which one do you mean?")
+                // The model's own sentence when it wrote one ("There is no garage light."), not a bare list of names.
+                is CompactCalls.Parsed.Ask -> LlmTurn(parsed.question.takeIf { it.endsWith("?") || it.endsWith(".") } ?: "Which one do you mean?")
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
                 is CompactCalls.Parsed.Invalid -> LlmTurn("Sorry, I didn't understand that. Please say it another way.")
             }
