@@ -15,8 +15,10 @@ class CommandPlannerTest {
     private val devices = sampleLights() + sampleTv()
     private val planner = CommandPlanner(shippedTable)
 
-    private fun plan(intent: String, vararg slots: Pair<String, String>, last: ToolCall? = null, confidence: Float = 0.99f, devices: List<dev.privateassistant.core.Device> = this.devices) =
-        planner.plan(Reading(intent, confidence, slots.toMap()), devices, last)
+    private fun plan(
+        intent: String, vararg slots: Pair<String, String>, last: ToolCall? = null, confidence: Float = 0.99f,
+        devices: List<dev.privateassistant.core.Device> = this.devices, pending: ToolCall? = null, talking: Boolean = false,
+    ) = planner.plan(Reading(intent, confidence, slots.toMap()), devices, last, pending, talking)
 
     private fun call(p: Plan): ToolCall = assertIs<Plan.Call>(p, p.toString()).call
 
@@ -48,15 +50,20 @@ class CommandPlannerTest {
     fun anythingThatDoesNotFitGoesToTheLanguageModel() {
         // Not confident enough.
         assertIs<Plan.Model>(plan("lights_off", "target" to "kitchen", confidence = 0.5f))
-        // Not a light in this home, and not a scene either.
-        assertIs<Plan.Model>(plan("lights_on", "target" to "garage"))
         // The TV is not a light.
         assertIs<Plan.Model>(plan("lights_off", "target" to "tv"))
-        // A follow-up with nothing to follow, or after a scene.
-        assertIs<Plan.Model>(plan("lights_off"))
+        // A follow-up after a scene or the TV, or while the language model is in the conversation ("it" may be something said there).
         assertIs<Plan.Model>(plan("lights_brighter", last = ToolCall("activate_scene")))
-        assertIs<Plan.Model>(plan("followup_target", "target" to "bedroom"))
         assertIs<Plan.Model>(plan("followup_target", "target" to "bedroom", last = ToolCall("control_tv", jsonArgs("action" to "off"))))
+        assertIs<Plan.Model>(plan("lights_off", talking = true))
+        assertIs<Plan.Model>(plan("followup_target", "target" to "bedroom", talking = true))
+        // A correction with nothing to correct.
+        assertIs<Plan.Model>(plan("correct_target", "target" to "bedroom"))
+        assertIs<Plan.Model>(plan("correct_other"))
+        assertIs<Plan.Model>(plan("correct_less", last = ToolCall("control_lights", jsonArgs("target" to "kitchen", "action" to "on"))))
+        // Unsure "nothing" or "ask" readings are the language model's too.
+        assertIs<Plan.Model>(plan("nothing", confidence = 0.5f))
+        assertIs<Plan.Model>(plan("ask", confidence = 0.5f))
         // A slot the intent does not use ("turn on the kitchen at forty") would be dropped silently.
         assertIs<Plan.Model>(plan("lights_on", "target" to "kitchen", "level" to "forty"))
         // Values that do not convert.
@@ -73,6 +80,70 @@ class CommandPlannerTest {
         // The model's own "hand it on", and intents without a row.
         assertIs<Plan.Model>(plan("other"))
         assertIs<Plan.Model>(plan("order_pizza", "item" to "margherita"))
+    }
+
+    @Test
+    fun sentencesThatAskForNothingAreDeclinedAndVagueOnesAskedBack() {
+        // The model's own decisions: whatever slots it also found, nothing is done.
+        assertEquals(Plan.Decline(CommandPlanner.DECLINE), plan("nothing"))
+        assertEquals(Plan.Decline(CommandPlanner.DECLINE), plan("nothing", "target" to "hall"))
+        assertEquals(Plan.Ask(CommandPlanner.VAGUE), plan("ask"))
+    }
+
+    @Test
+    fun aLightReferenceThatFitsSeveralOrNoneIsAskedAbout() {
+        val lamps = devices + listOf(
+            dev.privateassistant.core.Device("casambi:unit:6", "Bedside Lamp", dev.privateassistant.core.DeviceKind.LIGHT, setOf(dev.privateassistant.core.Capability.ON_OFF), room = "Bedroom"),
+            dev.privateassistant.core.Device("casambi:unit:7", "Bedroom Ceiling", dev.privateassistant.core.DeviceKind.LIGHT, setOf(dev.privateassistant.core.Capability.ON_OFF), room = "Bedroom"),
+        )
+        // "The lamp" with two lamps: asked, never guessed, and the model's call waits for the answer.
+        val ask = assertIs<Plan.Ask>(plan("lights_off", "target" to "the lamp", devices = lamps))
+        assertEquals("Which one do you mean: Floor Lamp or Bedside Lamp?", ask.question)
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off")), ask.pending)
+        // Two ceilings.
+        assertEquals("Which one do you mean: Kitchen Ceiling or Bedroom Ceiling?", assertIs<Plan.Ask>(plan("lights_on", "target" to "ceiling", devices = lamps)).question)
+        // Only one lamp in the home: that one.
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "on", "target" to "Floor Lamp")), call(plan("lights_on", "target" to "lamp")))
+        // "The lights" still means every light, and a name that fits once acts.
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "on", "target" to "lights")), call(plan("lights_on", "target" to "lights", devices = lamps)))
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "on", "target" to "bedside lamp")), call(plan("lights_on", "target" to "bedside lamp", devices = lamps)))
+        // Not in this home, and not a scene: asked, keeping the brightness the model read.
+        val garage = assertIs<Plan.Ask>(plan("lights_set_brightness", "target" to "garage", "level" to "forty percent"))
+        assertEquals("I don't know a light called garage. Which one do you mean?", garage.question)
+        assertEquals(ToolCall("control_lights", jsonArgs("brightness" to 40)), garage.pending)
+        // A follow-up with nothing to follow at all.
+        assertEquals(Plan.Ask(CommandPlanner.WHICH_LIGHTS, ToolCall("control_lights", jsonArgs("action" to "off"))), plan("lights_off"))
+        assertIs<Plan.Ask>(plan("followup_target", "target" to "bedroom"))
+    }
+
+    @Test
+    fun theAnswerToAQuestionCompletesTheWaitingCall() {
+        val waiting = ToolCall("control_lights", jsonArgs("brightness" to 40))
+        assertEquals(ToolCall("control_lights", jsonArgs("brightness" to 40, "target" to "floor lamp")), call(plan("followup_target", "target" to "floor lamp", pending = waiting)))
+        assertEquals(ToolCall("control_lights", jsonArgs("brightness" to 40, "target" to "bedroom")), call(plan("correct_target", "target" to "bedroom", pending = waiting)))
+        // Nothing was done yet, so nothing is taken back.
+        assertEquals(false, assertIs<Plan.Call>(plan("correct_target", "target" to "bedroom", pending = waiting)).undoFirst)
+        // An answer that still does not fit asks again, with the same call waiting.
+        assertEquals(waiting, assertIs<Plan.Ask>(plan("followup_target", "target" to "attic", pending = waiting)).pending)
+        // A new command ignores the question.
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off", "target" to "kitchen")), call(plan("lights_off", "target" to "kitchen", pending = waiting)))
+    }
+
+    @Test
+    fun correctionsChangeTheLastLightsCommand() {
+        val last = ToolCall("control_lights", jsonArgs("action" to "on", "target" to "kitchen"))
+        // "I meant the bedroom": take the kitchen back, then the same call for the bedroom.
+        assertEquals(Plan.Call(ToolCall("control_lights", jsonArgs("action" to "on", "target" to "bedroom")), undoFirst = true), plan("correct_target", "target" to "bedroom", last = last))
+        // "No, the other one": take it back and ask which.
+        assertEquals(Plan.Ask(CommandPlanner.WHICH, ToolCall("control_lights", jsonArgs("action" to "on")), undoFirst = true), plan("correct_other", last = last))
+        // "Not that much": half the change, taken back.
+        val brighter = ToolCall("control_lights", jsonArgs("target" to "kitchen", "brightness_change" to 25))
+        assertEquals(ToolCall("control_lights", jsonArgs("target" to "kitchen", "brightness_change" to -12)), call(plan("correct_less", last = brighter)))
+        val dimmer = ToolCall("control_lights", jsonArgs("target" to "kitchen", "brightness_change" to -10))
+        assertEquals(ToolCall("control_lights", jsonArgs("target" to "kitchen", "brightness_change" to 5)), call(plan("correct_less", last = dimmer)))
+        // A corrected target that is not in the home is asked about; the kitchen is not taken back yet.
+        val ask = assertIs<Plan.Ask>(plan("correct_target", "target" to "attic", last = last))
+        assertEquals(false, ask.undoFirst)
     }
 
     @Test

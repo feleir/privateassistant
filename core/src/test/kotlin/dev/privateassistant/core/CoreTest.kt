@@ -42,6 +42,30 @@ class CoreTest {
     }
 
     @Test
+    fun lookupSaysWhenAReferenceFitsSeveralLightsOrNone() {
+        val r = EntityResolver()
+        val two = devices + Device("c:unit:5", "Bedside Lamp", DeviceKind.LIGHT, dim, room = "Bedroom") +
+            Device("c:unit:6", "Bedroom Ceiling", DeviceKind.LIGHT, dim, room = "Bedroom")
+        // What resolveLights resolves is kept as said.
+        assertEquals(EntityResolver.Reference.One("the kitchen lights"), r.lookupLights("the kitchen lights", two))
+        assertEquals(EntityResolver.Reference.One("lights"), r.lookupLights("lights", two))
+        assertEquals(EntityResolver.Reference.One("all the lamps"), r.lookupLights("all the lamps", two))
+        // A light named only "The Lamp" is the lamp; without it, "the lamp" is one of the lamps.
+        assertEquals(EntityResolver.Reference.One("The Lamp"), r.lookupLights("the lamp", two))
+        val noTheLamp = two.filter { it.id != "c:unit:4" }
+        assertEquals(EntityResolver.Reference.Several(listOf("Floor Lamp", "Bedside Lamp")), r.lookupLights("the lamp", noTheLamp))
+        assertEquals(EntityResolver.Reference.One("Floor Lamp"), r.lookupLights("lamp", noTheLamp.filter { it.id != "c:unit:5" }))
+        // Two ceilings; "the light" or "this light" with no default room.
+        assertEquals(EntityResolver.Reference.Several(listOf("Kitchen Ceiling", "Bedroom Ceiling")), r.lookupLights("ceiling", two))
+        assertTrue(r.lookupLights("this light", two) is EntityResolver.Reference.Several)
+        assertTrue(r.lookupLights("the light", two) is EntityResolver.Reference.Several)
+        // With a default room, "the light" is that room's, as for resolveLights.
+        assertEquals(EntityResolver.Reference.One("the light"), EntityResolver(HomeConfig(defaultRoom = "Kitchen")).lookupLights("the light", two))
+        assertEquals(EntityResolver.Reference.None, r.lookupLights("garage", two))
+        assertEquals(EntityResolver.Reference.None, r.lookupLights("the oven", two))
+    }
+
+    @Test
     fun resolverToleratesRecognitionErrors() {
         val r = EntityResolver()
         assertEquals("c:unit:3", r.resolveLights("flor lamp", devices)!!.devices.single().id)

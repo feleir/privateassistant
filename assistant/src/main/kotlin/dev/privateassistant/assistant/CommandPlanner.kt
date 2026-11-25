@@ -9,10 +9,12 @@ import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.int
 import dev.privateassistant.core.str
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.math.abs
 
 /**
  * Turns a [Reading] into what the assistant does, using only the [IntentTable], the home's real
@@ -20,30 +22,66 @@ import kotlinx.serialization.json.JsonPrimitive
  * of the sentence beyond the slot values the model extracted.
  *
  * Whenever something does not fit (low confidence, an intent without a row, a slot the row does
- * not use, a value that does not convert, a name that is not in the home, a follow-up with
- * nothing to follow) the answer is [Plan.Model]: a slow answer is better than a wrong action.
+ * not use, a value that does not convert, a follow-up after the TV or a scene) the answer is
+ * [Plan.Model]: a slow answer is better than a wrong action.
+ *
+ * The model decides what a sentence means, including "do nothing" ([Plan.Decline]) and "too vague
+ * to act on" ([Plan.Ask] from the row). The planner asks back on its own only about the home: a
+ * light reference that fits several of the home's lights or none of them, or a follow-up with
+ * nothing to follow. It never picks one of several candidates and never makes up an action; a
+ * question keeps the model's call as [Plan.Ask.pending], which the answer ("the floor lamp")
+ * completes.
  */
 class CommandPlanner(private val table: IntentTable, private val config: HomeConfig = HomeConfig(), private val hasTool: (String) -> Boolean = { true }) {
     private val resolver = EntityResolver(config)
 
     sealed interface Plan {
-        data class Call(val call: ToolCall) : Plan
+        /** Make [call]; with [undoFirst], first put back what the previous command changed (a correction). */
+        data class Call(val call: ToolCall, val undoFirst: Boolean = false) : Plan
 
         /** Put the lights back the way they were before the last command. */
         data object Undo : Plan
+
+        /**
+         * Say [question] and do nothing else (except [undoFirst], as for [Call]). [pending] is the
+         * model's call still missing its target: a reply naming one completes it.
+         */
+        data class Ask(val question: String, val pending: ToolCall? = null, val undoFirst: Boolean = false) : Plan
+
+        /** The sentence asks for nothing ("don't turn off the hall", "she turned it off"): say [reply], do nothing. */
+        data class Decline(val reply: String) : Plan
 
         /** Hand the sentence to the language model; [why] is for logs and evaluation. */
         data class Model(val why: String) : Plan
     }
 
-    /** [last] is the most recent light or TV command still in the conversation, or null. */
-    fun plan(reading: Reading?, devices: List<Device>, last: ToolCall?): Plan {
+    /**
+     * [last] is the most recent light or TV command still in the conversation, or null.
+     * [pending] is the call of a question just asked ([Plan.Ask.pending]), or null. [talking] is true
+     * while the language model answered recently: "it" may then mean something said there, so a
+     * follow-up with nothing to follow goes to it instead of a question.
+     */
+    fun plan(reading: Reading?, devices: List<Device>, last: ToolCall?, pending: ToolCall? = null, talking: Boolean = false): Plan {
         reading ?: return Plan.Model("no reading")
         if (reading.confidence < table.threshold) return Plan.Model("confidence ${"%.2f".format(reading.confidence)}")
         val row = table.intents[reading.intent] ?: return Plan.Model("no row for ${reading.intent}")
+        val lastLights = last?.takeIf { it.name == LightsTool.NAME }
         when (row.special) {
             "model" -> return Plan.Model(reading.intent)
             "undo" -> return if (reading.slots.keys.any { it !in MARKERS }) Plan.Model("undo with slots") else Plan.Undo
+            "nothing" -> return Plan.Decline(row.reply ?: DECLINE)
+            "ask" -> return Plan.Ask(row.reply ?: VAGUE)
+            // "No, the other one": the last change was wrong, and which one was meant is unknown.
+            "correct_other" -> return when {
+                pending != null -> Plan.Ask(WHICH, pending)
+                lastLights != null -> Plan.Ask(WHICH, withoutTarget(lastLights), undoFirst = true)
+                else -> Plan.Model("nothing to correct")
+            }
+            // "Not that much": half the last brightness change, taken back.
+            "correct_less" -> {
+                val step = lastLights?.args?.int("brightness_change")?.takeIf { abs(it) >= 2 } ?: return Plan.Model("no change to reduce")
+                return Plan.Call(ToolCall(LightsTool.NAME, JsonObject(lastLights.args + ("brightness_change" to JsonPrimitive(-step / 2)))))
+            }
         }
         val slots = reading.slots.filterKeys { it !in MARKERS }
         val used = row.slots.keys + if (row.target != null) setOf("target") else emptySet()
@@ -62,29 +100,41 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
             if (rule.arg != null && converted != SKIP) args[rule.arg] = converted
         }
 
-        if (row.special == "repeat_with_target") {
-            if (last?.name != LightsTool.NAME) return Plan.Model("nothing to repeat")
-            return Plan.Call(ToolCall(LightsTool.NAME, JsonObject(last.args + args)))
+        if (row.special == "repeat_with_target" || row.special == "correct_target") {
+            // "And the bedroom?" repeats the last lights call (or completes the question just asked)
+            // with a new target; "I meant the bedroom" does the same after taking the last one back.
+            val target = slots["target"] ?: return Plan.Model("no target")
+            val base = pending ?: lastLights ?: return when {
+                last != null || talking -> Plan.Model("nothing to repeat")
+                row.special == "repeat_with_target" -> Plan.Ask("What should I do with the ${target.trim()}?")
+                else -> Plan.Model("nothing to correct")
+            }
+            val call = ToolCall(LightsTool.NAME, JsonObject(withoutTarget(base).args + args))
+            return when (val t = lightsTarget(target, devices, orScene = false, pending = call)) {
+                is Target.Use -> Plan.Call(withTarget(call, t.target), undoFirst = row.special == "correct_target" && pending == null)
+                is Target.Instead -> t.plan
+            }
         }
 
         val tool = row.tool ?: return Plan.Model("row without tool")
         if (row.target == "lights") {
             val target = slots["target"]
+            val call = ToolCall(tool, JsonObject(args))
             if (target != null) {
-                if (lightTarget(target, devices) != null) {
-                    args["target"] = JsonPrimitive(target)
-                } else {
-                    val scene = if (row.orScene) resolver.resolveScene(target, devices) else null
-                    return if (scene != null && hasTool(SceneTool.NAME)) Plan.Call(ToolCall(SceneTool.NAME, JsonObject(mapOf("scene" to JsonPrimitive(scene.name)))))
-                    else Plan.Model("no light called \"$target\"")
+                when (val t = lightsTarget(target, devices, row.orScene, pending = call)) {
+                    is Target.Use -> args["target"] = JsonPrimitive(t.target)
+                    is Target.Instead -> return t.plan
                 }
             } else {
                 when {
-                    last?.name == LightsTool.NAME -> args["target"] = JsonPrimitive(last.args.str("target") ?: "all")
+                    lastLights != null -> args["target"] = JsonPrimitive(lastLights.args.str("target") ?: "all")
                     last != null && row.orLast[last.name] != null -> {
                         val alt = row.orLast.getValue(last.name)
                         return if (hasTool(alt.tool)) Plan.Call(ToolCall(alt.tool, alt.args)) else Plan.Model("no tool ${alt.tool}")
                     }
+                    // After the TV or a scene, "turn it off" may mean either: the language model has the conversation.
+                    last != null -> return Plan.Model("nothing to follow after ${last.name}")
+                    !talking && hasTool(tool) && devices.any { it.isLight } -> return Plan.Ask(WHICH_LIGHTS, call)
                     else -> return Plan.Model("no target and nothing to follow")
                 }
             }
@@ -92,6 +142,39 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         if (!hasTool(tool)) return Plan.Model("no tool $tool")
         return Plan.Call(ToolCall(tool, JsonObject(args)))
     }
+
+    private sealed interface Target {
+        data class Use(val target: String) : Target
+        data class Instead(val plan: Plan) : Target
+    }
+
+    /**
+     * The lights the model's target words name in this home. A name that fits several lights, or
+     * none, becomes a question with [pending] waiting for the answer; a scene's name said like a
+     * light ([orScene]) activates the scene; the TV goes to the language model.
+     */
+    private fun lightsTarget(target: String, devices: List<Device>, orScene: Boolean, pending: ToolCall): Target {
+        if (resolver.isTvPhrase(target)) return Target.Instead(Plan.Model("the TV is not a light"))
+        val ref = resolver.lookupLights(target, devices)
+        if (ref is EntityResolver.Reference.One) return Target.Use(ref.target)
+        val scene = if (orScene) resolver.resolveScene(target, devices) else null
+        if (scene != null) {
+            return Target.Instead(
+                if (hasTool(SceneTool.NAME)) Plan.Call(ToolCall(SceneTool.NAME, JsonObject(mapOf("scene" to JsonPrimitive(scene.name)))))
+                else Plan.Model("no tool ${SceneTool.NAME}"),
+            )
+        }
+        if (!hasTool(pending.name) || devices.none { it.isLight }) return Target.Instead(Plan.Model("no light called \"$target\""))
+        val question = when (ref) {
+            is EntityResolver.Reference.Several -> whichOf(ref.names)
+            else -> "I don't know a light called ${target.trim()}. Which one do you mean?"
+        }
+        return Target.Instead(Plan.Ask(question, withoutTarget(pending)))
+    }
+
+    private fun withoutTarget(call: ToolCall) = ToolCall(call.name, JsonObject(call.args - "target"))
+
+    private fun withTarget(call: ToolCall, target: String) = ToolCall(call.name, JsonObject(call.args + ("target" to JsonPrimitive(target))))
 
     private fun lightTarget(text: String, devices: List<Device>): String? {
         if (resolver.isTvPhrase(text)) return null
@@ -140,6 +223,18 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         /** Slots that only mark words (the TV being named) and never fill an argument. */
         private val MARKERS = setOf("device")
         private val SKIP = JsonPrimitive("\u0000skip")
+
+        const val DECLINE = "Okay, I'll leave things as they are."
+        const val VAGUE = "What would you like me to do?"
+        const val WHICH = "Which one did you mean?"
+        const val WHICH_LIGHTS = "Which lights do you mean?"
+
+        /** "Which one do you mean: Floor Lamp or Bedside Lamp?", naming at most four. */
+        fun whichOf(names: List<String>): String {
+            val shown = names.take(if (names.size > 4) 3 else 4)
+            val list = if (shown.size == 1) shown.single() else shown.dropLast(1).joinToString(", ") + " or " + shown.last()
+            return if (names.size > 4) "Which one do you mean? For example $list." else "Which one do you mean: $list?"
+        }
 
         /** Device kinds a row may name in "needs". */
         val KINDS = DeviceKind.entries.map { it.name }

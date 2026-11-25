@@ -71,7 +71,15 @@ data class EvalOutcome(
     val acceptableEffects: List<Set<String>> = emptyList(),
     /** The tool calls the assistant made for this case (not for the sentences said before it). */
     val calls: List<ToolCall> = emptyList(),
-)
+    /** Whether the command model acted, asked back or declined. */
+    val outcome: AssistantReply.Outcome = AssistantReply.Outcome.DONE,
+) {
+    /** Answered by the command model with a question or a deliberate "nothing", changing nothing. */
+    val heldBack: Boolean get() = route == AssistantReply.Route.FAST_PATH && outcome != AssistantReply.Outcome.DONE && gotEffects.isEmpty() && gotInfo.isEmpty()
+
+    /** The command model changed something, or answered, and it was not what the case wanted. */
+    val wrongAction: Boolean get() = route == AssistantReply.Route.FAST_PATH && !passed && !heldBack
+}
 
 /**
  * Runs evaluation cases against a copy of the home.
@@ -253,6 +261,7 @@ class EvalRunner(
                 gotInfo = gotInfo,
                 acceptableEffects = acceptable.map { it.effects },
                 calls = reply.actions.map { it.first },
+                outcome = reply.outcome,
             )
         }
     }

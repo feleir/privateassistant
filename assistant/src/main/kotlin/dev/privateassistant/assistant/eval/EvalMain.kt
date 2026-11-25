@@ -1,5 +1,6 @@
 package dev.privateassistant.assistant.eval
 
+import dev.privateassistant.assistant.AssistantReply.Outcome
 import dev.privateassistant.assistant.AssistantReply.Route
 import dev.privateassistant.assistant.IntentTable
 import dev.privateassistant.assistant.ModelUnderstanding
@@ -65,10 +66,10 @@ object EvalMain {
             append(EvalAnalysis.summary(report, "command model (threshold ${base.table.threshold})"))
             appendLine()
             appendLine("Threshold sweep (coverage = in-domain cases handled without the language model):")
-            appendLine("  threshold  coverage  correct-when-handled  wrong actions (in-domain / negative+ambiguous)")
+            appendLine("  threshold  coverage  correct-when-handled  wrong actions (in-domain / negative+ambiguous)  unneeded questions  claimed")
             for (t in listOf(0f, 0.5f, 0.7f, 0.8f, 0.85f, 0.88f, 0.9f, 0.93f, 0.95f, 0.97f, 0.99f)) {
                 val m = EvalAnalysis.Metrics(run(t))
-                appendLine("  %9.2f  %8s  %20s  %s / %s".format(t, pct(m.coverage), pct(m.handledAccuracy), m.wrongInDomain, m.wrongOnNegatives))
+                appendLine("  %9.2f  %8s  %20s  %21s / %-22s %18s  %s".format(t, pct(m.coverage), pct(m.handledAccuracy), m.wrongInDomain, m.wrongOnNegatives, m.heldBackInDomain, pct(m.claimed)))
             }
             appendLine()
             append(EvalAnalysis.confusion(report))
@@ -115,16 +116,31 @@ object EvalMain {
 
 /** Numbers for docs/NLU.md, computed the same way for the command model and the old rules. */
 object EvalAnalysis {
+    /**
+     * "Handled" and "coverage" count what the command model did itself (acted or answered), as
+     * before ask and nothing existed; questions back and deliberate "nothing" answers are counted
+     * apart. A question on an in-domain case is an unneeded question, not a wrong action.
+     */
     class Metrics(report: EvalReport) {
         private val o = report.outcomes
-        private val handled = o.filter { it.route == Route.FAST_PATH }
+        private val acted = o.filter { it.route == Route.FAST_PATH && !it.heldBack }
         private val inDomain = o.filter { !it.case.expectNothing }
         private val negatives = o.filter { it.case.expectNothing }
-        val coverage = ratio(inDomain.count { it.route == Route.FAST_PATH }, inDomain.size)
-        val handledAccuracy = ratio(handled.count { it.passed }, handled.size)
-        val wrongInDomain = "${inDomain.count { it.route == Route.FAST_PATH && !it.passed }}/${inDomain.size}"
-        val wrongOnNegatives = "${negatives.count { it.route == Route.FAST_PATH && !it.passed }}/${negatives.size}"
+        val coverage = ratio(inDomain.count { it.route == Route.FAST_PATH && !it.heldBack }, inDomain.size)
+        val handledAccuracy = ratio(acted.count { it.passed }, acted.size)
+        val wrongInDomain = "${inDomain.count { it.wrongAction }}/${inDomain.size}"
+        val wrongOnNegatives = "${negatives.count { it.wrongAction }}/${negatives.size}"
         val toModel = ratio(o.count { it.route != Route.FAST_PATH }, o.size)
+        /** Answered without the language model in any way: acted, asked or declined. */
+        val claimed = ratio(o.count { it.route == Route.FAST_PATH }, o.size)
+        val asked = o.count { it.heldBack && it.outcome == Outcome.ASKED }
+        val declined = o.count { it.heldBack && it.outcome == Outcome.DECLINED }
+        /** In-domain cases answered with a question or "nothing" instead of the action. */
+        val heldBackInDomain = "${inDomain.count { it.heldBack }}/${inDomain.size}"
+        val askedInDomain = inDomain.count { it.heldBack && it.outcome == Outcome.ASKED }
+        val declinedInDomain = inDomain.count { it.heldBack && it.outcome == Outcome.DECLINED }
+        /** Do-nothing cases the command model answered itself (asked or declined) instead of passing them on. */
+        val negativesHeldBack = "${negatives.count { it.heldBack }}/${negatives.size}"
     }
 
     fun summary(report: EvalReport, label: String): String = buildString {
@@ -132,10 +148,17 @@ object EvalAnalysis {
         appendLine("$label: ${report.passed} of ${report.total} passed without a language model")
         appendLine("  handled without the language model: ${pct(m.coverage)} of in-domain cases; correct when handled: ${pct(m.handledAccuracy)}")
         appendLine("  wrong actions: in-domain ${m.wrongInDomain}, on negative and ambiguous cases ${m.wrongOnNegatives}; sent to the language model: ${pct(m.toModel)} of all cases")
-        appendLine("  by category: cases, passed, handled, wrong actions")
+        appendLine("  claimed by the command model: ${pct(m.claimed)} of all cases (asked back ${m.asked}, declined ${m.declined}); do-nothing cases answered without the language model: ${m.negativesHeldBack}")
+        appendLine("  unneeded on in-domain cases: ${m.askedInDomain} questions, ${m.declinedInDomain} refusals (of ${report.outcomes.count { !it.case.expectNothing }})")
+        appendLine("  by category: cases, passed, handled, wrong actions, asked, declined")
         for ((category, list) in report.outcomes.groupBy { it.case.category }.toSortedMap()) {
-            val handled = list.filter { it.route == Route.FAST_PATH }
-            appendLine("    %-10s %4d %4d %4d %4d".format(category, list.size, list.count { it.passed }, handled.size, handled.count { !it.passed }))
+            val handled = list.filter { it.route == Route.FAST_PATH && !it.heldBack }
+            appendLine(
+                "    %-10s %4d %4d %4d %4d %4d %4d".format(
+                    category, list.size, list.count { it.passed }, handled.size, list.count { it.wrongAction },
+                    list.count { it.heldBack && it.outcome == Outcome.ASKED }, list.count { it.heldBack && it.outcome == Outcome.DECLINED },
+                ),
+            )
         }
     }
 
@@ -149,6 +172,8 @@ object EvalAnalysis {
             }
             val got = when {
                 o.route != Route.FAST_PATH -> "language model"
+                o.calls.isEmpty() && o.outcome == Outcome.ASKED -> "asked"
+                o.calls.isEmpty() && o.outcome == Outcome.DECLINED -> "declined"
                 o.calls.isEmpty() -> "nothing"
                 else -> label(o.calls.first())
             }
@@ -157,9 +182,10 @@ object EvalAnalysis {
         appendLine("Confusion by intent (wanted: total, done right by the command model, sent to the language model, other actions):")
         for ((want, list) in pairs.groupBy { it.first }.toSortedMap()) {
             val toModel = list.count { it.second == "language model" }
-            // For a case that must change nothing, declining or handing it to the language model is right.
-            val right = list.count { it.second == want || (want == "nothing" && it.second == "language model") }
-            val wrong = list.filter { it.second != want && it.second != "language model" }.groupingBy { it.second }.eachCount()
+            // For a case that must change nothing, declining, asking or handing it to the language model is right.
+            val right = list.count { it.second == want || (want == "nothing" && it.second in setOf("language model", "asked", "declined")) }
+            val wrong = list.filter { it.second != want && it.second != "language model" && !(want == "nothing" && it.second in setOf("asked", "declined")) }
+                .groupingBy { it.second }.eachCount()
             appendLine("  %-28s %3d %3d %3d  %s".format(want, list.size, right, toModel, wrong.entries.joinToString { "${it.key} x${it.value}" }))
         }
     }

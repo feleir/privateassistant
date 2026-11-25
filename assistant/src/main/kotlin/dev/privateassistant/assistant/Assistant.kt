@@ -45,8 +45,21 @@ data class AssistantReply(
     val text: String,
     val route: Route,
     val actions: List<Pair<ToolCall, ToolResult>> = emptyList(),
+    /** For the command model's answers: whether it acted (or answered), asked back, or did nothing on purpose. */
+    val outcome: Outcome = Outcome.DONE,
 ) {
     enum class Route { FAST_PATH, MODEL, UNAVAILABLE }
+
+    enum class Outcome {
+        /** Acted, answered or reported, as asked. */
+        DONE,
+
+        /** Asked which light was meant, or what to do: nothing changed (unless a correction took the last change back). */
+        ASKED,
+
+        /** The sentence asked for nothing ("don't turn off the hall"): nothing changed. */
+        DECLINED,
+    }
 }
 
 /**
@@ -55,8 +68,11 @@ data class AssistantReply(
  * Every sentence is first read by [understanding], a small trained intent and slot model
  * (docs/NLU.md). A confident reading becomes a tool call through its intent table
  * ([CommandPlanner]), including follow-ups to the previous command ("turn it off", "and the
- * bedroom?", "undo"). Everything else goes to the language model, which may only act through
- * [tools]. [AssistantReply.Route.FAST_PATH] marks answers made without the language model.
+ * bedroom?", "undo"), corrections ("I meant the bedroom"), sentences that ask for nothing
+ * ("don't turn off the hall", answered at once without acting) and questions back when a light
+ * reference fits several lights or none ("which one do you mean?"). Everything else goes to the
+ * language model, which may only act through [tools]. [AssistantReply.Route.FAST_PATH] marks
+ * answers made without the language model.
  *
  * A short context is kept for [contextMillis]: the last light or TV command, the state of the
  * lights it changed (for undo), and the last two exchanges (for the model).
@@ -98,7 +114,14 @@ class Assistant(
 
     private class Said(val exchange: LlmExchange, val at: Long)
 
+    /** A question just asked, with the model's call waiting for its target. */
+    private class Pending(val call: ToolCall, val at: Long)
+
     @Volatile private var lastAction: LastAction? = null
+    @Volatile private var pending: Pending? = null
+
+    /** When a request last went to the language model (answered or not), for [CommandPlanner.plan]'s "talking". */
+    @Volatile private var lastModelTurn: Long? = null
     @Volatile private var said: List<Said> = emptyList()
 
     /** Collects what one request did, so it can become the context for the next. */
@@ -125,6 +148,8 @@ class Assistant(
     /** Forgets the previous command and conversation, e.g. between evaluation cases. */
     fun forgetContext() {
         lastAction = null
+        pending = null
+        lastModelTurn = null
         said = emptyList()
     }
 
@@ -147,29 +172,43 @@ class Assistant(
         val devices = home.devices.value
         val config = home.config.value
 
+        // A phrase the owner gave one of their own routines ("movie time") runs it. This is an exact
+        // lookup of the owner's data, not parsing. It comes after the command model's actions, so a
+        // routine phrase never takes over a light, scene or TV command, but before its questions and
+        // refusals: an owner's phrase is more specific than "what would you like me to do?".
+        val routine = if (useUnderstanding && tools.has(RunRoutineTool.NAME)) RoutineDirectory.callForPhrase(text) else null
+
         val reader = understanding
+        // A question asked in the previous request waits for this one to answer it; only this one.
+        val waiting = freshPending()?.call
+        pending = null
+        val talking = lastModelTurn?.let { clock() - it <= contextMillis } == true
         if (useUnderstanding && reader != null) {
             val last = freshAction()
             val reading = withContext(computeDispatcher) { reader.read(text) }
-            val plan = if (reading == null) null else CommandPlanner(reader.table, config, tools::has).plan(reading, devices, last?.call)
+            val plan = if (reading == null) null else CommandPlanner(reader.table, config, tools::has).plan(reading, devices, last?.call, waiting, talking)
             when (plan) {
                 CommandPlanner.Plan.Undo -> return undo(last)
                 is CommandPlanner.Plan.Call -> {
+                    if (plan.undoFirst) restore(last, tracker)
                     val result = tracker.invoke(plan.call)
                     return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+                }
+                is CommandPlanner.Plan.Ask -> if (routine == null) {
+                    if (plan.undoFirst) restore(last, tracker)
+                    pending = plan.pending?.let { Pending(it, clock()) }
+                    return AssistantReply(plan.question, AssistantReply.Route.FAST_PATH, tracker.actions, AssistantReply.Outcome.ASKED)
+                }
+                is CommandPlanner.Plan.Decline -> if (routine == null) {
+                    return AssistantReply(plan.reply, AssistantReply.Route.FAST_PATH, outcome = AssistantReply.Outcome.DECLINED)
                 }
                 is CommandPlanner.Plan.Model, null -> {}
             }
         }
 
-        // A phrase the owner gave one of their own routines ("movie time") runs it. This is an exact
-        // lookup of the owner's data, not parsing, and comes after the command model so a routine
-        // phrase never takes over a light, scene or TV command.
-        if (useUnderstanding && tools.has(RunRoutineTool.NAME)) {
-            RoutineDirectory.callForPhrase(text)?.let { call ->
-                val result = tracker.invoke(call)
-                return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
-            }
+        if (routine != null) {
+            val result = tracker.invoke(routine)
+            return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
         }
 
         val engine = llm?.takeIf { it.isAvailable }
@@ -246,6 +285,8 @@ class Assistant(
 
     private fun freshAction(): LastAction? = lastAction?.takeIf { clock() - it.at <= contextMillis }
 
+    private fun freshPending(): Pending? = pending?.takeIf { clock() - it.at <= contextMillis }
+
     private fun freshExchanges(): List<LlmExchange> {
         val cutoff = clock() - contextMillis
         return said.filter { it.at >= cutoff }.map { it.exchange }.takeLast(MAX_HISTORY)
@@ -253,6 +294,7 @@ class Assistant(
 
     private fun remember(text: String, reply: AssistantReply, tracker: Tracker) {
         val at = clock()
+        if (reply.route != AssistantReply.Route.FAST_PATH) lastModelTurn = at
         val call = tracker.call
         if (call != null || tracker.before.isNotEmpty()) {
             // After a scene only "undo" applies: "turn it off" has nothing definite to refer to.
@@ -287,8 +329,19 @@ class Assistant(
     }
 
     private suspend fun undo(last: LastAction?): AssistantReply {
+        val (call, result) = putBack(last) ?: return AssistantReply("There's nothing I can undo.", AssistantReply.Route.FAST_PATH)
+        return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, listOf(call to result))
+    }
+
+    /** A correction's first step: the previous change taken back, recorded with this request's actions. */
+    private suspend fun restore(last: LastAction?, tracker: Tracker) {
+        putBack(last)?.let { tracker.actions += it }
+    }
+
+    /** Returns the lights [last] changed to their earlier state; null when there is nothing to put back. */
+    private suspend fun putBack(last: LastAction?): Pair<ToolCall, ToolResult>? {
         val before = last?.before.orEmpty().filter { it.state.on != null }
-        if (before.isEmpty()) return AssistantReply("There's nothing I can undo.", AssistantReply.Route.FAST_PATH)
+        if (before.isEmpty()) return null
         val current = home.devices.value.associateBy { it.id }
         var applied = 0
         var failed = 0
@@ -309,7 +362,7 @@ class Assistant(
             failed > 0 -> ToolResult(true, "I put back what I could.")
             else -> ToolResult(true, "Okay, back to how it was.")
         }
-        return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, listOf(ToolCall(UNDO, jsonArgs("devices" to before.size)) to result))
+        return ToolCall(UNDO, jsonArgs("devices" to before.size)) to result
     }
 
     companion object {

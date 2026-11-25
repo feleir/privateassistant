@@ -32,6 +32,63 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         return null
     }
 
+    /** What a spoken light reference means in this home: one target, several candidates, or nothing. */
+    sealed interface Reference {
+        /** [target] reaches exactly what was meant; pass it to the lights tool. */
+        data class One(val target: String) : Reference
+
+        /** More than one light, group or room fits: ask which. [names] are the home's own names. */
+        data class Several(val names: List<String>) : Reference
+
+        /** Nothing in the home has this name. */
+        data object None : Reference
+    }
+
+    /**
+     * Like [resolveLights], but says when a reference is ambiguous instead of picking: "the lamp"
+     * in a home with two lamps is [Reference.Several] (where [resolveLights] reads a bare "lamp" as
+     * every light), and "ceiling" with a Kitchen Ceiling and a Bedroom Ceiling is
+     * [Reference.Several] (where [resolveLights] finds nothing). A reference [resolveLights]
+     * resolves otherwise is [Reference.One] with the same words, so the lights tool reaches the same
+     * devices. This only looks up the home's names; it never chooses between them.
+     */
+    fun lookupLights(target: String, devices: List<Device>): Reference {
+        val lights = devices.filter { it.isLight }
+        if (lights.isEmpty()) return Reference.None
+        val units = lights.filter { it.kind == DeviceKind.LIGHT }
+        val phrase = normalize(target)
+        if (config.defaultRoom == null && units.size > 1) {
+            // A singular light word on its own ("the lamp", "this light"): one of several.
+            val generic = singularGeneric(target)
+            if ((phrase.isEmpty() && generic != null) || phrase in HERE_WORDS) {
+                // A light whose whole name is these words ("The Lamp") is the one meant.
+                val said = normalize(target, setOf("the", "my", "our"))
+                units.firstOrNull { normalize(it.name, setOf("the", "my", "our")) == said }?.let { return Reference.One(it.name) }
+                val named = generic?.let { g -> units.filter { g in normalize(it.name, emptySet()).split(' ') } }.orEmpty()
+                return when (named.size) {
+                    1 -> Reference.One(named.single().name)
+                    0 -> Reference.Several(units.map { it.name })
+                    else -> Reference.Several(named.map { it.name })
+                }
+            }
+        }
+        if (resolveLights(target, devices) != null) return Reference.One(target)
+        if (phrase.isEmpty()) return Reference.None
+        val tokens = phrase.split(' ').toSet()
+        fun fits(name: String) = normalize(name).ifEmpty { normalize(name, emptySet()) }.split(' ').toSet().containsAll(tokens)
+        val names = lights.filter { d -> (listOf(d.name) + config.aliases[d.id].orEmpty()).any(::fits) }.map { it.name } +
+            lights.mapNotNull { it.room }.distinct().filter(::fits)
+        val distinct = names.distinctBy { normalize(it, emptySet()) }
+        return if (distinct.size >= 2) Reference.Several(distinct) else Reference.None
+    }
+
+    /** "light" or "lamp" when [target] is one of them in the singular ("the lamp"), else null. */
+    private fun singularGeneric(target: String): String? {
+        val words = target.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        if (words.any { it in PLURAL_WORDS || it in ALL_WORDS }) return null
+        return words.lastOrNull { it == "light" || it == "lamp" }
+    }
+
     /**
      * [target] without the lights of [except] (rooms, groups or lights), for "all lights except the
      * bedroom". A name in [except] that matches nothing leaves nothing out. Null when [target] matches nothing.
@@ -126,6 +183,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         private val SCENE_FILLER = setOf("the", "a", "an", "my", "our", "scene", "mode", "please")
         private val ALL_WORDS = setOf("all", "everything", "every", "everywhere", "whole house", "house", "home", "all the", "entire house")
         private val HERE_WORDS = setOf("here", "this", "this room")
+        private val PLURAL_WORDS = setOf("lights", "lamps", "lighting", "both", "them", "these", "those")
         private val TV_WORDS = setOf("tv", "the tv", "television", "the television", "telly", "the telly", "mi box", "the mi box", "box", "tv box", "the tv box")
 
         fun normalize(text: String, filler: Set<String> = FILLER): String {

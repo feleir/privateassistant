@@ -25,8 +25,11 @@ class EvalTest {
     @Test
     fun commandModelNeverActsWronglyOnTheSampleHome() = runBlocking {
         val report = EvalRunner(SampleHome.devices, understanding = commandModel).run(cases)
-        val wrong = report.outcomes.filter { it.route == Route.FAST_PATH && !it.passed }
+        val wrong = report.outcomes.filter { it.wrongAction }
         assertEquals(emptyList(), wrong.map { "${it.case.utterance} -> ${it.got} (wanted ${it.expected})" })
+        // Asking back on a real request is not a wrong action, but it should be rare (decision rule: at most 5%).
+        val unneeded = report.outcomes.filter { !it.case.expectNothing && it.heldBack }
+        assertTrue(unneeded.size <= report.outcomes.size / 100, "unneeded questions: ${unneeded.map { "${it.case.utterance} -> ${it.reply}" }}")
         val simple = report.outcomes.filter { it.case.category == "simple" }
         assertTrue(simple.size > 60)
         assertTrue(simple.count { it.route == Route.FAST_PATH } >= simple.size * 95 / 100, "simple commands should not need the language model")

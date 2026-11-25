@@ -31,8 +31,14 @@ data class IntentTable(
         @kotlinx.serialization.SerialName("or_scene") val orScene: Boolean = false,
         /** A device kind (core DeviceKind name) the home must have. */
         val needs: String? = null,
-        /** "undo", "repeat_with_target" or "model" instead of a tool. */
+        /**
+         * Instead of a tool: "undo", "repeat_with_target", "model" (hand to the language model),
+         * "nothing" (do nothing and say [reply]), "ask" (ask [reply] back), or a correction of the
+         * previous command: "correct_target", "correct_other", "correct_less" (see [CommandPlanner]).
+         */
         val special: String? = null,
+        /** What to say for "nothing" and "ask". */
+        val reply: String? = null,
     )
 
     @Serializable

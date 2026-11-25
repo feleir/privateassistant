@@ -138,8 +138,9 @@ class ContextTest {
             assertTrue(rig.lights.log.isEmpty(), "\"$unrelated\" acted: ${rig.lights.log}")
         }
         rig.millis += 91_000
-        assertEquals(AssistantReply.Route.UNAVAILABLE, rig.say("turn it off").route)
-        assertEquals(AssistantReply.Route.UNAVAILABLE, rig.say("brighter").route)
+        // With nothing to follow, the command model asks instead of acting.
+        assertEquals(AssistantReply.Outcome.ASKED, rig.say("turn it off").outcome)
+        assertEquals(AssistantReply.Outcome.ASKED, rig.say("brighter").outcome)
         assertTrue(rig.lights.log.isEmpty())
         assertEquals("There's nothing I can undo.", rig.say("undo").text)
     }
