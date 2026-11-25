@@ -39,7 +39,8 @@ class TrainingDataTest {
                     ex.calls.isNotEmpty() -> assertEquals(CompactCalls.Parsed.Calls(ex.calls), parsed, "${ex.say} -> $target")
                     target == CompactFormat.NOTHING -> assertEquals(CompactCalls.Parsed.Nothing, parsed)
                     target == CompactFormat.CHAT -> assertEquals(CompactCalls.Parsed.Chat, parsed)
-                    else -> assertTrue(parsed is CompactCalls.Parsed.Ask && parsed.question.endsWith("?"), "${ex.kind}: $target")
+                    // A question, or a sentence the app speaks as written ("There's nothing I can undo.").
+                    else -> assertTrue(parsed is CompactCalls.Parsed.Ask && (parsed.question.endsWith("?") || parsed.question.endsWith(".")), "${ex.kind}: $target")
                 }
                 checked++
             }
@@ -73,9 +74,12 @@ class TrainingDataTest {
             for (light in devices.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT }) assertTrue(light.name in system)
             for (r in gen.homeRoutines) assertTrue(r in system, "routine $r")
             if (gen.homeApps.isNotEmpty()) assertTrue("TV apps: ${gen.homeApps.joinToString(", ")}" in system, system)
-            // Apps opened are the home's own; others are asked about.
+            // Apps opened are the home's own, or the catalog's when the home has no list; others are asked about.
             for (ex in gen.examples(devices, config)) for (call in ex.calls) {
-                if (call.name == "open_tv_app") assertTrue(call.args.str("app") in gen.homeApps, "${call.args} not in ${gen.homeApps}")
+                if (call.name != "open_tv_app") continue
+                val app = call.args.str("app")!!
+                if (gen.homeApps.isEmpty()) assertTrue(dev.privateassistant.core.TvAppCatalog.byName(app)?.name == app, "$app is not a catalog name")
+                else assertTrue(app in gen.homeApps, "${call.args} not in ${gen.homeApps}")
             }
             lengths += system.length
         }
@@ -90,7 +94,10 @@ class TrainingDataTest {
         val kinds = TrainingData.generate(400, 3, out, heldOut, compact = true)
         val rows = out.readLines().map { Json.parseToJsonElement(it).jsonObject }
         assertEquals(400, rows.size)
-        assertTrue(rows.none { r -> (r["messages"] as JsonArray).any { (it as JsonObject)["content"]?.jsonPrimitive?.content?.endsWith("goodnight") == true } })
+        // The request is the user turn's last line ("Request: …" after earlier exchanges).
+        fun request(r: JsonObject) = ((r["messages"] as JsonArray)[0] as JsonObject)["content"]!!.jsonPrimitive.content.substringAfterLast('\n').removePrefix("Request: ")
+        assertTrue(rows.none { request(it) == "goodnight" })
+        assertTrue(rows.any { request(it).isNotEmpty() })
         assertTrue((kinds["(dropped as evaluation requests)"] ?: 0) >= 0)
         assertTrue(listOf("negation", "alarm", "reminder", "lists", "routine", "status").all { (kinds[it] ?: 0) > 0 }, kinds.toString())
     }
