@@ -153,11 +153,11 @@ other	open the front door
 other	turn on the oven
 other	switch on the fan
 other	lock the doors
-other	I turned the lights off before I left
-other	the tv was on all night
-other	he always leaves the kitchen lights on
+nothing	I turned the lights off before I left
+nothing	the tv was on all night
+nothing	he always leaves the kitchen lights on
 other	my phone is on silent
-other	the lamp is broken
+nothing	the lamp is broken
 other	do you like movies
 other	that's great thanks
 other	stop talking
@@ -171,7 +171,7 @@ other	increase the heating
 other	what can you do
 other	I don't know
 other	yes
-other	no thanks
+nothing	no thanks
 other	it's cold in here
 other	the weather was lovely yesterday
 other	we watched netflix last night
@@ -207,3 +207,52 @@ other	my alarm went off far too early today
 other	the shopping list app keeps crashing
 other	remind me what that film was called
 other	who invented the snooze button
+# Ask, nothing and corrections (written with them, before the model was trained on them).
+nothing	please do not switch the office lights on
+nothing	don't turn the patio off yet
+nothing	keep the landing light on tonight
+nothing	there's no need to turn off the garden lights
+nothing	my daughter switched the playroom off
+nothing	grandad told me to turn on the porch light
+nothing	he says we should turn off the hall
+nothing	Emma, could you put the kitchen lights on?
+nothing	ask your mum to switch off the bathroom
+nothing	the study lamp is already on
+nothing	the fairy lights look perfect like that
+nothing	I already switched off the cellar light
+nothing	I'll switch the reading lamp off myself
+nothing	it's alright, I can do it
+nothing	never mind
+nothing	forget about it
+nothing	don't mute the tv
+nothing	don't set an alarm
+nothing	I might turn off the garage lights later
+ask	do the usual thing
+ask	sort that out for me
+ask	make the lounge different
+ask	switch that
+correct_target	no, I meant the [guest room](target)
+correct_target	sorry, the [spare room lights](target)
+correct_target	not the hallway, the [landing](target)
+correct_target	wrong room, I meant the [study](target)
+correct_target	actually the [porch light](target) instead
+correct_target	oops I said the [pantry](target)
+correct_other	no, the other one
+correct_other	not that one
+correct_other	wrong lamp
+correct_other	I meant the other light
+correct_less	not that much
+correct_less	that's a bit too much
+correct_less	whoa, too far
+correct_less	a little less please
+undo	no, go back
+undo	no no, put them back
+lights_off	we don't need the [garage lights](target) any more
+lights_on	please switch on the [cloakroom](target)
+followup_target	the [bedside](target) one
+followup_target	the [left lamp](target) please
+tv_open_app	put [crunchyroll](app) on the [tv](device)
+tv_open_app	open the [peacock](app) app
+tv_open_app	[twitch](app) on the [telly](device)
+other	what is good on hulu this week
+other	is tubi free

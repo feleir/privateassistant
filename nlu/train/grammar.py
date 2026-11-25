@@ -101,7 +101,7 @@ SLOT_OF = {
     "TIME": "time", "TASK": "task", "ITEM": "item", "LIST": "list", "R": "routine", "RN": "routine", "CROOM": "target", "ALLT": "target",
     "ATIME": "time", "ATIME2": "time", "ADAY": "day", "WDAY": "day", "ADAYS": "day", "REP": "repeat", "REPA": "repeat",
     "ALAB": "label", "SNZ": "duration", "SNZM": "duration", "ABT": "task", "TODO": "item", "TLIST": "list",
-    "TLISTV": "list", "TLISTN": "list",
+    "TLISTV": "list", "TLISTN": "list", "ONE": "target",
 }
 
 _cache = {}

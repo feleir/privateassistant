@@ -27,7 +27,7 @@ tasks.test {
     systemProperty("nlu.model", nluModel)
 }
 
-// Scores the command model on a sample home: eval/templates.json and the hand-written set in nlu/data.
+// Scores the command model on a sample home: eval/templates.json and the hand-written sets in nlu/data.
 // The language model is measured on the tablet.
 tasks.register<JavaExec>("eval") {
     group = "verification"
@@ -35,7 +35,10 @@ tasks.register<JavaExec>("eval") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.privateassistant.assistant.eval.EvalMain")
     systemProperty("nlu.model", nluModel)
-    args("--cases", "builtin", "--cases", rootProject.file("nlu/data/handwritten-test.json").path)
+    args(
+        "--cases", "builtin", "--cases", rootProject.file("nlu/data/handwritten-test.json").path,
+        "--cases", rootProject.file("nlu/data/ask-nothing-test.json").path,
+    )
     if (project.hasProperty("failures")) args("--failures")
 }
 

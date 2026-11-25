@@ -8,6 +8,7 @@ well the model handles names and sentences it has not seen.
 
 "Other" (hand to the language model) is drawn from templates.OTHER and from the CLINC150 corpus
 of real assistant requests (CC BY 3.0), minus the CLINC intents this assistant handles itself.
+"Nothing" (answer at once, do nothing) is drawn from templates.NOTHING.
 """
 import argparse
 import json
@@ -16,13 +17,13 @@ import random
 
 import names as N
 from grammar import render
-from templates import CHAT, INTENTS, OTHER, OTHER_DEVICES, POST, PRE, QUESTIONS
+from templates import CHAT, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
-    "lights_on": 3000, "lights_off": 3600, "lights_toggle": 700, "lights_set_brightness": 3000,
+    "lights_on": 3800, "lights_off": 4400, "lights_toggle": 700, "lights_set_brightness": 3000,
     "lights_brighter": 2400, "lights_dimmer": 2400, "lights_white": 1800, "lights_color": 1800,
-    "scene_activate": 2400, "followup_target": 1800, "undo": 1200, "home_status": 1200,
+    "scene_activate": 2800, "followup_target": 1800, "undo": 1200, "home_status": 1200,
     "timer_start": 2600, "timer_cancel": 700, "timer_status": 700, "time_time": 700, "time_date": 600,
     "weather": 2000, "news": 700, "tv_open_app": 1200, "tv_on": 700, "tv_off": 800,
     "tv_volume_up": 900, "tv_volume_down": 900, "tv_set_volume": 700, "tv_play": 600, "tv_pause": 700,
@@ -32,7 +33,18 @@ COUNTS.update({"alarm_set": 2000, "alarm_cancel": 800, "alarm_cancel_all": 400, 
                "alarm_snooze": 600, "reminder_set": 2200, "reminder_list": 500, "reminder_cancel": 600,
                "reminder_cancel_all": 300, "list_add": 2200, "list_remove": 1000, "list_show": 800, "list_clear": 500,
                "run_routine": 900})
+COUNTS["tv_open_app"] = 2200
+COUNTS.update({"correct_target": 1600, "correct_other": 600, "correct_less": 600, "ask": 900})
 OTHER_GENERATED = 9000
+NOTHING_GENERATED = 3200
+
+# Intents whose words are never labelled. "Nothing", "ask" and corrections keep their labels even
+# though the app does not use them: a name is tagged the same way whatever the sentence asks, which
+# keeps the tagger sure of "turn off the hall" (unlabelled, they cost it confidence on every name).
+UNLABELLED = {"other"}
+# Intents whose meaning a dropped or misheard word can change ("no, the bedroom" is not "the
+# bedroom"; "don't turn off the hall" is not "turn off the hall"): only meaning-safe noise.
+MEANING = UNLABELLED | {"correct_target", "undo"}
 
 # CLINC150 intents that overlap with what this assistant does itself; they are not "other".
 CLINC_EXCLUDE = {"time", "weather", "smart_home", "timer", "date", "change_volume", "next_song"}
@@ -48,6 +60,16 @@ DAYS = ["today", "tomorrow", "tomorrow", "tonight", "tomorrow morning", "this af
 ALL_TARGETS = ["lights", "lights", "light", "all the lights", "all lights", "everything", "every light",
                "all of the lights", "the whole house", "all the lamps", "the lamps", "the house lights", "everything"]
 APP_VARIANTS = N.APPS + ["netflix", "youtube", "you tube", "disney plus", "disney+", "prime video", "spotify"]
+# Other TV apps, so the model learns where an app's name sits rather than a fixed list: the name is
+# copied from the sentence, and the app checks it against the TV's own apps. Split like the other
+# names, so validation has apps it never saw.
+TV_APPS = """twitch|crunchyroll|hulu|max|hbo max|apple tv|apple tv plus|paramount plus|peacock|bbc iplayer|iplayer|
+itvx|itv x|channel 4|all 4|my5|channel 5|now tv|now|britbox|mubi|curiosity stream|pluto tv|tubi|vimeo|dazn|
+espn|sky go|sky sports|discovery plus|youtube kids|youtube music|amazon music|apple music|tidal|deezer|
+soundcloud|audible|pocket casts|tiktok|facebook|google photos|amazon photos|steam link|xbox cloud gaming|
+geforce now|stadia|vlc|jellyfin|emby|infuse|mx player|rakuten tv|starz|showtime|shudder|funimation|
+the weather channel|ted|red bull tv|fubo|sling|philo|pbs kids|bbc sport|bbc news|sky news|cnn|
+amazon prime video|prime video|disney plus hotstar|zee5|sonyliv|viki|kanopy|hoopla|plex tv|lovefilm""".replace("\n", "").split("|")
 
 
 TASKS = ["call mum", "take the bins out", "buy milk", "water the plants", "pick up the kids", "feed the cat",
@@ -136,6 +158,7 @@ class Pools:
         self.places = N.split(N.PLACES, 6)[pick]
         self.labels = N.split(N.LABELS, 7)[pick]
         self.devices = N.split(OTHER_DEVICES, 8)[pick]
+        self.apps = N.split(TV_APPS, 15)[pick]
         self.items = N.split(SHOPPING_ITEMS, 9)[pick]
         self.todo = N.split(TODO_ITEMS, 10)[pick]
         self.tasks = N.split(TASK_FIXED + TASKS, 11)[pick]
@@ -209,6 +232,14 @@ def make_gens(pools):
             return r.choice(["by ", ""]) + N.percent(r, 5, 50)
         return r.choice(AMOUNTS)
 
+    def app(r):
+        k = r.random()
+        if k < 0.45:
+            return r.choice(APP_VARIANTS)
+        if k < 0.9:
+            return r.choice(p.apps)
+        return N.nonce(r) + r.choice(["", "", " tv", " plus", " play", " go"])
+
     def place(r):
         return r.choice(p.places) if r.random() < 0.9 else N.nonce(r)
 
@@ -270,7 +301,7 @@ def make_gens(pools):
         return f"{one()}{r.choice([', ', ' '])}{one()}{r.choice([' and ', ', and ', ', '])}{one()}"
 
     gens = {
-        "T": target, "T2": target, "LIGHTS": lambda r: r.choice(["lights", "lights", "light", "lamps", "lighting", "all the lights"]), "ROOM": room, "LIGHT": light, "S": scene, "ST": scene, "A": lambda r: r.choice(APP_VARIANTS),
+        "T": target, "T2": target, "LIGHTS": lambda r: r.choice(["lights", "lights", "light", "lamps", "lighting", "all the lights"]), "ROOM": room, "LIGHT": light, "S": scene, "ST": scene, "A": app,
         "P": place, "D": lambda r: r.choice(DAYS), "L": level, "V": volume, "M": amount, "VM": vol_amount,
         "DUR": N.duration, "DURA": N.duration_adjective, "LAB": lambda r: r.choice(p.labels),
         "TONE": lambda r: r.choice(N.WHITES), "COL": lambda r: r.choice(N.COLORS), "TV": lambda r: r.choice(TV_WORDS),
@@ -289,6 +320,9 @@ def make_gens(pools):
         "ABT": lambda r: r.choice(p.about), "TASK": task, "ITEM": shopping_item, "TODO": lambda r: r.choice(p.todo),
         "TLIST": lambda r: r.choice(TODO_LISTS), "TLISTV": lambda r: "to do",
         "TLISTN": lambda r: r.choice(["tasks", "jobs", "chores", "to dos", "things to do"]),
+        # Unlabelled: the wrong target in "not the kitchen, the bedroom", and openers.
+        "ONE": lambda r: r.choice(p.adj) if r.random() < 0.6 else room(r), "TW": target, "OOPS": lambda r: r.choice(OOPS), "NEG": lambda r: r.choice(NEG),
+        "VOC": lambda r: r.choice(VOCATIVES), "PER2": lambda r: r.choice(PEOPLE_TO_ASK),
     }
     return gens
 
@@ -383,12 +417,12 @@ def sample(intent, templates, n, r, gens):
             if x <= 0:
                 break
         words = render(t, r, gens)
-        if intent == "other":
+        if intent in UNLABELLED:
             words = [(w, "O") for w, _ in words]
         if not words:
             continue
         if r.random() < 0.6:
-            words = noisy(words, r, meaning_safe=intent == "other")
+            words = noisy(words, r, meaning_safe=intent in MEANING)
         out.append({"intent": intent, "words": [w for w, _ in words], "labels": [l for _, l in words]})
     return out
 
@@ -423,6 +457,7 @@ def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
     for intent, templates in INTENTS.items():
         data += sample(intent, templates, int(COUNTS.get(intent, DEFAULT_COUNT) * scale), r, gens)
     data += sample("other", OTHER, int(OTHER_GENERATED * scale), r, gens)
+    data += sample("nothing", NOTHING, int(NOTHING_GENERATED * scale), r, gens)
     if clinc_dir:
         data += clinc(clinc_dir, clinc_splits, r, clinc_limit)
     seen, unique = set(), []

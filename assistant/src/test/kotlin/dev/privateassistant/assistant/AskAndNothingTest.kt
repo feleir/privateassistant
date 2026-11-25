@@ -170,6 +170,33 @@ class AskAndNothingTest {
         assertEquals<List<Pair<String, Command>>>(listOf("casambi:group:1" to Command.AdjustLevel(-0.12f)), rig.lights.log)
     }
 
+    /** The shipped model: sentences that ask for nothing, vague ones and corrections, end to end. */
+    @Test
+    fun theTrainedModelDeclinesAsksAndCorrectsWithoutTheLanguageModel() = runTest {
+        val lights = FakeDriver("casambi", lamps)
+        val home = Home(backgroundScope).also { it.addDriver(lights) }
+        val llm = CountingLlm()
+        val assistant = Assistant(home, ToolRegistry(listOf(LightsTool(home), SceneTool(home))), llm, understanding = commandModel)
+        runCurrent()
+        for (s in listOf("don't turn off the living room", "my son switched the kitchen lights on", "Sarah, can you turn the kitchen off?", "I'll switch the floor lamp off myself")) {
+            val reply = assistant.handle(s)
+            assertEquals(AssistantReply.Outcome.DECLINED, reply.outcome, s)
+        }
+        assertEquals(AssistantReply.Outcome.ASKED, assistant.handle("do the thing").outcome)
+        assertEquals("Which one do you mean: Floor Lamp or Bedside Lamp?", assistant.handle("dim the lamp").text)
+        assertTrue(lights.log.isEmpty(), "acted: ${lights.log}")
+        assertEquals(0, llm.sessions, "the language model was loaded")
+
+        assistant.handle("turn on the living room")
+        lights.log.clear()
+        assistant.handle("no, I meant the bedroom")
+        assertEquals<List<Pair<String, Command>>>(
+            listOf("casambi:unit:3" to Command.SetPower(false), "casambi:unit:4" to Command.SetPower(false), "casambi:unit:5" to Command.SetPower(true)),
+            lights.log,
+        )
+        assertEquals(0, llm.sessions)
+    }
+
     @Test
     fun anOwnersRoutinePhraseWinsOverAQuestionOrARefusal() = runTest {
         dev.privateassistant.core.RoutineDirectory.publish(

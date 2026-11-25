@@ -34,6 +34,7 @@ INTENTS = {
         (4, "<PRE> (turn|switch|put) " + IT + " (back |)on (again|) " + PLS),
         (2, "<PRE> (turn|switch) (back |)on " + IT + " (again|)"),
         (2, "(and |)(back |)on (again|)"),
+        (1, "<NEG> (turn|switch) (on|off) the <TW>(,|) (turn|switch) on the [T] (instead|)"),
     ],
     "lights_off": [
         (8, "<PRE> " + OFF + " (the |)[CROOM] " + PLS),
@@ -57,6 +58,8 @@ INTENTS = {
         (2, "<PRE> (turn|switch|shut) off " + IT + " (again|)"),
         (2, "(and |)(back |)off (again|)"),
         (1, "(actually |no |)(turn|switch) " + IT + " off (again|)"),
+        # A negation followed by the request itself is a request.
+        (1, "<NEG> (turn|switch) (off|on) the <TW>(,|) (turn|switch) off the [T] (instead|)"),
     ],
     "lights_toggle": [
         (5, "<PRE> toggle (the |)[T] " + PLS),
@@ -233,6 +236,11 @@ INTENTS = {
         (2, "<PRE> put [A] on (the [TV]|)"),
         (1, "<PRE> (i want to|lets|let's|can we) watch (something on |)[A] (on the [TV]|)"),
         (1, "[A] (on the [TV]|please)"),
+        (2, "<PRE> [A] on the [TV] (please|)"),
+        (2, "<PRE> (open|launch|start|load) (the |)[A] app (on the [TV]|) " + PLS),
+        (1, "<PRE> (get|pull|bring) up [A] (on the [TV]|)"),
+        (1, "<PRE> (i want to|i wanna|lets|let's) (watch|put on|use) [A] (on the [TV]|)"),
+        (1, "<PRE> (can you |could you |)(go|switch|change|flip) (over |)to [A] (on the [TV]|)"),
     ],
     "timer_start": [
         (6, "<PRE> (set|start|create|make|put on|add) (a |an |the |)(timer|countdown) (for|of|) [DUR] " + PLS),
@@ -466,6 +474,8 @@ INTENTS = {
         (2, "(same for|same in|same with|the same for|do the same (for|in|with)) (the |)[T]"),
         (3, "(the |)[T] (too|as well|also)"),
         (1, "(the |)[T]"),
+        # The answer to "which one do you mean?".
+        (2, "(the |)[ONE] one (please|)"),
     ],
     "undo": [
         (4, "<PRE> (undo|revert|reverse) (that|it|this|the last (one|thing|change)|) " + PLS),
@@ -473,24 +483,104 @@ INTENTS = {
         (2, "<PRE> (put|set) (it|them|everything|the lights) back (please|)"),
         (1, "<PRE> (go back to how it was|as you were|back to how it was|back to before|cancel that change)"),
         (1, "(no |actually |)(undo|revert) (that|)"),
+        (2, "(no|no no|nope|oh no|no wait|no sorry)(,|) (go back|back|put it back|change it back|take it back|back again|go back please|put them back)"),
+    ],
+    # Corrections of the previous command. The assistant takes the last change back and repeats it
+    # with the new target; "the other one" takes it back and asks; "not that much" halves it.
+    "correct_target": [
+        (4, "<OOPS>(,|) (i meant|i mean|i said|i wanted|i asked for|meant) (the |)[T]( (please|instead|not that one|)|)"),
+        (3, "<OOPS>(,|) (the |)[T] (instead|please|i said|not that|)"),
+        (3, "(no |no, |)not the <TW>(,|) the [T]( (please|i said|)|)"),
+        (2, "(no |sorry |)(i meant|i mean|i said) the [T](,|) not the <TW>"),
+        (1, "wrong (room|light|lamp|one|lights)(,|) (i meant|i mean|i said|i wanted|its|it's|it was) (the |)[T]"),
+        (1, "(thats|that's|that is|that was) the wrong (room|light|lamp|one)(,|) (i meant |i wanted |its |it's |)(the |)[T]"),
+        (1, "(do|switch|change|try|i wanted) the [T] instead"),
+        (1, "(the |)[T] instead( please|)"),
+        (1, "<OOPS>(,|) the [ONE] one (please|)"),
+    ],
+    "correct_other": [
+        (4, "<OOPS>(,|) (the other one|the other|the other light|the other lamp|the other lights|the other room|not that one|not that|not those|not them|the other ones)( please|)"),
+        (2, "(i meant|i mean|i said|i wanted) the other (one|light|lamp|room|ones)"),
+        (3, "(wrong one|wrong light|wrong lamp|wrong lights|wrong room|thats the wrong one|that's the wrong one|that's the wrong light|not that one|that's not the one|thats not the right one|not the right one|wrong)( (sorry|again|)|)"),
+        (1, "(no|nope)(,|) not the [T]"),
+    ],
+    "correct_less": [
+        (4, "(not that much|not so much|not quite that much|not as much|too much|that's too much|thats too much|that is too much|way too much|a bit too much|thats a bit much|that's a bit much|less than that|not that far|too far|that's too far|a bit less|a little less|slightly less)( (please|sorry|)|)"),
+        (2, "(no|whoa|woah|oops|hang on|wait|easy|steady)(,|) (not that much|too much|that's too much|less than that|not so much|a bit less|too far)"),
+    ],
+    # Too vague to act on: the assistant asks what to do.
+    "ask": [
+        (4, "(do the thing|do that thing|do the usual|the usual|you know what to do|do your thing|do it|do something|sort it out|fix it|make it better|make it nicer|make it nice|change it|change that|do the needful)( (please|in here|for me|now)|)"),
+        (2, "<PRE> (sort|fix|change|adjust|do) (something|it|that|things) (in here|for me|please|)"),
+        (2, "<PRE> (make|get) (it|things|the [ROOM]) (better|nicer|right|different|less boring) (in here|please|)"),
+        (1, "<PRE> (help|help me) with the [T] (please|)"),
+        (2, "(turn|switch|put|make|set|change) (it|that|them|the [T])"),
+        (1, "(the thing|that thing|you know|the usual thing)"),
     ],
 }
+
+# Sentences that ask for nothing: the assistant answers at once and does nothing. Negations,
+# reported speech, talk to someone else, descriptions, plans and "I'll do it myself". Their words
+# are never labelled; the names in them are random, so the model learns the frame, not the name.
+NOTHING = [
+    # Negation.
+    (5, "<NEG> (turn|switch|put|shut|flip) (on|off) the [T] (please|yet|now|tonight|today|)"),
+    (3, "<NEG> (turn|switch|put) the [T] (on|off) (please|yet|now|again|)"),
+    (2, "<NEG> (dim|touch|change|brighten|adjust|mess with) the [T] (please|)"),
+    (2, "(leave|keep) the [T] (on|off|as it is|as they are|alone|like that|how it is) (please|for now|tonight|)"),
+    (2, "(no need to|there's no need to|theres no need to|you don't need to|you dont need to|you don't have to|you dont have to) (turn|switch|put) (on|off) the [T]"),
+    (1, "(no need to|you don't have to|you dont have to) (turn|switch) the [T] (on|off)"),
+    (1, "<NEG> (pause|stop|turn off|mute|switch off|turn on|change the channel on) (the [TV]|it|that) (yet|please|)"),
+    (1, "<NEG> (set|start) (a|the|an) (timer|alarm) (yet|please|)"),
+    (1, "<NEG> (add|put) [ITEM] on the (shopping |)list"),
+    (1, "<NEG> (activate|start|put on) the [S] (scene|) (yet|)"),
+    (1, "<NEG> (open|put on|start|launch) [A] (yet|please|)"),
+    (1, "the kids are (watching|on) [A] (in the [ROOM]|again|)"),
+    # Reported speech.
+    (3, "<PER> (turned|switched|put) (on|off) the [T] (earlier|yesterday|last night|this morning|again|an hour ago|)"),
+    (2, "<PER> (turned|switched) the [T] (on|off) (earlier|again|already|)"),
+    (2, "<PER> (told|asked) me to (turn|switch) (on|off) the [T]"),
+    (2, "<PER> (said|says) (to|we should|i should|you should) (turn|switch) (on|off) the [T]"),
+    (1, "<PER> (wants|wanted) me to (turn|switch) (on|off) the [T]"),
+    (1, "<PER> (always|never|keeps|keep) (turning|leaving|switching|turns|leaves|switches) the [T] (on|off)"),
+    (1, "i (told|asked) <PER> to (turn|switch) (on|off) the [T]"),
+    # Talking to someone else.
+    (1, "<VOC>(,|) (can you|could you|will you|would you|please|) (turn|switch|put) (on|off) the [T] (please|)"),
+    (1, "<VOC>(,|) (can you|could you|please|) (turn|switch) the [T] (on|off) (please|)"),
+    (1, "(go and |can you |could you |)ask <PER2> to (turn|switch) (on|off) the [T]"),
+    # Descriptions without a request.
+    (2, "(the |)[T] (is|are) (already |)(on|off) (now|again|already|)"),
+    (2, "(the |)[T] (is|was|has been|keeps|are|have been) (broken|flickering|buzzing|on all night|not working|making a noise|too old|really nice|new) (for days|again|)"),
+    (2, "(the |)[T] (looks|look|is|are|seems) (lovely|nice|great|perfect|fine|just right|bright enough|good|so pretty) (like that|now|as it is|as they are|today|)"),
+    (2, "i (just |already |)(turned|switched|put) (on|off) the [T] (myself|already|a minute ago|)"),
+    (1, "i (just |already |)(turned|switched) the [T] (on|off) (myself|already|)"),
+    (1, "we (bought|got|put up|installed|ordered) (a |some |)new (lamp|lamps|lights|bulbs|light) (for|in) the [ROOM]"),
+    (1, "i (like|love) the [T] (like this|like that|at this level|this colour|this color|this way)"),
+    (1, "i (left|forgot) the lights on (at work|in the car|at the office|at my mums|yesterday)"),
+    (1, "(the |)[TV] (was|is) (on|broken|too old|showing ads|in the [ROOM]) (all night|again|)"),
+    (1, "the kids (are watching|left|were watching) (the |)[TV] (in the [ROOM]|again|on|on all night|)"),
+    (1, "<PER> (is|was) in the [ROOM]"),
+    # Plans and maybes.
+    (1, "i (might|may|will|could|should probably|am going to) (turn|switch) (on|off) the [T] (later|in a bit|tomorrow|at some point)"),
+    (1, "i was going to (turn on|turn off|switch on|switch off|dim) the [T] (but its fine|but never mind|but it's ok|)"),
+    # I'll do it myself, never mind.
+    (2, "(i'll|ill|i will|let me) (do|get|sort) (it|that|them|the [T]) (myself|)"),
+    (2, "(i'll|ill|i will|let me) (turn|switch) (on|off) the [T] (myself|)"),
+    (1, "(i'll|ill|i will) (turn|switch) (it|them|the [T]) (on|off) (myself|)"),
+    (2, "(its|it's|it is) (ok|okay|fine|alright)(,|) (i'll|ill|i will|i can) (do|get|sort) (it|that) (myself|)"),
+    (2, "(never mind|nevermind|forget it|leave it|don't worry|dont worry|no worries|don't bother|dont bother)(,|) (i'll|ill|i will|i can) (do|get|sort) it (myself|)"),
+    (2, "(never mind|nevermind|forget it|forget about it|don't worry about it|dont worry about it|don't bother|dont bother|no thanks|no thank you|leave it|nothing|nothing thanks)"),
+]
+
 
 # Not commands: questions, chat, statements and overheard speech, things the home cannot do,
 # commands for devices that do not exist, and compound or vague requests the model should not guess.
 OTHER = [
     (6, "<QUESTION>"),
     (3, "<CHAT>"),
-    (3, "<PER> (turned|switched|put) (on|off) the [T] (earlier|yesterday|last night|this morning|again|)"),
-    (2, "<PER> (told|asked) me to (turn|switch) (on|off) the [T]"),
-    (2, "(the |)[T] (is|was|has been|keeps) (broken|flickering|buzzing|on all night|not working|making a noise|too old|really nice|new)"),
-    (1, "i (left|forgot) the lights on (at work|in the car|at the office|at my mums|yesterday)"),
     (2, "(why|how come|when) (is|does|did) the [T] (keep turning (on|off)|so dim|so bright|turn (on|off)|flicker)"),
     (2, "how do (i|you) (turn|switch) (on|off) the [T] (on my phone|manually|from the app|)"),
     (1, "how do (i|you) (make|get) the lights (change colour|change color|dim|work)"),
-    (2, "(dont|do not|don't|never) (turn|switch) (on|off) the [T]"),
-    (1, "(dont|do not|don't) (dim|touch|change) the [T]"),
-    (1, "(leave|keep) the [T] (on|off|as it is|alone)"),
     (2, "<PRE> (turn|switch|put) (on|off) the <X> " + PLS),
     (1, "<PRE> (turn|switch) the <X> (on|off|up|down)"),
     (2, "<PRE> (open|close|lock|unlock|start|stop|clean|check|fix|empty|fill|run) (the |)<X>"),
@@ -518,20 +608,27 @@ OTHER = [
     (1, "<PRE> (call|text|message|ring) (mum|dad|john|sarah|the office)"),
     (2, "<PRE> (turn|switch) (on|off) the [T] and (turn|switch) (on|off) the [T2]"),
     (1, "<PRE> (turn|switch) the [T] on but (not too bright|keep it dim|make it warm)"),
-    (1, "<PRE> make (the [ROOM]|it) (cosy|cozy|nice|romantic|relaxing|feel like (a cafe|christmas|summer)) (in here|)"),
+    (1, "<PRE> make (the [ROOM]|it) (cosy|cozy|romantic|relaxing|feel like (a cafe|christmas|summer)) (in here|)"),
     (1, "<PRE> (i want to|i(m| am) going to) (read|sleep|relax|work|cook|watch a film) (in the [ROOM]|)"),
-    (2, "(turn it up|turn it down|change it|do the thing|make it better|fix it|sort it out|the usual|you know what to do|do it)"),
+    (1, "(turn it up|turn it down)"),
     (1, "(ok|okay|yes|yeah|no|nope|sure|alright|fine|cool|great|maybe|hmm|what|huh|sorry)"),
     (1, "(night night|nighty night|night all|nite nite|sleep tight|sweet dreams)"),
-    (1, "(stop|shut up|be quiet|stop talking|cancel|never mind|forget it|nothing|go away|thats all|that is all)"),
-    (1, "(the end|the end of the film|its over|it's over|finished|all done|im done|game over|the beginning|the middle|turn it|turn|switch it|put it|make it|set it|the thing|the other one)"),
+    (1, "(stop|shut up|be quiet|stop talking|cancel|go away|thats all|that is all)"),
+    (1, "(the end|the end of the film|its over|it's over|finished|all done|im done|game over|the beginning|the middle)"),
     (1, "(what|whats|what is) (the |)(time|weather|news) (in [P] |)(on|last|next) (monday|tuesday|week|year|friday|christmas)"),
     (1, "(what|whats|what is) the time (in|at) [P]"),
     (1, "(set|start) (a |the |)timer"),
     (1, "(i|we) (watched|saw|loved) [A] (last night|yesterday|earlier)"),
-    (1, "(the |)[TV] (was|is) (on|broken|too old|showing ads|in the [ROOM])"),
-    (1, "the kids are watching [TV] (in the [ROOM]|again|)"),
-    (1, "<PER> (is|was) in the [ROOM]"),
+    # Talk about TV apps that asks for nothing to be opened: hard negatives for tv_open_app.
+    (2, "(i|we) (watched|saw|loved|binged|finished) (something |a film |a show |the new series |)on [A] (last night|yesterday|earlier|at the weekend|)"),
+    (2, "(is|was|are) [A] (any good|worth it|free|down|working|expensive|still going|on the tv)"),
+    (1, "(how much is|how much does) [A] (cost|a month|)"),
+    (1, "(what's|whats|what is) (good|new|on|worth watching) on [A] (tonight|this week|right now|)"),
+    (1, "should (i|we) (get|cancel|subscribe to|pay for|keep) [A]"),
+    (1, "(i|we) (cancelled|canceled|subscribed to|signed up for|got|pay for) [A] (last month|yesterday|again|)"),
+    (1, "(do you|does anyone|do people) (like|use|watch) [A]"),
+    (1, "[A] (is|was) (great|rubbish|down|so expensive|really good|terrible) (tonight|today|again|)"),
+    (1, "(who owns|who made|when did) [A] (start|come out|)"),
     (2, "(its|it is|it's|im|i am|i'm|we are|we're) (so |really |a bit |too |very |getting |)(cold|hot|warm|freezing|chilly|boiling|stuffy|cool) (in here|today|in the [ROOM]|tonight|)"),
     (1, "(the |)[ROOM] (is|feels|was) (so |really |a bit |too |)(cold|hot|warm|freezing|chilly|stuffy|messy|quiet|nice)"),
     (1, "(the |)(weather|forecast|news) (was|is|looks) (lovely|terrible|awful|great|depressing|nice) (yesterday|today|again|)"),
@@ -540,6 +637,17 @@ OTHER = [
     (1, "how (many|much) (lights|bulbs) (do i have|are there|does the [ROOM] have)"),
     (1, "(what does|what is) (dimmer|brightness|a scene|kelvin|daylight white|[COL]) mean"),
 ]
+
+# Openers of a correction: "no, I meant the bedroom".
+OOPS = ["no", "no", "nope", "no no", "sorry", "oops", "whoops", "actually", "wait", "hang on", "no sorry", "sorry no",
+        "my mistake", "my bad", "no wait", "ah no"]
+NEG = ["dont", "don't", "don't", "do not", "please don't", "please dont", "please do not", "never", "no don't",
+       "no, don't", "but don't", "just don't"]
+# Someone else in the room addressed by name, and people a request is passed on to.
+VOCATIVES = ["tom", "sarah", "mum", "dad", "john", "anna", "emma", "jack", "sam", "lily", "honey", "darling", "love",
+             "sweetheart", "babe", "kids", "guys", "boys", "girls", "grandma", "grandad", "ben", "chloe", "oliver"]
+PEOPLE_TO_ASK = ["your dad", "your mum", "your brother", "your sister", "dad", "mum", "tom", "sarah", "grandma",
+                 "the kids", "your father", "your mother"]
 
 PRE = ["", "", "", "", "", "please", "can you", "could you", "would you", "will you", "hey", "ok", "okay",
        "i want you to", "id like you to", "go ahead and", "just", "can you please", "could you please", "please can you",

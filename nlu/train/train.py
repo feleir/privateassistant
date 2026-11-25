@@ -20,6 +20,8 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 MAX_LEN = 40
+# Intents whose slots the app never uses; their tags are not scored.
+NO_SLOTS = {"other", "nothing", "ask", "correct_other", "correct_less"}
 
 
 class JointModel(nn.Module):
@@ -193,7 +195,7 @@ def evaluate(model, tok, items, intents, slot_names, rows=None, threshold_report
         # Words the app ignores in a value anyway ("the", "lights", "scene") do not make it wrong.
         gold, got = normalise(gold), normalise(got)
         good_intent = intent == it
-        good = good_intent and (gold == got or intents[it] == "other")
+        good = good_intent and (gold == got or intents[it] in NO_SLOTS)
         correct += good_intent
         exact += good
         probs_all.append(conf)
@@ -322,7 +324,7 @@ def main():
         d = evaluate(model, tok, dev, intents, slot_names, threshold_report=True)
         with open(os.path.join(args.out, "dev-errors.txt"), "w") as f:
             for (gi, pi, conf, gold, got), row in zip(d["results"], dev_rows):
-                if gi != pi or (gi != "other" and gold != got):
+                if gi != pi or (gi not in NO_SLOTS and gold != got):
                     f.write(f"{' '.join(row['words'])}\n   want {gi} {gold}\n   got  {pi} {got} ({conf:.2f})\n")
         print("dev curve:")
         for c in d["curve"]:
