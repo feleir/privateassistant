@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,11 +72,13 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
             color = Ink.TextSecondary,
         )
         Spacer(Modifier.height(32.dp))
-        Column(Modifier.weight(1f).widthIn(max = 820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        val scroll = key(step) { rememberScrollState() }
+        Box(Modifier.weight(1f).widthIn(max = 820.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             when (step) {
                 0 -> {
                     Text("A private assistant for your home", style = MaterialTheme.typography.displaySmall)
-                    Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge)
+                    Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
                     Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
                         "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
@@ -83,7 +86,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                         "Casambi, once, to fetch your lights' keys",
                         "Downloads you start yourself, such as the language model",
                         "Checking for updates, only when you press that button (GitHub)",
-                    )) Text("•  $line", style = MaterialTheme.typography.bodyLarge)
+                    )) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
                     Note("Setup takes a few minutes. You can skip any step and come back to it in Settings.")
                 }
                 1 -> {
@@ -120,6 +123,8 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Note("Anything left can be finished later in Settings.")
                 }
             }
+        }
+        ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (step > 0) QuietButton("Back") { step-- }

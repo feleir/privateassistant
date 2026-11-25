@@ -507,7 +507,7 @@ class ScreenshotTest {
         populate()
         allOnline()
         show()
-        compose.onNodeWithText("12° Partly cloudy · Rain 30% · 7–14°").performClick()
+        compose.onNodeWithContentDescription("12° Partly cloudy · Rain 30% · 7–14°").performClick()
         shot("37-forecast")
     }
 

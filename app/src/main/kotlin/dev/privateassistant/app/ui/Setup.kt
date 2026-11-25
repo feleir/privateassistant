@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,7 +62,7 @@ import kotlinx.coroutines.launch
 // so there is one place where a feature is explained, permitted and configured.
 
 @Composable
-fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary, modifier = Modifier.widthIn(max = Dim.Measure))
 
 @Composable
 fun Problem(text: String?) {
@@ -509,7 +510,7 @@ fun HomeScreenSetup() {
         Text("This app is the tablet's home screen.", style = MaterialTheme.typography.bodyLarge)
         Note("To check, press the tablet's Home button: the dashboard should come back. If another home screen appears instead, the tablet has overridden the choice; set it again here.")
     } else {
-        Text("Make this the home screen so the tablet always returns here, also after a restart.", style = MaterialTheme.typography.bodyLarge)
+        Text("Make this the home screen so the tablet always returns here, also after a restart.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
         Note("Android asks whether to use “Home” as the home app, or opens its list of home apps to choose it from. Your other apps stay available under Apps.")
         BigButton("Make this the home screen") {
             failed = false

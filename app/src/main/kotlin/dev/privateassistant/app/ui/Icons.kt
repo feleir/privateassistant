@@ -23,6 +23,14 @@ import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Yard
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Dehaze
+import androidx.compose.material.icons.outlined.Grain
+import androidx.compose.material.icons.outlined.Thunderstorm
+import androidx.compose.material.icons.outlined.Umbrella
+import androidx.compose.material.icons.outlined.WbCloudy
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** An icon a room can have, with the words in a room's name that suggest it. */
@@ -81,4 +89,24 @@ object SceneIcons {
         val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
         return byHint.firstOrNull { (hints, _) -> hints.any { hint -> words.any { it.startsWith(hint) } } }?.second ?: Icons.Default.AutoAwesome
     }
+}
+
+/**
+ * A glyph for each kind of weather (WMO codes, as [dev.privateassistant.core.WeatherProvider.describe]
+ * names them), read from across the room before the words are. The words stay beside it.
+ */
+object WeatherIcons {
+    fun forCode(code: Int): ImageVector = when (code) {
+        0, 1 -> Icons.Outlined.WbSunny
+        2 -> Icons.Outlined.WbCloudy
+        3 -> Icons.Outlined.Cloud
+        45, 48 -> Icons.Outlined.Dehaze
+        in 51..67, in 80..82 -> Icons.Outlined.Grain
+        in 71..77, 85, 86 -> Icons.Outlined.AcUnit
+        in 95..99 -> Icons.Outlined.Thunderstorm
+        else -> Icons.Outlined.Cloud
+    }
+
+    /** Beside the chance of rain. */
+    val Rain: ImageVector get() = Icons.Outlined.Umbrella
 }

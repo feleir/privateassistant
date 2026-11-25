@@ -47,7 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +76,13 @@ private const val UNDO_MILLIS = 6_000L
 
 /** What can be undone after an item is ticked off. */
 private data class Ticked(val list: String, val item: ListItem, val index: Int)
+
+/** An alarm or reminder just deleted, kept for [UNDO_MILLIS] so a mis-tap on a shared tablet can be put right. */
+private sealed interface Deleted {
+    val index: Int
+    data class AlarmGone(val alarm: Alarm, override val index: Int) : Deleted
+    data class ReminderGone(val reminder: dev.privateassistant.core.Reminder, override val index: Int) : Deleted
+}
 
 /** How far ahead Home and the idle clock look for an alarm or reminder. */
 const val SOON_MILLIS = 12 * 60 * 60_000L
@@ -283,25 +293,49 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
             ticked = null
         }
     }
+    // Deleting is one tap, as ticking off is, and is undone the same way: a few seconds of Undo in its place.
+    var deleted by remember { mutableStateOf<Deleted?>(null) }
+    LaunchedEffect(deleted) {
+        if (deleted != null) {
+            delay(UNDO_MILLIS)
+            deleted = null
+        }
+    }
     SidePanel("Alarms and lists", onClose) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             SectionTitle("Alarms")
-            if (alarms.isEmpty()) Text("No alarms. Say “wake me up at 7”, or add one here.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
-            for (alarm in alarms) AlarmRow(alarm, agenda.describe(alarm), onDays = { agenda.setAlarmDays(alarm.id, it) }) { agenda.cancelAlarm(alarm.id) }
+            val goneAlarm = deleted as? Deleted.AlarmGone
+            if (alarms.isEmpty() && goneAlarm == null) Text("No alarms. Say “wake me up at 7”, or add one here.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            val undoAlarm: @Composable (Deleted.AlarmGone) -> Unit = { gone ->
+                UndoRow("Alarm ${ClockWords.hm(gone.alarm.hour, gone.alarm.minute)} deleted") { agenda.restoreAlarm(gone.alarm); deleted = null }
+            }
+            for ((i, alarm) in alarms.withIndex()) {
+                if (goneAlarm != null && goneAlarm.index == i) undoAlarm(goneAlarm)
+                AlarmRow(alarm, agenda.describe(alarm), onDays = { agenda.setAlarmDays(alarm.id, it) }) {
+                    if (agenda.cancelAlarm(alarm.id)) deleted = Deleted.AlarmGone(alarm, i)
+                }
+            }
+            if (goneAlarm != null && goneAlarm.index >= alarms.size) undoAlarm(goneAlarm)
             NewAlarm { h, m -> agenda.addAlarm(ClockWords.nextOccurrence(h, m, emptySet(), agenda.now())) }
 
             SectionTitle("Reminders")
-            if (reminders.isEmpty()) Text("No reminders. Say “remind me at 5 to call mum”.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
-            for (r in reminders) {
+            val goneReminder = deleted as? Deleted.ReminderGone
+            if (reminders.isEmpty() && goneReminder == null) Text("No reminders. Say “remind me at 5 to call mum”.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            val undoReminder: @Composable (Deleted.ReminderGone) -> Unit = { gone ->
+                UndoRow("Reminder deleted: ${gone.reminder.text}") { agenda.restoreReminder(gone.reminder); deleted = null }
+            }
+            for ((i, r) in reminders.withIndex()) {
+                if (goneReminder != null && goneReminder.index == i) undoReminder(goneReminder)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(28.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
                         Text(agenda.whenPhrase(r.atMillis).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
                     }
-                    OutlinedButton(onClick = { agenda.cancelReminder(r.id) }, modifier = Modifier.height(Dim.Touch)) { Text("Delete") }
+                    OutlinedButton(onClick = { if (agenda.cancelReminder(r.id)) deleted = Deleted.ReminderGone(r, i) }, modifier = Modifier.height(Dim.Touch)) { Text("Delete") }
                 }
             }
+            if (goneReminder != null && goneReminder.index >= reminders.size) undoReminder(goneReminder)
 
             for ((key, title) in listOf(ListBook.TODO to "To-do list", ListBook.SHOPPING to "Shopping list")) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -315,6 +349,24 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
                     onAdd = { text -> book.add(key, ListBook.splitItems(text, key)) },
                 )
             }
+        }
+    }
+}
+
+/** Where a deleted alarm or reminder was: what went, and Undo, announced politely to TalkBack. */
+@Composable
+private fun UndoRow(text: String, onUndo: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).offOutline(Dim.ControlRadius).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Ink.TextSecondary, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        OutlinedButton(onClick = onUndo, modifier = Modifier.height(Dim.Touch)) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Undo", maxLines = 1)
         }
     }
 }

@@ -154,6 +154,19 @@ class Agenda(
         return true
     }
 
+    /**
+     * Puts back an alarm that [cancelAlarm] removed (the screen's Undo). A repeating alarm whose time
+     * passed meanwhile moves on to its next day; a one-off keeps its time and rings if it is due.
+     */
+    @Synchronized
+    fun restoreAlarm(alarm: Alarm) {
+        if (_alarms.value.any { it.id == alarm.id }) return
+        val back = if (alarm.repeating && alarm.atMillis < clock()) {
+            alarm.copy(atMillis = ClockWords.nextOccurrence(alarm.hour, alarm.minute, alarm.repeatDays, now()).toInstant().toEpochMilli())
+        } else alarm
+        setAlarms(_alarms.value + back)
+    }
+
     /** Changes the days an alarm repeats on; an empty set makes it ring once, at its next time. */
     @Synchronized
     fun setAlarmDays(id: Int, days: Set<DayOfWeek>) {
@@ -183,6 +196,14 @@ class Agenda(
         _reminders.value = _reminders.value.filterNot { it.id == id }
         save()
         return true
+    }
+
+    /** Puts back a reminder that [cancelReminder] removed (the screen's Undo). */
+    @Synchronized
+    fun restoreReminder(reminder: Reminder) {
+        if (_reminders.value.any { it.id == reminder.id }) return
+        _reminders.value = (_reminders.value + reminder).sortedBy { it.atMillis }
+        save()
     }
 
     // ---- ringing and notices -------------------------------------------------

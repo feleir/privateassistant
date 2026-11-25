@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -67,17 +68,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.LightActivity
@@ -267,26 +266,47 @@ private fun ClockBlock(weather: WeatherReport?, onForecast: () -> Unit) {
         Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
         if (weather != null) {
             Spacer(Modifier.height(8.dp))
-            val line = weatherLine(weather)
-            val temp = line.substringBefore(' ')
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius))
-                    .clickable(role = Role.Button, onClickLabel = "Show the forecast", onClick = onForecast),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontSize = 28.sp)) { append(temp) }
-                        append(line.removePrefix(temp))
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(28.dp))
+            WeatherNowRow(weather, onForecast)
+        }
+    }
+}
+
+/**
+ * The weather as it is read from the hob: a glyph for the sky, the temperature large, then the words,
+ * an umbrella with the chance of rain when it matters, and today's range. TalkBack reads it as one
+ * sentence ("12° Partly cloudy · Rain 30% · 7–14°"); a tap opens the forecast.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WeatherNowRow(weather: WeatherReport, onForecast: () -> Unit) {
+    val today = weather.days.firstOrNull()
+    val line = weatherLine(weather)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius))
+            .clickable(role = Role.Button, onClickLabel = "Show the forecast", onClick = onForecast)
+            .clearAndSetSemantics {
+                contentDescription = line
+                role = Role.Button
+                onClick(label = "Show the forecast") { onForecast(); true }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(WeatherIcons.forCode(weather.now.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(40.dp))
+        Text("${weather.now.temperature.roundToInt()}°", style = MaterialTheme.typography.displaySmall)
+        Column(Modifier.weight(1f)) {
+            Text(WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                today?.rainChance?.takeIf { it >= 20 }?.let { chance ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(WeatherIcons.Rain, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(24.dp))
+                        Text("$chance%", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                today?.let { Text("${it.min.roundToInt()}–${it.max.roundToInt()}°", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
             }
         }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -307,6 +327,7 @@ private fun ForecastPanel(weather: WeatherReport, onClose: () -> Unit) {
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.width(140.dp),
                     )
+                    Icon(WeatherIcons.forCode(day.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {
                         Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
                         day.rainChance?.let { Text("Rain $it%", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary) }
@@ -514,7 +535,8 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
         }
         if (failed != null) {
             // On the card it was meant for, under the room's name and in words, with the one action that helps.
-            DidntRespond(room.name, content, control, onControl, Modifier.padding(start = 56.dp)) { graph.lightRequests.retry(failed.failures) }
+            // Lit, the card stays in its own ink (amber means "on" and nothing else); off, the glyph is the alert colour.
+            DidntRespond(room.name, content, control, onControl, alertGlyph = !on) { graph.lightRequests.retry(failed.failures) }
         }
         Spacer(Modifier.weight(1f))
         if (on && room.canDim) {
@@ -575,18 +597,29 @@ private fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
 )
 
 /**
- * "Didn't respond" and a Retry button, on the card or row whose command didn't take. The words carry it,
- * not a colour; Retry is a 48 dp button that sends the same command again. The text is left to the
- * card's state description for TalkBack, so it is not read twice.
+ * "Didn't respond" and a Retry button, on the card or row whose command didn't take: the loudest line
+ * there, led by an error glyph and at the status line's size. The words carry it, not a colour: on a lit
+ * card everything stays in the card's own ink; on a dark surface only the glyph takes the alert colour.
+ * Retry is a full 56 dp target that sends the same command again, and moves under the words when the
+ * card is too narrow for both. The text is left to the card's state description for TalkBack, so it is
+ * not read twice.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun DidntRespond(name: String, ink: Color, container: Color, onContainer: Color, modifier: Modifier = Modifier, onRetry: () -> Unit) {
-    Row(modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Wraps rather than truncates on a narrow card (three rooms across).
-        Text("Didn't respond", style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
+private fun DidntRespond(name: String, ink: Color, container: Color, onContainer: Color, modifier: Modifier = Modifier, alertGlyph: Boolean = true, onRetry: () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.heightIn(min = Dim.Touch).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = if (alertGlyph) Ink.Alert else ink, modifier = Modifier.size(28.dp))
+            Text("Didn't respond", style = MaterialTheme.typography.headlineSmall, color = ink)
+        }
         Box(
             Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = Dim.Touch)
                 .widthIn(min = 96.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(container)

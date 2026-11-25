@@ -168,6 +168,41 @@ class TimeAndListsScreenshotTest {
     }
 
     @Test
+    fun deletingAnAlarmOrReminderCanBeUndone() {
+        populate("midnight")
+        schedule()
+        show()
+        compose.onNodeWithText("Shopping · 4 items").performClick()
+        val alarm = agenda.alarms.value.single()
+        // One tap deletes, as ticking off does; Undo takes its place for a few seconds.
+        compose.onAllNodesWithText("Delete")[0].performClick()
+        compose.waitForIdle()
+        assertTrue(agenda.alarms.value.isEmpty())
+        compose.onNodeWithText("Alarm 7:00 deleted").assertExists()
+        shot("44-alarm-deleted-undo-midnight")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(alarm), agenda.alarms.value)
+        compose.onNodeWithText("Alarm 7:00 deleted").assertDoesNotExist()
+
+        val reminder = agenda.reminders.value.single()
+        compose.onAllNodesWithText("Delete")[1].performClick()
+        compose.waitForIdle()
+        assertTrue(agenda.reminders.value.isEmpty())
+        compose.onNodeWithText("Reminder deleted: call mum").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(reminder), agenda.reminders.value)
+
+        // Left alone, the undo goes and the delete stands.
+        compose.onAllNodesWithText("Delete")[0].performClick()
+        compose.mainClock.advanceTimeBy(7_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Alarm 7:00 deleted").assertDoesNotExist()
+        assertTrue(agenda.alarms.value.isEmpty())
+    }
+
+    @Test
     fun ringingScreens() {
         populate("midnight")
         show()

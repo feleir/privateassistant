@@ -213,6 +213,30 @@ class TimeAndListsTest {
     }
 
     @Test
+    fun aDeletedAlarmOrReminderCanBePutBack() = runTest {
+        val w = World(this, zone, start.toInstant().toEpochMilli())
+        val agenda = w.agenda()
+        agenda.start()
+        val weekdays = DayOfWeek.entries.take(5).toSet()
+        val alarm = agenda.addAlarm(at(7), weekdays, "gym")
+        val reminder = agenda.addReminder("call mum", at(17).toInstant().toEpochMilli())
+        assertTrue(agenda.cancelAlarm(alarm.id))
+        assertTrue(agenda.cancelReminder(reminder.id))
+        agenda.restoreAlarm(alarm)
+        agenda.restoreReminder(reminder)
+        // The same alarm and reminder, not copies: same id, time, days and label.
+        assertEquals(listOf(alarm), agenda.alarms.value)
+        assertEquals(listOf(reminder), agenda.reminders.value)
+        // Undo twice is harmless.
+        agenda.restoreAlarm(alarm)
+        assertEquals(1, agenda.alarms.value.size)
+        // They survive a restart as well.
+        val again = w.agenda().also { it.start() }
+        assertEquals(listOf(alarm.id), again.alarms.value.map { it.id })
+        assertEquals(listOf(reminder.id), again.reminders.value.map { it.id })
+    }
+
+    @Test
     fun remindersAreSetListedCancelledAndShown() = runTest {
         val w = World(this, zone, start.toInstant().toEpochMilli())
         val agenda = w.agenda()

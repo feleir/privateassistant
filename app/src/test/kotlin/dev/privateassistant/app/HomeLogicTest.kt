@@ -3,6 +3,7 @@ package dev.privateassistant.app
 import dev.privateassistant.app.ui.HealthItem
 import dev.privateassistant.app.ui.Palettes
 import dev.privateassistant.app.ui.SettingsSection
+import dev.privateassistant.app.ui.WeatherIcons
 import dev.privateassistant.app.ui.homeFault
 import dev.privateassistant.app.ui.levelAfterDrag
 import dev.privateassistant.app.ui.lightsDown
@@ -111,6 +112,15 @@ class HomeLogicTest {
         assertEquals("12° Partly cloudy · Rain 30% · 7–14°", weatherLine(report))
         val dry = report.copy(days = listOf(WeatherDay(today, 7.0, 14.0, 2, 5)))
         assertEquals("12° Partly cloudy · 7–14°", weatherLine(dry))
+    }
+
+    @Test
+    fun everyKindOfWeatherHasItsOwnGlyph() {
+        // Sun, cloud, fog, rain, snow and storms each read differently from across the room.
+        val kinds = listOf(0, 3, 45, 63, 73, 95).map { WeatherIcons.forCode(it) }
+        assertEquals(kinds.size, kinds.toSet().size)
+        assertEquals(WeatherIcons.forCode(61), WeatherIcons.forCode(81))
+        assertEquals(WeatherIcons.forCode(71), WeatherIcons.forCode(85))
     }
 
     @Test

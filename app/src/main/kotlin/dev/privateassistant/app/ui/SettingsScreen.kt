@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,8 +107,11 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
                 }
             }
         }
+        // Each page starts at its top; a cue at the foot says when more lies below (S-06).
+        val scroll = key(section) { rememberScrollState() }
+        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card)) {
         Column(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).verticalScroll(rememberScrollState()).padding(Dim.Pad),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Dim.Gap),
         ) {
             Text(section.title, style = MaterialTheme.typography.headlineMedium)
@@ -131,6 +135,8 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
                     SettingsSection.ADVANCED -> AdvancedPage(graph)
                 }
             }
+        }
+        ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
         }
     }
 }
@@ -249,7 +255,7 @@ private fun TabletPage(graph: AppGraph) {
 @Composable
 private fun PrivacyPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge)
+    Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
     Text("What uses the internet", style = MaterialTheme.typography.titleMedium)
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(

@@ -62,6 +62,8 @@ object Dim {
     val Touch = 56.dp
     val CardRadius = 28.dp
     val ControlRadius = 20.dp
+    /** Running text stops here (about 70 characters a line); rows and controls stay full width. */
+    val Measure = 600.dp
 }
 
 private fun scheme(p: Palette): ColorScheme {

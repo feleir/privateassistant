@@ -68,6 +68,9 @@ class AppsScreenshotTest {
         app.graph.settings.update { it.copy(onboardingDone = true, theme = "midnight", favouriteApps = emptyList()) }
         compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.onNodeWithText("Apps").performClick()
+        // The list loads off the main thread: wait for the real empty state, not "Loading…".
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Pick the apps you use").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Choose apps").assertExists()
         shot("22-apps-none-chosen")
 
         app.graph.settings.update { it.copy(favouriteApps = listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar").map(::key)) }
