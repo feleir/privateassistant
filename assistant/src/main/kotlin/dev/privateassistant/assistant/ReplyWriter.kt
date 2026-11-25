@@ -254,6 +254,8 @@ object ReplyGuard {
         if (failed && !replyNegative && '?' !in text && !failureRepeated) out += "a failure is not mentioned"
         if (!failed && !sourceNegative && replyNegative) out += "says something failed when nothing did"
         if ('?' in text && input.steps.none { '?' in it.message }) out += "asks a question no result asked"
+        // A result that asks back ("What time should the alarm be?") is the point of the reply: it must still be asked.
+        if ('?' !in text && input.steps.any { '?' in it.message }) out += "drops the question a result asks"
 
         for (step in input.steps) {
             val keys = keyTokens(step.message)

@@ -171,6 +171,14 @@ class ReplyGuardTest {
         passes("Upstairs is off and downstairs is on.", i)
     }
 
+    /** Seen on the tablet with Gemma 3 1B: the question was the reply, and it was lost. */
+    @Test
+    fun aQuestionFromAResultMustStillBeAsked() {
+        val i = input("set an alarm", fail("alarm", "What time should the alarm be?"))
+        fails("I'm sorry, I couldn't set an alarm without a time. Please try again later.", i, "drops the question")
+        passes("What time should I set the alarm for?", i)
+    }
+
     @Test
     fun aSuccessDescribedAsAFailureFails() {
         fails("Sorry, I couldn't turn off the kitchen, but the timer is set for 10 minutes.", kitchenAndTimer, "says something failed")
