@@ -119,7 +119,7 @@ fun AppRoot(
         // screen, or a light hidden from Home) does it need a message: naming the light, with Retry.
         LaunchedEffect(Unit) {
             graph.lightRequests.failed.collect { failure ->
-                val homeShown = screen == Screen.HOME && !idle && graph.settings.value.onboardingDone && !rerunSetup
+                val homeShown = nav.screen == Screen.HOME && !nav.idle && graph.settings.value.onboardingDone && !nav.rerunSetup
                 if (!needsMessage(failure, homeShown, graph.settings.value.home.hiddenOnHome)) return@collect
                 val text = failureMessage(failure)
                 if (snackbar.isShowing(text)) return@collect
