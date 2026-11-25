@@ -49,6 +49,8 @@ data class VoiceUiState(
     val notice: String? = null,
     /** True once the model has been working long enough that the user needs reassurance. */
     val slow: Boolean = false,
+    /** True while the language model is being loaded for this request (a cold start of 30-45 s), not yet working on it. */
+    val preparing: Boolean = false,
     /** Loudness of what the microphone hears while listening, 0–1, so the screen visibly reacts to speech. */
     val level: Float = 0f,
     val micActive: Boolean = false,
@@ -75,6 +77,8 @@ class VoiceController(
     private val speaker: Speaker,
     private val scope: CoroutineScope,
     private val onListeningChanged: (Boolean) -> Unit = {},
+    /** True while the language model loads; shown as "Getting ready…" while a request waits for it. */
+    private val modelLoading: StateFlow<Boolean> = MutableStateFlow(false),
     private val handle: suspend (String) -> AssistantReply,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
@@ -213,6 +217,7 @@ class VoiceController(
                 delay(SLOW_MS)
                 _state.update { it.copy(slow = true) }
             }
+            val loadingJob = scope.launch { modelLoading.collect { loading -> _state.update { it.copy(preparing = loading) } } }
             val started = System.nanoTime()
             val reply = try {
                 handle(text)
@@ -224,6 +229,8 @@ class VoiceController(
                 null
             } finally {
                 slowJob.cancel()
+                loadingJob.cancel()
+                _state.update { it.copy(preparing = false) }
             }
             if (reply == null) {
                 fail("Something went wrong. Try again.")

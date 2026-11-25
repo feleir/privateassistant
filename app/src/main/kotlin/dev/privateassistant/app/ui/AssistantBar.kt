@@ -1,5 +1,8 @@
 package dev.privateassistant.app.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -99,9 +103,12 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
         typing = false
     }
 
+    val motion = rememberMotion()
     Box(
         modifier
             .fillMaxWidth()
+            // Grows to an answer and back rather than jumping (no animation when motion is off).
+            .then(if (motion) Modifier.animateContentSize(tween(Motion.SHORT_MILLIS, easing = FastOutSlowInEasing)) else Modifier)
             // At least the slim strip (or the answer's height); larger text or a long answer makes it taller
             // rather than cutting it off.
             .heightIn(min = if (expanded) AssistantBarAnswerHeight else AssistantBarHeight)
@@ -155,6 +162,17 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     listening -> {
                         Text("Listening…", style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1)
                         if (voice.notice != null) Text(voice.notice!!, style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    working && voice.preparing -> {
+                        // A cold start of the language model: not stuck, and not the usual short wait.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Default.HourglassTop, contentDescription = null, tint = Ink.Assistant, modifier = Modifier.size(28.dp))
+                            Text("Getting ready…", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                        }
+                        Text(
+                            "The assistant is starting up, about 40 seconds. Then: “${voice.heard}”",
+                            style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     working -> {
                         Text("“${voice.heard}”", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

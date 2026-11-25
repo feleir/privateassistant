@@ -128,6 +128,7 @@ class AppGraph(context: Context) {
         context, settings, models, speaker, scope,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         onListeningChanged = { listening -> tv.setDucked(listening) },
+        modelLoading = llm.loading,
     ) { assistant.handle(it) }
 
     private val _weather = MutableStateFlow<WeatherReport?>(null)

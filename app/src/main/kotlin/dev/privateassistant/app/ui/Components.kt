@@ -10,6 +10,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -310,17 +316,34 @@ fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled
     ) { Text(symbol, style = MaterialTheme.typography.headlineMedium, color = if (enabled) content else Ink.TextSecondary) }
 }
 
-/** A side panel that slides over the right of the screen; the dashboard stays visible behind it. */
+/**
+ * A side panel that slides over the right of the screen; the dashboard stays visible behind it. It slides
+ * in from the right and back out when closed ([Motion]), so it is clear where it came from and went.
+ */
 @Composable
 fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    val motion = rememberMotion()
+    val shown = remember { MutableTransitionState(!motion).apply { targetState = true } }
+    val latestClose by rememberUpdatedState(onClose)
+    val close: () -> Unit = { if (motion) shown.targetState = false else latestClose() }
+    // Gone once it has slid out.
+    LaunchedEffect(shown.isIdle, shown.currentState) { if (shown.isIdle && !shown.currentState && !shown.targetState) latestClose() }
     // System Back closes the panel, one level at a time, as "Done" does (UX-CRITIQUE-M3 #5).
-    BackHandler(onBack = onClose)
+    BackHandler(onBack = close)
     // A lighter veil over a light theme: the same black would turn the page behind it muddy.
     val veil = if (Ink.palette.isLight) Color(0x59000000) else Color(0x99000000)
-    Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = "Close", onClick = onClose)) {
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(shown, enter = fadeIn(Motion.spec(motion)), exit = fadeOut(Motion.spec(motion))) {
+            Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = "Close", onClick = close))
+        }
+        AnimatedVisibility(
+            shown,
+            Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally(Motion.spec(motion)) { it } + fadeIn(Motion.spec(motion)),
+            exit = slideOutHorizontally(Motion.spec(motion)) { it } + fadeOut(Motion.spec(motion)),
+        ) {
         Column(
             Modifier
-                .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
@@ -335,9 +358,10 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 leading?.invoke()
                 Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                OutlinedButton(onClick = onClose, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
+                OutlinedButton(onClick = close, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
             }
             content()
+        }
         }
     }
 }

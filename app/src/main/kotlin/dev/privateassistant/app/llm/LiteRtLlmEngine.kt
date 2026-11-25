@@ -28,6 +28,9 @@ import dev.privateassistant.core.ToolSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -73,6 +76,11 @@ class LiteRtLlmEngine(
     @Volatile private var unloadJob: Job? = null
     @Volatile private var benchmark = false
     @Volatile private var stats: LlmStats? = null
+
+    private val _loading = MutableStateFlow(false)
+
+    /** True while the model is being loaded into memory, so the screen can say "Getting ready…" rather than look stuck. */
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
     override val isAvailable: Boolean get() = modelFile()?.exists() == true
 
@@ -159,6 +167,8 @@ class LiteRtLlmEngine(
         val key = "${file.path}|$gpu|$measure"
         engine?.let { if (loadedKey == key) return it else release() }
         ExperimentalFlags.enableBenchmark = measure
+        // Only for the screen ("Getting ready…"): a load from storage takes 30-45 s on the tablet.
+        _loading.value = true
         val backends = if (gpu) listOf(Backend.GPU(), Backend.CPU()) else listOf(Backend.CPU())
         var last: Throwable? = null
         for (backend in backends) {
@@ -171,6 +181,7 @@ class LiteRtLlmEngine(
                     Log.i(TAG, "Language model loaded on ${backend.javaClass.simpleName}, context ${maxTokens ?: "default"}")
                     engine = candidate
                     loadedKey = key
+                    _loading.value = false
                     return candidate
                 } catch (t: Throwable) {
                     Log.w(TAG, "Loading on ${backend.javaClass.simpleName} with context ${maxTokens ?: "default"} failed", t)
@@ -178,6 +189,7 @@ class LiteRtLlmEngine(
                 }
             }
         }
+        _loading.value = false
         throw IllegalStateException("Could not load the language model", last)
     }
 

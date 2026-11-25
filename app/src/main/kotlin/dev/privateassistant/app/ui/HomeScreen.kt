@@ -1,6 +1,19 @@
 package dev.privateassistant.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import dev.privateassistant.app.voice.VoicePhase
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,6 +163,9 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         }
     }
     val showTvStrip = tvStripShown(tv, tvStatus)
+    // While the assistant is answering, a room that changes was changed by it: its card pulses once.
+    val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val voiceTurn = voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING || voice.reply.isNotEmpty()
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
@@ -210,6 +226,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                         }
                         RoomGrid(
                             rooms, requests, graph, Modifier.weight(1f),
+                            voiceTurn = voiceTurn,
                             linkDown = linkDown,
                             connecting = lightsStatus == DriverStatus.CONNECTING,
                             showHint = settings.roomTaps < 1,
@@ -439,7 +456,7 @@ private val MinCardWidth = 320.dp
  * grows to what its cards need and the grid scrolls, with "More below" while there is more.
  */
 @Composable
-private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
+private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppGraph, modifier: Modifier, voiceTurn: Boolean, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val columns = if (rooms.size > 4 && maxWidth >= MinCardWidth * 3 + Dim.Gap * 2) 3 else 2
         val rows = rooms.chunked(columns)
@@ -453,7 +470,7 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
                     Modifier.fillMaxWidth().heightIn(min = share).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(Dim.Gap),
                 ) {
-                    for (room in row) RoomCard(room, requests.activity(room.lightIds), graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint) { onOpen(room) }
+                    for (room in row) RoomCard(room, requests.activity(room.lightIds), graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint, voiceTurn) { onOpen(room) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -473,7 +490,7 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
  */
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: () -> Unit) {
+private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, voiceTurn: Boolean = false, onOpen: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val unavailable = linkDown
     val silent = room.allSilent && !unavailable
@@ -493,10 +510,26 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     }
     val shape = RoundedCornerShape(Dim.CardRadius)
     val edge = if (on) Ink.LitEdge else null
+    val motion = rememberMotion()
+    // The fill fades between off and on instead of flipping in one frame.
+    val fill by animateColorAsState(container, Motion.spec(motion), label = "card fill")
+    val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), voiceTurn && motion)
     Column(
         modifier
             .clip(shape)
-            .background(container)
+            .background(fill)
+            .drawWithContent {
+                drawContent()
+                // The assistant's blue, once, round the card it just changed.
+                val a = pulse.value
+                if (a > 0f) {
+                    val w = 6.dp.toPx()
+                    drawRoundRect(
+                        Ink.Assistant.copy(alpha = a), topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
+                        cornerRadius = CornerRadius(Dim.CardRadius.toPx() - w / 2), style = Stroke(w),
+                    )
+                }
+            }
             .then(if (edge != null) Modifier.border(if (night) 2.dp else 3.dp, edge, shape) else if (!on) Modifier.cardEdge() else Modifier)
             .focusRing(Dim.CardRadius)
             .combinedClickable(
@@ -586,6 +619,27 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
             }
         }
     }
+}
+
+/**
+ * 1 → 0 over [Motion.PULSE_MILLIS] each time [state] changes while [active] (the assistant is answering),
+ * else 0. Not on first showing, and never repeating.
+ */
+@Composable
+private fun rememberVoicePulse(state: Any, active: Boolean): Animatable<Float, AnimationVector1D> {
+    val pulse = remember { Animatable(0f) }
+    var last by remember { mutableStateOf(state) }
+    val pulsing by rememberUpdatedState(active)
+    LaunchedEffect(state) {
+        if (state == last) return@LaunchedEffect
+        last = state
+        if (pulsing) {
+            pulse.snapTo(1f)
+            // Held at full strength for the first part, so it is seen from across the room, then fades.
+            pulse.animateTo(0f, keyframes { durationMillis = Motion.PULSE_MILLIS; 1f at Motion.PULSE_MILLIS * 2 / 5 using LinearOutSlowInEasing })
+        }
+    }
+    return pulse
 }
 
 /**

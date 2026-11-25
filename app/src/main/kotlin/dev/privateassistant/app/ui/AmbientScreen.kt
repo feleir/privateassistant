@@ -85,8 +85,9 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
                 weather?.let { Text("${it.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft) }
             }
             // What is still on, so nobody walks over to check before bed. Nothing when nothing is.
-            onLine(devices, settings.home.hiddenOnHome)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft, modifier = Modifier.padding(top = 8.dp)) }
-            nextAlarmSoon(graph.timeAndLists.agenda, alarms)?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = soft) }
+            // At heading size: these are what someone checks from the doorway before bed.
+            onLine(devices, settings.home.hiddenOnHome)?.let { Text(it, style = MaterialTheme.typography.displaySmall, color = soft, modifier = Modifier.padding(top = 8.dp)) }
+            nextAlarmSoon(graph.timeAndLists.agenda, alarms)?.let { Text(it, style = MaterialTheme.typography.displaySmall, color = soft) }
             for (timer in timers) {
                 val left by produceState(0L, timer.id) {
                     while (true) {
