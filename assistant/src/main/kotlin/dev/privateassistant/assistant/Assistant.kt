@@ -249,6 +249,9 @@ class Assistant(
         engine: LlmEngine, text: String, devices: List<Device>, history: List<LlmExchange>, tracker: Tracker,
         opened: CompletableDeferred<Unit>,
     ): AssistantReply {
+        // Results for the reply writer, worded after the command session has closed: sessions of one engine never
+        // overlap, and the writer may run on the same model (a fine-tuned command model that also words replies).
+        var toWrite: List<Pair<ToolCall, ToolResult>>? = null
         engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), tools.specs, history).use { session ->
             opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
@@ -273,7 +276,8 @@ class Assistant(
                 }
                 if (writes(results)) {
                     // The reply writer words the results, instead of the tools' sentences or a second model turn.
-                    return AssistantReply(word(text, results, tidy(results.joinToString(" ") { it.second.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
+                    toWrite = results
+                    return@use
                 }
                 if (skipReplyAfterActions && results.all { (call, result) -> result.ok && call.name in SELF_CONFIRMING }) {
                     // The tool's own confirmation is the answer; a failure, a veto or a lookup still
@@ -290,6 +294,9 @@ class Assistant(
             }
             return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList())
         }
+        val results = checkNotNull(toWrite)
+        currentCoroutineContext().ensureActive()
+        return AssistantReply(word(text, results, tidy(results.joinToString(" ") { it.second.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
     }
 
     // ---- reply wording ---------------------------------------------------------

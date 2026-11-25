@@ -163,6 +163,31 @@ class ReplyWriterTest {
         assertTrue(writer.inputs.single().contains("done: Bedroom on."))
     }
 
+    /** One model for both (a command model that also words replies): its sessions must not overlap. */
+    @Test
+    fun theWriterMayShareTheCommandModelsEngine() = runTest {
+        val rig = Rig(this)
+        runCurrent()
+        val shared = object : LlmEngine {
+            override val isAvailable = true
+            var open = false
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
+                check(!open) { "sessions overlap" }
+                open = true
+                val writing = tools.isEmpty()
+                return object : LlmSession {
+                    override suspend fun send(userText: String, preamble: String?) =
+                        if (writing) LlmTurn("The Bedroom is on and Relax is running.")
+                        else LlmTurn("", listOf(ToolCall("control_lights", jsonArgs("target" to "Bedroom", "action" to "on")), ToolCall("activate_scene", jsonArgs("scene" to "Relax"))))
+                    override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = error("not used")
+                    override fun close() { open = false }
+                }
+            }
+        }
+        val assistant = Assistant(rig.home, rig.tools, shared, useUnderstanding = false, vetoUnnamedTargets = { false }, replyWriter = { ModelReplyWriter(shared) })
+        assertEquals("The Bedroom is on and Relax is running.", assistant.handle("bedroom on and relax").text)
+    }
+
     @Test
     fun aSingleConfirmationKeepsItsToolSentence() = runTest {
         val rig = Rig(this)
