@@ -103,7 +103,8 @@ class RoutinesScreenshotTest {
     fun wakeUpLightEditor() {
         populate()
         openRoutines()
-        compose.onNodeWithText("Wake-up light").performClick()
+        // With the Do Not Disturb row and the larger type, the routine sits below the fold: scroll, then tap.
+        compose.onNodeWithText("Wake-up light").performScrollTo().performClick()
         shots("41-routine-editor-wake-up")
         compose.onNodeWithText("Finish the fade at this time").performScrollTo()
         shots("41-routine-editor-wake-up-when")
