@@ -285,7 +285,8 @@ results back). The JSONL the generator writes is model-neutral (OpenAI-style `to
 | Render / inspect (`render.py`) | yes | |
 | LoRA training (`train.py --device mps`) | yes, float32 (MPS has no full bf16 support) | yes (CUDA or CPU) |
 | Merge adapter (done by `train.py`) | yes | yes |
-| Convert to `.litertlm` (`convert.py`: litert-torch + ai-edge-litert + TensorFlow) | **no**: the converter and TFLite wheels are Linux x86-64 only | **yes**: ~2 min for 270M or 0.6B with `--lightweight` |
+| Convert to `.litertlm` (`convert.py`: litert-torch + ai-edge-litert + TensorFlow) | not tried since November 2026 | **yes**: ~2 min for 270M or 0.6B with `--lightweight` |
+| Convert FunctionGemma (`convert_functiongemma.py`, Google's recipe) | **yes** since November 2026: macOS arm64 wheels, own venv without TensorFlow; 1.3 min | yes |
 | Score (`./gradlew :llmeval:run`) | yes: litertlm-jvm ships macOS arm64 natives | yes |
 
 So: generate, train and merge on the MacBook, copy the merged folder (~1.1 GB for 270M in float32) to a Linux box
@@ -293,6 +294,39 @@ or Colab for `convert.py`, and score the `.litertlm` back on the Mac. 270M with 
 16 GB; very roughly 1–3 s per turn on an M2, i.e. 1–2 h for 2 epochs over 2000 conversations (estimate, not
 measured). MLX (`mlx-lm lora`) is faster on Apple silicon and handles the Gemma 3 architecture; feed it the text
 from `render.py` and fuse the adapter into Hugging Face safetensors before `convert.py` (not tried here).
+
+### FunctionGemma 270M on the compact format (November 2026)
+
+The command tier the owner chose (docs/MODEL-PLAN.md). Instead of native tool calls with ~1,050 tokens of
+declarations, the model is trained on the compact format: the prompt is `CompactFormat.shortPrompt` (one line naming
+the four kinds of answer, then the home's names, ~150 tokens, no tool declarations), and the target is what
+`CompactFormat.write` makes of the expected calls (`CompactCalls.parse` reads it back exactly: unit-tested round
+trip), or `none`, `ask(question)` or `chat`:
+
+```
+<bos><start_of_turn>developer
+Home commands: answer with command lines (tool key=value), or none, ask(question) or chat.
+Lights: Sofa Globe, Leo's Room Cabinet Lights, Island Arc Lamp, Living Room Bulb
+Light groups: Accent Lights
+Rooms: Leo's Room, Living Room
+Scenes: Away, Morning, Cosy Evening, Good Night
+There is one TV.
+TV apps: Netflix, Crunchyroll, BBC iPlayer, Tubi
+Routines: Goodnight, Good morning, Lights at sunset, Wake-up light, Coming Home, Story Time<end_of_turn>
+<start_of_turn>user
+Now: Wednesday 14 October 2026, 08:24
+Request: light up the lights in the living room<end_of_turn>
+<start_of_turn>model
+```
+target: `control_lights target="Living Room" action=on<end_of_turn>`
+
+LiteRT-LM's built-in FunctionGemma template (in the litertlm-jvm native library) renders a system instruction with no
+tools as the same `developer` turn, trimmed, so the device sees exactly the trained text.
+
+Scored with `llmeval --format short`: `CompactEngine(Style.SHORT)` gives the model the short prompt and parses its
+lines with the same parser, schema check and veto as `--format compact`; a `chat` answer goes to `--chat-model` (Gemma 4)
+or, without one, is counted with a fixed reply. The data's kinds and counts, the training run and the results are in
+docs/MODEL-PLAN.md ("FunctionGemma 270M as the command tier").
 
 Versions that worked (Python 3.13), see `finetune/README.md` for why each pin matters: `torch==2.10.0`,
 `transformers==5.24.0`, `peft==0.22.0`, `litert-torch==0.10.0`, `litert-lm-builder==0.18.1`, `jax==0.8.3`,

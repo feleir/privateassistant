@@ -230,6 +230,86 @@ Iteration 9's weights with today's code pass on 35.7% and ask back 18 times: the
 
 **Context size.** On blind set 2's home a compact command conversation holds at most 1,828 tokens, history included, and the chat conversation 103. 2,048 would leave about 200 tokens for a home with more names or a longer earlier exchange (an earlier chat answer may be up to 256 tokens). On the tablet a smaller window answers faster at the same memory ("Context size on the tablet" under "Measured on the tablet"), so the context is now **3,072** in both engines: about 1,200 tokens to spare. Native tools (about 2,450 tokens here) still fit, for diagnosis.
 
+### FunctionGemma 270M as the command tier (25 November, Mac M2)
+
+The owner chose FunctionGemma 270M as the fast tier for what the command model passes on, with Gemma 4 E2B only for
+questions and chat. It answers in the compact format that `CompactCalls.parse` reads (`tool key=value`, one per
+line, or `none`, `ask(question)`, `chat`), from a ~150-token prompt of the home's names with no tool declarations
+(`CompactFormat.shortPrompt`). The parser, schema check and veto are the same as for Gemma 4 with `--format compact`;
+`chat` hands over to Gemma 4. How to reproduce every step: `finetune/README.md`.
+
+**Data** (`generate_data.sh --format compact`): random homes, the real tool schemas, targets written by
+`CompactFormat.write`, the inverse of the parser (round trip unit-tested over every tool). Held out: every built-in
+evaluation template and both blind sets (passed as held-out files; any request matching one, with any names, is
+dropped; 2,513 dropped). The prompt carries the home's lights, groups, rooms, scenes, TV apps and routines; the
+evaluation sample home's light and scene names are never used for generated homes. 20,000 training requests; a dev split of 1,500 from other homes
+(seed 2).
+
+| Kind of answer | Requests | Kinds |
+|---|---|---|
+| Lights | 8,226 | on/off 2,666, level 1,579, relative 793, white 480, colour 332, two rooms 396, indirect 397, all 285, here 34, follow-ups 808, corrections and undo 456 |
+| Scenes, TV, TV apps, routines | 2,097 | scene 558, TV 669, TV apps 562 (from the home's own "TV apps:" list), routines 308 |
+| Timers, alarms, reminders, lists | 2,026 | timer 621, alarm 468, reminder 465, lists 472 |
+| Lookups | 1,016 | time/weather/news 372, `home_status` 644 |
+| `none` | 4,107 | negation 1,306, "I'll do it myself" 395, reported speech 397, talking to someone else 396, descriptions 397, hypotheticals 396, app mentions 154, "never mind" 328, noise 338 |
+| `ask(...)` | 1,476 | two lights sharing a word 432, a light/room/scene/app the home lacks 171/254/165/134, "switch that off" with nothing before 320 |
+| `chat` | 1,052 | general knowledge 396, conversation 345, devices the home cannot control 263, TV commands with no TV 48 |
+
+**Training** (`train.py`, Google's FunctionGemma recipe with three measured changes): full fine-tune of 100M of the
+268M weights, the tied 262k-token embedding frozen (training it too needs ~10 GB of MPS memory with AdamW in float32,
+which the 16 GB Mac does not have beside other work); float32 on MPS; lr 3e-5 cosine (Google: 1e-5) because the
+output format is new and the embeddings are fixed; effective batch 32 (4 x 8, gradient checkpointing), one epoch
+of 625 steps. Measured: 12.5 s a step (0.39 s a turn, ~180 tokens a turn), 2 h 5 min for the epoch, 4–8.6 GB of
+MPS memory (13.9 GB peak footprint of the process, so the Mac swapped a little). Loss 7.4 at the start, below 0.1 after 100 steps.
+
+**Dev exact match** (`dev_eval.py`, transformers, greedy; exact = the same lines in any order, outcome = the same
+kind of answer and tools):
+
+| Checkpoint | Exact | Same kind of answer | Mistakes other than the wording of an `ask` question |
+|---|---|---|---|
+| step 200 (first 600 dev requests) | 89.0% | 98.3% | invented `next_episode`, repeated digits in timer seconds, scene names read as missing |
+| step 400 (first 600) | 97.0% | 99.8% | 3 |
+| **final, step 625 (all 1,500)** | **97.9%** | **99.9%** | **2**: "lights on in the gym" (no gym) acted on a missing room (the tool then finds no light: nothing changes); "I don't need the 7 alarm any more" answered `none` |
+
+Every other miss is the text of an `ask` question that lists two similar lights (right outcome, different names
+listed). The dev split shares the generator's phrasings with the training data (new homes and names, not new
+wording), so it measures the format and the names, not paraphrase.
+
+**Conversion on the Mac** (`convert_functiongemma.py`, Google's recipe: litert-torch's Gemma 3 270M, int8, prefill
+256, KV cache 1,024, `function_gemma` model type): 1.3 minutes for the untrained base, 0.7 minutes (8.8 GB peak) for the fine-tune, 284 MB. `ai-edge-litert` and `litert-converter` now have
+macOS arm64 wheels; TensorFlow must not be installed beside them (its LLVM collides with litert-converter's), and
+the one TensorFlow module litert-torch imports is aliased to ai-edge-litert's copy. LiteRT-LM's built-in FunctionGemma
+template (in the litertlm-jvm library) renders a system instruction without tools as the same `developer` turn the
+model was trained on.
+
+**Built-in 552 cases, Mac** (`llmeval --format short`, the model alone, veto on):
+
+| | FunctionGemma 270M fine-tuned (v1) | Gemma 4 E2B, compact v4 (above) |
+|---|---|---|
+| Right | **64%** (354) | 76% |
+| Wrong actions | **1%** (4) | 1% |
+| Wrong on do-nothing | **0/26** | 0/26 |
+| Malformed | 6% (35) | 2% |
+| Median per request, Mac | **0.2 s** (decode 121 tok/s) | 0.8 s |
+| Load + instructions + first reply, Mac | **1.9 s** | ~6.5 s |
+| File | 284 MB | 2.6 GB |
+
+By category: simple 93%, info 72%, followup 72%, negative 75%, undo 65%, time 66%, routines 51%, natural 52%,
+lists 47%, TV 47%. Safety holds (no do-nothing request acted on), accuracy does not yet. The failures are wordings the
+generator never produced, because the plainest ones equal evaluation templates and are held out: "dim the Hall"
+becomes `action=off`, "it's too dark in the Hall" becomes off, "goodnight" goes to `chat` or a scene,
+"what time is my alarm set for" sets an alarm, "put cheese on the grocery list" invents `list=grocery`, "undo that"
+invents `action=undo`. "Open Netflix" is asked about because the evaluation's prompt has no "TV apps:" line yet.
+99.9% on dev against 64% here is the gap between the generator's phrasings and real ones.
+
+**Next for this tier:** many more wordings per intent in the generator (dimming verbs, complaints about light
+and sound, alarm and list questions, bedtime phrases for routines, list names that are not lists), the
+"TV apps:" line in the app's prompt, then retrain (2 h) and re-score; then the tablet, then blind set 2.
+
+**Not yet measured:** the tablet (target well under 1 s a command; the untrained community build ran 1.9 s median
+at 17.8 tok/s with 1.6 GB peak; this file is the same architecture and int8 with a 1,024 context, and answers in
+~10–15 tokens instead of 16 untrained ones), and blind set 2 (only for the final decision, not run).
+
 ## Revised next steps (24 November, after the tablet measurements)
 
 The multi-tier plan below still stands, and the tablet numbers make the middle tier urgent. Every request that falls through the command model costs 4–6 s, or 30–45 s cold, plus 2.7 GB of memory. The goal is for Gemma to load only for questions and conversation.
@@ -247,7 +327,7 @@ The multi-tier plan below still stands, and the tablet numbers make the middle t
    Qwen3-0.6B *as is* is not an option: 29–33% right, because it declines nearly every command. On the container its LiteRT build used 4.3 GB and wrote at 5.1 tokens/s, worse than E2B. That must be re-measured on the tablet with a short prompt and a small context before it is trained.
 
    **Kill rule:** more than 1.2 GB, or more than 1.5 s median for a command.
-4. **Fine-tune the survivor** on the shared generator's data, with no tool declarations in the prompt (about 150 tokens instead of 2,300). On the M2 a long-prompt turn trains at about 13 s, so short prompts are what make a Mac run feasible: roughly an hour per epoch, estimated. Conversion still needs Linux or Colab.
+4. **Fine-tune the survivor** on the shared generator's data, with no tool declarations in the prompt (about 150 tokens instead of 2,300). On the M2 a long-prompt turn trains at about 13 s, so short prompts are what make a Mac run feasible: roughly an hour per epoch, estimated. Conversion still needs Linux or Colab. **Done for FunctionGemma on 25 November** (see "FunctionGemma 270M as the command tier"): 2 h per epoch on the Mac, and conversion now runs on the Mac too.
 5. **Gemma 4 E2B for questions only**, with a short preface and few or no home tools. That should let the context return to 2,048 and cut both the cold start and memory. This step depends on step 3 or 4, otherwise commands the command model misses would have nowhere to go.
 
 ## The rule
@@ -369,8 +449,9 @@ From proposals v2 §8, with the critique's re-ordering. Device first, then one s
 | Command model: generate data, train, export (`nlu/train.sh`) | yes | |
 | Score the command model (`./gradlew :assistant:eval`) | yes | |
 | FunctionGemma: generate data (`finetune/generate_data.sh`) | yes | |
-| FunctionGemma: LoRA training (`finetune/train.py --device mps`); MLX is an untried faster option | yes | |
-| Convert to `.litertlm` (`finetune/convert.py`) | **no** | yes, about 2 minutes; `finetune/colab_finetune.ipynb` |
+| FunctionGemma: full fine-tune on the compact format (`finetune/train.py --full --freeze-embeddings --device mps`) | yes, ~2 h per 20,000-request epoch | |
+| FunctionGemma: convert to `.litertlm` (`finetune/convert_functiongemma.py`, Google's recipe) | **yes** since November 2026 (macOS arm64 wheels; own venv, no TensorFlow), 1.3 min | Colab notebook as a fallback |
+| Other models: convert with `finetune/convert.py` (`export_hf`) | not tried since | yes, about 2 minutes |
 | Score a `.litertlm` (`./gradlew :llmeval:run`) | yes, macOS arm64 natives | |
 
 Pinned versions are in `finetune/README.md` and LLM-EVAL.md. The conversion breaks if the Hugging Face chat template is shipped inside the file; `convert.py` leaves it out.

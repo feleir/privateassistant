@@ -20,11 +20,11 @@ convert it to `.litertlm`. Results, the exact training format and the reasoning 
 |---|---|---|
 | `generate_data.sh` (needs JDK 17; 21 works) | yes | yes |
 | `render.py`, `train.py`, merging | yes (`--device mps`, float32) | yes |
-| `convert.py` | **no**: litert-torch's converter, `ai-edge-litert` and TensorFlow wheels are Linux x86-64 only | yes |
+| `convert_functiongemma.py` (FunctionGemma) | **yes**, in its own venv (below): since late 2026 `ai-edge-litert` and `litert-converter` ship macOS arm64 wheels | yes |
+| `convert.py` (`export_hf`, other models) | not tried since; it imports TensorFlow, whose LLVM collides with litert-converter's on macOS | yes |
 | Scoring: `./gradlew :llmeval:run` | yes (litertlm-jvm ships macOS arm64 natives) | yes |
 
-So on a MacBook: generate, train and merge locally, copy the merged folder (~1.1 GB for 270M in float32) to a Linux
-machine or Colab for `convert.py`, and copy the `.litertlm` back to score it.
+So on a MacBook the whole FunctionGemma path runs locally: generate, train, check on dev, convert, score.
 MLX (`mlx-lm lora`) is a faster alternative for training on Apple silicon; feed it the text from `render.py` and fuse
 the adapter into Hugging Face safetensors before converting. Not tried here.
 
@@ -45,6 +45,62 @@ finetune/generate_data.sh 200 /tmp/ft-train.jsonl 1
 Measured (Qwen3-0.6B, LoRA, float32 on MPS, ~1700-token turns): about 13 s per turn (3 steps x 4 turns in
 2.5 minutes), peak memory footprint 12.5 GB, so the 16 GB machine swaps beside other apps; close them for a real run.
 A 4000-conversation epoch (~7000 turns) would take about a day at that speed.
+
+## FunctionGemma 270M as the command tier (compact format)
+
+The model the owner chose for requests the command model passes on (docs/MODEL-PLAN.md). It answers in the compact
+format `CompactCalls.parse` reads (`tool key=value`, one per line, or `none`, `ask(question)`, `chat`), from a short
+prompt of the home's names (`CompactFormat.shortPrompt`, ~150 tokens, no tool declarations): the same parser,
+validation and veto as Gemma 4 with `--format compact`, and `chat` hands over to Gemma 4.
+
+```
+# data: 20,000 training and 1,500 dev requests on random homes; built-in cases and both blind sets held out
+finetune/generate_data.sh 20000 ~/.cache/privateassistant-finetune/compact-train.jsonl 1 --format compact \
+    eval-blind/blind-eval.json eval-blind2/blind2-eval.json
+finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact-dev.jsonl 2 --format compact \
+    eval-blind/blind-eval.json eval-blind2/blind2-eval.json
+
+# train (Google's FunctionGemma recipe: full fine-tune, cosine, effective batch 32; see below for what differs)
+PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cache/privateassistant-finetune-venv/bin/python \
+    finetune/train.py --base google/functiongemma-270m-it --data ~/.cache/privateassistant-finetune/compact-train.jsonl \
+    --out ~/.cache/privateassistant-finetune/runs/fg-v1 --full --freeze-embeddings --lr 3e-5 --schedule cosine \
+    --batch 4 --grad-accum 8 --epochs 1 --attn eager --device mps
+
+# exact match on the dev split, before converting
+~/.cache/privateassistant-finetune-venv/bin/python finetune/dev_eval.py --model ~/.cache/privateassistant-finetune/runs/fg-v1 \
+    --data ~/.cache/privateassistant-finetune/compact-dev.jsonl
+
+# convert on the Mac (separate venv, no TensorFlow)
+~/.local/bin/uv python install 3.12
+"$(~/.local/bin/uv python find --managed-python 3.12)" -m venv ~/.cache/privateassistant-convert-venv
+~/.cache/privateassistant-convert-venv/bin/pip install "torch==2.10.0" "transformers==5.24.0" "litert-torch==0.10.0" \
+    "litert-lm-builder==0.18.1" "jax==0.8.3" "jaxlib==0.8.3" sentencepiece
+~/.cache/privateassistant-convert-venv/bin/python finetune/convert_functiongemma.py \
+    --model ~/.cache/privateassistant-finetune/runs/fg-v1 --out ~/.cache/privateassistant-finetune/runs/fg-v1-litertlm
+
+# score on the built-in cases, same scorer as --format compact (blind set 2 only for the final decision)
+./gradlew :llmeval:installDist
+llmeval/build/install/llmeval/bin/llmeval --model ~/.cache/privateassistant-finetune/runs/fg-v1-litertlm/functiongemma-home_q8_ekv1024.litertlm \
+    --format short --label fg-v1 --out runs/fg-v1
+```
+
+`--format short` gives the model `CompactFormat.shortPrompt` and parses its lines exactly as `--format compact` does.
+A `chat` answer is counted (no calls) and answered by `--chat-model FILE` if given, else by a fixed sentence.
+
+**Differences from Google's recipe** (gemma-cookbook, "Finetune FunctionGemma 270M for Mobile Actions"), all measured
+on the M2:
+* `--freeze-embeddings`: the tied 262k-token embedding is 168M of the 270M weights. Training it too needs ~10 GB of
+  MPS memory with AdamW in float32, more than the 16 GB Mac has beside other work. The other 100M weights train fully.
+* float32 on MPS, not bfloat16; no TRL (`train.py`'s own loop does the same completion-only loss).
+* lr 3e-5 rather than 1e-5, one epoch of 20,000: a new output format and frozen embeddings; loss fell from 6.8 to 1.2
+  within 6 steps at 5e-5 in a probe.
+* Conversion is Google's own (prefill 256, KV cache 1024, int8, `function_gemma` model type, stop on `<end_of_turn>`).
+
+**Measured on the M2:** the run above, alone on the machine, 12.5 s per optimiser step of 32 turns (~180 tokens a
+turn), 625 steps in 2 h 5 min, 4–8.6 GB of MPS memory, 13.9 GB peak footprint (close other large apps). Beside a
+Gemma 4 llmeval run it was ~22 s a step. Conversion: 0.7–1.3 minutes, 8.8 GB peak, 284 MB. Dev exact match 97.9%,
+built-in cases 64% right with 1% wrong actions at 0.2 s median on the Mac: docs/MODEL-PLAN.md, "FunctionGemma 270M
+as the command tier".
 
 ## Commands
 
