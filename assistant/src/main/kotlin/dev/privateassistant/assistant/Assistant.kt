@@ -108,6 +108,13 @@ class Assistant(
      * made every first request after a load fail.
      */
     private val loadTimeoutMillis: Long = 150_000,
+    /**
+     * Words the reply from the tools' results ([ReplyWriter], docs/MODEL-PLAN.md "Reply writer"), read per
+     * request so a setting applies at once. Null speaks the tools' own sentences, as before. It is used for
+     * several results, failures and lookups; a single successful home action keeps its tool sentence, and
+     * results with outside text ([ToolRegistry.isUntrusted]) are never given to it.
+     */
+    private val replyWriter: () -> ReplyWriter? = { null },
 ) {
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
@@ -192,7 +199,7 @@ class Assistant(
                 is CommandPlanner.Plan.Call -> {
                     if (plan.undoFirst) restore(last, tracker)
                     val result = tracker.invoke(plan.call)
-                    return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+                    return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions)
                 }
                 is CommandPlanner.Plan.Ask -> if (routine == null) {
                     if (plan.undoFirst) restore(last, tracker)
@@ -208,7 +215,7 @@ class Assistant(
 
         if (routine != null) {
             val result = tracker.invoke(routine)
-            return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+            return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions)
         }
 
         val engine = llm?.takeIf { it.isAvailable }
@@ -264,6 +271,10 @@ class Assistant(
                     val spoken = results.joinToString(" ") { it.second.message }
                     return AssistantReply(tidy(spoken), AssistantReply.Route.MODEL, tracker.actions.toList())
                 }
+                if (writes(results)) {
+                    // The reply writer words the results, instead of the tools' sentences or a second model turn.
+                    return AssistantReply(word(text, results, tidy(results.joinToString(" ") { it.second.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
+                }
                 if (skipReplyAfterActions && results.all { (call, result) -> result.ok && call.name in SELF_CONFIRMING }) {
                     // The tool's own confirmation is the answer; a failure, a veto or a lookup still
                     // goes back to the model so it can explain or interpret the result.
@@ -279,6 +290,36 @@ class Assistant(
             }
             return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList())
         }
+    }
+
+    // ---- reply wording ---------------------------------------------------------
+
+    /** Whether [replyWriter] words these results: see its description. */
+    private fun writes(steps: List<Pair<ToolCall, ToolResult>>): Boolean {
+        if (replyWriter() == null || steps.isEmpty()) return false
+        if (steps.any { tools.isUntrusted(it.first.name) }) return false
+        val (call, result) = steps.singleOrNull() ?: return true
+        return !(result.ok && call.name in SELF_CONFIRMING)
+    }
+
+    /** The reply for [steps]: [fallback] (the tools' sentences) unless the reply writer words them. */
+    private suspend fun word(request: String, steps: List<Pair<ToolCall, ToolResult>>, fallback: String): String {
+        if (!writes(steps)) return fallback
+        val writer = replyWriter() ?: return fallback
+        val input = ReplyInput(request, steps.map { (c, r) -> ReplyStep(c, r) }, names = homeNames())
+        return try {
+            writer.write(input).ifBlank { fallback }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    /** The home's own names, for [ReplyGuard]. */
+    private fun homeNames(): List<String> {
+        val devices = home.devices.value
+        return (devices.map { it.name } + devices.mapNotNull { it.room } + TvApps.promptNames(home.config.value.tvApps)).distinct()
     }
 
     // ---- context -------------------------------------------------------------
