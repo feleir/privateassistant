@@ -1,0 +1,10 @@
+[
+{"category": "near_names", "say": "set the bedroom to 30 percent", "expect": [[{"tool": "control_lights", "args": {"target": "Bedroom", "brightness": 30}}]]},
+{"category": "near_names", "say": "bedroom to thirty percent", "expect": [[{"tool": "control_lights", "args": {"target": "Bedroom", "brightness": 30}}]]},
+{"category": "near_names", "say": "dim the bedroom to 20%", "expect": [[{"tool": "control_lights", "args": {"target": "Bedroom", "brightness": 20}}]]},
+{"category": "near_names", "say": "turn on the bedroom", "expect": [[{"tool": "control_lights", "args": {"target": "Bedroom", "action": "on"}}]]},
+{"category": "near_names", "say": "turn off the bedroom lights", "expect": [[{"tool": "control_lights", "args": {"target": "Bedroom", "action": "off"}}]]},
+{"category": "near_names", "say": "turn on beedrom", "expect": [[{"tool": "activate_scene", "args": {"scene": "beedrom"}}]]},
+{"category": "near_names", "say": "bedroom scene", "expect": [[{"tool": "activate_scene", "args": {"scene": "beedrom"}}]]},
+{"category": "near_names", "say": "put on the beedrom scene", "expect": [[{"tool": "activate_scene", "args": {"scene": "beedrom"}}]]}
+]

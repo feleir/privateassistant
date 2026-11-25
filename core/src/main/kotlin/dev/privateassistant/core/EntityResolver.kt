@@ -136,6 +136,30 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         return best(phrase, devices.filter { it.kind == DeviceKind.SCENE }, SCENE_FILLER)
     }
 
+    /**
+     * True when [target] is word for word the name (or an alias) of one of the home's lights or groups,
+     * a room's name, or "all" / "here": no recognition error is allowed for. An exact name always beats
+     * a different kind of device whose name is only close to it.
+     */
+    fun namesLightExactly(target: String, devices: List<Device>): Boolean {
+        val lights = devices.filter { it.isLight }
+        if (lights.isEmpty()) return false
+        val phrase = normalize(target)
+        if (phrase.isEmpty() || phrase in ALL_WORDS || phrase in HERE_WORDS) return true
+        fun same(name: String) = normalize(name).ifEmpty { normalize(name, emptySet()) } == phrase
+        return lights.any { d -> (listOf(d.name) + config.aliases[d.id].orEmpty()).any(::same) } ||
+            lights.mapNotNull { it.room }.any(::same)
+    }
+
+    /** The scene whose name (or an alias) [target] is word for word; null when none is (a close match is not enough). */
+    fun sceneNamedExactly(target: String, devices: List<Device>): Device? {
+        val phrase = normalize(target, SCENE_FILLER)
+        if (phrase.isEmpty()) return null
+        return devices.filter { it.kind == DeviceKind.SCENE }.firstOrNull { d ->
+            (listOf(d.name) + config.aliases[d.id].orEmpty()).any { n -> normalize(n, SCENE_FILLER).ifEmpty { normalize(n, emptySet()) } == phrase }
+        }
+    }
+
     fun resolveTv(target: String?, devices: List<Device>): Device? {
         val tvs = devices.filter { it.kind == DeviceKind.TV }
         if (tvs.size <= 1 || target.isNullOrBlank()) return tvs.firstOrNull()
