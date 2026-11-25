@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.diag.Pin
@@ -93,7 +92,7 @@ fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey
                     ) {
                         Text(
                             key,
-                            fontSize = if (key == "OK") 20.sp else 28.sp,
+                            style = if (key == "OK") MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
                             color = when {
                                 key == "OK" && keyEnabled -> Ink.Background
                                 keyEnabled -> Ink.Text

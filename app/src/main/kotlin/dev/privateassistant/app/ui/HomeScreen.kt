@@ -293,7 +293,7 @@ private fun WeatherNowRow(weather: WeatherReport, onForecast: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(WeatherIcons.forCode(weather.now.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(40.dp))
-        Text("${weather.now.temperature.roundToInt()}°", style = MaterialTheme.typography.displaySmall)
+        Text("${weather.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineLarge)
         Column(Modifier.weight(1f)) {
             Text(WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -324,15 +324,15 @@ private fun ForecastPanel(weather: WeatherReport, onClose: () -> Unit) {
                 ) {
                     Text(
                         if (i == 0) "Today" else day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.width(140.dp),
                     )
                     Icon(WeatherIcons.forCode(day.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
+                        Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                         day.rainChance?.let { Text("Rain $it%", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary) }
                     }
-                    Text("${day.min.roundToInt()}–${day.max.roundToInt()}°", style = MaterialTheme.typography.headlineSmall)
+                    Text("${day.min.roundToInt()}–${day.max.roundToInt()}°", style = MaterialTheme.typography.headlineLarge)
                 }
             }
         }

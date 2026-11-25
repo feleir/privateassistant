@@ -79,7 +79,7 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: () ->
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.offset(drift.first.dp, drift.second.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.displayLarge.copy(fontSize = MaterialTheme.typography.displayLarge.fontSize * 1.6f, lineHeight = MaterialTheme.typography.displayLarge.lineHeight * 1.6f), color = ink)
+            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = IdleClockStyle, color = ink)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
                 weather?.let { Text("${it.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft) }

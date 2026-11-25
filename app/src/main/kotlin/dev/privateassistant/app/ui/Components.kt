@@ -235,7 +235,7 @@ fun LevelBar(
         val onFill = shown >= 0.5f
         if (showValue || dragging) Text(
             valueText(shown),
-            style = if (dragging) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+            style = (if (dragging) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium).copy(fontFeatureSettings = "tnum"),
             color = Color(if (onFill) colors.onFill else colors.onTrack),
             modifier = Modifier.align(if (onFill) Alignment.CenterStart else Alignment.CenterEnd)
                 .padding(start = 14.dp, end = 26.dp),

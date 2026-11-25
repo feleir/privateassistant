@@ -99,29 +99,62 @@ private fun scheme(p: Palette): ColorScheme {
     )
 }
 
-/** Sized for a screen read from across a kitchen: nothing below 16 sp. */
-private val Type = Typography().let { base ->
+/**
+ * The whole type scale: seven sizes, each with one job, so that from across the kitchen a size means
+ * something ("big = name, medium = state, small = hint") rather than being 2 sp from its neighbour.
+ * Sizes are in sp, so the system font size still scales every one of them.
+ */
+object TypeScale {
+    /** The idle clock, read from the far side of a dark room. */
+    val IdleClock = 180.sp
+    /** The time on Home. */
+    val Clock = 112.sp
+    /** A running timer and other numbers read from the hob. */
+    val BigNumber = 56.sp
+    /** A setup step's title; the idle screen's lines. */
+    val Heading = 40.sp
+    /** Names and titles: rooms, panels, pages, the temperature, an answer. */
+    val Name = 32.sp
+    /** State and primary labels: "On 80%", "Didn't respond", the weather in words. */
+    val State = 24.sp
+    /** Secondary text, list rows and buttons. */
+    val Body = 20.sp
+    /** Hints only ("Tap to turn on", "You said: …"). */
+    val Hint = 16.sp
+}
+
+// Figures of equal width, so a ticking clock or countdown never shuffles sideways.
+private const val TABULAR = "tnum"
+
+/**
+ * The M3 roles, mapped onto [TypeScale]. Roles that share a size differ by weight or by where they are
+ * used, never by 2 sp. Nothing is below 16 sp, and only hints are that small.
+ */
+internal val AppTypography = Typography().let { base ->
     base.copy(
-        displayLarge = TextStyle(fontSize = 112.sp, lineHeight = 116.sp, fontWeight = FontWeight.Light),
-        displayMedium = TextStyle(fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.Light),
-        displaySmall = TextStyle(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Normal),
-        headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium),
-        headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal),
-        headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-        titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
-        titleMedium = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
-        titleSmall = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-        bodyLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp),
-        bodyMedium = TextStyle(fontSize = 18.sp, lineHeight = 26.sp),
-        bodySmall = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
-        labelLarge = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-        labelMedium = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-        labelSmall = TextStyle(fontSize = 16.sp, lineHeight = 20.sp),
+        displayLarge = TextStyle(fontSize = TypeScale.Clock, lineHeight = 116.sp, fontWeight = FontWeight.Light, fontFeatureSettings = TABULAR),
+        displayMedium = TextStyle(fontSize = TypeScale.BigNumber, lineHeight = 60.sp, fontWeight = FontWeight.Light, fontFeatureSettings = TABULAR),
+        displaySmall = TextStyle(fontSize = TypeScale.Heading, lineHeight = 46.sp, fontWeight = FontWeight.Normal),
+        headlineLarge = TextStyle(fontSize = TypeScale.Name, lineHeight = 38.sp, fontWeight = FontWeight.Medium),
+        headlineMedium = TextStyle(fontSize = TypeScale.Name, lineHeight = 38.sp, fontWeight = FontWeight.Normal),
+        headlineSmall = TextStyle(fontSize = TypeScale.State, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
+        titleLarge = TextStyle(fontSize = TypeScale.State, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
+        titleMedium = TextStyle(fontSize = TypeScale.Body, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+        titleSmall = TextStyle(fontSize = TypeScale.Body, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+        bodyLarge = TextStyle(fontSize = TypeScale.Body, lineHeight = 28.sp),
+        bodyMedium = TextStyle(fontSize = TypeScale.Body, lineHeight = 28.sp),
+        bodySmall = TextStyle(fontSize = TypeScale.Hint, lineHeight = 22.sp),
+        labelLarge = TextStyle(fontSize = TypeScale.Body, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+        labelMedium = TextStyle(fontSize = TypeScale.Hint, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        labelSmall = TextStyle(fontSize = TypeScale.Hint, lineHeight = 20.sp),
     )
 }
+
+/** The idle clock: the one size above the M3 roles. */
+val IdleClockStyle = TextStyle(fontSize = TypeScale.IdleClock, lineHeight = 184.sp, fontWeight = FontWeight.Light, fontFeatureSettings = TABULAR)
 
 @Composable
 fun HomeTheme(palette: Palette = Palettes.Midnight, content: @Composable () -> Unit) {
     Ink.palette = palette
-    MaterialTheme(colorScheme = scheme(palette), typography = Type, content = content)
+    MaterialTheme(colorScheme = scheme(palette), typography = AppTypography, content = content)
 }
