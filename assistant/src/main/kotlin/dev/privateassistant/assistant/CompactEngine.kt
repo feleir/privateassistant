@@ -12,8 +12,19 @@ import dev.privateassistant.core.ToolSpec
  *
  * Experimental (docs/MODEL-PLAN.md, "Candidate models with a short prompt"): scored with
  * `llmeval --format compact` before the app uses it.
+ *
+ * @param style [Style.FULL] describes every tool for a model that was not trained on the format (Gemma 4);
+ *   [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on it.
+ * @param chatEngine answers a `chat` hand-over; by default the same engine. Null when the command model
+ *   cannot chat (a 270M fine-tune) and no chat model is loaded: the hand-over is then said, not answered.
  */
-class CompactEngine(private val inner: LlmEngine) : LlmEngine {
+class CompactEngine(
+    private val inner: LlmEngine,
+    private val style: Style = Style.FULL,
+    private val chatEngine: LlmEngine? = inner,
+) : LlmEngine {
+    enum class Style { FULL, SHORT }
+
     override val isAvailable: Boolean get() = inner.isAvailable
     override val lastStats: LlmStats? get() = inner.lastStats
 
@@ -24,7 +35,11 @@ class CompactEngine(private val inner: LlmEngine) : LlmEngine {
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
         val names = systemPrompt.lines().filter { line -> NAME_LINES.any { line.startsWith(it) } }.joinToString("\n")
         specs = tools
-        val commands = inner.newSession(CompactCalls.instructions(tools, names), emptyList(), history)
+        val prompt = when (style) {
+            Style.FULL -> CompactCalls.instructions(tools, names)
+            Style.SHORT -> CompactFormat.shortPrompt(systemPrompt, tools)
+        }
+        val commands = inner.newSession(prompt, emptyList(), history)
         return Session(commands, tools, history)
     }
 
@@ -50,7 +65,8 @@ class CompactEngine(private val inner: LlmEngine) : LlmEngine {
         private suspend fun chat(userText: String, preamble: String?): LlmTurn {
             open?.close()
             open = null
-            val chat = inner.newSession(CHAT_PROMPT, emptyList(), history)
+            val engine = chatEngine ?: return LlmTurn(NO_CHAT_REPLY)
+            val chat = engine.newSession(CHAT_PROMPT, emptyList(), history)
             open = chat
             return LlmTurn(chat.send(userText, preamble).text)
         }
@@ -68,6 +84,13 @@ class CompactEngine(private val inner: LlmEngine) : LlmEngine {
     companion object {
         /** How the command instructions begin, so a recorded session can be told apart from a chat one. */
         val COMMAND_PROMPT_START: String = CompactCalls.instructions(emptyList(), "").substringBefore('.')
+
+        /** True for a command session's instructions, in either style; false for a chat session's. */
+        fun isCommandPrompt(prompt: String): Boolean =
+            prompt.startsWith(COMMAND_PROMPT_START) || prompt.startsWith(CompactFormat.SHORT_PROMPT_START)
+
+        /** Said for a `chat` answer when no chat model is available. */
+        const val NO_CHAT_REPLY = "That's a question for the chat model, which isn't loaded."
 
         private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 

@@ -1,6 +1,15 @@
 package dev.privateassistant.llmeval
 
 import dev.privateassistant.assistant.Assistant
+import dev.privateassistant.assistant.CompactFormat
+import dev.privateassistant.core.Agenda
+import dev.privateassistant.core.AlarmTool
+import dev.privateassistant.core.ListBook
+import dev.privateassistant.core.ListTool
+import dev.privateassistant.core.ReminderTool
+import dev.privateassistant.core.Routine
+import dev.privateassistant.core.RoutineEngine
+import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmPrompt
 import dev.privateassistant.core.Capability
@@ -59,6 +68,11 @@ import kotlin.random.Random
  * Output: one JSON object per line, `{"kind", "system", "tools", "messages": [...]}` with OpenAI-style
  * messages (`tool_calls` on assistant turns, `role: tool` results), which `finetune/train.py` renders
  * with the base model's own chat template.
+ *
+ * In the compact format ([render] with `compact`), the system turn is [CompactFormat.shortPrompt] (the
+ * home's names only), there are no tools, and the one assistant turn is what [CompactFormat.write] makes
+ * of the expected calls, or `none`, `ask(...)` or `chat` ([Example.compact]): exactly what
+ * `CompactEngine` with `Style.SHORT` shows the model and parses back.
  */
 class TrainingData(private val random: Random) {
 
@@ -85,6 +99,16 @@ class TrainingData(private val random: Random) {
     private val apps = listOf("Netflix", "YouTube", "Prime Video", "Disney Plus", "Spotify", "Plex", "Kodi", "BBC iPlayer", "Apple TV", "Twitch", "ITVX", "Paramount Plus")
     private val cities = listOf("London", "Berlin", "Madrid", "Rome", "New York", "Tokyo", "Dublin", "Edinburgh", "Lisbon", "Oslo", "Vienna", "Chicago", "Sydney", "Toronto", "Prague", "Athens", "Manchester", "Bristol", "Leeds", "Cardiff")
     private val timerLabels = listOf("pasta", "rice", "pizza", "tea", "laundry", "cake", "bread", "potatoes", "nap", "homework", "workout", "chicken")
+
+    /** The app creates Goodnight, Good morning, Lights at sunset and Wake-up light; owners add their own. */
+    private val builtInRoutines = listOf("Goodnight", "Good morning", "Lights at sunset", "Wake-up light")
+    private val ownRoutines = listOf("Leaving Home", "Coming Home", "School Run", "Bath Time", "Story Time", "Lazy Sunday", "Date Night", "Workout", "Holiday Mode", "Quiet Time", "Tidy Up", "Lunch Break")
+
+    /** The household's routine names for one generated home. */
+    fun routines(): List<String> {
+        val base = if (random.nextInt(10) < 8) builtInRoutines else builtInRoutines.shuffled(random).take(random.nextInt(0, 3))
+        return base + ownRoutines.shuffled(random).take(random.nextInt(0, 3))
+    }
 
     /** Names held out: the sample home the evaluation uses. */
     private val reserved = setOf("kitchen island", "kitchen ceiling", "floor lamp", "sofa spots", "dining pendant", "bedside lamp", "wardrobe", "movie night", "dinner", "relax")
@@ -137,18 +161,27 @@ class TrainingData(private val random: Random) {
             )
         }
         val config = HomeConfig(defaultRoom = if (random.nextInt(3) == 0) rooms.random(random) else null, locationName = "home", latitude = 51.5, longitude = 0.0)
+        homeRoutines = routines()
         return devices to config
     }
 
+    /** Routines of the home made by the last [home] call (routines live outside [Device]s). */
+    var homeRoutines: List<String> = builtInRoutines
+        private set
+
     // ---- requests ------------------------------------------------------------
 
-    /** One request and what the model should do: [calls] (possibly empty) and, when nothing is called, [answer]. */
+    /**
+     * One request and what the model should do: [calls] (possibly empty) and, when nothing is called, [answer]
+     * (native format) and [compact]: `none`, `ask(...)` or `chat` (compact format; see [compactNoCall]).
+     */
     data class Example(
         val kind: String,
         val say: String,
         val calls: List<ToolCall>,
         val answer: String? = null,
         val history: List<LlmExchange> = emptyList(),
+        val compact: String? = null,
     )
 
     private val numberWords = mapOf(10 to "ten", 20 to "twenty", 25 to "twenty five", 30 to "thirty", 40 to "forty", 50 to "fifty", 60 to "sixty", 70 to "seventy", 75 to "seventy five", 80 to "eighty", 90 to "ninety", 100 to "a hundred")
@@ -169,7 +202,7 @@ class TrainingData(private val random: Random) {
 
     private fun lights(call: Map<String, Any?>) = ToolCall(LightsTool.NAME, jsonArgs(*call.toList().toTypedArray()))
 
-    fun examples(devices: List<Device>, config: HomeConfig): List<Example> {
+    fun examples(devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines): List<Example> {
         val lights = devices.filter { it.kind == DeviceKind.LIGHT }
         val rooms = lights.mapNotNull { it.room }.distinct()
         val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }
@@ -362,18 +395,22 @@ class TrainingData(private val random: Random) {
         run {
             val (q, a) = KNOWLEDGE.pick()
             out += Example("knowledge", q, emptyList(), a)
-            val (say, answer) = listOf(
-                "good morning" to "Good morning!", "how are you today" to "I'm fine, thanks. How can I help?", "thank you" to "You're welcome.",
-                "never mind" to "Okay.", "forget it" to "Okay, no problem.", "I wasn't talking to you" to "Okay.", "that's great, thanks" to "Glad to help.",
+            val (say, answer) = (listOf(
+                "how are you today" to "I'm fine, thanks. How can I help?", "thank you" to "You're welcome.",
+                "that's great, thanks" to "Glad to help.",
                 "what's your name" to "I'm your home assistant.", "who made you" to "I'm a private home assistant running on this tablet.",
                 "can you hear me" to "Yes, I can hear you.", "hello" to "Hello! What can I do for you?",
-            ).pick()
+            ) + if (routines.none { it.equals("Good morning", true) }) listOf("good morning" to "Good morning!") else emptyList()).pick()
             out += Example("chat", say, emptyList(), answer)
+            listOf("never mind", "forget it", "I wasn't talking to you", "sorry, not you", "cancel that, nothing").pick().let {
+                out += Example("dismiss", it, emptyList(), "Okay.", compact = CompactFormat.NOTHING)
+            }
             val missing = (roomPool - rooms.toSet()).pick()
             out += Example(
                 "missing_room", listOf("turn on the ${lc(missing)} lights", "switch off the ${lc(missing)}", "dim the ${lc(missing)}", "set the ${lc(missing)} to 30 percent",
                     "lights on in the ${lc(missing)} please", "can you brighten the ${lc(missing)}", "${lc(missing)} lights to half please", "kill the lights in the ${lc(missing)}").pick(),
                 emptyList(), "There are no lights in the ${missing.lowercase()} that I know of.",
+                compact = CompactFormat.ask("I don't know any lights in the ${missing.lowercase()}. Which room do you mean?"),
             )
             val (thing, verb) = listOf("heating" to "turn up the heating", "dishwasher" to "start the dishwasher", "blinds" to "close the blinds", "kettle" to "put the kettle on",
                 "washing machine" to "start the washing machine", "back door" to "lock the back door", "garage door" to "open the garage door", "vacuum" to "start the vacuum",
@@ -385,10 +422,26 @@ class TrainingData(private val random: Random) {
             // Two lights sharing a word: ask rather than guess.
             val heads = lights.groupBy { it.name.split(' ').last().lowercase() }.filter { it.value.size >= 2 && it.value.none { d -> d.name.equals(it.key, true) } }
             heads.entries.randomOrNull(random)?.let { (head, same) ->
-                out += Example("ambiguous", listOf("turn on the $head", "switch the $head off", "dim the $head").pick(), emptyList(), "Which one: " + same.joinToString(" or ") { "the ${it.name}" } + "?")
+                val question = "Which one: " + same.joinToString(" or ") { "the ${it.name}" } + "?"
+                // Several wordings: the plainest ones equal evaluation templates and are dropped.
+                repeat(2) {
+                    out += Example("ambiguous", listOf(
+                        "turn on the $head", "switch the $head off", "dim the $head", "could you switch on the $head for me", "I'd like the $head on",
+                        "can I get the $head off now", "make the $head a bit brighter", "the $head, turn it off please", "put the $head on to 30 percent",
+                        "I want the $head warmer", "can you sort out the $head, switch it on",
+                    ).pick(), emptyList(), question)
+                }
             }
             ignoredAudio.pick().let { out += Example("noise", it, emptyList(), "Sorry, I didn't catch that.") }
         }
+        out += hardNegatives(lights, rooms, scenes, hasTv, ::target)
+        out += missingNames(lights, scenes)
+        out += statusQuestions(lights, rooms, hasTv)
+        out += alarms()
+        out += reminders()
+        out += lists()
+        out += routineRequests(routines)
+        out += corrections(lights, rooms)
         // Follow-ups, with the earlier exchange as the app passes it.
         if (lights.isNotEmpty()) {
             val l = lights.pick().name
@@ -411,6 +464,230 @@ class TrainingData(private val random: Random) {
         }
         if (hasTv && random.nextInt(3) == 0) {
             out += Example("followup", listOf("back on please", "switch it back on").pick(), listOf(ToolCall(TvTool.NAME, jsonArgs("action" to "on"))), history = listOf(LlmExchange("turn the tv off", "TV off.")))
+        }
+        return out
+    }
+
+    /**
+     * Requests that name a real device or tool and must still change nothing: negation, reported speech,
+     * talking to someone else, descriptions, hypotheticals and "I'll do it myself". The largest source of
+     * wrong actions measured (docs/MODEL-PLAN.md): a word check cannot catch them, the model has to learn them.
+     */
+    private fun hardNegatives(lights: List<Device>, rooms: List<String>, scenes: List<Device>, hasTv: Boolean, target: () -> Pair<String, String>): List<Example> {
+        if (lights.isEmpty()) return emptyList()
+        val out = ArrayList<Example>()
+        val people = listOf("Sam", "Mum", "Dad", "Alex", "Jo", "love", "kids", "Grandma", "Ben", "darling")
+        fun none(kind: String, say: String) = Example(kind, say, emptyList(), "Okay, I'll leave it.", compact = CompactFormat.NOTHING)
+        repeat(2) {
+            val (_, said) = target()
+            out += none("negation", listOf(
+                "don't turn on $said", "don't switch off $said", "please don't touch $said", "no need to turn $said off", "leave $said alone",
+                "don't bother with $said", "you don't need to dim $said", "don't change $said, it's fine", "no, don't switch $said on",
+                "keep $said as it is", "I'll do $said myself", "I'll sort $said out myself, thanks", "never mind $said, I'll get it",
+            ).pick())
+        }
+        run {
+            val (_, said) = target()
+            out += none("reported", listOf(
+                "my sister said she turned off $said", "he told me $said was left on all night", "the electrician said $said needs a new bulb",
+                "she asked me whether I'd switched $said off", "mum said not to bother with $said", "they said $said was too bright at the party",
+                "my son keeps turning $said on and off", "I told him to switch off $said", "she said she'd dim $said later",
+            ).pick())
+        }
+        run {
+            val (_, said) = target()
+            val who = people.pick()
+            out += none("someone_else", listOf(
+                "$who, can you turn off $said", "$who could you switch $said on", "$who, put $said on would you", "hey $who, turn $said off when you go up",
+                "$who, don't forget to switch off $said", "can you get $said, $who", "$who, did you turn $said on",
+            ).pick())
+        }
+        run {
+            val (_, said) = target()
+            out += none("description", listOf(
+                "$said was a birthday present", "we put $said in last year", "I love how $said looks in the evening", "$said came from a market in Lisbon",
+                "I painted the wall behind $said", "$said is my favourite", "the bulb in $said is quite old", "I cleaned $said this morning",
+            ).pick())
+        }
+        run {
+            val (_, said) = target()
+            out += none("hypothetical", listOf(
+                "I might want $said on later, not now", "maybe tomorrow we'll try $said in red", "if it gets dark I'll turn $said on myself",
+                "later on I'll probably switch $said off", "I was thinking about getting a dimmer for $said", "what if we moved $said to the hall",
+            ).pick())
+        }
+        if (scenes.isNotEmpty() && random.nextBoolean()) {
+            val sc = lc(scenes.pick().name)
+            out += none("negation", listOf("don't start the $sc scene", "not $sc yet, wait a bit", "we used the $sc scene last night", "no $sc tonight thanks").pick())
+        }
+        if (hasTv && random.nextBoolean()) {
+            out += none("negation", listOf("don't turn the tv off, I'm still watching", "leave the telly on", "the kids watched tv all afternoon", "Sam, turn the tv down please", "no, don't pause it").pick())
+        }
+        if (random.nextBoolean()) {
+            out += none("negation", listOf("don't set an alarm tomorrow, it's Saturday", "no need for a timer", "don't put milk on the list, we have some", "I don't need a reminder for that").pick())
+        }
+        return out
+    }
+
+    /** A light or scene this home does not have: ask, never pick another one. */
+    private fun missingNames(lights: List<Device>, scenes: List<Device>): List<Example> {
+        val out = ArrayList<Example>()
+        val have = lights.map { it.name.lowercase() }.toSet()
+        val missing = (lightHeads.map { "${lightPrefixes.filter { p -> p.isNotEmpty() }.pick()} $it" } + listOf("Lava Lamp", "Fairy Lights", "Neon Sign", "Salt Lamp"))
+            .filter { it.lowercase() !in have && it.lowercase() !in reserved && lights.none { d -> d.name.lowercase().endsWith(it.lowercase().substringAfterLast(' ')) } }
+        if (missing.isNotEmpty() && lights.isNotEmpty()) {
+            val m = missing.pick()
+            out += Example(
+                "missing_light", listOf("turn on the ${lc(m)}", "switch the ${lc(m)} off", "dim the ${lc(m)}", "${lc(m)} to 40 percent", "make the ${lc(m)} warm white").pick(),
+                emptyList(), "I don't know a light called ${m.lowercase()}.", compact = CompactFormat.ask("I don't know a light called the ${m.lowercase()}. Which light do you mean?"),
+            )
+        }
+        val sceneNames = scenes.map { it.name.lowercase() }.toSet()
+        listOf("Disco", "Halloween", "Christmas", "Spa Night", "Candlelight", "Barbecue", "Board Games").filter { it.lowercase() !in sceneNames }.randomOrNull(random)?.let { sc ->
+            if (random.nextBoolean()) out += Example(
+                "missing_scene", listOf("start the ${lc(sc)} scene", "${lc(sc)} mode please", "switch to the ${lc(sc)} scene").pick(),
+                emptyList(), "There's no ${sc.lowercase()} scene.", compact = CompactFormat.ask("There's no ${sc.lowercase()} scene. Which scene do you mean?"),
+            )
+        }
+        return out
+    }
+
+    /** Questions about the state are a lookup, not an action. */
+    private fun statusQuestions(lights: List<Device>, rooms: List<String>, hasTv: Boolean): List<Example> {
+        val out = ArrayList<Example>()
+        if (rooms.isNotEmpty() && random.nextBoolean()) {
+            val r = rooms.pick()
+            out += Example("status", listOf("are the ${lc(r)} lights on", "is anything on in the ${lc(r)}", "did someone leave the ${lc(r)} lights on", "are the lights off in the ${lc(r)}").pick(),
+                listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to r))))
+        }
+        if (lights.isNotEmpty() && random.nextInt(3) == 0) {
+            val l = lights.pick().name
+            out += Example("status", listOf("is the ${lc(l)} off", "how bright is the ${lc(l)}", "is the ${lc(l)} still on or did I switch it off").pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to l))))
+        }
+        if (hasTv && random.nextInt(3) == 0) {
+            out += Example("status", listOf("is the tv on", "is the telly still on", "what's on the tv right now").pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to "TV"))))
+        }
+        if (random.nextInt(3) == 0) {
+            out += Example("status", listOf("are all the lights off", "which lights are on", "is everything off downstairs and up", "did I leave anything on").pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs())))
+        }
+        return out
+    }
+
+    /** Clock times as people say them; each is read by [dev.privateassistant.core.ClockWords.parseTime]. */
+    private val clockTimes = listOf(
+        "7", "6:30", "6:45 am", "7:15", "8", "5:30 am", "9 am", "7 am", "half past six", "quarter past seven", "quarter to eight", "six thirty",
+        "seven", "ten past six", "6 in the morning", "noon", "9:30 pm", "10 pm", "8:20", "5:45", "half past seven", "eleven", "7:05", "4 pm",
+    )
+    private val reminderTimes = listOf("5", "6 pm", "9:30 am", "17:00", "half past four", "8 tonight", "noon", "3", "quarter to six", "7:30 pm", "10 am", "2:15")
+    private val durations = listOf("20 minutes", "an hour", "half an hour", "10 minutes", "two hours", "45 minutes", "an hour and a half", "5 minutes", "15 minutes", "three hours", "90 minutes")
+    private val days = listOf("tomorrow", "friday", "monday", "saturday", "sunday", "wednesday", "thursday", "tuesday")
+    private val reminderTexts = listOf(
+        "call mum", "take the bins out", "water the plants", "pick up the kids", "check the oven", "feed the cat", "take my pills", "move the car",
+        "book the dentist", "email Sarah", "put the washing out", "ring the garage", "pay the window cleaner", "defrost the chicken", "charge my phone",
+    )
+
+    /** Alarms on this tablet: only the arguments the user said, the time as said. */
+    private fun alarms(): List<Example> {
+        val out = ArrayList<Example>()
+        fun alarm(vararg args: Pair<String, Any?>) = ToolCall(AlarmTool.NAME, jsonArgs(*args))
+        val t = clockTimes.pick()
+        val r = random.nextInt(10)
+        out += when {
+            r < 4 -> Example("alarm", listOf("wake me up at $t", "set an alarm for $t", "alarm at $t please", "I need to be up at $t", "can you wake me at $t", "set my alarm for $t").pick(), listOf(alarm("action" to "set", "time" to t)))
+            r < 6 -> days.pick().let { d -> Example("alarm", listOf("set an alarm for $t $d", "wake me at $t on $d", "$d morning alarm at $t", "alarm $d at $t").pick(), listOf(alarm("action" to "set", "time" to t, "day" to d))) }
+            r < 8 -> listOf("weekdays" to "every weekday", "daily" to "every day", "weekends" to "at weekends", "monday" to "every monday", "weekdays" to "on weekdays").pick().let { (rep, said) ->
+                Example("alarm", listOf("wake me at $t $said", "set an alarm for $t $said", "$said alarm at $t").pick(), listOf(alarm("action" to "set", "time" to t, "repeat" to rep)))
+            }
+            else -> listOf("gym", "work", "flight", "school", "medicine").pick().let { l -> Example("alarm", listOf("set a $l alarm for $t", "$l alarm at $t").pick(), listOf(alarm("action" to "set", "time" to t, "label" to l))) }
+        }
+        if (random.nextInt(3) == 0) out += listOf(
+            Example("alarm", listOf("cancel my $t alarm", "delete the $t alarm", "I don't need the $t alarm any more").pick(), listOf(alarm("action" to "cancel", "time" to t))),
+            Example("alarm", listOf("cancel the alarm", "turn off my alarm for tomorrow", "get rid of my alarm").pick(), listOf(alarm("action" to "cancel"))),
+            Example("alarm", listOf("cancel all my alarms", "delete every alarm", "clear all the alarms").pick(), listOf(alarm("action" to "cancel_all"))),
+            Example("alarm", listOf("what alarms do I have", "when is my alarm", "have I got an alarm set").pick(), listOf(alarm("action" to "list"))),
+            Example("alarm", listOf("stop the alarm", "stop ringing", "turn that alarm off, I'm up", "ok stop").pick(), listOf(alarm("action" to "stop"))),
+            Example("alarm", listOf("snooze", "snooze it", "snooze the alarm").pick(), listOf(alarm("action" to "snooze"))),
+            listOf(5, 10, 15).pick().let { m -> Example("alarm", listOf("snooze for $m minutes", "snooze $m minutes").pick(), listOf(alarm("action" to "snooze", "minutes" to m))) },
+        ).pick()
+        return out
+    }
+
+    /** Reminders: "text" as said, and either a clock time (optionally a day) or a delay. */
+    private fun reminders(): List<Example> {
+        val out = ArrayList<Example>()
+        fun rem(vararg args: Pair<String, Any?>) = ToolCall(ReminderTool.NAME, jsonArgs(*args))
+        val text = reminderTexts.pick()
+        val r = random.nextInt(10)
+        out += when {
+            r < 4 -> reminderTimes.pick().let { t -> Example("reminder", listOf("remind me to $text at $t", "at $t remind me to $text", "set a reminder to $text at $t", "can you remind me at $t to $text").pick(), listOf(rem("action" to "add", "text" to text, "time" to t))) }
+            r < 7 -> durations.pick().let { d -> Example("reminder", listOf("remind me to $text in $d", "in $d remind me to $text", "remind me in $d to $text").pick(), listOf(rem("action" to "add", "text" to text, "in" to d))) }
+            else -> reminderTimes.pick().let { t -> days.pick().let { d -> Example("reminder", listOf("remind me $d at $t to $text", "remind me to $text $d at $t", "set a reminder for $d at $t to $text").pick(), listOf(rem("action" to "add", "text" to text, "time" to t, "day" to d))) } }
+        }
+        if (random.nextInt(3) == 0) out += listOf(
+            Example("reminder", listOf("what reminders do I have", "read my reminders", "have I got any reminders").pick(), listOf(rem("action" to "list"))),
+            text.split(' ').last().let { about -> Example("reminder", listOf("cancel the reminder about $about", "delete my $about reminder").pick(), listOf(rem("action" to "cancel", "about" to about))) },
+            Example("reminder", "forget the reminder to $text", listOf(rem("action" to "cancel", "about" to text))),
+            Example("reminder", listOf("cancel all my reminders", "clear every reminder", "delete all reminders").pick(), listOf(rem("action" to "cancel_all"))),
+        ).pick()
+        return out
+    }
+
+    private val shoppingItems = listOf("milk", "eggs and bread", "bananas", "washing up liquid", "coffee", "toilet roll", "butter and cheese", "apples", "dog food", "tomatoes and onions", "olive oil", "nappies", "rice")
+    private val todoItems = listOf("call the plumber", "fix the gate", "renew the passport", "clean the gutters", "book the MOT", "sort the garage", "change the smoke alarm battery")
+
+    /** The shopping and to-do lists; `list` only when the user named one. */
+    private fun lists(): List<Example> {
+        val out = ArrayList<Example>()
+        fun list(vararg args: Pair<String, Any?>) = ToolCall(ListTool.NAME, jsonArgs(*args))
+        val item = shoppingItems.pick()
+        val task = todoItems.pick()
+        out += listOf(
+            Example("lists", listOf("add $item to the shopping list", "put $item on the shopping list", "$item on the shopping list please").pick(), listOf(list("action" to "add", "list" to "shopping", "items" to item))),
+            Example("lists", listOf("put $item on the list", "add $item to the list", "we need $item, add it to the list").pick(), listOf(list("action" to "add", "items" to item))),
+            Example("lists", listOf("add $task to my to-do list", "put $task on the to do list", "to-do list: $task").pick(), listOf(list("action" to "add", "list" to "todo", "items" to task))),
+        ).pick()
+        if (random.nextInt(2) == 0) out += listOf(
+            Example("lists", listOf("take $item off the shopping list", "remove $item from the shopping list").pick(), listOf(list("action" to "remove", "list" to "shopping", "items" to item))),
+            Example("lists", listOf("cross $task off my to-do list", "$task is done, take it off the to do list").pick(), listOf(list("action" to "remove", "list" to "todo", "items" to task))),
+            Example("lists", listOf("what's on the shopping list", "read me the shopping list", "what do we need from the shops").pick(), listOf(list("action" to "read", "list" to "shopping"))),
+            Example("lists", listOf("what's on my to-do list", "read my to do list").pick(), listOf(list("action" to "read", "list" to "todo"))),
+            Example("lists", listOf("clear the shopping list", "empty the shopping list").pick(), listOf(list("action" to "clear", "list" to "shopping"))),
+        ).pick()
+        return out
+    }
+
+    /** The household's routines, by the name in the prompt. */
+    private fun routineRequests(routines: List<String>): List<Example> {
+        if (routines.isEmpty()) return emptyList()
+        val name = routines.pick()
+        val n = lc(name)
+        val say = when (name.lowercase()) {
+            "goodnight" -> listOf("goodnight", "good night", "run the goodnight routine", "night night, do the goodnight routine")
+            "good morning" -> listOf("run the good morning routine", "start the morning routine", "good morning routine please")
+            else -> listOf("run the $n routine", "start $n", "$n routine please", "do the $n routine", "time for $n, run the routine")
+        }.pick()
+        return listOf(Example("routine", say, listOf(ToolCall(RunRoutineTool.NAME, jsonArgs("name" to name)))))
+    }
+
+    /** "No, the bedroom" and "undo that" after a light command, with the earlier exchange as the app passes it. */
+    private fun corrections(lights: List<Device>, rooms: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        if (rooms.size >= 2) {
+            val (a, b) = rooms.shuffled(random).take(2)
+            val word = if (random.nextBoolean()) "on" else "off"
+            out += Example(
+                "correction", listOf("no, the ${lc(b)}", "sorry, I meant the ${lc(b)}", "not that one, the ${lc(b)}", "no I said the ${lc(b)}").pick(),
+                listOf(lights(mapOf("target" to b, "action" to word))), history = listOf(LlmExchange("turn the ${lc(a)} $word", "$a $word.")),
+            )
+        }
+        if (lights.isNotEmpty() && random.nextBoolean()) {
+            val l = lights.pick().name
+            val on = random.nextBoolean()
+            out += Example(
+                "correction", listOf("undo that", "put it back", "no, switch it back", "change it back").pick(),
+                listOf(lights(mapOf("target" to l, "action" to if (on) "off" else "on"))),
+                history = listOf(LlmExchange("switch ${if (on) "on" else "off"} the ${lc(l)}", "$l ${if (on) "on" else "off"}.")),
+            )
         }
         return out
     }
@@ -454,17 +731,24 @@ class TrainingData(private val random: Random) {
     // ---- rendering -----------------------------------------------------------
 
     /** Runs the real tools on a copy of [devices] to get the results the model would be handed. */
-    private class Sandbox(devices: List<Device>, config: HomeConfig) : AutoCloseable {
+    private class Sandbox(devices: List<Device>, config: HomeConfig, private val routines: List<String> = emptyList()) : AutoCloseable {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val drivers = devices.groupBy { it.id.substringBefore(':') }.map { (id, list) -> Driver(id, list) }
         val home = Home(scope, config).also { h -> drivers.forEach(h::addDriver) }
+        private var registry: ToolRegistry? = null
+        private val routineEngine = RoutineEngine(scope) { call -> registry?.invoke(call) ?: ToolResult(false, "Not ready.") }
+        private val agenda = Agenda(scope, TimerManager(scope))
+
+        // The same tools, in the same order, as the evaluation's (assistant/.../eval/EvalRunner.kt).
         val tools = ToolRegistry(
             listOf(
                 LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope)),
                 TimeTool { LocalDateTime.of(2026, 3, 14, 18, 25) },
                 WeatherTool(home, WeatherProvider(HttpFetcher { "" })), NewsTool(home, NewsProvider(HttpFetcher { "" })),
+                RunRoutineTool(routineEngine) { routines.map { Routine(id = it.lowercase().replace(' ', '-'), name = it) } },
+                AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
             ),
-        )
+        ).also { registry = it }
 
         init {
             runBlocking { withTimeout(5000) { home.devices.first { it.size == devices.size } } }
@@ -479,9 +763,42 @@ class TrainingData(private val random: Random) {
         }
     }
 
-    fun render(example: Example, devices: List<Device>, config: HomeConfig, sandbox: Any? = null): JsonObject {
+    /**
+     * The target of an example with no calls in the compact format: its own [Example.compact], else by kind.
+     * Questions, chat and things no tool does go to the chat model; nothing-to-do is `none`; unclear is `ask`.
+     */
+    fun compactNoCall(example: Example): String = example.compact ?: when (example.kind) {
+        "knowledge", "chat", "unsupported", "no_tv" -> CompactFormat.CHAT
+        "dont", "noise" -> CompactFormat.NOTHING
+        "no_context", "ambiguous" -> CompactFormat.ask(example.answer ?: "Which one do you mean?")
+        else -> error("No compact answer for an example of kind ${example.kind} with no calls")
+    }
+
+    /** One example in the compact format, or null when its calls cannot be written as lines that parse back. */
+    fun renderCompact(example: Example, devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, sandbox: Any? = null): JsonObject? {
         val time = LocalDateTime.of(2026, random.nextInt(1, 13), random.nextInt(1, 29), random.nextInt(0, 24), random.nextInt(0, 60))
-        val box = sandbox as? Sandbox ?: Sandbox(devices, config)
+        val box = sandbox as? Sandbox ?: Sandbox(devices, config, routines)
+        try {
+            val specs = box.tools.specs
+            val target = if (example.calls.isEmpty()) compactNoCall(example) else CompactFormat.write(example.calls, specs) ?: return null
+            val user = LlmPrompt.firstTurn(example.say, Assistant.timePreamble(time), example.history)
+            return buildJsonObject {
+                put("kind", example.kind)
+                put("system", CompactFormat.shortPrompt(Assistant.systemPrompt(devices), specs))
+                put("tools", JsonArray(emptyList()))
+                put("messages", buildJsonArray {
+                    add(buildJsonObject { put("role", "user"); put("content", user) })
+                    add(buildJsonObject { put("role", "assistant"); put("content", target) })
+                })
+            }
+        } finally {
+            if (sandbox == null) box.close()
+        }
+    }
+
+    fun render(example: Example, devices: List<Device>, config: HomeConfig, sandbox: Any? = null, routines: List<String> = homeRoutines): JsonObject {
+        val time = LocalDateTime.of(2026, random.nextInt(1, 13), random.nextInt(1, 29), random.nextInt(0, 24), random.nextInt(0, 60))
+        val box = sandbox as? Sandbox ?: Sandbox(devices, config, routines)
         try {
             val user = LlmPrompt.firstTurn(example.say, Assistant.timePreamble(time), example.history)
             val messages = buildJsonArray {
@@ -595,25 +912,32 @@ class TrainingData(private val random: Random) {
          * Writes [count] conversations to [out], dropping any request that matches a [heldOut] evaluation
          * pattern (see [pattern]), so no evaluation request is trained on even with other names filled in.
          */
-        fun generate(count: Int, seed: Int, out: File, heldOut: List<Regex>): Map<String, Int> {
+        fun generate(count: Int, seed: Int, out: File, heldOut: List<Regex>, compact: Boolean = false): Map<String, Int> {
             val random = Random(seed)
             val gen = TrainingData(random)
             val kinds = HashMap<String, Int>()
             var dropped = 0
+            var unwritable = 0
             out.parentFile?.mkdirs()
             out.bufferedWriter().use { w ->
                 var written = 0
                 while (written < count) {
                     val (devices, config) = gen.home()
-                    Sandbox(devices, config).use { box ->
-                        for (ex in gen.examples(devices, config).shuffled(random)) {
+                    val routines = gen.homeRoutines
+                    Sandbox(devices, config, routines).use { box ->
+                        for (ex in gen.examples(devices, config, routines).shuffled(random)) {
                             if (written >= count) break
                             val said = normalise(ex.say)
                             if (heldOut.any { it.matches(said) }) {
                                 dropped++
                                 continue
                             }
-                            w.write(gen.render(ex, devices, config, box).toString())
+                            val row = if (compact) gen.renderCompact(ex, devices, config, routines, box) else gen.render(ex, devices, config, box, routines)
+                            if (row == null) {
+                                unwritable++
+                                continue
+                            }
+                            w.write(row.toString())
                             w.newLine()
                             kinds.merge(ex.kind, 1, Int::plus)
                             written++
@@ -622,6 +946,7 @@ class TrainingData(private val random: Random) {
                 }
             }
             kinds["(dropped as evaluation requests)"] = dropped
+            if (compact) kinds["(dropped: no compact line parses back)"] = unwritable
             return kinds
         }
     }

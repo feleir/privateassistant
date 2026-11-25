@@ -21,11 +21,14 @@ Evaluates an on-device language model the way the app uses it, every request sen
 weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/assets/nlu.
 
   run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
-            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact]
-            [--rules off|on] [--nlu DIR] [--categories a,b] [--per-placeholder 3]
+            [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact|short]
+            [--rules off|on] [--nlu DIR] [--chat-model FILE.litertlm] [--categories a,b] [--per-placeholder 3]
+            (--format short: compact lines with only the home's names as instructions, for a model fine-tuned
+            on them such as FunctionGemma; a "chat" answer goes to --chat-model, or is only counted without one)
   compare:  --compare DIR [DIR ...] [--out FILE.md]
   variants: --list-variants
-  training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...]
+  training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact]
+            (compact: short prompt, no tools, the answer is the compact lines or none / ask(...) / chat)
   dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...]
             (the built-in evaluation templates are always held out)
 
@@ -79,7 +82,12 @@ fun loadCases(spec: String, devices: List<Device>, perPlaceholder: Int): List<Ev
 private fun generateTraining(opts: Map<String, String>) {
     val heldOut = heldOutPatterns(opts)
     val out = File(opts["out"] ?: "build/training/train.jsonl")
-    val kinds = TrainingData.generate(opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut)
+    val compact = when (opts["format"] ?: "native") {
+        "native" -> false
+        "compact" -> true
+        else -> error("--format for training data is native or compact")
+    }
+    val kinds = TrainingData.generate(opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut, compact)
     println("Wrote ${out.absolutePath}")
     kinds.entries.sortedBy { it.key }.forEach { (k, v) -> println("  %-34s %d".format(k, v)) }
 }
@@ -106,7 +114,14 @@ private fun run(opts: Map<String, String>) {
     System.err.println("$label: ${cases.size} cases, variant ${variant.name}, home ${File(homeSpec).name}")
     val engine = JvmLiteRtLlmEngine(modelFile, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), threads)
     val recorder = RecordingEngine(engine, variant)
-    val compactEngine = if (opts["format"] == "compact") dev.privateassistant.assistant.CompactEngine(recorder) else null
+    val chatEngine = opts["chat-model"]?.let { JvmLiteRtLlmEngine(File(it), File(System.getProperty("java.io.tmpdir"), "llmeval-cache-chat"), threads) }
+    val compactEngine = when (opts["format"] ?: "native") {
+        "native" -> null
+        "compact" -> dev.privateassistant.assistant.CompactEngine(recorder)
+        // Chat answers are not recorded: the case's last session stays its command session, which is what is scored.
+        "short" -> dev.privateassistant.assistant.CompactEngine(recorder, dev.privateassistant.assistant.CompactEngine.Style.SHORT, chatEngine)
+        else -> error("--format is native, compact or short")
+    }
     val started = System.nanoTime()
     var mark = 0
     val perCase = ArrayList<RecordedSession?>()

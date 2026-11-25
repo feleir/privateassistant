@@ -102,7 +102,7 @@ object Scoring {
         val turns = if (byModel) session?.turns.orEmpty() else emptyList()
         // Compact format: the model's calls are its command lines, parsed against the real schemas; a
         // chat session's prose is not a command.
-        val commandSession = byModel && compact && session?.systemPrompt?.startsWith(dev.privateassistant.assistant.CompactEngine.COMMAND_PROMPT_START) == true
+        val commandSession = byModel && compact && session?.systemPrompt?.let(dev.privateassistant.assistant.CompactEngine::isCommandPrompt) == true
         val parsed = if (commandSession) turns.map { dev.privateassistant.assistant.CompactCalls.parse(it.text, specs) } else emptyList()
         val calls = if (!byModel) outcome.calls else if (compact) parsed.flatMap { (it as? dev.privateassistant.assistant.CompactCalls.Parsed.Calls)?.calls.orEmpty() } else session?.calls.orEmpty()
         val acting = calls.filter { it.name in ACTING_TOOLS && !(it.name == "timer" && it.args.str("action")?.lowercase() == "status") }
