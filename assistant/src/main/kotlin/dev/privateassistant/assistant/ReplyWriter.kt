@@ -256,6 +256,15 @@ object ReplyGuard {
         if ('?' in text && input.steps.none { '?' in it.message }) out += "asks a question no result asked"
         // A result that asks back ("What time should the alarm be?") is the point of the reply: it must still be asked.
         if ('?' !in text && input.steps.any { '?' in it.message }) out += "drops the question a result asks"
+        // The question's own word: "Which one should I cancel?" must not become "Should I cancel them?".
+        for (step in input.steps) {
+            val asked = sentences(step.message).filter { it.endsWith("?") }.mapNotNull { q -> words(q).firstOrNull()?.lowercase()?.takeIf { it in WH } }
+            for (w in asked) if (w !in replyNorm) out += "changes the question: ${step.message.trim()}"
+        }
+        // A lookup's numbers are its content: "You have 3 alarms: 6:30 tomorrow, 8:00 on Saturday…" must keep its times.
+        // Digits only (a count in words may go), and not the ":00" of a whole hour.
+        val dropped = input.steps.flatMap { step -> Regex("\\d+").findAll(step.message.replace(":00", "")).map { it.value.trimStart('0').ifEmpty { "0" }.toLong() }.toList() }.toSet() - numbers(text)
+        if (dropped.isNotEmpty()) out += "drops a number: ${dropped.sorted().joinToString()}"
 
         for (step in input.steps) {
             val keys = keyTokens(step.message)
@@ -398,6 +407,8 @@ object ReplyGuard {
         listOf("red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "violet", "cyan", "magenta").forEach { put(it, listOf(it)) }
         listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday").forEach { put(it, listOf(it)) }
     }
+
+    private val WH = setOf("which", "what", "when", "where", "who", "how")
 
     /** Words after which "on" is a preposition, not a state. */
     private val ON_FOLLOWERS = setOf(

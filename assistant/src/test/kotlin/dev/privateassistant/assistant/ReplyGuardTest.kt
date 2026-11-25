@@ -179,6 +179,17 @@ class ReplyGuardTest {
         passes("What time should I set the alarm for?", i)
     }
 
+    /** Seen on the Mac with Gemma 3 270M. */
+    @Test
+    fun aLookupKeepsItsNumbersAndAQuestionItsWord() {
+        val alarms = input("what alarms do I have", ok("alarm", "You have 3 alarms: 6:30 tomorrow, 8:00 on Saturday and 7:15 on Monday."))
+        fails("You have 3 alarms.", alarms, "drops a number")
+        passes("You have 3 alarms: 6:30 tomorrow, 8 on Saturday and 7:15 on Monday.", alarms)
+        val which = input("cancel my reminder", fail("reminder", "You have 2 reminders. Which one should I cancel?"))
+        fails("You have 2 reminders. Should I cancel them?", which, "changes the question")
+        passes("You have 2 reminders. Which one should I cancel?", which)
+    }
+
     @Test
     fun aSuccessDescribedAsAFailureFails() {
         fails("Sorry, I couldn't turn off the kitchen, but the timer is set for 10 minutes.", kitchenAndTimer, "says something failed")
@@ -186,7 +197,8 @@ class ReplyGuardTest {
 
     @Test
     fun aResultThatIsLeftOutFails() {
-        fails("Done, the kitchen is off.", kitchenAndTimer, "a result is not mentioned: Timer set for 10 minutes.")
+        fails("Done, the kitchen is off.", kitchenAndTimer, "drops a number: 10")
+        assertTrue(ReplyGuard.problems("Done, the kitchen is off.", kitchenAndTimer).contains("a result is not mentioned: Timer set for 10 minutes."))
         fails("Your timer is set for 10 minutes.", kitchenAndTimer, "a result is not mentioned: Kitchen off.")
     }
 
