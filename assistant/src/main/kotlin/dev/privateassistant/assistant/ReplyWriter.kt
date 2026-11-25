@@ -57,11 +57,16 @@ class ModelReplyWriter(
      * Where the instructions go. [SYSTEM]: the engine's system instruction, processed once and reused.
      * [INLINE]: at the top of every request, for a model that answers the instruction itself when it is a
      * separate turn ("Okay, I understand…"); it costs reading them every time.
+     * [PLAIN]: one short request with no examples ([plain]), for a model that copies the examples' format.
      */
-    enum class Prompting { SYSTEM, INLINE }
+    enum class Prompting { SYSTEM, INLINE, PLAIN }
 
     private fun system() = if (prompting == Prompting.SYSTEM) SYSTEM_PROMPT else ""
-    private fun request(input: ReplyInput) = if (prompting == Prompting.SYSTEM) render(input) else SYSTEM_PROMPT + "\n\n" + render(input)
+    private fun request(input: ReplyInput) = when (prompting) {
+        Prompting.SYSTEM -> render(input)
+        Prompting.INLINE -> SYSTEM_PROMPT + "\n\n" + render(input)
+        Prompting.PLAIN -> plain(input)
+    }
 
     /** What one attempt produced, for evaluation: [text] is what would be spoken. */
     data class Draft(
@@ -125,6 +130,15 @@ class ModelReplyWriter(
         """.trimIndent()
 
         /** The request and results as the model reads them, in the shape of [SYSTEM_PROMPT]'s examples. */
+        /** [Prompting.PLAIN]: the instruction, what the user said and the report on one line, no examples. */
+        fun plain(input: ReplyInput): String = buildString {
+            append("A home assistant has just done what the user asked. Rewrite its report as one or two short, friendly sentences to say aloud, ")
+            append("speaking as the assistant. Keep every name, number and time exactly as written and add nothing. ")
+            append("If something failed, say so kindly. Answer with the sentences only.\n\n")
+            append("The user said: \"").append(input.request.trim()).append("\"\n")
+            append("Report: ").append(input.steps.joinToString(" ") { (if (it.ok) "" else "(Failed) ") + it.message.trim() })
+        }
+
         fun render(input: ReplyInput): String = buildString {
             append("Request: ").append(input.request.trim()).append('\n')
             append("Results:\n")
@@ -142,7 +156,7 @@ class ModelReplyWriter(
             t = t.split(Regex("\\n\\s*\\n|\\n(?=Request:|Results:|Example)")).first().trim()
             // A small model may copy the results' labels, one per line ("done: Kitchen off."): the sentences
             // are kept, on one line. A bulleted or numbered list stays as it is, for the guard to refuse.
-            t = t.replace(Regex("(?im)^\\s*(done|failed):\\s*"), "").replace(Regex("(?i)(?<=[.!?]\\s)(done|failed):\\s*"), "")
+            t = t.replace(Regex("(?im)^\\s*(done|failed):\\s*"), "").replace(Regex("(?i)(?<=[.!?]\\s)(done|failed):\\s*"), "").replace(Regex("(?i)\\(failed\\)\\s*"), "")
             if (t.lines().none { Regex("^\\s*([-•*]|\\d+[.)])\\s").containsMatchIn(it) }) t = t.lines().joinToString(" ") { it.trim() }.trim()
             if (t.length >= 2 && t.first() == '"' && t.last() == '"') t = t.substring(1, t.length - 1).trim()
             return t

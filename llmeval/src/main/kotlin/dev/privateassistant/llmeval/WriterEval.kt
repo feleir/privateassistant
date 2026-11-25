@@ -52,7 +52,7 @@ object WriterEval {
                 file, File(System.getProperty("java.io.tmpdir"), "llmeval-writer-cache"), opts["threads"]?.toInt(),
                 contextTokens = opts["context"]?.toInt() ?: 1024, outputTokens = opts["max-out"]?.toInt() ?: 64,
             )
-            ModelReplyWriter(engine, budgetMillis = opts["budget-ms"]?.toLong() ?: 10_000, prompting = if (opts["prompting"] == "inline") ModelReplyWriter.Prompting.INLINE else ModelReplyWriter.Prompting.SYSTEM)
+            ModelReplyWriter(engine, budgetMillis = opts["budget-ms"]?.toLong() ?: 10_000, prompting = ModelReplyWriter.Prompting.valueOf((opts["prompting"] ?: "system").uppercase()))
         }
         System.err.println("$label: ${cases.size} reply cases")
         val started = System.nanoTime()

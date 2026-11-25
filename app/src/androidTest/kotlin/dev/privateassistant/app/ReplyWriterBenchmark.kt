@@ -49,7 +49,7 @@ class ReplyWriterBenchmark {
         assumeTrue("No model file $name in files/models/bench or files/models", file != null)
         val limit = args.getString("limit")?.toIntOrNull() ?: Int.MAX_VALUE
         val budget = args.getString("budget")?.toLongOrNull() ?: 30_000L
-        val prompting = if (args.getString("prompting") == "inline") ModelReplyWriter.Prompting.INLINE else ModelReplyWriter.Prompting.SYSTEM
+        val prompting = ModelReplyWriter.Prompting.valueOf((args.getString("prompting") ?: "system").uppercase())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val engine = LiteRtLlmEngine({ file }, context.cacheDir, { false }, scope, contextTokens = 1024, outputTokens = 64, tag = "ReplyBench")
         val writer = ModelReplyWriter(engine, budgetMillis = budget, prompting = prompting)
