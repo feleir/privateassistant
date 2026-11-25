@@ -96,6 +96,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** How long "Turn lights back on" stays after "All lights off". */
+const val ALL_OFF_UNDO_MILLIS = 20_000L
+
 /** Whether Home shows the TV strip: while the TV is on, or while its state is not yet known. Known off, it hides. */
 fun tvStripShown(tv: Device?, status: DriverStatus): Boolean = when {
     tv == null || status == DriverStatus.NOT_CONFIGURED -> false
@@ -138,9 +141,11 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     var agendaOpen by remember { mutableStateOf(false) }
     var forecastOpen by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf<AppGraph.LightsSnapshot?>(null) }
+    // As long as the household's accessibility timeout asks for, if that is longer (WCAG 2.2.1).
+    val undoMillis = recommendedTimeout(ALL_OFF_UNDO_MILLIS)
     LaunchedEffect(undo) {
         if (undo != null) {
-            delay(20_000)
+            delay(undoMillis)
             undo = null
         }
     }
@@ -283,6 +288,7 @@ private fun WeatherNowRow(weather: WeatherReport, onForecast: () -> Unit) {
     val line = weatherLine(weather)
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius))
+            .focusRing()
             .clickable(role = Role.Button, onClickLabel = "Show the forecast", onClick = onForecast)
             .clearAndSetSemantics {
                 contentDescription = line
@@ -413,6 +419,7 @@ private fun TonalButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
             .height(64.dp)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
+            .focusRing()
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -491,6 +498,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
             .clip(shape)
             .background(container)
             .then(if (edge != null) Modifier.border(if (night) 2.dp else 3.dp, edge, shape) else if (!on) Modifier.cardEdge() else Modifier)
+            .focusRing(Dim.CardRadius)
             .combinedClickable(
                 enabled = !silent && !unavailable,
                 role = Role.Switch,
@@ -542,6 +550,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                     .size(Dim.Touch)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(control)
+                    .focusRing()
                     .clickable(role = Role.Button, onClickLabel = "Open ${room.name}", onClick = onOpen)
                     .semantics { contentDescription = "Open ${room.name}" },
                 contentAlignment = Alignment.Center,
@@ -637,6 +646,7 @@ private fun DidntRespond(name: String, ink: Color, container: Color, onContainer
                 .widthIn(min = 96.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(container)
+                .focusRing()
                 .clickable(role = Role.Button, onClickLabel = "Send it again", onClick = onRetry)
                 .semantics { contentDescription = "Retry $name" }
                 .padding(horizontal = 20.dp),
@@ -846,6 +856,7 @@ private fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, onRemote:
                 .heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(if (ready) Ink.Text else Ink.Raised)
+                .focusRing()
                 .clickable(enabled = ready, role = Role.Button, onClickLabel = "Play or pause") { key(TvKey.PLAY_PAUSE) }
                 .padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

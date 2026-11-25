@@ -159,7 +159,7 @@ private fun RoomDetail(
             }
         }
     }
-    Text("Lights in $room", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Lights in $room")
     for (light in ticksFirst(room, lights) { RoomEdits.roomName(cfg, it) == room }) {
         val inRoom = RoomEdits.roomName(cfg, light) == room
         val where = "In ${RoomEdits.roomName(cfg, light)}" + if (light.id in cfg.hiddenOnHome) " · Hidden from Home" else ""
@@ -181,7 +181,7 @@ private fun AddRoom(lights: List<Device>, names: List<String>, onAdd: (String, D
     }
     Note("Then tick the lights that belong in it.")
     HorizontalDivider(color = Ink.Hairline)
-    Text("Or give one light a card of its own", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Or give one light a card of its own")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (light in lights.filter { it.name !in names }) ChoiceChip(light.name, false, { onAdd(light.name, light) })
     }

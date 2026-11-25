@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +63,7 @@ fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey
                 Box(Modifier.size(18.dp).clip(CircleShape).background(if (i < digits.length) Ink.Text else Ink.Hairline))
             }
         }
-        Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Problem(message) }
+        Problem(message)
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK"))) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (key in row) {

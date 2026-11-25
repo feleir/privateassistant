@@ -232,6 +232,7 @@ private fun Rail(current: Screen, onSelect: (Screen) -> Unit) {
                     .heightIn(min = 88.dp)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(if (selected) Ink.Raised else Ink.Background)
+                    .focusRing()
                     .clickable(role = Role.Tab) { onSelect(s) }
                     .semantics { this.selected = selected },
                 horizontalAlignment = Alignment.CenterHorizontally,

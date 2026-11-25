@@ -155,7 +155,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     }
     OutlinedTextField(value = draft.name, onValueChange = { draft = draft.copy(name = it) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-    Text("Say", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Say")
     if (draft.phrases.isEmpty()) Note("No words yet. It can still be run by name: “run the ${draft.name.lowercase()} routine”.")
     else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (p in draft.phrases) RemovableChip("“$p”", "Remove $p") { draft = draft.copy(phrases = draft.phrases - p) }
@@ -170,7 +170,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     Note("Exactly these words run it. Words that already work a light, a scene or the TV keep doing that.")
 
     HorizontalDivider(color = Ink.Hairline)
-    Text("Steps, in order", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Steps, in order")
     draft.steps.forEachIndexed { i, step ->
         if (editingStep == i) {
             StepPicker(step, rooms, lights, scenes, dndAccess = { DndAccessRow(graph, always = true) }, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
@@ -192,7 +192,7 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     }
 
     HorizontalDivider(color = Ink.Hairline)
-    Text("When", style = MaterialTheme.typography.titleMedium)
+    SubHeading("When")
     TriggerPicker(graph, draft) { draft = it }
 
     HorizontalDivider(color = Ink.Hairline)
@@ -494,7 +494,7 @@ fun DndAccessRow(graph: AppGraph, always: Boolean = false) {
 fun SwitchPressesSection(graph: AppGraph) {
     val presses by graph.routines.recentPresses.collectAsStateWithLifecycle()
     HorizontalDivider(color = Ink.Hairline)
-    Text("Wall switches", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Wall switches")
     if (presses.isEmpty()) {
         Note(
             "No button presses have reached this tablet since it started. Press a button on a Casambi wall switch and it should appear here within a second. " +

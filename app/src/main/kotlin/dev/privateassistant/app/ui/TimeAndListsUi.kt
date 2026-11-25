@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -287,9 +288,11 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
     val reminders by agenda.reminders.collectAsStateWithLifecycle()
     val lists by book.lists.collectAsStateWithLifecycle()
     var ticked by remember { mutableStateOf<Ticked?>(null) }
+    // Undo lasts as long as the household's accessibility timeout asks for, if that is longer (WCAG 2.2.1).
+    val undoMillis = recommendedTimeout(UNDO_MILLIS)
     LaunchedEffect(ticked) {
         if (ticked != null) {
-            delay(UNDO_MILLIS)
+            delay(undoMillis)
             ticked = null
         }
     }
@@ -297,7 +300,7 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
     var deleted by remember { mutableStateOf<Deleted?>(null) }
     LaunchedEffect(deleted) {
         if (deleted != null) {
-            delay(UNDO_MILLIS)
+            delay(undoMillis)
             deleted = null
         }
     }
@@ -373,7 +376,7 @@ private fun UndoRow(text: String, onUndo: () -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
 }
 
 @Composable

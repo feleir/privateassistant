@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -85,7 +86,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
     BackHandler(enabled = section != SettingsSection.STATUS) { onSection(SettingsSection.STATUS) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
         Column(Modifier.width(260.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp).semantics { heading() })
             for (s in SettingsSection.entries) {
                 val selected = s == section
                 val trouble = health.any { it.section == s && it.isProblem }
@@ -95,6 +96,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
                         .height(Dim.Touch)
                         .clip(RoundedCornerShape(Dim.ControlRadius))
                         .background(if (selected) Ink.Raised else Ink.Background)
+                        .focusRing()
                         .clickable(role = Role.Tab) { onSection(s) }
                         .semantics { this.selected = selected }
                         .padding(horizontal = 16.dp),
@@ -114,7 +116,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
             Modifier.fillMaxSize().verticalScroll(scroll).padding(Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Dim.Gap),
         ) {
-            Text(section.title, style = MaterialTheme.typography.headlineMedium)
+            Text(section.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 when (section) {
                     SettingsSection.STATUS -> StatusPage(graph, health, onSection, onRunSetup)
@@ -204,7 +206,7 @@ private fun TabletPage(graph: AppGraph) {
     // While another app is the home screen, that comes first: it is what Status sends people here for.
     val homeFirst = remember { !context.isDefaultHome() }
     val homeScreen: @Composable () -> Unit = {
-        Text("Home screen", style = MaterialTheme.typography.titleMedium)
+        SubHeading("Home screen")
         HomeScreenSetup()
         QuietButton("Open the tablet's own settings") { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
@@ -215,7 +217,7 @@ private fun TabletPage(graph: AppGraph) {
 
     val rooms = devices.mapNotNull { it.room }.distinct()
     if (rooms.isNotEmpty()) {
-        Text("This tablet is in", style = MaterialTheme.typography.titleMedium)
+        SubHeading("This tablet is in")
         Note("“Turn on the lights” with no room named means this room.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (room in listOf<String?>(null) + rooms) {
@@ -224,7 +226,7 @@ private fun TabletPage(graph: AppGraph) {
         }
         HorizontalDivider(color = Ink.Hairline)
     }
-    Text("Appearance", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Appearance")
     Note("Only the mood changes. In every theme a lit room is a filled amber card, a room that is off is an outline, and problems are spelled out in words.")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val night = Palettes.all.firstOrNull { it.key == settings.nightTheme && !it.isLight } ?: Palettes.Midnight
@@ -239,7 +241,7 @@ private fun TabletPage(graph: AppGraph) {
         }
     }
     HorizontalDivider(color = Ink.Hairline)
-    Text("Weather", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Weather")
     WeatherSetup(graph)
     ToggleRow("Fahrenheit", settings.home.useFahrenheit) { on -> graph.settings.update { it.copy(home = it.home.copy(useFahrenheit = on)) } }
     HorizontalDivider(color = Ink.Hairline)
@@ -256,7 +258,7 @@ private fun TabletPage(graph: AppGraph) {
 private fun PrivacyPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-    Text("What uses the internet", style = MaterialTheme.typography.titleMedium)
+    SubHeading("What uses the internet")
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(
         "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
@@ -272,7 +274,7 @@ private fun PrivacyPage(graph: AppGraph) {
         }
     }
     Note("Weather and news requests are refused by the app itself unless they go to the addresses above. While the microphone is in use, the bar at the bottom of every screen says “Mic on”, and Android shows its own indicator.")
-    Text("The tablet itself", style = MaterialTheme.typography.titleMedium)
+    SubHeading("The tablet itself")
     Note("The tablet's own software, from Amazon and including Alexa, sends its own data independently of this app, and this app cannot stop it. Turn off Alexa hands-free in the tablet's settings so it is not also listening.")
     Note("Nothing from this app is included in the tablet's backups or copied to a new device.")
     HorizontalDivider(color = Ink.Hairline)
@@ -285,7 +287,7 @@ private fun AdvancedPage(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     Note("For whoever set this tablet up. The language model is here too: it is a 2.6 GB download that lets the assistant handle requests beyond simple commands.")
 
-    Text("Wake phrase sensitivity", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Wake phrase sensitivity")
     var sensitivity by remember(settings.wakeSensitivity) { mutableStateOf(1f - settings.wakeSensitivity) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Strict", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
@@ -304,7 +306,7 @@ private fun AdvancedPage(graph: AppGraph) {
     ModelFiles(graph)
     HorizontalDivider(color = Ink.Hairline)
 
-    Text("News feed", style = MaterialTheme.typography.titleMedium)
+    SubHeading("News feed")
     var feed by remember(settings.home.newsFeeds) { mutableStateOf(settings.home.newsFeeds.firstOrNull().orEmpty()) }
     OutlinedTextField(value = feed, onValueChange = { feed = it.trim() }, label = { Text("Feed address (RSS or Atom, https)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     if (feed != settings.home.newsFeeds.firstOrNull().orEmpty() && feed.startsWith("https://")) {
@@ -338,7 +340,7 @@ private fun UpdateCheckSection(graph: AppGraph) {
     val installedName = info?.versionName ?: "0"
     val installedCode = info?.longVersionCode ?: 0L
 
-    Text("Check for updates", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Check for updates")
     Note("Installed: version $installedName ($installedCode). Asks GitHub (${UpdateCheck.HOST}) once, when you press the button. Nothing is downloaded or installed by itself.")
     OutlinedTextField(value = repo, onValueChange = { repo = it.trim() }, label = { Text("GitHub repository (owner/name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -380,7 +382,7 @@ private fun ModelFiles(graph: AppGraph) {
         if (uri != null && spec != null) scope.launch { graph.models.import(spec) { context.contentResolver.openInputStream(uri) ?: error("Cannot open file") } }
         importing = null
     }
-    Text("Downloaded files", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Downloaded files")
     Note("Fetched once from GitHub and Hugging Face, then used offline.")
     for (spec in ModelCatalog.all) {
         val state = states[spec.id] ?: ModelState.Missing
@@ -461,7 +463,7 @@ private fun Evaluation(graph: AppGraph) {
         }
     }
 
-    Text("Check the assistant", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Check the assistant")
     Note("Tries about 230 test requests, follow-ups and undo included, against a copy of your home and reports accuracy and speed. Lights and the TV are not touched.")
     if (job?.isActive == true) {
         val p = progress

@@ -241,7 +241,7 @@ class VoiceController(
         } finally {
             // A new push-to-talk may already have moved on to listening; don't undo it.
             if (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING) setPhase(idlePhase)
-            scheduleClear(answerClearMillis(spoken = speak))
+            scheduleClear(answerClearMillis(spoken = speak, text = _state.value.reply, recommended = ::recommended))
         }
     }
 
@@ -264,8 +264,17 @@ class VoiceController(
         }
     }
 
+    /** [millis], or longer if Android's accessibility "time to take action" asks for it (WCAG 2.2.1). */
+    private fun recommended(millis: Long): Long {
+        val a11y = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return millis
+        return a11y.getRecommendedTimeoutMillis(
+            millis.toInt().coerceAtLeast(0),
+            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+        ).toLong().coerceAtLeast(millis)
+    }
+
     /** Old transcripts and answers should not linger on an always-on screen. */
-    private fun scheduleClear(after: Long = CLEAR_MS) {
+    private fun scheduleClear(after: Long = recommended(CLEAR_MS)) {
         clearJob?.cancel()
         clearJob = scope.launch {
             delay(after)
@@ -466,12 +475,20 @@ class VoiceController(
         private const val SLOW_MS = 3000L
         private const val CLEAR_MS = 12_000L
 
+        /** Reading speed allowed for an answer on screen: slow, for older readers glancing over from the hob. */
+        private const val MILLIS_PER_WORD = 400L
+
         /**
-         * How long an answer stays on the bar. A spoken one was heard, so the bar soon goes back to the
+         * How long an answer stays on the bar. A spoken one was heard, so a short one soon goes back to the
          * wake prompt (the microphone already listens again; "OK" was only ever a way to clear it early).
-         * A typed one is read, so it stays longer.
+         * A typed one is read, so it stays longer. Either way a long answer stays long enough to read at
+         * [MILLIS_PER_WORD], and [recommended] (Android's accessibility timeout) can lengthen it further.
          */
-        fun answerClearMillis(spoken: Boolean): Long = if (spoken) 4_000L else CLEAR_MS
+        fun answerClearMillis(spoken: Boolean, text: String = "", recommended: (Long) -> Long = { it }): Long {
+            val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+            val base = if (spoken) 4_000L else CLEAR_MS
+            return recommended(maxOf(base, 3_000L + words * MILLIS_PER_WORD))
+        }
         private const val MAX_UTTERANCE_MS = 15000L
     }
 }

@@ -55,6 +55,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -276,6 +284,7 @@ fun LabeledButton(
             .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(container)
+            .focusRing()
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -294,6 +303,7 @@ fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled
             .size(Dim.Touch)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(container)
+            .focusRing()
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -317,12 +327,14 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
                 .background(Ink.Card)
                 // Swallow taps so touching the panel itself does not close it.
                 .clickable(enabled = false) {}
+                // A pane to TalkBack: its title is announced as it opens, and it is read as one group.
+                .semantics { paneTitle = title; isTraversalGroup = true }
                 .padding(Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Dim.Gap),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 leading?.invoke()
-                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
                 OutlinedButton(onClick = onClose, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
             }
             content()
@@ -417,6 +429,7 @@ fun ChoiceChip(
             .clip(shape)
             .background(if (selected) Ink.Text else if (outlined) Ink.Card else Ink.Raised)
             .then(if (outlined) Modifier.border(1.dp, Ink.Outline, shape) else Modifier)
+            .focusRing()
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 20.dp),
@@ -468,6 +481,36 @@ fun SideScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modi
         )
     }
 }
+
+/**
+ * The one visible focus indicator (WCAG 2.4.7), for anything reached with a keyboard or switch access:
+ * a 3 dp ring in the text colour with a 2 dp ring in the page colour inside it, so it shows on any
+ * surface, an amber card included. Put it before the clickable it marks. Touch never shows it.
+ */
+fun Modifier.focusRing(radius: Dp = Dim.ControlRadius): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    val outer = Ink.Text
+    val inner = Ink.Background
+    onFocusChanged { focused = it.isFocused }
+        .drawWithContent {
+            drawContent()
+            if (focused) {
+                val o = 3.dp.toPx()
+                val i = 2.dp.toPx()
+                val r = radius.toPx()
+                drawRoundRect(outer, topLeft = Offset(o / 2, o / 2), size = Size(size.width - o, size.height - o), cornerRadius = CornerRadius(r - o / 2), style = Stroke(o))
+                drawRoundRect(inner, topLeft = Offset(o + i / 2, o + i / 2), size = Size(size.width - 2 * o - i, size.height - 2 * o - i), cornerRadius = CornerRadius((r - o - i / 2).coerceAtLeast(0f)), style = Stroke(i))
+            }
+        }
+}
+
+/**
+ * [millis], or longer if the household has asked Android for more time to read and act on things
+ * (Accessibility → Time to take action). Used for every message that goes away by itself and every undo.
+ */
+@Composable
+fun recommendedTimeout(millis: Long): Long =
+    LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(millis, containsIcons = true, containsText = true, containsControls = true) ?: millis
 
 /** On a light page a white card has no edge of its own, so cards get a hairline there. */
 fun Modifier.cardEdge(radius: Dp = Dim.CardRadius): Modifier =

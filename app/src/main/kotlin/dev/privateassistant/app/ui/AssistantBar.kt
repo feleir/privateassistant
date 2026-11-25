@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -116,9 +117,12 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(if (listening || working) Ink.Assistant else Ink.Raised)
+                    .focusRing(28.dp)
                     .clickable(role = Role.Button, onClickLabel = if (busy) "Stop" else "Talk") {
                         if (busy) graph.voice.cancel() else if (phase == VoicePhase.OFF && !settings.voiceEnabled) onTurnOnVoice() else graph.voice.listenNow()
-                    },
+                    }
+                    // Its name says what a tap does now (WCAG 1.1.1, 4.1.2); the glyph alone is not a name.
+                    .semantics { contentDescription = micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -199,6 +203,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                             .height(Dim.Touch)
                             .clip(RoundedCornerShape(Dim.ControlRadius))
                             .background(Ink.Raised)
+                            .focusRing()
                             .clickable(role = Role.Button, onClickLabel = if (typing) "Close typing" else "Type a request") { typing = !typing }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -212,6 +217,13 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
         }
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).align(Alignment.BottomCenter), color = Ink.Assistant, trackColor = Ink.Raised)
     }
+}
+
+/** The round button's name for TalkBack: what a tap does now. */
+fun micButtonName(busy: Boolean, voiceOff: Boolean): String = when {
+    busy -> "Stop the assistant"
+    voiceOff -> "Turn on voice"
+    else -> "Talk to the assistant"
 }
 
 /** "Mic on" with a filled dot, "Mic off" with a hollow one: words first, the dot only repeats them. */

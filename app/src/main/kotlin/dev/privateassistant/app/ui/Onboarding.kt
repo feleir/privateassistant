@@ -32,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -77,7 +79,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
         Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             when (step) {
                 0 -> {
-                    Text("A private assistant for your home", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("A private assistant for your home")
                     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
                     Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
@@ -90,27 +92,27 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Note("Setup takes a few minutes. You can skip any step and come back to it in Settings.")
                 }
                 1 -> {
-                    Text("Find your lights", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Find your lights")
                     LightsSetup(graph)
                 }
                 2 -> {
-                    Text("Pair your TV", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Pair your TV")
                     TvSetup(graph)
                 }
                 3 -> {
-                    Text("Talk to it, or don't", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Talk to it, or don't")
                     VoiceSetup(graph, onVoiceSettingChanged)
                 }
                 4 -> {
-                    Text("Weather", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Weather")
                     WeatherSetup(graph)
                 }
                 5 -> {
-                    Text("Home screen", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Home screen")
                     HomeScreenSetup()
                 }
                 else -> {
-                    Text("Ready", style = MaterialTheme.typography.displaySmall)
+                    StepTitle("Ready")
                     for (item in rememberHealth(graph)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Icon(if (item.ok) Icons.Default.Check else Icons.Default.RadioButtonUnchecked, contentDescription = if (item.ok) "Done" else "Not done", tint = if (item.ok) Ink.Timer else if (item.isProblem) Ink.Alert else Ink.TextSecondary, modifier = Modifier.size(28.dp))
@@ -139,3 +141,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
         }
     }
 }
+
+/** A setup step's title: a heading to TalkBack. */
+@Composable
+private fun StepTitle(text: String) = Text(text, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })

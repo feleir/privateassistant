@@ -43,6 +43,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -64,19 +68,24 @@ import kotlinx.coroutines.launch
 @Composable
 fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary, modifier = Modifier.widthIn(max = Dim.Measure))
 
+/** A problem in words, announced by TalkBack as it appears (WCAG 4.1.3), without moving focus. */
 @Composable
 fun Problem(text: String?) {
-    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Alert)
+    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Alert, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
+
+/** A section's title inside a page: a heading to TalkBack, so it can jump from one to the next. */
+@Composable
+fun SubHeading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 
 @Composable
 fun BigButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(label) }
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) { Text(label) }
 }
 
 @Composable
 fun QuietButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(label) }
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) { Text(label) }
 }
 
 /** A labelled switch that is one focus stop for a screen reader and announces its state. */
@@ -386,7 +395,7 @@ fun VoiceOptions(graph: AppGraph) {
     ToggleRow("Listen for the wake phrase", settings.wakeWordEnabled, "When off, the microphone is only used after you tap it.") { on ->
         graph.settings.update { it.copy(wakeWordEnabled = on) }
     }
-    Text("Wake phrase", style = MaterialTheme.typography.titleMedium)
+    SubHeading("Wake phrase")
     Note("Any English phrase works. Longer ones such as “hey computer” are heard far more reliably than short ones such as “hey home”.")
     var phrase by remember(settings.wakePhrase) { mutableStateOf(settings.wakePhrase) }
     val valid = phrase.isNotBlank() && phrase.all { it.isLetter() && it.code < 128 || it == ' ' || it == '\'' }
