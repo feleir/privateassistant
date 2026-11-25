@@ -22,6 +22,11 @@ data class HealthItem(
     val section: SettingsSection,
     /** What tapping the row does, e.g. "Set up" or "Fix". */
     val action: String,
+    /**
+     * False for problems that belong in Settings only. A few lights not reporting (a wall switch off,
+     * a lamp out of range) leaves Home working, so Home doesn't mention it; Status and Lights do.
+     */
+    val showOnHome: Boolean = true,
 ) {
     /** WAITING covers "connecting" and "TV is off": normal, so never shown as a warning. */
     enum class State { WORKING, WAITING, NOT_SET_UP, PROBLEM }
@@ -70,7 +75,7 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         lights == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", W, "${units.size} lights connected.", L, "Open")
         lights == DriverStatus.CONNECTED -> {
             val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
-            HealthItem("Lights", BAD, "No signal from $names. Check the wall switch.", L, "Details")
+            HealthItem("Lights", BAD, "No signal from $names. Check the wall switch.", L, "Details", showOnHome = false)
         }
         !graph.casambi.hasPermission() -> HealthItem("Lights", BAD, "This app is no longer allowed to use Bluetooth.", L, "Fix")
         !context.isBluetoothOn() -> HealthItem("Lights", BAD, "Bluetooth is turned off on this tablet.", L, "Fix")
@@ -110,8 +115,8 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
 
 /**
  * The one line Home shows when something is wrong: what is wrong and what to do, in words, and where
- * its button goes. Home shows faults here and nowhere else (a room card carries at most a ⚠ beside
- * its status), so a fault is never repeated across the screen.
+ * its button goes. Home shows faults here and nowhere else, so a fault is never repeated across the
+ * screen; problems marked [HealthItem.showOnHome] false (a few silent lights) appear only in Settings.
  */
 data class HomeFault(val text: String, val action: String, val section: SettingsSection)
 
@@ -120,7 +125,7 @@ data class HomeFault(val text: String, val action: String, val section: Settings
  * room is out for one shared reason: that is "Lights unreachable" and a Fix button, not a warning per room.
  */
 fun homeFault(health: List<HealthItem>, lightsUnreachable: Boolean): HomeFault? {
-    val problems = health.filter { it.isProblem }
+    val problems = health.filter { it.isProblem && it.showOnHome }
     val first = problems.firstOrNull() ?: return null
     val more = if (problems.size > 1) " And ${problems.size - 1} more." else ""
     return if (first.name == "Lights" && lightsUnreachable) {

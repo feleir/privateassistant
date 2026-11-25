@@ -111,6 +111,33 @@ class HomeLogicTest {
     }
 
     @Test
+    fun aRoomWithOneSilentLightIsDescribedByTheLightsThatAnswer() {
+        // A light that doesn't report (wall switch off, out of range) is a Settings matter, not Home's:
+        // the card describes the lights that answer, and a stale "on" from the silent one doesn't count.
+        val rooms = roomsOf(
+            listOf(
+                light(1, "Bedroom", true, 0.6f), light(2, "Bedroom", true, online = false),
+                light(3, "Study", false), light(4, "Study", false, online = false),
+            ),
+        ).associateBy { it.name }
+        assertEquals("On 60%", rooms["Bedroom"]!!.summary)
+        assertTrue(rooms["Bedroom"]!!.statusShowsLevel)
+        assertEquals("Off", rooms["Study"]!!.summary)
+    }
+
+    @Test
+    fun silentLightsAreReportedInSettingsButNeverAsAHomeFault() {
+        val silent = HealthItem("Lights", HealthItem.State.PROBLEM, "No signal from Wardrobe. Check the wall switch.", SettingsSection.LIGHTS, "Details", showOnHome = false)
+        assertTrue(silent.isProblem)
+        assertNull(homeFault(listOf(silent), lightsUnreachable = false))
+        val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
+        val fault = homeFault(listOf(silent, mic), lightsUnreachable = false)!!
+        // Only the fault Home shows is counted: no "And 1 more" pointing at the silent light.
+        assertEquals("This app is not allowed to use the microphone.", fault.text)
+        assertEquals(SettingsSection.VOICE, fault.section)
+    }
+
+    @Test
     fun aFaultIsOneLineAndAWholeOutageCollapsesToLightsUnreachable() {
         val ok = HealthItem("TV", HealthItem.State.WORKING, "Connected.", SettingsSection.TV, "Open")
         val bluetooth = HealthItem("Lights", HealthItem.State.PROBLEM, "Bluetooth is turned off on this tablet.", SettingsSection.LIGHTS, "Fix")
@@ -119,10 +146,10 @@ class HomeLogicTest {
         assertEquals("Lights unreachable. Bluetooth is turned off on this tablet.", down.text)
         assertEquals("Fix", down.action)
         assertEquals(SettingsSection.LIGHTS, down.section)
-        val one = HealthItem("Lights", HealthItem.State.PROBLEM, "No signal from Wardrobe. Check the wall switch.", SettingsSection.LIGHTS, "Details")
+        val weather = HealthItem("Weather", HealthItem.State.PROBLEM, "Can't reach the weather service. Check the internet connection.", SettingsSection.TABLET, "Open")
         val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
-        val two = homeFault(listOf(one, mic), lightsUnreachable = false)!!
-        assertEquals("No signal from Wardrobe. Check the wall switch. And 1 more.", two.text)
+        val two = homeFault(listOf(weather, mic), lightsUnreachable = false)!!
+        assertEquals("Can't reach the weather service. Check the internet connection. And 1 more.", two.text)
         assertEquals("Details", two.action)
         assertEquals(SettingsSection.STATUS, two.section)
     }

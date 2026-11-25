@@ -16,23 +16,25 @@ const val MIN_LEVEL = 0.05f
 
 /** Lights that belong together. This, not the single fixture, is what people switch. */
 class Room(val name: String, val lights: List<Device>, private val group: Device?) {
-    val lit: List<Device> get() = lights.filter { it.state.on == true }
+    /** The lights that report. One that doesn't (wall switch off) is a Settings matter; the card describes the rest. */
+    private val answering: List<Device> get() = lights.filter { it.state.online }
+    /** Lit lights that report: a silent light's last-known "on" doesn't count. */
+    val lit: List<Device> get() = answering.filter { it.state.on == true }
     val anyOn: Boolean get() = lit.isNotEmpty()
-    val allSilent: Boolean get() = lights.none { it.state.online }
-    val silentCount: Int get() = lights.count { !it.state.online }
+    val allSilent: Boolean get() = answering.isEmpty()
     val canDim: Boolean get() = lights.any { it.can(Capability.DIM) }
     val level: Float get() = lit.mapNotNull { it.state.level }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: if (anyOn) 1f else 0f
 
     /** True when the status word already carries the brightness ("On 80%"), so the bar need not repeat it. */
-    val statusShowsLevel: Boolean get() = anyOn && lit.size == lights.size && canDim
+    val statusShowsLevel: Boolean get() = anyOn && lit.size == answering.size && canDim
 
     /** The room in words, always shown: "Off", "On 80%", "1 of 2 on", "No signal". */
     val summary: String
         get() = when {
             allSilent -> "No signal"
             !anyOn -> "Off"
-            lit.size == lights.size -> if (canDim) "On ${(level * 100).roundToInt()}%" else "On"
-            else -> "${lit.size} of ${lights.size} on"
+            lit.size == answering.size -> if (canDim) "On ${(level * 100).roundToInt()}%" else "On"
+            else -> "${lit.size} of ${answering.size} on"
         }
 
     /** What a command to the whole room goes to: the Casambi group when it is exactly this room's lights, otherwise each light. */

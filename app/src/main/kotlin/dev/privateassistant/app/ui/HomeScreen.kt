@@ -436,11 +436,10 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
     val content = if (on) Ink.OnLight else if (unavailable) Ink.TextSecondary else Ink.Text
     val control = if (on) Ink.LitControl else Ink.Raised
     val onControl = if (on) Ink.LitControlInk else Ink.Text
-    val faulty = silent || (!unavailable && room.silentCount > 0)
+    // Lights that don't report are listed in Settings, not flagged here: a room where every light is
+    // silent says "No signal" in plain words (it can't be switched), one with a silent light says nothing.
     val status = when {
         unavailable -> if (connecting) "Connecting…" else "Unavailable"
-        silent -> "No signal"
-        room.silentCount > 0 -> "${room.summary} · No signal"
         else -> room.summary
     }
     val shape = RoundedCornerShape(Dim.CardRadius)
@@ -475,14 +474,8 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
                     // A visible switch shows the state and that the card is the control (UX-CRITIQUE-M3 #3).
                     // It draws only: the whole card stays the touch target and the one TalkBack switch.
                     if (!silent && !unavailable) RoomSwitch(on)
-                    if (faulty || silent || unavailable) {
-                        Icon(
-                            if (faulty) Icons.Default.Warning else Icons.Outlined.Lightbulb,
-                            contentDescription = null,
-                            // On a lit card the warning takes the card's ink; red on amber is nearly invisible.
-                            tint = if (faulty && !on) Ink.Alert else content,
-                            modifier = Modifier.size(28.dp),
-                        )
+                    if (silent || unavailable) {
+                        Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
                     }
                     Text(status, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -641,14 +634,15 @@ private fun LightRow(light: Device, graph: AppGraph) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
         ListItem(
             modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, enabled = online, role = Role.Switch) { graph.act(light.id, Command.SetPower(it)) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = if (online) Ink.TextSecondary else Ink.Alert),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = Ink.TextSecondary),
             leadingContent = {
                 // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
                 Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
                     Icon(
-                        if (!online) Icons.Default.Warning else if (on) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
+                        // A light that doesn't report is said in words, not flagged: the warning lives in Settings.
+                        if (on && online) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
                         contentDescription = null,
-                        tint = if (!online) Ink.Alert else if (on) Ink.LightOn else Ink.TextSecondary,
+                        tint = if (on && online) Ink.LightOn else Ink.TextSecondary,
                         modifier = Modifier.size(28.dp),
                     )
                 }

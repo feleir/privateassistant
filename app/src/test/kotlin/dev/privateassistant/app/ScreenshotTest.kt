@@ -274,6 +274,8 @@ class ScreenshotTest {
         show()
         compose.onNodeWithText("Settings").performClick()
         shot("18-settings-status")
+        // The silent light that Home no longer mentions is reported here.
+        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertExists()
         compose.onAllNodesWithText("Voice")[0].performClick()
         shot("19-settings-voice")
         compose.onAllNodesWithText("Privacy")[0].performClick()
@@ -386,10 +388,10 @@ class ScreenshotTest {
         populate()
         show()
         shot("34-home-fault-one-light")
-        // Said once, at the top, with what to do; the card only carries a mark and two words.
-        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertExists()
-        compose.onNodeWithText("Details").assertExists()
-        compose.onNodeWithText("Off · No signal").assertExists()
+        // One light not reporting (Wardrobe) is for Settings, not Home: no fault line, and the card
+        // describes the lights that answer.
+        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertDoesNotExist()
+        compose.onNodeWithText("Off · No signal").assertDoesNotExist()
     }
 
     @Test
