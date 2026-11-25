@@ -440,7 +440,7 @@ class TrainingData(private val random: Random) {
             out += Example("dont", listOf("don't turn off $said", "leave $said as it is", "no, keep $said the way it is", "I'll do $said myself, thanks", "don't touch $said").pick(), emptyList(), "Okay, I'll leave it.")
             out += Example("no_context", listOf("switch that off", "make it warmer", "set it to 20 percent", "turn that one up", "do the same again", "and that one too").pick(), emptyList(), "Which light do you mean?")
             // Two lights sharing a word: ask rather than guess.
-            val heads = lights.groupBy { it.name.split(' ').last().lowercase() }.filter { it.value.size >= 2 && it.value.none { d -> d.name.equals(it.key, true) } }
+            val heads = lights.groupBy { it.name.split(' ').last().lowercase() }.filter { it.key !in GENERIC_HEADS && it.value.size >= 2 && it.value.none { d -> d.name.equals(it.key, true) } }
             heads.entries.randomOrNull(random)?.let { (head, same) ->
                 val question = "Which one: " + same.joinToString(" or ") { "the ${it.name}" } + "?"
                 // Several wordings: the plainest ones equal evaluation templates and are dropped.
@@ -743,6 +743,9 @@ class TrainingData(private val random: Random) {
         }
         return out
     }
+
+    /** "The lights" means the room or every light, never a choice between two lights whose names end in "Lights". */
+    private val GENERIC_HEADS = setOf("lights", "light")
 
     private val ignoredAudio = listOf("um", "uh huh", "hmm", "blah blah", "the the", "ok so", "yeah")
 
