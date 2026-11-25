@@ -34,6 +34,8 @@ data class AppSettings(
     val neuralVoice: Boolean = true,
     /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
+    /** How the screen shows the assistant listening, working and answering: a [dev.privateassistant.app.ui.VoiceFeedbackStyle] key. */
+    val voiceFeedback: String = dev.privateassistant.app.ui.VoiceFeedbackStyle.DEFAULT.key,
     val llmUseGpu: Boolean = false,
     /** Give the language model native tool declarations instead of the compact command format: for diagnosis only, slower and heavier. */
     val llmNativeTools: Boolean = false,

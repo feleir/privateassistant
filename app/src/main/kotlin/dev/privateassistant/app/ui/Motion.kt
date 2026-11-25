@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 /**
  * Motion that explains, nothing that decorates (UX-SKILL-REVIEW S-10): a panel slides in from the side it
  * belongs to, the assistant bar grows rather than jumps, a card's fill fades between off and on, and a
- * card a voice command changed pulses once. Short, eased, no bounce, nothing looping.
+ * card a voice command changed pulses once. Short, eased, no bounce, nothing looping, with one exception: the
+ * full-screen voice feedback moves for as long as the assistant listens or works, because that movement is
+ * the proof that it is listening (docs/ux/VOICE-FEEDBACK.md).
  *
  * All of it is off when Android's animator duration scale is 0, which is what "Remove animations" in the
  * accessibility settings sets (WCAG 2.3.3): then every change happens at once, as it did before.
@@ -24,6 +26,15 @@ object Motion {
 
     /** The one-off outline on a card a voice command changed. */
     const val PULSE_MILLIS = 600
+
+    /** The voice feedback's bloom when the wake phrase is heard (it is on screen from the first frame). */
+    const val WAKE_MILLIS = 700
+
+    /** The voice feedback's one peak when a request is done. */
+    const val PEAK_MILLIS = 900
+
+    /** The voice feedback fading back to the dashboard. */
+    const val EXIT_MILLIS = 400
 
     fun enabled(context: Context): Boolean =
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f

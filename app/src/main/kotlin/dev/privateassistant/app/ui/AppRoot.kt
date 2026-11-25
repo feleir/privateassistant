@@ -221,6 +221,9 @@ fun AppRoot(
                     Snackbar(it, containerColor = Ink.Text, contentColor = Ink.Background, actionColor = Ink.Background)
                 }
             } }
+            // The assistant listening, working and answering, edge to edge as chosen in Settings → Voice. It steps
+            // aside while something rings (the ringing screen and its Stop come first).
+            if (!onboarding && !setupBlocked) VoiceFeedbackOverlay(graph)
         }
     }
 }

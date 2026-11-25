@@ -45,6 +45,8 @@ data class VoiceUiState(
     /** What the assistant understood the user to say. */
     val heard: String = "",
     val reply: String = "",
+    /** What [reply] confirms having changed (a light, a timer…); null when it is an answer or nothing changed. */
+    val done: VoiceDone? = null,
     /** Why voice is unavailable, when it is. */
     val problem: String? = null,
     /** A request that failed ("I didn't catch that"); shown until the next request or a few seconds pass. */
@@ -219,7 +221,7 @@ class VoiceController(
         val idlePhase = if (running) VoicePhase.IDLE else VoicePhase.OFF
         clearJob?.cancel()
         try {
-            _state.update { it.copy(heard = text, reply = "", notice = null, slow = false) }
+            _state.update { it.copy(heard = text, reply = "", done = null, notice = null, slow = false) }
             setPhase(VoicePhase.THINKING)
             val slowJob = scope.launch {
                 delay(SLOW_MS)
@@ -245,7 +247,7 @@ class VoiceController(
                 return
             }
             val answered = System.nanoTime()
-            _state.update { it.copy(reply = reply.text, slow = false) }
+            _state.update { it.copy(reply = reply.text, done = VoiceDone.of(reply), slow = false) }
             if (speak) {
                 setPhase(VoicePhase.SPEAKING)
                 speaker.speak(reply.text)
@@ -293,7 +295,7 @@ class VoiceController(
         clearJob?.cancel()
         clearJob = scope.launch {
             delay(after)
-            if (phase == VoicePhase.IDLE || phase == VoicePhase.OFF) _state.update { it.copy(heard = "", reply = "", notice = null) }
+            if (phase == VoicePhase.IDLE || phase == VoicePhase.OFF) _state.update { it.copy(heard = "", reply = "", done = null, notice = null) }
         }
     }
 
@@ -309,7 +311,7 @@ class VoiceController(
 
     fun dismiss() {
         clearJob?.cancel()
-        _state.update { it.copy(heard = "", reply = "", notice = null) }
+        _state.update { it.copy(heard = "", reply = "", done = null, notice = null) }
     }
 
     /** Records whether Android is silencing our recording session in favour of another app. */
@@ -404,7 +406,7 @@ class VoiceController(
                 val notice = if (keepNotice) _state.value.notice else null
                 if (!keepNotice) retried = false
                 keepNotice = false
-                _state.update { it.copy(heard = "", reply = "", notice = notice, slow = false, level = 0f) }
+                _state.update { it.copy(heard = "", reply = "", done = null, notice = notice, slow = false, level = 0f) }
                 if (!setPhaseIfCurrent(r, VoicePhase.LISTENING)) return
                 // Someone saying the command in one go is not waiting for the tone, and it would play over their words.
                 if (seed == null || !WakeSeed.stillTalking(seed)) speaker.chime(true)

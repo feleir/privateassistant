@@ -415,6 +415,15 @@ fun VoiceOptions(graph: AppGraph) {
             ChoiceChip(suggestion.replaceFirstChar { it.uppercase() }, settings.wakePhrase == suggestion, { save(suggestion) })
         }
     }
+    SubHeading("Voice feedback")
+    Note("How the screen shows that it heard you and what it did, readable from across the room. The assistant bar at the bottom works the same with every choice.")
+    val feedback = VoiceFeedbackStyle.fromKey(settings.voiceFeedback)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (style in VoiceFeedbackStyle.entries) {
+            ChoiceChip(style.label + if (style == VoiceFeedbackStyle.DEFAULT) " (recommended)" else "", feedback == style, { graph.settings.update { it.copy(voiceFeedback = style.key) } })
+        }
+    }
+    Note(feedback.description)
     SpeechEngineOptions(graph)
     val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing
     when (natural) {
