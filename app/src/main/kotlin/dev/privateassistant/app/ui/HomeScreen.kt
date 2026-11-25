@@ -104,7 +104,9 @@ import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -133,6 +135,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val devices by graph.lightRequests.devices.collectAsStateWithLifecycle()
     val requests by graph.lightRequests.state.collectAsStateWithLifecycle()
     val weather by graph.weather.collectAsStateWithLifecycle()
+    val weatherFetchedAt by graph.weatherFetchedAt.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
     val activeScene by graph.activeScene.collectAsStateWithLifecycle()
     val tvStatus by (graph.home.driver("androidtv") ?: graph.tv).status.collectAsStateWithLifecycle()
@@ -172,7 +175,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
             if (fault != null) FaultLine(fault) { onOpenSettings(fault.section) }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
                 Column(Modifier.width(352.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                    ClockBlock(weather) { forecastOpen = true }
+                    ClockBlock(weather, weatherFetchedAt) { forecastOpen = true }
                     // Only what is happening: a running timer, an alarm within 12 hours, the shopping list. Often nothing.
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val scroll = rememberScrollState()
@@ -247,7 +250,9 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         }
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
         if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
-        if (forecastOpen && weather != null) ForecastPanel(weather!!) { forecastOpen = false }
+        if (forecastOpen && weather != null) {
+            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, System.currentTimeMillis())) { forecastOpen = false }
+        }
     }
 }
 
@@ -275,8 +280,27 @@ fun weatherLine(weather: WeatherReport): String {
     return parts.joinToString(" · ")
 }
 
+/** Older than this, the forecast on show says when it is from. */
+const val WEATHER_STALE_MILLIS = 3 * 60 * 60_000L
+
+/** When a forecast arrived, in words: "14:05", "yesterday 22:10", or "20 Nov 08:00". */
+fun forecastTime(fetchedAtMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val at = Instant.ofEpochMilli(fetchedAtMillis).atZone(zone).toLocalDateTime()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val time = at.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return when (at.toLocalDate()) {
+        today -> time
+        today.minusDays(1) -> "yesterday $time"
+        else -> at.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) + " $time"
+    }
+}
+
+/** "as of 11:55" for a forecast more than about three hours old; null for a fresh one or none. */
+fun weatherAsOf(fetchedAtMillis: Long?, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String? =
+    fetchedAtMillis?.takeIf { nowMillis - it >= WEATHER_STALE_MILLIS }?.let { "as of " + forecastTime(it, nowMillis, zone) }
+
 @Composable
-private fun ClockBlock(weather: WeatherReport?, onForecast: () -> Unit) {
+private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForecast: () -> Unit) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
             value = LocalDateTime.now()
@@ -286,23 +310,39 @@ private fun ClockBlock(weather: WeatherReport?, onForecast: () -> Unit) {
     Column {
         Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.displayLarge)
         Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
+        Spacer(Modifier.height(8.dp))
         if (weather != null) {
-            Spacer(Modifier.height(8.dp))
-            WeatherNowRow(weather, onForecast)
+            // Re-read each minute with the clock, so a forecast that grows old starts saying so.
+            val asOf = weatherAsOf(fetchedAtMillis, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+            WeatherNowRow(weather, asOf, onForecast)
+        } else {
+            WeatherUnavailable()
         }
+    }
+}
+
+/**
+ * No forecast at all (Wi-Fi not back yet after a restart, the service down, no location): one quiet line
+ * in place of the weather, never a warning. Settings → Status says why.
+ */
+@Composable
+private fun WeatherUnavailable() {
+    Box(Modifier.fillMaxWidth().heightIn(min = Dim.Touch), contentAlignment = Alignment.CenterStart) {
+        Text("Weather unavailable", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary)
     }
 }
 
 /**
  * The weather as it is read from the hob: a glyph for the sky, the temperature large, then the words,
  * an umbrella with the chance of rain when it matters, and today's range. TalkBack reads it as one
- * sentence ("12° Partly cloudy · Rain 30% · 7–14°"); a tap opens the forecast.
+ * sentence ("12° Partly cloudy · Rain 30% · 7–14°"); a tap opens the forecast. A forecast kept from
+ * hours ago adds a small [asOf] ("as of 11:55"), read out too.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun WeatherNowRow(weather: WeatherReport, onForecast: () -> Unit) {
+private fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
     val today = weather.days.firstOrNull()
-    val line = weatherLine(weather)
+    val line = weatherLine(weather) + (asOf?.let { ", $it" } ?: "")
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius))
             .focusRing()
@@ -327,18 +367,20 @@ private fun WeatherNowRow(weather: WeatherReport, onForecast: () -> Unit) {
                     }
                 }
                 today?.let { Text("${it.min.roundToInt()}–${it.max.roundToInt()}°", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
+                asOf?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) }
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(28.dp))
     }
 }
 
-/** Today and the next three days, one row each. */
+/** Today and the next three days, one row each; a forecast kept from hours ago says when it is from. */
 @Composable
-private fun ForecastPanel(weather: WeatherReport, onClose: () -> Unit) {
+private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> Unit) {
     SidePanel("Forecast", onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(weatherLine(weather), style = MaterialTheme.typography.titleLarge)
+            asOf?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) }
             for ((i, day) in weather.days.take(4).withIndex()) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(horizontal = 20.dp, vertical = 12.dp),

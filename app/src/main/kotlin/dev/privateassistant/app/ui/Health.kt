@@ -9,11 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.data.Forecast
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
+import java.time.ZoneId
 
 /** One thing the tablet depends on, with a plain-language state and the action that fixes it. */
 data class HealthItem(
@@ -62,6 +64,7 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
 
     val lightsError by graph.casambi.error.collectAsStateWithLifecycle()
     val weatherFailed by graph.weatherFailed.collectAsStateWithLifecycle()
+    val weatherFetchedAt by graph.weatherFetchedAt.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val W = HealthItem.State.WORKING
     val WAIT = HealthItem.State.WAITING
@@ -90,13 +93,13 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix")
         else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open")
     }
-    val weatherItem = when {
-        settings.home.latitude == null -> HealthItem("Weather", NONE, "No location yet.", SettingsSection.TABLET, "Set up")
-        weather != null && !weatherFailed -> HealthItem("Weather", W, "Showing ${settings.home.locationName ?: "your location"}.", SettingsSection.TABLET, "Open")
-        weather != null -> HealthItem("Weather", WAIT, "Showing the last forecast received. Retrying.", SettingsSection.TABLET, "Open")
-        weatherFailed -> HealthItem("Weather", BAD, "Can't reach the weather service. Check the internet connection.", SettingsSection.TABLET, "Open")
-        else -> HealthItem("Weather", WAIT, "Getting the forecast…", SettingsSection.TABLET, "Open")
-    }
+    val weatherItem = weatherHealth(
+        hasLocation = settings.home.latitude != null && settings.home.longitude != null,
+        placeName = settings.home.locationName,
+        forecast = weather?.let { report -> weatherFetchedAt?.let { Forecast(report, it) } },
+        failed = weatherFailed,
+        nowMillis = System.currentTimeMillis(),
+    )
     val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open")
     else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change")
     return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
@@ -151,5 +154,23 @@ fun homeFault(health: List<HealthItem>, lightsUnreachable: Boolean): HomeFault? 
         HomeFault("Lights unreachable. ${first.detail}$more", "Fix", first.section)
     } else {
         HomeFault(first.detail + more, "Details", if (problems.size > 1) SettingsSection.STATUS else first.section)
+    }
+}
+
+/**
+ * The weather service in words, for Settings → Status only ([HealthItem.showOnHome] false in every state):
+ * Wi-Fi that is not back yet after a restart or a wake is normal, and Home and the screen saver say
+ * "Weather unavailable" or show the last forecast with its time instead of a warning.
+ */
+fun weatherHealth(hasLocation: Boolean, placeName: String?, forecast: Forecast?, failed: Boolean, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): HealthItem {
+    val section = SettingsSection.TABLET
+    fun item(state: HealthItem.State, detail: String, action: String = "Open") = HealthItem("Weather", state, detail, section, action, showOnHome = false)
+    val last = forecast?.let { "Last forecast at ${forecastTime(it.fetchedAtMillis, nowMillis, zone)}." }
+    return when {
+        !hasLocation -> item(HealthItem.State.NOT_SET_UP, "No location yet.", "Set up")
+        forecast != null && !failed -> item(HealthItem.State.WORKING, "Showing ${placeName ?: "your location"}. $last")
+        forecast != null -> item(HealthItem.State.WAITING, "Can't reach the weather service right now; retrying. $last")
+        failed -> item(HealthItem.State.PROBLEM, "Can't reach the weather service. Check the internet connection.")
+        else -> item(HealthItem.State.WAITING, "Getting the forecast…")
     }
 }

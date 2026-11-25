@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.privateassistant.app.models.ModelCatalog
 import org.robolectric.Shadows
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.ui.ScreenSaverContent
+import dev.privateassistant.app.ui.weatherAsOf
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeTheme
 import dev.privateassistant.app.ui.LockGate
@@ -555,6 +557,67 @@ class ScreenshotTest {
         show()
         compose.onNodeWithContentDescription("12° Partly cloudy · Rain 30% · 7–14°").performClick()
         shot("37-forecast")
+    }
+
+    @Test
+    fun weatherUnavailable() {
+        // Wi-Fi not back yet after a restart and no forecast kept: a quiet line, never a warning.
+        populate()
+        allOnline()
+        graph.settings.update { it.copy(home = it.home.copy(locationName = "Madrid", latitude = 40.4168, longitude = -3.7038)) }
+        graph.showWeatherForPreview(null, failed = true)
+        show()
+        compose.onNodeWithText("Weather unavailable").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Can't reach the weather service", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithContentDescription("Problem").fetchSemanticsNodes().isEmpty())
+        shot("37-home-weather-unavailable")
+
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Can't reach the weather service. Check the internet connection.").assertExists()
+        shot("37-settings-weather-unreachable")
+    }
+
+    @Test
+    fun weatherUnavailableOnTheScreenSaver() {
+        populate()
+        graph.settings.update { it.copy(home = it.home.copy(locationName = "Madrid", latitude = 40.4168, longitude = -3.7038)) }
+        graph.showWeatherForPreview(null, failed = true)
+        compose.setContent { HomeTheme { ScreenSaverContent(graph, nightOverride = false) } }
+        compose.onNodeWithText("Weather unavailable").assertExists()
+        assertTrue(compose.onAllNodesWithContentDescription("Problem", substring = true).fetchSemanticsNodes().isEmpty())
+        shot("37-idle-weather-unavailable")
+    }
+
+    /** A forecast kept from five hours ago, the service unreachable since (the location is set; previews never fetch). */
+    private fun oldForecast(): String {
+        populate()
+        allOnline()
+        graph.settings.update { it.copy(home = it.home.copy(locationName = "Madrid", latitude = 40.4168, longitude = -3.7038)) }
+        val fetched = System.currentTimeMillis() - 5 * 3_600_000L
+        graph.showWeatherForPreview(graph.weather.value, fetchedAtMillis = fetched, failed = true)
+        return weatherAsOf(fetched, System.currentTimeMillis())!!
+    }
+
+    @Test
+    fun anOldForecastSaysWhenItIsFrom() {
+        val asOf = oldForecast()
+        show()
+        // Shown, and said to be old, in words TalkBack reads too. No warning anywhere on Home.
+        compose.onNodeWithContentDescription("12° Partly cloudy · Rain 30% · 7–14°, $asOf").assertExists()
+        assertTrue(compose.onAllNodesWithContentDescription("Problem").fetchSemanticsNodes().isEmpty())
+        shot("37-home-weather-as-of")
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Last forecast at", substring = true).assertExists()
+        shot("37-settings-weather-last-forecast")
+    }
+
+    @Test
+    fun anOldForecastInThePanel() {
+        val asOf = oldForecast()
+        show()
+        compose.onNodeWithContentDescription("12° Partly cloudy · Rain 30% · 7–14°", substring = true).performClick()
+        compose.onNodeWithText(asOf, substring = true, ignoreCase = true).assertExists()
+        shot("37-forecast-as-of")
     }
 
     @Test
