@@ -329,7 +329,7 @@ class AndroidTvRemoteEndToEndTest {
         assertEquals("https://www.netflix.com/title", tv.appLinks.await())
         remote.launchApp("com.google.android.youtube.tv")
         assertEquals("market://launch?id=com.google.android.youtube.tv", tv.appLinks.await())
-        remote.launchApp(AppLinks.PLEX)
+        remote.launchApp(AppLink("Plex", "plex://", "com.plexapp.android"))
         assertEquals("plex://", tv.appLinks.await())
 
         tv.currentApp = "com.plexapp.android"

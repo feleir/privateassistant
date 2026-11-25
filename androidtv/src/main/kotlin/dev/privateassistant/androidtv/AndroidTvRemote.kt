@@ -501,7 +501,7 @@ class AndroidTvRemote(
     suspend fun launchApp(appLinkOrAppId: String) =
         send(RemoteMessage(remoteAppLinkLaunchRequest = RemoteAppLinkLaunchRequest(AppLinks.normalize(appLinkOrAppId))))
 
-    /** Launches a well-known app by its (best effort) deep link. */
+    /** Launches an app by its (best effort) deep link. */
     suspend fun launchApp(app: AppLink) = launchApp(app.link)
 
     /**

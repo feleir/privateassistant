@@ -44,7 +44,7 @@ Highest risk first.
 3. **TV standby.** Power uses the POWER key as a toggle. If the box drops off Wi-Fi in standby, it cannot be woken from the tablet.
 4. **The app's Android layer is untested on a device.** The screens render off-device (see [UX.md](UX.md)), but Bluetooth GATT, the microphone service, audio playback, permissions and location have only been compiled.
 5. **The language model download is verified only up to its redirect.** The address is correct and the file is public (2.59 GB); the first on-tablet attempt failed because the app refused the content server Hugging Face hands the download to. That rule is fixed and tested, and an interrupted download now resumes, but a complete download has not been observed.
-6. **TV app shortcuts are best-effort** deep links from community usage.
+6. **TV apps are opened by package (`market://launch?id=`), not yet tried on the TV.** The catalog of 34 common apps (core `TvAppCatalog`) has package names from community usage; several (marked "unsure", mostly the Spanish and UK ones) may differ on a TV and correct themselves once the app has been opened there, because the household's list (Settings → TV) learns the package the TV reports.
 7. **Wake phrase and recognition are measured only with synthetic speech.** Real voices, distance, accents and a running TV will do worse; false-trigger rate over hours of household noise is unknown.
 8. **No barge-in.** The microphone is ignored while the assistant speaks.
 8a. **Weather location from the tablet has no town name.** Measured position is deliberately not looked up through Android's place service; the weather shows for "this tablet's location" unless a town is typed.

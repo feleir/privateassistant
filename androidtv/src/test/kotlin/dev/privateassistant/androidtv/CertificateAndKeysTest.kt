@@ -149,16 +149,6 @@ class CertificateAndKeysTest {
         assertEquals("https://www.netflix.com/title", AppLinks.normalize("https://www.netflix.com/title"))
         assertEquals("market://launch?id=com.x", AppLinks.normalize("market://launch?id=com.x"))
         assertEquals("plex://", AppLinks.normalize("plex://"))
-        assertEquals(AppLinks.DISNEY_PLUS, AppLinks.byName("disney+"))
-        assertEquals(AppLinks.PRIME_VIDEO, AppLinks.byName("Prime video"))
-        assertEquals(AppLinks.YOUTUBE, AppLinks.byPackage("com.google.android.youtube.tv"))
-        assertNull(AppLinks.byName("teletext"))
-        assertEquals(7, AppLinks.all.size)
-        for (app in AppLinks.all) {
-            assertEquals(app.link, AppLinks.normalize(app.link), "${app.name} link must have a scheme")
-            assertFalse(app.packageName.contains(":"))
-            assertNotEquals("", app.name)
-        }
-        assertEquals("market://launch?id=org.xbmc.kodi", AppLinks.KODI.marketLink)
+        assertEquals("market://launch?id=org.xbmc.kodi", AppLink("Kodi", "market://launch?id=org.xbmc.kodi", "org.xbmc.kodi").marketLink)
     }
 }

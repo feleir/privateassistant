@@ -7,6 +7,10 @@ import dev.privateassistant.app.drivers.SeenNode
 import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.app.drivers.TvRules
 import dev.privateassistant.casambi.SwitchEvent
+import dev.privateassistant.core.HomeConfig
+import dev.privateassistant.core.TvApp
+import dev.privateassistant.core.TvAppCatalog
+import dev.privateassistant.core.TvApps
 import dev.privateassistant.casambi.SwitchEventSource
 import dev.privateassistant.casambi.SwitchEventType
 import org.junit.Assert.assertEquals
@@ -102,5 +106,40 @@ class DriverRulesTest {
         assertEquals("192.168.1.31", TvRules.rediscoveredHost(found, null, "Mi Box"))
         assertNull(TvRules.rediscoveredHost(found, "Kitchen TV", null))
         assertNull(TvRules.rediscoveredHost(found + FoundTv("Mi Box", "192.168.1.32"), "Mi Box", null))
+    }
+
+    @Test
+    fun appsTheTvShowsAreLearned() {
+        var cfg = HomeConfig()
+        cfg = TvRules.learnCurrentApp(cfg, "com.netflix.ninja", at = 10)
+        cfg = TvRules.learnCurrentApp(cfg, "com.google.android.apps.tv.launcherx", at = 20) // the TV's home screen
+        cfg = TvRules.learnCurrentApp(cfg, "", at = 30)
+        cfg = TvRules.learnCurrentApp(cfg, null, at = 40)
+        cfg = TvRules.learnCurrentApp(cfg, "com.example.cooking.tv", at = 50)
+        assertEquals(listOf(TvApp("com.netflix.ninja", "Netflix", 10), TvApp("com.example.cooking.tv", "Cooking", 50)), cfg.tvApps)
+        // Home shows the household's name for what is on.
+        val renamed = cfg.copy(tvApps = TvApps.rename(cfg.tvApps, "com.example.cooking.tv", "Cooking Channel"))
+        assertEquals("Cooking Channel", TvRules.currentAppName("com.example.cooking.tv", renamed.tvApps))
+        assertEquals("YouTube", TvRules.currentAppName("com.google.android.youtube.tv", renamed.tvApps))
+        assertEquals("Player", TvRules.currentAppName("org.example.player", renamed.tvApps))
+        assertNull(TvRules.currentAppName("", renamed.tvApps))
+        assertNull(TvRules.currentAppName(null, renamed.tvApps))
+    }
+
+    @Test
+    fun appsAreLaunchedByPackage() {
+        val apps = listOf(TvApp("com.example.cooking.tv", "Cooking Channel"))
+        // What open_tv_app and the remote's buttons send.
+        assertEquals(TvRules.Launch("market://launch?id=com.netflix.ninja", "com.netflix.ninja"), TvRules.launch("com.netflix.ninja", apps))
+        assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("com.example.cooking.tv", apps))
+        // A name still works (older routines), through the same resolver; a link is sent as given.
+        assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("cooking channel", apps))
+        assertEquals(TvRules.Launch("market://launch?id=com.disney.disneyplus", "com.disney.disneyplus"), TvRules.launch("Disney+", apps))
+        assertEquals(TvRules.Launch("plex://", null), TvRules.launch("plex://", apps))
+        assertNull(TvRules.launch("teletext", apps))
+        // With links first, the catalog's link is used where there is one.
+        val linksFirst = listOf(TvAppCatalog.Launch.LINK, TvAppCatalog.Launch.PACKAGE)
+        assertEquals(TvRules.Launch("https://www.netflix.com/title", "com.netflix.ninja"), TvRules.launch("com.netflix.ninja", apps, linksFirst))
+        assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("com.example.cooking.tv", apps, linksFirst))
     }
 }

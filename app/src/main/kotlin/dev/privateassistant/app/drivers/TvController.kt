@@ -6,7 +6,6 @@ import android.net.nsd.NsdServiceInfo
 import android.util.Log
 import dev.privateassistant.androidtv.AndroidTvException
 import dev.privateassistant.androidtv.AndroidTvRemote
-import dev.privateassistant.androidtv.AppLinks
 import dev.privateassistant.androidtv.ConnectionState
 import dev.privateassistant.androidtv.FileCertificateStore
 import dev.privateassistant.androidtv.InvalidAuthException
@@ -20,6 +19,10 @@ import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.HomeConfig
+import dev.privateassistant.core.TvApp
+import dev.privateassistant.core.TvAppCatalog
+import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,6 +62,34 @@ object TvRules {
             if (hosts.size > 1) return null
         }
         return null
+    }
+
+    /** The household's apps after the TV reported [packageName] as its current app [at] (epoch millis). */
+    fun learnCurrentApp(home: HomeConfig, packageName: String?, at: Long): HomeConfig {
+        if (packageName.isNullOrBlank()) return home
+        val apps = TvApps.learn(home.tvApps, packageName, at)
+        return if (apps == home.tvApps) home else home.copy(tvApps = apps)
+    }
+
+    /** What Home shows as on the TV: the household's name for the app, else the catalog's or one made from the package. */
+    fun currentAppName(packageName: String?, apps: List<TvApp>): String? =
+        packageName?.takeIf { it.isNotBlank() }?.let { TvApps.displayName(it, apps) }
+
+    /** What to send to the TV, and the package it opens when known. */
+    data class Launch(val target: String, val packageName: String?)
+
+    /**
+     * How to open [app]: a package (what the tool and the remote send) by [TvAppCatalog.launchTarget],
+     * a deep link as given, and an app's name through [TvApps.resolve]. Null for a name of no app.
+     */
+    fun launch(app: String, apps: List<TvApp>, order: List<TvAppCatalog.Launch> = TvAppCatalog.LAUNCH_ORDER): Launch? {
+        val text = app.trim()
+        val pkg = when {
+            TvApps.looksLikePackage(text) -> text
+            ':' in text -> return Launch(text, null)
+            else -> TvApps.resolve(text, apps)?.packageName ?: return null
+        }
+        return Launch(TvAppCatalog.launchTarget(pkg, order), pkg)
     }
 }
 
@@ -109,7 +142,7 @@ class TvController(
         val name = s.tvName ?: "TV"
         session = scope.launch {
             launch {
-                combine(r.connectionState, r.isOn, r.currentApp, r.volumeInfo) { conn, on, app, volume ->
+                combine(r.connectionState, r.isOn, r.currentApp, r.volumeInfo, settings.settings.map { it.home.tvApps }.distinctUntilChanged()) { conn, on, app, volume, apps ->
                     _status.value = when (conn) {
                         ConnectionState.CONNECTED -> DriverStatus.CONNECTED
                         ConnectionState.CONNECTING -> DriverStatus.CONNECTING
@@ -123,13 +156,15 @@ class TvController(
                         DeviceState(
                             online = connected,
                             on = if (connected) on else null,
-                            currentApp = app?.let { pkg -> AppLinks.byPackage(pkg)?.name ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() } },
+                            currentApp = TvRules.currentAppName(app, apps),
                             volume = volume?.takeIf { it.max > 0 }?.let { it.level.toFloat() / it.max },
                             muted = volume?.muted,
                         ),
                     )
                 }.collect { _devices.value = listOf(it) }
             }
+            // Every app the TV shows becomes one of the household's TV apps (Settings → TV).
+            launch { r.currentApp.collect { pkg -> learn(pkg) } }
             // If the TV stops answering, it may have a new address: look for it by name.
             launch {
                 r.connectionState.collectLatest { state ->
@@ -316,12 +351,11 @@ class TvController(
                     if (!r.setVolume(Math.round(command.level.coerceIn(0f, 1f) * max))) throw CommandException("The TV volume didn't change.")
                 }
                 is Command.LaunchApp -> {
-                    val known = AppLinks.byName(command.app)
-                    when {
-                        known != null -> r.launchApp(known)
-                        '.' in command.app || ':' in command.app -> r.launchApp(command.app)
-                        else -> throw CommandException("I don't know how to open ${command.app} on the TV.")
-                    }
+                    val launch = TvRules.launch(command.app, settings.value.home.tvApps)
+                        ?: throw CommandException("I don't see ${command.app} on the TV. Say the app's name as it appears, or add it in Settings under TV.")
+                    // Not learned here: only once the TV reports it as its current app is it known to be
+                    // installed under that package (a catalog package can be wrong for this TV).
+                    r.launchApp(launch.target)
                 }
                 is Command.TypeText -> r.sendText(command.text)
                 else -> throw CommandException("The TV can't do that.")
@@ -329,6 +363,10 @@ class TvController(
         } catch (e: AndroidTvException) {
             throw CommandException("The TV didn't respond.", e)
         }
+    }
+
+    private fun learn(packageName: String?) {
+        settings.update { s -> TvRules.learnCurrentApp(s.home, packageName, System.currentTimeMillis()).let { if (it == s.home) s else s.copy(home = it) } }
     }
 
     private fun key(key: TvKey): KeyCode = when (key) {

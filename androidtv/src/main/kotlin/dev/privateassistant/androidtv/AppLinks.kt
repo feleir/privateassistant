@@ -3,9 +3,9 @@ package dev.privateassistant.androidtv
 /**
  * An app that can be launched with [AndroidTvRemote.launchApp].
  *
- * @param link deep link handled by the app. Best effort, see [AppLinks].
+ * @param link deep link handled by the app. Best effort: whether it works depends on the app version.
  * @param packageName Android TV package of the app; launching `market://launch?id=<package>`
- *        (see [marketLink]) is the fallback when the deep link doesn't work on a device.
+ *        (see [marketLink]) opens any installed app.
  */
 data class AppLink(val name: String, val link: String, val packageName: String) {
     /** Opens the app through the Play Store launcher intent; works for any installed app. */
@@ -13,35 +13,11 @@ data class AppLink(val name: String, val link: String, val packageName: String) 
 }
 
 /**
- * Well-known app deep links as commonly used with the Android TV Remote protocol (they come
- * from the Home Assistant community, not from the protocol or the reference library).
- *
- * BEST EFFORT: whether a link works depends on the app version installed on the TV, and apps
- * change their link handling without notice. None of these were verified against a device.
- * If a link does nothing, use [AppLink.marketLink] or pass the package name to
- * [AndroidTvRemote.launchApp].
+ * How launch requests are written. The protocol has no way to list a TV's apps; the app's catalog
+ * of common Android TV apps and their packages is `TvAppCatalog` in :core, which this protocol
+ * library does not depend on.
  */
 object AppLinks {
-    val NETFLIX = AppLink("Netflix", "https://www.netflix.com/title", "com.netflix.ninja")
-    val YOUTUBE = AppLink("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv")
-    val PRIME_VIDEO = AppLink("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom")
-    val DISNEY_PLUS = AppLink("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus")
-    val SPOTIFY = AppLink("Spotify", "spotify://", "com.spotify.tv.android")
-    val PLEX = AppLink("Plex", "plex://", "com.plexapp.android")
-    val KODI = AppLink("Kodi", "market://launch?id=org.xbmc.kodi", "org.xbmc.kodi")
-
-    val all: List<AppLink> = listOf(NETFLIX, YOUTUBE, PRIME_VIDEO, DISNEY_PLUS, SPOTIFY, PLEX, KODI)
-
-    /** Case insensitive lookup by display name, ignoring spaces and '+' ("disney+", "primevideo"). */
-    fun byName(name: String): AppLink? {
-        fun norm(s: String) = s.lowercase().replace("+", "plus").filter { it.isLetterOrDigit() }
-        val wanted = norm(name)
-        return all.firstOrNull { norm(it.name) == wanted }
-    }
-
-    /** The app whose package is [packageName], e.g. to label [AndroidTvRemote.currentApp]. */
-    fun byPackage(packageName: String): AppLink? = all.firstOrNull { it.packageName == packageName }
-
     private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
     /**
