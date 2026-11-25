@@ -13,6 +13,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
+import android.speech.SpeechRecognizer
 import android.util.Log
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 enum class VoicePhase { OFF, IDLE, LISTENING, THINKING, SPEAKING }
@@ -79,6 +81,10 @@ class VoiceController(
     private val onListeningChanged: (Boolean) -> Unit = {},
     /** True while the language model loads; shown as "Getting ready…" while a request waits for it. */
     private val modelLoading: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Android's on-device recogniser, used when chosen in Settings → Voice and ready; null leaves only Moonshine. */
+    private val androidSpeech: AndroidSpeech? = null,
+    /** The home's names for the recogniser to expect ([SpeechHints]); read for each request. */
+    private val speechHints: () -> List<String> = { emptyList() },
     private val handle: suspend (String) -> AssistantReply,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
@@ -145,6 +151,8 @@ class VoiceController(
             return
         }
         _state.update { it.copy(problem = null) }
+        // Whether Android's language pack is there may have changed since the last start.
+        refreshAndroidSpeech()
         setPhase(VoicePhase.IDLE)
         // The previous loop, if any, has been told to stop; the new thread waits for it to let go of
         // the microphone, so the main thread never waits and only one loop ever listens.
@@ -289,6 +297,11 @@ class VoiceController(
         }
     }
 
+    private fun refreshAndroidSpeech() {
+        val a = androidSpeech ?: return
+        scope.launch { runCatching { a.refresh() } }
+    }
+
     /** For previews and screenshot tests only. */
     fun showForPreview(state: VoiceUiState) {
         _state.value = state
@@ -338,9 +351,25 @@ class VoiceController(
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
             vad = SileroSegmenter(models.path(ModelCatalog.VAD))
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
-            // The larger recogniser is used when the owner has chosen to download it.
+            // The larger Moonshine model is used when the owner has chosen to download it.
             val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
-            transcriber = Transcriber(models.path(recogniser))
+            fun moonshine(): Transcriber = transcriber ?: Transcriber(models.path(recogniser)).also { transcriber = it }
+            // With Android's recogniser chosen and usable, Moonshine (100-250 MB in memory) is loaded only when it is
+            // first needed as the fallback (1.4 s for Tiny, 2.3 s for Base, measured on the tablet).
+            val android = androidSpeech?.takeIf { it.isAvailable() }
+            val onDevice = android?.status?.value ?: OnDeviceSpeech.NOT_AVAILABLE
+            val androidFirst = SpeechEngine.fromKey(s.speechEngine) == SpeechEngine.ANDROID && (onDevice.usable || onDevice == OnDeviceSpeech.CHECKING)
+            if (!androidFirst) moonshine()
+            val router = SpeechRouter(
+                chosen = { SpeechEngine.fromKey(settings.value.speechEngine) },
+                status = { android?.status?.value ?: OnDeviceSpeech.NOT_AVAILABLE },
+                android = { audio -> android?.transcribe(audio, android.language, speechHints()) ?: AndroidSpeechResult.Failed(SpeechRecognizer.ERROR_CLIENT) },
+                moonshine = { audio -> moonshine().transcribe(audio) },
+                onAndroidFailed = { code ->
+                    Log.i(TAG, "Android recognition failed (error $code); Moonshine recognises this request")
+                    if (SpeechRouter.languageProblem(code)) refreshAndroidSpeech()
+                },
+            )
             if (!r.current) return
 
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -428,7 +457,12 @@ class VoiceController(
                                 if (!setPhaseIfCurrent(r, VoicePhase.THINKING)) continue
                                 // Recognition runs here, on the microphone thread, never on the main thread.
                                 val raw = try {
-                                    transcriber.transcribe(result.audio)
+                                    val started = System.nanoTime()
+                                    // Android's recogniser answers on the main thread; this thread waits for it.
+                                    val t = runBlocking { router.transcribe(result.audio) }
+                                    // Engine and time only: diagnostics must not carry what was said.
+                                    Log.i(TAG, "Recognised by ${t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms")
+                                    t.text
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Transcription failed: ${e.javaClass.name}")
                                     ""

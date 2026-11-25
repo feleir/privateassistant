@@ -12,7 +12,9 @@ import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
+import dev.privateassistant.app.voice.AndroidSpeech
 import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.LazyUnderstanding
@@ -22,6 +24,7 @@ import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.LightsTool
+import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
 import dev.privateassistant.core.Place
@@ -124,11 +127,22 @@ class AppGraph(context: Context) {
         preferNeural = { settings.value.neuralVoice },
     )
 
+    /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */
+    val androidSpeech = AndroidSpeech(context)
+
     val voice = VoiceController(
         context, settings, models, speaker, scope,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         onListeningChanged = { listening -> tv.setDucked(listening) },
         modelLoading = llm.loading,
+        androidSpeech = androidSpeech,
+        speechHints = {
+            SpeechHints.build(
+                home.devices.value, home.config.value,
+                routines = routines.store.routines.value.map { it.name },
+                lists = listOf(ListBook.SHOPPING, ListBook.TODO).map { ListBook.spokenName(it) },
+            )
+        },
     ) { assistant.handle(it) }
 
     private val _weather = MutableStateFlow<WeatherReport?>(null)

@@ -32,6 +32,8 @@ data class AppSettings(
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
     val neuralVoice: Boolean = true,
+    /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
+    val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
     val llmUseGpu: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,

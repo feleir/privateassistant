@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.app.voice.OnDeviceSpeech
+import dev.privateassistant.app.voice.SpeechEngine
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 import kotlinx.coroutines.delay
@@ -413,6 +415,7 @@ fun VoiceOptions(graph: AppGraph) {
             ChoiceChip(suggestion.replaceFirstChar { it.uppercase() }, settings.wakePhrase == suggestion, { save(suggestion) })
         }
     }
+    SpeechEngineOptions(graph)
     val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing
     when (natural) {
         ModelState.Ready -> ToggleRow("Natural voice", settings.neuralVoice, "When off, the tablet's built-in voice is used.") { on -> graph.settings.update { it.copy(neuralVoice = on) } }
@@ -431,6 +434,39 @@ fun VoiceOptions(graph: AppGraph) {
                 QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
             }
         }
+    }
+}
+
+/** Which recogniser turns speech into text, and whether Android's is ready to be used. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpeechEngineOptions(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val status by graph.androidSpeech.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { runCatching { graph.androidSpeech.refresh() } }
+    val chosen = SpeechEngine.fromKey(settings.speechEngine)
+    Text("Speech recognition", style = MaterialTheme.typography.titleMedium)
+    Note("Both recognise your words on this tablet. No audio is sent anywhere with either.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChoiceChip("Android on-device (recommended if available)", chosen == SpeechEngine.ANDROID, { graph.settings.update { it.copy(speechEngine = SpeechEngine.ANDROID.key) } })
+        ChoiceChip("Moonshine (open source)", chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
+    }
+    if (chosen != SpeechEngine.ANDROID) return
+    when (status) {
+        OnDeviceSpeech.READY -> Note("Android's recogniser is ready. If it ever fails on a request, Moonshine recognises that request instead.")
+        OnDeviceSpeech.CHECKING -> Note("Checking Android's recogniser…")
+        OnDeviceSpeech.UNKNOWN -> Note("Android does not say whether its recogniser is ready. It is tried, and Moonshine steps in when it fails.")
+        OnDeviceSpeech.DOWNLOADING -> Note("Android is downloading its English speech pack. Moonshine is used until it is ready.")
+        OnDeviceSpeech.NEEDS_DOWNLOAD -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Android needs its English speech pack", style = MaterialTheme.typography.bodyLarge)
+                Note("Android downloads it from Google once; no audio is sent. Moonshine is used until then.")
+            }
+            QuietButton("Download") { graph.androidSpeech.downloadLanguage { scope.launch { runCatching { graph.androidSpeech.refresh() } } } }
+        }
+        OnDeviceSpeech.NOT_SUPPORTED -> Note("Android's recogniser on this tablet does not offer English, so Moonshine is used.")
+        OnDeviceSpeech.NOT_AVAILABLE -> Note("This tablet has no on-device recogniser from Android, so Moonshine is used.")
     }
 }
 

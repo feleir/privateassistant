@@ -96,6 +96,7 @@ object DiagnosticsReport {
         val v = graph.voice.state.value
         val voice = "phase=${v.phase}, enabled=${settings.voiceEnabled}, wake word=${if (settings.wakeWordEnabled) "\"${settings.wakePhrase}\"" else "off"}, " +
             "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
+            "speech recognition=${settings.speechEngine} (Android on-device ${graph.androidSpeech.language}: ${graph.androidSpeech.status.value}), " +
             "language model on ${if (settings.llmUseGpu) "graphics chip" else "CPU"}"
         return DiagnosticsInput(
             appVersion = info?.versionName ?: "unknown",
