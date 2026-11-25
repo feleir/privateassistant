@@ -84,6 +84,17 @@ private fun Context.launch(app: AppEntry) {
 private enum class AppsView { FAVOURITES, ALL, CHOOSE }
 
 /**
+ * What the page shows while it knows no apps at all (only on a first start, before Android's list is read).
+ * A fast read shows nothing in between; only one that takes longer than [PLACEHOLDER_AFTER_MILLIS]
+ * gets a quiet placeholder, never a "Loading…" line.
+ */
+object AppsLoading {
+    const val PLACEHOLDER_AFTER_MILLIS = 400L
+
+    fun showPlaceholder(known: Boolean, waitedMillis: Long): Boolean = !known && waitedMillis >= PLACEHOLDER_AFTER_MILLIS
+}
+
+/**
  * The household's few apps as large tiles, like a TV home screen. Everything
  * else installed on the tablet stays one tap away under "All apps", so this
  * launcher can still fully replace the stock one. [onLaunch] runs a launch, or holds it for Android's
