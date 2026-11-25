@@ -248,6 +248,27 @@ object ReplyGuard {
                 numbers(step.message).let { it.isNotEmpty() && it.any { n -> n in numbers(text) } }
             if (!mentioned) out += "a result is not mentioned: ${step.message.trim()}"
         }
+        // A short confirmation ("Upstairs off.", "Floor Lamp on.") must keep both its names and its state, so that
+        // "Upstairs off. Downstairs on." cannot become "Upstairs and downstairs are on."
+        run {
+            for (step in input.steps) {
+                val ws = words(step.message)
+                if (ws.size > 4) continue
+                val required = ws.filter { it.first().isUpperCase() || norm(it) == "on" || norm(it) == "off" }.map(::norm).filter { it !in COMMON || it == "on" || it == "off" }
+                val missing = required.filterNot { k -> replyNorm.any { same(it, k) } }
+                if (missing.isNotEmpty()) out += "a result is not kept whole: ${step.message.trim()}"
+            }
+            // Two short confirmations with opposite states: each name must be in a sentence part with its own state.
+            val parts = text.split(Regex("[.!?;,]|\\band\\b|\\bbut\\b")).map { p -> words(p).map(::norm) }
+            for (step in input.steps) {
+                val ws = words(step.message).map(::norm)
+                if (ws.size > 4) continue
+                val state = ws.lastOrNull()?.takeIf { it == "on" || it == "off" } ?: continue
+                val name = ws.dropLast(1).firstOrNull() ?: continue
+                val other = if (state == "on") "off" else "on"
+                if (parts.any { p -> p.any { same(it, name) } && other in p && state !in p }) out += "a state is swapped: ${step.message.trim()}"
+            }
+        }
         return out.distinct()
     }
 

@@ -162,6 +162,15 @@ class ReplyGuardTest {
         passes("Sorry, the TV isn't reachable.", tvOn)
     }
 
+    /** Seen on the tablet with Gemma 3 1B. */
+    @Test
+    fun twoStatesMustStayWithTheirNames() {
+        val i = input("upstairs off and downstairs on", ok("control_lights", "Upstairs off."), ok("control_lights", "Downstairs on."))
+        fails("You're upstairs and downstairs are on.", i, "a result is not kept whole: Upstairs off.")
+        fails("The upstairs is on and downstairs is off.", i, "a state is swapped")
+        passes("Upstairs is off and downstairs is on.", i)
+    }
+
     @Test
     fun aSuccessDescribedAsAFailureFails() {
         fails("Sorry, I couldn't turn off the kitchen, but the timer is set for 10 minutes.", kitchenAndTimer, "says something failed")
