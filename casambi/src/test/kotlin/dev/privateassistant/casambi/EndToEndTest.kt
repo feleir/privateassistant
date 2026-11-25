@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -197,7 +198,7 @@ class EndToEndTest {
 
     @Test
     fun evolutionAuthenticationFailures() = test {
-        for (behaviour in listOf(FakeEvolutionDevice.AuthBehaviour.SILENT, FakeEvolutionDevice.AuthBehaviour.BAD_MAC)) {
+        for (behaviour in listOf(FakeEvolutionDevice.AuthBehaviour.SILENT, FakeEvolutionDevice.AuthBehaviour.BAD_MAC, FakeEvolutionDevice.AuthBehaviour.REJECT)) {
             val device = FakeEvolutionDevice().apply { authBehaviour = behaviour }
             val c = client(device, FakeCloud())
             c.setup(TEST_MAC, TEST_PASSWORD)
@@ -211,6 +212,28 @@ class EndToEndTest {
         val c = client(device, FakeCloud())
         c.setup(TEST_MAC, TEST_PASSWORD)
         assertFailsWith<AuthenticationFailedException> { c.connect() }
+        assertEquals(CasambiConnectionState.DISCONNECTED, c.connectionState.value)
+    }
+
+    /**
+     * Regression (tablet, 25 Nov 2026): a node of a neighbouring network with the same advertised
+     * name completes the key exchange, then answers the authentication with `05 00` ("level 0").
+     * The client took any well-signed answer as success, reported CONNECTED, and every unit stayed
+     * offline until the node hung up 10 s later. CONNECTED must mean the key was accepted.
+     */
+    @Test
+    fun evolutionNodeOfAnotherNetworkIsNotConnected() = test {
+        val device = FakeEvolutionDevice().apply { authBehaviour = FakeEvolutionDevice.AuthBehaviour.REJECT }
+        val c = client(device, FakeCloud())
+        c.setup(TEST_MAC, TEST_PASSWORD)
+        val states = ArrayList<CasambiConnectionState>()
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) { c.connectionState.collect { states.add(it) } }
+        val e = assertFailsWith<AuthenticationFailedException> { c.connect() }
+        watcher.cancel()
+        assertTrue("another network" in e.message.orEmpty(), e.message)
+        assertFalse(CasambiConnectionState.CONNECTED in states, "states: $states")
+        assertNull(c.connectionInfo.value)
+        assertFalse(device.connected)
     }
 
     @Test

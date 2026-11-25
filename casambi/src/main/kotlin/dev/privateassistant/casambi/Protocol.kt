@@ -45,6 +45,14 @@ internal object EvolutionPackets {
     fun authPacket(keyId: Int, key: ByteArray, nonce: ByteArray, transportKey: ByteArray): ByteArray =
         byteArrayOf(1, 0, 0, 0, 0x04, keyId.toByte()) + sha256(key, nonce, transportKey)
 
+    /**
+     * Whether the decrypted answer to [authPacket] grants access: `05 | level | …` with a level
+     * above 0 (3 for an admin key, followed by 32 more bytes). A node that does not know the key
+     * answers `05 00`.
+     */
+    fun isAuthAccepted(plain: ByteArray): Boolean =
+        plain.size >= 2 && plain[0].toInt() == 0x05 && plain[1].toInt() != 0
+
     /** Nonce for packets we send: device nonce with bytes 4..7 replaced by the little-endian packet counter. */
     fun outgoingNonce(nonce: ByteArray, counter: Int): ByteArray {
         val n = nonce.copyOf()

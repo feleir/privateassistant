@@ -127,7 +127,13 @@ internal class FakeEvolutionDevice(
     private val sessionKey: ByteArray? = TEST_SESSION_KEY,
     private val expectedKeyId: Int = 7,
 ) : FakeTransport() {
-    enum class AuthBehaviour { ACCEPT, SILENT, BAD_MAC }
+    /**
+     * How the device answers the authentication packet. Observed on real Evolution nodes (Nov 2026):
+     * a node that accepts the key answers `05 <auth level> <32 bytes>` (level 3 for an admin key)
+     * and starts streaming unit states; a node of *another* network answers `05 00` and drops the
+     * link about 10 s later (HCI status 19). [REJECT] is that `05 00` answer to a correct-looking key.
+     */
+    enum class AuthBehaviour { ACCEPT, SILENT, BAD_MAC, REJECT }
 
     @Volatile var authBehaviour = AuthBehaviour.ACCEPT
     @Volatile var notificationsEnabled = false
@@ -190,11 +196,13 @@ internal class FakeEvolutionDevice(
                 val counter = value.copyOfRange(0, 4).toHex()
                 when {
                     counter != "01000000" -> errors.add("auth packet with counter $counter")
-                    !plain.contentEquals(expected) || authBehaviour == AuthBehaviour.SILENT -> Unit // real devices: unknown; we stay silent
-                    authBehaviour == AuthBehaviour.BAD_MAC -> notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(byteArrayOf(0x05, 0x00)).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() })
+                    authBehaviour == AuthBehaviour.SILENT -> Unit
+                    // A real node of another network (or one holding other keys) answers "level 0".
+                    !plain.contentEquals(expected) || authBehaviour == AuthBehaviour.REJECT -> notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(AUTH_REJECTED))
+                    authBehaviour == AuthBehaviour.BAD_MAC -> notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(authAccepted()).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() })
                     else -> {
                         stage = 2
-                        notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(byteArrayOf(0x05, 0x00)))
+                        notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(authAccepted()))
                     }
                 }
             }
@@ -225,6 +233,13 @@ internal class FakeEvolutionDevice(
     fun push(type: Int, payload: ByteArray) = notify(CasambiUuids.AUTH_CHAR, deviceEncrypt(byteArrayOf(type.toByte()) + payload))
 
     fun pushGarbage() = notify(CasambiUuids.AUTH_CHAR, ByteArray(30) { 0x5A })
+
+    /** `05 03` + 32 bytes whose meaning is unknown (not a plain SHA-256 of key, nonce and transport key). */
+    private fun authAccepted(): ByteArray = byteArrayOf(0x05, 0x03) + ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+
+    private companion object {
+        val AUTH_REJECTED = byteArrayOf(0x05, 0x00)
+    }
 }
 
 /** A Classic device: no handshake, just a connection hash, signed writes and unsigned state notifications. */

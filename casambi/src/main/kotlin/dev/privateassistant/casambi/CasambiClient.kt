@@ -611,7 +611,10 @@ class CasambiClient(
             // The device initiates the key exchange as soon as notifications are enabled.
             gatt("enable notifications") { transport.enableNotifications(CasambiUuids.AUTH_CHAR) }
             val offer = awaitHandshake("the device's public key")
-            if (offer.isEmpty() || offer[0].toInt() != 0x02) throw ProtocolException("Invalid key exchange initiation.")
+            if (offer.isEmpty() || offer[0].toInt() != 0x02) {
+                log("Key exchange initiation from $address was type ${offer.firstOrNull()?.toInt()?.and(0xFF)}, ${offer.size} bytes.")
+                throw ProtocolException("Invalid key exchange initiation.")
+            }
             val devicePublicKey = EvolutionKeyExchange.decodePublicKey(offer, 1)
             val keyPair = EvolutionKeyExchange.generateKeyPair()
             val transportKey = EvolutionKeyExchange.deriveTransportKey(keyPair, devicePublicKey)
@@ -634,10 +637,18 @@ class CasambiClient(
             } catch (e: ProtocolException) {
                 throw AuthenticationFailedException("No authentication response from the device.", e)
             }
-            try {
+            val verdict = try {
                 encryptor.decryptAndVerify(response, EvolutionPackets.incomingNonce(nonce, response))
             } catch (e: InvalidSignatureException) {
                 throw AuthenticationFailedException("Failed to verify authentication response.", e)
+            }
+            // The answer is encrypted with the transport key from the key exchange, which works with
+            // any node, so a valid signature proves nothing about the network key. The reference
+            // stops there; the content tells: `05 <level>` with level 0 means the node rejected the
+            // key (seen from a neighbouring network's node, which then drops the link after ~10 s).
+            if (!EvolutionPackets.isAuthAccepted(verdict)) {
+                log("Authentication rejected by $address (answer type ${verdict.firstOrNull()?.toInt()?.and(0xFF)}, level ${verdict.getOrNull(1)?.toInt()?.and(0xFF)}).")
+                throw AuthenticationFailedException("The light rejected this network's key; it probably belongs to another network.")
             }
         }
 

@@ -9,6 +9,16 @@ import kotlin.test.assertTrue
 
 class EvolutionPacketsTest {
     @Test
+    fun authAnswerLevelZeroIsARejection() {
+        // As answered by real nodes: accepted with an admin key, and a node of another network.
+        assertTrue(EvolutionPackets.isAuthAccepted(byteArrayOf(0x05, 0x03) + ByteArray(32)))
+        assertFalse(EvolutionPackets.isAuthAccepted(byteArrayOf(0x05, 0x00)))
+        assertFalse(EvolutionPackets.isAuthAccepted(byteArrayOf(0x05)))
+        assertFalse(EvolutionPackets.isAuthAccepted(ByteArray(0)))
+        assertFalse(EvolutionPackets.isAuthAccepted(byteArrayOf(0x06, 0x03)))
+    }
+
+    @Test
     fun nodeInfoIsParsed() {
         val nonce = ByteArray(16) { (it + 1).toByte() }
         val info = EvolutionPackets.parseNodeInfo(hex("010b9e001800f0") + nonce)

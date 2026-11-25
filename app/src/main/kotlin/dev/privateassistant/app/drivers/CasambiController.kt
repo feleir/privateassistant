@@ -201,8 +201,7 @@ class CasambiController(
     private suspend fun connectThroughNearestNode(savedAddress: String) {
         scanForNodes()
         val members = CasambiNodePicker.networkAddresses(savedAddress, client.units.value.map { it.address }, learned)
-        val candidates = CasambiNodePicker.candidates(seen.values, members, savedAddress, SystemClock.elapsedRealtime(), rejected = rejected).sortedBy { it in members } // TEMP-DBG
-        Log.d(TAG, "TEMP-DBG candidates=$candidates rejected=$rejected learned=$learned")
+        val candidates = CasambiNodePicker.candidates(seen.values, members, savedAddress, SystemClock.elapsedRealtime(), rejected = rejected)
         var failure: Exception? = null
         var failureFromMember = false
         for (candidate in candidates) {
