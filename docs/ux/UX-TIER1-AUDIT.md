@@ -173,6 +173,8 @@ Next in line (medium): LCH-04 system-bar icons follow the OS mode, not the palet
 | Burn-in on static marks | Minor | The fault mark and mic dot do not drift (AmbientScreen.kt:75, :108, :118) | Drift them with the clock block |
 | Portrait or narrow window | Untested | Fixed 96 + 352 dp columns (LCH-07, low) | One portrait Roborazzi case; a header-row fallback below 900 dp |
 
+*Since 2026-11-25 (owner's decision):* the in-app idle clock and its countdown are gone. Idling is Android's screen timeout and then the app's own screen saver (`ClockDream`, the same clock, dimmed through its own window); the dashboard keeps the screen on only while talking or ringing. The dashboard shows over Android's lock screen; Settings, Apps, setup and other apps need Android's unlock (`LockPolicy`), and the app's PIN remains only for a tablet without a screen lock. Coming back after the screen saver, the lock screen or another app lands on the dashboard. See TESTING.md, "Screen saver" and "Lock screen".
+
 ---
 
 ## 6. States and feedback matrix

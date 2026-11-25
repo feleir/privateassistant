@@ -26,7 +26,7 @@ Then on Home:
 - TV bar: play/pause, volume, Remote. "Off" asks for a second tap. Put the box in standby and try "Turn on".
 - Tap **Type** in the bottom bar: `what time is it`, `set a timer for 10 seconds`, `turn off the kitchen`, `what's the weather tomorrow`.
 - Say the wake phrase ("hey computer" by default), wait for the tone, speak. Mumble once to see it ask again. Tapping the microphone always gets a spoken answer, even when it cannot listen.
-- Leave it alone for two minutes: it should dim to a clock; touch brings it back.
+- Leave it alone (while charging) for the screen timeout: Android shows the app's screen saver, a dim clock; touch brings the dashboard back. See "Screen saver" below for choosing it once.
 - Settings → Advanced → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
 - Settings → Status should show every row as Working.
 
@@ -117,11 +117,44 @@ These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tes
 ### Home key
 
 1. Open a room panel, then press Home (`adb shell input keyevent KEYCODE_HOME`). The panel closes and the dashboard shows.
-2. Open Settings → Privacy and press Home. You get the dashboard. Settings then opens on Status, and asks for the PIN again if one is set.
-3. Let the idle clock come up (2 min), then press Home. The dashboard shows at full brightness. At night it shows at the dimmed night level.
-4. Open another app from Apps, wait more than 2 minutes, then press Home or Back. You get the dashboard, not the dim clock.
-5. Check the status-bar and navigation-bar icons on Paper (dark icons) and on Midnight and at night (light icons). On the idle clock and the ringing screen the bars are hidden, and a swipe from the edge brings them back.
-6. Leave the idle clock running from before 22:00 until after it (or from before 07:00 until after it). It dims or brightens on the minute.
+2. Open Settings → Privacy and press Home. You get the dashboard. Settings then opens on Status, and asks for the PIN again if one is set (only on a tablet without a screen lock).
+3. Let the screen saver come up, then touch the screen. The dashboard shows at the system brightness by day, at the night level (20 %) from 22:00 to 07:00.
+4. Open another app from Apps, then press Home or Back. You get the dashboard.
+5. In Settings → This tablet press "Open screen saver settings", then Back. You are on This tablet again, not the dashboard.
+6. Check the status-bar and navigation-bar icons on Paper (dark icons) and on Midnight and at night (light icons). On the ringing screen the bars are hidden, and a swipe from the edge brings them back.
+
+### Screen saver
+
+Idling is Android's: after the screen timeout, while charging, Android starts the app's screen saver, "Private Assistant clock" (`ClockDream`): the time, date, temperature, what is on, the next alarm and running timers, dim, and dimmer and warmer from 22:00 to 07:00. A touch ends it. The wake phrase and a ringing alarm end it too and bring the dashboard forward. Unit tests: `ScreenSaverTest`, `LauncherPolicyTest`.
+
+**Choose it once, in user 10.** The app cannot choose itself (that needs a system permission). Either in the app, Settings → This tablet → "Open screen saver settings": choose "Private Assistant clock", "When to start: While charging", and switch it on. Or from the laptop:
+
+```sh
+adb shell settings --user 10 put secure screensaver_components dev.privateassistant.app/.ClockDream
+adb shell settings --user 10 put secure screensaver_enabled 1
+adb shell settings --user 10 put secure screensaver_activate_on_sleep 1   # while charging
+```
+
+Settings → This tablet then reads "Screen saver: Private Assistant clock — on".
+
+**"Stay awake while charging" must be off**, or the screen never times out and the screen saver never starts: `adb shell settings get global stay_on_while_plugged_in` must print `0` (`adb shell svc power stayon false`). The benchmark instructions above turn it on for USB runs; turn it off again afterwards.
+
+**Check by hand**, with the tablet charging:
+
+1. Leave it alone for the screen timeout (Settings → Display; 1 minute on the test tablet). The clock appears, dim. `adb shell dumpsys window | grep mShowingDream` prints `true`, and `adb shell dumpsys dreams | grep mCurrentDream` names `ClockDream`.
+2. Touch it: the dashboard (or whatever app was in front).
+3. Set a 1-minute timer and let the screen saver come up. When the timer rings, the screen saver ends by itself and the ringing screen shows with Stop.
+4. With the screen saver showing, say the wake phrase. It ends, the dashboard shows the assistant listening, and the screen stays on until the answer has cleared.
+5. Before and after 22:00 the clock changes from white to dim amber, and the screen is dimmer.
+
+### Lock screen
+
+With a screen lock (PIN, pattern or password) on user 10, the dashboard shows **over** Android's lock screen: lights, scenes, the TV, timers, alarms and voice work without unlocking. Settings, Apps, setup and opening another app ask for Android's unlock first; Apps and Settings carry a small padlock in the rail meanwhile. The app's own Settings PIN is then not used; it only guards Settings and Apps on a tablet without a screen lock. Unit tests: `LockPolicyTest` (the rule), `LauncherDutiesTest` (the real activity).
+
+1. Lock the tablet (power button) and wake it. The dashboard shows, not the lock screen; Apps and Settings have padlocks.
+2. Tap Settings: Android's unlock prompt appears over the dashboard. Press Back: you stay on the dashboard, and Settings did not open. Unlock instead: Settings opens.
+3. Leave Settings open and let the tablet lock (screen saver or screen off, then Android's lock delay). Wake it: the dashboard shows, not Settings.
+4. While locked, an alarm rings over the lock screen and Stop works without unlocking.
 
 ### Reboot and power cut
 

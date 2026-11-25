@@ -64,9 +64,14 @@ All five agreed on the core problems:
 - A mishear says so and reopens the microphone once by itself, so it can be corrected from across the room. A second tone marks the end of listening.
 - Answers clear after 12 seconds.
 
-**Idle** ([11](ux/proposed/11-idle-day.png), [12](ux/proposed/12-idle-night.png))
+**Idle** ([11](ux/proposed/11-idle-day.png), [12](ux/proposed/12-idle-night.png), [45](ux/proposed/45-ringing-alarm-over-idle.png))
 
-- After two minutes: clock, date, temperature and timers on black, drifting slightly each minute. Dimmer and warmer between 22:00 and 07:00. A problem is still shown as one line.
+- Android's screen saver, provided by the app ("Private Assistant clock"), after the screen timeout while charging: clock, date, temperature, what is on, the next alarm and timers on black, drifting slightly each minute. Dimmer and warmer between 22:00 and 07:00. A problem is still shown as one line. A touch, the wake phrase or a ringing alarm brings the dashboard back.
+- Settings → This tablet says whether it is the chosen screen saver and opens Android's setting ([65](ux/proposed/65-settings-screen-saver.png)).
+
+**Lock screen** ([63](ux/proposed/63-dashboard-over-lock-screen.png), [64](ux/proposed/64-setup-unlock-first.png))
+
+- The dashboard shows over Android's lock screen, so lights, the TV, timers, alarms and voice work without unlocking. Settings, Apps, setup and other apps ask for Android's unlock; Apps and Settings carry a padlock until then. The app's PIN is used only on a tablet without a screen lock.
 
 **First run** ([13](ux/proposed/13-setup-welcome.png)–[17](ux/proposed/17-home-nothing-set-up.png))
 
@@ -107,7 +112,7 @@ Added after the main redesign, then reviewed by the design director, the accessi
 **Themes** ([Midnight](ux/proposed/23-theme-midnight.png), [Dusk](ux/proposed/23-theme-dusk.png), [Paper](ux/proposed/23-theme-paper.png), [picker](ux/proposed/27-settings-appearance.png))
 
 - Three themes: Midnight (blue-black), Dusk (warm brown) and Paper (light). A fourth, Graphite, was dropped after two reviewers found the dark themes indistinguishable from across a room.
-- **Automatic is the default**: light in daylight, dark otherwise, using the forecast's sunrise and sunset (07:00–17:00 without one). It changes only while the idle clock is showing, so the screen never flips in someone's hands. It uses whichever dark theme was picked last.
+- **Automatic is the default**: light in daylight, dark otherwise, using the forecast's sunrise and sunset (07:00–17:00 without one). It changes only when the dashboard is next shown afresh (after the screen saver, or Home), so the screen never flips in someone's hands. It uses whichever dark theme was picked last.
 - A test checks every theme against contrast thresholds. The critique found pairings the first version of the test let through, and those are now covered.
 
 **Icons** ([chooser](ux/proposed/28-room-icon-chooser.png))
@@ -160,7 +165,7 @@ More states: [nothing on](ux/proposed/30-home-nothing-on.png), [lights on](ux/pr
 - **Assistant bar** (calm technology, accessibility). A 72 dp strip: mic, "Say 'Hey computer'", "Mic on"/"Mic off" in words, Type. The example request shows in the first week (a new `firstUseAtMillis` setting) and for ten minutes after a request it did not understand. It grows only to show an answer.
 - **Scenes** (design director). Tonal chips without outlines; the chosen one keeps its tick. "All lights off" appears only while a light is on (or as "Turn lights back on" while undo is possible).
 - **Left column** (calm technology). Only what is happening: a running timer (large, with Stop), an alarm or reminder within 12 hours ("Alarm 7:00 tomorrow"), and the shopping list as one row, "Shopping · 4 items", with a large Add. Tapping the row opens the whole list. With nothing to show it is a single quiet "Alarms and lists" link, so alarms stay reachable by touch. A "More below" cue appears whenever this column or a large room grid is clipped.
-- **Night Home** (calm technology). From 22:00 to 07:00 Home uses a Night palette whatever theme was chosen: softer text, a near-black page, and lit rooms as dark warm cards with a warm edge and warm words instead of amber slabs. Its contrast is tested like the other themes'. Like sunset changes, the switch waits for the idle clock.
+- **Night Home** (calm technology). From 22:00 to 07:00 Home uses a Night palette whatever theme was chosen: softer text, a near-black page, and lit rooms as dark warm cards with a warm edge and warm words instead of amber slabs. Its contrast is tested like the other themes'. Like sunset changes, the switch waits until the dashboard is next shown afresh (after the screen saver, or Home).
 - **Idle** (family). One quiet line, "On: Living room, TV", when anything is on, and the next alarm within 12 hours. Otherwise unchanged.
 - **Ringing** (family). What is ringing ("Pasta timer", "Gym", the reminder's words) is the largest text; the clock is small at the top. At night the Stop slab is warm amber with dark text (7:1), not white.
 - **Rail** unchanged: its labels are needed.
