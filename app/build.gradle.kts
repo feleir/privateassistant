@@ -260,6 +260,7 @@ dependencies {
     implementation(libs.commons.compress)
 
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

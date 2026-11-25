@@ -25,9 +25,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.voice.VoicePhase
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class Screen(val label: String) { HOME("Home"), APPS("Apps"), SETTINGS("Settings") }
 
@@ -103,7 +106,21 @@ fun AppRoot(
         var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val snackbar = remember { SnackbarHostState() }
 
-        LaunchedEffect(Unit) { graph.messages.collect { snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
+        LaunchedEffect(Unit) { graph.messages.collect { if (!snackbar.isShowing(it)) snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
+        // A light command that didn't take is shown on its card. Only where no card shows it (another
+        // screen, or a light hidden from Home) does it need a message: naming the light, with Retry.
+        LaunchedEffect(Unit) {
+            graph.lightRequests.failed.collect { failure ->
+                val homeShown = screen == Screen.HOME && !idle && graph.settings.value.onboardingDone && !rerunSetup
+                if (!needsMessage(failure, homeShown, graph.settings.value.home.hiddenOnHome)) return@collect
+                val text = failureMessage(failure)
+                if (snackbar.isShowing(text)) return@collect
+                launch {
+                    val result = snackbar.showSnackbar(text, actionLabel = "Retry", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) graph.lightRequests.retry(listOf(failure))
+                }
+            }
+        }
         // As the launcher there is nowhere to go "back" to; back returns to the dashboard. Panels, sub-views
         // and setup steps register their own handlers after this one, so Back closes those first.
         BackHandler(enabled = true) { screen = Screen.HOME }
@@ -165,11 +182,18 @@ fun AppRoot(
                 }
                 // A ringing timer, alarm or reminder covers everything, the idle clock included.
                 if (!onboarding) RingingOverlay(graph, night)
-                SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
+                // At the bottom, as M3 places it, just above the assistant bar so it never covers it.
+                // In the palette's own inverse (its text colour as the surface), not M3's stock purple action.
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = AssistantBarHeight + Dim.Gap * 2)) {
+                    Snackbar(it, containerColor = Ink.Text, contentColor = Ink.Background, actionColor = Ink.Background)
+                }
             }
         }
     }
 }
+
+/** True when [text] is already on screen or waiting, so a burst of the same message shows once. */
+private fun SnackbarHostState.isShowing(text: String): Boolean = currentSnackbarData?.visuals?.message == text
 
 /** Three destinations, each a 72 dp target with its name written out. */
 @Composable

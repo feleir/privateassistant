@@ -63,7 +63,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -77,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.LightActivity
+import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CountdownTimer
@@ -109,7 +114,9 @@ fun tvStripShown(tv: Device?, status: DriverStatus): Boolean = when {
  */
 @Composable
 fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
-    val devices by graph.home.devices.collectAsStateWithLifecycle()
+    // What the lights reported, with what was just asked of them laid over it, so a touch shows at once.
+    val devices by graph.lightRequests.devices.collectAsStateWithLifecycle()
+    val requests by graph.lightRequests.state.collectAsStateWithLifecycle()
     val weather by graph.weather.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
     val activeScene by graph.activeScene.collectAsStateWithLifecycle()
@@ -198,7 +205,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                             }
                         }
                         RoomGrid(
-                            rooms, graph, Modifier.weight(1f),
+                            rooms, requests, graph, Modifier.weight(1f),
                             linkDown = linkDown,
                             connecting = lightsStatus == DriverStatus.CONNECTING,
                             showHint = settings.roomTaps < 1,
@@ -215,7 +222,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         }
 
         rooms.firstOrNull { it.name == openRoom }?.let { room ->
-            RoomPanel(room, graph, onEditRooms = { openRoom = null; onOpenSettings(SettingsSection.ROOMS) }) { openRoom = null }
+            RoomPanel(room, requests, graph, onEditRooms = { openRoom = null; onOpenSettings(SettingsSection.ROOMS) }) { openRoom = null }
         }
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
         if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
@@ -396,7 +403,7 @@ private fun TonalButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 @Composable
-private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
+private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
     val columns = if (rooms.size <= 4) 2 else 3
     val rows = rooms.chunked(columns)
     // Up to six rooms fit without scrolling; a larger home scrolls this area only, with a cue that there is more.
@@ -409,7 +416,7 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, lin
                     (if (scrolls) Modifier.height(232.dp) else Modifier.weight(1f)).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Dim.Gap),
                 ) {
-                    for (room in row) RoomCard(room, graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint) { onOpen(room) }
+                    for (room in row) RoomCard(room, requests.activity(room.lightIds), graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint) { onOpen(room) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -423,14 +430,18 @@ private fun RoomGrid(rooms: List<Room>, graph: AppGraph, modifier: Modifier, lin
  * a switch drawn on and the words "On 80%"; an off room is the plain card with the switch drawn off,
  * "Off" and "Tap to turn on". Fill, switch and words all differ, so nothing depends on hue. The "›" opens each light.
  * Brightness − / + stay visible on a lit room for hands that cannot drag; an off room has none.
+ *
+ * A tap shows its result at once ([room] carries the requested state) with "Turning on…" until the lights
+ * confirm it. A command that didn't take shows what the lights report again plus "Didn't respond · Retry".
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: () -> Unit) {
+private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val unavailable = linkDown
     val silent = room.allSilent && !unavailable
     val on = room.anyOn && !silent && !unavailable
+    val failed = (activity as? LightActivity.Failed)?.takeIf { !silent && !unavailable }
     val night = Ink.palette.night
     val container = if (on) Ink.LightOn else Ink.Card
     val content = if (on) Ink.OnLight else if (unavailable) Ink.TextSecondary else Ink.Text
@@ -440,7 +451,8 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
     // silent says "No signal" in plain words (it can't be switched), one with a silent light says nothing.
     val status = when {
         unavailable -> if (connecting) "Connecting…" else "Unavailable"
-        else -> room.summary
+        silent -> room.summary
+        else -> lightStatus(room.summary, activity)
     }
     val shape = RoundedCornerShape(Dim.CardRadius)
     val edge = if (on) Ink.LitEdge else null
@@ -460,8 +472,10 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
                 room.send(graph, Command.SetPower(!on))
             }
             .semantics {
-                stateDescription = status
+                stateDescription = lightStateDescription(status, failed != null)
                 if (!silent && !unavailable) toggleableState = ToggleableState(on)
+                // Announced once, politely, when a command the user just sent didn't take.
+                if (failed != null) liveRegion = LiveRegionMode.Polite
             }
             .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
     ) {
@@ -479,8 +493,8 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
                     }
                     Text(status, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
-                if (!silent && !unavailable && (!on || showHint)) {
+                if (failed == null && !silent && !unavailable && (!on || showHint)) {
+                    // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
                     Text(
                         if (on) "Tap the card to turn off" else "Tap to turn on",
                         style = MaterialTheme.typography.bodySmall,
@@ -497,6 +511,10 @@ private fun RoomCard(room: Room, graph: AppGraph, modifier: Modifier, linkDown: 
                     .semantics { contentDescription = "Open ${room.name}" },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = onControl, modifier = Modifier.size(32.dp)) }
+        }
+        if (failed != null) {
+            // On the card it was meant for, under the room's name and in words, with the one action that helps.
+            DidntRespond(room.name, content, control, onControl, Modifier.padding(start = 56.dp)) { graph.lightRequests.retry(failed.failures) }
         }
         Spacer(Modifier.weight(1f))
         if (on && room.canDim) {
@@ -556,9 +574,33 @@ private fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
     uncheckedBorderColor = Ink.Outline,
 )
 
+/**
+ * "Didn't respond" and a Retry button, on the card or row whose command didn't take. The words carry it,
+ * not a colour; Retry is a 48 dp button that sends the same command again. The text is left to the
+ * card's state description for TalkBack, so it is not read twice.
+ */
+@Composable
+private fun DidntRespond(name: String, ink: Color, container: Color, onContainer: Color, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+    Row(modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Wraps rather than truncates on a narrow card (three rooms across).
+        Text("Didn't respond", style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .widthIn(min = 96.dp)
+                .clip(RoundedCornerShape(Dim.ControlRadius))
+                .background(container)
+                .clickable(role = Role.Button, onClickLabel = "Send it again", onClick = onRetry)
+                .semantics { contentDescription = "Retry $name" }
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text("Retry", style = MaterialTheme.typography.titleMedium, color = onContainer) }
+    }
+}
+
 /** Every light in a room, each with its own switch, brightness and (where the fitting supports it) white tone. */
 @Composable
-private fun RoomPanel(room: Room, graph: AppGraph, onEditRooms: () -> Unit, onClose: () -> Unit) {
+private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, onEditRooms: () -> Unit, onClose: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val current = RoomIcons.forRoom(room.name, settings.home.roomIcons)
     var choosing by remember { mutableStateOf(false) }
@@ -584,7 +626,7 @@ private fun RoomPanel(room: Room, graph: AppGraph, onEditRooms: () -> Unit, onCl
                         choosing = false
                     }
                 }
-                for (light in room.lights) LightRow(light, graph)
+                for (light in room.lights) LightRow(light, requests.activity(setOf(light.id)), graph)
                 // Which lights are in which room, and which rooms Home shows, is edited in one place.
                 OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text("Edit rooms") }
             }
@@ -624,16 +666,29 @@ private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
  * the light is on, since a level sent to an off light would turn it on.
  */
 @Composable
-private fun LightRow(light: Device, graph: AppGraph) {
+private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
     val on = light.state.on == true
     val online = light.state.online
     val level = if (on) light.state.level ?: 1f else 0f
     val dims = light.can(Capability.DIM)
+    fun send(command: Command) = graph.sendToLights(light.id, command, setOf(light.id), light.name)
     // Shared by the bar, − / + and the row's "35%", so all show the level just set while the light catches up.
     val held = rememberHeldLevel(level)
+    val failed = (activity as? LightActivity.Failed)?.takeIf { online }
+    val word = when {
+        !online -> "No signal"
+        !on -> "Off"
+        dims -> "${(held.value * 100).roundToInt()}%"
+        else -> "On"
+    }
+    val status = if (online) lightStatus(word, activity) else word
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
         ListItem(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, enabled = online, role = Role.Switch) { graph.act(light.id, Command.SetPower(it)) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, enabled = online, role = Role.Switch) { send(Command.SetPower(it)) }
+                .semantics {
+                    if (failed != null || activity is LightActivity.Pending) stateDescription = lightStateDescription(status, failed != null)
+                    if (failed != null) liveRegion = LiveRegionMode.Polite
+                },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = Ink.TextSecondary),
             leadingContent = {
                 // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
@@ -648,17 +703,7 @@ private fun LightRow(light: Device, graph: AppGraph) {
                 }
             },
             headlineContent = { Text(light.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingContent = {
-                Text(
-                    when {
-                        !online -> "No signal"
-                        !on -> "Off"
-                        dims -> "${(held.value * 100).roundToInt()}%"
-                        else -> "On"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            },
+            supportingContent = { Text(status, style = MaterialTheme.typography.titleMedium) },
             trailingContent = {
                 // As in Routines: an 88 x 56 dp area, the switch drawn only; the row handles the touch.
                 if (online) {
@@ -668,15 +713,20 @@ private fun LightRow(light: Device, graph: AppGraph) {
                 }
             },
         )
+        if (failed != null) {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                DidntRespond(light.name, Ink.Text, Ink.Card, Ink.Text) { graph.lightRequests.retry(failed.failures) }
+            }
+        }
         if (dims && online && on) {
             Row(
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StepButton("−", "Dim ${light.name}", { held.step(-0.1f) { graph.act(light.id, Command.SetLevel(it)) } }, container = Ink.Card)
-                LevelBar(level, { graph.act(light.id, Command.SetLevel(it.coerceAtLeast(MIN_LEVEL))) }, "${light.name} brightness", Modifier.weight(1f), held = held, showValue = false)
-                StepButton("+", "Brighten ${light.name}", { held.step(0.1f) { graph.act(light.id, Command.SetLevel(it)) } }, container = Ink.Card)
+                StepButton("−", "Dim ${light.name}", { held.step(-0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
+                LevelBar(level, { send(Command.SetLevel(it.coerceAtLeast(MIN_LEVEL))) }, "${light.name} brightness", Modifier.weight(1f), held = held, showValue = false)
+                StepButton("+", "Brighten ${light.name}", { held.step(0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
             }
         }
         val range = light.colorTempRangeK ?: (2700..6000)
@@ -685,7 +735,7 @@ private fun LightRow(light: Device, graph: AppGraph) {
                 for ((label, kelvin) in listOf("Warm" to 2700, "Neutral" to 4000, "Cool" to 5000, "Daylight" to 6000)) {
                     val k = kelvin.coerceIn(range.first, range.last)
                     val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
-                    ChoiceChip(label, selected, { graph.act(light.id, Command.SetColorTemp(k)) }, Modifier.weight(1f))
+                    ChoiceChip(label, selected, { send(Command.SetColorTemp(k)) }, Modifier.weight(1f))
                 }
             }
         }

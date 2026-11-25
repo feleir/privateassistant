@@ -1,6 +1,15 @@
 package dev.privateassistant.app
 
 import android.Manifest
+import android.os.Looper
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import java.time.Duration
 import androidx.compose.ui.test.junit4.createComposeRule
 import dev.privateassistant.app.models.ModelCatalog
 import org.robolectric.Shadows
@@ -19,6 +28,7 @@ import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
+import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
@@ -58,7 +68,13 @@ class ScreenshotTest {
     private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
         override val devices = MutableStateFlow(list)
         override val status = MutableStateFlow(DriverStatus.CONNECTED)
+        /** Devices whose commands fail at once, as a Bluetooth write that isn't acknowledged does. */
+        val failing = mutableSetOf<String>()
+        /** Devices that take a command without ever reporting the result. */
+        val ignoring = mutableSetOf<String>()
         override suspend fun execute(deviceId: String, command: Command) {
+            if (deviceId in failing) throw CommandException("The lights didn't respond.")
+            if (deviceId in ignoring) return
             devices.update { all ->
                 val target = all.firstOrNull { it.id == deviceId } ?: return@update all
                 val ids = if (target.memberIds.isNotEmpty()) target.memberIds.toSet() else setOf(deviceId)
@@ -404,6 +420,78 @@ class ScreenshotTest {
         assertEquals(4, compose.onAllNodesWithText("Unavailable").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithText("Not connected").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText("Fix").assertExists()
+    }
+
+    private fun card(room: String) = compose.onNode(hasText(room) and isToggleable())
+
+    /** Lets the app's own timers run: a light's time to confirm a command is on the main looper, not the Compose clock. */
+    private fun waitFor(millis: Long) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun lightsThatDidntRespond() {
+        populate()
+        allOnline()
+        // The Bedroom lights take the command but never report it; the Hallway's and Kitchen Island's
+        // commands fail outright. The TV strip stays, so the cards are at their shortest.
+        lights.ignoring += setOf("casambi:unit:6", "casambi:unit:7")
+        lights.failing += setOf("casambi:unit:8", "casambi:unit:1")
+        show()
+        card("Bedroom").performClick()
+        card("Hall").performClick()
+        card("Kitchen").performClick()
+        shot("50-home-turning-on-and-didnt-respond")
+        // A lit room that didn't switch off still says how it is, and keeps its brightness controls.
+        card("Kitchen").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Didn't respond. Still 1 of 2 on"))
+        compose.onNodeWithContentDescription("Dim Kitchen").assertExists()
+
+        // Bedroom shows what was asked at once and says it is on its way.
+        card("Bedroom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Turning on…"))
+        card("Bedroom").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        // Hall's command failed: back to what the light reports, said on its card and announced politely.
+        card("Hall").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Didn't respond. Still off"))
+        card("Hall").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        card("Hall").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        compose.onNodeWithText("Hall didn't respond").assertDoesNotExist()
+
+        // Bedroom never confirmed: after the timeout it reverts and says so too.
+        waitFor(LightRequests.CONFIRM_MILLIS + 100)
+        card("Bedroom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Didn't respond. Still off"))
+        card("Bedroom").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+
+        // Retry sends the same command again; this time it works and the message goes.
+        lights.failing.clear()
+        compose.onNodeWithContentDescription("Retry Hall").performClick()
+        compose.waitForIdle()
+        card("Hall").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On 80%"))
+        card("Hall").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithContentDescription("Retry Hall").assertDoesNotExist()
+
+        // Silent on its own, the Bedroom message clears after a while without anyone touching it.
+        waitFor(LightRequests.FAILURE_SHOWN_MILLIS)
+        card("Bedroom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+    }
+
+    @Test
+    fun lightThatDidntRespondWhileAwayFromHome() {
+        populate()
+        allOnline()
+        tvOn(false)
+        // "All lights off", then straight to Settings before the Floor Lamp has said anything.
+        lights.ignoring += "casambi:unit:3"
+        show()
+        compose.onNodeWithText("All lights off").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        waitFor(LightRequests.CONFIRM_MILLIS + 100)
+        // No card in view, so a message at the bottom names the light and offers Retry.
+        compose.onNodeWithText("Floor Lamp didn't respond").assertExists()
+        shot("51-snackbar-light-didnt-respond")
+        lights.ignoring.clear()
+        compose.onNodeWithText("Retry").performClick()
+        compose.waitForIdle()
+        assertEquals(false, graph.home.device("casambi:unit:3")!!.state.on)
     }
 
     @Test

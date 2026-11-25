@@ -1,6 +1,8 @@
 package dev.privateassistant.app.ui
 
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.LightActivity
+import dev.privateassistant.app.LightFailure
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -47,16 +49,48 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
      */
     val levelTargets: List<String> get() = if (lit.isEmpty() || lit.size == lights.size) targets else lit.map { it.id }
 
+    /** The lights a command to [target] changes: the group stands for every light on this card. */
+    fun lightsOf(target: String): Set<String> = if (target == group?.id) lights.map { it.id }.toSet() else setOf(target)
+
+    /** The room's lights, by id: what a failure or a pending command on this card is looked up by. */
+    val lightIds: Set<String> get() = lights.map { it.id }.toSet()
+
+    /** Sends [command] to the room; the card shows it at once and the lights confirm it ([dev.privateassistant.app.LightRequests]). */
     fun send(graph: AppGraph, command: Command) {
-        for (id in targets) graph.act(id, command)
+        for (id in targets) graph.sendToLights(id, command, lightsOf(id), name)
     }
 
     /** Sets the room's brightness on [levelTargets], never below the lowest level a light stays on at. */
     fun sendLevel(graph: AppGraph, level: Float) {
         val command = Command.SetLevel(level.coerceIn(MIN_LEVEL, 1f))
-        for (id in levelTargets) graph.act(id, command)
+        for (id in levelTargets) graph.sendToLights(id, command, lightsOf(id), name)
     }
 }
+
+/**
+ * A card's or a light row's status while a command is on its way: "Turning on…" / "Turning off…" for a
+ * switch, otherwise [summary] ("On 60%"), which already shows the brightness or tone just asked for.
+ * After a failure it is the reported state again; "Didn't respond" is said beside it ([lightStateDescription]).
+ */
+fun lightStatus(summary: String, activity: LightActivity): String = when ((activity as? LightActivity.Pending)?.turningOn) {
+    true -> "Turning on…"
+    false -> "Turning off…"
+    null -> summary
+}
+
+/** What TalkBack reads as the state: the status, led by the failure when a command didn't take ("Didn't respond. Still off"). */
+fun lightStateDescription(status: String, failed: Boolean): String =
+    if (failed) "Didn't respond. Still ${status.replaceFirstChar { it.lowercase() }}" else status
+
+/**
+ * Whether a failed light command also needs a snackbar: only when no Home card shows it, because
+ * Home is not on screen ([homeShown] false) or every light it was for is hidden from Home.
+ */
+fun needsMessage(failure: LightFailure, homeShown: Boolean, hiddenOnHome: Set<String>): Boolean =
+    !homeShown || failure.lights.all { it in hiddenOnHome }
+
+/** The snackbar's words for [failure], naming the room or light: "Kitchen didn't respond". */
+fun failureMessage(failure: LightFailure): String = "${failure.label} didn't respond"
 
 /**
  * Home's cards: lights grouped by their room (the driver's, or the owner's from [HomeConfig.rooms]),

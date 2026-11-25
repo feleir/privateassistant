@@ -69,6 +69,12 @@ class AppGraph(context: Context) {
     val casambi = CasambiController(context, driverStore, settings, scope)
     val tv = TvController(context, settings, scope)
 
+    /**
+     * Light commands from the touch UI: shown at once, confirmed by the lights' report, and shown on the
+     * card as "Didn't respond" when they don't take. Home reads [LightRequests.devices], not [Home.devices].
+     */
+    val lightRequests = LightRequests(scope, home.devices) { id, command -> home.execute(id, command) }
+
     /** Hosts information lookups may reach: the weather service plus the user's own news feeds. */
     val allowedHosts: Set<String>
         get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
@@ -179,6 +185,15 @@ class AppGraph(context: Context) {
         }
     }
 
+    /**
+     * Sends a light command from the touch UI to [target] (a light or a group) on behalf of [lights],
+     * named [label] in a message. Its result shows on the card, not as a message ([lightRequests]).
+     */
+    fun sendToLights(target: String, command: Command, lights: Collection<String>, label: String) {
+        _activeScene.value = null
+        lightRequests.send(target, command, lights, label)
+    }
+
     /** Runs a command from the touch UI, reporting failures instead of throwing. */
     fun act(deviceId: String, command: Command) {
         _activeScene.value = if (command is Command.Activate) deviceId else if (deviceId.startsWith("casambi:")) null else _activeScene.value
@@ -225,20 +240,17 @@ class AppGraph(context: Context) {
     /** What "All off" switched off, so it can be undone. Device id → brightness. */
     data class LightsSnapshot(val levels: Map<String, Float>)
 
-    /** Switches every light off and returns what was on. */
+    /** Switches every light off and returns what was on. A light that doesn't take it says so on its card. */
     fun allOff(): LightsSnapshot {
-        val lit = home.devices.value.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT && it.state.on == true }
+        val lit = lightRequests.devices.value.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT && it.state.on == true }
         _activeScene.value = null
-        lit.forEach { actQuietly(it.id, Command.SetPower(false)) }
+        lit.forEach { sendToLights(it.id, Command.SetPower(false), setOf(it.id), it.name) }
         return LightsSnapshot(lit.associate { it.id to (it.state.level ?: 1f) })
     }
 
     fun restore(snapshot: LightsSnapshot) {
-        snapshot.levels.forEach { (id, level) -> actQuietly(id, Command.SetLevel(level)) }
-    }
-
-    private fun actQuietly(deviceId: String, command: Command) {
-        scope.launch { runCatching { home.execute(deviceId, command) } }
+        val names = home.devices.value.associate { it.id to it.name }
+        snapshot.levels.forEach { (id, level) -> sendToLights(id, Command.SetLevel(level), setOf(id), names[id] ?: "A light") }
     }
 
     /** For previews and screenshot tests only. */
