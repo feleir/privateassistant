@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
  * (Settings → Advanced, for diagnosis).
  *
  * Compact replaced native on blind set 2 (docs/MODEL-PLAN.md): 72% right and 16 wrong actions
- * against 67% and 24, about half the time per request, and on the tablet a cold start of about 7 s
- * instead of 30-45 s. Loading, the idle unload and benchmarking stay with [engine]; each request
+ * against 67% and 24. On the tablet, same build and 4,096 context: 3.1 s per command instead of
+ * 4.5 s, a cold start of 31 s instead of 43 s, and about 0.5 GB less memory. Loading, the idle unload and benchmarking stay with [engine]; each request
  * picks the format when its session opens, so a change applies from the next request.
  */
 class AssistantLanguageModel(

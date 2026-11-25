@@ -298,11 +298,13 @@ class LiteRtLlmEngine(
         private const val TAG = "LiteRtLlm"
 
         /**
-         * Context window. The instructions and tool descriptions alone are about 2,300 tokens since the
-         * alarm, reminder, list and routine tools were added (2,048 rejected every request); 4,096 leaves
-         * room for two earlier exchanges, tool results and the answer.
+         * Context window. A compact-format command conversation held at most 1,828 tokens on blind set
+         * 2's home, two earlier exchanges included, so 2,048 leaves too little for a larger home or a
+         * long earlier answer. On the tablet a smaller window answers faster (median per command 2.3 s
+         * at 2,048, 2.6 s at 3,072, 2.9-3.1 s at 4,096; memory the same within noise), so 3,072
+         * (docs/MODEL-PLAN.md). Native tool declarations (diagnosis only) take about 2,450 and still fit.
          */
-        const val MAX_CONTEXT_TOKENS = 4096
+        const val MAX_CONTEXT_TOKENS = 3072
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
         const val MAX_OUTPUT_TOKENS = 256
