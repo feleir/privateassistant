@@ -47,7 +47,7 @@ object Variants {
         "control_lights.brightness" to "A brightness level in percent, 0-100: half is 50, full is 100.",
         "control_lights.brightness_change" to "Make dimmer or brighter by this many percent: negative to dim (e.g. -25), positive to brighten (e.g. 25).",
         "control_tv" to "Control the TV: power, playback, volume and remote-control navigation.",
-        "control_tv.action" to "on/off for power; play, pause, stop, next, previous, rewind, fast_forward for playback; volume_up, volume_down, set_volume or mute for sound; back, home, up, down, left, right, select, menu for navigation.",
+        "control_tv.action" to "on/off for power; play, pause, stop, next, previous, rewind, fast_forward for playback; volume_up, volume_down, set_volume, mute or unmute for sound; back, home, up, down, left, right, select, menu for navigation.",
         "timer.seconds" to "Duration in seconds, for start, e.g. 90 for a minute and a half, 600 for ten minutes, 7200 for two hours.",
         "get_time" to "Get the current time or date. Only when the user asks for the time or date.",
         "get_time.what" to "\"date\" for the day or date, \"time\" for the time.",
