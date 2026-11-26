@@ -1,7 +1,12 @@
 package dev.privateassistant.app
 
 import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,6 +36,7 @@ import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -158,6 +164,25 @@ class HomeLayoutsScreenshotTest {
         val n = node.assertIsDisplayed().fetchSemanticsNode()
         val shown = n.boundsInRoot
         assertTrue("$what is cut off: ${n.size} drawn as ${shown}", shown.width >= n.size.width - 1 && shown.height >= n.size.height - 1)
+    }
+
+    /** Fails if [node]'s text is clipped or ends in "…" (a clock cut to "18:1", a room named "Bed…"). */
+    private fun assertNotCut(node: SemanticsNodeInteraction, what: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val text = layouts.single()
+        // Every character on a visible line (a long clock breaks inside "18:19" and loses the "9"), none
+        // traded for "…", none past the right edge. Height is not checked: large digits reach past their line box.
+        val last = text.lineCount - 1
+        val shown = text.getLineEnd(last, visibleEnd = true)
+        assertFalse(
+            "$what is cut short: shows ${text.layoutInput.text.take(shown)}",
+            shown < text.layoutInput.text.length || text.isLineEllipsized(last) || text.getLineRight(last) > text.size.width + 1,
+        )
+    }
+
+    private val clock = SemanticsMatcher("the clock") { n ->
+        n.config.getOrNull(SemanticsProperties.Text)?.singleOrNull()?.text?.matches(Regex("\\d\\d:\\d\\d")) == true
     }
 
     private fun none(text: String, substring: Boolean = true) =
@@ -297,6 +322,50 @@ class HomeLayoutsScreenshotTest {
     @Test fun bandsNight() = night(HomeLayout.BANDS)
     @Test fun bandsPaper() = paperShoppingAndTimer(HomeLayout.BANDS)
     @Test fun bandsSixRooms() = sixRooms(HomeLayout.BANDS)
+
+    // ---- Clock first on the tablet held upright (800 × 1280 dp), as it stands in the kitchen ----
+
+    /** Upright, the clock gets the full width and the rooms come under it, each name whole. */
+    private fun portrait(state: String, rooms: List<String>) {
+        shot(HomeLayout.CLOCK_FIRST, "portrait-$state")
+        assertNotCut(compose.onNode(clock), "The clock")
+        for (room in rooms) assertNotCut(compose.onNodeWithText(room), "The name $room")
+        val face = compose.onNode(clock).fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithText(rooms.first()).fetchSemanticsNode().boundsInRoot
+        assertTrue("The rooms sit beside the clock, not under it: $first vs $face", first.top >= face.bottom && first.left < face.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun clockFirstUprightTvPlaying() {
+        populate(HomeLayout.CLOCK_FIRST)
+        setLights(setOf(1, 3, 4))
+        tvOn(true)
+        show()
+        portrait("tv-playing", listOf("Kitchen", "Living Room", "Bedroom", "Hall"))
+        compose.onNodeWithText("Living room TV · Netflix").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun clockFirstUprightSixRoomsAndATimer() {
+        populate(HomeLayout.CLOCK_FIRST, theme = "paper")
+        addSixRooms()
+        graph.timers.start(540, "pasta")
+        shopping("milk", "eggs", "bread")
+        show()
+        portrait("six-rooms-timer-paper", listOf("Kitchen", "Living Room", "Bedroom", "Hall", "Dining Room", "Office"))
+        compose.onNodeWithText("Stop").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun clockFirstUprightNothingOn() {
+        populate(HomeLayout.CLOCK_FIRST)
+        setLights(emptySet())
+        show()
+        portrait("nothing-on", listOf("Kitchen", "Living Room", "Bedroom", "Hall"))
+    }
 
     /** The choice in Settings → This tablet switches Home at once. */
     @Test

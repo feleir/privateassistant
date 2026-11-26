@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -254,6 +255,14 @@ internal fun ClockFirstHome(m: HomeModel) {
     val now = rememberMinute()
     val today = rememberTodayCount(m.graph)
     val hasNow = m.timers.isNotEmpty() || m.showTvStrip || today > 0
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth < maxHeight) ClockFirstUpright(m, now, hasNow) else ClockFirstWide(m, now, hasNow)
+    }
+}
+
+/** Landscape: the clock and what is happening on the reading side, the strip, scenes and rooms beside it. */
+@Composable
+private fun ClockFirstWide(m: HomeModel, now: LocalDateTime, hasNow: Boolean) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
         m.fault?.let { fault -> FaultLine(fault) { m.onOpenSettings(fault.section) } }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad + Dim.Gap)) {
@@ -266,11 +275,7 @@ internal fun ClockFirstHome(m: HomeModel) {
                 if (hasNow) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val scroll = rememberScrollState()
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (timer in m.timers) TimerCard(timer) { m.graph.timers.cancel(timer.id) }
-                            if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
-                            TimeAndListsPane(m.graph, onOpen = m.onAgenda)
-                        }
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) { HappeningNow(m) }
                         ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
                     }
                 } else {
@@ -281,14 +286,45 @@ internal fun ClockFirstHome(m: HomeModel) {
             // Acting side: how things are, the scenes, then the rooms as a short list.
             Column(Modifier.weight(0.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 ConnectionStrip(m.chips(), m::open, m::openLabel)
-                if (m.rooms.isEmpty()) {
-                    LightsSetupPrompt(m.allHidden, m.foundNetworks, m.onOpenSettings, Modifier.weight(1f))
-                } else {
-                    SceneChips(m)
-                    RoomRows(m, Modifier.weight(1f))
-                }
+                ScenesAndRooms(m)
             }
         }
+    }
+}
+
+/**
+ * Upright (the tablet on its stand in portrait): two columns would cut the clock and the room names
+ * short, so everything takes the full width, top to bottom: the clock, how things are, what is
+ * happening, the scenes, then the rooms in whatever height is left.
+ */
+@Composable
+private fun ClockFirstUpright(m: HomeModel, now: LocalDateTime, hasNow: Boolean) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        m.fault?.let { fault -> FaultLine(fault) { m.onOpenSettings(fault.section) } }
+        ClockFace(now, m, large = true)
+        ConnectionStrip(m.chips(), m::open, m::openLabel)
+        if (hasNow) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { HappeningNow(m) }
+        else TimeAndListsPane(m.graph, onOpen = m.onAgenda)
+        ScenesAndRooms(m)
+    }
+}
+
+/** Timers, the TV while it plays, then today's alarms and lists. */
+@Composable
+private fun HappeningNow(m: HomeModel) {
+    for (timer in m.timers) TimerCard(timer) { m.graph.timers.cancel(timer.id) }
+    if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
+    TimeAndListsPane(m.graph, onOpen = m.onAgenda)
+}
+
+/** The scenes, then the rooms as a short list in the height left; or the way to set lights up. */
+@Composable
+private fun ColumnScope.ScenesAndRooms(m: HomeModel) {
+    if (m.rooms.isEmpty()) {
+        LightsSetupPrompt(m.allHidden, m.foundNetworks, m.onOpenSettings, Modifier.weight(1f))
+    } else {
+        SceneChips(m)
+        RoomRows(m, Modifier.weight(1f))
     }
 }
 
