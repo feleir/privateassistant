@@ -104,7 +104,8 @@ enum class VoiceFeedbackStyle(val key: String, val label: String, val descriptio
     ;
 
     companion object {
-        val DEFAULT = EDGE
+        // The owner's choice (25 November): the whole screen, visible from across the kitchen.
+        val DEFAULT = WASH
         fun fromKey(key: String?): VoiceFeedbackStyle = entries.firstOrNull { it.key == key } ?: DEFAULT
     }
 }

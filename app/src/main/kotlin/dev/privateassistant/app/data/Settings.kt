@@ -39,6 +39,16 @@ data class AppSettings(
     val llmUseGpu: Boolean = false,
     /** Give the language model native tool declarations instead of the compact command format: for diagnosis only, slower and heavier. */
     val llmNativeTools: Boolean = false,
+    /**
+     * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
+     * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
+     */
+    val replyWithSmallModel: Boolean = false,
+    /**
+     * Let the large language model answer general questions and chat from its own knowledge. Off by default (the
+     * owner's choice, 25 November 2026): a question gets a short list of what the assistant can do instead.
+     */
+    val answerGeneralQuestions: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,
     /** Overrides the catalog's download address for the language model. */

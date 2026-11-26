@@ -20,7 +20,9 @@ class EngineSettingsTest {
         "automaticToolCalling = false",
         "extraContext = if (withThinkingOff) mapOf(\"enable_thinking\" to false) else emptyMap()",
         "prefillPrefaceOnInit = prefill",
-        "maxOutputToken = MAX_OUTPUT_TOKENS",
+        "maxOutputToken = outputTokens",
+        "private val outputTokens: Int = MAX_OUTPUT_TOKENS",
+        "private val contextTokens: Int = MAX_CONTEXT_TOKENS",
         "thinkingConfig = if (withThinkingOff) ThinkingConfig(enableThinking = false) else null",
         "base = create(e, systemPrompt, tools, prefill = true)",
         "return base!!.clone()",
@@ -28,7 +30,7 @@ class EngineSettingsTest {
         "Content.ToolResponse(call.name, mapOf(\"ok\" to result.ok, \"message\" to result.message))",
         "c.sendMessage(Message.tool(Contents.of(responses)))",
         "override fun getToolDescriptionJsonString(): String = spec.toJson().toString()",
-        "for (maxTokens in listOf<Int?>(MAX_CONTEXT_TOKENS, null))",
+        "for (maxTokens in listOf<Int?>(contextTokens, null))",
         "if (tools.isEmpty() && systemPrompt.length < SHORT_PROMPT_CHARS && base?.isAlive == true && baseKey != key) return create(e, systemPrompt, tools, prefill = false)",
     )
 

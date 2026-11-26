@@ -16,12 +16,16 @@ import dev.privateassistant.core.ToolSpec
  * @param style [Style.FULL] describes every tool for a model that was not trained on the format (Gemma 4);
  *   [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on it.
  * @param chatEngine answers a `chat` hand-over; by default the same engine. Null when the command model
- *   cannot chat (a 270M fine-tune) and no chat model is loaded: the hand-over is then said, not answered.
+ *   cannot chat (a 270M fine-tune) and no chat model is loaded, or general questions are switched off:
+ *   [noChatReply] is said instead of an answer.
+ * @param noChatReply what a `chat` answer says without [chatEngine]; [GENERAL_QUESTIONS_OFF_REPLY] when the
+ *   owner has general questions switched off (Settings → Advanced).
  */
 class CompactEngine(
     private val inner: LlmEngine,
     private val style: Style = Style.FULL,
     private val chatEngine: LlmEngine? = inner,
+    private val noChatReply: String = NO_CHAT_REPLY,
 ) : LlmEngine {
     enum class Style { FULL, SHORT }
 
@@ -65,7 +69,7 @@ class CompactEngine(
         private suspend fun chat(userText: String, preamble: String?): LlmTurn {
             open?.close()
             open = null
-            val engine = chatEngine ?: return LlmTurn(NO_CHAT_REPLY)
+            val engine = chatEngine ?: return LlmTurn(noChatReply)
             val chat = engine.newSession(CHAT_PROMPT, emptyList(), history)
             open = chat
             return LlmTurn(chat.send(userText, preamble).text)
@@ -91,6 +95,14 @@ class CompactEngine(
 
         /** Said for a `chat` answer when no chat model is available. */
         const val NO_CHAT_REPLY = "That's a question for the chat model, which isn't loaded."
+
+        /**
+         * Said for a `chat` answer when the assistant does not answer from general knowledge (the owner's
+         * choice, 25 November 2026): no answer, only what it can do.
+         */
+        const val GENERAL_QUESTIONS_OFF_REPLY =
+            "Sorry, I don't answer general questions. I can control the lights, scenes and the TV, set timers, alarms and " +
+                "reminders, keep your lists, and tell you the time, the weather and the news."
 
         private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 

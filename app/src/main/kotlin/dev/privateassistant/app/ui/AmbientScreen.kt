@@ -35,6 +35,7 @@ import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -82,6 +83,7 @@ private fun minuteClock() = produceState(LocalDateTime.now()) {
 @Composable
 fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -> Unit)? = null) {
     val weather by graph.weather.collectAsStateWithLifecycle()
+    val weatherFetchedAt by graph.weatherFetchedAt.collectAsStateWithLifecycle()
     val timers by graph.timers.timers.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val alarms by graph.timeAndLists.agenda.alarms.collectAsStateWithLifecycle()
@@ -107,7 +109,15 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
             Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = IdleClockStyle, color = ink)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
-                weather?.let { Text("${it.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft) }
+                val shown = weather
+                if (shown != null) {
+                    Text("${shown.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft)
+                    weatherAsOf(weatherFetchedAt, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                        ?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = soft) }
+                } else {
+                    // Quietly, never a warning: Wi-Fi is often not back yet just after a wake.
+                    Text("Weather unavailable", style = MaterialTheme.typography.titleLarge, color = soft)
+                }
             }
             // What is still on, so nobody walks over to check before bed. Nothing when nothing is.
             // At heading size: these are what someone checks from the doorway before bed.

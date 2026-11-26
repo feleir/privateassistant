@@ -13,7 +13,10 @@ import dev.privateassistant.app.ui.levelAfterTap
 import dev.privateassistant.app.ui.onLine
 import dev.privateassistant.app.ui.roomsOf
 import dev.privateassistant.app.ui.tvStripShown
+import dev.privateassistant.app.ui.weatherAsOf
+import dev.privateassistant.app.ui.weatherHealth
 import dev.privateassistant.app.ui.weatherLine
+import dev.privateassistant.app.data.Forecast
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -28,6 +31,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** The rules behind the minimal Home and idle screens, without rendering anything. */
 class HomeLogicTest {
@@ -191,10 +196,10 @@ class HomeLogicTest {
         assertEquals("Lights unreachable. Bluetooth is turned off on this tablet.", down.text)
         assertEquals("Fix", down.action)
         assertEquals(SettingsSection.LIGHTS, down.section)
-        val weather = HealthItem("Weather", HealthItem.State.PROBLEM, "Can't reach the weather service. Check the internet connection.", SettingsSection.TABLET, "Open")
+        val homeScreen = HealthItem("Home screen", HealthItem.State.PROBLEM, "Another app is the tablet's home screen.", SettingsSection.TABLET, "Change")
         val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
-        val two = homeFault(listOf(weather, mic), lightsUnreachable = false)!!
-        assertEquals("Can't reach the weather service. Check the internet connection. And 1 more.", two.text)
+        val two = homeFault(listOf(homeScreen, mic), lightsUnreachable = false)!!
+        assertEquals("Another app is the tablet's home screen. And 1 more.", two.text)
         assertEquals("Details", two.action)
         assertEquals(SettingsSection.STATUS, two.section)
     }
@@ -231,5 +236,49 @@ class HomeLogicTest {
         check("the night Stop slab", 0xFF1A1206, Palettes.NIGHT_STOP, 4.5)
         // No bright amber: the lit fill stays dark.
         assertTrue(Palettes.contrast(n.lightOn, 0xFF000000) < 2.0)
+    }
+
+    private val utc = ZoneId.of("UTC")
+    private fun millis(h: Int, m: Int, day: Int = 25) = LocalDateTime.of(2026, 11, day, h, m).atZone(utc).toInstant().toEpochMilli()
+    private val report = WeatherReport("Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0), listOf(WeatherDay(LocalDate.of(2026, 11, 25), 7.0, 14.0, 2, 30)))
+
+    @Test
+    fun theWeatherIsASettingsMatterInEveryState() {
+        // Wi-Fi not back yet after a restart or a wake is normal: never a warning on Home or the screen saver.
+        val now = millis(15, 0)
+        val cached = Forecast(report, millis(9, 5))
+        for (item in listOf(
+            weatherHealth(hasLocation = false, placeName = null, forecast = null, failed = false, nowMillis = now, zone = utc),
+            weatherHealth(true, "Madrid", forecast = null, failed = false, nowMillis = now, zone = utc),
+            weatherHealth(true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc),
+            weatherHealth(true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc),
+            weatherHealth(true, "Madrid", forecast = cached, failed = false, nowMillis = now, zone = utc),
+        )) {
+            assertFalse(item.detail, item.showOnHome)
+            assertTrue(outsideSettings(listOf(item)).isEmpty())
+            assertNull(homeFault(listOf(item), lightsUnreachable = false))
+        }
+        // Settings → Status still says what is wrong, and how old the forecast on show is.
+        val failing = weatherHealth(true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc)
+        assertTrue(failing.isProblem)
+        assertTrue(failing.detail, failing.detail.contains("Can't reach the weather service"))
+        val stale = weatherHealth(true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc)
+        assertTrue(stale.detail, stale.detail.contains("Last forecast at 09:05"))
+        val ok = weatherHealth(true, "Madrid", forecast = Forecast(report, millis(14, 40)), failed = false, nowMillis = now, zone = utc)
+        assertTrue(ok.ok)
+        assertTrue(ok.detail, ok.detail.contains("Madrid"))
+        assertTrue(ok.detail, ok.detail.contains("Last forecast at 14:40"))
+        assertEquals(HealthItem.State.NOT_SET_UP, weatherHealth(false, null, null, false, now, utc).state)
+    }
+
+    @Test
+    fun anOldForecastSaysWhenItIsFrom() {
+        val now = millis(15, 0)
+        // Up to about three hours old it is simply the weather.
+        assertNull(weatherAsOf(millis(12, 30), now, utc))
+        assertNull(weatherAsOf(null, now, utc))
+        assertEquals("as of 11:55", weatherAsOf(millis(11, 55), now, utc))
+        assertEquals("as of yesterday 22:10", weatherAsOf(millis(22, 10, day = 24), now, utc))
+        assertEquals("as of 20 Nov 08:00", weatherAsOf(millis(8, 0, day = 20), now, utc))
     }
 }

@@ -1,9 +1,19 @@
 package dev.privateassistant.app
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import dev.privateassistant.app.data.AndroidLauncherApps
+import dev.privateassistant.app.data.AppIcons
+import dev.privateassistant.app.data.AppListCache
 import dev.privateassistant.app.data.FileKeyValueStore
+import dev.privateassistant.app.data.Forecast
+import dev.privateassistant.app.data.LauncherAppList
 import dev.privateassistant.app.data.LocationDetector
 import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.app.data.WeatherCache
+import dev.privateassistant.app.data.WeatherSchedule
 import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
@@ -19,6 +29,7 @@ import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.LazyUnderstanding
+import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
@@ -41,9 +52,11 @@ import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,13 +65,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework. */
 class AppGraph(context: Context) {
+    private val appContext: Context = context.applicationContext ?: context
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings = SettingsStore(File(context.filesDir, "settings.json"))
@@ -91,6 +111,22 @@ class AppGraph(context: Context) {
     val timeAndLists = TimeAndLists(context, scope, timers)
     val location = LocationDetector(context, weatherProvider)
 
+    private val launcherSource = AndroidLauncherApps(context)
+
+    /** Icons for the Apps page, decoded in the background at the size of its large tiles. */
+    val appIcons = context.resources.displayMetrics.let { metrics ->
+        AppIcons(sizePx = (112 * metrics.density).roundToInt().coerceIn(96, 256)) { app -> launcherSource.icon(app, metrics.densityDpi) }
+    }
+
+    /**
+     * The apps the Apps page shows: read at start, kept in memory and up to date as apps are installed,
+     * removed or updated, with the names kept on disk for a cold start. The page never waits for Android.
+     */
+    val launcherApps = LauncherAppList(
+        launcherSource, AppListCache(File(context.filesDir, "launcher-apps.json")), context.packageName, scope,
+        onPackageChanged = appIcons::forget,
+    )
+
     // Routines and wall switches: routines/RoutinesFeature.kt. Built before the tools it runs through.
     val routines = RoutinesFeature(context, this)
 
@@ -117,7 +153,26 @@ class AppGraph(context: Context) {
             idleUnloadMillis = 2 * 60_000,
         ),
         nativeTools = { settings.value.llmNativeTools },
+        answerGeneralQuestions = { settings.value.answerGeneralQuestions },
     )
+
+    /**
+     * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
+     * when Settings → Advanced → "Word replies with a small model" is on and its file is installed. Its own engine
+     * with a small context and short answers; it never overlaps the command model's sessions.
+     */
+    val replyEngine = LiteRtLlmEngine(
+        modelFile = { models.path(ModelCatalog.REPLY).takeIf { models.isReady(ModelCatalog.REPLY) } },
+        cacheDir = context.cacheDir,
+        useGpu = { false },
+        scope = scope,
+        // About 0.3-0.6 GB while loaded (docs/MODEL-PLAN.md, "Reply writer"): kept while the house is in use.
+        idleUnloadMillis = 30 * 60_000,
+        contextTokens = 1024,
+        outputTokens = 64,
+        tag = "ReplyWriter",
+    )
+    val replyWriter = ModelReplyWriter(replyEngine, budgetMillis = 2_000)
 
     /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */
     val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
@@ -125,6 +180,7 @@ class AppGraph(context: Context) {
     val assistant = Assistant(
         home, tools, llm, understanding = understanding,
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
+        replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The target only, never the sentence: diagnostics must not carry transcripts.
         onVeto = { call, _ -> android.util.Log.i("Assistant", "Veto blocked ${call.name} on an unnamed target: ${call.args}") },
     )
@@ -156,14 +212,33 @@ class AppGraph(context: Context) {
                 lists = listOf(ListBook.SHOPPING, ListBook.TODO).map { ListBook.spokenName(it) },
             )
         },
-    ) { assistant.handle(it) }
+    ) { text ->
+        val started = android.os.SystemClock.elapsedRealtime()
+        val reply = assistant.handle(text)
+        // What answered, the outcome and the tool names only: never the transcript or device names.
+        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started))
+        reply
+    }
+
+    private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
     private val _weather = MutableStateFlow<WeatherReport?>(null)
+    /** The forecast on show: the last one received, or after a restart the one kept from before it (up to a day old). */
     val weather: StateFlow<WeatherReport?> = _weather.asStateFlow()
 
+    private val _weatherFetchedAt = MutableStateFlow<Long?>(null)
+    /** When [weather] arrived (epoch millis); null while there is none. An old forecast says so on screen. */
+    val weatherFetchedAt: StateFlow<Long?> = _weatherFetchedAt.asStateFlow()
+
     private val _weatherFailed = MutableStateFlow(false)
-    /** True after a forecast request failed; false while the first one is still on its way. */
+    /** True after a forecast request failed, until one succeeds; false while the first one is still on its way. */
     val weatherFailed: StateFlow<Boolean> = _weatherFailed.asStateFlow()
+
+    /** A validated network has come (back): Wi-Fi after a wake or a restart. Brings a pending retry forward. */
+    private val networkBack = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Set by [showWeatherForPreview]: screenshot tests never ask the weather service. */
+    private var weatherPreview = false
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Short problems to show the user, e.g. a light that did not respond. */
@@ -172,6 +247,12 @@ class AppGraph(context: Context) {
     init {
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
         scope.launch(Dispatchers.Default) { understanding.preload() }
+        // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
+        scope.launch {
+            combine(models.states.map { it[ModelCatalog.REPLY.id] == ModelState.Ready }, settings.settings.map { it.replyWithSmallModel }) { ready, on -> ready && on }
+                .distinctUntilChanged()
+                .collect { if (it) replyWriter.warmUp() }
+        }
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()
@@ -181,29 +262,21 @@ class AppGraph(context: Context) {
 
         scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
 
-        scope.launch {
-            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.useFahrenheit) }
-                .distinctUntilChanged()
-                .collectLatest { (lat, lon, fahrenheit) ->
-                    if (lat == null || lon == null) {
-                        _weather.value = null
-                        return@collectLatest
-                    }
-                    while (true) {
-                        val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: "home"
-                        val result = runCatching { weatherProvider.forecast(Place(name, lat, lon), fahrenheit) }
-                        result.onSuccess { _weather.value = it }
-                        _weatherFailed.value = result.isFailure
-                        // Half an hour between forecasts; a failed fetch is retried within a minute.
-                        delay(if (result.isSuccess) 30 * 60_000L else 60_000L)
-                    }
-                }
-        }
+        keepForecastUpdated()
 
         // Restores saved timers, alarms and reminders, schedules the system alarm and rings what is due.
         timeAndLists.start(speaker)
 
         routines.start()
+
+        launcherApps.start()
+        // Icons for the chosen apps first, then the rest, so the page opens with them in place.
+        scope.launch {
+            combine(launcherApps.apps.filterNotNull(), appIcons.version) { apps, _ -> apps }.collectLatest { apps ->
+                val chosen = settings.value.favouriteApps
+                appIcons.warm(apps.sortedBy { app -> chosen.indexOf(app.key).let { if (it < 0) Int.MAX_VALUE else it } })
+            }
+        }
 
         // Voice starts working as soon as its last model finishes downloading.
         scope.launch {
@@ -211,6 +284,85 @@ class AppGraph(context: Context) {
                 .distinctUntilChanged()
                 .collect { ready -> if (ready && settings.value.voiceEnabled) voice.restart() }
         }
+    }
+
+    /**
+     * Fetches the forecast for the weather location and keeps it on show, starting from the one kept on
+     * disk. Half an hour apart; after a failure again at 10 s, 30 s, then every minute
+     * ([WeatherSchedule]), and at once when the network comes back. A failure is a Settings matter
+     * (weatherHealth), logged once per run of failures without the place or the request.
+     */
+    private fun keepForecastUpdated() {
+        watchNetwork()
+        scope.launch {
+            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.useFahrenheit) }
+                .distinctUntilChanged()
+                .collectLatest { (lat, lon, fahrenheit) ->
+                    if (weatherPreview) return@collectLatest
+                    if (lat == null || lon == null) {
+                        showForecast(null)
+                        return@collectLatest
+                    }
+                    // What was kept from before a restart, or nothing for a new place: never another place's weather.
+                    // A few kilobytes, read at once (like the settings) so a restart never shows a blank first.
+                    showForecast(weatherCache.load(lat, lon, fahrenheit, System.currentTimeMillis()))
+                    _weatherFailed.value = false
+                    var failures = 0
+                    while (true) {
+                        val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: "home"
+                        val attemptAt = System.currentTimeMillis()
+                        try {
+                            val forecast = Forecast(weatherProvider.forecast(Place(name, lat, lon), fahrenheit), System.currentTimeMillis())
+                            showForecast(forecast)
+                            if (failures > 0) android.util.Log.i("Weather", "Forecast received after $failures failed attempts")
+                            failures = 0
+                            _weatherFailed.value = false
+                            withContext(Dispatchers.IO) { weatherCache.save(forecast, lat, lon, fahrenheit) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (failures == 0) android.util.Log.w("Weather", WeatherSchedule.failureLog(e))
+                            failures++
+                            _weatherFailed.value = true
+                        }
+                        val woken = withTimeoutOrNull(WeatherSchedule.delayAfter(failures)) {
+                            networkBack.first {
+                                WeatherSchedule.refreshOnNetwork(failures, _weatherFetchedAt.value, attemptAt, System.currentTimeMillis())
+                            }
+                        } != null
+                        if (woken) delay(WeatherSchedule.NETWORK_SETTLE_MILLIS)
+                    }
+                }
+        }
+    }
+
+    private fun showForecast(forecast: Forecast?) {
+        _weather.value = forecast?.report
+        _weatherFetchedAt.value = forecast?.fetchedAtMillis
+    }
+
+    /** Signals [networkBack] each time a network becomes the validated default (not for every later change to it). */
+    private fun watchNetwork() {
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                @Volatile private var validated: Network? = null
+
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (ok && validated != network) {
+                        validated = network
+                        networkBack.tryEmit(Unit)
+                    } else if (!ok && validated == network) {
+                        validated = null
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    if (validated == network) validated = null
+                }
+            })
+        }.onFailure { android.util.Log.w("Weather", "No network callback: ${it.javaClass.simpleName}") }
     }
 
     /**
@@ -291,8 +443,10 @@ class AppGraph(context: Context) {
     }
 
     /** For previews and screenshot tests only. */
-    fun showWeatherForPreview(report: WeatherReport) {
-        _weather.value = report
+    fun showWeatherForPreview(report: WeatherReport?, fetchedAtMillis: Long = System.currentTimeMillis(), failed: Boolean = false) {
+        weatherPreview = true
+        showForecast(report?.let { Forecast(it, fetchedAtMillis) })
+        _weatherFailed.value = failed
     }
 
     fun report(message: String) {

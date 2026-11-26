@@ -26,6 +26,8 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
             (--format short: compact lines with only the home's names as instructions, for a model fine-tuned
             on them such as FunctionGemma; a "chat" answer goes to --chat-model, or is only counted without one)
   compare:  --compare DIR [DIR ...] [--out FILE.md]
+  writer:   --writer templates|FILE.litertlm [--budget-ms 10000] [--context 1024] [--max-out 64] [--limit N] [--out DIR]
+            (the reply writer on its ~120 cases, assistant/.../eval/ReplyCases.kt; --compare-writers DIR ... for a table)
   variants: --list-variants
   training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact]
             (compact: short prompt, no tools, the answer is the compact lines or none / ask(...) / chat)
@@ -45,6 +47,9 @@ fun main(args: Array<String>) {
             opts["out"]?.let { File(it).writeText(text) }
             println(text)
         }
+        "compare-writers" in opts -> println(WriterEval.compare(opts.getValue("compare-writers").split(' ').filter { it.isNotBlank() }.map(::File)))
+        "writer" in opts -> WriterEval.run(opts)
+        "rescore-writers" in opts -> opts.getValue("rescore-writers").split(' ').filter { it.isNotBlank() }.forEach { WriterEval.rescore(File(it)) }
         "generate-training" in opts -> generateTraining(opts)
         "generate-dev" in opts -> {
             val n = TrainingData.generateDev(opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts))

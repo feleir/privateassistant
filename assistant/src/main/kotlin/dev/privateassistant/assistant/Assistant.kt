@@ -47,8 +47,32 @@ data class AssistantReply(
     val actions: List<Pair<ToolCall, ToolResult>> = emptyList(),
     /** For the command model's answers: whether it acted (or answered), asked back, or did nothing on purpose. */
     val outcome: Outcome = Outcome.DONE,
+    /** What decided the answer: the command model, one of the owner's routine phrases, or the language model. */
+    val source: Source = when (route) {
+        Route.FAST_PATH -> Source.COMMAND_MODEL
+        Route.MODEL -> Source.LANGUAGE_MODEL
+        Route.UNAVAILABLE -> Source.NONE
+    },
 ) {
     enum class Route { FAST_PATH, MODEL, UNAVAILABLE }
+
+    enum class Source(val label: String) {
+        COMMAND_MODEL("command model"),
+        ROUTINE("routine phrase"),
+        LANGUAGE_MODEL("language model"),
+        NONE("none"),
+    }
+
+    /**
+     * One line for the device log about a request that took [millis]: what answered it, the outcome and
+     * the names of the tools called. Never what was said, the answer or a tool's arguments (device names).
+     */
+    fun logLine(millis: Long): String {
+        val tools = actions.map { it.first.name }.ifEmpty { listOf("none") }.joinToString(",")
+        val failed = actions.count { !it.second.ok }
+        return "Request: ${source.label}, ${outcome.name.lowercase()}, tools $tools" +
+            (if (failed > 0) " ($failed failed)" else "") + ", $millis ms"
+    }
 
     enum class Outcome {
         /** Acted, answered or reported, as asked. */
@@ -108,6 +132,13 @@ class Assistant(
      * made every first request after a load fail.
      */
     private val loadTimeoutMillis: Long = 150_000,
+    /**
+     * Words the reply from the tools' results ([ReplyWriter], docs/MODEL-PLAN.md "Reply writer"), read per
+     * request so a setting applies at once. Null speaks the tools' own sentences, as before. It is used for
+     * several results, failures and lookups; a single successful home action keeps its tool sentence, and
+     * results with outside text ([ToolRegistry.isUntrusted]) are never given to it.
+     */
+    private val replyWriter: () -> ReplyWriter? = { null },
 ) {
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
@@ -192,7 +223,7 @@ class Assistant(
                 is CommandPlanner.Plan.Call -> {
                     if (plan.undoFirst) restore(last, tracker)
                     val result = tracker.invoke(plan.call)
-                    return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+                    return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions)
                 }
                 is CommandPlanner.Plan.Ask -> if (routine == null) {
                     if (plan.undoFirst) restore(last, tracker)
@@ -208,7 +239,7 @@ class Assistant(
 
         if (routine != null) {
             val result = tracker.invoke(routine)
-            return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, tracker.actions)
+            return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions, source = AssistantReply.Source.ROUTINE)
         }
 
         val engine = llm?.takeIf { it.isAvailable }
@@ -242,6 +273,9 @@ class Assistant(
         engine: LlmEngine, text: String, devices: List<Device>, history: List<LlmExchange>, tracker: Tracker,
         opened: CompletableDeferred<Unit>,
     ): AssistantReply {
+        // Results for the reply writer, worded after the command session has closed: sessions of one engine never
+        // overlap, and the writer may run on the same model (a fine-tuned command model that also words replies).
+        var toWrite: List<Pair<ToolCall, ToolResult>>? = null
         engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), tools.specs, history).use { session ->
             opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
@@ -264,6 +298,11 @@ class Assistant(
                     val spoken = results.joinToString(" ") { it.second.message }
                     return AssistantReply(tidy(spoken), AssistantReply.Route.MODEL, tracker.actions.toList())
                 }
+                if (writes(results)) {
+                    // The reply writer words the results, instead of the tools' sentences or a second model turn.
+                    toWrite = results
+                    return@use
+                }
                 if (skipReplyAfterActions && results.all { (call, result) -> result.ok && call.name in SELF_CONFIRMING }) {
                     // The tool's own confirmation is the answer; a failure, a veto or a lookup still
                     // goes back to the model so it can explain or interpret the result.
@@ -279,6 +318,39 @@ class Assistant(
             }
             return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList())
         }
+        val results = checkNotNull(toWrite)
+        currentCoroutineContext().ensureActive()
+        return AssistantReply(word(text, results, tidy(results.joinToString(" ") { it.second.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
+    }
+
+    // ---- reply wording ---------------------------------------------------------
+
+    /** Whether [replyWriter] words these results: see its description. */
+    private fun writes(steps: List<Pair<ToolCall, ToolResult>>): Boolean {
+        if (replyWriter() == null || steps.isEmpty()) return false
+        if (steps.any { tools.isUntrusted(it.first.name) }) return false
+        val (call, result) = steps.singleOrNull() ?: return true
+        return !(result.ok && call.name in SELF_CONFIRMING)
+    }
+
+    /** The reply for [steps]: [fallback] (the tools' sentences) unless the reply writer words them. */
+    private suspend fun word(request: String, steps: List<Pair<ToolCall, ToolResult>>, fallback: String): String {
+        if (!writes(steps)) return fallback
+        val writer = replyWriter() ?: return fallback
+        val input = ReplyInput(request, steps.map { (c, r) -> ReplyStep(c, r) }, names = homeNames())
+        return try {
+            writer.write(input).ifBlank { fallback }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    /** The home's own names, for [ReplyGuard]. */
+    private fun homeNames(): List<String> {
+        val devices = home.devices.value
+        return (devices.map { it.name } + devices.mapNotNull { it.room } + TvApps.promptNames(home.config.value.tvApps)).distinct()
     }
 
     // ---- context -------------------------------------------------------------

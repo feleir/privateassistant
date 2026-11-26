@@ -1,9 +1,9 @@
 package dev.privateassistant.app.ui
 
-import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +38,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -47,34 +49,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import dev.privateassistant.app.data.AppIcons
+import dev.privateassistant.app.data.LauncherApp
+import kotlinx.coroutines.delay
 
-private class AppEntry(val label: String, val packageName: String, val activity: String, val icon: Drawable) {
-    val key = Favourites.key(packageName, activity)
-    val bitmap: ImageBitmap by lazy { icon.toBitmap(256, 256).asImageBitmap() }
-}
-
-private fun loadApps(context: Context): List<AppEntry> {
-    val pm = context.packageManager
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(intent, 0)
-        .filter { it.activityInfo.packageName != context.packageName }
-        .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name, it.loadIcon(pm)) }
-        .sortedBy { it.label.lowercase() }
-}
-
-private fun Context.launch(app: AppEntry) {
+private fun Context.launch(app: LauncherApp) {
     val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         .setClassName(app.packageName, app.activity)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
@@ -84,63 +76,112 @@ private fun Context.launch(app: AppEntry) {
 private enum class AppsView { FAVOURITES, ALL, CHOOSE }
 
 /**
+ * What the page shows while it knows no apps at all (only on a first start, before Android's list is read).
+ * A fast read shows nothing in between; only one that takes longer than [PLACEHOLDER_AFTER_MILLIS]
+ * gets a quiet placeholder, never a "Loading…" line.
+ */
+object AppsLoading {
+    const val PLACEHOLDER_AFTER_MILLIS = 400L
+
+    fun showPlaceholder(known: Boolean, waitedMillis: Long): Boolean = !known && waitedMillis >= PLACEHOLDER_AFTER_MILLIS
+}
+
+/**
  * The household's few apps as large tiles, like a TV home screen. Everything
  * else installed on the tablet stays one tap away under "All apps", so this
  * launcher can still fully replace the stock one. [onLaunch] runs a launch, or holds it for Android's
  * unlock if the tablet locked meanwhile (another app never opens over the lock screen).
+ *
+ * The list comes from [AppGraph.launcherApps], read when the app starts and kept up to date, so the page
+ * draws at once. The selected rail item already names the page; its title is there for TalkBack only.
  */
 @Composable
 fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() }) {
     val context = LocalContext.current
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val apps by produceState<List<AppEntry>?>(null) { value = withContext(Dispatchers.Default) { loadApps(context) } }
+    val apps by graph.launcherApps.apps.collectAsStateWithLifecycle()
+    val iconsVersion by graph.appIcons.version.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(AppsView.FAVOURITES) }
     // Back from All apps or Choose returns to the tiles before it leaves the screen.
     BackHandler(enabled = view != AppsView.FAVOURITES) { view = AppsView.FAVOURITES }
     fun update(transform: (List<String>) -> List<String>) = graph.settings.update { it.copy(favouriteApps = transform(it.favouriteApps)) }
 
-    val list = apps
-    if (list == null) {
-        Text("Loading…", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
-        return
-    }
-    val byKey = remember(list) { list.associateBy { it.key } }
-    val chosen = Favourites.present(settings.favouriteApps, byKey.keys).mapNotNull { byKey[it] }
+    Column(Modifier.fillMaxSize().semantics { paneTitle = "Apps" }, verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        val list = apps
+        if (list == null) {
+            QuietPlaceholder()
+            return@Column
+        }
+        val byKey = remember(list) { list.associateBy { it.key } }
+        val chosen = Favourites.present(settings.favouriteApps, byKey.keys).mapNotNull { byKey[it] }
+        val icon: @Composable (LauncherApp, Dp) -> Unit = { app, size -> AppIcon(app, graph.appIcons, iconsVersion, size) }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                when (view) {
-                    AppsView.FAVOURITES -> "Apps"
-                    AppsView.ALL -> "All apps"
-                    AppsView.CHOOSE -> "Choose your apps"
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
-            )
             when (view) {
                 AppsView.FAVOURITES -> {
+                    // No visible title: the selected rail item already says Apps. TalkBack still gets the heading.
+                    Box(Modifier.weight(1f).heightIn(min = Dim.Touch).semantics { heading(); contentDescription = "Apps" })
                     if (chosen.isNotEmpty()) QuietButton("Choose apps") { view = AppsView.CHOOSE }
                     QuietButton("All apps") { view = AppsView.ALL }
                 }
-                else -> BigButton("Done") { view = AppsView.FAVOURITES }
+                else -> {
+                    Text(
+                        if (view == AppsView.ALL) "All apps" else "Choose your apps",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    BigButton("Done") { view = AppsView.FAVOURITES }
+                }
             }
         }
 
         when (view) {
             AppsView.FAVOURITES ->
                 if (chosen.isEmpty()) EmptyFavourites(hasApps = list.isNotEmpty()) { view = AppsView.CHOOSE }
-                else FavouriteTiles(chosen) { app -> onLaunch { context.launch(app) } }
+                else FavouriteTiles(chosen, icon) { app -> onLaunch { context.launch(app) } }
             AppsView.ALL ->
                 if (list.isEmpty()) Note("No other apps are installed on this tablet.")
-                else AllApps(list) { app -> onLaunch { context.launch(app) } }
+                else AllApps(list, icon) { app -> onLaunch { context.launch(app) } }
             AppsView.CHOOSE -> ChooseApps(
                 list = list,
                 chosen = chosen,
+                icon = icon,
                 onToggle = { app, on -> update { if (on) Favourites.add(it, app.key) else Favourites.remove(it, app.key) } },
                 onMove = { app, by -> update { Favourites.move(Favourites.present(it, byKey.keys), app.key, by) } },
             )
         }
+    }
+}
+
+/**
+ * Nothing at all for a fast first read; after [AppsLoading.PLACEHOLDER_AFTER_MILLIS] faint tile shapes,
+ * never words that flash.
+ */
+@Composable
+private fun QuietPlaceholder() {
+    var waited by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        delay(AppsLoading.PLACEHOLDER_AFTER_MILLIS)
+        waited = AppsLoading.PLACEHOLDER_AFTER_MILLIS
+    }
+    if (!AppsLoading.showPlaceholder(known = false, waitedMillis = waited)) return
+    Row(
+        Modifier.fillMaxWidth().padding(top = Dim.Touch + Dim.Gap + 16.dp).semantics { contentDescription = "Finding your apps" },
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        repeat(5) {
+            Box(Modifier.weight(1f).height(200.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card.copy(alpha = 0.5f)))
+        }
+    }
+}
+
+/** An app's icon, drawn at once when it is already decoded, otherwise faded in once it is. */
+@Composable
+private fun AppIcon(app: LauncherApp, icons: AppIcons, version: Int, size: Dp) {
+    val bitmap by produceState(icons.cached(app.key), app.key, version) { value = icons.cached(app.key) ?: icons.get(app) }
+    val alpha by animateFloatAsState(if (bitmap != null) 1f else 0f, Motion.spec(rememberMotion()), label = "icon")
+    Box(Modifier.size(size)) {
+        bitmap?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) }
     }
 }
 
@@ -164,7 +205,7 @@ private fun EmptyFavourites(hasApps: Boolean, onChoose: () -> Unit) {
 
 /** Large rounded tiles, at most five to a row, centred: read and hit from across the kitchen. */
 @Composable
-private fun FavouriteTiles(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
+private fun FavouriteTiles(apps: List<LauncherApp>, icon: @Composable (LauncherApp, Dp) -> Unit, onOpen: (LauncherApp) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(200.dp),
         modifier = Modifier.fillMaxSize(),
@@ -182,7 +223,7 @@ private fun FavouriteTiles(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
                     .padding(vertical = 24.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Image(app.bitmap, contentDescription = null, modifier = Modifier.size(112.dp))
+                icon(app, 112.dp)
                 Spacer(Modifier.height(16.dp))
                 Text(app.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
@@ -191,7 +232,7 @@ private fun FavouriteTiles(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
 }
 
 @Composable
-private fun AllApps(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
+private fun AllApps(apps: List<LauncherApp>, icon: @Composable (LauncherApp, Dp) -> Unit, onOpen: (LauncherApp) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(140.dp),
         modifier = Modifier.fillMaxSize(),
@@ -207,7 +248,7 @@ private fun AllApps(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
                     .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Image(app.bitmap, contentDescription = null, modifier = Modifier.size(80.dp))
+                icon(app, 80.dp)
                 Spacer(Modifier.height(8.dp))
                 Text(app.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
@@ -220,7 +261,13 @@ private fun AllApps(apps: List<AppEntry>, onOpen: (AppEntry) -> Unit) {
  * Right: every installed app with a tick box. Buttons rather than dragging, so it works with a shaky hand.
  */
 @Composable
-private fun ChooseApps(list: List<AppEntry>, chosen: List<AppEntry>, onToggle: (AppEntry, Boolean) -> Unit, onMove: (AppEntry, Int) -> Unit) {
+private fun ChooseApps(
+    list: List<LauncherApp>,
+    chosen: List<LauncherApp>,
+    icon: @Composable (LauncherApp, Dp) -> Unit,
+    onToggle: (LauncherApp, Boolean) -> Unit,
+    onMove: (LauncherApp, Int) -> Unit,
+) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Shown on the Apps screen (${chosen.size} of ${Favourites.MAX})", style = MaterialTheme.typography.titleMedium)
@@ -232,7 +279,7 @@ private fun ChooseApps(list: List<AppEntry>, chosen: List<AppEntry>, onToggle: (
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Image(app.bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+                        icon(app, 40.dp)
                         Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val index = chosen.indexOf(app)
                         IconButton(onClick = { onMove(app, -1) }, enabled = index > 0, modifier = Modifier.size(Dim.Touch)) {
@@ -265,7 +312,7 @@ private fun ChooseApps(list: List<AppEntry>, chosen: List<AppEntry>, onToggle: (
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Image(app.bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+                        icon(app, 40.dp)
                         Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Checkbox(checked = on, onCheckedChange = null, enabled = on || !full)
                     }

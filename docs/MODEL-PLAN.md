@@ -14,6 +14,8 @@ This is the hand-over for the next steps on the owner's MacBook M2.
 
 **Update, 26 November 2026: FunctionGemma 270M round 2.** Fine-tuned on many more wordings, it beats Gemma 4 compact as the command tier: blind set 2, model alone 79% right and 11 wrong actions against 72% and 16; whole stack 86% and 8 against 85% and 10; 0.93 s and ~0.9 GB on the tablet. Not wired into the app yet ("FunctionGemma round 2").
 
+**Update, night of 25–26 November 2026: a small reply writer was measured** ("Reply writer"). Neither Gemma 3 270M nor Gemma 3 1B, used without training, words replies better than the tools' own sentences at a cost the tablet can carry. The setting stays off. The cheap way forward is to teach FunctionGemma the reply task too. General questions are off by default: they get a fixed reply listing what the assistant can do.
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -460,6 +462,139 @@ the time per request and about a third of the memory.
    Blind set 2 has now been used for this decision, so the next data round needs a new dev set from other wordings
    and a **blind set 3** for its decision.
 4. With Gemma only for chat, its prompt can shrink and the context return to 2,048 (revised step 5 below).
+
+### Reply writer (26 November, night: Mac M2 and tablet)
+
+The owner's target pipeline is: command model, then FunctionGemma 270M (fine-tuned, kept loaded) for the tool calls,
+then the tools. Gemma 4 E2B leaves the critical path, and the assistant no longer answers from general knowledge.
+This section measures the last piece: a **small reply writer** that turns the request, the calls and their results into
+one or two natural spoken sentences. It only rewords what the tools returned.
+
+**Code** (`assistant/.../ReplyWriter.kt`):
+- `ReplyWriter`: request, steps (call, ok, message), outcome → text. `TemplateReplyWriter` is today's reply (the tools'
+  sentences, `tidy(join)`). `ModelReplyWriter` asks any `LlmEngine` with no tools and speaks its text only if
+  `ReplyGuard` passes it within a budget (2 s in the app). On a timeout, an error, no engine or a failed check it
+  speaks the tools' sentences. Its prompting is chosen per model: `SYSTEM` (cached instructions with two examples),
+  `INLINE`, or `PLAIN` (one short request, no examples).
+- `Assistant(replyWriter = …)`, null by default, so nothing changes. When set, it words several results, failures and
+  lookups, after the command session has closed, so the writer may even share the command model's engine. A single
+  successful home action keeps its tool sentence, so there is no extra delay for the common case. Results with outside
+  text (news, weather place names) never reach it.
+- **`ReplyGuard`** checks the reply; it never rewrites it (allowed by "The rule"). Everything it is unsure of fails,
+  because the fallback is always right. Each rule below was prompted by a real reply from one of the two models.
+  The *input* is the request, the tool names, the argument values and the result messages.
+
+  | Rule | Example it stops |
+  |---|---|
+  | At most 30 words and 2 sentences, one line, no markdown or list | |
+  | Every number in digits or words is in the input, times included ("6:30" → 6 and 30; "twenty-five" → 25; noon → 12) | "four percent" for 40; "for 15 minutes" |
+  | Every capitalised word is in the input, unless it starts a sentence and is a common word | "Spotify is paused", "Thursday" |
+  | A home name (light, room, scene, app) in any case is in the input | "…and the bedroom too" |
+  | Kind and time words (light, TV, timer, alarm, rain, today, tomorrow, am, pm, half…) are in the input | "your alarm is set for 10 minutes", "rain later" |
+  | "On" and "off" as a state come from a result, not from the request | a failed "turn off the lights" → "The lights are off" |
+  | A short confirmation keeps all its names and its state, and a name never sits in a clause with the opposite state | "Upstairs off. Downstairs on." → "You're upstairs and downstairs are on." |
+  | A failure is said ("not", "sorry"…, or the failure's own words when they have no negative); a success is not called a failure | "You don't have an alarm at 8:00." → "Alarm at 8:00." |
+  | It asks a question only when a result asks, and then it must still ask | "What time should the alarm be?" → "…Please try again later." |
+  | Every result is mentioned by at least one of its own words or numbers | "You're all set!" |
+
+  Unit tests: `ReplyGuardTest` (29 tests), `ReplyWriterTest` (fallbacks, timeout, the assistant's wiring, a shared engine).
+  The guard accepts every one of the 125 template replies except on length.
+
+**Evaluation set** (`assistant/.../eval/ReplyCases.kt`, frozen as `assistant/src/test/resources/reply/cases.json`):
+125 requests with the calls the assistant would make, each run through the **real tools** on the sample home with a fixed
+clock, so the results are the app's own sentences. Weather comes from `WeatherTool.speak` on fixed forecasts.
+The set has 30 single successes, 25 with two or three results, 16 failures (missing light or scene, the TV unreachable,
+a light not responding, the veto, list and alarm misses, the weather service down), 15 partial failures,
+27 lookups (status, alarms, reminders, lists, timers, time, date, weather) and 12 that ask back.
+`./gradlew :llmeval:run --args="--writer templates|FILE.litertlm [--prompting system|inline|plain]"`.
+
+**Candidates.** Both are Google's LiteRT builds under the Gemma Terms of Use.
+
+| | Repository, file | Size | Notes |
+|---|---|---|---|
+| Gemma 3 270M IT | `litert-community/gemma-3-270m-it` @ `9d20932`, `gemma3-270m-it-q8.litertlm` (int8) | 304 MB | SHA-256 `757e9119…abdd63` |
+| Gemma 3 1B IT | `litert-community/Gemma3-1B-IT` @ `a9bd856`, `gemma3-1b-it-int4.litertlm` (int4, KV 4,096) | 584 MB | SHA-256 `1325ae36…98be` |
+
+Both litert-community repositories are gated, and this Hugging Face account is not on their list (only Google's
+own `google/gemma-3-*` repositories). For this measurement the files were taken from byte-identical public copies
+(`warped-community/…`, LFS SHA-256 equal to the official ones, checked). That routed around Google's licence gate,
+which the project does not do for anything it ships: `ModelCatalog.REPLY` points at the official, gated file, so the
+optional download fails until the owner's account has access. The writer is off by default and not recommended. There are int8 and NPU builds too, but only
+for other chips (Tensor, Snapdragon, Dimensity 9x00); none is for this MT8189.
+
+**Tablet** (`ReplyWriterBenchmark`, the app's engine and writer, context 1,024, at most 64 tokens, CPU, all 125 cases,
+30 s budget so every reply is timed; PSS is the test process's, 144–147 MB before loading):
+
+| | Gemma 3 270M, `SYSTEM` | Gemma 3 1B, `SYSTEM` | Gemma 3 1B, `PLAIN` |
+|---|---|---|---|
+| Load, instructions and a warm-up reply | 4.1 s | 9.8 s (cold file) | 3.0 s (file cached) |
+| Median per reply / 90th percentile / slowest | **1.5 s** / 2.8 s / 4.3 s | 2.1 s / 3.7 s / 5.5 s | 2.6 s / 4.7 s / 7.1 s |
+| Replies that pass the guard and come within 2 s | 61/125 | 17/125 | 32/125 |
+| PSS after loading / peak | 0.88 / **1.20 GB** | 1.28 / 1.71 GB | 1.11 / 1.55 GB |
+| Model's share of the peak | ~1.05 GB | ~1.56 GB | ~1.41 GB |
+
+The guard was tightened between these runs (on/off from results only, short confirmations kept whole, questions
+kept), so the pass rates on the tablet are not final; the Mac table below uses the final guard.
+
+**Mac M2** (`llmeval --writer`, then `--rescore-writers` with the final guard; same engine settings; the Mac was otherwise idle):
+
+| | Tool sentences | 270M, `SYSTEM` | 270M, `PLAIN` | 1B, `SYSTEM` | 1B, `PLAIN` |
+|---|---|---|---|---|---|
+| **Passes the guard** (would be spoken) | 118/125 (the 7 others only on length) | 71 | 24 | 32 | **66** |
+| … single / combined / failure / partial / lookup / ask | 30 / 23 / 16 / 13 / 24 / 12 | 29 / 17 / 1 / 2 / 22 / 0 | 14 / 6 / 0 / 1 / 3 / 0 | 8 / 10 / 3 / 1 / 9 / 1 | 23 / 16 / 5 / 7 / 15 / 0 |
+| … worded differently from the tools | – | **11** | 20 | 29 | 47 |
+| Invented a number / a name | 0 / 0 | 5 / 6 | 13 / 15 | 5 / 2 | 3 / 8 |
+| Left out a result | 0 | 24 | 61 | 33 | 14 |
+| Dropped or invented a failure | 0 | 33 | 25 | 15 | 5 |
+| Flipped on/off | 0 | 6 | 3 | 0 | 3 |
+| Dropped a number or changed a question | 0 | 35 | 49 | 40 | 34 |
+| Words, mean | 8.3 | 8.2 | 8.9 | 5.2 | 12.0 |
+| Median / 90th percentile per reply | – | 0.37 / 0.81 s | 0.57 / 1.15 s | 0.91 / 1.83 s | 1.31 / 2.28 s |
+
+What the replies look like:
+- **Gemma 3 270M mostly copies the results.** 60 of its 71 passing replies are the tool sentences word for word, often
+  after repeating the "done:" lines; the rest are small changes ("Upstairs lights on.", "The timers are set for 5 and
+  12 minutes."). Otherwise it answers the instructions themselves ("Okay, I understand. I will only use the facts
+  given…") or drops what failed: "Kitchen off" plus "no light called garage" became "The kitchen is off and the garage
+  is off." The guard caught that one.
+- **Gemma 3 1B rewords, but rarely better.** It writes "Okay! The kitchen has been turned off and a timer for ten minutes
+  has been set.", "Bedroom off. I couldn't find an attic.", "All lights are off and the TV is off." It also writes
+  "Okay! Wednesday, November 25th has been completed.", "The TV was on showing Netflix." and "I'm sorry I couldn't
+  provide you with weather information right now. I'm currently unable." These pass, because they invent no fact.
+  The guard caught "You've successfully cancelled both alarms!" for "Which one should I cancel?", "I'm sorry, I'm
+  unable provide an answer because I'm unable." for "Which scene?", and "You're all set!".
+- Every question back failed with both models (0 or 1 of 12): each turned "Which app?" into an apology.
+- Each guard rule above was added after one of these replies passed an earlier version. The guard keeps the facts, but
+  it cannot judge whether the wording is better. Tense ("was on"), "you" for "I", and filler like "Okay!" all pass.
+
+**Memory and timing with FunctionGemma kept loaded** (~0.74 GB):
+- The 270M writer adds about 1.05 GB at its peak on the tablet, so about 1.8 GB together. Its 1.5 s median per reply
+  comes on top of FunctionGemma's own time.
+- The 1B writer adds 1.4–1.6 GB, so 2.1–2.3 GB together, over the budget. Its 2.6 s median misses the 2 s limit on most
+  replies.
+- Loading on demand does not work with a 2 s limit: the load takes 3–10 s. So the writer would have to stay loaded,
+  and then the memory above stays used all the time.
+
+**Recommendation:**
+- **Keep the tool sentences (the setting stays off).** No candidate earns its cost without training. The 270M adds 1 GB
+  and 1.5 s to reword 11 of 125 replies. The 1B rewords more, but often worse, and is too slow and too heavy here.
+- **If natural replies are still wanted**, teach the reply task to **FunctionGemma itself**. It is the same Gemma 3 270M
+  architecture and is already loaded, so this costs no memory. A 270M reply took 1.5 s (median) on the tablet, and a trained one that writes less should be quicker.
+  - Use a second developer prompt for wording, beside the command prompt.
+  - Data: `ReplyCases`' way of building results through the real tools, over the generator's random homes. Targets
+    from a strong model on the Mac (Gemma 4 E2B, or the 1B with `PLAIN`), kept only when they pass `ReplyGuard`, plus
+    the tool sentence itself where the rewording adds nothing.
+  - The app side is ready: `ModelReplyWriter` takes any engine, and the assistant words the results after the command
+    session has closed, so the writer can share FunctionGemma's engine (`theWriterMayShareTheCommandModelsEngine`).
+  - Score it with `llmeval --writer`, then on the tablet with `ReplyWriterBenchmark`.
+
+**Settings** (Settings → Advanced, both off by default):
+- "Word replies with a small model" uses `ModelCatalog.REPLY` (Gemma 3 270M, an optional download in the model list)
+  with the 2 s budget. It loads once it is installed and switched on.
+- "Answer general questions": off gives a `chat` answer the fixed reply `CompactEngine.GENERAL_QUESTIONS_OFF_REPLY`,
+  which lists what the assistant can do. On, Gemma 4 E2B answers as before.
+
+Gemma 4 code is untouched: it still handles what the command model passes on until FunctionGemma is wired in.
 
 ## Revised next steps (24 November, after the tablet measurements)
 

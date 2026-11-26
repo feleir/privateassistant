@@ -1,0 +1,2323 @@
+[
+    {
+        "id": "001",
+        "category": "single",
+        "request": "turn off the kitchen",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Kitchen off."
+            }
+        ]
+    },
+    {
+        "id": "002",
+        "category": "single",
+        "request": "floor lamp on please",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "floor lamp",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Floor Lamp on."
+            }
+        ]
+    },
+    {
+        "id": "003",
+        "category": "single",
+        "request": "set the living room to 40 percent",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "living room",
+                    "brightness": "40"
+                },
+                "ok": true,
+                "message": "Living Room at 40 percent."
+            }
+        ]
+    },
+    {
+        "id": "004",
+        "category": "single",
+        "request": "make the bedroom warm white",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "bedroom",
+                    "white": "warm"
+                },
+                "ok": true,
+                "message": "Bedroom set to warm."
+            }
+        ]
+    },
+    {
+        "id": "005",
+        "category": "single",
+        "request": "sofa spots to daylight",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "sofa spots",
+                    "white": "daylight"
+                },
+                "ok": true,
+                "message": "Sofa Spots set to daylight."
+            }
+        ]
+    },
+    {
+        "id": "006",
+        "category": "single",
+        "request": "turn the bedside lamp blue",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "bedside lamp",
+                    "color": "blue"
+                },
+                "ok": true,
+                "message": "Bedside Lamp set to blue."
+            }
+        ]
+    },
+    {
+        "id": "007",
+        "category": "single",
+        "request": "dim the dining room a bit",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "dining room",
+                    "brightness_change": "-20"
+                },
+                "ok": true,
+                "message": "Dining Pendant dimmed."
+            }
+        ]
+    },
+    {
+        "id": "008",
+        "category": "single",
+        "request": "brighter in the kitchen",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "brightness_change": "20"
+                },
+                "ok": true,
+                "message": "Kitchen brighter."
+            }
+        ]
+    },
+    {
+        "id": "009",
+        "category": "single",
+        "request": "all the lights off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "all",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "All lights off."
+            }
+        ]
+    },
+    {
+        "id": "010",
+        "category": "single",
+        "request": "upstairs lights on",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "upstairs",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Upstairs on."
+            }
+        ]
+    },
+    {
+        "id": "011",
+        "category": "single",
+        "request": "movie night",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Movie Night"
+                },
+                "ok": true,
+                "message": "Movie Night scene on."
+            }
+        ]
+    },
+    {
+        "id": "012",
+        "category": "single",
+        "request": "dinner scene please",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Dinner"
+                },
+                "ok": true,
+                "message": "Dinner scene on."
+            }
+        ]
+    },
+    {
+        "id": "013",
+        "category": "single",
+        "request": "pause the tv",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "pause"
+                },
+                "ok": true,
+                "message": "Paused."
+            }
+        ]
+    },
+    {
+        "id": "014",
+        "category": "single",
+        "request": "turn the volume up",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "volume_up"
+                },
+                "ok": true,
+                "message": "Volume up."
+            }
+        ]
+    },
+    {
+        "id": "015",
+        "category": "single",
+        "request": "tv volume to 20",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "set_volume",
+                    "amount": "20"
+                },
+                "ok": true,
+                "message": "TV volume 20 percent."
+            }
+        ]
+    },
+    {
+        "id": "016",
+        "category": "single",
+        "request": "switch the tv off",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "TV off."
+            }
+        ]
+    },
+    {
+        "id": "017",
+        "category": "single",
+        "request": "open youtube",
+        "steps": [
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "YouTube"
+                },
+                "ok": true,
+                "message": "Opening YouTube on the TV."
+            }
+        ]
+    },
+    {
+        "id": "018",
+        "category": "single",
+        "request": "timer for ten minutes",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "600"
+                },
+                "ok": true,
+                "message": "Timer set for 10 minutes."
+            }
+        ]
+    },
+    {
+        "id": "019",
+        "category": "single",
+        "request": "set a timer for an hour and a half",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "5400"
+                },
+                "ok": true,
+                "message": "Timer set for 1 hour 30 minutes."
+            }
+        ]
+    },
+    {
+        "id": "020",
+        "category": "single",
+        "request": "wake me up at 6:30 tomorrow",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "6:30",
+                    "day": "tomorrow"
+                },
+                "ok": true,
+                "message": "Alarm set for 6:30 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "021",
+        "category": "single",
+        "request": "alarm for 7 on friday",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "7:00",
+                    "day": "friday"
+                },
+                "ok": true,
+                "message": "Alarm set for 7:00 on Friday."
+            }
+        ]
+    },
+    {
+        "id": "022",
+        "category": "single",
+        "request": "remind me in 20 minutes to check the oven",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "check the oven",
+                    "in": "20 minutes"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you in 20 minutes to check the oven."
+            }
+        ]
+    },
+    {
+        "id": "023",
+        "category": "single",
+        "request": "remind me at 9 tomorrow to call mum",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "call mum",
+                    "time": "9:00",
+                    "day": "tomorrow"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you tomorrow at 9:00 to call mum."
+            }
+        ]
+    },
+    {
+        "id": "024",
+        "category": "single",
+        "request": "add milk and eggs to the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "milk and eggs"
+                },
+                "ok": true,
+                "message": "I've added milk and eggs to the shopping list."
+            }
+        ]
+    },
+    {
+        "id": "025",
+        "category": "single",
+        "request": "put fix the gate on my to-do list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "todo",
+                    "items": "fix the gate"
+                },
+                "ok": true,
+                "message": "I've added fix the gate to the to-do list."
+            }
+        ]
+    },
+    {
+        "id": "026",
+        "category": "single",
+        "request": "take bread off the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "remove",
+                    "list": "shopping",
+                    "items": "bread"
+                },
+                "ok": true,
+                "message": "I've taken bread off the shopping list."
+            }
+        ]
+    },
+    {
+        "id": "027",
+        "category": "single",
+        "request": "cancel my timer",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "cancel"
+                },
+                "ok": true,
+                "message": "Timer cancelled."
+            }
+        ]
+    },
+    {
+        "id": "028",
+        "category": "single",
+        "request": "cancel the 7 o'clock alarm",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "cancel",
+                    "time": "7:00"
+                },
+                "ok": true,
+                "message": "Your alarm for 7:00 tomorrow is cancelled."
+            }
+        ]
+    },
+    {
+        "id": "029",
+        "category": "single",
+        "request": "clear the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "clear",
+                    "list": "shopping"
+                },
+                "ok": true,
+                "message": "I've cleared the shopping list."
+            }
+        ]
+    },
+    {
+        "id": "030",
+        "category": "single",
+        "request": "turn on the tv",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "TV on."
+            }
+        ]
+    },
+    {
+        "id": "031",
+        "category": "combined",
+        "request": "kitchen off and a timer for ten minutes",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Kitchen off."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "600"
+                },
+                "ok": true,
+                "message": "Timer set for 10 minutes."
+            }
+        ]
+    },
+    {
+        "id": "032",
+        "category": "combined",
+        "request": "turn on the floor lamp and the sofa spots",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "floor lamp",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Floor Lamp on."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "sofa spots",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Sofa Spots on."
+            }
+        ]
+    },
+    {
+        "id": "033",
+        "category": "combined",
+        "request": "living room to 30 percent and pause the tv",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "living room",
+                    "brightness": "30"
+                },
+                "ok": true,
+                "message": "Living Room at 30 percent."
+            },
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "pause"
+                },
+                "ok": true,
+                "message": "Paused."
+            }
+        ]
+    },
+    {
+        "id": "034",
+        "category": "combined",
+        "request": "movie night and open netflix",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Movie Night"
+                },
+                "ok": true,
+                "message": "Movie Night scene on."
+            },
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Netflix"
+                },
+                "ok": true,
+                "message": "Opening Netflix on the TV."
+            }
+        ]
+    },
+    {
+        "id": "035",
+        "category": "combined",
+        "request": "bedroom warm and set an alarm for 6:45",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "bedroom",
+                    "white": "warm"
+                },
+                "ok": true,
+                "message": "Bedroom set to warm."
+            },
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "6:45"
+                },
+                "ok": true,
+                "message": "Alarm set for 6:45 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "036",
+        "category": "combined",
+        "request": "add butter to the shopping list and remind me at 5 to buy it",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "butter"
+                },
+                "ok": true,
+                "message": "I've added butter to the shopping list."
+            },
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "buy butter",
+                    "time": "17:00"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you tomorrow at 17:00 to buy butter."
+            }
+        ]
+    },
+    {
+        "id": "037",
+        "category": "combined",
+        "request": "everything off downstairs and turn the tv off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "downstairs",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Downstairs off."
+            },
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "TV off."
+            }
+        ]
+    },
+    {
+        "id": "038",
+        "category": "combined",
+        "request": "hallway on, kitchen off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "hallway",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Hallway on."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Kitchen off."
+            }
+        ]
+    },
+    {
+        "id": "039",
+        "category": "combined",
+        "request": "set timers for 5 and 12 minutes",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "300"
+                },
+                "ok": true,
+                "message": "Timer set for 5 minutes."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "720"
+                },
+                "ok": true,
+                "message": "Timer set for 12 minutes."
+            }
+        ]
+    },
+    {
+        "id": "040",
+        "category": "combined",
+        "request": "dim the kitchen and turn the volume down",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "brightness_change": "-20"
+                },
+                "ok": true,
+                "message": "Kitchen dimmed."
+            },
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "volume_down"
+                },
+                "ok": true,
+                "message": "Volume down."
+            }
+        ]
+    },
+    {
+        "id": "041",
+        "category": "combined",
+        "request": "relax scene, and a reminder in an hour to stretch",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Relax"
+                },
+                "ok": true,
+                "message": "Relax scene on."
+            },
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "stretch",
+                    "in": "1 hour"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you in 1 hour to stretch."
+            }
+        ]
+    },
+    {
+        "id": "042",
+        "category": "combined",
+        "request": "add tea to the shopping list and call the bank to my to-do",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "tea"
+                },
+                "ok": true,
+                "message": "I've added tea to the shopping list."
+            },
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "todo",
+                    "items": "call the bank"
+                },
+                "ok": true,
+                "message": "I've added call the bank to the to-do list."
+            }
+        ]
+    },
+    {
+        "id": "043",
+        "category": "combined",
+        "request": "bedside lamp red and wardrobe off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "bedside lamp",
+                    "color": "red"
+                },
+                "ok": true,
+                "message": "Bedside Lamp set to red."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "wardrobe",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Wardrobe off."
+            }
+        ]
+    },
+    {
+        "id": "044",
+        "category": "combined",
+        "request": "turn the tv on and open disney",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "TV on."
+            },
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Disney+"
+                },
+                "ok": true,
+                "message": "Opening Disney+ on the TV."
+            }
+        ]
+    },
+    {
+        "id": "045",
+        "category": "combined",
+        "request": "kitchen to 100 percent, dining room to 50",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "brightness": "100"
+                },
+                "ok": true,
+                "message": "Kitchen at 100 percent."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "dining room",
+                    "brightness": "50"
+                },
+                "ok": true,
+                "message": "Dining Pendant at 50 percent."
+            }
+        ]
+    },
+    {
+        "id": "046",
+        "category": "combined",
+        "request": "lights off, tv off and an alarm for 7",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "all",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "All lights off."
+            },
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "TV off."
+            },
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "7:00"
+                },
+                "ok": true,
+                "message": "Alarm set for 7:00 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "047",
+        "category": "combined",
+        "request": "floor lamp cool white and 60 percent",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "floor lamp",
+                    "white": "cool"
+                },
+                "ok": true,
+                "message": "Floor Lamp set to cool."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "floor lamp",
+                    "brightness": "60"
+                },
+                "ok": true,
+                "message": "Floor Lamp at 60 percent."
+            }
+        ]
+    },
+    {
+        "id": "048",
+        "category": "combined",
+        "request": "remind me at 8 tomorrow to take the bins out and set an alarm for 7:30",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "take the bins out",
+                    "time": "8:00",
+                    "day": "tomorrow"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you tomorrow at 8:00 to take the bins out."
+            },
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "7:30",
+                    "day": "tomorrow"
+                },
+                "ok": true,
+                "message": "Alarm set for 7:30 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "049",
+        "category": "combined",
+        "request": "timer for 3 minutes and kitchen on",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "180"
+                },
+                "ok": true,
+                "message": "Timer set for 3 minutes."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Kitchen on."
+            }
+        ]
+    },
+    {
+        "id": "050",
+        "category": "combined",
+        "request": "add milk, cheese and apples to the list and dinner scene",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "milk, cheese and apples"
+                },
+                "ok": true,
+                "message": "I've added milk, cheese and apples to the shopping list."
+            },
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Dinner"
+                },
+                "ok": true,
+                "message": "Dinner scene on."
+            }
+        ]
+    },
+    {
+        "id": "051",
+        "category": "combined",
+        "request": "upstairs off and downstairs on",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "upstairs",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Upstairs off."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "downstairs",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Downstairs on."
+            }
+        ]
+    },
+    {
+        "id": "052",
+        "category": "combined",
+        "request": "mute the tv and dim the living room to 10",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "mute"
+                },
+                "ok": true,
+                "message": "Okay."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "living room",
+                    "brightness": "10"
+                },
+                "ok": true,
+                "message": "Living Room at 10 percent."
+            }
+        ]
+    },
+    {
+        "id": "053",
+        "category": "combined",
+        "request": "set an alarm for 6 and a timer for 25 minutes",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "6:00"
+                },
+                "ok": true,
+                "message": "Alarm set for 6:00 tomorrow."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "1500"
+                },
+                "ok": true,
+                "message": "Timer set for 25 minutes."
+            }
+        ]
+    },
+    {
+        "id": "054",
+        "category": "combined",
+        "request": "add eggs to the shopping list, I already have milk",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "eggs and milk"
+                },
+                "ok": true,
+                "message": "I've added eggs to the shopping list. Milk is already on it."
+            }
+        ]
+    },
+    {
+        "id": "055",
+        "category": "combined",
+        "request": "hallway off, sofa spots on and tv volume 15",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "hallway",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Hallway off."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "sofa spots",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Sofa Spots on."
+            },
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "set_volume",
+                    "amount": "15"
+                },
+                "ok": true,
+                "message": "TV volume 15 percent."
+            }
+        ]
+    },
+    {
+        "id": "056",
+        "category": "failure",
+        "request": "turn on the garage light",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "garage",
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "I couldn't find a light called garage."
+            }
+        ]
+    },
+    {
+        "id": "057",
+        "category": "failure",
+        "request": "pause the tv",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "pause"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            }
+        ]
+    },
+    {
+        "id": "058",
+        "category": "failure",
+        "request": "turn on the tv",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            }
+        ]
+    },
+    {
+        "id": "059",
+        "category": "failure",
+        "request": "party scene",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Party"
+                },
+                "ok": false,
+                "message": "I couldn't find a scene called Party."
+            }
+        ]
+    },
+    {
+        "id": "060",
+        "category": "failure",
+        "request": "open photos on the tv",
+        "steps": [
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Photos"
+                },
+                "ok": false,
+                "message": "I don't see Photos on the TV. Say the app's name as it appears, or add it in Settings under TV."
+            }
+        ]
+    },
+    {
+        "id": "061",
+        "category": "failure",
+        "request": "hallway on",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "hallway",
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "The Hallway light isn't responding."
+            }
+        ]
+    },
+    {
+        "id": "062",
+        "category": "failure",
+        "request": "take bananas off the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "remove",
+                    "list": "shopping",
+                    "items": "bananas"
+                },
+                "ok": false,
+                "message": "Bananas isn't on the shopping list."
+            }
+        ]
+    },
+    {
+        "id": "063",
+        "category": "failure",
+        "request": "remind me in two months to renew the car insurance",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "renew the car insurance",
+                    "in": "60 days"
+                },
+                "ok": false,
+                "message": "When should I remind you?"
+            }
+        ]
+    },
+    {
+        "id": "064",
+        "category": "failure",
+        "request": "set an alarm for 5 today",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "5:00",
+                    "day": "today"
+                },
+                "ok": false,
+                "message": "That time has already passed today."
+            }
+        ]
+    },
+    {
+        "id": "065",
+        "category": "failure",
+        "request": "cancel the alarm at 8",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "cancel",
+                    "time": "8:00"
+                },
+                "ok": false,
+                "message": "You don't have an alarm at 8:00."
+            }
+        ]
+    },
+    {
+        "id": "066",
+        "category": "failure",
+        "request": "cancel my reminder about the dentist",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "cancel",
+                    "about": "dentist"
+                },
+                "ok": false,
+                "message": "I couldn't find a reminder about dentist."
+            }
+        ]
+    },
+    {
+        "id": "067",
+        "category": "failure",
+        "request": "snooze",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "snooze"
+                },
+                "ok": false,
+                "message": "No alarm is ringing."
+            }
+        ]
+    },
+    {
+        "id": "068",
+        "category": "failure",
+        "request": "turn off the lights",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "those",
+                    "action": "off"
+                },
+                "ok": false,
+                "message": "I couldn't find a light called those."
+            }
+        ]
+    },
+    {
+        "id": "069",
+        "category": "failure",
+        "request": "what's the weather",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {},
+                "ok": false,
+                "message": "I can't reach the weather service."
+            }
+        ]
+    },
+    {
+        "id": "070",
+        "category": "failure",
+        "request": "volume up",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "volume_up"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            }
+        ]
+    },
+    {
+        "id": "071",
+        "category": "failure",
+        "request": "lights on in the kitchen",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "I'm not sure which lights or scene you mean. Please say the name."
+            }
+        ]
+    },
+    {
+        "id": "072",
+        "category": "partial",
+        "request": "turn on the tv and the floor lamp",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "floor lamp",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Floor Lamp on."
+            }
+        ]
+    },
+    {
+        "id": "073",
+        "category": "partial",
+        "request": "kitchen off and the garage off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Kitchen off."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "garage",
+                    "action": "off"
+                },
+                "ok": false,
+                "message": "I couldn't find a light called garage."
+            }
+        ]
+    },
+    {
+        "id": "074",
+        "category": "partial",
+        "request": "movie night and open zattoo",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Movie Night"
+                },
+                "ok": true,
+                "message": "Movie Night scene on."
+            },
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Zattoo"
+                },
+                "ok": false,
+                "message": "I don't see Zattoo on the TV. Say the app's name as it appears, or add it in Settings under TV."
+            }
+        ]
+    },
+    {
+        "id": "075",
+        "category": "partial",
+        "request": "hallway and kitchen on",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "hallway",
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "The Hallway light isn't responding."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "on"
+                },
+                "ok": true,
+                "message": "Kitchen on."
+            }
+        ]
+    },
+    {
+        "id": "076",
+        "category": "partial",
+        "request": "pause the tv and set a timer for 4 minutes",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "pause"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "240"
+                },
+                "ok": true,
+                "message": "Timer set for 4 minutes."
+            }
+        ]
+    },
+    {
+        "id": "077",
+        "category": "partial",
+        "request": "take milk and bananas off the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "remove",
+                    "list": "shopping",
+                    "items": "milk and bananas"
+                },
+                "ok": true,
+                "message": "I've taken milk off the shopping list. Bananas isn't on the shopping list."
+            }
+        ]
+    },
+    {
+        "id": "078",
+        "category": "partial",
+        "request": "party scene and dim the living room",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {
+                    "scene": "Party"
+                },
+                "ok": false,
+                "message": "I couldn't find a scene called Party."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "living room",
+                    "brightness_change": "-20"
+                },
+                "ok": true,
+                "message": "Living Room dimmed."
+            }
+        ]
+    },
+    {
+        "id": "079",
+        "category": "partial",
+        "request": "alarm at 5 today and a timer for 10 minutes",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "5:00",
+                    "day": "today"
+                },
+                "ok": false,
+                "message": "That time has already passed today."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start",
+                    "seconds": "600"
+                },
+                "ok": true,
+                "message": "Timer set for 10 minutes."
+            }
+        ]
+    },
+    {
+        "id": "080",
+        "category": "partial",
+        "request": "bedroom off, attic off",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "bedroom",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Bedroom off."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "attic",
+                    "action": "off"
+                },
+                "ok": false,
+                "message": "I couldn't find a light called attic."
+            }
+        ]
+    },
+    {
+        "id": "081",
+        "category": "partial",
+        "request": "turn the tv off and the lights off",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "off"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "all",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "All lights off."
+            }
+        ]
+    },
+    {
+        "id": "082",
+        "category": "partial",
+        "request": "add rice to the shopping list and open photos",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping",
+                    "items": "rice"
+                },
+                "ok": true,
+                "message": "I've added rice to the shopping list."
+            },
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Photos"
+                },
+                "ok": false,
+                "message": "I don't see Photos on the TV. Say the app's name as it appears, or add it in Settings under TV."
+            }
+        ]
+    },
+    {
+        "id": "083",
+        "category": "partial",
+        "request": "remind me to call the vet in 3 hours and cancel my dentist reminder",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "call the vet",
+                    "in": "3 hours"
+                },
+                "ok": true,
+                "message": "OK, I'll remind you in 3 hours to call the vet."
+            },
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "cancel",
+                    "about": "dentist"
+                },
+                "ok": false,
+                "message": "I couldn't find a reminder about dentist."
+            }
+        ]
+    },
+    {
+        "id": "084",
+        "category": "partial",
+        "request": "living room 50 percent and the hallway on",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "living room",
+                    "brightness": "50"
+                },
+                "ok": true,
+                "message": "Living Room at 50 percent."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "hallway",
+                    "action": "on"
+                },
+                "ok": false,
+                "message": "The Hallway light isn't responding."
+            }
+        ]
+    },
+    {
+        "id": "085",
+        "category": "partial",
+        "request": "open netflix and dim the kitchen",
+        "steps": [
+            {
+                "tool": "open_tv_app",
+                "args": {
+                    "app": "Netflix"
+                },
+                "ok": false,
+                "message": "The TV isn't reachable."
+            },
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "brightness_change": "-20"
+                },
+                "ok": true,
+                "message": "Kitchen dimmed."
+            }
+        ]
+    },
+    {
+        "id": "086",
+        "category": "partial",
+        "request": "cancel my timer and set an alarm for 6:15",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "cancel"
+                },
+                "ok": false,
+                "message": "There's no timer running."
+            },
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set",
+                    "time": "6:15"
+                },
+                "ok": true,
+                "message": "Alarm set for 6:15 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "087",
+        "category": "lookup",
+        "request": "are any lights on?",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {},
+                "ok": true,
+                "message": "Kitchen Island at 80 percent, Sofa Spots at 80 percent are on. The TV is on, showing Netflix."
+            }
+        ]
+    },
+    {
+        "id": "088",
+        "category": "lookup",
+        "request": "is the kitchen on?",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {
+                    "target": "kitchen"
+                },
+                "ok": true,
+                "message": "Kitchen Island at 80 percent is on."
+            }
+        ]
+    },
+    {
+        "id": "089",
+        "category": "lookup",
+        "request": "is the bedroom light on",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {
+                    "target": "bedroom"
+                },
+                "ok": true,
+                "message": "Bedroom is off."
+            }
+        ]
+    },
+    {
+        "id": "090",
+        "category": "lookup",
+        "request": "what's on in the house",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {},
+                "ok": true,
+                "message": "Kitchen Island at 80 percent, Floor Lamp at 35 percent, Sofa Spots at 80 percent, Hallway at 100 percent are on. The TV is on, showing Netflix."
+            }
+        ]
+    },
+    {
+        "id": "091",
+        "category": "lookup",
+        "request": "is everything off?",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {},
+                "ok": true,
+                "message": "All lights are off. The TV is off."
+            }
+        ]
+    },
+    {
+        "id": "092",
+        "category": "lookup",
+        "request": "is the tv on",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {
+                    "target": "tv"
+                },
+                "ok": true,
+                "message": "The TV is on, showing Netflix."
+            }
+        ]
+    },
+    {
+        "id": "093",
+        "category": "lookup",
+        "request": "is the tv on",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {
+                    "target": "tv"
+                },
+                "ok": true,
+                "message": "The TV isn't reachable."
+            }
+        ]
+    },
+    {
+        "id": "094",
+        "category": "lookup",
+        "request": "what lights are on",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {},
+                "ok": true,
+                "message": "8 lights are on. The TV is on, showing Netflix."
+            }
+        ]
+    },
+    {
+        "id": "095",
+        "category": "lookup",
+        "request": "what alarms do I have",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "list"
+                },
+                "ok": true,
+                "message": "You have 3 alarms: 6:30 tomorrow, 8:00 on Saturday and 7:15 on Monday."
+            }
+        ]
+    },
+    {
+        "id": "096",
+        "category": "lookup",
+        "request": "do I have an alarm set",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "list"
+                },
+                "ok": true,
+                "message": "You have one alarm, at 7:00 tomorrow."
+            }
+        ]
+    },
+    {
+        "id": "097",
+        "category": "lookup",
+        "request": "any alarms?",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "list"
+                },
+                "ok": true,
+                "message": "You have no alarms set."
+            }
+        ]
+    },
+    {
+        "id": "098",
+        "category": "lookup",
+        "request": "what are my reminders",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "list"
+                },
+                "ok": true,
+                "message": "You have 2 reminders: call mum at 20:00 and water the plants tomorrow at 9:00."
+            }
+        ]
+    },
+    {
+        "id": "099",
+        "category": "lookup",
+        "request": "any reminders",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "list"
+                },
+                "ok": true,
+                "message": "You have no reminders."
+            }
+        ]
+    },
+    {
+        "id": "100",
+        "category": "lookup",
+        "request": "what's on the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "read",
+                    "list": "shopping"
+                },
+                "ok": true,
+                "message": "On the shopping list: milk, eggs and bread."
+            }
+        ]
+    },
+    {
+        "id": "101",
+        "category": "lookup",
+        "request": "read my to-do list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "read",
+                    "list": "todo"
+                },
+                "ok": true,
+                "message": "On the to-do list: call the plumber and renew the passport."
+            }
+        ]
+    },
+    {
+        "id": "102",
+        "category": "lookup",
+        "request": "what's on the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "read",
+                    "list": "shopping"
+                },
+                "ok": true,
+                "message": "The shopping list is empty."
+            }
+        ]
+    },
+    {
+        "id": "103",
+        "category": "lookup",
+        "request": "read the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "read",
+                    "list": "shopping"
+                },
+                "ok": true,
+                "message": "On the shopping list: milk, eggs, bread, butter, cheese, apples, pears, rice, pasta, tomatoes, onions and garlic."
+            }
+        ]
+    },
+    {
+        "id": "104",
+        "category": "lookup",
+        "request": "how long is left on the timer",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "status"
+                },
+                "ok": true,
+                "message": "9 minutes left."
+            }
+        ]
+    },
+    {
+        "id": "105",
+        "category": "lookup",
+        "request": "any timers running",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "status"
+                },
+                "ok": true,
+                "message": "There's no timer running."
+            }
+        ]
+    },
+    {
+        "id": "106",
+        "category": "lookup",
+        "request": "what time is it",
+        "steps": [
+            {
+                "tool": "get_time",
+                "args": {
+                    "what": "time"
+                },
+                "ok": true,
+                "message": "It's 6:00 PM."
+            }
+        ]
+    },
+    {
+        "id": "107",
+        "category": "lookup",
+        "request": "what's the date today",
+        "steps": [
+            {
+                "tool": "get_time",
+                "args": {
+                    "what": "date"
+                },
+                "ok": true,
+                "message": "It's Wednesday, November 25."
+            }
+        ]
+    },
+    {
+        "id": "108",
+        "category": "lookup",
+        "request": "what's the weather like",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {},
+                "ok": true,
+                "message": "It's 7 degrees and overcast. Today's high is 9, low 4. 70 percent chance of rain."
+            }
+        ]
+    },
+    {
+        "id": "109",
+        "category": "lookup",
+        "request": "weather tomorrow",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {
+                    "day": "tomorrow"
+                },
+                "ok": true,
+                "message": "Tomorrow: partly cloudy, 2 to 8 degrees."
+            }
+        ]
+    },
+    {
+        "id": "110",
+        "category": "lookup",
+        "request": "do I need an umbrella today",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {},
+                "ok": true,
+                "message": "It's 7 degrees and overcast. Today's high is 9, low 4. 70 percent chance of rain."
+            }
+        ]
+    },
+    {
+        "id": "111",
+        "category": "lookup",
+        "request": "what's the weather in Lisbon",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {
+                    "location": "Lisbon"
+                },
+                "ok": true,
+                "message": "It's 16 degrees and mostly clear in Lisbon. Today's high is 18, low 12."
+            }
+        ]
+    },
+    {
+        "id": "112",
+        "category": "lookup",
+        "request": "is the kitchen on and what time is it",
+        "steps": [
+            {
+                "tool": "home_status",
+                "args": {
+                    "target": "kitchen"
+                },
+                "ok": true,
+                "message": "Kitchen Island at 80 percent is on."
+            },
+            {
+                "tool": "get_time",
+                "args": {
+                    "what": "time"
+                },
+                "ok": true,
+                "message": "It's 6:00 PM."
+            }
+        ]
+    },
+    {
+        "id": "113",
+        "category": "lookup",
+        "request": "what's the weather and is anything on",
+        "steps": [
+            {
+                "tool": "get_weather",
+                "args": {},
+                "ok": true,
+                "message": "It's 7 degrees and overcast. Today's high is 9, low 4. 70 percent chance of rain."
+            },
+            {
+                "tool": "home_status",
+                "args": {},
+                "ok": true,
+                "message": "Kitchen Island at 80 percent, Sofa Spots at 80 percent are on. The TV is on, showing Netflix."
+            }
+        ]
+    },
+    {
+        "id": "114",
+        "category": "ask",
+        "request": "set a timer",
+        "steps": [
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start"
+                },
+                "ok": false,
+                "message": "How long should the timer be?"
+            }
+        ]
+    },
+    {
+        "id": "115",
+        "category": "ask",
+        "request": "set an alarm",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "set"
+                },
+                "ok": false,
+                "message": "What time should the alarm be?"
+            }
+        ]
+    },
+    {
+        "id": "116",
+        "category": "ask",
+        "request": "cancel my alarm",
+        "steps": [
+            {
+                "tool": "alarm",
+                "args": {
+                    "action": "cancel"
+                },
+                "ok": false,
+                "message": "You have 2 alarms, 6:30 tomorrow and 9:00 on Saturday. Which one should I cancel?"
+            }
+        ]
+    },
+    {
+        "id": "117",
+        "category": "ask",
+        "request": "cancel my reminder",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "cancel"
+                },
+                "ok": false,
+                "message": "You have 2 reminders. Which one should I cancel?"
+            }
+        ]
+    },
+    {
+        "id": "118",
+        "category": "ask",
+        "request": "add to the shopping list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "add",
+                    "list": "shopping"
+                },
+                "ok": false,
+                "message": "What should I add to the shopping list?"
+            }
+        ]
+    },
+    {
+        "id": "119",
+        "category": "ask",
+        "request": "remind me",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add"
+                },
+                "ok": false,
+                "message": "What should I remind you about?"
+            }
+        ]
+    },
+    {
+        "id": "120",
+        "category": "ask",
+        "request": "activate the scene",
+        "steps": [
+            {
+                "tool": "activate_scene",
+                "args": {},
+                "ok": false,
+                "message": "Which scene?"
+            }
+        ]
+    },
+    {
+        "id": "121",
+        "category": "ask",
+        "request": "open an app on the tv",
+        "steps": [
+            {
+                "tool": "open_tv_app",
+                "args": {},
+                "ok": false,
+                "message": "Which app?"
+            }
+        ]
+    },
+    {
+        "id": "122",
+        "category": "ask",
+        "request": "tv volume",
+        "steps": [
+            {
+                "tool": "control_tv",
+                "args": {
+                    "action": "set_volume"
+                },
+                "ok": false,
+                "message": "What volume?"
+            }
+        ]
+    },
+    {
+        "id": "123",
+        "category": "ask",
+        "request": "kitchen off and set a timer",
+        "steps": [
+            {
+                "tool": "control_lights",
+                "args": {
+                    "target": "kitchen",
+                    "action": "off"
+                },
+                "ok": true,
+                "message": "Kitchen off."
+            },
+            {
+                "tool": "timer",
+                "args": {
+                    "action": "start"
+                },
+                "ok": false,
+                "message": "How long should the timer be?"
+            }
+        ]
+    },
+    {
+        "id": "124",
+        "category": "ask",
+        "request": "remind me to call the dentist",
+        "steps": [
+            {
+                "tool": "reminder",
+                "args": {
+                    "action": "add",
+                    "text": "call the dentist"
+                },
+                "ok": false,
+                "message": "When should I remind you?"
+            }
+        ]
+    },
+    {
+        "id": "125",
+        "category": "ask",
+        "request": "take something off the to-do list",
+        "steps": [
+            {
+                "tool": "lists",
+                "args": {
+                    "action": "remove",
+                    "list": "todo"
+                },
+                "ok": false,
+                "message": "What should I take off the to-do list?"
+            }
+        ]
+    }
+]
