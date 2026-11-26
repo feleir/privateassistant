@@ -248,13 +248,14 @@ class VoiceFeedbackScreenshotTest {
         assertEquals(0, overlays())
     }
 
-    /** Settings → Voice → Voice feedback, and choosing one applies it. */
+    /** Settings → Display → Voice feedback, and choosing one applies it. */
     @Test
     fun theChoiceInSettings() {
         populate("edge", "paper")
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("Voice")[0].performClick()
+        compose.onAllNodesWithText("Display")[0].performClick()
+        compose.onNodeWithText("Voice feedback").performClick()
         compose.onNodeWithText("Bar only").performScrollTo()
         compose.onNodeWithText("Spotlight").performClick()
         compose.waitForIdle()

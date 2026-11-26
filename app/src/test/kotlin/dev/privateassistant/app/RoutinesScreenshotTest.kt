@@ -3,6 +3,7 @@ package dev.privateassistant.app
 import android.Manifest
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -33,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Calendar
 
-/** Settings → Routines, the routine editor, "press the button now" and switch presses on Status, in Midnight and Paper. */
+/** Settings → Routines, the routine editor, "press the button now" and switch presses under Lights, in Midnight and Paper. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
@@ -160,6 +161,9 @@ class RoutinesScreenshotTest {
     @Test
     fun statusShowsSwitchPresses() {
         populate()
+        // Settings → Your home → Lights, under the lights.
+        compose.onAllNodesWithText("Your home")[0].performClick()
+        compose.onNodeWithText("Lights").performClick()
         compose.onNodeWithText("No button presses have reached this tablet", substring = true).performScrollTo()
         shot("43-status-no-switch-presses-midnight")
         val base = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 21, 4, 10) }.timeInMillis
@@ -168,7 +172,7 @@ class RoutinesScreenshotTest {
         graph.routines.showPressForPreview(SwitchPress(7, "Kitchen switch", 1, SwitchPress.HOLD, base + 65_000))
         graph.routines.showPressForPreview(SwitchPress(7, "Kitchen switch", 1, SwitchPress.RELEASE_AFTER_HOLD, base + 66_200))
         compose.waitForIdle()
-        compose.onNodeWithText("Run setup again").performScrollTo()
+        compose.onAllNodesWithText("Kitchen switch, button 1").onLast().performScrollTo()
         shots("43-status-switch-presses")
     }
 }

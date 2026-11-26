@@ -15,6 +15,9 @@ object Favourites {
 
     fun remove(list: List<String>, key: String): List<String> = list - key
 
+    /** Press and hold, or a tap while editing: pins [key], or unpins it if it was pinned. Full lists stay as they are. */
+    fun toggle(list: List<String>, key: String): List<String> = if (key in list) remove(list, key) else add(list, key)
+
     /** Moves [key] one place earlier ([by] = -1) or later ([by] = 1). */
     fun move(list: List<String>, key: String, by: Int): List<String> {
         val from = list.indexOf(key)

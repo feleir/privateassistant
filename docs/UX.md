@@ -67,7 +67,7 @@ All five agreed on the core problems:
 **Idle** ([11](ux/proposed/11-idle-day.png), [12](ux/proposed/12-idle-night.png), [45](ux/proposed/45-ringing-alarm-over-idle.png))
 
 - Android's screen saver, provided by the app ("Private Assistant clock"), after the screen timeout while charging: clock, date, temperature, what is on, the next alarm and timers on black, drifting slightly each minute. Dimmer and warmer between 22:00 and 07:00. A problem is still shown as one line. A touch, the wake phrase or a ringing alarm brings the dashboard back.
-- Settings → This tablet says whether it is the chosen screen saver and opens Android's setting ([65](ux/proposed/65-settings-screen-saver.png)).
+- Settings → Display → Screen saver says whether it is the chosen screen saver and opens Android's setting ([65](ux/proposed/65-settings-screen-saver.png)).
 
 **Lock screen** ([63](ux/proposed/63-dashboard-over-lock-screen.png), [64](ux/proposed/64-setup-unlock-first.png))
 
@@ -80,12 +80,18 @@ All five agreed on the core problems:
 - An unfinished step offers "Skip for now"; "Next" appears only once the step is done.
 - Turning voice on, allowing the microphone and downloading 258 MB are three separate, stated actions.
 
-**Settings** ([18](ux/proposed/18-settings-status.png)–[21](ux/proposed/21-settings-advanced.png))
+**Settings** ([overview](ux/proposed/85-settings-overview.png), [needs you](ux/proposed/85-settings-overview-needs-you.png), [silent lights](ux/proposed/85-settings-overview-silent-lights.png), [your home](ux/proposed/85-settings-home.png), [voice](ux/proposed/85-settings-voice.png), [display](ux/proposed/85-settings-display.png), [tablet & privacy](ux/proposed/85-settings-tablet.png))
 
-- Two panes. Status is first: one row per dependency with its state, a plain-language cause and the action that fixes it. The same list feeds the warnings on Home.
-- "Connecting" and "TV not answering (it may be off)" are neutral, not warnings.
-- Installer-only items are under Advanced. Removing a network, TV or model asks first.
+- Five groups, by who uses them: Overview; Your home (rooms, lights, TV, TV apps, routines, this tablet's room); Voice (the switch, wake phrase, speech); Display (theme, voice feedback, screen saver, weather); Tablet & privacy (home screen, Do Not Disturb access, PIN, privacy, downloads, and Advanced for the installer). A group's page is a short list of rows, each with its value; a row opens its page, with the way back above its title.
+- Overview puts what needs you first: real faults and permission requests, each as a card with its one action. Below, every part's state at a glance in a word or two ("8 lights", "Connected"); a tile explains itself only when something is not simply working. The same health list feeds the warning on Home.
+- Lights that don't answer are a Settings-only matter, and even there neutral: "7 of 8 answering — No signal from Wardrobe. Check the wall switch." on their tile and under Lights, never an action card. "Connecting" and "TV off or asleep" are neutral too.
+- One line of help per control at most; longer explanations are behind "About this". Removing a network, TV or the PIN asks first; removing a download is an ordinary button.
 - The privacy page lists exactly what uses the internet, and was corrected against the code in round two.
+
+**Apps** ([favourites and every app](ux/proposed/86-apps.png), [searching](ux/proposed/86-apps-searching.png), [editing](ux/proposed/86-apps-editing.png), [none pinned](ux/proposed/86-apps-none-chosen.png), [Paper](ux/proposed/86-apps-paper.png))
+
+- One page: the household's favourites as large tiles on top, every installed app A to Z below, and a search field whose keyboard comes up only when it is tapped.
+- Press and hold any app to pin or unpin it. Edit (for anyone who can't long-press) marks every app, pins with a tap, and adds arrows to reorder the favourites.
 
 ## What the second round changed
 
@@ -210,7 +216,7 @@ From [`ux/UX-CRITIQUE-M3.md`](ux/UX-CRITIQUE-M3.md) §6 phase 1. Renders: [light
 - **No snap back** (critique #2, the part that is UI only). After a drag, tap or − / +, the bar and the light's "35%" show the new level at once and hold it until the lights report it, or 2.5 s pass. Quick − / + taps step on from what is shown, so they no longer resend the old level. Pending, failed and Retry states are phase 2.
 - **A visible switch** (critique #3, #4). Each room card shows an M3 `Switch` (bulb in the thumb, dark track and amber thumb on a lit card) beside "On 80%"; the whole card stays the touch target and the one TalkBack switch. Off cards always say "Tap to turn on"; lit cards still say "Tap the card to turn off" only until the first tap. In the room panel each light is a list row with a trailing `Switch` (the whole 72 dp row toggles), its level or "Off" or "No signal" in words, and its bar and white tone only while it is on. The panel shows "More below" when a light is cut off.
 - **Dimming a partly lit room changes only the lit lights** (critique #7). A level sent to an off light turns it on, so "1 of 2 on" dimmed used to light the other one. Brightness now goes to the lit lights one by one; the Casambi group is used only when every light is lit (`Room.levelTargets`, `HomeLogicTest`).
-- **System Back goes one level back** (critique #5). It closes any side panel (room, TV remote, alarms and lists, forecast), leaves All apps / Choose apps, leaves the routine editor and a room rename, returns from a Settings page to Status, and steps back through setup. Only then does it go to Home, and on Home it does nothing. `BackNavigationTest` covers the room panel and Settings.
+- **System Back goes one level back** (critique #5). It closes any side panel (room, TV remote, alarms and lists, forecast), leaves Apps' editing and clears its search, leaves the routine editor and a room rename, returns from a Settings page to its group and from a group to Overview, and steps back through setup. Only then does it go to Home, and on Home it does nothing. `BackNavigationTest` covers the room panel and Settings.
 - TalkBack: the bar reads "Kitchen brightness, 40%" and can be set directly; the card and light rows are switches with their state in words.
 
 ## Not done

@@ -101,14 +101,20 @@ class A11ySemanticsTest {
     fun everySettingsPageHasHeadings() {
         show()
         compose.onNodeWithText("Settings").performClick()
+        // Every page, reached as a person would: its group in the list, then (for a page in a group) its row.
         for (section in SettingsSection.entries) {
-            compose.onAllNodesWithText(section.title)[0].performClick()
+            compose.onAllNodesWithText(section.group.title)[0].performClick()
             compose.waitForIdle()
+            if (!section.isGroupPage) {
+                compose.onNodeWithText(section.title).performClick()
+                compose.waitForIdle()
+            }
             // "Settings" and the page's own title at least; TalkBack users jump between them.
             val headings = compose.onAllNodes(isHeading()).fetchSemanticsNodes().size
             assertTrue("${section.title} has $headings headings", headings >= 2)
         }
-        compose.onAllNodesWithText("Privacy")[0].performClick()
+        compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
+        compose.onNodeWithText("Privacy").performClick()
         compose.waitForIdle()
         // Privacy is split into sections, each a heading.
         assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().size >= 4)

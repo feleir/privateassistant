@@ -214,7 +214,7 @@ class ScreenshotTest {
         show()
         shot("26-theme-paper-no-signal")
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("This tablet")[0].performClick()
+        group("Display")
         shot("27-settings-appearance")
     }
 
@@ -228,7 +228,7 @@ class ScreenshotTest {
         // Settings stays shut: the unlock was cancelled.
         compose.onNodeWithText("Settings").performClick()
         compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithText("Privacy").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Tablet & privacy").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -244,8 +244,9 @@ class ScreenshotTest {
         populate()
         show()
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("This tablet")[0].performClick()
-        compose.onNodeWithText("Open screen saver settings").performScrollTo()
+        group("Display")
+        compose.onNodeWithText("Screen saver").performClick()
+        compose.onNodeWithText("Open screen saver settings").assertIsDisplayed()
         shot("65-settings-screen-saver")
     }
 
@@ -338,14 +339,126 @@ class ScreenshotTest {
         show()
         compose.onNodeWithText("Settings").performClick()
         shot("18-settings-status")
-        // The silent light that Home no longer mentions is reported here.
+        // The silent light that Home no longer mentions is reported here, on its tile, not as an action card.
         compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertExists()
-        compose.onAllNodesWithText("Voice")[0].performClick()
+        group("Voice")
         shot("19-settings-voice")
-        compose.onAllNodesWithText("Privacy")[0].performClick()
+        group("Tablet & privacy")
+        compose.onNodeWithText("Privacy").performClick()
         shot("20-settings-privacy")
-        compose.onAllNodesWithText("Advanced")[0].performClick()
+        group("Tablet & privacy")
+        compose.onNodeWithText("Advanced").performClick()
         shot("21-settings-advanced")
+    }
+
+    /** A group in Settings' list. Its name is also the page's title and the way back from its pages, so the list's comes first. */
+    private fun group(name: String) {
+        compose.onAllNodesWithText(name)[0].performClick()
+        compose.waitForIdle()
+    }
+
+    private fun dndAllowed(allowed: Boolean) {
+        val nm = ApplicationProvider.getApplicationContext<App>().getSystemService(android.app.NotificationManager::class.java)
+        Shadows.shadowOf(nm).setNotificationPolicyAccessGranted(allowed)
+    }
+
+    private fun openSettings() {
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun noScrollCue(what: String) = assertTrue("$what fits without scrolling", compose.onAllNodesWithText("More below").fetchSemanticsNodes().isEmpty())
+
+    /** Settings in five groups (85-settings-*): Overview with nothing to do, then each group's page and a few of their pages. */
+    @Test
+    fun settingsGroups() {
+        populate()
+        allOnline()
+        dndAllowed(true)
+        show()
+        openSettings()
+        compose.onNodeWithText("Everything is working").assertIsDisplayed()
+        // No action cards, and no per-row "Open ›" or "Working" labels: each tile's value is its state.
+        assertTrue(compose.onAllNodesWithText("›", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Working").fetchSemanticsNodes().isEmpty())
+        noScrollCue("Overview")
+        shot("85-settings-overview")
+        for ((name, file) in listOf("Your home" to "home", "Voice" to "voice", "Display" to "display", "Tablet & privacy" to "tablet")) {
+            group(name)
+            noScrollCue(name)
+            shot("85-settings-$file")
+        }
+        // A row opens its page, with the way back above its title; Back goes there too.
+        group("Your home")
+        compose.onNodeWithText("Lights").performClick()
+        shot("85-settings-lights")
+        group("Your home")
+        compose.onNodeWithText("This tablet's room").performClick()
+        shot("85-settings-tablet-room")
+        group("Voice")
+        compose.onNodeWithText("Wake phrase").performClick()
+        noScrollCue("Wake phrase")
+        shot("85-settings-wake-phrase")
+        group("Display")
+        compose.onNodeWithText("Voice feedback").performClick()
+        shot("85-settings-voice-feedback")
+        group("Tablet & privacy")
+        compose.onNodeWithText("Downloads").performClick()
+        shot("85-settings-downloads")
+        // Above a page's title, its group's name is the way back: the list's entry, then that link.
+        compose.onAllNodesWithText("Tablet & privacy")[1].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
+        compose.onNodeWithText("Advanced").assertIsDisplayed()
+    }
+
+    /** A real fault (the microphone taken away) and a permission request: both first, each with its one action. */
+    @Test
+    fun settingsOverviewWhenSomethingNeedsYou() {
+        populate()
+        allOnline()
+        dndAllowed(false)
+        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        show()
+        openSettings()
+        compose.onNodeWithText("2 things need you").assertIsDisplayed()
+        compose.onNodeWithText("This app is not allowed to use the microphone.").assertIsDisplayed()
+        compose.onNodeWithText("Allow Do Not Disturb access").assertIsDisplayed()
+        compose.onNodeWithText("Allow").assertIsDisplayed()
+        shot("85-settings-overview-needs-you")
+        // The fault's button opens its page.
+        compose.onNodeWithText("Fix").performClick()
+        compose.onNodeWithText("Allow the microphone").assertExists()
+    }
+
+    /** Lights that don't answer: on their tile in neutral words, never an action card. */
+    @Test
+    fun settingsOverviewWithSilentLights() {
+        populate()
+        dndAllowed(true)
+        show()
+        openSettings()
+        compose.onNodeWithText("Everything is working").assertIsDisplayed()
+        compose.onNodeWithText("7 of 8 answering").assertIsDisplayed()
+        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Fix").fetchSemanticsNodes().isEmpty())
+        shot("85-settings-overview-silent-lights")
+        // Your home says it the same way, under Lights.
+        group("Your home")
+        compose.onNodeWithText("No signal from Wardrobe. Check the wall switch.").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsInPaper() {
+        populate()
+        allOnline()
+        dndAllowed(true)
+        graph.settings.update { it.copy(theme = "paper") }
+        show()
+        openSettings()
+        shot("85-settings-overview-paper")
+        group("Your home")
+        shot("85-settings-home-paper")
     }
 
     /** Every light reachable, so the shot shows the state under test and not the Wardrobe fault. */

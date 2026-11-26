@@ -87,7 +87,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * How Home is arranged, chosen in Settings → This tablet → Home layout. Every layout reads the same
+ * How Home is arranged, chosen in Settings → Display → Home layout. Every layout reads the same
  * state and uses the same panels (room, remote, forecast, alarms and lists) and the same fault line;
  * only what is large and where it sits differs.
  */

@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 /**
- * The two alternative Home layouts (Settings → This tablet → Home layout) in the same states as the
+ * The two alternative Home layouts (Settings → Display → Home layout) in the same states as the
  * Classic shots 30–36, 40 and 53. Images land in `docs/ux/proposed` as 80-home-clockfirst-*.png and
  * 81-home-bands-*.png.
  */
@@ -304,7 +304,8 @@ class HomeLayoutsScreenshotTest {
         populate(HomeLayout.CLASSIC)
         show()
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("This tablet")[0].performClick()
+        compose.onNodeWithText("Display").performClick()
+        compose.onNodeWithText("Home layout").performClick()
         compose.onNodeWithText("Clock first").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("clock_first", graph.settings.value.homeLayout)

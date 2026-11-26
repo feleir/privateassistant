@@ -98,7 +98,7 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
 }
 
 /**
- * The household's TV apps (Settings → TV), most recently used first, or a few well-known ones until the
+ * The household's TV apps (Settings → Your home → TV apps), most recently used first, or a few well-known ones until the
  * TV has reported any. The order is taken when the panel opens, so a button never moves under a finger.
  */
 @OptIn(ExperimentalLayoutApi::class)

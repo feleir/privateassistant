@@ -120,8 +120,8 @@ class TvAppsScreenshotTest {
     fun settingsTvApps() {
         populate(learned())
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("TV")[0].performClick()
-        compose.onNodeWithText("TV apps").performScrollTo()
+        compose.onAllNodesWithText("Your home")[0].performClick()
+        compose.onNodeWithText("TV apps").performClick()
         shot("61-settings-tv-apps")
         compose.onNodeWithText("Name or package, e.g. Filmin or com.filmin.filmin").performScrollTo().performTextInput("fil")
         // The catalog's apps that match what is typed, as one-tap choices.
