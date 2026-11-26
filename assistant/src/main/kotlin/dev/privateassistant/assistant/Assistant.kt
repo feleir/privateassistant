@@ -8,6 +8,8 @@ import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.Command
+import dev.privateassistant.core.ConvertUnitsTool
+import dev.privateassistant.core.CookingTimeTool
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -462,6 +464,8 @@ class Assistant(
         private val SELF_CONFIRMING = setOf(
             LightsTool.NAME, SceneTool.NAME, TvTool.NAME, TvAppTool.NAME, RunRoutineTool.NAME,
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
+            // Their sentences are the whole answer, from fixed tables.
+            ConvertUnitsTool.NAME, CookingTimeTool.NAME,
         )
 
         /** What a request the command model could not place gets when no language model can take it. */

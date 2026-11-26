@@ -38,6 +38,7 @@ import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Home
+import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.NewsProvider
@@ -142,7 +143,9 @@ class AppGraph(context: Context) {
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-        ) + timeAndLists.tools,
+            // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
+            // nothing calls them, and the short prompt does not list them.
+        ) + timeAndLists.tools + KitchenTools.all(),
     )
 
     /**
