@@ -10,7 +10,10 @@ import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
  * docs/WAKE-WORD.md.
  */
 object WakeCarriers {
-    private val templates = listOf("{w}", "the {w}", "my {w} is here", "is your {w} there", "do you have a {w}", "I like the {w}", "we need a {w}", "and the {w} too")
+    private val templates = listOf(
+        "{w}", "the {w}", "my {w} is here", "is your {w} there", "do you have a {w}", "I like the {w}", "we need a {w}", "and the {w} too",
+        "a new {w}", "this {w} is old", "that {w}", "our {w}", "her {w}", "his big {w}",
+    )
 
     fun sentences(phrase: String): List<String> {
         val last = phrase.trim().split(Regex("\\s+")).last().lowercase()

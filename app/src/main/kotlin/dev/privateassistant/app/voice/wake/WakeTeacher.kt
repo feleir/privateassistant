@@ -97,6 +97,11 @@ class WakeTeacher(
                 while (!f.done) {
                     publish(f, notice)
                     val audio = voice.recordTake()
+                    if (audio == null && action == null && !voice.recordingTakes) {
+                        // The voice loop stopped (switched off, or the microphone failed): nothing more can be recorded.
+                        _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice stopped, so nothing was changed.")
+                        return@launch
+                    }
                     when (action) {
                         Action.REDO -> { f.redoLast(); notice = null }
                         Action.SKIP -> { f.skip(); notice = null }

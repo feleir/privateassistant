@@ -39,12 +39,12 @@ data class PersonalWake(
  * Chooses each keyword line's threshold from the user's takes (the prototype's voice-lab/wakelab.py `calibrate`).
  *
  * pos[l][p] and neg[l][n] are the highest threshold at which line l still fires on take p and on negative n (the
- * user's ordinary talk, the phrase's last word said on its own and in a sentence). Each take goes to the line that
- * separates it best from that line's loudest negative; a take that no line separates by twice [MARGIN] cannot be
- * caught safely and is given up. A line's bar sits midway between its loudest negative and the weakest take it is
- * responsible for, not below [T_MIN] unless that take needs it, and never above [T_MAX]. Lines responsible for no
- * take are left out, except the standard spelling ([standardIndex]), which keeps the default bar (null) for the
- * rest of the household.
+ * user's ordinary talk, the phrase's last word said on its own and in a sentence, the tablet's carrier sentences).
+ * Each take goes to the line that separates it best from that line's loudest negative; a take that no line separates
+ * by twice [MARGIN] cannot be caught safely and is given up. Lines that catch no take best are left out, except the
+ * standard spelling ([standardIndex]), which keeps the default bar (null) for the rest of the household. A kept line's
+ * bar sits midway between its loudest negative and the weakest take it separates safely, not below [T_MIN] unless that
+ * take needs it, and never above [T_MAX].
  */
 object WakeCalibration {
     const val MARGIN = 0.04f
@@ -65,9 +65,9 @@ object WakeCalibration {
         }
         val thresholds = LinkedHashMap<Int, Float?>()
         for (l in 0 until lines) {
-            val mine = owner.filterValues { it == l }.keys.map { pos[l][it] }
-            if (mine.isEmpty()) continue
-            val weakest = mine.min()
+            // A line is kept when it catches some take best; its bar then comes from every take it separates safely.
+            if (l !in owner.values) continue
+            val weakest = (0 until takes).map { pos[l][it] }.filter { it - loudest[l] >= 2 * MARGIN }.min()
             val t = maxOf((loudest[l] + weakest) / 2, minOf(T_MIN, weakest - MARGIN))
             thresholds[l] = minOf(t, T_MAX)
         }
@@ -141,8 +141,11 @@ object WakeKeywords {
     fun file(standard: String, sensitivity: Float, personal: PersonalWake?): String {
         val scale = scale(sensitivity)
         fun line(tokens: String, t: Float) = "$tokens #${String.format(Locale.ROOT, "%.4f", t)} @wake\n"
+        val default = defaultThreshold(sensitivity, standard.split(' ').size)
+        // One person's takes may lower the standard spelling's bar, never raise it: the rest of the household
+        // was not measured.
         val calibratedStandard = personal?.lines?.firstOrNull { it.tokens == standard }?.threshold
-        val sb = StringBuilder(line(standard, calibratedStandard?.let { (it * scale).coerceIn(0.02f, 0.9f) } ?: defaultThreshold(sensitivity, standard.split(' ').size)))
+        val sb = StringBuilder(line(standard, calibratedStandard?.let { minOf((it * scale).coerceIn(0.02f, 0.9f), default) } ?: default))
         for (l in personal?.lines.orEmpty()) {
             val t = l.threshold ?: continue
             if (l.tokens == standard) continue

@@ -563,6 +563,9 @@ class VoiceController(
         return running
     }
 
+    /** True while teaching and the loop that records the takes is running. */
+    val recordingTakes: Boolean get() = teaching && running
+
     fun endTeaching() {
         teaching = false
         take?.complete(null)

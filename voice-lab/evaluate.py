@@ -13,7 +13,7 @@ Configs:
   personal    the standard spelling plus the user's decoded takes, each with its own calibrated threshold
 
 Run:  ~/.cache/privateassistant-wake-venv/bin/python -I voice-lab/evaluate.py MODEL_DIR AUDIO_DIR LESSAC_DIR OUT.json [SPEAKER ...]
-Env:  JOBS (2), ENROL_TAKES (6), MIN_SEEN (2), CARRIERS (1: the app's carrier sentences; 0: only the words alone)
+Env:  JOBS (2), ENROL_TAKES (6), MIN_SEEN (2), CARRIERS (2: the app's carrier sentences, as WakeCarriers; 1: the first, smaller set; 0: only the word alone)
 """
 import glob
 import json
@@ -32,7 +32,7 @@ TODAY = 0.25
 LOW_FIXED = 0.12
 ENROL_TAKES = int(os.environ.get("ENROL_TAKES", "6"))
 MIN_SEEN = int(os.environ.get("MIN_SEEN", "2"))
-CARRIERS = os.environ.get("CARRIERS", "1") == "1"
+CARRIERS = os.environ.get("CARRIERS", "2")
 OWN_CONFUSERS = (0, 13)
 
 # What the app synthesises with its own voice from the phrase's last word (WakeCarriers in the app): the word after
@@ -40,6 +40,10 @@ OWN_CONFUSERS = (0, 13)
 # not among them.
 CARRIER_TEMPLATES = ["{w}", "the {w}", "my {w} is here", "is your {w} there", "do you have a {w}", "I like the {w}",
                      "we need a {w}", "and the {w} too"]
+# Set 2 (CARRIERS=2) adds adjectives and other determiners. Added after set 1 let "you computer" through, which fired
+# on "a new computer": that test sentence overlaps "a new {w}" here, so set 2's own-voice and other-voice
+# negative counts are optimistic for that one sentence (reported separately in docs/WAKE-WORD.md).
+CARRIER_TEMPLATES_2 = CARRIER_TEMPLATES + ["a new {w}", "this {w} is old", "that {w}", "our {w}", "her {w}", "his big {w}"]
 
 ARGS = {}
 G = {}
@@ -50,7 +54,7 @@ def carriers(lessac):
     piper = Piper(lessac)
     rng = np.random.default_rng(3)
     w = PHRASE_WORDS[-1]
-    templates = CARRIER_TEMPLATES if CARRIERS else ["{w}"]
+    templates = {"0": ["{w}"], "1": CARRIER_TEMPLATES, "2": CARRIER_TEMPLATES_2}[CARRIERS]
     return [room(piper.say(t.format(w=w), rate), rng) for t in templates for rate in (170, 210)]
 
 
@@ -100,7 +104,8 @@ def one(spk):
     th_std, caught_std, _ = calibrate([sp_pos[0]], [sp_neg[0]], [STANDARD])
     th_all, caught_all, given_up = calibrate(sp_pos, sp_neg, lines)
     std_t = th_std.get(0) or TODAY
-    personal = [(lines[l], t if t is not None else TODAY) for l, t in sorted(th_all.items())]
+    # As the app (WakeKeywords.file): one user's takes may lower the standard spelling's bar, never raise it.
+    personal = [(lines[l], TODAY if t is None else (min(t, TODAY) if l == 0 else t)) for l, t in sorted(th_all.items())]
 
     def evaluate(cfg):
         kl = [(t, th, None) for t, th in cfg]

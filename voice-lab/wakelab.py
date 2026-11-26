@@ -94,8 +94,8 @@ def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6,
 
     scores_pos[l][p], scores_neg[l][n]: the highest threshold at which line l fires on positive p / negative n.
     Each positive goes to the line that separates it best from that line's loudest negative. A positive that no
-    line separates by at least 2 x margin cannot be caught safely and is given up. Each line's threshold sits
-    midway between its loudest negative and the weakest positive it is responsible for, not below t_min unless
+    line separates by at least 2 x margin cannot be caught safely and is given up. A kept line's threshold sits
+    midway between its loudest negative and the weakest positive it separates safely, not below t_min unless
     that positive needs it. Lines responsible for no positive are dropped, except the standard spelling, which
     stays at the default (other people in the household).
 
@@ -112,10 +112,10 @@ def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6,
             given_up.add(p)
     thresholds = {}
     for l in range(L):
-        mine = [scores_pos[l][p] for p, o in owner.items() if o == l]
-        if not mine:
+        # Kept when it catches some take best; its bar then comes from every take it separates safely.
+        if l not in owner.values():
             continue
-        low = min(mine)
+        low = min(scores_pos[l][p] for p in range(P) if scores_pos[l][p] - negmax[l] >= 2 * margin)
         t = max((negmax[l] + low) / 2, min(t_min, low - margin))
         thresholds[l] = min(t, t_max)
     thresholds.setdefault(standard_index, None)

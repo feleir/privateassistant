@@ -57,6 +57,18 @@ class PersonalWakeTest {
     }
 
     @Test
+    fun aKeptSpellingsBarComesFromEveryTakeItCatchesSafelyNotOnlyTheOnesItCatchesBest() {
+        // The second take is the user's own spelling's (0.6 beats 0.2), but the standard spelling still separates it
+        // safely: its bar is set low enough to catch it too, so the two spellings back each other up.
+        val r = WakeCalibration.calibrate(
+            pos = listOf(listOf(0.40f, 0.20f), listOf(0.00f, 0.60f)),
+            neg = listOf(listOf(0f), listOf(0f)),
+        )
+        assertEquals(0.10f, r.thresholds[0]!!, 1e-4f)
+        assertEquals(0.30f, r.thresholds[1]!!, 1e-4f)
+    }
+
+    @Test
     fun theStandardSpellingStaysAtTheDefaultWhenNoTakeNeedsItAndUnusedSpellingsAreDropped() {
         val r = WakeCalibration.calibrate(
             pos = listOf(listOf(0f, 0f), listOf(0.5f, 0.6f), listOf(0.2f, 0.1f)),
@@ -139,6 +151,13 @@ class PersonalWakeTest {
         // The standard spelling, at the default, follows the slider exactly as without a profile.
         assertTrue(strict, strict.startsWith("▁HE Y ▁COMP U TER #0.4500 @wake"))
         assertTrue(easy, easy.startsWith("▁HE Y ▁COMP U TER #0.0500 @wake"))
+    }
+
+    @Test
+    fun oneUsersTakesCanLowerTheStandardBarButNeverRaiseItForTheRestOfTheHousehold() {
+        fun withStandard(t: Float) = profile().copy(lines = listOf(WakeLine(standard, t)))
+        assertEquals("▁HE Y ▁COMP U TER #0.1200 @wake\n", WakeKeywords.file(standard, 0.5f, withStandard(0.12f)))
+        assertEquals("▁HE Y ▁COMP U TER #0.2500 @wake\n", WakeKeywords.file(standard, 0.5f, withStandard(0.40f)))
     }
 
     @Test

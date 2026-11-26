@@ -64,7 +64,8 @@ class TeachFlowTest {
         assertEquals("computer", s.first())
         assertTrue(s.contains("do you have a computer"))
         assertTrue(s.all { "computer" in it })
-        assertEquals(8, s.size)
+        assertTrue(s.contains("a new computer"))
+        assertEquals(14, s.size)
     }
 
     @Test
