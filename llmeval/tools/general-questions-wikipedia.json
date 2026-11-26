@@ -1,0 +1,326 @@
+[
+ {
+  "id": "c01",
+  "kind": "cooking",
+  "q": "How long do I boil an egg?",
+  "key": "soft ~6 min, hard ~9-12 min after the water boils",
+  "title": "Boiled egg",
+  "extract": "Boiled eggs are a food typically made using chicken eggs. They are cooked with their shells unbroken, usually by immersion in boiling water. Hard-boiled or hard-cooked eggs are cooked so that the egg white and egg yolk both solidify, while soft-boiled eggs may leave the yolk, and sometimes the white, at least partially liquid. Boiled eggs are a popular breakfast food around the world."
+ },
+ {
+  "id": "c02",
+  "kind": "cooking",
+  "q": "How long should I cook pasta?",
+  "key": "usually 8-12 minutes, per packet",
+  "title": "Pasta",
+  "extract": "Pasta is a type of food typically made from an unleavened dough of wheat flour mixed with water or eggs, and formed into sheets or other shapes, then cooked by boiling or baking. Pasta was originally only made with durum, although the definition has been expanded to include alternatives for a gluten-free diet, such as rice flour, or legumes such as beans or lentils. Pasta is a staple food of Italian cuisine, and many historians believe that pasta in a form recognizable today was introduced to Italy through Sicily in the Middle Ages as a result of Mediterranean trade networks."
+ },
+ {
+  "id": "c03",
+  "kind": "cooking",
+  "q": "What temperature should chicken be cooked to?",
+  "key": "74 C / 165 F inside",
+  "title": "Cooking",
+  "extract": "Cooking, also known as cookery, is the art, science and craft of using heat to make food more palatable, digestible, nutritious, or safe. Cooking techniques and ingredients vary widely, from grilling food over an open fire, to using electric stoves, to baking in various types of ovens, to boiling and blanching in water, reflecting local conditions, techniques and traditions. Cooking is an aspect of all human societies and a cultural universal."
+ },
+ {
+  "id": "c04",
+  "kind": "cooking",
+  "q": "How long do I roast potatoes?",
+  "key": "~40-50 min at ~200 C / 400 F",
+  "title": "Potato",
+  "extract": "The potato is a starchy tuberous vegetable native to the Americas that is consumed as a staple food in many parts of the world. Potatoes are underground stem tubers of the plant Solanum tuberosum, a perennial in the nightshade family Solanaceae."
+ },
+ {
+  "id": "c05",
+  "kind": "cooking",
+  "q": "How do I cook rice?",
+  "key": "~1:1.5-2 rice:water, simmer covered ~15-20 min",
+  "title": "Jollof rice",
+  "extract": "Jollof, or jollof rice, is a rice dish from Senegal, West Africa. It is typically made with long-grain rice, tomatoes, chilis, onions, spices, and sometimes other vegetables and/or meat in a single pot, although its ingredients and preparation methods vary across different regions."
+ },
+ {
+  "id": "c06",
+  "kind": "cooking",
+  "q": "Can I freeze cooked rice?",
+  "key": "yes, cool quickly, use within ~1 month",
+  "title": "Furikake",
+  "extract": "Furikake  is a dry Japanese condiment sprinkled on top of cooked rice, or used as an ingredient in onigiri. It typically consists of a mixture of dried fish or freeze-dried eggs, sesame seeds, dried seaweed flakes, sugar, and salt. Other ingredients, such as katsuobushi, okaka, freeze-dried salmon particles, shiso, egg, powdered miso, or vegetables, are often added."
+ },
+ {
+  "id": "c07",
+  "kind": "cooking",
+  "q": "What can I use instead of eggs in baking?",
+  "key": "banana, applesauce, flax egg, yogurt",
+  "title": "Baking powder",
+  "extract": "Baking powder is a dry chemical leavening agent, a mixture of a carbonate or bicarbonate and a weak acid. The base and acid are prevented from reacting prematurely by the inclusion of a desiccant such as cornstarch. Baking powder is used to increase the volume and lighten the texture of baked goods. It works by releasing carbon dioxide gas into a batter or dough through an acid\u2013base reaction, causing bubbles in the wet mixture to expand and thus leavening the mixture."
+ },
+ {
+  "id": "c08",
+  "kind": "cooking",
+  "q": "How long does it take to bake a potato?",
+  "key": "~45-60 min at ~200 C / 400 F",
+  "title": "Baked potato",
+  "extract": "A baked potato, also known in the United Kingdom as a jacket potato, is a preparation of potato. After baking, it may be served with fillings, toppings or condiments, such as butter, cheese and bacon bits, sour cream and chives, chicken curry, baked beans and tuna."
+ },
+ {
+  "id": "c09",
+  "kind": "cooking",
+  "q": "How long do I steam broccoli?",
+  "key": "~4-6 minutes",
+  "title": "Duck Detective: The Secret Salami",
+  "extract": "Duck Detective: The Secret Salami is a 2024 adventure game developed and published by Berlin-based Happy Broccoli Games. It is a comedic detective story where players control a duck detective, Eugene McQuacklin, and investigate a case of stolen salami in the office of a branch of a bus company. Players investigate the scene to find clues and receive words. These words are used to make \"deducktions\": phrasal templates where words are inserted into Eugene's notebook. It released for Linux, macOS, Windows, Nintendo Switch and Xbox consoles on May 23, 2024, for iOS and Android in collaboration with Snapbreak on April 9, 2025, and for the PlayStation 5 on May 22, 2025."
+ },
+ {
+  "id": "c10",
+  "kind": "cooking",
+  "q": "How long can I keep leftovers in the fridge?",
+  "key": "3-4 days",
+  "title": "Food waste in the United Kingdom",
+  "extract": "Food waste in the United Kingdom is a subject of environmental, and socioeconomic concern that has received widespread media coverage and been met with varying responses from government. Since 1915, food waste has been identified as a considerable problem and has been the subject of ongoing media attention, intensifying with the launch of the \"Love Food, Hate Waste\" campaign in 2007. Food waste has been discussed in newspaper articles, news reports and television programmes, which have increased awareness of it as a public issue. To tackle waste issues, encompassing food waste, the government-funded \"Waste & Resources Action Programme\" (WRAP) was created in 2000."
+ },
+ {
+  "id": "c11",
+  "kind": "cooking",
+  "q": "What's the difference between baking soda and baking powder?",
+  "key": "soda needs an acid; powder contains its own acid",
+  "title": "Biscuit (bread)",
+  "extract": "In the United States and Canada, a biscuit is a variety of quick bread with a firm, dry exterior and a soft, moist, crumbly interior, usually made on the spot for prompt eating. It is made with baking powder, baking soda, or a combination of the two as a leavening agent rather than yeast, and at times is called a baking powder biscuit to differentiate it from other types. Biscuits are often served with butter or other condiments, flavored with other ingredients, or combined with other types of food to make sandwiches or other dishes."
+ },
+ {
+  "id": "c12",
+  "kind": "cooking",
+  "q": "How do I know when steak is medium rare?",
+  "key": "~55-57 C / 130-135 F, warm red centre",
+  "title": "Hamburger",
+  "extract": "A hamburger, often known as a cheeseburger, consists of fillings\u2014usually a patty of pan fried, smoked or grilled ground meat, typically beef\u2014placed inside a sliced bun, sesame seed bun, or bread roll. These patties are often served with lettuce, tomato, onion, pickles, bacon, or chilis, together in the bun or roll. The filling of the burger can be topped with condiments such as ketchup, mustard, mayonnaise, relish, or a \"special sauce\", often a variation of Thousand Island dressing. A burger with the patty topped with cheese is called a cheeseburger. Under some definitions, a hamburger is considered a sandwich."
+ },
+ {
+  "id": "v01",
+  "kind": "conversion",
+  "q": "How many grams are in a cup of flour?",
+  "key": "~120-130 g",
+  "title": "Wheat flour",
+  "extract": "Wheat flour is a powder made from the grinding of common wheat used for human consumption. Wheat varieties are called \"soft\" or \"weak\" if gluten content is low, and are called \"hard\" or \"strong\" if they have high gluten content. Hard flour, or bread flour, is high in gluten, with 12% to 14% gluten content, and its dough has elastic toughness that holds its shape well once baked. Soft flour is comparatively low in gluten and thus results in a loaf with a finer, crumbly texture. Soft flour, in the US, is usually divided into cake flour, which is the lowest in gluten, and pastry flour, which has slightly more gluten than cake flour."
+ },
+ {
+  "id": "v02",
+  "kind": "conversion",
+  "q": "How many tablespoons are in a cup?",
+  "key": "16",
+  "title": null,
+  "extract": "",
+  "error": "HTTP Error 429: Too Many Requests"
+ },
+ {
+  "id": "v03",
+  "kind": "conversion",
+  "q": "What is 180 degrees Celsius in Fahrenheit?",
+  "key": "356 F (~350 F)",
+  "title": "Celsius",
+  "extract": "The degree Celsius is the unit of temperature on the Celsius temperature scale, one of two temperature scales used in the International System of Units (SI), the other being the closely related Kelvin scale. The degree Celsius can refer to a specific point on the Celsius temperature scale or to a difference or range between two temperatures. It is named after the Swedish astronomer Anders Celsius (1701\u20131744), who proposed the first version of it in 1742. The unit was called centigrade in several languages for many years. In 1948, the International Committee for Weights and Measures renamed it to honor Celsius and also to remove confusion with the term for one hundredth of a gradian in some languages. Most countries use this scale, with the exception of the United States and some island territories, where the Fahrenheit scale is still used."
+ },
+ {
+  "id": "v04",
+  "kind": "conversion",
+  "q": "How many ounces in a pound?",
+  "key": "16",
+  "title": "Third-pound burger",
+  "extract": "A third-pound burger is a hamburger containing a patty that weighs one-third of a pound before cooking. It is larger than a quarter-pound burger, which is commonly offered by fast-food chains. The third-pound burger became widely known in the 1980s following a marketing campaign by A&W Restaurants in the United States. The campaign, which sought to compete with McDonald's Quarter Pounder, was unsuccessful because consumers misunderstood fractions, making it a case study in consumer behavior and marketing communication."
+ },
+ {
+  "id": "v05",
+  "kind": "conversion",
+  "q": "How many teaspoons are in a tablespoon?",
+  "key": "3",
+  "title": "Tablespoon",
+  "extract": "A tablespoon is a large spoon and a cooking measure of volume. In many English-speaking regions, the term now refers to a large spoon used for serving. In some regions, it is the largest type of spoon used for eating."
+ },
+ {
+  "id": "v06",
+  "kind": "conversion",
+  "q": "How many millilitres are in a cup?",
+  "key": "~240 ml (US), 250 metric",
+  "title": "Cup (unit)",
+  "extract": "The cup is a cooking measure of volume, commonly associated with cooking and serving sizes. In the US customary system, it is equal to one-half US pint. Because actual drinking cups may differ greatly from the size of this unit, standard measuring cups may be used, with a metric cup commonly being rounded up to 240 millilitres, but 250 ml is also used depending on the measuring scale."
+ },
+ {
+  "id": "v07",
+  "kind": "conversion",
+  "q": "How many grams is an ounce?",
+  "key": "~28 g",
+  "title": "Gram",
+  "extract": "The gram is a unit of mass in the International System of Units (SI) equal to one thousandth of a kilogram."
+ },
+ {
+  "id": "v08",
+  "kind": "conversion",
+  "q": "What is 350 Fahrenheit in Celsius?",
+  "key": "~177 C (~175-180)",
+  "title": null,
+  "extract": "",
+  "error": "HTTP Error 429: Too Many Requests"
+ },
+ {
+  "id": "v09",
+  "kind": "conversion",
+  "q": "How many kilometres is ten miles?",
+  "key": "~16.1 km",
+  "title": "Doolough Tragedy",
+  "extract": "The Doolough Tragedy was an event that took place during the Great Irish Famine close to Doo Lough in southwest County Mayo. At least seven starving people died after being required to walk a long distance to an inspection by poor law union officials, who would determine whether they would continue to receive outdoor relief."
+ },
+ {
+  "id": "v10",
+  "kind": "conversion",
+  "q": "How many cups are in a litre?",
+  "key": "~4.2 US cups (4 metric)",
+  "title": "Cup (unit)",
+  "extract": "The cup is a cooking measure of volume, commonly associated with cooking and serving sizes. In the US customary system, it is equal to one-half US pint. Because actual drinking cups may differ greatly from the size of this unit, standard measuring cups may be used, with a metric cup commonly being rounded up to 240 millilitres, but 250 ml is also used depending on the measuring scale."
+ },
+ {
+  "id": "f01",
+  "kind": "fact",
+  "q": "What's the capital of Peru?",
+  "key": "Lima",
+  "title": "Lima",
+  "extract": "Lima is the capital and largest city of Peru, as well as a primate city. It is located in the valleys of the Chill\u00f3n, R\u00edmac and Lur\u00edn Rivers, in the desert zone of the central coastal part of the country, overlooking the Pacific Ocean. The city is considered the political, cultural, financial and commercial center of Peru. Jurisdictionally, the metropolis extends mainly within the province of Lima and in a smaller portion, to the west, within the Constitutional Province of Callao, where the seaport and the Jorge Ch\u00e1vez Airport are located. Both provinces have had regional autonomy since 2002."
+ },
+ {
+  "id": "f02",
+  "kind": "fact",
+  "q": "What's the capital of Australia?",
+  "key": "Canberra",
+  "title": "Australian Capital Territory",
+  "extract": "The Australian Capital Territory (ACT), known as the Federal Capital Territory until 1938, is an internal territory of Australia. Canberra, the capital city of Australia, is situated within the territory and is the territory's primate city. The Australian Capital Territory is located in southeastern Australia as an enclave surrounded by the state of New South Wales. The territory was excised from New South Wales in 1911 to serve as the seat of government for the Commonwealth, in accordance with Section 125 of the Australian Constitution. Today, the ACT hosts important institutions, such as the Parliament of Australia and High Court of Australia, as well as the headquarters of many federal departments and agencies."
+ },
+ {
+  "id": "f03",
+  "kind": "fact",
+  "q": "How many days are in a leap year?",
+  "key": "366",
+  "title": "Century leap year",
+  "extract": "A century leap year is a leap year in the Gregorian calendar that is evenly divisible by 400. This means that the other three century years are not leap years, making them an exception to the usual rule that a leap year is one that is evenly divisible by four. More specifically, the years 1600 and 2000 were century leap years while 1700, 1800 and 1900 were century common years."
+ },
+ {
+  "id": "f04",
+  "kind": "fact",
+  "q": "What is the boiling point of water?",
+  "key": "100 C / 212 F at sea level",
+  "title": "Boiling",
+  "extract": "Boiling or ebullition is the rapid phase transition from liquid to gas or vapour; the reverse of boiling is condensation. Boiling occurs when a liquid is heated to its boiling point, so that the vapour pressure of the liquid is equal to the pressure exerted on the liquid by the surrounding atmosphere. Boiling and evaporation are the two main forms of liquid vapourization."
+ },
+ {
+  "id": "f05",
+  "kind": "fact",
+  "q": "Who wrote Romeo and Juliet?",
+  "key": "Shakespeare",
+  "title": "Romeo + Juliet",
+  "extract": "William Shakespeare's Romeo & Juliet is a 1996 romantic crime film directed, produced, and co-written by Baz Luhrmann. It is a modernized adaptation of William Shakespeare's tragedy of the same name, albeit still using Shakespearean English. The film stars Leonardo DiCaprio and Claire Danes in the title roles of two teenagers who fall in love, despite their being members of feuding families. Brian Dennehy, John Leguizamo, Miriam Margolyes, Harold Perrineau, Pete Postlethwaite, Paul Sorvino and Diane Venora also star in supporting roles. It is the third major film version of the play, following adaptations by George Cukor in 1936 and by Franco Zeffirelli in 1968."
+ },
+ {
+  "id": "f06",
+  "kind": "fact",
+  "q": "How far away is the moon?",
+  "key": "~384,000 km / 239,000 miles",
+  "title": null,
+  "extract": "",
+  "error": "HTTP Error 429: Too Many Requests"
+ },
+ {
+  "id": "f07",
+  "kind": "fact",
+  "q": "What is the largest ocean?",
+  "key": "Pacific",
+  "title": "List of seas on Earth",
+  "extract": "This is a list of seas of the World Ocean, including marginal seas, areas of water, various gulfs, bights, bays, and straits. In many cases it is a matter of tradition for a body of water to be named a sea or a bay, etc., therefore all these types are listed here. Entities called \"seas\" which are not divisions of the World Ocean are not included in this list, nor are ocean gyres."
+ },
+ {
+  "id": "f08",
+  "kind": "fact",
+  "q": "How many legs does a spider have?",
+  "key": "8",
+  "title": "Spider anatomy",
+  "extract": "The anatomy of spiders includes many characteristics shared with other arachnids. These characteristics include bodies divided into two tagmata, eight jointed legs, no wings or antennae, the presence of chelicerae and pedipalps, simple eyes, and an exoskeleton, which is periodically shed."
+ },
+ {
+  "id": "f09",
+  "kind": "fact",
+  "q": "What's the tallest mountain in the world?",
+  "key": "Everest, ~8,849 m",
+  "title": "Tallest mountain",
+  "extract": "\nThe superlative, tallest mountain is often used when what is meant is highest mountain."
+ },
+ {
+  "id": "f10",
+  "kind": "fact",
+  "q": "How many continents are there?",
+  "key": "7",
+  "title": "Continent",
+  "extract": "A continent is any of several large terrestrial geographical regions. Continents are generally identified by convention rather than any strict criteria. A continent could be a single large landmass, a landmass and nearby islands either on or beyond its continental shelf, or a part of a larger landmass, as in the case of Asia and Europe within Eurasia. Due to these varying definitions, the number of continents varies, up to seven or as few as four. Most English-speaking countries recognize seven continents. In order from largest to smallest in area, these seven are Asia, Africa, North America, South America, Antarctica, Europe, and Australia. Different variations with fewer continents merge some of these regions; examples of this are merging Asia and Europe into Eurasia, North America and South America into the Americas, and Africa, Asia, and Europe into Africa-Eurasia."
+ },
+ {
+  "id": "f11",
+  "kind": "fact",
+  "q": "What language do they speak in Brazil?",
+  "key": "Portuguese",
+  "title": "Languages of Brazil",
+  "extract": "Portuguese is the official and national language of Brazil, being widely spoken by nearly all of its population. Brazil is the most populous Portuguese-speaking country in the world, with its lands comprising the majority of Portugal's former colonial holdings in the Americas."
+ },
+ {
+  "id": "f12",
+  "kind": "fact",
+  "q": "Why is the sky blue?",
+  "key": "Rayleigh scattering of shorter wavelengths",
+  "title": null,
+  "extract": "",
+  "error": "HTTP Error 429: Too Many Requests"
+ },
+ {
+  "id": "d01",
+  "kind": "definition",
+  "q": "What does saut\u00e9 mean?",
+  "key": "fry quickly in a little fat over high heat",
+  "title": "Chasseur (sauce)",
+  "extract": "Sauce chasseur is a brown sauce used in French cuisine. It is typically made using demi-glace or espagnole sauce as a base, and includes mushrooms and shallots or onions. It may also include tomatoes and a finishing of fines herbes."
+ },
+ {
+  "id": "d02",
+  "kind": "definition",
+  "q": "What is umami?",
+  "key": "savoury taste, glutamate",
+  "title": "Umami",
+  "extract": "Umami, or savoriness, is one of the five basic tastes. It is characteristic of broths and cooked meats."
+ },
+ {
+  "id": "d03",
+  "kind": "definition",
+  "q": "What does al dente mean?",
+  "key": "pasta cooked firm to the bite",
+  "title": "Spy Hard",
+  "extract": "Spy Hard is a 1996 American spy parody film starring Leslie Nielsen and Nicollette Sheridan, Charles Durning, Marcia Gay Harden, Barry Bostwick, and Andy Griffith, parodying James Bond and other action films. The introduction to the film is sung by comedy artist \"Weird Al\" Yankovic, and it was the first film to be written by Jason Friedberg and Aaron Seltzer, who went on to write and direct parody films such as Date Movie, Disaster Movie, and Meet the Spartans. The film's title is a parody of Die Hard. The film was directed by Rick Friedberg, who produced with Doug Draizin and Jeffrey Konvitz. The film follows Dick Steele, Agent WD-40, who is assigned by his Director, to stop the evil General Rancor from destroying the world. WD-40 believed Rancor was dead and he teams up with the hot KGB Agent Veronique Ukrinsky to find Rancor and save the world."
+ },
+ {
+  "id": "d04",
+  "kind": "definition",
+  "q": "What is a roux?",
+  "key": "flour cooked in fat, thickens sauces",
+  "title": "Roux",
+  "extract": "Roux is a mixture of flour and fat cooked together and used to thicken sauces. Roux is typically made from equal parts of flour and fat by weight. The flour is added to the melted fat or oil on the stove top, blended until smooth, and cooked to the desired level of brownness. A roux can be white, blond (darker), or brown. Butter, bacon drippings, or lard are commonly used fats. Roux is used as a thickening agent for gravy, sauces, soups, and stews. It provides the base for a dish, and other ingredients are added after the roux is complete."
+ },
+ {
+  "id": "d05",
+  "kind": "definition",
+  "q": "What does blanch mean in cooking?",
+  "key": "brief boil, then into ice water",
+  "title": "Cooking",
+  "extract": "Cooking, also known as cookery, is the art, science and craft of using heat to make food more palatable, digestible, nutritious, or safe. Cooking techniques and ingredients vary widely, from grilling food over an open fire, to using electric stoves, to baking in various types of ovens, to boiling and blanching in water, reflecting local conditions, techniques and traditions. Cooking is an aspect of all human societies and a cultural universal."
+ },
+ {
+  "id": "d06",
+  "kind": "definition",
+  "q": "What is gluten?",
+  "key": "protein in wheat, barley, rye",
+  "title": "Gluten",
+  "extract": "Gluten is a structural protein complex naturally found in certain cereal grains. The term gluten usually refers to the elastic network of a wheat grain's proteins, gliadin and glutenin primarily, which forms readily with the addition of water and often kneading in the case of bread dough. The types of grains that contain gluten include all species of wheat, barley, rye, and some cultivars of oat; moreover, cross hybrids of any of these cereal grains also contain gluten, e.g. triticale. Gluten makes up 75\u201385% of the total protein in bread wheat."
+ }
+]

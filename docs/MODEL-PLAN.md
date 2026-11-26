@@ -21,6 +21,8 @@ faster on the tablet and in under half the memory; LiteRT-LM's slowness is partl
 
 **Update, night of 25–26 November 2026: a small reply writer was measured** ("Reply writer"). Neither Gemma 3 270M nor Gemma 3 1B, used without training, words replies better than the tools' own sentences at a cost the tablet can carry. The setting stays off. The cheap way forward is to teach FunctionGemma the reply task too. General questions are off by default: they get a fixed reply listing what the assistant can do.
 
+**Update, evening of 26 November 2026: a resident talker, measured on the tablet** ("A resident talker beside FunctionGemma"). FunctionGemma stays in LiteRT-LM: its four-prefill-signature file takes 0.37 s a command against 0.95 s, as fast as llama.cpp (0.39 s, 92% on the 552 cases there too). General questions are answered only from a lookup the user has switched on (the owner's decision), so the talker's two jobs are rewriting: tool results into a reply, a Wikipedia summary into an answer. Base: one resident LFM2.5-1.2B in llama.cpp through JNI (1.5 s a reply, 0.84 GB anonymous), with Qwen3-0.6B as the challenger to measure next; both need a fine-tune on the two jobs first. Wikipedia answers only 9 of 40 kitchen questions (no cooking times, no conversions). Idle models get swapped out (~1 s on the next request): warm them on the wake word.
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -627,6 +629,351 @@ What the replies look like:
   which lists what the assistant can do. On, Gemma 4 E2B answers as before.
 
 Gemma 4 code is untouched: it handles what the command model passes on when FunctionGemma is not installed ("In the app").
+
+## A resident talker beside FunctionGemma (26 November 2026, evening, tablet)
+
+The owner is dropping Gemma 4 E2B (22–33 s cold start, unloaded after 2 minutes idle). The question: which model, if
+any, stays loaded from app start next to FunctionGemma to word the spoken reply after the tools have run (instead of
+the tools' fixed sentences) and to answer general questions. Requirements: no cold start during use, no unload after
+idle, the whole app at most **~2 GB PSS**.
+
+**The owner's decision on general questions** (made during this measurement):
+- no internet: the assistant declines ("I need the internet to look that up"), and nothing is sent;
+- internet, but lookups not switched on: it declines and says where to switch them on;
+- internet and lookups accepted by the user: it looks the question up (Wikipedia first), sends only the question
+  text, and the resident model words a short answer from the result;
+- no answering facts from the model's own knowledge, and no Gemma 4.
+
+So the talker has two jobs, both rewriting given text: **wording command replies** and **wording a looked-up
+summary**. The closed-book general-question scores below are kept only as context.
+
+Everything below was measured on the Fire tablet (MT8189, 2 threads on the A78 cores) unless marked "Mac", with the
+app running in user 10 (FunctionGemma v2 resident under LiteRT-LM inside it, the whole app 0.59–0.65 GB PSS).
+Models run in llama.cpp's official Android build b12756 (`llmeval/tools/tablet-llama.sh`), FunctionGemma on port
+8190 and the candidate on 8191, both resident at the same time; requests came from the laptop over Wi-Fi adb.
+
+### Recommendation
+
+1. **FunctionGemma stays the command model, in LiteRT-LM, with the four-prefill-signature file.** The re-converted
+   file (`convert_functiongemma.py --prefill 32,64,128,256`) takes a command in **0.37 s** median (two runs) against
+   0.95 s for today's file in the same session, with the same 40 answers. That closes the whole gap to llama.cpp
+   (0.39 s, same 92% accuracy on the 552 cases there). Switching runtimes for FunctionGemma alone is not worth it.
+   Ship the new file (`ModelCatalog.COMMAND` needs its SHA-256); blind set 3 on it first.
+2. **One resident talker for both rewriting jobs, in llama.cpp through JNI, loaded at app start and never released.
+   Base: LFM2.5-1.2B-Instruct (QAD Q4_0, 696 MB), fine-tuned on both jobs before either is switched on.** It is the
+   only candidate measured end to end on the tablet that is fast enough and under 1 GB:
+   - replies: 76/125 pass `ReplyGuard` (73 reworded); **1.5 s median, 100% under 2 s** measured with its
+     instructions kept (`-lm none -ub 64`, 30 cases), 1.47 s for one reply after a restart with the saved
+     instructions restored;
+   - memory: RssAnon 0.84–0.86 GB, RssFile 0.015 GB, no swap (`-lm none`); about 1.5 GB for the whole app with
+     FunctionGemma under LiteRT inside it, under the 2 GB budget;
+   - summary rewriting, untrained, is its weak point: with the "only from the text" prompt it refuses too much
+     (2 of the 9 answerable questions answered, 29 of 31 correct refusals). Qwen3-0.6B did best here (5 of 9, 29 of
+     31) and is the challenger to measure on the tablet first (it also passed the most replies, 101/125, but with
+     `plain` prompting it rewords only 27).
+   - Neither untrained model is safe to speak unguarded; see "Fine-tuning" below.
+3. **Not chosen:** Granite 4.0 1B dense (93/125 replies, but 1.7 s a reply and ~1.1 GB anonymous), Granite 4.0 H 1B
+   (best wording, 94/125, but 2.3 s a reply and 1.9 GB: its Mamba layers are slow on this CPU), SmolLM2-360M and
+   Gemma 3 270M (below: they either copy the tool sentences or answer from their own knowledge, which the owner's
+   rule forbids). FunctionGemma taught the reply task costs no memory, but its 270M base (Gemma 3 270M) refused
+   every answerable lookup and rewords 5 of 125 replies; it stays the fallback if memory gets tight.
+4. **Keep it resident the llama.cpp way:** load at app start in the background; process the two fixed instruction
+   prompts (reply, lookup answer) once and keep each as its own sequence state, copied for every request
+   (`llama_memory_seq_cp`, or `llama_state_seq_get_data`/`_set_data` for hybrid models like LFM2, whose recurrent
+   state cannot be cut back to a prefix); save both states to files once, so a process restart restores them in
+   milliseconds (2.6 MB, 4.6 ms for LFM2.5's reply instructions). Load with `use_mmap = false` and repacking on:
+   same speed, and the file is not counted twice.
+5. **Warm both models when the wake word fires.** An idle model is swapped out by Android after a while, and the
+   first request then pays about 1 s (measured below). This applies to LiteRT-LM in the app as well.
+
+### FunctionGemma v2 in llama.cpp on the tablet (the pending measurements of the morning)
+
+All 552 built-in cases through `llmeval --llama-url` against the tablet's server (Q8_0, context 1,024, 2 threads):
+
+| | Right | Exact | Wrong actions (do-nothing) | Malformed | Per command, server time: median / p90 | Over Wi-Fi from the laptop |
+|---|---|---|---|---|---|---|
+| Tablet, llama.cpp Q8_0 | **92% (507)** | 438 | 2 (2/26) | 5 | **0.39 s / 0.52 s** | 0.42 / 0.54 s |
+| Mac, same file (morning) | 92% (506, 508) | 438 | 2 (2/26) | 4 | – | – |
+| Tablet, LiteRT-LM (25–26 Nov) | 92% (510, Mac) | | 0 | 6 | 0.93 s | |
+
+Same accuracy as on the Mac: 12 cases differ between the two runs, in both directions, all at temperature 0.3
+("start a 45 second timer" → 270 s once; "turn it off" still turns the TV off, the known difference). Reading
+~280–300 tokens/s, writing 46–53 tokens/s.
+
+Memory and speed by loading option (100 cases each; `smaps_rollup` of the server process):
+
+| llama-server option | PSS | of it anonymous / file | Median per command (server) |
+|---|---|---|---|
+| default (mapped file, weights repacked) | 0.63–0.65 GB | 0.34 / 0.29 GB | 0.39 s |
+| `-lm none` (read into memory, repacked) | **0.53–0.54 GB** | 0.52 / 0.01 GB | **0.39 s** |
+| `--no-repack` (mapped, not repacked) | **0.35–0.37 GB** | 0.06 / 0.29 GB | 0.52 s |
+
+The default counts the model twice: repacking reads every weight from the mapped file, and those file pages stay
+mapped next to the repacked copy. Load: 1.3–2 s to "model loaded" with the file in the page cache.
+
+**"Resident" is not enough: an idle model is swapped out.** While other models worked beside it, the idle
+FunctionGemma server was pushed out by Android: 0.25 GB in swap after the LiteRT benchmarks, and after ~27 minutes
+idle RssAnon 0, RssFile 4 MB, VmSwap 341 MB, i.e. entirely in zram. Timed right then (19:16):
+
+| Request | Wall | Read | Server's memory after |
+|---|---|---|---|
+| first, against the swapped-out server | **1.57 s** | 143 tokens in 1.29 s (110 tokens/s, against ~300 normally) | RssAnon 305 MB, VmSwap 48 MB |
+| second, straight after | 0.33 s | 26 tokens in 0.10 s | the same |
+| third | 0.60 s | 33 tokens in 0.21 s | the same |
+
+The first request also had to re-read the instructions (the slot held a different prompt), which alone costs ~0.5 s,
+so the swap-in penalty is about **1 s** on the first request after a long idle spell. This is a risk for both
+runtimes: LiteRT-LM inside the app holds the same kind of anonymous memory (its XNNPack weight cache is file-backed,
+but activations and the KV cache are not) and the app process can be swapped the same way (its PSS fell to 0.33 GB
+with 35 MB swapped while the talkers ran). Options:
+- **warm-up on the wake word:** when the wake word fires, touch both models (a one-token decode on a copy of the
+  instructions' state) while the user is still speaking; the 1–2 s of speech hides the swap-in. Cheapest, and it
+  only spends work when someone is about to ask;
+- **periodic keep-warm touch** (e.g. every few minutes): keeps pages hot but spends CPU and battery all day, and the
+  kernel can still reclaim between touches;
+- **mlock** (`use_mlock`): the app's process has "Max locked memory 65536 bytes" (`/proc/PID/limits` on the
+  tablet), so it cannot pin hundreds of MB;
+- **file-backed weights** (`--no-repack`): clean file pages are dropped and re-read from flash instead of swapped,
+  which costs the same order of time; and smaller total memory, so there is less pressure to begin with.
+During the ten-minute run below, with a command every 20 s, FunctionGemma stayed warm: 0.41 s median, 0.54 s slowest.
+
+### LiteRT-LM with four prefill signatures (closes the gap)
+
+`SmallModelBenchmark -e prompt short -e limit 40 -e out 64`, the app stopped first, alternating the two files:
+
+| File | Load + instructions | Median per command (39 warm) | Slowest | Writing |
+|---|---|---|---|---|
+| `fg-v2.litertlm` (today's, `prefill_256` only) | 0.3 + 0.7 s | **0.95 s** (1.4 and 2.4 s in two runs right after an app install) | 2.7 s | 32 tok/s |
+| four signatures, 32/64/128/256 (301 MB) | 0.4 + 0.6 s | **0.37 s** (both runs) | 0.55 s (1.5 s in the first run) | 38–39 tok/s |
+
+The 40 parsed answers are identical between the two files. Peak PSS of the test process is the same (0.86–1.05 GB,
+the whole app process). So LiteRT-LM was slow only because it padded a 35-token request to 256.
+
+### Talker candidates
+
+Reply writer: `llmeval --writer FILE.gguf --llama-url` (new: GGUF writers through llama-server), the 125
+`ReplyCases`, prompting chosen per model on the Mac first (`system` or `plain`). General questions: 40 hand-written
+kitchen-tablet questions (12 cooking, 10 conversions, 12 facts, 6 definitions), one system prompt asking for one or
+two spoken sentences of at most 30 words, streamed; judged by hand on the Mac answers (same prompt and sampler), times
+from the tablet. PSS is the candidate's server process alone, first with llama-server's default loading (file
+counted twice, see above), then without memory-mapping. "Instructions kept" is what the app's own engine would do;
+for the hybrid LFM2.5 it is estimated from llama-server's per-request timings, and one restored request was measured
+(1.47 s, below).
+
+| Model (file) | Licence | PSS, default / `-lm none` | Replies: pass guard (tablet) | … reworded | Reply median, measured / instructions kept | General: right of 40 | General: first word / whole answer, median (tablet) |
+|---|---|---|---|---|---|---|---|
+| **LFM2.5-1.2B-Instruct** (QAD-Q4_0, 696 MB) | LFM Open 1.0 | 1.40 GB / **0.87 GB** | 76/125 (Mac 77) | 73 | 4.1 s / **~1.3 s** (est.) | **36** | 1.29 / 1.96 s (re-read); ~0.3 / ~0.9 s kept (est.) |
+| Granite 4.0 1B dense (Q4_0, 975 MB) | Apache-2.0 | 2.08 GB / not measured (1.13 GB of it anonymous) | 93/125 (Mac 98) | 66 | 1.8 s / 1.7 s (instructions were kept); 66% under 2 s | **37** | 0.46 / 1.41 s |
+| Granite 4.0 H 1B (hybrid Mamba, Q4_0, 868 MB) | Apache-2.0 | 1.94 GB | **94/125** (Mac 93) | 88 | 2.3 s / 2.3 s (instructions were kept) | **39** | 0.68 / 1.91 s |
+| Gemma 3 270M (Q8_0, 292 MB): stand-in for FunctionGemma taught replies | Gemma Terms | 0.65 GB / not measured | 67/125 (Mac 65) | 5 | 0.39 s / 0.39 s; 100% under 2 s | 11 | 0.10 / 0.21 s |
+| Qwen3-1.7B (Q4_K_M, 1.28 GB) | Apache-2.0 | not measured | Mac 99 (`system`) | Mac 67 | not measured | 31 | not measured |
+| Gemma 3 1B (Google QAT Q4_0, 1.0 GB) | Gemma Terms | not measured | Mac 70 (`system`) / 81 (`plain`, 3 reworded) | Mac 37 | not measured | 28 | not measured |
+| Qwen3.5-0.8B (Q8_0, 834 MB) | Apache-2.0 | not measured | Mac 86 (`plain`) | Mac 60 | not measured | 25 | not measured |
+| Qwen3-0.6B (Q8_0, 639 MB) | Apache-2.0 | not measured | Mac 101 (`plain`) / 72 (`system`) | Mac 27 / 61 | not measured | 24 | not measured |
+| SmolLM2-360M-Instruct (Q8_0, 386 MB) | Apache-2.0 | – / 0.52 GB (0.51 anonymous) | 84/125 `plain` (Mac 82; `system` 52) | 6 (`system`: 41) | 0.66 s (`plain` has no instructions to keep); 0.84 s for a `system` reply after a restore | 23 | 0.14 / 0.37 s |
+| SmolLM3-3B, Granite 4.0 micro (3B), Llama 3.2 1B | | not run: the 3B files alone are 1.9–2.0 GB at 4 bits; Llama 3.2 is gated and this account has no access (the official repository has no GGUF) | | | | | |
+
+The tool sentences themselves pass 118/125 (the 7 others only on length).
+
+**What the replies read like** (judged by hand on samples of 20–30 reworded, passing replies each):
+- **Granite 4.0 H 1B** reads best: "The Kitchen is on, but I couldn't turn on the Hallway light.", "I couldn't find a
+  scene called Party, but I dimmed the living room for you.", "Which app would you like me to open on the TV?". It is
+  the only one that keeps questions (3/12). But it invents reasons the guard cannot see: "I couldn't adjust the volume
+  because the TV isn't connected to the audio system", "I've started a movie night scene on the TV". And it is slow
+  on this CPU: its Mamba layers read 31 tokens/s and write 13.5 tokens/s, so 2.3 s a reply even with the
+  instructions kept, and 1.94 GB. Out.
+- **LFM2.5-1.2B** is natural and fast to write (21.6 tokens/s): "The kitchen is now dimmed, and the volume has been
+  lowered.", "The kitchen is off, but I couldn't find a light for the garage.". Slips: "The alarm request failed
+  because the specified time hasn't occurred yet" (for "That time has already passed today"), "the dining room is at
+  50 percent" (Dining Pendant), "The movie night scene is playing". No question kept (0/12).
+- **Granite 4.0 1B dense** (really 1.6B parameters) reads 33 and writes 14.7 tokens/s here, so 1.7 s a reply and
+  2.1 GB in the default loading: the runner-up, beaten on speed and memory. It is faithful and a little stiff: "The hallway is off, the sofa spots are on, and the TV
+  volume is set to 15 percent.", "The shopping list is currently displayed, showing…". It drops the tools' advice
+  ("Say the app's name as it appears…") more often than it adds anything.
+- **Qwen3-1.7B** is the most careful but rewords least: "The Kitchen is on, but the Hallway light isn't responding.".
+- **Qwen3.5-0.8B** and **Qwen3-0.6B** (`plain`) talk about themselves in the third person ("The assistant
+  successfully opened YouTube on the TV.") or change the meaning ("I'm sorry, but I can't cancel the alarm at 8:00").
+- **Gemma 3 270M** copies the tool sentences (5 of 67 passing replies reworded), as on 25 November under LiteRT-LM.
+- **SmolLM2-360M** (the owner asked): the expectation "fine for wording replies, weak on facts" holds only for the
+  second half. With `plain` prompting 84/125 pass, but only 6 of them are reworded: it mostly repeats the tool
+  sentences. With the `system` prompt it rewords (41) but only 52 pass. Fast (0.66 s a reply) and small (0.52 GB),
+  but it does not word replies better than the templates. On facts it is weak (23 of 40 closed-book), and with a
+  looked-up summary it answers from its own knowledge instead of the text (below), which the owner's rule forbids.
+
+**Closed-book general questions** (context only, since the owner ruled out answering from the model's own knowledge;
+hand-judged, the wrong ones listed):
+
+| Model | Right | Wrong |
+|---|---|---|
+| Granite 4.0 H 1B | 39 | cups in a litre answered inverted; 4 answers over 30 words |
+| Granite 4.0 1B dense | 37 | egg "3 minutes 30" (soft only), rice 1:1, roux "a dark, solid mass" |
+| LFM2.5-1.2B | 36 | roast potatoes 25–30 min, baking soda vs powder vague, "four teaspoons" in a tablespoon, 0.946 cups in a litre |
+| Qwen3-1.7B | 31 | egg 1 min, potatoes 25–30 and 30 min, steak, 24 tablespoons, 2 teaspoons, cups inverted, sauté "low heat", umami muddled |
+| Gemma 3 1B | 28 | egg 3 min, potatoes 30 min, rice, broccoli 8 min, steak, 16 teaspoons, "8 fl oz" for ml, 283 g an ounce, 16.9 cups a litre, Sydney, moon 10 billion km, 6 continents; half its answers repeat the question first |
+| Qwen3.5-0.8B | 25 | mostly cooking times and conversions; Sydney |
+| Qwen3-0.6B | 24 | mostly cooking times and conversions; Atlantic |
+| SmolLM2-360M | 23 | egg 1–3 min, potatoes 10–15 min, leftovers 1–3 days, lists for rice and egg substitutes, flour 1,500 g, 1.6 tablespoons a cup, 35 ounces a pound, 185.56 °C, 10 km for ten miles, leap year "1", spider "1", Brazil "English" |
+| Gemma 3 270M | 11 | answers with bare numbers ("10", "1") or repeats the question |
+
+Cooking times and unit conversions separate the models; capitals and famous facts do not. Even the best 1B model
+gets about one in ten wrong, so the app should say these answers are from memory ("I think…") and never act on them.
+
+### General questions with a Wikipedia lookup
+
+The fixture `llmeval/tools/general-questions-wikipedia.json`: for each of the 40 questions, the top hit of
+Wikipedia's search API for the question text as asked (`list=search&srlimit=1`) and that page's REST summary,
+fetched once from the Mac (User-Agent `PrivateAssistantEval/0.1`, only the question text sent; the first burst got
+HTTP 429, so it waits a second between calls). Prompt: question + summary, "answer in at most two short spoken
+sentences, using only the text given; if the text does not answer the question, say 'The article doesn't say'".
+
+**What the lookup returns.** Only **9 of the 40** summaries contain the answer: Peru (Lima), Australia (the
+Australian Capital Territory page names Canberra), Brazil (Portuguese), umami, roux, gluten, a cup in millilitres
+(240/250 ml), continents ("up to seven"), spider legs (spider anatomy: eight). The other 31 cannot be served this way:
+- **every cooking time and kitchen fact** (eggs, pasta, chicken temperature, potatoes, rice, freezing rice, egg
+  substitutes, broccoli, leftovers, baking soda vs powder, steak): the articles found (Boiled egg, Pasta, Cooking,
+  Jollof rice, Furikake, Hamburger, "Duck Detective: The Secret Salami"…) do not give times or temperatures in their
+  summaries;
+- **every conversion** (grams in a cup of flour, tablespoons, °C/°F, ounces, teaspoons, miles): these need built-in
+  conversion and arithmetic, not a lookup;
+- **facts the search misses** with the raw question as the query: leap year (Century leap year), boiling point
+  (Boiling), Romeo and Juliet (the 1996 film), the moon (no hit), largest ocean (List of seas), tallest mountain (a
+  one-line disambiguation), why the sky is blue (no hit), sauté, al dente ("Spy Hard"), blanch. A better query (the
+  noun phrase, or Wikipedia's `generator=search` with the intro extract of the top 3) would fix part of these; not
+  measured.
+
+**How the candidates word it** (Mac answers, same prompt and sampler; "right" = grounded and correct on the 9
+answerable; "refused" = said the article doesn't say, on the 31 others; "invented" = answered from its own knowledge
+or with an unrelated copy of the text):
+
+| Model | Right of 9 | Refused correctly of 31 | Invented | Tablet: first word / whole answer, median |
+|---|---|---|---|---|
+| Qwen3-0.6B | **5** (Lima, Portuguese, umami, roux, gluten) | **29** | 2 (sauté, blanch from memory) | not measured |
+| LFM2.5-1.2B | 2 (Lima, Canberra, each followed by "The article doesn't say.") | 29 | 2 (al dente, sky) | 2.36 / 2.90 s |
+| SmolLM2-360M | 2 (Lima, Canberra) | 13 | **18** (cooking times, conversions, moon, ocean from memory; copies of irrelevant text) | 0.78 / 1.19 s |
+| Gemma 3 270M | 0 | 28 | 3 ("Approximately 1 tablespoon", "Ten miles") | not measured |
+
+**How this changes the choice.** Closed-book knowledge stops mattering, so the 1B models lose their main lead; what
+counts is following "only from the text" and saying so when the text is silent. Untrained, none does it well:
+LFM2.5 is too cautious (it refuses umami, roux, gluten, Brazil although the summary answers them), SmolLM2 ignores the
+rule, Gemma 3 270M refuses everything. Qwen3-0.6B is the best untrained. This is a rewriting task like the replies,
+so the same fine-tune should teach both; the base should be the one that rewords replies well and is fast, which on
+the tablet measurements is LFM2.5-1.2B, with Qwen3-0.6B (smaller, better grounded) to be measured on the tablet
+before training starts. With the lookup, a smaller model is now plausible: the decision between LFM2.5-1.2B and
+Qwen3-0.6B should be made on the fine-tuned versions.
+
+**Reading the summary is the cost.** A summary is 100–250 tokens that must be read on every question (nothing to
+keep), so time is set by reading speed: LFM2.5-1.2B reads ~60 tokens/s here, hence 2.4 s to the first word; SmolLM2
+0.8 s. Trim the summary to its first two or three sentences before the model sees it, and speak a short "Looking that
+up" while the lookup runs; a 0.6B model would read about twice as fast as LFM2.5 (to be measured).
+
+The cooking and conversion questions, the most common ones on a kitchen tablet, need something other than
+Wikipedia: built-in unit conversion (deterministic, in the tools), a small curated table of cooking times, or
+another source. Until then they get the decline.
+
+### Keeping the talker resident without a cold start
+
+- **Load at app start**, in the background, as FunctionGemma is today; never release it for idleness.
+- **Instructions:** process each fixed instruction prompt once, save its sequence state, copy it per request.
+  With its default ubatch llama-server re-read LFM2.5's instructions on every request (213 tokens at 65 tokens/s =
+  3.3 s); with `-ub 64` it checkpoints inside them and reads ~64 tokens (1.5 s a reply, table below). llama.cpp's C
+  API does it exactly (`llama_state_seq_get_data` / `_set_data`, or `llama_memory_seq_cp` where the model allows
+  it), which is what the app's own engine should do; until it exists, the "kept" numbers are llama-server's.
+- **Saved to flash** (`kv_save_instructions.py`, LFM2.5-1.2B, reply instructions of 181 tokens, `-lm none`):
+
+  | After a server restart | First reply | Read |
+  |---|---|---|
+  | nothing restored | 4.04 s | 216 tokens (3.2 s) |
+  | the saved state restored (2.6 MB file, 4.6 ms; 0.06 s through the HTTP call) | **1.47 s** | 35 tokens (0.7 s) |
+  | processing the instructions alone, to save them | 2.75 s, once | 181 tokens |
+  | SmolLM2-360M, `-ub 64`: nothing restored / restored (7.95 MB file, 4.7 ms) | 2.20 s / **0.84 s** | 235 / 41 tokens |
+
+  The state file is small because LFM2.5 has only 6 attention layers (Gemma 3 1B's was 5 MB on the Mac, Granite H's
+  118 MB). The file was read moments after it was written, so possibly from the page cache, not flash.
+- **Ten minutes resident beside the app** (19:16–19:27; FunctionGemma default loading on 8190, LFM2.5 `-lm none` on
+  8191, the app running; a command every 20 s, a reply or a general question every 40 s; memory every 3 s):
+
+  | | Result |
+  |---|---|
+  | MemAvailable | 2.11–2.50 GB (SwapFree at least 1.35 GB) |
+  | FunctionGemma server | PSS 0.30–0.32 GB, 0.03–0.05 GB in swap (left from the idle spell before); 30 commands, 0.41 s median, 0.54 s slowest |
+  | LFM2.5 server | PSS 0.84–0.87 GB, nothing swapped; 8 replies 4.1 s and 7 answers 2.1 s median (this server re-read the instructions: no `-ub 64`) |
+  | The app | PSS 0.33 GB before (35 MB swapped from earlier) → 0.97 GB after (its own FunctionGemma back in memory), same process throughout |
+  | Kills | none of the app or the servers; lmkd killed nothing of ours. Amazon's own hotword service was stopped twice (`am_kill`) |
+
+- **Loading options for LFM2.5-1.2B** (30 reply cases each, `/proc/PID/status` after them):
+
+  | llama-server options | RssAnon | RssFile | VmSwap | Read per reply | Reading / writing | Reply median (p90) |
+  |---|---|---|---|---|---|---|
+  | default | 0.75 GB | 0.68 GB | 0 | 206 tokens (instructions re-read) | 65 / 21.8 tok/s | 3.7 s (4.0) |
+  | `-lm none` | 0.86 GB | 0.015 GB | 0 | 206 tokens | 65 / 21.9 tok/s | 3.7 s (4.2) |
+  | `--no-repack -ub 64` | **0.055 GB** | 0.69 GB | 0 | 64 tokens | 26 / 13.2 tok/s | 3.2 s (4.0) |
+  | `-lm none -ub 64` | 0.84 GB | 0.015 GB | 0 | **64 tokens** | 60 / 24.0 tok/s | **1.5 s (1.9)**, 100% under 2 s |
+
+  A ubatch of 64 lets llama-server checkpoint the hybrid model's state inside the instructions, so it re-reads only
+  ~64 tokens; it also trims the compute buffer a little (−20 MB). Without repacking the weights stay file-backed (the
+  cheapest memory by far) but reading and writing halve on this CPU, so a reply takes twice as long. Guard pass rate
+  was 25–26 of 30 in all four.
+
+### Embedding llama.cpp in the app
+
+- **JNI library, not a bundled server.** A server binary needs a second process the app must start, watch and kill,
+  a local port, and Android may kill it on its own; through JNI the model lives in the app's process, under the same
+  memory accounting the app already reports. Start from llama.cpp's `examples/llama.android` (`lib/`: CMake through
+  AGP `externalNativeBuild`, a small C++ JNI file), pinned to the release we measured (b12756 or later), arm64-v8a only.
+- **An `LlamaCppEngine : LlmEngine`** beside the LiteRT one: one context, two saved sequence states (reply, lookup answer),
+  the app's sampler (top-k 40, top-p 0.95, temperature 0.3), at most 64 tokens for a reply and ~80 for an answer,
+  streaming tokens to the speech output so the first sentence is spoken while the rest is written.
+  `ModelReplyWriter` already takes any engine; `LlamaServerEngine` in llmeval is the reference for the prompt shape.
+- **Build options:** `GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16` (what this chip runs: no i8mm) and no dynamic CPU
+  backends, `use_mmap = false`, repacking on, 2 threads on the big cores.
+- **APK size:** the stripped libraries are about 7.8 MB (`libllama` 4.5, `libggml-base` 1.1, `libggml` 0.7, one CPU
+  variant 1.5; the release's are unstripped, 63 MB), about 2.8 MB compressed. The server route would add
+  `libllama-server-impl` and `libllama-common` (another 14.4 MB stripped). For comparison, `liblitertlm_jni.so` is
+  22.7 MB; if FunctionGemma later moves to llama.cpp too, LiteRT-LM can leave the app and the APK gets smaller.
+- **The model file** is a download like the others (696 MB for LFM2.5-1.2B), pinned by SHA-256, from Liquid's own
+  repository (`LiquidAI/LFM2.5-1.2B-Instruct-GGUF`), or our fine-tune of it.
+
+### Fine-tuning for the two rewriting jobs
+
+Needed before either setting goes on ("Word replies with a small model", and lookups), whatever the base:
+- **replies:** data from `ReplyCases`' way of building results through the real tools, over the generator's random
+  homes; targets written by a strong model on the Mac (Granite 4.0 H 1B with `system` writes the best ones here),
+  kept only when `ReplyGuard` passes them and a check for added reasons passes (no "because" unless a result says
+  why), plus the tool sentence itself where rewording adds nothing, and the tool's question kept word for word for
+  every "ask";
+- **lookup answers:** question + summary pairs, with targets that answer only from the summary and, for summaries
+  that do not answer, exactly the decline sentence the app speaks; the 9-of-40 fixture above shows both kinds are
+  common. Questions must come from the generator, never from this fixture (keep it as a held-out test, like a blind set);
+- LoRA with the recipe used for FunctionGemma and LFM2.5-350M, on LFM2.5-1.2B and on Qwen3-0.6B; score with
+  `llmeval --writer` and the lookup fixture, then on the tablet as above.
+
+### Not measured
+
+First things to run after the owner's game (exact commands; nothing below was left running):
+
+```
+# 1. Qwen3-0.6B, the lookup challenger, on the tablet beside FunctionGemma (replies, lookups, memory)
+export ANDROID_SERIAL=192.168.68.57:37947
+T=llmeval/tools/tablet-llama.sh
+$T install llama-b12756 && $T push fg-v2-q8_0.gguf && $T start fg-v2-q8_0.gguf 1024
+$T push Qwen3-0.6B-Q8_0.gguf && PORT=8191 $T start Qwen3-0.6B-Q8_0.gguf 1536 -lm none -ub 64
+./gradlew :llmeval:run --args="--writer Qwen3-0.6B-Q8_0.gguf --prompting system --llama-url http://127.0.0.1:8191 --out build/reports/writer-qwen06-tablet"
+python3 -I llmeval/tools/general_questions.py http://127.0.0.1:8191 llmeval/tools/general-questions.json qwen06-general.json
+$T mem; $T stop; $T uninstall
+# 2. Blind set 3 with the four-signature FunctionGemma file, then pin its SHA-256 in ModelCatalog.COMMAND
+```
+
+- **Qwen3-0.6B on the tablet** (replies and lookup answers were scored on the Mac only); also Qwen3-1.7B, Gemma 3 1B
+  and Qwen3.5-0.8B (Mac quality only; skipped for time; none is in the lead).
+- **The lookup answers' times on the tablet** for Qwen3-0.6B and Gemma 3 270M; and a better Wikipedia query than
+  the raw question.
+- **The app's own llama.cpp engine** (it does not exist yet): "instructions kept" latencies are llama-server with
+  `-ub 64` (measured) or estimated from its per-request timings (reading time scaled to the request's own tokens).
+- **PSS of the whole app with the talker inside its process**; the numbers here are separate processes.
+- The closed-book answers on the tablet were not re-judged; they are the same model and prompt as the Mac ones.
+- **Blind set 3** for FunctionGemma under the four-signature file (same weights; the 40 answers matched).
+- Restoring a saved state after the page cache was dropped (needs root); the restore read a file written moments before.
+- Swap-in after a real idle night, and heat over a long session with both models.
 
 ## Replacing Gemma 4: resident models (26 November 2026)
 
