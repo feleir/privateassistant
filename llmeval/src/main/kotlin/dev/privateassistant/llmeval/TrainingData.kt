@@ -1442,6 +1442,20 @@ class TrainingData(private val random: Random) {
             }
             out += Example("convert_units", say, call)
         }
+        // No unit asked for: leave `to` out, and the tool answers in the household's own units (its Units setting).
+        if (random.nextBoolean()) {
+            val (amount, from, say) = when (random.nextInt(4)) {
+                0 -> listOf("325", "350", "375", "400", "425").pick().let { f -> Triple(f, "fahrenheit", listOf("convert $f fahrenheit", "what's $f F", "$f degrees fahrenheit is what", "my recipe says $f F, what's that", "what is $f fahrenheit for my oven").pick()) }
+                1 -> listOf("160", "180", "200", "220").pick().let { c -> Triple(c, "celsius", listOf("convert $c celsius", "what's $c C", "my recipe says $c degrees C, what's that", "$c celsius is what").pick()) }
+                2 -> listOf("3", "4", "5", "6", "7").pick().let { g -> Triple(g, "gas_mark", listOf("what's gas mark $g", "convert gas mark $g", "gas mark $g is what", "my recipe says gas mark $g, what's that").pick()) }
+                else -> (volume + weight).filter { it.key != "millilitre" && it.key != "gram" }.pick().let { u ->
+                    val amt = amounts.getValue(u.key).pick()
+                    val a = spokenAmount(amt, u)
+                    Triple(amt, u.key, listOf("convert $a", "what's $a", "how much is $a", "my recipe says $a, what's that", "can you convert $a for me", "$a, what's that").pick())
+                }
+            }
+            out += Example("convert_units", say, listOf(ToolCall(ConvertUnitsTool.NAME, jsonArgs("amount" to amount, "from" to from))))
+        }
         // Weight to volume with no ingredient said: ask which, then the follow-up answers it.
         if (random.nextInt(4) == 0) {
             val question = "Which ingredient: flour, sugar, butter, rice or milk?"
