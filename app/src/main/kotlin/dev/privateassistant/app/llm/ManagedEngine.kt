@@ -17,6 +17,12 @@ interface ManagedEngine : LlmEngine {
     /** Releases the model's memory once no session is open; the next session loads it again. */
     suspend fun unload()
 
+    /**
+     * Brings a loaded model's memory back from swap without answering anything, ahead of a request that is about to
+     * come (AssistantLanguageModel.warm). Does nothing when the model is not loaded. Stops promptly when cancelled.
+     */
+    suspend fun touch() {}
+
     /** Turns the engine's own speed measurements on or off, for evaluation runs. */
     fun setBenchmark(enabled: Boolean) {}
 }

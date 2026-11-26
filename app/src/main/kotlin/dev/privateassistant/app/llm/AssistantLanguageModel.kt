@@ -11,6 +11,9 @@ import dev.privateassistant.assistant.QuestionAnswerer
 import dev.privateassistant.core.ToolSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,13 +36,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * has closed, so a lookup never holds the model.
  *
  * The model decides what a request means; the code around it only validates (CompactCalls), normalises and vetoes
- * (Assistant). Every session holds [slot], the one lock on the model shared by requests and loads.
+ * (Assistant). Every session holds [slot], the one lock on the model shared by requests, loads and [warm]'s touch.
  */
 class AssistantLanguageModel(
     private val command: ManagedEngine,
     private val scope: CoroutineScope,
     /** What a `chat` answer becomes; null says only what the assistant can do. */
     questions: QuestionAnswerer? = null,
+    /** Milliseconds, for how long the model has been idle ([warm]). */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : LlmEngine {
     /** Which model answered, for the request log. */
     enum class Tier(val label: String) {
@@ -57,6 +62,13 @@ class AssistantLanguageModel(
      * not tried again for every request, only when [prepare] runs again (the file reinstalled, or the home renamed).
      */
     @Volatile private var commandFailed = false
+
+    /** When the model last worked: a request, a load or a touch. Null before the first. */
+    @Volatile private var lastUsedAt: Long? = null
+
+    /** The touch [warm] started, while it runs; a request cancels it. Guarded by [warmLock]. */
+    private var warming: Job? = null
+    private val warmLock = Any()
 
     /** The model of the session opened last: the one that answered the last request. */
     @Volatile var lastTier: Tier? = null
@@ -97,7 +109,41 @@ class AssistantLanguageModel(
         slot.withLock {
             loadCommandTier()
             command.newSession(prompt, emptyList()).close()
+            lastUsedAt = clock()
         }
+    }
+
+    /**
+     * For the wake word (and a tap on the microphone): a request is coming in a second or two. An idle FunctionGemma
+     * is swapped out by Android (all of it in zram after ~27 minutes), and its first command then costs ~1.6 s instead
+     * of ~0.35 s; touching it now brings its pages back while the user is still speaking ([ManagedEngine.touch]).
+     *
+     * Touches only when it can help and never in a request's way: the tier must be working, idle for at least
+     * [WARM_AFTER_IDLE_MILLIS] (a model used a moment ago is still in memory), and the model's lock free (a request or a
+     * load running is already touching it). The touch holds the lock like a session; a request that arrives meanwhile
+     * stops it and goes ahead. Returns at once; true when a touch was started.
+     */
+    fun warm(): Boolean {
+        if (!commandTierReady) return false
+        val last = lastUsedAt
+        if (last != null && clock() - last < WARM_AFTER_IDLE_MILLIS) return false
+        synchronized(warmLock) {
+            if (warming?.isActive == true || !slot.tryLock()) return false
+            // ATOMIC: the lock just taken is always given back, even if the scope is cancelled before this starts.
+            warming = scope.launch(start = CoroutineStart.ATOMIC) {
+                try {
+                    command.touch()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A failed touch only means the next request pages the model in itself.
+                } finally {
+                    lastUsedAt = clock()
+                    slot.unlock()
+                }
+            }
+        }
+        return true
     }
 
     fun setBenchmark(enabled: Boolean) = command.setBenchmark(enabled)
@@ -121,6 +167,8 @@ class AssistantLanguageModel(
 
         override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
             if (commandFailed) throw LlmUnavailableException("The command tier will not load")
+            // A touch started by the wake word must not hold this request up.
+            synchronized(warmLock) { warming?.cancel() }
             waiting.update { it + 1 }
             val session = try {
                 slot.lock()
@@ -147,8 +195,17 @@ class AssistantLanguageModel(
             try {
                 inner.close()
             } finally {
+                lastUsedAt = clock()
                 slot.unlock()
             }
         }
+    }
+
+    companion object {
+        /**
+         * How long the model must have been idle before the wake word touches it. Android swapped the idle model out
+         * over tens of minutes, and a model used a minute ago is still in memory, so a touch then only spends CPU.
+         */
+        const val WARM_AFTER_IDLE_MILLIS = 60_000L
     }
 }

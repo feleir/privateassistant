@@ -26,6 +26,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,12 @@ class LanguageTiersTest {
 
         /** While set, a load waits for it: the model is "loading". */
         var gate: CompletableDeferred<Unit>? = null
+
+        /** While set, a touch waits for it: the model's pages coming back from swap. */
+        var touchGate: CompletableDeferred<Unit>? = null
+
+        /** While set, an answer waits for it: a request in progress. */
+        var sendGate: CompletableDeferred<Unit>? = null
         var loaded = false
             private set
 
@@ -94,6 +101,17 @@ class LanguageTiersTest {
             _loading.value = false
         }
 
+        override suspend fun touch() {
+            if (!loaded) return
+            events += "$name touch"
+            try {
+                touchGate?.await()
+            } catch (e: CancellationException) {
+                events += "$name touch stopped"
+                throw e
+            }
+        }
+
         override suspend fun unload() {
             if (!loaded) return
             events += "$name unload"
@@ -106,7 +124,10 @@ class LanguageTiersTest {
             events += "$name open"
             prompts += systemPrompt
             return object : LlmSession {
-                override suspend fun send(userText: String, preamble: String?) = LlmTurn(answer(systemPrompt, userText))
+                override suspend fun send(userText: String, preamble: String?): LlmTurn {
+                    sendGate?.await()
+                    return LlmTurn(answer(systemPrompt, userText))
+                }
                 override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn(results.joinToString(" ") { it.second.message })
                 override fun close() {
                     events += "$name close"
@@ -127,7 +148,9 @@ class LanguageTiersTest {
             online = { online }, lookupsOn = { lookups },
             search = { q -> searched += q; Article("Hamlet", "Hamlet is a tragedy written by William Shakespeare. It is set in Denmark.") },
         )
-        val llm = AssistantLanguageModel(command, scope.backgroundScope, questions)
+        /** The model's clock, in milliseconds. */
+        var clockMillis = 1_000_000L
+        val llm = AssistantLanguageModel(command, scope.backgroundScope, questions, clock = { clockMillis })
         private val dim = setOf(Capability.ON_OFF, Capability.DIM)
         val lights = FakeDriver(
             listOf(
@@ -299,5 +322,86 @@ class LanguageTiersTest {
         assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
         rig.say("make it cosy in here")
         assertEquals(listOf("command load failed"), rig.events)
+    }
+
+    // ---- warming on the wake word -------------------------------------------------------
+
+    /**
+     * An idle FunctionGemma is swapped out after ~27 minutes and its first command then costs ~1.6 s instead of ~0.35 s:
+     * the wake word touches it, so its pages come back while the user is still speaking.
+     */
+    @Test
+    fun theWakeWordTouchesAnIdleCommandTier() = runTest {
+        val rig = rig()
+        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
+        rig.events.clear()
+        rig.clockMillis += 30 * 60_000L
+        assertTrue(rig.llm.warm())
+        runCurrent()
+        assertEquals(listOf("command touch"), rig.events)
+        assertFalse("touched a moment ago", rig.llm.warm())
+        runCurrent()
+        assertEquals(listOf("command touch"), rig.events)
+    }
+
+    @Test
+    fun aModelUsedAMomentAgoIsNotTouched() = runTest {
+        val rig = rig()
+        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
+        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.clockMillis += 30 * 60_000L
+        rig.say("kitchen off")
+        rig.events.clear()
+        rig.clockMillis += 20_000L
+        assertFalse(rig.llm.warm())
+        rig.clockMillis += AssistantLanguageModel.WARM_AFTER_IDLE_MILLIS
+        assertTrue(rig.llm.warm())
+        runCurrent()
+        assertEquals(listOf("command touch"), rig.events)
+    }
+
+    @Test
+    fun nothingIsTouchedWithoutAWorkingCommandTier() = runTest {
+        val missing = rig(commandInstalled = false)
+        assertFalse(missing.llm.warm())
+        val broken = rig()
+        broken.command.failLoad = true
+        runCatching { broken.llm.prepare(broken.systemPrompt, broken.tools.specs) }
+        broken.clockMillis += 30 * 60_000L
+        assertFalse(broken.llm.warm())
+        runCurrent()
+        assertEquals(listOf("command load failed"), broken.events)
+    }
+
+    @Test
+    fun aRequestHoldingTheModelIsLeftAlone() = runTest {
+        val rig = rig()
+        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
+        rig.clockMillis += 30 * 60_000L
+        val gate = CompletableDeferred<Unit>()
+        rig.command.sendGate = gate
+        val request = launch { rig.say("kitchen off") }
+        runCurrent()
+        assertFalse("the request is already using the model", rig.llm.warm())
+        gate.complete(Unit)
+        request.join()
+        assertFalse(rig.events.any { "touch" in it })
+    }
+
+    /** A touch never delays a real request: the request stops it and goes ahead. */
+    @Test
+    fun aRequestDuringATouchStopsItAndIsNotHeldUp() = runTest {
+        val rig = rig()
+        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
+        rig.events.clear()
+        rig.clockMillis += 30 * 60_000L
+        rig.command.touchGate = CompletableDeferred() // never finishes by itself
+        assertTrue(rig.llm.warm())
+        runCurrent()
+        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        val reply = rig.say("kitchen off")
+        assertEquals(1, rig.lights.log.size)
+        assertEquals("Request: language model (FunctionGemma), done, tools control_lights, 1 ms", reply.logLine(1, rig.llm.lastTier?.label))
+        assertEquals(listOf("command touch", "command touch stopped", "command open", "command close"), rig.events)
     }
 }

@@ -231,7 +231,10 @@ class AppGraph(context: Context) {
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
         // From the screen saver, the screen saver itself hands over (ClockDream).
+        // The wake word (or a tap) also touches the command tier, so a model Android swapped out while idle is back in
+        // memory by the time the request is transcribed (AssistantLanguageModel.warm).
         onListeningChanged = { listening ->
+            if (listening) llm.warm()
             tv.setDucked(listening)
             if (listening && ScreenWake.screenOff(context)) ScreenWake.wake(context, "voice")
         },

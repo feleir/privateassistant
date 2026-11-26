@@ -138,6 +138,41 @@ class LiteRtLlmEngine(
         return session
     }
 
+    /**
+     * Brings the model back into memory after Android swapped it out (an idle FunctionGemma was entirely in zram after
+     * ~27 minutes, and its first command then took ~1.6 s instead of ~0.35 s; docs/MODEL-PLAN.md).
+     *
+     * The cheapest touch that reaches every page a command needs: a one-token answer to a one-word message on a
+     * clone of the processed instructions, exactly a request's own path cut short. The prefill runs every layer, so
+     * every weight is read; attending over the instructions reads their KV cache; the clone and its activations
+     * allocate what a request allocates. On a warm model that is one short prefill (the word and the chat template's
+     * turn markers, the 32-token signature) and one decode step, a fraction of a command (not measured on the tablet
+     * yet). Cheaper options miss part of it: a fresh `Session.runPrefill` uses its own empty KV cache, not
+     * the base conversation's; there is no call to page memory in without computing; and mlock is capped at 64 KB for
+     * the app's process. A full answer would decode up to 128 tokens for nothing.
+     *
+     * Runs as a session (one at a time on the runner), and cancelling it stops the native call with `cancelProcess()`,
+     * as a request's does, so a real request is never held up by it. Nothing is answered when the model is not loaded
+     * or its instructions have not been read yet.
+     */
+    override suspend fun touch() {
+        runner.acquire()
+        val probe = java.util.concurrent.atomic.AtomicReference<Conversation?>()
+        try {
+            runner.call(onCancel = { runCatching { probe.get()?.takeIf { it.isAlive }?.cancelProcess() } }) {
+                val b = base?.takeIf { engine != null && cloneWorks && it.isAlive } ?: return@call
+                val c = b.clone()
+                probe.set(c)
+                c.sendMessage(TOUCH_TEXT, maxOutputToken = 1)
+            }
+        } finally {
+            runner.release {
+                runCatching { probe.get()?.takeIf { it.isAlive }?.close() }
+                probe.set(null)
+            }
+        }
+    }
+
     // ---- runner thread only --------------------------------------------------
 
     private fun open(systemPrompt: String, tools: List<ToolSpec>): Conversation {
@@ -324,6 +359,9 @@ class LiteRtLlmEngine(
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
         const val MAX_OUTPUT_TOKENS = 256
+
+        /** What [touch] sends, answered with one token. */
+        private const val TOUCH_TEXT = "ok"
 
         /** Prompts shorter than this with no tools (the compact chat prompt, ~330 characters) do not replace the base conversation. */
         const val SHORT_PROMPT_CHARS = 1000
