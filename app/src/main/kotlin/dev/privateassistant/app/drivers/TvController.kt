@@ -35,7 +35,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -75,8 +77,11 @@ object TvRules {
     fun currentAppName(packageName: String?, apps: List<TvApp>): String? =
         packageName?.takeIf { it.isNotBlank() }?.let { TvApps.displayName(it, apps) }
 
-    /** What to send to the TV, and the package it opens when known. */
-    data class Launch(val target: String, val packageName: String?)
+    /**
+     * What to send to the TV, the package it opens when known, and what to send instead if the TV
+     * has not switched to that package soon after (another way to open it, or none).
+     */
+    data class Launch(val target: String, val packageName: String?, val fallback: String? = null)
 
     /**
      * How to open [app]: a package (what the tool and the remote send) by [TvAppCatalog.launchTarget],
@@ -89,7 +94,8 @@ object TvRules {
             ':' in text -> return Launch(text, null)
             else -> TvApps.resolve(text, apps)?.packageName ?: return null
         }
-        return Launch(TvAppCatalog.launchTarget(pkg, order), pkg)
+        val ways = TvAppCatalog.launchTargets(pkg, order)
+        return Launch(ways.first(), pkg, ways.getOrNull(1))
     }
 }
 
@@ -355,13 +361,35 @@ class TvController(
                         ?: throw CommandException("I don't see ${command.app} on the TV. Say the app's name as it appears, or add it in Settings under TV.")
                     // Not learned here: only once the TV reports it as its current app is it known to be
                     // installed under that package (a catalog package can be wrong for this TV).
+                    val already = launch.packageName != null && r.currentApp.value == launch.packageName
                     r.launchApp(launch.target)
+                    if (!already) checkLaunch(r, launch)
                 }
                 is Command.TypeText -> r.sendText(command.text)
                 else -> throw CommandException("The TV can't do that.")
             }
         } catch (e: AndroidTvException) {
             throw CommandException("The TV didn't respond.", e)
+        }
+    }
+
+    /**
+     * The protocol never says whether a launch worked, and TVs differ in which way they obey. So
+     * after the reply has gone, watch the current app; if [launch] has not opened its package in
+     * [LAUNCH_CHECK_MILLIS], send its other way once.
+     */
+    private fun checkLaunch(r: AndroidTvRemote, launch: TvRules.Launch) {
+        val pkg = launch.packageName ?: return
+        val fallback = launch.fallback ?: return
+        scope.launch {
+            val opened = withTimeoutOrNull(LAUNCH_CHECK_MILLIS) { r.currentApp.first { it == pkg } } != null
+            if (opened || !r.isConnected) return@launch
+            Log.i(TAG, "$pkg did not open by ${launch.target}; trying $fallback")
+            try {
+                r.launchApp(fallback)
+            } catch (e: AndroidTvException) {
+                Log.w(TAG, "Could not send the second way to open $pkg", e)
+            }
         }
     }
 
@@ -431,6 +459,9 @@ class TvController(
 
     companion object {
         private const val TAG = "TvController"
+
+        /** Netflix and YouTube came up within 3 s of a launch on the household's TV. */
+        private const val LAUNCH_CHECK_MILLIS = 5_000L
         private const val SERVICE_TYPE = "_androidtvremote2._tcp"
         const val DEVICE_ID = "androidtv:main"
         private const val REDISCOVER_AFTER_MS = 30_000L

@@ -69,18 +69,19 @@ class TvAppsTest {
     }
 
     @Test
-    fun launchByPackageUnlessTheOrderSaysOtherwise() {
-        // The default: the launcher's own way, which opens any installed app.
-        assertEquals(TvAppCatalog.Launch.PACKAGE, TvAppCatalog.LAUNCH_ORDER.first())
-        assertEquals("market://launch?id=com.netflix.ninja", TvAppCatalog.launchTarget("com.netflix.ninja"))
+    fun launchByLinkFirstThenByPackage() {
+        // Measured on the household's Xiaomi TV Box (26 November): it ignores market://launch for every
+        // app and opens Netflix and YouTube by link within 3 s. So a link goes first where there is one.
+        assertEquals(TvAppCatalog.Launch.LINK, TvAppCatalog.LAUNCH_ORDER.first())
+        assertEquals("https://www.netflix.com/title", TvAppCatalog.launchTarget("com.netflix.ninja"))
         assertEquals("market://launch?id=com.example.player", TvAppCatalog.launchTarget("com.example.player"))
-        // With links first, a catalog app that has one uses it; one without, or an unknown package, still goes by package.
-        val linksFirst = listOf(TvAppCatalog.Launch.LINK, TvAppCatalog.Launch.PACKAGE)
-        assertEquals("https://www.netflix.com/title", TvAppCatalog.launchTarget("com.netflix.ninja", linksFirst))
-        assertEquals("market://launch?id=org.videolan.vlc", TvAppCatalog.launchTarget("org.videolan.vlc", linksFirst))
-        assertEquals("market://launch?id=com.example.player", TvAppCatalog.launchTarget("com.example.player", linksFirst))
-        // Another build of a catalog app is launched as itself, never as the catalog's link.
-        assertEquals("market://launch?id=com.hbo.hbonow", TvAppCatalog.launchTarget("com.hbo.hbonow", linksFirst))
+        // Every way, in order: what to try when the first did not open the app.
+        assertEquals(listOf("https://www.netflix.com/title", "market://launch?id=com.netflix.ninja"), TvAppCatalog.launchTargets("com.netflix.ninja"))
+        assertEquals(listOf("market://launch?id=org.videolan.vlc"), TvAppCatalog.launchTargets("org.videolan.vlc"))
+        // The order can still put the package first.
+        val packageFirst = listOf(TvAppCatalog.Launch.PACKAGE, TvAppCatalog.Launch.LINK)
+        assertEquals("market://launch?id=com.netflix.ninja", TvAppCatalog.launchTarget("com.netflix.ninja", packageFirst))
+        assertEquals(listOf("market://launch?id=com.netflix.ninja", "https://www.netflix.com/title"), TvAppCatalog.launchTargets("com.netflix.ninja", packageFirst))
     }
 
     // ---- learning --------------------------------------------------------------

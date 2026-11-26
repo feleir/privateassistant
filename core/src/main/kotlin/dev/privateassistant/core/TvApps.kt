@@ -41,12 +41,13 @@ object TvAppCatalog {
     enum class Launch { PACKAGE, LINK }
 
     /**
-     * How an app is opened. By package, `market://launch?id=<package>`: the TV's own launcher intent,
-     * which opens any installed app whatever its version. Links were the previous default; they
-     * depend on each app's link handling and none was verified on a TV (docs/STATUS.md). The remote
-     * protocol does not report whether a launch worked, so only the first usable way is ever sent.
+     * How an app is opened: by the catalog's link where it has one, else by package
+     * (`market://launch?id=<package>`). Measured on the household's Xiaomi TV Box (26 November 2026):
+     * it ignores `market://launch` for every app, and opens Netflix and YouTube by link within 3 s.
+     * The protocol does not say whether a launch worked, so the TV driver watches the current app
+     * and sends the next way ([launchTargets]) when the first did not open it.
      */
-    val LAUNCH_ORDER: List<Launch> = listOf(Launch.PACKAGE, Launch.LINK)
+    val LAUNCH_ORDER: List<Launch> = listOf(Launch.LINK, Launch.PACKAGE)
 
     val entries: List<Entry> = listOf(
         // Streaming
@@ -106,15 +107,19 @@ object TvAppCatalog {
             ?: entries.firstOrNull { e -> e.packages.any { packageName.startsWith("$it.") } }
 
     /** What to send to the TV to open [packageName], following [order]. */
-    fun launchTarget(packageName: String, order: List<Launch> = LAUNCH_ORDER): String {
-        for (way in order) {
+    fun launchTarget(packageName: String, order: List<Launch> = LAUNCH_ORDER): String = launchTargets(packageName, order).first()
+
+    /** Every way to open [packageName], in [order]: the first, then what to try if it did not open the app. */
+    fun launchTargets(packageName: String, order: List<Launch> = LAUNCH_ORDER): List<String> {
+        val byPackage = "market://launch?id=$packageName"
+        val ways = order.mapNotNull { way ->
             when (way) {
-                Launch.PACKAGE -> return "market://launch?id=$packageName"
+                Launch.PACKAGE -> byPackage
                 // A link belongs to the catalog's own build of the app.
-                Launch.LINK -> entries.firstOrNull { it.packageName == packageName }?.link?.let { return it }
+                Launch.LINK -> entries.firstOrNull { it.packageName == packageName }?.link
             }
         }
-        return "market://launch?id=$packageName"
+        return (ways + byPackage).distinct()
     }
 }
 

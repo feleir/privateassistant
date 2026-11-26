@@ -127,19 +127,26 @@ class DriverRulesTest {
     }
 
     @Test
-    fun appsAreLaunchedByPackage() {
+    fun appsAreLaunchedByLinkWhereThereIsOneWithThePackageAsTheFallback() {
         val apps = listOf(TvApp("com.example.cooking.tv", "Cooking Channel"))
-        // What open_tv_app and the remote's buttons send.
-        assertEquals(TvRules.Launch("market://launch?id=com.netflix.ninja", "com.netflix.ninja"), TvRules.launch("com.netflix.ninja", apps))
+        val netflix = TvRules.Launch("https://www.netflix.com/title", "com.netflix.ninja", fallback = "market://launch?id=com.netflix.ninja")
+        // What open_tv_app and the remote's buttons send: the package, here resolved to the catalog's link.
+        assertEquals(netflix, TvRules.launch("com.netflix.ninja", apps))
+        // An app with no link goes by package, with nothing else to try.
         assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("com.example.cooking.tv", apps))
         // A name still works (older routines), through the same resolver; a link is sent as given.
         assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("cooking channel", apps))
-        assertEquals(TvRules.Launch("market://launch?id=com.disney.disneyplus", "com.disney.disneyplus"), TvRules.launch("Disney+", apps))
+        assertEquals(
+            TvRules.Launch("https://www.disneyplus.com", "com.disney.disneyplus", fallback = "market://launch?id=com.disney.disneyplus"),
+            TvRules.launch("Disney+", apps),
+        )
         assertEquals(TvRules.Launch("plex://", null), TvRules.launch("plex://", apps))
         assertNull(TvRules.launch("teletext", apps))
-        // With links first, the catalog's link is used where there is one.
-        val linksFirst = listOf(TvAppCatalog.Launch.LINK, TvAppCatalog.Launch.PACKAGE)
-        assertEquals(TvRules.Launch("https://www.netflix.com/title", "com.netflix.ninja"), TvRules.launch("com.netflix.ninja", apps, linksFirst))
-        assertEquals(TvRules.Launch("market://launch?id=com.example.cooking.tv", "com.example.cooking.tv"), TvRules.launch("com.example.cooking.tv", apps, linksFirst))
+        // With the package first, the link becomes the fallback.
+        val packageFirst = listOf(TvAppCatalog.Launch.PACKAGE, TvAppCatalog.Launch.LINK)
+        assertEquals(
+            TvRules.Launch("market://launch?id=com.netflix.ninja", "com.netflix.ninja", fallback = "https://www.netflix.com/title"),
+            TvRules.launch("com.netflix.ninja", apps, packageFirst),
+        )
     }
 }
