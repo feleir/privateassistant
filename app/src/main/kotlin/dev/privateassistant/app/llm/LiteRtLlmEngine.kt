@@ -44,8 +44,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Gemma running on the tablet through LiteRT-LM. It takes native tool declarations; the app wraps it
  * in the compact command format instead (AssistantLanguageModel), which gives it none.
  *
- * The model costs well over a gigabyte of memory, so it is loaded on first use
- * and released after [idleUnloadMillis] without a request.
+ * Gemma costs well over a gigabyte of memory, so it is loaded on first use and released after
+ * [idleUnloadMillis] without a request. The command tier (FunctionGemma, ~0.9 GB) is loaded at start
+ * and never released for idleness ([idleUnloadMillis] null): a cold start during use is what the
+ * owner ruled out (AssistantLanguageModel swaps it out only while Gemma answers a general question).
  *
  * Every native call runs on one worker thread through [SerialRunner], one session at a time. A
  * cancelled request (timeout or Stop) returns at once after asking the native call to stop with
@@ -64,12 +66,19 @@ class LiteRtLlmEngine(
     private val cacheDir: File,
     private val useGpu: () -> Boolean,
     private val scope: CoroutineScope,
-    private val idleUnloadMillis: Long = 10 * 60_000,
+    /** How long the model stays loaded after its last session; null keeps it loaded until [unload]. */
+    private val idleUnloadMillis: Long? = 10 * 60_000,
     /** The context window and the longest answer; the reply writer's small model uses less (AppGraph). */
     private val contextTokens: Int = MAX_CONTEXT_TOKENS,
     private val outputTokens: Int = MAX_OUTPUT_TOKENS,
     private val tag: String = TAG,
-) : LlmEngine {
+    /**
+     * True (Gemma): a short prompt without tools is the compact format's chat conversation, read afresh so it does not
+     * replace the processed command instructions. False for an engine with one kind of prompt only (the command
+     * tier, whose short prompt is its command instructions): a changed prompt replaces the processed one.
+     */
+    private val shortPromptIsChat: Boolean = true,
+) : ManagedEngine {
     private val runner = SerialRunner("language-model")
 
     // Touched only on the runner's thread.
@@ -87,7 +96,7 @@ class LiteRtLlmEngine(
     private val _loading = MutableStateFlow(false)
 
     /** True while the model is being loaded into memory, so the screen can say "Getting ready…" rather than look stuck. */
-    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    override val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
     override val isAvailable: Boolean get() = modelFile()?.exists() == true
 
@@ -98,13 +107,22 @@ class LiteRtLlmEngine(
         scope.launch { runCatching { runner.exclusive { ensureEngine() } } }
     }
 
-    suspend fun unload() = runner.exclusive { release() }
+    override suspend fun load() {
+        unloadJob?.cancel()
+        runner.exclusive { ensureEngine() }
+        scheduleUnload()
+    }
+
+    override suspend fun unload() {
+        unloadJob?.cancel()
+        runner.exclusive { release() }
+    }
 
     /**
      * Turns on the engine's own speed measurements ([lastStats]) for evaluation runs. The engine
      * is reloaded on the next request when this changes.
      */
-    fun setBenchmark(enabled: Boolean) {
+    override fun setBenchmark(enabled: Boolean) {
         benchmark = enabled
         if (!enabled) stats = null
     }
@@ -128,6 +146,7 @@ class LiteRtLlmEngine(
         val e = ensureEngine()
         if (cloneWorks) {
             val key = systemPrompt + "\u0000" + tools.joinToString("\u0000") { it.toJson().toString() }
+            if (!shortPromptIsChat && baseKey != key) closeBase()
             if (tools.isEmpty() && systemPrompt.length < SHORT_PROMPT_CHARS && base?.isAlive == true && baseKey != key) return create(e, systemPrompt, tools, prefill = false)
             try {
                 if (baseKey != key || base?.isAlive != true) {
@@ -216,8 +235,9 @@ class LiteRtLlmEngine(
 
     private fun scheduleUnload() {
         unloadJob?.cancel()
+        val idle = idleUnloadMillis ?: return
         unloadJob = scope.launch {
-            delay(idleUnloadMillis)
+            delay(idle)
             runner.exclusive { release() }
         }
     }

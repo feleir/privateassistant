@@ -28,6 +28,7 @@ import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
+import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.assistant.LazyUnderstanding
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
@@ -48,12 +49,14 @@ import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
@@ -66,7 +69,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -139,11 +144,31 @@ class AppGraph(context: Context) {
     )
 
     /**
-     * Gemma for what the command model passes on, in the compact command format; native tool
-     * declarations only when switched on in Settings → Advanced (AssistantLanguageModel).
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M fine-tuned on the compact format, for
+     * what the command model passes on. Loaded at start and kept loaded, never released for idleness: about 0.9 GB,
+     * 1.5 s to load and 1.1 s to read its instructions on the tablet. Its file was converted with a 1,024-token KV
+     * cache; its answers are a few command lines (2-21 tokens measured).
+     */
+    private val commandEngine = LiteRtLlmEngine(
+        modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
+        cacheDir = context.cacheDir,
+        // Measured on the CPU only.
+        useGpu = { false },
+        scope = scope,
+        idleUnloadMillis = null,
+        contextTokens = 1024,
+        outputTokens = 128,
+        tag = "CommandTier",
+        // Its short prompt is its instructions: a renamed light replaces the processed ones.
+        shortPromptIsChat = false,
+    )
+
+    /**
+     * FunctionGemma for what the command model passes on when it is installed, Gemma 4 for general questions (when
+     * switched on) and for everything when FunctionGemma is not installed; never both in memory (AssistantLanguageModel).
      */
     val llm = AssistantLanguageModel(
-        LiteRtLlmEngine(
+        gemma = LiteRtLlmEngine(
             modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
             cacheDir = context.cacheDir,
             useGpu = { settings.value.llmUseGpu },
@@ -152,6 +177,8 @@ class AppGraph(context: Context) {
             // and makes Android kill other apps (docs/MODEL-PLAN.md). Release it soon after use.
             idleUnloadMillis = 2 * 60_000,
         ),
+        command = commandEngine,
+        scope = scope,
         nativeTools = { settings.value.llmNativeTools },
         answerGeneralQuestions = { settings.value.answerGeneralQuestions },
     )
@@ -215,8 +242,8 @@ class AppGraph(context: Context) {
     ) { text ->
         val started = android.os.SystemClock.elapsedRealtime()
         val reply = assistant.handle(text)
-        // What answered, the outcome and the tool names only: never the transcript or device names.
-        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started))
+        // What answered (and which language model), the outcome and the tool names only: never the transcript or device names.
+        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
         reply
     }
 
@@ -247,6 +274,9 @@ class AppGraph(context: Context) {
     init {
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
         scope.launch(Dispatchers.Default) { understanding.preload() }
+        // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
+        models.adoptCopied()
+        keepCommandTierLoaded()
         // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
         scope.launch {
             combine(models.states.map { it[ModelCatalog.REPLY.id] == ModelState.Ready }, settings.settings.map { it.replyWithSmallModel }) { ready, on -> ready && on }
@@ -283,6 +313,36 @@ class AppGraph(context: Context) {
             models.states.map { s -> listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).all { s[it.id] == ModelState.Ready } }
                 .distinctUntilChanged()
                 .collect { ready -> if (ready && settings.value.voiceEnabled) voice.restart() }
+        }
+    }
+
+    /**
+     * Loads the command tier in the background as soon as its file is installed, and reads its instructions again
+     * when the home's names change, so a request never waits for either. "Getting ready…" shows only when a request
+     * arrives before the load has finished. When the file is removed, the model is released.
+     */
+    @OptIn(FlowPreview::class)
+    private fun keepCommandTierLoaded() {
+        scope.launch {
+            combine(
+                models.states.map { it[ModelCatalog.COMMAND.id] == ModelState.Ready }.distinctUntilChanged(),
+                // The assistant's own instructions for this home, as each request builds them: the names of the
+                // lights, rooms, scenes and TV apps, and the routines (in the routines tool's description).
+                combine(home.devices, home.config, routines.store.routines) { devices, config, _ -> Assistant.systemPrompt(devices, TvApps.promptNames(config.tvApps)) },
+            ) { ready, prompt -> if (ready) prompt to CompactFormat.shortPrompt(prompt, tools.specs) else null }
+                .distinctUntilChangedBy { it?.second }
+                // Devices arrive one driver at a time at start: read the instructions once they have settled.
+                .debounce(COMMAND_PROMPT_SETTLE_MILLIS)
+                .collectLatest { prompt ->
+                    try {
+                        if (prompt != null) llm.prepare(prompt.first, tools.specs) else commandEngine.unload()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Only the type: the next request loads it, or says what went wrong.
+                        android.util.Log.w("Assistant", "Loading the command tier failed: ${e.javaClass.simpleName}")
+                    }
+                }
         }
     }
 
@@ -451,5 +511,9 @@ class AppGraph(context: Context) {
 
     fun report(message: String) {
         _messages.tryEmit(message)
+    }
+
+    private companion object {
+        const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
     }
 }
