@@ -41,6 +41,12 @@ data class AppSettings(
      * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
      */
     val replyWithSmallModel: Boolean = false,
+    /**
+     * Answer general questions by looking them up on English Wikipedia (GeneralQuestions): only the question is sent.
+     * Off by default (the owner's decision, 26 November 2026): a question then gets a decline saying where to switch
+     * this on. Settings → Tablet & privacy → "Look things up online".
+     */
+    val lookUpOnline: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,
     /** True when the weather location was guessed from the time zone rather than measured or typed. */

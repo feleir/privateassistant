@@ -162,6 +162,9 @@ class Assistant(
         var call: ToolCall? = null
         val before = LinkedHashMap<String, Device>()
         var untrusted = false
+
+        /** A looked-up answer was spoken ([LlmTurn.outsideText]). */
+        var outside = false
         val actions = ArrayList<Pair<ToolCall, ToolResult>>()
 
         suspend fun invoke(call: ToolCall): ToolResult {
@@ -286,6 +289,7 @@ class Assistant(
             // What the user said that a light or scene call may refer to: this request and the one before.
             val said = (history.lastOrNull()?.user.orEmpty() + " " + text).trim()
             var turn = session.send(text, timePreamble(now()))
+            if (turn.outsideText) tracker.outside = true
             var rounds = 0
             while (turn.toolCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
                 val results = turn.toolCalls.take(MAX_CALLS_PER_ROUND).map { call ->
@@ -381,10 +385,10 @@ class Assistant(
             lastAction = LastAction(call ?: ToolCall(SceneTool.NAME), tracker.before.values.toList(), at)
         }
         // A reply built from external text is not repeated to the model in later requests either.
-        val answer = if (tracker.untrusted) {
-            "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
-        } else {
-            reply.text
+        val answer = when {
+            tracker.untrusted -> "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
+            tracker.outside -> "(I read out an answer looked up online.)"
+            else -> reply.text
         }
         if (reply.route != AssistantReply.Route.UNAVAILABLE) {
             said = (said.filter { at - it.at <= contextMillis } + Said(LlmExchange(text, answer), at)).takeLast(MAX_HISTORY)

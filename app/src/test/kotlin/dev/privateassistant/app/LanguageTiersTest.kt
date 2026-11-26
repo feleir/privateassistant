@@ -3,9 +3,11 @@ package dev.privateassistant.app
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.AssistantLanguageModel.Tier
 import dev.privateassistant.app.llm.ManagedEngine
+import dev.privateassistant.assistant.Article
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.CompactFormat
+import dev.privateassistant.assistant.GeneralQuestions
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmSession
 import dev.privateassistant.assistant.LlmTurn
@@ -118,7 +120,14 @@ class LanguageTiersTest {
         val resident = LinkedHashSet<String>()
         val violations = ArrayList<String>()
         val command = FakeModel("command", events, resident, violations, available = commandInstalled)
-        val llm = AssistantLanguageModel(command, scope.backgroundScope)
+        var online = true
+        var lookups = false
+        val searched = ArrayList<String>()
+        val questions = GeneralQuestions(
+            online = { online }, lookupsOn = { lookups },
+            search = { q -> searched += q; Article("Hamlet", "Hamlet is a tragedy written by William Shakespeare. It is set in Denmark.") },
+        )
+        val llm = AssistantLanguageModel(command, scope.backgroundScope, questions)
         private val dim = setOf(Capability.ON_OFF, Capability.DIM)
         val lights = FakeDriver(
             listOf(
@@ -172,6 +181,21 @@ class LanguageTiersTest {
         runCurrent()
         assertEquals(listOf("command open", "command close"), rig.events)
         assertTrue(rig.command.loaded)
+    }
+
+    /** The owner's table for a `chat` answer (GeneralQuestions), through the app's own route. */
+    @Test
+    fun aChatAnswerIsDeclinedOrLookedUpAsTheOwnerDecided() = runTest {
+        val rig = rig()
+        rig.command.answer = { _, _ -> "chat" }
+        rig.online = false
+        assertEquals("I need the internet to look that up.", rig.say("who wrote Hamlet").text)
+        rig.online = true
+        assertEquals(GeneralQuestions.SWITCHED_OFF_REPLY, rig.say("who wrote Hamlet").text)
+        assertTrue("nothing was sent", rig.searched.isEmpty())
+        rig.lookups = true
+        assertEquals("Wikipedia says: Hamlet is a tragedy written by William Shakespeare. It is set in Denmark.", rig.say("who wrote Hamlet?").text)
+        assertEquals(listOf("who wrote Hamlet"), rig.searched)
     }
 
     @Test

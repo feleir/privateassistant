@@ -98,7 +98,8 @@ object DiagnosticsReport {
             "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
             "speech recognition=${settings.speechEngine} (Android on-device ${graph.androidSpeech.language}: ${graph.androidSpeech.status.value}), " +
             "language model ${if (graph.llm.commandTierReady) "ready" else "not in use"}, " +
-            "replies ${if (settings.replyWithSmallModel) "worded by the small model" else "from the tools"}"
+            "replies ${if (settings.replyWithSmallModel) "worded by the small model" else "from the tools"}, " +
+            "general questions ${if (settings.lookUpOnline) "looked up on Wikipedia" else "declined (lookups off)"}"
         return DiagnosticsInput(
             appVersion = info?.versionName ?: "unknown",
             versionCode = info?.longVersionCode ?: 0,

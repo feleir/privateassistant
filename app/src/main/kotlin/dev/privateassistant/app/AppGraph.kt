@@ -29,9 +29,11 @@ import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.CompactFormat
+import dev.privateassistant.assistant.GeneralQuestions
 import dev.privateassistant.assistant.LazyUnderstanding
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
@@ -108,7 +110,7 @@ class AppGraph(context: Context) {
     val allowedHosts: Set<String>
         get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
 
-    private val http = AllowlistHttp { allowedHosts }
+    private val http = AllowlistHttp({ allowedHosts })
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
     val timers = TimerManager(scope, TimeAndLists.timerStore(context))
@@ -163,8 +165,25 @@ class AppGraph(context: Context) {
         shortPromptIsChat = false,
     )
 
+    /**
+     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
+     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
+     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
+     */
+    val generalQuestions = GeneralQuestions(
+        online = ::hasValidatedNetwork,
+        lookupsOn = { settings.value.lookUpOnline },
+        search = WikipediaSearch(
+            AllowlistHttp(
+                { setOf(WikipediaSearch.HOST) },
+                userAgent = "PrivateAssistant/${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"} (Android home assistant)",
+                timeoutMillis = 2_500,
+            ),
+        ),
+    )
+
     /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */
-    val llm = AssistantLanguageModel(command = commandEngine, scope = scope)
+    val llm = AssistantLanguageModel(command = commandEngine, scope = scope, questions = generalQuestions)
 
     /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
@@ -384,6 +403,14 @@ class AppGraph(context: Context) {
     private fun showForecast(forecast: Forecast?) {
         _weather.value = forecast?.report
         _weatherFetchedAt.value = forecast?.fetchedAtMillis
+    }
+
+    /** True when the default network has reached the internet (Android's validation), so a lookup can go out. */
+    private fun hasValidatedNetwork(): Boolean {
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
+        return runCatching {
+            connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        }.getOrDefault(false)
     }
 
     /** Signals [networkBack] each time a network becomes the validated default (not for every later change to it). */

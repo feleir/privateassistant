@@ -54,6 +54,7 @@ internal fun PrivacyPage(graph: AppGraph) {
     for ((what, where) in listOf(
         "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
         "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
+        "General questions, only with “$LOOK_UP_ONLINE_TITLE” on (${if (settings.lookUpOnline) "on" else "off"}): the question as you asked it, nothing else" to "en.wikipedia.org",
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
         "Downloads you start: speech models, voice, the reply model" to "github.com, huggingface.co and the download servers they hand over to",
         "Check for updates: only when you press the button under Advanced. Asks for the latest release of ${settings.updateRepository}" to UpdateCheck.HOST,

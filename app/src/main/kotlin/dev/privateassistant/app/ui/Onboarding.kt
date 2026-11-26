@@ -86,6 +86,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                         "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
                         "News headlines when you ask for them (BBC unless you change it)",
                         "Casambi, once, to fetch your lights' keys",
+                        "General questions, looked up on Wikipedia, only if you switch that on in Settings",
                         "Downloads you start yourself, such as a more accurate speech model",
                         "Checking for updates, only when you press that button (GitHub)",
                     )) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))

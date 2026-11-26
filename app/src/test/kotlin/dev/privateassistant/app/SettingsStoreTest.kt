@@ -45,6 +45,7 @@ class SettingsStoreTest {
         assertNull(store.loadProblem)
         assertEquals("Living room", store.value.tvName)
         assertFalse(store.value.vetoUnnamedTargets)
+        assertFalse("lookups stay off: the old switch was for Gemma's own knowledge, not this", store.value.lookUpOnline)
         store.update { it.copy(tvName = "Den") }
         val saved = f.readText()
         for (key in listOf("answerGeneralQuestions", "llmUseGpu", "llmNativeTools", "llmUrl")) assertFalse(key, key in saved)

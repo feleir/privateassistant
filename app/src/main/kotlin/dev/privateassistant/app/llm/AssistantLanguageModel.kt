@@ -7,6 +7,7 @@ import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmSession
 import dev.privateassistant.assistant.LlmStats
 import dev.privateassistant.assistant.LlmUnavailableException
+import dev.privateassistant.assistant.QuestionAnswerer
 import dev.privateassistant.core.ToolSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * background at start ([prepare]) and stays loaded: no idle unload, and no other language model to make room for.
  *
  * Without its file, or with a file that will not load, the command model answers alone: what it passes on gets
- * "didn't understand" ([isAvailable] false). A `chat` answer is a fixed reply.
+ * "didn't understand" ([isAvailable] false). A `chat` answer goes to [questions] (GeneralQuestions: a decline, or a
+ * lookup when the owner has switched lookups on), never to a model's own knowledge; it runs after the command session
+ * has closed, so a lookup never holds the model.
  *
  * The model decides what a request means; the code around it only validates (CompactCalls), normalises and vetoes
  * (Assistant). Every session holds [slot], the one lock on the model shared by requests and loads.
@@ -35,6 +38,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AssistantLanguageModel(
     private val command: ManagedEngine,
     private val scope: CoroutineScope,
+    /** What a `chat` answer becomes; null says only what the assistant can do. */
+    questions: QuestionAnswerer? = null,
 ) : LlmEngine {
     /** Which model answered, for the request log. */
     enum class Tier(val label: String) {
@@ -59,6 +64,7 @@ class AssistantLanguageModel(
 
     private val compact = CompactEngine(
         Resident(), CompactEngine.Style.SHORT, chatEngine = null, noChatReply = CompactEngine.GENERAL_QUESTIONS_OFF_REPLY,
+        questions = questions,
     )
 
     /** True when FunctionGemma's file is installed and has not failed to load, so it answers commands. */
