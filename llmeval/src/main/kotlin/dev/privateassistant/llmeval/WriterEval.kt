@@ -31,11 +31,31 @@ object WriterEval {
     data class Result(
         val label: String, val cases: Int, val passed: Int, val passRate: Double, val byCategory: Map<String, String>,
         val inventedNumber: Int, val inventedName: Int, val missedResult: Int, val missedFailure: Int, val wrongOnOff: Int,
-        val tooLong: Int, val tooManySentences: Int, val timeouts: Int, val meanWords: Double, val maxWords: Int,
+        val tooLong: Int, val tooManySentences: Int, val droppedNumberOrQuestion: Int = 0, val reworded: Int = 0, val timeouts: Int, val meanWords: Double, val maxWords: Int,
         val loadSeconds: Double?, val firstReplyMillis: Long?, val medianMillis: Long?, val p90Millis: Long?, val modelFile: String?, val modelMb: Long?,
     )
 
     private val json = Json { prettyPrint = true; encodeDefaults = true }
+
+    /** Scores a run's saved replies again with today's guard; the times are the run's own. */
+    fun rescore(dir: File) {
+        val old = json.decodeFromString<Result>(File(dir, "writer-summary.json").readText())
+        val inputs = ReplyCases.build().associateBy { it.id }
+        val scored = json.decodeFromString<List<Scored>>(File(dir, "writer-cases.json").readText()).map { c ->
+            val input = inputs.getValue(c.id).input()
+            val text = c.raw?.let { Assistant.tidy(ModelReplyWriter.clean(it)) } ?: input.template
+            val problems = if (c.raw == null && c.rejected != null) listOf(c.rejected) else ReplyGuard.problems(text, input)
+            c.copy(problems = problems, fromModel = c.raw != null && problems.isEmpty(), spoken = if (c.raw != null && problems.isEmpty()) text else input.template)
+        }
+        val result = summarise(old.label, scored, null, null).copy(
+            loadSeconds = old.loadSeconds, firstReplyMillis = old.firstReplyMillis, medianMillis = old.medianMillis, p90Millis = old.p90Millis,
+            modelFile = old.modelFile, modelMb = old.modelMb,
+        )
+        File(dir, "writer-summary.json").writeText(json.encodeToString(result))
+        File(dir, "writer-cases.json").writeText(json.encodeToString(scored))
+        File(dir, "writer-report.md").writeText(report(result, scored))
+        println(table(listOf(result)))
+    }
 
     fun run(opts: Map<String, String>) {
         val spec = opts.getValue("writer")
@@ -90,7 +110,9 @@ object WriterEval {
             inventedNumber = count("number"), inventedName = count("name not") + count("home name"),
             missedResult = count("a result is not"), missedFailure = count("a failure") + count("says something failed"),
             wrongOnOff = count("not in the input: on") + count("not in the input: off"),
-            tooLong = count("too long"), tooManySentences = count("too many"), timeouts = s.count { it.rejected == "timeout" },
+            tooLong = count("too long"), tooManySentences = count("too many"),
+            droppedNumberOrQuestion = count("drops") + count("changes the question"),
+            reworded = s.count { it.fromModel && it.spoken.filter(Char::isLetterOrDigit).lowercase() != it.template.filter(Char::isLetterOrDigit).lowercase() }, timeouts = s.count { it.rejected == "timeout" },
             meanWords = words.average(), maxWords = words.maxOrNull() ?: 0,
             loadSeconds = engine?.loadSeconds, firstReplyMillis = s.firstOrNull()?.millis?.takeIf { engine != null },
             medianMillis = times.getOrNull(times.size / 2)?.takeIf { engine != null }, p90Millis = times.getOrNull(times.size * 9 / 10)?.takeIf { engine != null },
@@ -107,11 +129,13 @@ object WriterEval {
         fun row(name: String, f: (Result) -> Any?) = append("| $name | ").append(results.joinToString(" | ") { f(it)?.toString() ?: "–" }).append(" |\n")
         row("Passes the guard (would be spoken)") { "${it.passed}/${it.cases} (%.0f%%)".format(it.passRate * 100) }
         for (cat in listOf("single", "combined", "failure", "partial", "lookup", "ask")) row("… $cat") { it.byCategory[cat] }
+        row("… of them worded differently from the tools") { it.reworded }
         row("Invented a number") { it.inventedNumber }
         row("Invented a name") { it.inventedName }
         row("Left out a result") { it.missedResult }
         row("Failure dropped or invented") { it.missedFailure }
         row("On/off flipped") { it.wrongOnOff }
+        row("Dropped a number or changed a question") { it.droppedNumberOrQuestion }
         row("Over 30 words / over 2 sentences") { "${it.tooLong} / ${it.tooManySentences}" }
         row("Timeouts") { it.timeouts }
         row("Words, mean / max") { "%.1f / %d".format(it.meanWords, it.maxWords) }

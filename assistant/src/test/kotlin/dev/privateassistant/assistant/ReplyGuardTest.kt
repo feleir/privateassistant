@@ -191,6 +191,13 @@ class ReplyGuardTest {
     }
 
     @Test
+    fun quotedWordsMustBeInTheInput() {
+        val i = input("turn off the lights", fail("control_lights", "I couldn't find a light called those."))
+        fails("I couldn't find any lights that were named \"sno.\"", i, "quotes something")
+        passes("Sorry, I couldn't find a light called \"those\".", i)
+    }
+
+    @Test
     fun aSuccessDescribedAsAFailureFails() {
         fails("Sorry, I couldn't turn off the kitchen, but the timer is set for 10 minutes.", kitchenAndTimer, "says something failed")
     }

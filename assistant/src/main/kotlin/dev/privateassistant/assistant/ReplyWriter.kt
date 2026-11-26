@@ -265,6 +265,11 @@ object ReplyGuard {
         // Digits only (a count in words may go), and not the ":00" of a whole hour.
         val dropped = input.steps.flatMap { step -> Regex("\\d+").findAll(step.message.replace(":00", "")).map { it.value.trimStart('0').ifEmpty { "0" }.toLong() }.toList() }.toSet() - numbers(text)
         if (dropped.isNotEmpty()) out += "drops a number: ${dropped.sorted().joinToString()}"
+        // Quoted words are a name or the user's own words: they must be in the input (Gemma 3 1B: a light "named "sno."").
+        for (q in Regex("[\"“]([^\"”]+)[\"”]").findAll(text)) {
+            val quoted = words(q.groupValues[1]).joinToString(" ") { norm(it) }
+            if (quoted.isNotEmpty() && " $quoted " !in sourceLower) out += "quotes something not in the input: ${q.groupValues[1].trim()}"
+        }
 
         for (step in input.steps) {
             val keys = keyTokens(step.message)

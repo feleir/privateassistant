@@ -49,6 +49,7 @@ fun main(args: Array<String>) {
         }
         "compare-writers" in opts -> println(WriterEval.compare(opts.getValue("compare-writers").split(' ').filter { it.isNotBlank() }.map(::File)))
         "writer" in opts -> WriterEval.run(opts)
+        "rescore-writers" in opts -> opts.getValue("rescore-writers").split(' ').filter { it.isNotBlank() }.forEach { WriterEval.rescore(File(it)) }
         "generate-training" in opts -> generateTraining(opts)
         "generate-dev" in opts -> {
             val n = TrainingData.generateDev(opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts))
