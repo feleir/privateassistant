@@ -9,6 +9,7 @@ A private, on-device home assistant and launcher for an Android tablet: voice an
 - [docs/MODEL-PLAN.md](docs/MODEL-PLAN.md) — language understanding: measured results and the MacBook plan
 - [docs/NLU.md](docs/NLU.md), [docs/LLM-EVAL.md](docs/LLM-EVAL.md) — the command model and the language model evaluation
 - [docs/SPEECH.md](docs/SPEECH.md): speech recognition, Android on-device against Moonshine, as measured on the tablet
+- [docs/WAKE-WORD.md](docs/WAKE-WORD.md): the wake word and teaching it a voice (accents), as measured on the Mac
 - [docs/TESTING.md](docs/TESTING.md) — installing and trying it on the tablet
 
 Build: `./gradlew test :app:assembleDebug` (JDK 21, Android SDK 36).
