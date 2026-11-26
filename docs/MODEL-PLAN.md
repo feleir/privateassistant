@@ -23,6 +23,8 @@ faster on the tablet and in under half the memory; LiteRT-LM's slowness is partl
 
 **Update, evening of 26 November 2026: a resident talker, measured on the tablet** ("A resident talker beside FunctionGemma"). FunctionGemma stays in LiteRT-LM: its four-prefill-signature file takes 0.37 s a command against 0.95 s, as fast as llama.cpp (0.39 s, 92% on the 552 cases there too). General questions are answered only from a lookup the user has switched on (the owner's decision), so the talker's two jobs are rewriting: tool results into a reply, a Wikipedia summary into an answer. Base: one resident LFM2.5-1.2B in llama.cpp through JNI (1.5 s a reply, 0.84 GB anonymous), with Qwen3-0.6B as the challenger to measure next; both need a fine-tune on the two jobs first. Wikipedia answers only 9 of 40 kitchen questions (no cooking times, no conversions). Idle models get swapped out (~1 s on the next request): warm them on the wake word.
 
+**Update, night of 26 November 2026: the talker is Qwen3-0.6B, and the app's llama.cpp engine exists** ("The talker chosen, and the llama.cpp engine"). Measured head to head in the new engine inside the app's process, Qwen3-0.6B Q8_0 is faster than LFM2.5-1.2B (replies 1.13 s median, 1.64 s 90th percentile, against 1.40 and 2.17 s; lookup answers start after 1.16 s against 1.73 s) and grounds lookups better untrained (5 of 9 against 2, both 3 invented), for 0.15 GB more memory (whole app 1.44–1.56 GB PSS) and under Apache 2.0. LFM2.5 words replies better (77 against 71 pass) and is the fallback; both need the fine-tune. The engine (`:llamacpp`: JNI on llama.cpp b12756, no mmap, ubatch 64, saved instruction states restored in 7–70 ms after a restart, streaming, cancel) is not wired in; its NDK build is still to be compiled, about 8 MB of APK.
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -630,6 +632,214 @@ What the replies look like:
 
 Gemma 4 code is untouched: it handles what the command model passes on when FunctionGemma is not installed ("In the app").
 
+## The talker chosen, and the llama.cpp engine (26 November 2026, night, tablet)
+
+This follows "A resident talker beside FunctionGemma" below: Qwen3-0.6B was measured on the tablet like LFM2.5-1.2B,
+and the app's own llama.cpp engine now exists (module `:llamacpp`) and was measured on the tablet inside the app's
+process. The talker's two jobs are unchanged: word the spoken reply after the tools ran, and word a short answer
+from a looked-up Wikipedia summary. It never answers from its own knowledge.
+
+### Decision: Qwen3-0.6B (Q8_0), fine-tuned on both jobs; LFM2.5-1.2B is the fallback
+
+The deciding numbers come from the app's own engine (`LlamaEngineBenchmark`), both models in the app's process
+next to FunctionGemma under LiteRT-LM, same prompts, same sampler (top-k 40, top-p 0.95, temperature 0.3), context
+1,536, ubatch 64, 2 threads, no mmap, weights repacked:
+
+| In the app's engine (tablet) | **Qwen3-0.6B Q8_0** (639 MB, official) | LFM2.5-1.2B QAD Q4_0 (696 MB) |
+|---|---|---|
+| Replies (125 `ReplyCases`, `system` prompting): pass `ReplyGuard` / worded differently | 71 / 58 | **77 / 73** |
+| Reply median / 90th percentile / slowest | **1.13 / 1.64** / 3.45 s | 1.40 / 2.17 / 3.41 s |
+| Spoken within the 2 s budget | 69 of 125 | 69 of 125 |
+| Reply: first word, median / 90th percentile | **0.50 / 0.68 s** | 0.58 / 0.84 s |
+| Reading / writing, tokens per second (medians) | **71 / 20.7** | 54 / 18.6 |
+| Lookup (40 questions, Wikipedia fixture): right of the 9 the summary answers | **5** (Brazil, umami, roux, gluten, continents) | 2 (Lima, Canberra, each followed by "The article doesn't say.") |
+| … said "the article doesn't say" correctly, of the 31 it does not answer | 28 | 28 |
+| … invented (own knowledge, or advice not in the text) | 3 (freezing rice advice, sauté, blanch) | 3 (sky, al dente, blanch) |
+| Lookup: first word / whole answer, median | **1.16 / 1.50 s** (p90 1.85 / 2.58) | 1.73 / 2.07 s (p90 2.78 / 3.25) |
+| Talker's own memory (RssAnon after load minus after unload) | 0.94 GB | **0.79 GB** |
+| Whole app process with the talker (RssAnon / PSS) | 1.23–1.27 / 1.44–1.56 GB | 1.06–1.08 / 1.27–1.34 GB |
+| Saved instruction states (reply / lookup) | 20.1 / 6.7 MB | **2.4 / 0.9 MB** |
+| Licence | **Apache-2.0** | LFM Open License v1.0 |
+
+Why Qwen3-0.6B:
+- **It is the one with headroom on time.** Replies at 1.13 s median and 1.64 s at the 90th percentile against 1.40 and
+  2.17 s; a lookup answer starts after 1.16 s against 1.73 s. The summary has to be read on every question, and Qwen
+  reads 30% faster. LFM2.5's 90th percentile is already over the 2 s budget before any longer fine-tuned reply.
+- **It grounds better untrained:** 5 of the 9 answerable lookups (6 and 7 in the llama-server runs below) against 2,
+  with the same number of refusals and inventions. LFM2.5 refuses almost everything, even when the summary answers.
+- **Memory fits:** the whole app with Qwen inside measured 1.44–1.56 GB PSS, under the ~2 GB budget. It costs
+  ~0.15 GB more than LFM2.5, nearly all of it the attention cache of its 28 layers (1,536 tokens × 112 KB). A q8_0 KV
+  cache or a 1,024-token context would take most of that back (not measured).
+- **The licence has no conditions beyond Apache 2.0.** LFM2.5 is free only below $10M annual revenue (below).
+- **Its weak points are what a fine-tune fixes:** in the llama-server run, 22 of its 53 rejected replies copy "Floor Lamp" from the prompt's
+  second example, and several others copy the first example ("The kitchen is off, and your timer…"). A fine-tuned model
+  needs no examples in its instructions.
+
+What LFM2.5 still does better: it words replies more often and more naturally (73 reworded against 58), uses less
+memory, and its instruction states are tiny. It stays the fallback if the fine-tuned Qwen3-0.6B cannot match it on
+replies.
+
+**Fine-tuning: which should train better.** LFM2.5-1.2B has twice the parameters and already words replies well, so
+its ceiling on wording quality is probably higher. I expect **Qwen3-0.6B to fine-tune better for this project**, though:
+- its failures are copying, which supervised examples remove, while LFM2.5's lookup failure is over-refusal, which is
+  harder to train out without teaching it to answer from memory;
+- it is a plain dense transformer with the widest tool support (PEFT/TRL/Unsloth, llama.cpp's LoRA conversion), and
+  it should train in about half the time on the M2;
+- its official Q8_0 is the file measured here, so the fine-tune converts to the same type with no requantization
+  question.
+
+The test that settles it is the same LoRA data on both, scored with `llmeval --writer` and the lookup fixture, then
+on the tablet with `LlamaEngineBenchmark`.
+
+**Q4_0 is not recommended for Qwen3-0.6B.** Qwen publishes only Q8_0. A Q4_0 made on the tablet from the Q8_0
+(`llama-quantize --allow-requantize … Q4_0`, 382 MB, 5.04 bits per weight) is faster and smaller, but invents three
+times as often on lookups (below). A Q4 made from the original BF16 weights would be the fair test (not done: the
+BF16 download is 1.5 GB).
+
+### Qwen3-0.6B through llama-server on the tablet (as LFM2.5 was measured)
+
+Run the same way as the LFM2.5 numbers in the section below: `tablet-llama.sh`, b12756, `-lm none -ub 64`, context
+1,536, port 8191, the app running with FunctionGemma under LiteRT-LM (app PSS 0.60–0.67 GB). Requests came from the
+laptop (`llmeval --writer … --llama-url`, `wikisyn.py`), so reply times include Wi-Fi. Thinking was off through the
+template flag (`chat_template_kwargs.enable_thinking: false`), which writes the empty `<think></think>` block itself.
+The `/no_think` text switch was not tried, since the flag gives the same prompt.
+
+| llama-server, tablet | Qwen3-0.6B Q8_0 | Qwen3-0.6B Q4_0 (requantized) | LFM2.5-1.2B QAD Q4_0 (from below) |
+|---|---|---|---|
+| RssAnon / RssFile / VmSwap (`/proc/PID/status`) | 1.00–1.01 / 0.013 / 0 GB | 0.72 / 0.015 / 0 GB | 0.84–0.86 / 0.015 / 0 GB |
+| Replies, `system`: pass guard / reworded | 72 / 62 (Mac 72 / 61) | 70 / 59 | 76 / 73 |
+| Replies, `plain`: pass guard / reworded | 99 / 27 (Mac 101 / 27) | 106 / 6 | – |
+| Reply median / 90th percentile, `system` (laptop wall time) | 1.09 / 1.54 s; 96% under 2 s | 0.90 / 1.35 s; 100% | 1.5 / 1.9 s (30 cases); 100% |
+| … server time, median / 90th percentile | 1.02 / 1.49 s | 0.83 / 1.32 s | – |
+| Reading / writing, tokens per second | 72 / 25.1 | 82 / 31.8 | 60 / 24.0 |
+| Lookup: right of 9 / refused correctly of 31 / invented | 6 / 27 / 4 | 7 / 22 / **9** | 2 / 29 / 2 (Mac) |
+| Lookup: first word / whole answer, median (p90) | 1.15 / 1.45 s (1.86 / 2.49) | 1.02 / 1.50 s (1.68 / 2.71) | 2.36 / 2.90 s (instructions re-read) |
+| First reply after a restart: saved state restored / nothing restored | 1.33 / 2.80 s (20.1 MB state, restored in 8 ms) | 1.07 / 2.36 s | 1.47 / 4.04 s (2.6 MB) |
+
+The Q4_0's inventions include "The largest ocean is the Atlantic Ocean", "The sky is blue because of the way the sun
+appears from Earth", a medium-rare steak that is "well-done", and al dente as a "golden-softened" meat texture. Lookup
+answers vary between runs at temperature 0.3: Qwen3-0.6B Q8_0 answered Lima in the server run and refused it in
+the engine run. So read single counts as ±1–2.
+
+### Licences (read from the official model pages, 26 November)
+
+- **LFM2.5-1.2B-Instruct: LFM Open License v1.0** (Apache 2.0 with changes; `huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct`,
+  its GGUF repository and `liquid.ai/lfm-license`, same text).
+  - Commercial use is licensed only while the licensee, with its group, is under the "Threshold" of **$10M annual
+    revenue** (§1, §5a–b). Above it, commercial use is unlicensed and a licence must be bought from Liquid.
+  - Non-profit research is exempt. There is no user cap and no acceptable-use list. Fine-tunes may be distributed
+    under the licence's notice rules and may stay proprietary.
+- **Qwen3-0.6B: Apache License 2.0** (`huggingface.co/Qwen/Qwen3-0.6B` LICENSE, and the GGUF repository's metadata).
+  - Commercial use is allowed with no revenue or user threshold and no Qwen-specific clause.
+  - The only conditions are the usual ones: keep the licence and notices, and mark changed files.
+
+### The llama.cpp engine (`:llamacpp`)
+
+What exists (not wired into the assistant; no download entry):
+- **`llamacpp/src/main/cpp/pa_llama.c`:** a JNI bridge in plain C on llama.cpp's C API (`llama.h`, new batch API
+  `llama_batch_ext` / `llama_process`, as `examples/llama.android` at b12756 uses).
+- **`llamacpp/src/main/cpp/CMakeLists.txt`:** builds `libpa_llama.so` with llama.cpp compiled in statically.
+  - Source: the **b12756** release tarball, pinned by SHA-256 (`acd7c136…f1f5`), or `-Pllamacpp.src=DIR`.
+  - CPU only, arm64-v8a only; `GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16` (the variant the official build picked on
+    this chip).
+  - No dynamic backends, no OpenMP, no KleidiAI, no `llama-common`. Exports only the JNI symbols.
+- **`LlamaCppEngine : LlmEngine`:**
+  - load: `load_mode` none (no mmap), repacking on, no GPU layers;
+  - context: 1,536 tokens, batch 256, ubatch 64, 2 threads;
+  - sampler: the app's (top-k 40, top-p 0.95, temperature 0.3);
+  - generation: streaming text through `onText` (UTF-8-safe), stop at the end of turn or `maxTokens`;
+  - cancellation and serialisation: llama.cpp's abort callback for cancel, all native calls on one thread through
+    `SerialRunner` (the mutex);
+  - prompt formats: `ChatFormat` for ChatML (with the empty think block for Qwen3) and Gemma, read from the GGUF's
+    template; the Qwen3 format is checked against llama-server's `/apply-template`.
+- **Instructions processed once, ever:** each system prompt's tokens are processed once. Its sequence state is kept in
+  native memory and saved to `<stateDir>/llama-prefix-<hash>.bin` (`llama_state_seq_get_data`). The file is keyed by
+  the model file, the context size, the llama.cpp tag and the exact tokens.
+  - On the next request with the same prompt, an attention-only model (Qwen3) just has the request's tokens removed
+    (`llama_memory_seq_rm`): nothing is restored ("KEPT").
+  - A hybrid model (LFM2.5), or a switch to the other prompt, is restored from memory (`_set_data`).
+  - After a process restart, the state is restored from the file.
+
+**How to run it without the NDK, and what that means.** This Mac has no Android NDK, and the NDK is a ~1 GB download,
+over tonight's 100 MB limit. So the CMake build **has not been compiled yet**. The engine was measured with
+`llamacpp/tools/build-jni-prebuilt.sh`:
+- it compiles the same `pa_llama.c` with Apple clang for `aarch64-linux-android33` and links it with rustup's `ld.lld`;
+- it links against llama.cpp's **official b12756 Android libraries** and the tablet's `libc.so`;
+- the engine loads those libraries by path (`LlamaCppEngine(libraryDir = …)`), and llama.cpp picks its CPU variant
+  itself (`ggml_backend_load_all_from_path`).
+
+The measured code is therefore the module's Kotlin and C, on the same llama.cpp release as llama-server, with
+dynamic CPU variants instead of the one fixed variant the CMake build makes. When the NDK
+`29.0.14206865` is installed, `:llamacpp` builds the native library by itself (or `-Pllamacpp.native=true` lets AGP
+fetch it), and the engine loads it from the APK with `libraryDir = null`.
+
+**Measured on the tablet** (`LlamaEngineBenchmark`, in `app/src/androidTest`, inside the app's process via
+`am instrument --user 10`; FunctionGemma loads under LiteRT-LM in the same process during the test):
+
+| | Qwen3-0.6B Q8_0 | LFM2.5-1.2B QAD Q4_0 |
+|---|---|---|
+| Load, first in the process / again in the same process | 4.66 s (file partly out of the page cache) / 1.89 s; 2.0–2.7 s in later runs | 2.40 / 1.65 s; 2.1–3.7 s in later runs |
+| Memory after load (process RssAnon / RssFile / VmSwap / PSS) | 1.23 / 0.39 / 0.03 / 1.47 GB; after unloading 0.29 / 0.39 / 0.03 / 0.54 | 1.07 / 0.41 / 0.03 / 1.34 GB; after unloading 0.28 / 0.41 / 0.03 / 0.55 |
+| Processing the instructions, once ever: reply (175 / 181 tokens), lookup (58 / 60) | 1.70 s, 0.55 s | 2.79 s, 0.96 s |
+| **After a process restart:** restoring them from the files | **70 ms** (20.1 MB) and **16 ms** (6.7 MB) | **16 ms** (2.4 MB) and **7 ms** (0.9 MB) |
+| Per request: instructions kept / restored from memory | kept: 0 ms; switching prompts 9–13 ms | restored every request (hybrid): 1.3–2.6 ms |
+| The fixed test reply ("kitchen off and a timer"), right after a restart with restored instructions | 1.32–1.37 s (39 tokens read in 0.53 s, 16 written in 0.79 s) | 1.46–1.55 s |
+| Same reply through llama-server, restored instructions | 1.33 s (prompt 0.54 s, writing 0.73 s) | 1.47 s |
+| Cancel (a caller that gives up after 300 ms) | control back after 304 ms; next reply normal | 303–304 ms; next reply normal |
+
+The engine matches llama-server on reading (71 against 72 tokens per second for Qwen3-0.6B) and on the restored
+single reply (1.32 against 1.33 s). Over the 125 replies it writes about 18% slower (20.7 against 25.1 tokens per
+second; reply median 1.13 s against 1.02 s server time). In the app's process it shares the two big cores with the
+app's own work: the `voice-mic` thread used about 25% of a core while listening, and the tablet had 1.8 GB in swap.
+The cause was not isolated further.
+
+The memory lines include the app itself: libraries mapped unstripped (the official ones are 63 MB with symbols),
+FunctionGemma loading, and the wake word. The talker's own share is the difference between loaded and unloaded:
+0.94 GB for Qwen3-0.6B Q8_0 and 0.79 GB for LFM2.5. That matches llama-server's 1.00 and 0.85 GB, which include a
+server process's own overhead.
+
+**APK size impact (estimated, not built):**
+- The libraries llama.cpp needs at run time are 7.8 MB stripped: `libllama` 4.5, `libggml-base` 1.1, `libggml` 0.7,
+  one CPU variant 1.5 (sizes of the release's allocated ELF sections), plus the bridge (19 KB). The static CMake build
+  should come to about that or a little less (one library, `--gc-sections`, only JNI symbols exported).
+- The app stores native libraries uncompressed (`useLegacyPackaging = false`), so the APK grows by about **8 MB**.
+  A zipped download grows by about 2.8 MB.
+- The Kotlin side adds a few KB of dex. For comparison, `liblitertlm_jni.so` is 22.7 MB.
+
+**Plugging it in once the routing work is merged** (no wiring done here):
+1. Build it from the APK:
+   ```kotlin
+   LlamaCppEngine({ modelFile }, File(filesDir, "models/llama-state"))
+   ```
+   Add `implementation(project(":llamacpp"))` to `:app`. Create it once in `AppGraph`, beside FunctionGemma's engine.
+2. Load it at app start in the background, and never release it for idleness: `load()`, then `prepare(ModelReplyWriter.SYSTEM_PROMPT)`
+   and `prepare(<lookup instructions>)`. The first start processes and saves both states, about 2.3 s for Qwen3-0.6B;
+   every later start restores them in under 0.1 s.
+3. **Replies:** pass the engine as `ModelReplyWriter(engine, budgetMillis = 2_000, prompting = SYSTEM)`. It already
+   speaks to any `LlmEngine` (`newSession(...).send(...)`), so no adapter is needed. The talker has no tools:
+   `sendToolResults` throws.
+4. **Lookups:** implement `LookupAnswerer` on top of
+   `engine.generate(LOOKUP_INSTRUCTIONS, "Question: …\nText: <summary, first 2–3 sentences>", maxTokens = 80, onText = …)`.
+   Stream `onText` into speech so the first sentence is spoken while the rest is written. Keep the answer only if it
+   is the decline sentence or passes a grounding check against the summary.
+5. Model file: a download pinned by SHA-256 like the others, the fine-tuned Qwen3-0.6B Q8_0 GGUF (about 640 MB).
+   Until the NDK build exists, the app cannot carry the library, so the NDK must be installed first.
+6. Warm both models on the wake word (see "Resident is not enough"). That still has to be added to the engine: a
+   one-token decode on a copy of the instructions.
+
+### Not measured or not done
+
+- **The CMake/NDK build of `libpa_llama.so`** (no NDK on this Mac, too large to download tonight). So the real APK
+  size and the speed with the one fixed CPU variant (the build options of the earlier measurements) are not measured.
+  First command once the NDK is installed:
+  `./gradlew :llamacpp:assembleRelease -Pllamacpp.src=<llama.cpp b12756 checkout>`.
+- **A true cold load** (page cache dropped needs root). The 4.66 s first load is the closest: the file had been read
+  about 20 minutes earlier.
+- **Q4 of Qwen3-0.6B from BF16** (download over the limit), and a **q8_0 KV cache** to cut Qwen's attention memory.
+- **The `/no_think` text switch** (the template flag was used; it writes the same empty think block).
+- The talker inside the **running assistant** (it is not wired in); swap-in after a long idle spell with the engine.
+- **Either model fine-tuned** on the two jobs; the decision above is on untrained models.
+
 ## A resident talker beside FunctionGemma (26 November 2026, evening, tablet)
 
 The owner is dropping Gemma 4 E2B (22–33 s cold start, unloaded after 2 minutes idle). The question: which model, if
@@ -660,7 +870,7 @@ Models run in llama.cpp's official Android build b12756 (`llmeval/tools/tablet-l
    (0.39 s, same 92% accuracy on the 552 cases there). Switching runtimes for FunctionGemma alone is not worth it.
    Ship the new file (`ModelCatalog.COMMAND` needs its SHA-256); blind set 3 on it first.
 2. **One resident talker for both rewriting jobs, in llama.cpp through JNI, loaded at app start and never released.
-   Base: LFM2.5-1.2B-Instruct (QAD Q4_0, 696 MB), fine-tuned on both jobs before either is switched on.** It is the
+   Base: LFM2.5-1.2B-Instruct (QAD Q4_0, 696 MB), fine-tuned on both jobs before either is switched on.** (Later that night the base became Qwen3-0.6B, after both were measured in the app's own engine: "The talker chosen, and the llama.cpp engine" above.) It is the
    only candidate measured end to end on the tablet that is fast enough and under 1 GB:
    - replies: 76/125 pass `ReplyGuard` (73 reworded); **1.5 s median, 100% under 2 s** measured with its
      instructions kept (`-lm none -ub 64`, 30 cases), 1.47 s for one reply after a restart with the saved
