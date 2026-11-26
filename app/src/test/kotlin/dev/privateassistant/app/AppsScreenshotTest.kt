@@ -9,7 +9,14 @@ import android.content.pm.LauncherApps
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
-/** Renders the Apps screen with a handful of installed apps, as chosen favourites, all apps, and the chooser. */
+/** Renders the one-page Apps screen with a handful of installed apps: favourites, every app, search, editing, Paper. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
@@ -84,44 +91,112 @@ class AppsScreenshotTest {
         return Favourites.key(pkg, "$pkg.Main")
     }
 
-    @Test
-    fun appsScreen() {
+    private fun open(favourites: List<String>, theme: String = "midnight") {
         install()
-        app.graph.settings.update { it.copy(onboardingDone = true, theme = "midnight", favouriteApps = emptyList()) }
+        app.graph.settings.update { it.copy(onboardingDone = true, theme = theme, favouriteApps = favourites.map(::key)) }
         compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.onNodeWithText("Apps").performClick()
-        // The list was read when the app started: the page is there at once, never "Loading…".
         compose.waitForIdle()
-        compose.onNodeWithText("Pick the apps you use").assertExists()
-        assertEquals(0, compose.onAllNodesWithText("Loading…").fetchSemanticsNodes().size)
-        compose.onNodeWithText("Choose apps").assertExists()
+    }
+
+    private fun favourites() = app.graph.settings.value.favouriteApps
+    private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
+
+    /** One page: favourites on top, every app below, no title, no second page and no "Loading…". */
+    @Test
+    fun favouritesAndEveryAppOnOnePage() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar"))
+        // The list was read when the app started: the page is there at once, never "Loading…".
+        assertEquals(0, count("Loading…"))
         // No page title under the rail's own "Apps"; TalkBack still finds the page's heading.
-        assertEquals(1, compose.onAllNodesWithText("Apps").fetchSemanticsNodes().size)
+        assertEquals(1, count("Apps"))
         compose.onNode(isHeading() and hasContentDescription("Apps")).assertExists()
-        shot("22-apps-none-chosen")
+        // A favourite is both a large tile and in the A-to-Z list below; an app not chosen is only below.
+        assertEquals(2, count("Netflix"))
+        assertEquals(1, count("Kindle"))
+        compose.onNodeWithText("All apps").assertIsDisplayed()
+        assertEquals(0, count("Choose apps"))
+        shot("86-apps")
+    }
 
-        app.graph.settings.update { it.copy(favouriteApps = listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar").map(::key)) }
-        shot("22-apps")
+    @Test
+    fun noneChosenSaysHowToPinAndStillListsEveryApp() {
+        open(emptyList())
+        compose.onNodeWithText("Pin the apps you use most").assertIsDisplayed()
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+        shot("86-apps-none-chosen")
+    }
 
-        compose.onNodeWithText("Choose apps").performClick()
-        shot("22-apps-choose")
+    /** Search narrows to one list as you type; the keyboard comes up only when the field is tapped. */
+    @Test
+    fun searching() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar"))
+        compose.onNode(hasSetTextAction()).performTextInput("ca")
+        compose.waitForIdle()
+        compose.onNodeWithText("2 apps").assertIsDisplayed()
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        // Favourites step aside while searching; nothing else matches.
+        assertEquals(0, count("Netflix"))
+        shot("86-apps-searching")
+        compose.onNode(hasSetTextAction()).performTextReplacement("zzz")
+        compose.waitForIdle()
+        compose.onNodeWithText("No app called “zzz”").assertIsDisplayed()
+        shot("86-apps-no-match")
+        compose.onNodeWithContentDescription("Clear the search").performClick()
+        compose.waitForIdle()
+        assertEquals(2, count("Netflix"))
+    }
 
+    /** Edit marks every app; a tap pins or unpins it, arrows reorder the favourites. */
+    @Test
+    fun editingInPlace() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar"))
+        compose.onNodeWithText("Edit").performClick()
+        compose.waitForIdle()
+        shot("86-apps-editing")
+        // Tap an app below to pin it, a favourite's × to unpin it.
+        compose.onAllNodesWithText("Chrome")[0].performClick()
+        compose.waitForIdle()
+        assertEquals(key("Chrome"), favourites().last())
+        compose.onNodeWithContentDescription("Unpin Spotify").performClick()
+        compose.waitForIdle()
+        assertEquals(false, key("Spotify") in favourites())
+        compose.onNodeWithContentDescription("Move YouTube earlier").performClick()
+        compose.waitForIdle()
+        assertEquals(key("YouTube"), favourites().first())
+        // While editing a tap never opens an app.
         compose.onNodeWithText("Done").performClick()
-        compose.onAllNodesWithText("All apps")[0].performClick()
-        shot("22-apps-all")
+        compose.waitForIdle()
+        assertEquals(0, count("Done"))
+    }
+
+    /** Press and hold pins or unpins without entering Edit. */
+    @Test
+    fun pressAndHoldPins() {
+        open(listOf("Netflix"))
+        compose.onNodeWithText("Kindle").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(listOf(key("Netflix"), key("Kindle")), favourites())
+        assertEquals(2, count("Kindle"))
+        compose.onAllNodesWithText("Kindle")[0].performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(listOf(key("Netflix")), favourites())
+    }
+
+    @Test
+    fun paper() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar", "Kindle", "Maps"), theme = "paper")
+        shot("86-apps-paper")
     }
 
     @Test
     fun anUninstalledAppLeavesThePage() {
-        install()
-        app.graph.settings.update { it.copy(onboardingDone = true, favouriteApps = listOf("Netflix", "YouTube").map(::key)) }
-        compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false) }
-        compose.onNodeWithText("Apps").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("YouTube").assertExists()
+        open(listOf("Netflix", "YouTube"))
+        assertEquals(2, count("YouTube"))
 
         Shadows.shadowOf(app.getSystemService(LauncherApps::class.java)).notifyPackageRemoved("com.example.youtube")
         compose.waitUntil(10_000) { compose.onAllNodesWithText("YouTube").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("Netflix").assertExists()
+        assertEquals(2, count("Netflix"))
     }
 }

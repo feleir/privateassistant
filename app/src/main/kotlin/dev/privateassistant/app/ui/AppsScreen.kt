@@ -4,11 +4,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,25 +20,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,13 +59,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,8 +89,6 @@ private fun Context.launch(app: LauncherApp) {
     runCatching { startActivity(launch) }
 }
 
-private enum class AppsView { FAVOURITES, ALL, CHOOSE }
-
 /**
  * What the page shows while it knows no apps at all (only on a first start, before Android's list is read).
  * A fast read shows nothing in between; only one that takes longer than [PLACEHOLDER_AFTER_MILLIS]
@@ -86,14 +100,19 @@ object AppsLoading {
     fun showPlaceholder(known: Boolean, waitedMillis: Long): Boolean = !known && waitedMillis >= PLACEHOLDER_AFTER_MILLIS
 }
 
+/** Favourite tiles in a row: five across, large enough to read and hit from across the kitchen. */
+private const val FAVOURITES_PER_ROW = 5
+private val GridTile = 152.dp
+
 /**
- * The household's few apps as large tiles, like a TV home screen. Everything
- * else installed on the tablet stays one tap away under "All apps", so this
- * launcher can still fully replace the stock one. [onLaunch] runs a launch, or holds it for Android's
- * unlock if the tablet locked meanwhile (another app never opens over the lock screen).
+ * One page: the household's favourite apps as large tiles on top, then every installed app A to Z, with
+ * a search field (the keyboard comes up only when it is tapped). Press and hold any app to pin or unpin
+ * it; Edit shows the same as marks on every app, and arrows to reorder the favourites. [onLaunch] runs a
+ * launch, or holds it for Android's unlock if the tablet locked meanwhile (another app never opens over
+ * the lock screen).
  *
  * The list comes from [AppGraph.launcherApps], read when the app starts and kept up to date, so the page
- * draws at once. The selected rail item already names the page; its title is there for TalkBack only.
+ * draws at once. The selected rail item already names the page: there is no title, only a heading for TalkBack.
  */
 @Composable
 fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() }) {
@@ -101,9 +120,16 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val apps by graph.launcherApps.apps.collectAsStateWithLifecycle()
     val iconsVersion by graph.appIcons.version.collectAsStateWithLifecycle()
-    var view by rememberSaveable { mutableStateOf(AppsView.FAVOURITES) }
-    // Back from All apps or Choose returns to the tiles before it leaves the screen.
-    BackHandler(enabled = view != AppsView.FAVOURITES) { view = AppsView.FAVOURITES }
+    var query by rememberSaveable { mutableStateOf("") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    // Back leaves editing, then clears the search, before it leaves the screen.
+    BackHandler(enabled = editing || query.isNotEmpty()) {
+        if (editing) editing = false else {
+            query = ""
+            focus.clearFocus()
+        }
+    }
     fun update(transform: (List<String>) -> List<String>) = graph.settings.update { it.copy(favouriteApps = transform(it.favouriteApps)) }
 
     Column(Modifier.fillMaxSize().semantics { paneTitle = "Apps" }, verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
@@ -112,44 +138,288 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
             QuietPlaceholder()
             return@Column
         }
-        val byKey = remember(list) { list.associateBy { it.key } }
-        val chosen = Favourites.present(settings.favouriteApps, byKey.keys).mapNotNull { byKey[it] }
+        val layout = AppsPage.layout(list, settings.favouriteApps, query)
+        val pinned = settings.favouriteApps.toSet()
+        val full = Favourites.present(settings.favouriteApps, list.map { it.key }.toSet()).size >= Favourites.MAX
+        val open: (LauncherApp) -> Unit = { app -> onLaunch { context.launch(app) } }
+        val toggle: (LauncherApp) -> Unit = { app -> update { Favourites.toggle(Favourites.present(it, list.map { a -> a.key }.toSet()), app.key) } }
         val icon: @Composable (LauncherApp, Dp) -> Unit = { app, size -> AppIcon(app, graph.appIcons, iconsVersion, size) }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (view) {
-                AppsView.FAVOURITES -> {
-                    // No visible title: the selected rail item already says Apps. TalkBack still gets the heading.
-                    Box(Modifier.weight(1f).heightIn(min = Dim.Touch).semantics { heading(); contentDescription = "Apps" })
-                    if (chosen.isNotEmpty()) QuietButton("Choose apps") { view = AppsView.CHOOSE }
-                    QuietButton("All apps") { view = AppsView.ALL }
-                }
-                else -> {
-                    Text(
-                        if (view == AppsView.ALL) "All apps" else "Choose your apps",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                    BigButton("Done") { view = AppsView.FAVOURITES }
-                }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // No visible title: the selected rail item already says Apps. TalkBack still gets the heading.
+            Box(Modifier.size(1.dp).semantics { heading(); contentDescription = "Apps" })
+            SearchField(query, { query = it }, Modifier.width(480.dp)) {
+                focus.clearFocus()
+                AppSearch.filter(list, query).singleOrNull()?.let(open)
+            }
+            Spacer(Modifier.weight(1f))
+            if (list.isNotEmpty()) {
+                if (editing) BigButton("Done") { editing = false } else QuietButton("Edit") { editing = true }
             }
         }
 
-        when (view) {
-            AppsView.FAVOURITES ->
-                if (chosen.isEmpty()) EmptyFavourites(hasApps = list.isNotEmpty()) { view = AppsView.CHOOSE }
-                else FavouriteTiles(chosen, icon) { app -> onLaunch { context.launch(app) } }
-            AppsView.ALL ->
-                if (list.isEmpty()) Note("No other apps are installed on this tablet.")
-                else AllApps(list, icon) { app -> onLaunch { context.launch(app) } }
-            AppsView.CHOOSE -> ChooseApps(
-                list = list,
-                chosen = chosen,
-                icon = icon,
-                onToggle = { app, on -> update { if (on) Favourites.add(it, app.key) else Favourites.remove(it, app.key) } },
-                onMove = { app, by -> update { Favourites.move(Favourites.present(it, byKey.keys), app.key, by) } },
-            )
+        val state = rememberLazyListState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val columns = AppsPage.columns(maxWidth.value, GridTile.value)
+                val cell: @Composable (LauncherApp, Modifier) -> Unit = { app, modifier ->
+                    AppCell(app, icon, pinned = app.key in pinned, editing = editing, canPin = !full, modifier = modifier, onOpen = { open(app) }, onToggle = { toggle(app) })
+                }
+                LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    val results = layout.results
+                    if (results != null) {
+                        if (results.isEmpty()) {
+                            item { NoMatches(query) }
+                        } else {
+                            item { SectionLabel(if (results.size == 1) "1 app" else "${results.size} apps") }
+                            items(results.chunked(columns), key = { row -> "r:" + row.first().key }) { row -> GridRow(row, columns, cell) }
+                        }
+                    } else {
+                        item {
+                            FavouritesRow(
+                                apps = layout.favourites,
+                                anyApps = list.isNotEmpty(),
+                                editing = editing,
+                                full = full,
+                                icon = icon,
+                                onOpen = open,
+                                onUnpin = toggle,
+                                onMove = { app, by -> update { Favourites.move(Favourites.present(it, list.map { a -> a.key }.toSet()), app.key, by) } },
+                            )
+                        }
+                        if (layout.all.isNotEmpty()) {
+                            item { SectionLabel("All apps") }
+                            items(layout.all.chunked(columns), key = { row -> "a:" + row.first().key }) { row -> GridRow(row, columns, cell) }
+                        }
+                    }
+                }
+            }
+            LazyScrollCue(state, Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier, onSearch: () -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        modifier = modifier.heightIn(min = Dim.Touch),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge,
+        placeholder = { Text("Search apps", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Ink.TextSecondary) },
+        trailingIcon = if (query.isEmpty()) null else {
+            { IconButton(onClick = { onChange("") }, modifier = Modifier.size(Dim.Touch)) { Icon(Icons.Default.Close, contentDescription = "Clear the search") } }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        shape = RoundedCornerShape(Dim.ControlRadius),
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Ink.Card, focusedContainerColor = Ink.Card, unfocusedBorderColor = Ink.Outline),
+    )
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() })
+}
+
+/** A row of the A-to-Z grid; a short last row keeps the columns lined up. */
+@Composable
+private fun GridRow(row: List<LauncherApp>, columns: Int, cell: @Composable (LauncherApp, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (app in row) cell(app, Modifier.weight(1f))
+        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/**
+ * The favourites, as large tiles five to a row. With none yet, a line that says how to add them, in
+ * place of the tiles (the full list is right below, so the page is never empty).
+ */
+@Composable
+private fun FavouritesRow(
+    apps: List<LauncherApp>,
+    anyApps: Boolean,
+    editing: Boolean,
+    full: Boolean,
+    icon: @Composable (LauncherApp, Dp) -> Unit,
+    onOpen: (LauncherApp) -> Unit,
+    onUnpin: (LauncherApp) -> Unit,
+    onMove: (LauncherApp, Int) -> Unit,
+) {
+    if (apps.isEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 32.dp, vertical = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            Icon(Icons.Default.PushPin, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(40.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (anyApps) "Pin the apps you use most" else "No other apps are installed yet", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (anyApps) "Press and hold an app below, or tap Edit. Pinned apps appear here as large tiles." else "Apps installed on this tablet appear here.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Ink.TextSecondary,
+                )
+            }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (editing) {
+            SectionLabel(if (full) "Favourites · ${apps.size} of ${Favourites.MAX}, full: unpin one to add another" else "Favourites · ${apps.size} of ${Favourites.MAX}")
+        }
+        for (row in apps.chunked(FAVOURITES_PER_ROW)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (app in row) {
+                    val index = apps.indexOf(app)
+                    FavouriteTile(
+                        app, icon, editing, Modifier.weight(1f),
+                        canMoveEarlier = index > 0, canMoveLater = index < apps.lastIndex,
+                        onOpen = { onOpen(app) }, onUnpin = { onUnpin(app) }, onMove = { by -> onMove(app, by) },
+                    )
+                }
+                repeat(FAVOURITES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** A favourite: a large tile that opens the app. While editing: unpin at its corner, and move earlier or later below. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FavouriteTile(
+    app: LauncherApp,
+    icon: @Composable (LauncherApp, Dp) -> Unit,
+    editing: Boolean,
+    modifier: Modifier,
+    canMoveEarlier: Boolean,
+    canMoveLater: Boolean,
+    onOpen: () -> Unit,
+    onUnpin: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dim.CardRadius))
+                .background(Ink.Card)
+                .cardEdge()
+                .focusRing(Dim.CardRadius)
+                .combinedClickable(
+                    enabled = !editing,
+                    role = Role.Button,
+                    onClickLabel = "Open ${app.label}",
+                    onLongClickLabel = "Unpin ${app.label}",
+                    onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onUnpin() },
+                    onClick = onOpen,
+                )
+                .padding(top = 24.dp, bottom = if (editing) 8.dp else 24.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            icon(app, 96.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(app.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (editing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = { onMove(-1) }, enabled = canMoveEarlier, modifier = Modifier.size(Dim.Touch)) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Move ${app.label} earlier")
+                    }
+                    IconButton(onClick = { onMove(1) }, enabled = canMoveLater, modifier = Modifier.size(Dim.Touch)) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Move ${app.label} later")
+                    }
+                }
+            }
+        }
+        if (editing) {
+            IconButton(
+                onClick = onUnpin,
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(48.dp),
+            ) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(Ink.Text), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Close, contentDescription = "Unpin ${app.label}", tint = Ink.Background, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An app in the A-to-Z grid. A tap opens it, or while editing pins or unpins it; press and hold pins or
+ * unpins it at any time. While editing each one carries its mark: filled for pinned, an outline to add.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppCell(
+    app: LauncherApp,
+    icon: @Composable (LauncherApp, Dp) -> Unit,
+    pinned: Boolean,
+    editing: Boolean,
+    canPin: Boolean,
+    modifier: Modifier,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val canToggle = pinned || canPin
+    val pinLabel = if (pinned) "Unpin ${app.label}" else "Pin ${app.label} to favourites"
+    Column(
+        modifier
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .focusRing()
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (editing) pinLabel else "Open ${app.label}",
+                onLongClickLabel = pinLabel.takeIf { canToggle },
+                onLongClick = if (canToggle) { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggle() } } else null,
+                onClick = { if (!editing) onOpen() else if (canToggle) onToggle() },
+            )
+            .semantics { if (pinned) stateDescription = "Pinned" }
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            icon(app, 72.dp)
+            if (editing) {
+                val mark = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-10).dp).size(28.dp).clip(CircleShape)
+                if (pinned) {
+                    Box(mark.background(Ink.Text), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = Ink.Background, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Box(mark.background(Ink.Card).border(2.dp, if (canPin) Ink.Text else Ink.Outline, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = if (canPin) Ink.Text else Ink.Outline, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(app.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun NoMatches(query: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("No app called “${query.trim()}”", style = MaterialTheme.typography.titleLarge)
+        Text("Check the spelling, or clear the search to see every app.", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+    }
+}
+
+/** [ScrollCue] for a lazy list: a fade and "More below" while more apps lie below. */
+@Composable
+private fun LazyScrollCue(state: LazyListState, modifier: Modifier) {
+    if (!state.canScrollForward) return
+    Row(
+        modifier.fillMaxWidth().height(48.dp).background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0f), Ink.Background, Ink.Background))),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
+        Text("More below", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
 }
 
@@ -166,11 +436,11 @@ private fun QuietPlaceholder() {
     }
     if (!AppsLoading.showPlaceholder(known = false, waitedMillis = waited)) return
     Row(
-        Modifier.fillMaxWidth().padding(top = Dim.Touch + Dim.Gap + 16.dp).semantics { contentDescription = "Finding your apps" },
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        Modifier.fillMaxWidth().padding(top = Dim.Touch + Dim.Gap).semantics { contentDescription = "Finding your apps" },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        repeat(5) {
-            Box(Modifier.weight(1f).height(200.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card.copy(alpha = 0.5f)))
+        repeat(FAVOURITES_PER_ROW) {
+            Box(Modifier.weight(1f).height(184.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card.copy(alpha = 0.5f)))
         }
     }
 }
@@ -184,141 +454,3 @@ private fun AppIcon(app: LauncherApp, icons: AppIcons, version: Int, size: Dp) {
         bitmap?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) }
     }
 }
-
-@Composable
-private fun EmptyFavourites(hasApps: Boolean, onChoose: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = 560.dp)) {
-            Icon(Icons.Default.Apps, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(56.dp))
-            Text("Pick the apps you use", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                if (hasApps) "They appear here as large tiles. Everything else stays under All apps."
-                else "No other apps are installed on this tablet yet.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Ink.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-            if (hasApps) BigButton("Choose apps", onClick = onChoose)
-        }
-    }
-}
-
-/** Large rounded tiles, at most five to a row, centred: read and hit from across the kitchen. */
-@Composable
-private fun FavouriteTiles(apps: List<LauncherApp>, icon: @Composable (LauncherApp, Dp) -> Unit, onOpen: (LauncherApp) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(200.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-    ) {
-        items(apps, key = { it.key }) { app ->
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(Dim.CardRadius))
-                    .background(Ink.Card)
-                    .cardEdge()
-                    .clickable(role = Role.Button, onClickLabel = "Open ${app.label}") { onOpen(app) }
-                    .padding(vertical = 24.dp, horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                icon(app, 112.dp)
-                Spacer(Modifier.height(16.dp))
-                Text(app.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AllApps(apps: List<LauncherApp>, icon: @Composable (LauncherApp, Dp) -> Unit, onOpen: (LauncherApp) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(apps, key = { it.key }) { app ->
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(Dim.ControlRadius))
-                    .clickable(role = Role.Button, onClickLabel = "Open ${app.label}") { onOpen(app) }
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                icon(app, 80.dp)
-                Spacer(Modifier.height(8.dp))
-                Text(app.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-/**
- * Left: the chosen apps in the order they appear, with buttons to move or remove each.
- * Right: every installed app with a tick box. Buttons rather than dragging, so it works with a shaky hand.
- */
-@Composable
-private fun ChooseApps(
-    list: List<LauncherApp>,
-    chosen: List<LauncherApp>,
-    icon: @Composable (LauncherApp, Dp) -> Unit,
-    onToggle: (LauncherApp, Boolean) -> Unit,
-    onMove: (LauncherApp, Int) -> Unit,
-) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Shown on the Apps screen (${chosen.size} of ${Favourites.MAX})", style = MaterialTheme.typography.titleMedium)
-            if (chosen.isEmpty()) Note("Tick apps on the right to add them.")
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chosen, key = { it.key }) { app ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        icon(app, 40.dp)
-                        Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val index = chosen.indexOf(app)
-                        IconButton(onClick = { onMove(app, -1) }, enabled = index > 0, modifier = Modifier.size(Dim.Touch)) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Move ${app.label} earlier")
-                        }
-                        IconButton(onClick = { onMove(app, 1) }, enabled = index < chosen.lastIndex, modifier = Modifier.size(Dim.Touch)) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Move ${app.label} later")
-                        }
-                        IconButton(onClick = { onToggle(app, false) }, modifier = Modifier.size(Dim.Touch)) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove ${app.label}")
-                        }
-                    }
-                }
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Installed apps", style = MaterialTheme.typography.titleMedium)
-            val full = chosen.size >= Favourites.MAX
-            if (full) Note("That's the most the screen shows. Remove one to add another.")
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(list, key = { it.key }) { app ->
-                    val on = chosen.any { it.key == app.key }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Dim.Touch)
-                            .clip(RoundedCornerShape(Dim.ControlRadius))
-                            .toggleable(value = on, enabled = on || !full, role = Role.Checkbox) { onToggle(app, it) }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        icon(app, 40.dp)
-                        Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Checkbox(checked = on, onCheckedChange = null, enabled = on || !full)
-                    }
-                }
-            }
-        }
-    }
-}
-
