@@ -53,7 +53,7 @@ class JvmLiteRtLlmEngine(
     private val log: (String) -> Unit = { System.err.println(it) },
     private val contextTokens: Int = MAX_CONTEXT_TOKENS,
     private val outputTokens: Int = MAX_OUTPUT_TOKENS,
-) : LlmEngine, AutoCloseable {
+) : EvalEngine {
     private val runner = SerialRunner("language-model")
 
     // Touched only on the runner's thread.
@@ -66,11 +66,11 @@ class JvmLiteRtLlmEngine(
     @Volatile private var stats: LlmStats? = null
 
     /** Context size the model was actually loaded with: [MAX_CONTEXT_TOKENS], or null for the file's default. */
-    @Volatile var loadedContext: Int? = null
+    @Volatile override var loadedContext: Int? = null
         private set
 
     /** Seconds spent loading the model file (not counting the instructions). */
-    @Volatile var loadSeconds: Double = 0.0
+    @Volatile override var loadSeconds: Double = 0.0
         private set
 
     override val isAvailable: Boolean get() = modelFile.exists()
@@ -78,13 +78,13 @@ class JvmLiteRtLlmEngine(
     override val lastStats: LlmStats? get() = stats
 
     /** False when cloning the processed instructions failed and each request reads them afresh. */
-    val reusesInstructions: Boolean get() = cloneWorks
+    override val reusesInstructions: Boolean get() = cloneWorks
 
     /**
      * Most tokens one conversation held after a turn (instructions, history, request and answer), by
      * the first words of its instructions: what decides the context size ([MAX_CONTEXT_TOKENS]).
      */
-    val peakTokens = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    override val peakTokens = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
         runner.acquire()

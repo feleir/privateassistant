@@ -42,5 +42,8 @@ tasks.test {
     systemProperty("app.engine.source", rootProject.file("app/src/main/kotlin/dev/privateassistant/app/llm/LiteRtLlmEngine.kt").path)
     // A real model enables the end-to-end smoke test: -Pllmeval.model=/path/model.litertlm
     (findProperty("llmeval.model") as String?)?.let { systemProperty("llmeval.model", it) }
+    // And the bridge engine's: -Pllmeval.gguf=/path/model.gguf -Pllmeval.llamaServer=/path/llama-server
+    (findProperty("llmeval.gguf") as String?)?.let { systemProperty("llmeval.gguf", it) }
+    (findProperty("llmeval.llamaServer") as String?)?.let { systemProperty("llmeval.llamaServer", it) }
     maxHeapSize = "2g"
 }
