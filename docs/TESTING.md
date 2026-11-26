@@ -173,26 +173,28 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 
 The marker must hold the file's SHA-256 as pinned in `ModelCatalog.LLM`, so check the file with `shasum -a 256` first. The app reads markers only at start-up, which is why it is stopped afterwards.
 
-### Installing the command tier (FunctionGemma v2)
+### Installing the command tier (FunctionGemma v2, four prefill sizes)
 
-The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 conversion, `functiongemma-home_q8_ekv1024.litertlm` (284,117,632 bytes, SHA-256 `b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/`.
+The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 weights converted with four prefill sizes (32/64/128/256), `functiongemma-home_q8_ekv1024.litertlm` (300,822,656 bytes, SHA-256 `b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/`. It answers in 0.37 s a command on the tablet against 0.95 s for the first v2 file (256-token prefill only), with the same accuracy on blind set 3.
 
 ```
-F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 shasum -a 256 $F
 adb push $F /data/local/tmp/command.litertlm
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
 adb shell rm /data/local/tmp/command.litertlm
 adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place. Writing the marker by hand as for Gemma above (`echo download:b69cde54…556c > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Advanced → Fast language model → **From file** does the same from a copy on the tablet.
+No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place; that is what a tablet still holding the first v2 file (284,117,632 bytes) shows after this update, until the new file is copied over it. Writing the marker by hand (`echo download:b38ce0bf…e3f8 > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Tablet & privacy → Downloads → Fast language model → **From file** does the same from a copy on the tablet.
+
+If the runtime refuses a file whose checksum is right (a bad conversion), the log says `Loading the command tier failed` and the assistant carries on with the command model alone: what it cannot place gets "Sorry, I didn't understand that." Reinstalling the file tries it again.
 
 Then check:
 
 - `adb logcat -s CommandTier Assistant`: `Language model loaded on CPU, context 1024` (tag `CommandTier`) a few seconds after start, before any request.
-- Settings → Advanced → Downloaded files: "Fast language model · 284 MB", Installed.
+- Settings → Tablet & privacy → Downloads: "Fast language model · 301 MB", Installed.
 - Type `make it cosy in the living room`. The log line names the tier: `Request: language model (FunctionGemma), done, tools …, … ms`. A request the command model handles still logs `Request: command model, …`.
 - With Settings → Advanced → "Answer general questions" off (the default), `who wrote Hamlet` gets the fixed reply listing what the assistant can do and loads nothing. With it on, Gemma 4 loads for the answer (`Request: language model (Gemma 4 chat), …`): FunctionGemma is released first and loaded again right after the reply, so `dumpsys meminfo dev.privateassistant.app` should never show both (about 3.5 GB).
 

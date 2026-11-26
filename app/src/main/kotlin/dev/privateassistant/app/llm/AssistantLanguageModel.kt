@@ -6,6 +6,7 @@ import dev.privateassistant.assistant.LlmEngine
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmSession
 import dev.privateassistant.assistant.LlmStats
+import dev.privateassistant.assistant.LlmUnavailableException
 import dev.privateassistant.core.ToolSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -79,8 +80,14 @@ class AssistantLanguageModel(
     private val compactNoChat = CompactEngine(gemmaCompact, chatEngine = null, noChatReply = CompactEngine.GENERAL_QUESTIONS_OFF_REPLY)
     private val gemmaNative = Resident(Tier.GEMMA_NATIVE)
 
-    /** True when FunctionGemma's file is installed, so it answers commands. */
-    val commandTierReady: Boolean get() = command?.isAvailable == true
+    /**
+     * True when FunctionGemma's file failed to load (a file with the right checksum that the runtime refuses): it is
+     * not tried again for every request, only when [prepare] runs again (the file reinstalled, or the home renamed).
+     */
+    @Volatile private var commandFailed = false
+
+    /** True when FunctionGemma's file is installed and has not failed to load, so it answers commands. */
+    val commandTierReady: Boolean get() = command?.isAvailable == true && !commandFailed
 
     override val isAvailable: Boolean get() = gemma.isAvailable || commandTierReady
 
@@ -113,7 +120,23 @@ class AssistantLanguageModel(
     suspend fun prepare(systemPrompt: String, tools: List<ToolSpec>) {
         val c = command?.takeIf { it.isAvailable } ?: return
         commandPrompt = CompactFormat.shortPrompt(systemPrompt, tools)
-        slot.withLock { bringBack(c) }
+        commandFailed = false
+        slot.withLock {
+            loadCommandTier(c)
+            bringBack(c)
+        }
+    }
+
+    /** Inside the slot: loads FunctionGemma, or marks it failed so requests fall back to the command model alone. */
+    private suspend fun loadCommandTier(c: ManagedEngine) {
+        try {
+            c.load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            commandFailed = true
+            throw LlmUnavailableException("The command tier will not load", e)
+        }
     }
 
     /** Releases Gemma (for a change of the graphics-chip setting, or after a benchmark). FunctionGemma stays loaded. */
@@ -159,6 +182,7 @@ class AssistantLanguageModel(
                 slot.lock()
                 try {
                     other?.unload()
+                    if (tier == Tier.COMMAND) loadCommandTier(engine)
                     engine.newSession(systemPrompt, tools, history)
                 } catch (t: Throwable) {
                     slot.unlock()

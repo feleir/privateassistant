@@ -64,7 +64,7 @@ class CompactEngine(
                     outcome = AssistantReply.Outcome.ASKED,
                 )
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
-                is CompactCalls.Parsed.Invalid -> LlmTurn("Sorry, I didn't understand that. Please say it another way.")
+                is CompactCalls.Parsed.Invalid -> LlmTurn(Assistant.DIDNT_UNDERSTAND)
             }
         }
 

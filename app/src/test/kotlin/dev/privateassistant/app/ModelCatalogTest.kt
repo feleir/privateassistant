@@ -23,18 +23,19 @@ class ModelCatalogTest {
     }
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the converted
-     * v2 file, listed with the other models, and not hosted anywhere, so it is installed from a file only.
+     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v2 weights
+     * converted with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s), listed with the
+     * other models, and not hosted anywhere, so it is installed from a file only.
      */
     @Test
-    fun theCommandTierIsTheV2FileAndIsNotHosted() {
+    fun theCommandTierIsTheFourPrefillV2FileAndIsNotHosted() {
         val spec = ModelCatalog.COMMAND
         assertTrue(spec in ModelCatalog.all)
         assertFalse(spec.hosted)
         assertFalse(spec.required)
         assertTrue(spec.dirName.endsWith(".litertlm"))
-        assertTrue(spec.sizeBytes == 284_117_632L)
-        assertTrue(spec.sha256 == "b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c")
+        assertTrue(spec.sizeBytes == 300_822_656L)
+        assertTrue(spec.sha256 == "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8")
         assertTrue(ModelCatalog.all.filter { it !== spec }.all { it.hosted })
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
     }

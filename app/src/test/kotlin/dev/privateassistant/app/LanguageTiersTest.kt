@@ -70,6 +70,9 @@ class LanguageTiersTest {
         private val _loading = MutableStateFlow(false)
         override val loading: StateFlow<Boolean> = _loading
 
+        /** True: the file is there but the runtime refuses it (a good checksum, a bad conversion). */
+        var failLoad = false
+
         /** While set, a load waits for it: the model is "loading". */
         var gate: CompletableDeferred<Unit>? = null
         var loaded = false
@@ -78,6 +81,10 @@ class LanguageTiersTest {
         override suspend fun load() {
             if (loaded) return
             check(available) { "$name is not installed" }
+            if (failLoad) {
+                events += "$name load failed"
+                throw IllegalStateException("Could not load the language model")
+            }
             _loading.value = true
             events += "$name load"
             gate?.await()
@@ -313,6 +320,36 @@ class LanguageTiersTest {
         assertEquals(emptyList<String>(), rig.violations)
         assertFalse(rig.command.loaded)
         assertEquals(Tier.GEMMA_COMPACT, rig.llm.lastTier)
+    }
+
+    /**
+     * A FunctionGemma file with the right checksum that the runtime will not load: the command model answers alone,
+     * and what it passes on gets "didn't understand", not "something went wrong". Nothing else is loaded instead, and
+     * the broken file is not tried again on every request.
+     */
+    @Test
+    fun aCommandTierThatWillNotLoadFallsBackToTheCommandModelAlone() = runTest {
+        val rig = rig(gemmaInstalled = false)
+        rig.command.failLoad = true
+        runCatching { rig.llm.prepare(rig.systemPrompt, rig.tools.specs) }
+        val first = rig.say("make it cosy in here")
+        assertEquals(Assistant.DIDNT_UNDERSTAND, first.text)
+        assertEquals(AssistantReply.Route.UNAVAILABLE, first.route)
+        val second = rig.say("make it cosy in here")
+        assertEquals(Assistant.DIDNT_UNDERSTAND, second.text)
+        assertEquals(listOf("command load failed"), rig.events)
+        assertTrue(rig.lights.log.isEmpty())
+    }
+
+    /** The same when the first load happens for a request (no load at start): that request is not "something went wrong" either. */
+    @Test
+    fun aCommandTierThatFailsOnItsFirstRequestSaysItDidNotUnderstand() = runTest {
+        val rig = rig(gemmaInstalled = false)
+        rig.command.failLoad = true
+        val reply = rig.say("make it cosy in here")
+        assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
+        rig.say("make it cosy in here")
+        assertEquals(listOf("command load failed"), rig.events)
     }
 
     @Test

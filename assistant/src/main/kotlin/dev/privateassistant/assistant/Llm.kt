@@ -67,6 +67,12 @@ interface LlmEngine {
     val lastStats: LlmStats? get() = null
 }
 
+/**
+ * Thrown by [LlmEngine.newSession] when the model cannot be used at all (its file is installed but will not load):
+ * the assistant answers as it does with no model, instead of reporting a failure.
+ */
+class LlmUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 /** How the first user turn is written when an engine cannot keep history as separate messages. */
 object LlmPrompt {
     fun firstTurn(userText: String, preamble: String?, history: List<LlmExchange>): String = buildString {

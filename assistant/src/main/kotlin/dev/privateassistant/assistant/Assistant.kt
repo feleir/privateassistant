@@ -244,11 +244,9 @@ class Assistant(
             return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions, source = AssistantReply.Source.ROUTINE)
         }
 
-        val engine = llm?.takeIf { it.isAvailable }
-            ?: return AssistantReply(
-                "I can do lights, the TV, timers, the weather and the news. For anything else, the language model needs installing in Settings.",
-                AssistantReply.Route.UNAVAILABLE,
-            )
+        // Without a language model (none installed, or its file will not load) the command model answers alone.
+        val unavailable = { AssistantReply(DIDNT_UNDERSTAND, AssistantReply.Route.UNAVAILABLE) }
+        val engine = llm?.takeIf { it.isAvailable } ?: return unavailable()
         val history = freshExchanges()
         // The model runs detached from the caller so that a timeout or Stop returns at once even
         // if an engine's call does not notice cancellation; the run is cancelled, and it checks
@@ -264,6 +262,8 @@ class Assistant(
             withTimeoutOrNull(modelTimeoutMillis) { run.await() } ?: tooLong()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LlmUnavailableException) {
+            unavailable()
         } catch (e: Exception) {
             AssistantReply("Sorry, something went wrong with the language model.", AssistantReply.Route.MODEL, tracker.actions.toList())
         } finally {
@@ -456,6 +456,9 @@ class Assistant(
             LightsTool.NAME, SceneTool.NAME, TvTool.NAME, TvAppTool.NAME, RunRoutineTool.NAME,
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
         )
+
+        /** What a request the command model could not place gets when no language model can take it. */
+        const val DIDNT_UNDERSTAND = "Sorry, I didn't understand that. Please say it another way."
 
         /** Name under which an undo appears in [AssistantReply.actions]; it is not a model tool. */
         const val UNDO = "undo"

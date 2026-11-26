@@ -109,18 +109,20 @@ object ModelCatalog {
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
-     * round 2 ("v2"), converted int8 with a 1,024-token KV cache (`functiongemma-home_q8_ekv1024.litertlm`). It answers
-     * what the command model passes on, in about a second, and stays loaded (~0.9 GB); Gemma 4 E2B is then only for
-     * general questions. Without it the app uses Gemma 4 for everything, as before.
+     * round 2 ("v2"), converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v2-litertlm-mp`). The same weights as the first v2 file, which
+     * had only a 256-token prefill and so padded every request to 256: this one takes 0.37 s a command on the tablet
+     * against 0.95 s, with the same answers (blind set 3: 153 of 197 right and 15 wrong actions, against 152 and 15).
+     * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
      * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val COMMAND = ModelSpec(
-        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in about a second",
-        notHosted("functiongemma-home-v2"),
-        ModelKind.FILE, "command.litertlm", 284, false,
-        sha256 = "b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c", sizeBytes = 284_117_632L,
+        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in under half a second",
+        notHosted("functiongemma-home-v2-mp"),
+        ModelKind.FILE, "command.litertlm", 301, false,
+        sha256 = "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8", sizeBytes = 300_822_656L,
     )
 
     val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, LLM, REPLY)
