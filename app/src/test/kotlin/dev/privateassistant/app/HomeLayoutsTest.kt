@@ -6,25 +6,18 @@ import dev.privateassistant.app.ui.StatusChip
 import dev.privateassistant.app.ui.connectionChips
 import dev.privateassistant.app.ui.roomRowState
 import dev.privateassistant.app.ui.roomsOf
+import dev.privateassistant.app.ui.weatherMissingText
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
-import dev.privateassistant.core.WeatherDay
-import dev.privateassistant.core.WeatherNow
-import dev.privateassistant.core.WeatherReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 /** The choice of Home layout and the words of the quiet connection strip, without rendering anything. */
 class HomeLayoutsTest {
-    private val zone = ZoneId.of("Europe/Madrid")
-    private val now = LocalDateTime.of(2026, 11, 26, 20, 16).atZone(zone).toInstant().toEpochMilli()
     private val dim = setOf(Capability.ON_OFF, Capability.DIM)
 
     private fun light(n: Int, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
@@ -32,11 +25,6 @@ class HomeLayoutsTest {
 
     private fun tv(on: Boolean?, app: String? = "Netflix") =
         Device("tv", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = on, currentApp = app))
-
-    private val weather = WeatherReport(
-        "Madrid", "°C", WeatherNow(12.0, 10.0, 2, 9.0),
-        listOf(WeatherDay(LocalDate.of(2026, 11, 26), 7.0, 14.0, 2, 30)),
-    )
 
     private fun chips(
         lights: List<Device> = listOf(light(1, "Kitchen", true), light(2, "Kitchen", false)),
@@ -46,35 +34,29 @@ class HomeLayoutsTest {
         voiceEnabled: Boolean = true,
         wakeWord: Boolean = true,
         micActive: Boolean = true,
-        report: WeatherReport? = weather,
-        fetchedAt: Long? = now - 10 * 60_000L,
-        hasLocation: Boolean = true,
-    ): List<StatusChip> = connectionChips(
-        lightsStatus, roomsOf(lights), tvDevice, tvStatus, voiceEnabled, wakeWord, micActive, report, fetchedAt, hasLocation, now, zone,
-    )
+    ): List<StatusChip> = connectionChips(lightsStatus, roomsOf(lights), tvDevice, tvStatus, voiceEnabled, wakeWord, micActive)
 
     private fun text(kind: StatusChip.Kind, list: List<StatusChip>) = list.single { it.kind == kind }.text
 
     @Test
-    fun theLayoutIsReadFromItsKeyAndStaysClassicUntilTheOwnerChooses() {
+    fun theLayoutIsReadFromItsKeyAndIsClockFirstUntilTheOwnerChooses() {
         assertEquals(HomeLayout.CLASSIC, HomeLayout.fromKey("classic"))
         assertEquals(HomeLayout.CLOCK_FIRST, HomeLayout.fromKey("clock_first"))
         assertEquals(HomeLayout.BANDS, HomeLayout.fromKey("bands"))
         assertEquals(HomeLayout.DEFAULT, HomeLayout.fromKey("something else"))
         assertEquals(HomeLayout.DEFAULT, HomeLayout.fromKey(null))
-        assertEquals(HomeLayout.CLASSIC, HomeLayout.DEFAULT)
-        assertEquals("classic", AppSettings().homeLayout)
+        assertEquals(HomeLayout.CLOCK_FIRST, HomeLayout.DEFAULT)
+        assertEquals("clock_first", AppSettings().homeLayout)
         assertEquals(listOf("classic", "clock_first", "bands"), HomeLayout.entries.map { it.key })
     }
 
     @Test
     fun theStripSaysTheNormalStateOfEachConnectionInWords() {
         val all = chips(lights = listOf(light(1, "Kitchen", true), light(2, "Hall", true), light(3, "Hall", true), light(4, "Bedroom", false)))
-        assertEquals(listOf(StatusChip.Kind.LIGHTS, StatusChip.Kind.TV, StatusChip.Kind.VOICE, StatusChip.Kind.WEATHER), all.map { it.kind })
+        assertEquals(listOf(StatusChip.Kind.LIGHTS, StatusChip.Kind.TV, StatusChip.Kind.VOICE), all.map { it.kind })
         assertEquals("Lights · 3 on", text(StatusChip.Kind.LIGHTS, all))
         assertEquals("TV · off", text(StatusChip.Kind.TV, all))
         assertEquals("Listening", text(StatusChip.Kind.VOICE, all))
-        assertEquals("12° Partly cloudy", text(StatusChip.Kind.WEATHER, all))
         assertEquals("Lights · off", text(StatusChip.Kind.LIGHTS, chips(lights = listOf(light(1, "Kitchen", false)))))
     }
 
@@ -123,12 +105,10 @@ class HomeLayoutsTest {
     }
 
     @Test
-    fun anOldForecastSaysWhenItIsFromInsteadOfTheSky() {
-        assertEquals("12° Partly cloudy", text(StatusChip.Kind.WEATHER, chips()))
-        val earlier = LocalDateTime.of(2026, 11, 26, 7, 40).atZone(zone).toInstant().toEpochMilli()
-        assertEquals("Weather · 07:40", text(StatusChip.Kind.WEATHER, chips(fetchedAt = earlier)))
-        assertEquals("Weather unavailable", text(StatusChip.Kind.WEATHER, chips(report = null, fetchedAt = null)))
-        assertEquals("Weather · not set up", text(StatusChip.Kind.WEATHER, chips(report = null, fetchedAt = null, hasLocation = false)))
+    fun theStripLeavesTheWeatherToTheLineUnderTheDate() {
+        assertEquals(listOf(StatusChip.Kind.LIGHTS, StatusChip.Kind.TV, StatusChip.Kind.VOICE), chips().map { it.kind })
+        assertEquals("Weather unavailable", weatherMissingText(hasLocation = true))
+        assertEquals("Weather · not set up", weatherMissingText(hasLocation = false))
     }
 
     @Test

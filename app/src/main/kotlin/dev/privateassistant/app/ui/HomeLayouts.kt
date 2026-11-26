@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +76,6 @@ import dev.privateassistant.core.Command
 import dev.privateassistant.core.CountdownTimer
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DriverStatus
-import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -98,8 +96,8 @@ enum class HomeLayout(val key: String, val label: String, val description: Strin
     ;
 
     companion object {
-        // Unchanged for the household until they pick another in Settings.
-        val DEFAULT = CLASSIC
+        // What the owner chose from the three; the others stay one choice away in Settings.
+        val DEFAULT = CLOCK_FIRST
         fun fromKey(key: String?): HomeLayout = entries.firstOrNull { it.key == key } ?: DEFAULT
     }
 }
@@ -110,7 +108,7 @@ enum class HomeLayout(val key: String, val label: String, val description: Strin
  * are the fault line's job ([homeFault]), and lights that don't answer are never a problem on Home.
  */
 data class StatusChip(val kind: Kind, val text: String) {
-    enum class Kind { LIGHTS, TV, VOICE, WEATHER }
+    enum class Kind { LIGHTS, TV, VOICE }
 }
 
 /**
@@ -125,11 +123,6 @@ fun connectionChips(
     voiceEnabled: Boolean,
     wakeWord: Boolean,
     micActive: Boolean,
-    weather: WeatherReport?,
-    weatherFetchedAt: Long?,
-    hasLocation: Boolean,
-    nowMillis: Long,
-    zone: ZoneId = ZoneId.systemDefault(),
 ): List<StatusChip> {
     val lit = rooms.sumOf { it.lit.size }
     val lights = when {
@@ -154,22 +147,18 @@ fun connectionChips(
         micActive -> "Mic on"
         else -> "Mic off"
     }
-    val weatherText = when {
-        weather != null -> {
-            val stale = weatherFetchedAt != null && nowMillis - weatherFetchedAt >= WEATHER_STALE_MILLIS
-            if (stale) "Weather · " + forecastTime(weatherFetchedAt!!, nowMillis, zone)
-            else "${weather.now.temperature.roundToInt()}° " + WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() }
-        }
-        !hasLocation -> "Weather · not set up"
-        else -> "Weather unavailable"
-    }
     return listOf(
         StatusChip(StatusChip.Kind.LIGHTS, lights),
         StatusChip(StatusChip.Kind.TV, tvText),
         StatusChip(StatusChip.Kind.VOICE, voice),
-        StatusChip(StatusChip.Kind.WEATHER, weatherText),
     )
 }
+
+/**
+ * The weather line under the date when there is no forecast to show. The weather lives there only,
+ * not in the strip, so with no place set this line is also the way to set one.
+ */
+fun weatherMissingText(hasLocation: Boolean): String = if (hasLocation) "Weather unavailable" else "Weather · not set up"
 
 /**
  * A room's state for a compact row or tile: "On 80%", "2 of 3 on", "Off", "Turning on…", or
@@ -217,9 +206,7 @@ internal class HomeModel(
     val connecting: Boolean get() = lightsStatus == DriverStatus.CONNECTING
     val lightsOn: Boolean get() = rooms.any { it.anyOn } && !linkDown
 
-    fun chips(nowMillis: Long): List<StatusChip> = connectionChips(
-        lightsStatus, rooms, tv, tvStatus, voiceEnabled, wakeWord, micActive, weather, weatherFetchedAt, hasLocation, nowMillis,
-    )
+    fun chips(): List<StatusChip> = connectionChips(lightsStatus, rooms, tv, tvStatus, voiceEnabled, wakeWord, micActive)
 
     /** What TalkBack says a tap on a chip does, matching [open]. */
     fun openLabel(kind: StatusChip.Kind): String = when (kind) {
@@ -230,7 +217,6 @@ internal class HomeModel(
             else -> "Open TV settings"
         }
         StatusChip.Kind.VOICE -> "Open voice settings"
-        StatusChip.Kind.WEATHER -> if (weather != null) "Show the forecast" else "Open weather settings"
     }
 
     /** What tapping a chip does: the place that explains it, or for the TV the obvious action. */
@@ -242,7 +228,6 @@ internal class HomeModel(
             else -> onOpenSettings(SettingsSection.TV)
         }
         StatusChip.Kind.VOICE -> onOpenSettings(SettingsSection.VOICE)
-        StatusChip.Kind.WEATHER -> if (weather != null) onForecast() else onOpenSettings(SettingsSection.TABLET)
     }
 }
 
@@ -295,7 +280,7 @@ internal fun ClockFirstHome(m: HomeModel) {
             }
             // Acting side: how things are, the scenes, then the rooms as a short list.
             Column(Modifier.weight(0.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                ConnectionStrip(m.chips(now.millis()), m.weather?.now?.code, m::open, m::openLabel)
+                ConnectionStrip(m.chips(), m::open, m::openLabel)
                 if (m.rooms.isEmpty()) {
                     LightsSetupPrompt(m.allHidden, m.foundNetworks, m.onOpenSettings, Modifier.weight(1f))
                 } else {
@@ -335,7 +320,7 @@ internal fun BandsHome(m: HomeModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            ConnectionStrip(m.chips(now.millis()), m.weather?.now?.code, m::open, m::openLabel, Modifier.weight(1f))
+            ConnectionStrip(m.chips(), m::open, m::openLabel, Modifier.weight(1f))
             // With nothing on today, alarms and lists stay one quiet link away.
             if (today == 0) Box(Modifier.widthIn(max = 280.dp)) { TimeAndListsPane(m.graph, onOpen = m.onAgenda) }
         }
@@ -369,20 +354,27 @@ private fun ClockFace(now: LocalDateTime, m: HomeModel, large: Boolean) {
 @Composable
 private fun WeatherBlock(m: HomeModel, now: LocalDateTime) {
     val weather = m.weather
-    if (weather != null) WeatherNowRow(weather, weatherAsOf(m.weatherFetchedAt, now.millis()), m.onForecast) else WeatherUnavailable()
+    when {
+        weather != null -> WeatherNowRow(weather, weatherAsOf(m.weatherFetchedAt, now.millis()), m.onForecast)
+        m.hasLocation -> WeatherUnavailable()
+        else -> Box(
+            Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).focusRing()
+                .clickable(role = Role.Button, onClickLabel = "Open weather settings") { m.onOpenSettings(SettingsSection.WEATHER) },
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(weatherMissingText(hasLocation = false), style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
+    }
 }
 
 /** The connection strip: neutral ink, a hairline edge, the normal state in words. Never a warning colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConnectionStrip(chips: List<StatusChip>, weatherCode: Int?, onOpen: (StatusChip.Kind) -> Unit, clickLabel: (StatusChip.Kind) -> String, modifier: Modifier = Modifier) {
+private fun ConnectionStrip(chips: List<StatusChip>, onOpen: (StatusChip.Kind) -> Unit, clickLabel: (StatusChip.Kind) -> String, modifier: Modifier = Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (chip in chips) {
             val icon: ImageVector = when (chip.kind) {
                 StatusChip.Kind.LIGHTS -> Icons.Outlined.Lightbulb
                 StatusChip.Kind.TV -> Icons.Default.Tv
                 StatusChip.Kind.VOICE -> if (chip.text == "Listening" || chip.text == "Mic on") Icons.Default.Mic else Icons.Default.MicOff
-                StatusChip.Kind.WEATHER -> weatherCode?.let { WeatherIcons.forCode(it) } ?: Icons.Outlined.Cloud
             }
             val shape = RoundedCornerShape(Dim.ControlRadius)
             Row(
