@@ -494,7 +494,7 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
 - **General questions, as the owner decided** (`assistant/.../GeneralQuestions.kt`). A `chat` answer is never
   answered from a model's own knowledge:
 
-  | Internet (a validated network) | Settings → Tablet & privacy → Privacy → "Look things up online" (off by default) | Spoken | Sent |
+  | Internet (a validated network) | "Look things up online": asked in the first-run wizard with On chosen, off until answered; Settings → Tablet & privacy → Privacy | Spoken | Sent |
   |---|---|---|---|
   | no | either | "I need the internet to look that up." | nothing |
   | yes | off | "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy, then Privacy." | nothing |
@@ -511,7 +511,9 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
 - **Kitchen tools** (`core/.../Kitchen.kt`): `convert_units` (cups, spoons, millilitres, litres, grams, kilograms,
   ounces, pounds, °C, °F, gas marks, and grams ↔ cups for flour, sugar, butter, rice and milk) and `cooking_time`
   (eggs, pasta, rice, potatoes, common vegetables, chicken, salmon, steak, grains), from small tables with their
-  sources noted, deterministic and offline. They answer what Wikipedia could not (none of the 40 kitchen questions'
+  sources noted, deterministic and offline. The household's Units choice (Metric by default: a 250 ml cup, grams,
+  °C; or US: a 240 ml cup, ounces, °F) is injected: it sets the cup, the units of an answer when `to` is left out
+  (`to` is optional), and the oven temperatures and sizes in `cooking_time`; a unit the user names always wins. They answer what Wikipedia could not (none of the 40 kitchen questions'
   times or conversions). The app registers them, but FunctionGemma does not know them yet and the prompts and
   training data are unchanged: **data v3 must include `convert_units` and `cooking_time`**, with their exact
   `ToolSpec`s (the enums are the tables' keys), wordings like "how many grams in a cup of flour", "200 C in

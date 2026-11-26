@@ -75,7 +75,7 @@ All five agreed on the core problems:
 
 **First run** ([13](ux/proposed/13-setup-welcome.png)–[17](ux/proposed/17-home-nothing-set-up.png))
 
-- Welcome, Lights, TV, Voice, Weather, Home screen, Ready. Each permission is requested by the step that needs it; a permission Android will no longer ask for leads to system settings and is noticed on return.
+- Welcome, Lights, TV, Voice, Looking things up ([lookups](ux/proposed/15-setup-lookups.png)), Weather with Units ([weather](ux/proposed/15-setup-weather-units.png)), Home screen, Ready. The lookup step explains On and Off and shows On chosen; leaving it writes the choice. A tablet set up before it existed is shown that step once, on its own, with "Done". Each permission is requested by the step that needs it; a permission Android will no longer ask for leads to system settings and is noticed on return.
 - Nothing touches the internet before the Welcome screen has been read.
 - An unfinished step offers "Skip for now"; "Next" appears only once the step is done.
 - Turning voice on, allowing the microphone and downloading 258 MB are three separate, stated actions.
