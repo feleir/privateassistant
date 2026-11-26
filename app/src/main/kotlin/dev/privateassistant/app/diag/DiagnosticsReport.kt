@@ -8,6 +8,9 @@ import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.app.voice.shortLabel
+import dev.privateassistant.app.voice.speechRoute
+import dev.privateassistant.app.voice.voiceChoice
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -97,6 +100,7 @@ object DiagnosticsReport {
         val voice = "phase=${v.phase}, enabled=${settings.voiceEnabled}, wake word=${if (settings.wakeWordEnabled) "\"${settings.wakePhrase}\"" else "off"}, " +
             "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
             "speech recognition=${settings.speechEngine} (Android on-device ${graph.androidSpeech.language}: ${graph.androidSpeech.status.value}), " +
+            "answering voice=${settings.voiceChoice.key} (speaks: ${speechRoute(settings.voiceChoice, graph.models::isReady, graph.models::path).shortLabel()}, speed ${settings.speechRate}), " +
             "language model ${if (graph.llm.commandTierReady) "ready" else "not in use"}, " +
             "replies ${if (settings.replyWithSmallModel) "worded by the small model" else "from the tools"}, " +
             "general questions ${if (settings.lookUpOnline) "looked up on Wikipedia" else "declined (lookups off)"}"

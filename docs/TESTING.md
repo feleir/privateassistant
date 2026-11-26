@@ -211,6 +211,20 @@ It loads only while it has a job: "Look things up online" on, or Settings → Ad
 
 The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
 
+## The answering voice
+
+Settings → Voice → Speech → **Spoken answers** lists every voice the assistant can answer in; nothing needs Android's settings. Unit tests: `SpokenVoiceTest` (choice, migration, fallbacks, the tablet voices offered), `SpeakerTabletVoiceTest` (the voice set on Android's engine, never a network one), `SpokenAnswersScreenshotTest` (the list, `docs/ux/proposed/88-settings-spoken-answers-*.png`).
+
+1. **Natural voices** (made on the tablet). Lessac comes with the app and is chosen on a tablet that had "Natural voice" on; one that had it off starts on Android's default voice. Tap **Hear it** on Lessac: a short sample ("Hello. This is how I will sound when I answer you.") within about a second.
+2. **Download** Cori (British English, female, 67 MB): the row shows "Downloading… N of 67 MB" with a bar and Cancel, then "Downloaded · 67 MB" and Hear it. Tap the row to choose it, then ask "what time is it": the answer is in Cori's voice, without restarting anything. The Speech row on Voice now says "… · Cori".
+3. Try Norman (American, male), Alba (Scottish, female) and Northern English (British, male) the same way. Settings → Tablet & privacy → Downloads lists them too; **Remove** the chosen one there: the next answer is spoken by Lessac, and the list shows Lessac chosen.
+4. **Tablet voices** (Android's own). Only English voices that work offline are listed, best quality first, as "British English · GBA" with their quality. Voices that need the internet are left out, with a line saying how many and why; check that none of the listed ones is a "network" voice in Android's own list. Choose one, Hear it, then ask something: the answer uses it. "Android's default voice" follows whatever Android picks, as long as it works offline.
+5. **Open Android's voice settings** → install another English voice for offline use (Google: Settings → Speech services → Install voice data) → back: the new voice is listed.
+6. **Speaking speed**: Slower / Normal / Faster changes both kinds of voice from the next answer.
+7. Settings → Tablet & privacy → **Share diagnostics**: the Voice line says `answering voice=natural:tts-cori (speaks: Cori, speed 1.0)`.
+
+`adb logcat -s Speaker` shows `Voice vits-piper-en_GB-cori-medium loaded in … ms` when the voice changes, and never the spoken text. Alarms and timers ring as before, whatever the voice.
+
 ## Home key, reboot and power cut
 
 These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tests in `LauncherDutiesTest` cover the logic, but the tablet still has to be checked by hand, in both OS dark modes. On the test tablet the app lives in **Android user 10**, so every `adb` command takes `--user 10`.

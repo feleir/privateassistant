@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -19,6 +20,9 @@ import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,13 +32,20 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Speaks replies. Uses the downloaded Piper voice when present and falls back
- * to the tablet's built-in speech engine, so the assistant is never mute.
+ * Speaks replies in the chosen voice ([VoiceChoice], Settings → Voice → Speech): a natural Piper voice made on the
+ * tablet, or one of Android's own voices that stays on the tablet. The choice is read again for every answer, so a
+ * new voice speaks the next answer without a restart. A natural voice that fails falls back to the tablet's voice, so
+ * the assistant is never mute; a tablet voice that needs the internet is never used ([applyTabletVoice]).
+ *
+ * @param chosen the household's choice, read at each answer.
+ * @param resolve where a choice is spoken, after its fallbacks ([speechRoute]).
+ * @param rate the speaking speed, 1.0 normal ([SpeakingSpeed]).
  */
 class Speaker(
     private val context: Context,
-    private val voiceDir: () -> File?,
-    private val preferNeural: () -> Boolean,
+    private val chosen: () -> VoiceChoice,
+    private val resolve: (VoiceChoice) -> SpeechRoute,
+    private val rate: () -> Float = { 1.0f },
 ) {
     private val lock = Mutex()
     private var neural: OfflineTts? = null
@@ -93,17 +104,24 @@ class Speaker(
     }
 
     /** Suspends until the sentence has been spoken or [stop] is called. */
-    suspend fun speak(text: String) {
+    suspend fun speak(text: String) = speak(text, resolve(chosen()))
+
+    /** "Hear it" in the voice list: a short sample in [choice], whichever voice is chosen. */
+    suspend fun hear(choice: VoiceChoice) = speak(SAMPLE, resolve(choice))
+
+    private suspend fun speak(text: String, route: SpeechRoute) {
         if (text.isBlank()) return
         lock.withLock {
             runCatching { audio.requestAudioFocus(speechFocus) }
             try {
-                val spoken = preferNeural() && runCatching { speakNeural(text) }
+                val spoken = route is SpeechRoute.Natural && runCatching { speakNeural(text, route.dir) }
                     // Only the type: the message could quote the reply.
                     .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
                     .getOrDefault(false)
+                // A natural voice that failed is answered by the tablet's default voice.
+                val tabletVoice = (route as? SpeechRoute.Tablet)?.name
                 // Neither voice available: a tone at least tells the listener that something was answered on screen.
-                if (!spoken && !speakSystem(text)) chime(false)
+                if (!spoken && !speakSystem(text, tabletVoice)) chime(false)
             } finally {
                 runCatching { audio.abandonAudioFocusRequest(speechFocus) }
             }
@@ -116,11 +134,35 @@ class Speaker(
         pending.values.forEach { it.complete(Unit) }
     }
 
-    private suspend fun speakNeural(text: String): Boolean {
-        val dir = voiceDir()?.takeIf { it.isDirectory } ?: return false
+    private val _tabletVoices = MutableStateFlow<TabletVoices?>(null)
+
+    /** Android's voices as the voice list shows them; null until [refreshTabletVoices] has asked the engine. */
+    val tabletVoices: StateFlow<TabletVoices?> = _tabletVoices.asStateFlow()
+
+    @Volatile private var tabletVoicesPreview = false
+
+    /** Asks Android's speech engine for its voices again (one may have been installed since). */
+    suspend fun refreshTabletVoices() {
+        if (tabletVoicesPreview) return
+        val tts = systemEngine()
+        val list = if (tts == null) TabletVoices.NONE else runCatching { tabletVoicesOf(tts) }.getOrDefault(TabletVoices.NONE)
+        if (!tabletVoicesPreview) _tabletVoices.value = list
+    }
+
+    /** For previews and screenshot tests only. */
+    fun showTabletVoicesForPreview(list: TabletVoices) {
+        tabletVoicesPreview = true
+        _tabletVoices.value = list
+    }
+
+    private suspend fun speakNeural(text: String, voiceDir: File): Boolean {
+        val dir = voiceDir.takeIf { it.isDirectory } ?: return false
+        // Another voice was chosen (or heard) since the last answer: the old one is released and this one loaded.
         val tts = neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
             val loadStart = System.nanoTime()
             neural?.release()
+            neural = null
+            neuralDir = null
             val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return@withContext null
             OfflineTts(
                 config = OfflineTtsConfig(
@@ -136,12 +178,13 @@ class Speaker(
             ).also {
                 neural = it
                 neuralDir = dir.path
-                Log.i(TAG, "Voice loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
+                Log.i(TAG, "Voice ${dir.name} loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
             }
         } ?: return false
 
         val genStart = System.nanoTime()
-        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = 1.0f) }
+        val speed = rate()
+        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
         if (audio.samples.isEmpty()) return false
         // Lengths and times only, never the text.
         Log.i(TAG, "Made %.1f s of speech in %d ms".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
@@ -176,14 +219,26 @@ class Speaker(
         }
     }
 
-    private suspend fun speakSystem(text: String): Boolean {
-        val ready = systemReady ?: CompletableDeferred<Boolean>().also { d ->
-            systemReady = d
-            system = TextToSpeech(context.applicationContext) { status -> d.complete(status == TextToSpeech.SUCCESS) }
+    private suspend fun systemEngine(): TextToSpeech? {
+        // The voice list (Settings) and an answer may both ask first: one engine is made.
+        val ready = synchronized(this) {
+            systemReady ?: CompletableDeferred<Boolean>().also { d ->
+                systemReady = d
+                system = TextToSpeech(context.applicationContext) { status -> d.complete(status == TextToSpeech.SUCCESS) }
+            }
         }
-        if (withTimeoutOrNull(5000) { ready.await() } != true) return false
-        val tts = system ?: return false
-        tts.language = Locale.US
+        if (withTimeoutOrNull(5000) { ready.await() } != true) return null
+        return system
+    }
+
+    /** Speaks with Android's engine in [voiceName], or its default voice when null. */
+    private suspend fun speakSystem(text: String, voiceName: String?): Boolean {
+        val tts = systemEngine() ?: return false
+        if (!applyTabletVoice(tts, voiceName)) {
+            Log.w(TAG, "No tablet voice works without the internet; not speaking")
+            return false
+        }
+        tts.setSpeechRate(rate())
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
@@ -211,5 +266,37 @@ class Speaker(
     companion object {
         private const val TAG = "Speaker"
         private const val ALARM_MS = 1500
+
+        /** What "Hear it" says. */
+        const val SAMPLE = "Hello. This is how I will sound when I answer you."
+
+        /** The engine's voices as the voice list sees them. */
+        fun tabletVoicesOf(tts: TextToSpeech, voices: Set<Voice>? = runCatching { tts.voices }.getOrNull()): TabletVoices = TabletVoices.of(
+            voices.orEmpty().map { v ->
+                TabletVoice(
+                    v.name, v.locale, v.quality,
+                    needsNetwork = v.isNetworkConnectionRequired,
+                    installed = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in v.features.orEmpty(),
+                )
+            },
+            defaultName = runCatching { tts.defaultVoice?.name }.getOrNull(),
+        )
+
+        /**
+         * Sets the voice for the next utterance: [wanted] if it is still there, else the engine's default, else the
+         * best English voice on the tablet ([TabletVoices.pick]). A voice that needs the internet would send the
+         * answer off the tablet and is never set; false when no voice stays on the tablet. An engine that lists no
+         * voices is only asked for American English, as before the voice list.
+         */
+        fun applyTabletVoice(tts: TextToSpeech, wanted: String?): Boolean {
+            val voices = runCatching { tts.voices }.getOrNull().orEmpty()
+            if (voices.isEmpty()) {
+                tts.language = Locale.US
+                return true
+            }
+            val pick = tabletVoicesOf(tts, voices).pick(wanted) ?: return false
+            val voice = voices.first { it.name == pick.name }
+            return tts.setVoice(voice) == TextToSpeech.SUCCESS
+        }
     }
 }
