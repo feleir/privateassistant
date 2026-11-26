@@ -260,6 +260,10 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
         if (withApps) {
             TvAppsSection(graph)
             HorizontalDivider(color = Ink.Hairline)
+        } else {
+            // In Settings, not the first-run wizard: an extra the household sets up on the TV when it wants.
+            WhatsPlayingSection(graph)
+            HorizontalDivider(color = Ink.Hairline)
         }
         PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
         return
@@ -734,6 +738,8 @@ const val PRIVACY_STATEMENT =
     "What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, except while " +
         "“$LOOK_UP_ONLINE_TITLE” is on: then the words of a general question you ask, and nothing else, are sent to Wikipedia. " +
         "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. " +
+        "With “What's playing” on (Settings → TV), the tablet also reads whether the TV is playing or paused, over the TV's " +
+        "debugging connection on your home network: it reads only that, and nothing leaves the house. " +
         "A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, " +
         "and “use this tablet's location” goes through the tablet's own location service, run by Amazon or Google. " +
         "The tablet's own software, including Alexa, sends its own data whatever this app does; turn off Alexa hands-free in the tablet's settings."

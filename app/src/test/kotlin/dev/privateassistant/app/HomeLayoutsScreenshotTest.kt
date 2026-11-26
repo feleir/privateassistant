@@ -30,6 +30,8 @@ import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.ListBook
+import dev.privateassistant.core.Playback
+import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
@@ -65,7 +67,9 @@ class HomeLayoutsScreenshotTest {
     private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
         override val devices = MutableStateFlow(list)
         override val status = MutableStateFlow(DriverStatus.CONNECTED)
+        val sent = ArrayList<Command>()
         override suspend fun execute(deviceId: String, command: Command) {
+            sent += command
             devices.update { all ->
                 all.map { d ->
                     if (d.id != deviceId) d else when (command) {
@@ -135,7 +139,11 @@ class HomeLayoutsScreenshotTest {
 
     private fun shot(layout: HomeLayout, state: String) {
         compose.waitForIdle()
-        val prefix = if (layout == HomeLayout.CLOCK_FIRST) "80-home-clockfirst" else "81-home-bands"
+        val prefix = when (layout) {
+            HomeLayout.CLOCK_FIRST -> "80-home-clockfirst"
+            HomeLayout.BANDS -> "81-home-bands"
+            else -> "82-home-classic"
+        }
         compose.onRoot().captureRoboImage("../docs/ux/proposed/$prefix-$state.png")
     }
 
@@ -225,6 +233,81 @@ class HomeLayoutsScreenshotTest {
         shot(layout, "tv-playing")
         compose.onNodeWithText("Living room TV · Netflix").assertExists()
         compose.onNodeWithText("TV · Netflix").assertExists()
+        // Without the playback link the state is not known: the combined button, which sends the toggle.
+        compose.onNodeWithText("Play/pause").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY_PAUSE)), tv.sent)
+    }
+
+    private fun tvState(playback: Playback?, muted: Boolean = false, title: String? = null) =
+        tv.devices.update { all -> all.map { it.copy(state = it.state.copy(on = true, playback = playback, muted = muted, mediaTitle = title, mediaApp = "Netflix")) } }
+
+    /** With the playback link: Pause while playing, Play while paused, and the TV line says which. */
+    private fun tvKnown(layout: HomeLayout) {
+        populate(layout)
+        tvState(Playback.PLAYING)
+        show()
+        shot(layout, "tv-known-playing")
+        assertNotCut(compose.onNodeWithText("Pause", useUnmergedTree = true), "The Pause button")
+        compose.onNodeWithText("Living room TV · Netflix · playing").assertExists()
+        if (layout != HomeLayout.CLASSIC) compose.onNodeWithText("TV · Netflix · playing").assertExists()
+        none("Play/pause")
+
+        tvState(Playback.PAUSED)
+        compose.waitForIdle()
+        shot(layout, "tv-known-paused")
+        assertNotCut(compose.onNodeWithText("Play", useUnmergedTree = true), "The Play button")
+        if (layout != HomeLayout.CLASSIC) compose.onNodeWithText("TV · Netflix · paused").assertExists()
+        // The discrete key, not the toggle.
+        compose.onNodeWithText("Play").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.sent)
+
+        tvState(Playback.STOPPED)
+        compose.waitForIdle()
+        compose.onNodeWithText("Play").assertExists()
+        if (layout != HomeLayout.CLASSIC) compose.onNodeWithText("TV · Netflix").assertExists()
+    }
+
+    /** Muted: the strip and the TV line say so, and the menu offers Unmute. */
+    private fun tvMuted(layout: HomeLayout) {
+        populate(layout)
+        tvState(Playback.PAUSED, muted = true, title = "The Crown")
+        show()
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        shot(layout, "tv-known-paused-muted")
+        compose.onNodeWithText("Unmute").assertExists()
+        compose.onNodeWithText("Living room TV · Netflix · The Crown · paused · muted").assertExists()
+        compose.onNodeWithText("TV · Netflix · paused · muted").assertExists()
+    }
+
+    /** A tap shows its result at once; a TV that never follows the key shows its real state again a few seconds later. */
+    private fun tvTapIsShownAtOnce(layout: HomeLayout) {
+        populate(layout)
+        tvState(Playback.PLAYING)
+        show()
+        compose.onNodeWithText("Pause").performClick()
+        compose.waitForIdle()
+        // The fake TV ignores the key, yet the button already says what the tap did.
+        compose.onNodeWithText("Play").assertExists()
+        compose.onNodeWithText("Living room TV · Netflix · paused").assertExists()
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PAUSE)), tv.sent)
+        // No reading followed: the real state is back once the guess has run out (on the app's own clock).
+        idleMain(dev.privateassistant.app.drivers.PlaybackGuess.HOLD_MILLIS + 200)
+        compose.onNodeWithText("Pause").assertExists()
+
+        // A reading that agrees ends the guess at once and stays.
+        compose.onNodeWithText("Pause").performClick()
+        compose.waitForIdle()
+        tvState(Playback.PAUSED)
+        idleMain(dev.privateassistant.app.drivers.PlaybackGuess.HOLD_MILLIS + 200)
+        compose.onNodeWithText("Play").assertExists()
+    }
+
+    private fun idleMain(millis: Long) {
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
+        compose.waitForIdle()
     }
 
     private fun timerRunning(layout: HomeLayout) {
@@ -323,6 +406,34 @@ class HomeLayoutsScreenshotTest {
     @Test fun bandsPaper() = paperShoppingAndTimer(HomeLayout.BANDS)
     @Test fun bandsSixRooms() = sixRooms(HomeLayout.BANDS)
 
+    @Test fun clockFirstTvKnown() = tvKnown(HomeLayout.CLOCK_FIRST)
+    @Test fun clockFirstTvMuted() = tvMuted(HomeLayout.CLOCK_FIRST)
+    @Test fun clockFirstTvTap() = tvTapIsShownAtOnce(HomeLayout.CLOCK_FIRST)
+    @Test fun bandsTvKnown() = tvKnown(HomeLayout.BANDS)
+    @Test fun bandsTvMuted() = tvMuted(HomeLayout.BANDS)
+    @Test fun classicTvKnown() = tvKnown(HomeLayout.CLASSIC)
+
+    /** The remote panel follows the same rule: Play while paused, Unmute while muted. */
+    @Test
+    fun remotePanelPausedAndMuted() {
+        populate(HomeLayout.CLOCK_FIRST)
+        tvState(Playback.PAUSED, muted = true)
+        show()
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Remote").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("../docs/ux/proposed/60-tv-remote-paused-muted.png")
+        // The panel is drawn over the TV strip, which has its own Play: the panel's is the last.
+        val plays = compose.onAllNodesWithText("Play", useUnmergedTree = true)
+        for (i in plays.fetchSemanticsNodes().indices) assertNotCut(plays[i], "Play")
+        assertNotCut(compose.onNodeWithText("Unmute", useUnmergedTree = true), "The remote's Unmute")
+        val buttons = compose.onAllNodesWithText("Play")
+        buttons[buttons.fetchSemanticsNodes().size - 1].performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.sent)
+        assertTrue(compose.onAllNodesWithText("Pause").fetchSemanticsNodes().isNotEmpty())
+    }
+
     // ---- Clock first on the tablet held upright (800 × 1280 dp), as it stands in the kitchen ----
 
     /** Upright, the clock gets the full width and the rooms come under it, each name whole. */
@@ -344,6 +455,18 @@ class HomeLayoutsScreenshotTest {
         show()
         portrait("tv-playing", listOf("Kitchen", "Living Room", "Bedroom", "Hall"))
         compose.onNodeWithText("Living room TV · Netflix").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun clockFirstUprightTvPausedAndMuted() {
+        populate(HomeLayout.CLOCK_FIRST)
+        setLights(setOf(1, 3, 4))
+        tvState(Playback.PAUSED, muted = true)
+        show()
+        portrait("tv-paused-muted", listOf("Kitchen", "Living Room", "Bedroom", "Hall"))
+        assertNotCut(compose.onNodeWithText("Living room TV · Netflix · paused · muted"), "The TV's line")
+        assertNotCut(compose.onNodeWithText("Play", useUnmergedTree = true), "The Play button")
     }
 
     @Test

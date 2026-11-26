@@ -137,7 +137,9 @@ fun connectionChips(
         tv == null || tvStatus == DriverStatus.NOT_CONFIGURED -> "TV · not paired"
         tvStatus == DriverStatus.ERROR -> "TV · pair again"
         tvStatus == DriverStatus.CONNECTING -> "TV · connecting…"
-        tvStatus == DriverStatus.CONNECTED && tv.state.on == true -> "TV · ${tv.state.currentApp ?: "on"}"
+        // "TV · Netflix · paused · muted": playback only when the TV's debugging link reads it.
+        tvStatus == DriverStatus.CONNECTED && tv.state.on == true ->
+            listOfNotNull("TV", tv.state.currentApp ?: "on", playbackWord(tv.state.playback), "muted".takeIf { tv.state.muted == true }).joinToString(" · ")
         tvStatus == DriverStatus.CONNECTED && tv.state.on == null -> "TV · checking…"
         // A box in standby often leaves the network: that is simply "off".
         else -> "TV · off"

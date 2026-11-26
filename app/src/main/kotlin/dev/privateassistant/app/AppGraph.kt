@@ -15,6 +15,7 @@ import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.data.WeatherCache
 import dev.privateassistant.app.data.WeatherSchedule
 import dev.privateassistant.app.drivers.CasambiController
+import dev.privateassistant.app.drivers.PlaybackGuess
 import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.LiteRtLlmEngine
@@ -104,6 +105,9 @@ class AppGraph(context: Context) {
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
     val tv = TvController(context, settings, scope)
+
+    /** What the play/pause buttons show right after a tap, until the TV reports (docs/TV.md). */
+    val tvGuess = PlaybackGuess(scope, home.devices.map { all -> all.firstOrNull { it.kind == dev.privateassistant.core.DeviceKind.TV }?.state?.playback })
 
     /**
      * Light commands from the touch UI: shown at once, confirmed by the lights' report, and shown on the
@@ -250,6 +254,8 @@ class AppGraph(context: Context) {
                 warmTalker()
             }
             tv.setDucked(listening)
+            // "Pause the TV" may follow: what's playing is read every few seconds meanwhile.
+            tv.setListening(listening)
             if (listening && ScreenWake.screenOff(context)) ScreenWake.wake(context, "voice")
         },
         modelLoading = llm.loading,

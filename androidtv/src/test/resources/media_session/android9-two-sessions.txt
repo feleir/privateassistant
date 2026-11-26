@@ -1,0 +1,57 @@
+MEDIA SESSION SERVICE (dumpsys media_session)
+
+2 sessions listeners.
+Global priority session is null
+User Records:
+Record for full_user=0
+  Volume key long-press listener: null
+  Volume key long-press listener package:
+  Media key listener: null
+  Media key listener package:
+  Callback: null
+  Last MediaButtonReceiver: null
+  Restored MediaButtonReceiver: null
+  Media button session is com.spotify.tv.android/spotify-media-session (userId=0)
+  Sessions Stack - have 3 sessions:
+    spotify-media-session com.spotify.tv.android/spotify-media-session (userId=0)
+      ownerPid=5311, ownerUid=10071, userId=0
+      package=com.spotify.tv.android
+      launchIntent=PendingIntent{2c9f1a3: android.os.BinderProxy@8d4e5a0}
+      mediaButtonReceiver=null
+      active=true
+      flags=3
+      rating type=0
+      controllers: 2
+      state=PlaybackState {state=3, position=81234, buffered position=0, speed=1.0, updated=9120044, actions=2359167, custom actions=[Action:mName='Like, mIcon=2131231000, mExtras=null], active item id=17, error=null}
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC flags=0x0 tags= bundle=null
+      volumeType=1, controlType=2, max=0, current=0
+      metadata:size=9, description=Bohemian Rhapsody, Queen, A Night at the Opera
+      queueTitle=null, size=0
+    NetflixMediaSession com.netflix.ninja/NetflixMediaSession (userId=0)
+      ownerPid=4022, ownerUid=10063, userId=0
+      package=com.netflix.ninja
+      launchIntent=null
+      mediaButtonReceiver=null
+      active=true
+      flags=3
+      rating type=0
+      controllers: 1
+      state=PlaybackState {state=2, position=3524000, buffered position=3600000, speed=0.0, updated=9001200, actions=1847, custom actions=[], active item id=-1, error=null}
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0x0 tags= bundle=null
+      volumeType=1, controlType=2, max=0, current=0
+      metadata:size=4, description=The Crown, Season 2: Episode 3, null
+      queueTitle=null, size=0
+    ExoPlayer Session com.example.player/ExoPlayer Session (userId=0)
+      ownerPid=6000, ownerUid=10090, userId=0
+      package=com.example.player
+      launchIntent=null
+      mediaButtonReceiver=null
+      active=false
+      flags=3
+      rating type=0
+      controllers: 0
+      state=null
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x0 tags= bundle=null
+      volumeType=1, controlType=2, max=0, current=0
+      metadata:size=0, description=null
+      queueTitle=null, size=0

@@ -1,5 +1,7 @@
 package dev.privateassistant.core
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -184,14 +186,58 @@ class TvTool(private val home: Home) : Tool {
                 home.execute(tv.id, Command.AdjustVolume(steps))
                 return ToolResult(true, if (steps > 0) "Volume up." else "Volume down.")
             }
+            "play", "pause", "stop", "play_pause" -> tv.state.playback?.let { return playback(tv, action, it) }
         }
         val (key, reply) = ACTIONS[action] ?: return ToolResult(false, "The TV can't do $action.")
         home.execute(tv.id, Command.PressKey(key))
         return ToolResult(true, reply)
     }
 
+    /**
+     * Play, pause and stop on a TV whose playback state is known: nothing is sent when it is already so, the toggle
+     * becomes the key that is needed, and the reply claims the result only once the TV reports it ([CONFIRM_MILLIS]).
+     */
+    private suspend fun playback(tv: Device, action: String, now: Playback): ToolResult {
+        val want = when (action) {
+            "play" -> Playback.PLAYING
+            "pause" -> Playback.PAUSED
+            "stop" -> Playback.STOPPED
+            else -> if (now.isPlaying) Playback.PAUSED else Playback.PLAYING
+        }
+        when {
+            want == Playback.PLAYING && now.isPlaying -> return ToolResult(true, "It's already playing.")
+            want == Playback.PAUSED && now == Playback.PAUSED -> return ToolResult(true, "It's already paused.")
+            want != Playback.PLAYING && now == Playback.STOPPED -> return ToolResult(true, "Nothing is playing on the TV.")
+        }
+        val (key, word, done) = when (want) {
+            Playback.PLAYING -> Triple(TvKey.PLAY, "play", "Playing.")
+            Playback.PAUSED -> Triple(TvKey.PAUSE, "pause", "Paused.")
+            else -> Triple(TvKey.STOP, "stop", "Stopped.")
+        }
+        home.execute(tv.id, Command.PressKey(key))
+        fun reached(p: Playback?) = when (want) {
+            Playback.PLAYING -> p?.isPlaying == true
+            Playback.PAUSED -> p == Playback.PAUSED
+            // Some apps stop to a paused picture.
+            else -> p == Playback.STOPPED || p == Playback.PAUSED
+        }
+        val confirmed = withTimeoutOrNull(CONFIRM_MILLIS) {
+            home.devices.first { all -> reached(all.firstOrNull { it.id == tv.id }?.state?.playback) }
+        } != null
+        if (confirmed) return ToolResult(true, done)
+        val still = when (home.device(tv.id)?.state?.playback ?: now) {
+            Playback.PAUSED -> "paused"
+            Playback.STOPPED -> "stopped"
+            else -> "playing"
+        }
+        return ToolResult(false, "I pressed $word, but the TV is still $still.")
+    }
+
     companion object {
         const val NAME = "control_tv"
+
+        /** How long a play, pause or stop waits for the TV to report it: it took a second or two on the household's box. */
+        const val CONFIRM_MILLIS = 3_000L
         val ACTIONS: Map<String, Pair<TvKey, String>> = linkedMapOf(
             "power" to (TvKey.POWER to "Okay."),
             "play" to (TvKey.PLAY to "Playing."),
@@ -278,10 +324,35 @@ class StatusTool(private val home: Home) : Tool {
 
     private fun tvLine(devices: List<Device>): String? {
         val tv = devices.firstOrNull { it.kind == DeviceKind.TV } ?: return null
-        return when (tv.state.on) {
-            true -> "The TV is on" + (tv.state.currentApp?.let { ", showing $it." } ?: ".")
+        val s = tv.state
+        val showing = "The TV is on" + (s.currentApp?.let { ", showing $it." } ?: ".")
+        return when (s.on) {
+            true -> {
+                val playing = s.playback?.let { playbackLine(it, s.mediaApp ?: s.currentApp, s.mediaTitle) }
+                listOfNotNull(
+                    if (s.playback == Playback.STOPPED) "$showing Nothing is playing." else playing ?: showing,
+                    "It's muted.".takeIf { s.playback != null && s.muted == true },
+                ).joinToString(" ")
+            }
             false -> "The TV is off."
             null -> "The TV isn't reachable."
+        }
+    }
+
+    /** "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix." Null for [Playback.STOPPED]. */
+    private fun playbackLine(playback: Playback, app: String?, title: String?): String? {
+        val verb = when (playback) {
+            Playback.PLAYING -> "playing"
+            Playback.PAUSED -> "paused"
+            Playback.BUFFERING -> "loading"
+            Playback.STOPPED -> return null
+        }
+        return when {
+            title != null && app != null && playback == Playback.PLAYING -> "The TV is playing $title on $app."
+            title != null && app != null -> "$title is $verb on $app."
+            title != null -> "$title is $verb on the TV."
+            app != null -> "$app is $verb on the TV."
+            else -> "The TV is $verb."
         }
     }
 

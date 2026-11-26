@@ -32,7 +32,26 @@ data class DeviceState(
     /** Volume, 0.0–1.0. */
     val volume: Float? = null,
     val muted: Boolean? = null,
+    /** What the TV's media is doing, when the TV's debugging link reads it (docs/TV.md); null means not known. */
+    val playback: Playback? = null,
+    /** The title of what plays, when the app gives one (many don't). */
+    val mediaTitle: String? = null,
+    /** The app [playback] is about, by its household name: usually [currentApp], or music playing behind the home screen. */
+    val mediaApp: String? = null,
 )
+
+/** A TV's playback state. Unknown is a null [DeviceState.playback], never one of these. */
+enum class Playback {
+    PLAYING, PAUSED,
+    /** Nothing is playing in the app that is open (after Stop, or before anything was started). */
+    STOPPED,
+    /** About to play: loading, connecting or skipping. */
+    BUFFERING,
+    ;
+
+    /** Playing or about to: what the Pause button and "it's already playing" are about. */
+    val isPlaying: Boolean get() = this == PLAYING || this == BUFFERING
+}
 
 data class Device(
     /** Globally unique and stable, prefixed with the driver id, e.g. `casambi:unit:12`. */

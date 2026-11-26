@@ -10,6 +10,7 @@ A private, on-device home assistant and launcher for an Android tablet: voice an
 - [docs/NLU.md](docs/NLU.md), [docs/LLM-EVAL.md](docs/LLM-EVAL.md) — the command model and the language model evaluation
 - [docs/SPEECH.md](docs/SPEECH.md): speech recognition, Android on-device against Moonshine, as measured on the tablet
 - [docs/TESTING.md](docs/TESTING.md) — installing and trying it on the tablet
+- [docs/TV.md](docs/TV.md) — the TV's two links: what each can know, the debugging link's command allowlist, setup and failures
 
 Build: `./gradlew test :app:assembleDebug` (JDK 21, Android SDK 36).
 

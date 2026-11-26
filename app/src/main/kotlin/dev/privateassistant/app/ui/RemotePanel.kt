@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.MaterialTheme
@@ -83,13 +81,17 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
                     LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Quieter", { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
                     LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Louder", { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
                 }
-                LabeledButton(Icons.AutoMirrored.Filled.VolumeOff, "Mute", { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+                LabeledButton(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
             }
         }
+        val button = playPause(shownPlayback(graph, tv.state.playback))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledButton(Icons.Default.SkipPrevious, "Previous", { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
             LabeledButton(Icons.Default.FastRewind, "Rewind", { key(TvKey.REWIND) }, Modifier.weight(1f))
-            LabeledButton(Icons.Default.PlayArrow, "Play/pause", { key(TvKey.PLAY_PAUSE) }, Modifier.weight(1f))
+            PlayPauseButton(button, Modifier.weight(1f)) {
+                key(button.key)
+                graph.tvGuess.expect(button.after)
+            }
             LabeledButton(Icons.Default.FastForward, "Forward", { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
             LabeledButton(Icons.Default.SkipNext, "Next", { key(TvKey.NEXT) }, Modifier.weight(1f))
         }
