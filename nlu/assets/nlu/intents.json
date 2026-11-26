@@ -175,6 +175,13 @@
       },
       "needs": "TV"
     },
+    "tv_unmute": {
+      "tool": "control_tv",
+      "args": {
+        "action": "unmute"
+      },
+      "needs": "TV"
+    },
     "tv_home": {
       "tool": "control_tv",
       "args": {

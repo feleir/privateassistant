@@ -193,10 +193,18 @@ INTENTS = {
         (3, "<PRE> (fast forward|skip ahead|skip forward|jump ahead|forward) (the (show|film|movie|video)|it|a bit|a little|) " + PLS),
     ],
     "tv_mute": [
-        (3, "<PRE> (mute|unmute|silence) (the |)([TV]|sound|audio|volume|it|) " + PLS),
+        (3, "<PRE> (mute|silence) (the |)([TV]|sound|audio|volume|it|) " + PLS),
         (1, "<PRE> (turn|switch) (the sound|the audio|the volume) off (on the [TV]|)"),
         (1, "<PRE> (turn|switch) off the (sound|audio) (on the [TV]|)"),
         (1, "<PRE> (no sound|kill the sound|cut the sound) (please|)"),
+    ],
+    # Mute and unmute are separate since the TV tool follows the TV's reported mute flag (the key only flips it).
+    "tv_unmute": [
+        (3, "<PRE> unmute (the |)([TV]|sound|audio|volume|it|) " + PLS),
+        (2, "<PRE> (turn|switch|put) (the sound|the audio|the volume) back on (on the [TV]|)"),
+        (1, "<PRE> (the |)(sound|audio) back on (please|)"),
+        (1, "<PRE> take (it|the [TV]|the sound) off mute"),
+        (1, "<PRE> (bring|get) (the sound|the audio) back (on the [TV]|)"),
     ],
     "tv_volume_up": [
         (4, "<PRE> (turn|crank|bring) (the |)([TV] |)(volume|sound) up ([VM]|) " + PLS),
