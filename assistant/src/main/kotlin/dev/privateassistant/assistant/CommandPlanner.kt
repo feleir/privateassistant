@@ -151,13 +151,17 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
     /**
      * The lights the model's target words name in this home. A name that fits several lights, or
      * none, becomes a question with [pending] waiting for the answer; a scene's name said like a
-     * light ([orScene]) activates the scene; the TV goes to the language model.
+     * light ([orScene]) activates the scene, unless a light's own name is closer; the TV goes to the
+     * language model.
      */
     private fun lightsTarget(target: String, devices: List<Device>, orScene: Boolean, pending: ToolCall): Target {
         if (resolver.isTvPhrase(target)) return Target.Instead(Plan.Model("the TV is not a light"))
         val ref = resolver.lookupLights(target, devices)
-        if (ref is EntityResolver.Reference.One) return Target.Use(ref.target)
-        val scene = if (orScene) resolver.resolveScene(target, devices) else null
+        // Names are compared exactly before closely: a light, group or room called this beats a scene,
+        // and a scene called this ("beedrom") beats a room whose name is only close to it ("Bedroom").
+        val exactScene = if (orScene && !resolver.namesLightExactly(target, devices)) resolver.sceneNamedExactly(target, devices) else null
+        if (exactScene == null && ref is EntityResolver.Reference.One) return Target.Use(ref.target)
+        val scene = exactScene ?: if (orScene) resolver.resolveScene(target, devices) else null
         if (scene != null) {
             return Target.Instead(
                 if (hasTool(SceneTool.NAME)) Plan.Call(ToolCall(SceneTool.NAME, JsonObject(mapOf("scene" to JsonPrimitive(scene.name)))))

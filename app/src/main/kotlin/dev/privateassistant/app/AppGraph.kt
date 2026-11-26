@@ -4,8 +4,12 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import dev.privateassistant.app.data.AndroidLauncherApps
+import dev.privateassistant.app.data.AppIcons
+import dev.privateassistant.app.data.AppListCache
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.Forecast
+import dev.privateassistant.app.data.LauncherAppList
 import dev.privateassistant.app.data.LocationDetector
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.data.WeatherCache
@@ -63,12 +67,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework. */
 class AppGraph(context: Context) {
@@ -104,6 +110,22 @@ class AppGraph(context: Context) {
     // Alarms, reminders, shopping and to-do lists (app/time/), and the tools for them.
     val timeAndLists = TimeAndLists(context, scope, timers)
     val location = LocationDetector(context, weatherProvider)
+
+    private val launcherSource = AndroidLauncherApps(context)
+
+    /** Icons for the Apps page, decoded in the background at the size of its large tiles. */
+    val appIcons = context.resources.displayMetrics.let { metrics ->
+        AppIcons(sizePx = (112 * metrics.density).roundToInt().coerceIn(96, 256)) { app -> launcherSource.icon(app, metrics.densityDpi) }
+    }
+
+    /**
+     * The apps the Apps page shows: read at start, kept in memory and up to date as apps are installed,
+     * removed or updated, with the names kept on disk for a cold start. The page never waits for Android.
+     */
+    val launcherApps = LauncherAppList(
+        launcherSource, AppListCache(File(context.filesDir, "launcher-apps.json")), context.packageName, scope,
+        onPackageChanged = appIcons::forget,
+    )
 
     // Routines and wall switches: routines/RoutinesFeature.kt. Built before the tools it runs through.
     val routines = RoutinesFeature(context, this)
@@ -190,7 +212,13 @@ class AppGraph(context: Context) {
                 lists = listOf(ListBook.SHOPPING, ListBook.TODO).map { ListBook.spokenName(it) },
             )
         },
-    ) { assistant.handle(it) }
+    ) { text ->
+        val started = android.os.SystemClock.elapsedRealtime()
+        val reply = assistant.handle(text)
+        // What answered, the outcome and the tool names only: never the transcript or device names.
+        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started))
+        reply
+    }
 
     private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
@@ -240,6 +268,15 @@ class AppGraph(context: Context) {
         timeAndLists.start(speaker)
 
         routines.start()
+
+        launcherApps.start()
+        // Icons for the chosen apps first, then the rest, so the page opens with them in place.
+        scope.launch {
+            combine(launcherApps.apps.filterNotNull(), appIcons.version) { apps, _ -> apps }.collectLatest { apps ->
+                val chosen = settings.value.favouriteApps
+                appIcons.warm(apps.sortedBy { app -> chosen.indexOf(app.key).let { if (it < 0) Int.MAX_VALUE else it } })
+            }
+        }
 
         // Voice starts working as soon as its last model finishes downloading.
         scope.launch {

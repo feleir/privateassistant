@@ -47,8 +47,32 @@ data class AssistantReply(
     val actions: List<Pair<ToolCall, ToolResult>> = emptyList(),
     /** For the command model's answers: whether it acted (or answered), asked back, or did nothing on purpose. */
     val outcome: Outcome = Outcome.DONE,
+    /** What decided the answer: the command model, one of the owner's routine phrases, or the language model. */
+    val source: Source = when (route) {
+        Route.FAST_PATH -> Source.COMMAND_MODEL
+        Route.MODEL -> Source.LANGUAGE_MODEL
+        Route.UNAVAILABLE -> Source.NONE
+    },
 ) {
     enum class Route { FAST_PATH, MODEL, UNAVAILABLE }
+
+    enum class Source(val label: String) {
+        COMMAND_MODEL("command model"),
+        ROUTINE("routine phrase"),
+        LANGUAGE_MODEL("language model"),
+        NONE("none"),
+    }
+
+    /**
+     * One line for the device log about a request that took [millis]: what answered it, the outcome and
+     * the names of the tools called. Never what was said, the answer or a tool's arguments (device names).
+     */
+    fun logLine(millis: Long): String {
+        val tools = actions.map { it.first.name }.ifEmpty { listOf("none") }.joinToString(",")
+        val failed = actions.count { !it.second.ok }
+        return "Request: ${source.label}, ${outcome.name.lowercase()}, tools $tools" +
+            (if (failed > 0) " ($failed failed)" else "") + ", $millis ms"
+    }
 
     enum class Outcome {
         /** Acted, answered or reported, as asked. */
@@ -215,7 +239,7 @@ class Assistant(
 
         if (routine != null) {
             val result = tracker.invoke(routine)
-            return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions)
+            return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions, source = AssistantReply.Source.ROUTINE)
         }
 
         val engine = llm?.takeIf { it.isAvailable }

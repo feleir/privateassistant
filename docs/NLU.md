@@ -188,6 +188,11 @@ Data sets:
   templates and never trained on, but by the same author, so it is not independent; blind set 2
   is the real test. Two of its look-alikes failing in an intermediate run led to a generic hard
   positive ("don't turn off the X, turn off the Y"), not to its own phrasings.
+- **Near names** (`nlu/data/near-names-test.json` on `nlu/data/near-names-home.json`, 8 cases): a home
+  like the owner's, with a room "Bedroom" and a scene the owner spelled "beedrom". A room's exact name
+  must beat a scene's close one ("set the bedroom to 30 percent") and a scene's exact name a room's
+  close one ("turn on beedrom"). Not blind; `OwnerHomeTest` runs it, or
+  `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/near-names-test.json -Phome=$PWD/nlu/data/near-names-home.json`.
 - **Blind** (302 cases, a home with unusual names, written by someone who never saw the generator):
   scored once at the end; not committed.
 
