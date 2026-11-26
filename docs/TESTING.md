@@ -133,7 +133,20 @@ llmeval/tools/tablet-llama.sh stop; llmeval/tools/tablet-llama.sh uninstall
 ```
 
 `llmeval/tools/kv_restore.py` measures saving the processed instructions to a file and restoring them after a
-restart (start the server with `--slot-save-path DIR`).
+restart (start the server with `--slot-save-path DIR`). `kv_save_instructions.py` saves the state exactly at the end
+of the instructions instead, which also works for hybrid models (LFM2, Granite H, Qwen3.5) whose recurrent state cannot
+be cut back to a prefix.
+
+A talker candidate (MODEL-PLAN.md, "A resident talker beside FunctionGemma") is scored on a second server, e.g. port 8191:
+
+```
+PORT=8191 llmeval/tools/tablet-llama.sh start LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf 1536 -lm none
+./gradlew :llmeval:run --args="--writer LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf --prompting system --llama-url http://127.0.0.1:8191 --out ..."
+python3 -I llmeval/tools/general_questions.py http://127.0.0.1:8191 llmeval/tools/general-questions.json out.json
+```
+
+`tablet-llama.sh stop` stops every server; to stop only one, kill the `llama-server` whose `/proc/PID/cmdline` names
+its port (a `pkill -f "port 8191"` inside `adb shell sh -c` matches, and kills, the shell itself).
 
 Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
 

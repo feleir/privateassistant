@@ -162,7 +162,8 @@ class LlamaServerEngine(
 
         override suspend fun send(userText: String, preamble: String?): LlmTurn {
             check(!closed) { "Session is closed" }
-            if (messages.isEmpty()) messages += message("system", systemPrompt)
+            // No system turn without instructions (the reply writer's PLAIN prompting), as LiteRT-LM sends none.
+            if (messages.isEmpty() && systemPrompt.isNotBlank()) messages += message("system", systemPrompt)
             messages += message("user", LlmPrompt.firstTurn(userText, preamble, history))
             return ask()
         }

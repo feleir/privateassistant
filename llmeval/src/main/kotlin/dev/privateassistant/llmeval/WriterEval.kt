@@ -15,6 +15,9 @@ import java.io.File
  *
  *   --writer templates                    the tools' own sentences (the baseline)
  *   --writer FILE.litertlm [--budget-ms 10000] [--context 1024] [--max-out 64] [--limit N] [--out DIR] [--label NAME]
+ *   --writer FILE.gguf --llama-url http://127.0.0.1:8190 [same options]
+ *                                         a GGUF model in a running llama-server, e.g. on the tablet (or
+ *                                         --llama-server PATH [--llama-args "..."] to start one here)
  *
  * For a model it reports how often its text passes [ReplyGuard] (and so would be spoken), every problem the guard
  * finds in what it wrote (invented numbers, names, missing results…), length, and time per reply. Writes
@@ -64,14 +67,24 @@ object WriterEval {
         opts["limit"]?.toInt()?.let { cases = cases.take(it) }
         val label = opts["label"] ?: if (spec == "templates") "templates" else File(spec).nameWithoutExtension
         val out = File(opts["out"] ?: "build/reports/writer-$label").apply { mkdirs() }
-        var engine: JvmLiteRtLlmEngine? = null
+        var engine: EvalEngine? = null
         val writer = if (spec == "templates") null else {
             val file = File(spec)
-            require(file.exists()) { "No model at $file" }
-            engine = JvmLiteRtLlmEngine(
-                file, File(System.getProperty("java.io.tmpdir"), "llmeval-writer-cache"), opts["threads"]?.toInt(),
-                contextTokens = opts["context"]?.toInt() ?: 1024, outputTokens = opts["max-out"]?.toInt() ?: 64,
-            )
+            require(file.exists() || (spec.endsWith(".gguf") && opts["llama-url"] != null)) { "No model at $file" }
+            val context = opts["context"]?.toInt() ?: 1024
+            val maxOut = opts["max-out"]?.toInt() ?: 64
+            engine = if (spec.endsWith(".gguf")) {
+                LlamaServerEngine(
+                    file, File(opts["llama-server"] ?: System.getenv("LLAMA_SERVER") ?: "llama-server"), opts["threads"]?.toInt(),
+                    contextTokens = context, outputTokens = maxOut,
+                    serverArgs = opts["llama-args"].orEmpty().split(' ').filter { it.isNotBlank() }, url = opts["llama-url"],
+                )
+            } else {
+                JvmLiteRtLlmEngine(
+                    file, File(System.getProperty("java.io.tmpdir"), "llmeval-writer-cache"), opts["threads"]?.toInt(),
+                    contextTokens = context, outputTokens = maxOut,
+                )
+            }
             ModelReplyWriter(engine, budgetMillis = opts["budget-ms"]?.toLong() ?: 10_000, prompting = ModelReplyWriter.Prompting.valueOf((opts["prompting"] ?: "system").uppercase()))
         }
         System.err.println("$label: ${cases.size} reply cases")
@@ -98,7 +111,7 @@ object WriterEval {
         engine?.close()
     }
 
-    private fun summarise(label: String, s: List<Scored>, engine: JvmLiteRtLlmEngine?, file: File?): Result {
+    private fun summarise(label: String, s: List<Scored>, engine: EvalEngine?, file: File?): Result {
         fun count(prefix: String) = s.count { c -> c.problems.any { it.startsWith(prefix) } }
         val passed = s.count { it.problems.isEmpty() }
         val texts = s.map { it.raw?.let { r -> Assistant.tidy(ModelReplyWriter.clean(r)) } ?: it.template }

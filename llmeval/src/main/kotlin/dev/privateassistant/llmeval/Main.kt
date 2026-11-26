@@ -29,7 +29,8 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
             (--format short: compact lines with only the home's names as instructions, for a model fine-tuned
             on them such as FunctionGemma; a "chat" answer goes to --chat-model, or is only counted without one)
   compare:  --compare DIR [DIR ...] [--out FILE.md]
-  writer:   --writer templates|FILE.litertlm [--budget-ms 10000] [--context 1024] [--max-out 64] [--limit N] [--out DIR]
+  writer:   --writer templates|FILE.litertlm|FILE.gguf [--budget-ms 10000] [--context 1024] [--max-out 64] [--limit N] [--out DIR]
+            [--prompting system|inline|plain] [--llama-url ...] (a .gguf runs in llama-server, as for run)
             (the reply writer on its ~120 cases, assistant/.../eval/ReplyCases.kt; --compare-writers DIR ... for a table)
   variants: --list-variants
   training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact]
