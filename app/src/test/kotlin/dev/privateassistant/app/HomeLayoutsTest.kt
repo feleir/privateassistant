@@ -2,6 +2,11 @@ package dev.privateassistant.app
 
 import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.ui.HomeLayout
+import dev.privateassistant.app.ui.PlayPause
+import dev.privateassistant.app.ui.muteLabel
+import dev.privateassistant.app.ui.playPause
+import dev.privateassistant.core.Playback
+import dev.privateassistant.core.TvKey
 import dev.privateassistant.app.ui.StatusChip
 import dev.privateassistant.app.ui.connectionChips
 import dev.privateassistant.app.ui.roomRowState
@@ -23,8 +28,8 @@ class HomeLayoutsTest {
     private fun light(n: Int, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
         Device("l$n", "Light $n", DeviceKind.LIGHT, dim, DeviceState(online = online, on = on, level = level), room = room)
 
-    private fun tv(on: Boolean?, app: String? = "Netflix") =
-        Device("tv", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = on, currentApp = app))
+    private fun tv(on: Boolean?, app: String? = "Netflix", playback: Playback? = null, muted: Boolean? = false) =
+        Device("tv", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = on, currentApp = app, playback = playback, muted = muted))
 
     private fun chips(
         lights: List<Device> = listOf(light(1, "Kitchen", true), light(2, "Kitchen", false)),
@@ -94,6 +99,30 @@ class HomeLayoutsTest {
         assertEquals("TV · off", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = null), tvStatus = DriverStatus.DISCONNECTED)))
         assertEquals("TV · connecting…", text(StatusChip.Kind.TV, chips(tvStatus = DriverStatus.CONNECTING)))
         assertEquals("TV · not paired", text(StatusChip.Kind.TV, chips(tvDevice = null, tvStatus = DriverStatus.NOT_CONFIGURED)))
+    }
+
+    @Test
+    fun theTvLineSaysWhetherItPlaysAndIsMuted() {
+        assertEquals("TV · Netflix · paused", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, playback = Playback.PAUSED))))
+        assertEquals("TV · Netflix · playing", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, playback = Playback.PLAYING))))
+        assertEquals("TV · Netflix · loading", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, playback = Playback.BUFFERING))))
+        // Stopped: the app is open and nothing plays.
+        assertEquals("TV · Netflix", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, playback = Playback.STOPPED))))
+        assertEquals("TV · Netflix · muted", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, muted = true))))
+        assertEquals("TV · Netflix · paused · muted", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = true, playback = Playback.PAUSED, muted = true))))
+        assertEquals("TV · off", text(StatusChip.Kind.TV, chips(tvDevice = tv(on = false, playback = null, muted = true))))
+    }
+
+    @Test
+    fun thePlayButtonFollowsThePlaybackState() {
+        // The owner's rule: playing (or about to) shows Pause; paused, stopped or nothing playing shows Play; only an unknown
+        // state shows the combined button, which sends the toggle.
+        for (p in listOf(Playback.PLAYING, Playback.BUFFERING)) assertEquals(PlayPause("Pause", TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED), playPause(p))
+        for (p in listOf(Playback.PAUSED, Playback.STOPPED)) assertEquals(PlayPause("Play", TvKey.PLAY, PlayPause.Look.PLAY, after = Playback.PLAYING), playPause(p))
+        assertEquals(PlayPause("Play/pause", TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null), playPause(null))
+        assertEquals("Unmute", muteLabel(true))
+        assertEquals("Mute", muteLabel(false))
+        assertEquals("Mute", muteLabel(null))
     }
 
     @Test

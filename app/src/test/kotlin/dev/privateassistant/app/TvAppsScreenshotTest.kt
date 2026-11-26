@@ -1,6 +1,14 @@
 package dev.privateassistant.app
 
 import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
+import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
+import dev.privateassistant.app.ui.WHATS_PLAYING_STEPS
+import dev.privateassistant.app.ui.whatsPlayingStatus
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -132,4 +140,65 @@ class TvAppsScreenshotTest {
         assertEquals("com.filmin.filmin", graph.settings.value.home.tvApps.last().packageName)
     }
 
+    /** Fails if [node]'s text is clipped or ends in "…". */
+    private fun assertNotCut(node: SemanticsNodeInteraction, what: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val text = layouts.single()
+        val last = text.lineCount - 1
+        val shown = text.getLineEnd(last, visibleEnd = true)
+        assertFalse(
+            "$what is cut short: shows ${text.layoutInput.text.take(shown)}",
+            shown < text.layoutInput.text.length || text.isLineEllipsized(last) || text.getLineRight(last) > text.size.width + 1,
+        )
+    }
+
+    private fun openTvSettings() {
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("Your home")[0].performClick()
+        compose.onNodeWithText("TV").performClick()
+        compose.waitForIdle()
+    }
+
+    /** Settings → TV → What's playing: off until set up; then the steps on the TV, the status, Connect and Disconnect. */
+    @Test
+    fun settingsWhatsPlaying() {
+        populate(learned())
+        openTvSettings()
+        compose.onNodeWithText("Show what's playing").performScrollTo()
+        shot("63-settings-tv-whats-playing-off")
+        // Off: nothing more than the switch.
+        assertTrue(compose.onAllNodesWithText("Connect").fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithText("Show what's playing").performClick()
+        compose.waitForIdle()
+        assertTrue(graph.settings.value.tvPlaybackLink)
+        graph.tv.showLinkForPreview(PlaybackLinkStatus.NEEDS_CONNECT)
+        compose.onNodeWithText("Connect").performScrollTo()
+        shot("63-settings-tv-whats-playing-steps")
+        for (step in WHATS_PLAYING_STEPS) assertNotCut(compose.onNodeWithText(step, substring = true), "Step: ${step.take(30)}")
+        assertNotCut(compose.onNodeWithText(whatsPlayingStatus(PlaybackLinkStatus.NEEDS_CONNECT)), "The status")
+
+        for (status in listOf(PlaybackLinkStatus.WAITING_FOR_APPROVAL, PlaybackLinkStatus.NOT_AVAILABLE)) {
+            graph.tv.showLinkForPreview(status)
+            compose.waitForIdle()
+            assertNotCut(compose.onNodeWithText(whatsPlayingStatus(status)), "The status $status")
+        }
+        assertEquals("Waiting for you to allow it on the TV", whatsPlayingStatus(PlaybackLinkStatus.WAITING_FOR_APPROVAL))
+        assertEquals("Not available: turn on network debugging on the TV", whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE))
+        compose.onNodeWithText(whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE)).performScrollTo()
+        shot("63-settings-tv-whats-playing-not-available")
+
+        graph.settings.update { it.copy(tvPlaybackLinkApproved = true) }
+        graph.tv.showLinkForPreview(PlaybackLinkStatus.CONNECTED)
+        compose.waitForIdle()
+        compose.onNodeWithText("Connected — reading what's playing").performScrollTo()
+        shot("63-settings-tv-whats-playing-connected")
+        // Connected: the steps and Connect go; the way out stays.
+        assertTrue(compose.onAllNodesWithText("Connect").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Disconnect and forget the key").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(graph.settings.value.tvPlaybackLink)
+        assertFalse(graph.settings.value.tvPlaybackLinkApproved)
+    }
 }

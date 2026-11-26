@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
         lockGate.refresh()
         launcher.returned()
         syncVoiceService()
+        // The TV controls may be on screen: what's playing is read every few seconds (TvController, docs/TV.md).
+        graph.tv.setForeground(true)
     }
 
     override fun onResume() {
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         wakeRequested = false
         applyTurnScreenOn()
+        graph.tv.setForeground(false)
     }
 
     /**

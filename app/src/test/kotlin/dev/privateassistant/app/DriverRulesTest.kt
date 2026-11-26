@@ -6,7 +6,11 @@ import dev.privateassistant.app.drivers.ScanStartLimiter
 import dev.privateassistant.app.drivers.SeenNode
 import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.app.drivers.TvRules
+import dev.privateassistant.androidtv.playback.MediaPlayback
+import dev.privateassistant.androidtv.playback.MediaSessionInfo
+import dev.privateassistant.androidtv.playback.MediaSessions
 import dev.privateassistant.casambi.SwitchEvent
+import dev.privateassistant.core.Playback
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvAppCatalog
@@ -148,5 +152,35 @@ class DriverRulesTest {
             TvRules.Launch("market://launch?id=com.netflix.ninja", "com.netflix.ninja", fallback = "https://www.netflix.com/title"),
             TvRules.launch("com.netflix.ninja", apps, packageFirst),
         )
+    }
+
+    @Test
+    fun whatThePlaybackLinkReadsBecomesTheTvsState() {
+        val prime = "com.amazon.amazonvideo.livingroom"
+        val netflix = "com.netflix.ninja"
+        val apps = listOf(TvApp(prime, "Prime Video", 1), TvApp(netflix, "Netflix", 2))
+        fun dump(pkg: String, state: Int, title: String? = null) =
+            MediaSessions(listOf(MediaSessionInfo(pkg, active = true, playback = MediaPlayback.of(state), stateCode = state, title = title)))
+
+        // Prime Video's metadata names only itself: that is not a title.
+        assertEquals(TvRules.Playing(Playback.PLAYING, null, "Prime Video"), TvRules.playing(dump(prime, 3, "PrimeVideo"), prime, apps))
+        assertEquals(TvRules.Playing(Playback.PAUSED, "The Crown", "Netflix"), TvRules.playing(dump(netflix, 2, "The Crown"), netflix, apps))
+        assertEquals(TvRules.Playing(Playback.BUFFERING, "The Crown", "Netflix"), TvRules.playing(dump(netflix, 6, "The Crown"), netflix, apps))
+        // Stopped (state 0 on the app in front, as after Stop on the box): no title, it would be the last one.
+        assertEquals(TvRules.Playing(Playback.STOPPED, null, "Prime Video"), TvRules.playing(dump(prime, 0, "PrimeVideo"), prime, apps))
+        assertEquals(TvRules.Playing(Playback.STOPPED, null, "Netflix"), TvRules.playing(dump(netflix, 1, "The Crown"), netflix, apps))
+        // Nothing read, or no session that matters: not known.
+        assertNull(TvRules.playing(null, prime, apps))
+        assertNull(TvRules.playing(MediaSessions(emptyList()), prime, apps))
+        assertNull(TvRules.playing(dump(netflix, 2), prime, apps))
+    }
+
+    @Test
+    fun titlesThatOnlyNameTheAppAreDropped() {
+        assertTrue(TvRules.namesTheApp("PrimeVideo", "Prime Video"))
+        assertTrue(TvRules.namesTheApp("Netflix", "Netflix"))
+        assertTrue(TvRules.namesTheApp("prime video", "Prime Video"))
+        assertFalse(TvRules.namesTheApp("The Crown", "Netflix"))
+        assertFalse(TvRules.namesTheApp("Prime Video", null))
     }
 }

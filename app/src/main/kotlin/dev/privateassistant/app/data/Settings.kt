@@ -25,6 +25,13 @@ data class AppSettings(
     val tvPaired: Boolean = false,
     /** The TV's network service name, used to find it again when its address changes. */
     val tvServiceName: String? = null,
+    /**
+     * Settings → TV → "What's playing": read the TV's playback state over its debugging link (docs/TV.md). Off until
+     * the household sets it up on the TV.
+     */
+    val tvPlaybackLink: Boolean = false,
+    /** True once the TV has allowed this tablet's debugging key; until then the link opens only when Connect is pressed. */
+    val tvPlaybackLinkApproved: Boolean = false,
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
     /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */

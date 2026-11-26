@@ -10,7 +10,15 @@ import dev.privateassistant.androidtv.ConnectionState
 import dev.privateassistant.androidtv.FileCertificateStore
 import dev.privateassistant.androidtv.InvalidAuthException
 import dev.privateassistant.androidtv.KeyCode
+import dev.privateassistant.androidtv.playback.AdbKeyFiles
+import dev.privateassistant.androidtv.playback.DadbTvShell
+import dev.privateassistant.androidtv.playback.LinkConditions
+import dev.privateassistant.androidtv.playback.MediaPlayback
+import dev.privateassistant.androidtv.playback.MediaSessions
+import dev.privateassistant.androidtv.playback.PlaybackLink
+import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
 import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.core.Playback
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
@@ -97,6 +105,33 @@ object TvRules {
         val ways = TvAppCatalog.launchTargets(pkg, order)
         return Launch(ways.first(), pkg, ways.getOrNull(1))
     }
+
+    /** What the TV's state says plays: [app] is the household's name for the app it is about. */
+    data class Playing(val playback: Playback, val title: String?, val app: String?)
+
+    /**
+     * The playback link's reading for the TV's state, with [currentApp] the package the remote protocol reports in
+     * front. Null when nothing was read or no session matters: the state is then not known.
+     */
+    fun playing(sessions: MediaSessions?, currentApp: String?, apps: List<TvApp>): Playing? {
+        val now = sessions?.nowPlaying(currentApp) ?: return null
+        val playback = when (now.playback) {
+            MediaPlayback.PLAYING -> Playback.PLAYING
+            MediaPlayback.PAUSED -> Playback.PAUSED
+            MediaPlayback.BUFFERING -> Playback.BUFFERING
+            MediaPlayback.STOPPED, MediaPlayback.NONE -> Playback.STOPPED
+        }
+        val app = currentAppName(now.packageName, apps)
+        // A stopped app's title is what played last; and some apps (Prime Video) name only themselves.
+        val title = now.title?.trim()?.takeIf { it.isNotEmpty() && playback != Playback.STOPPED && !namesTheApp(it, app) }
+        return Playing(playback, title, app)
+    }
+
+    /** "PrimeVideo" for "Prime Video": a title that is only the app's name, ignoring case, spaces and punctuation. */
+    fun namesTheApp(title: String, app: String?): Boolean {
+        fun key(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        return app != null && key(title) == key(app)
+    }
 }
 
 /** Adapts the Android TV remote protocol to the home model and handles discovery and pairing. */
@@ -129,6 +164,58 @@ class TvController(
     @Volatile private var duckWanted = false
     private var mutedByUs = false
 
+    // ---- what's playing: the TV's debugging link, read-only (docs/TV.md) ----
+    private val linkKeys = AdbKeyFiles(File(context.filesDir, "drivers/tv-link").apply { mkdirs() })
+    private val link = PlaybackLink(
+        openShell = { host, handshakeTimeoutMs -> DadbTvShell(host, linkKeys, handshakeTimeoutMs) },
+        onApproved = { allowed -> settings.update { if (it.tvPlaybackLinkApproved == allowed) it else it.copy(tvPlaybackLinkApproved = allowed) } },
+    )
+    private val foreground = MutableStateFlow(false)
+    private val listening = MutableStateFlow(false)
+    /** Read every few seconds while someone may be looking at the TV controls or talking to the tablet. */
+    private val lookedAt = MutableStateFlow(false)
+    private val _linkStatus = MutableStateFlow(PlaybackLinkStatus.OFF)
+    /** Settings → TV → "What's playing". */
+    val linkStatus: StateFlow<PlaybackLinkStatus> = _linkStatus.asStateFlow()
+
+    /** The app's screen is in front (MainActivity started) or not. */
+    fun setForeground(inFront: Boolean) {
+        foreground.value = inFront
+        lookedAt.value = foreground.value || listening.value
+    }
+
+    /** The assistant is listening: "pause the TV" may follow. */
+    fun setListening(on: Boolean) {
+        listening.value = on
+        lookedAt.value = foreground.value || listening.value
+    }
+
+    /** Settings → "What's playing" switch. Off closes the link; the TV's approval is kept. */
+    fun setPlaybackLink(on: Boolean) {
+        settings.update { it.copy(tvPlaybackLink = on) }
+    }
+
+    /** Connect: switch the link on and open it, waiting for Allow on the TV. */
+    fun connectPlaybackLink() {
+        if (!settings.value.tvPlaybackLink) settings.update { it.copy(tvPlaybackLink = true) }
+        link.connect()
+    }
+
+    /** Disconnect and forget this tablet's key: the TV will ask again on the next Connect. */
+    fun forgetPlaybackLink() {
+        settings.update { it.copy(tvPlaybackLink = false, tvPlaybackLinkApproved = false) }
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // The switch closes the link first; then the key goes.
+            delay(500)
+            linkKeys.forget()
+        }
+    }
+
+    /** For screenshots: shows [status] in Settings without a TV. */
+    fun showLinkForPreview(status: PlaybackLinkStatus) {
+        _linkStatus.value = status
+    }
+
     /** Whether a pairing is open and waiting for the code. False after the TV rejected a code: start again. */
     val isPairing: Boolean get() = pairing?.isPairing == true
 
@@ -147,8 +234,10 @@ class TvController(
         remote = r
         val name = s.tvName ?: "TV"
         session = scope.launch {
+            // The app in front and what the playback link last read, as one input.
+            val appAndMedia = combine(r.currentApp, link.sessions) { app, sessions -> app to sessions }
             launch {
-                combine(r.connectionState, r.isOn, r.currentApp, r.volumeInfo, settings.settings.map { it.home.tvApps }.distinctUntilChanged()) { conn, on, app, volume, apps ->
+                combine(r.connectionState, r.isOn, appAndMedia, r.volumeInfo, settings.settings.map { it.home.tvApps }.distinctUntilChanged()) { conn, on, (app, sessions), volume, apps ->
                     _status.value = when (conn) {
                         ConnectionState.CONNECTED -> DriverStatus.CONNECTED
                         ConnectionState.CONNECTING -> DriverStatus.CONNECTING
@@ -156,6 +245,7 @@ class TvController(
                         ConnectionState.PAIRING_REQUIRED -> DriverStatus.ERROR
                     }
                     val connected = conn == ConnectionState.CONNECTED
+                    val playing = if (connected && on == true) TvRules.playing(sessions, app, apps) else null
                     Device(
                         DEVICE_ID, name, DeviceKind.TV,
                         setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH, Capability.TEXT_INPUT),
@@ -165,9 +255,25 @@ class TvController(
                             currentApp = TvRules.currentAppName(app, apps),
                             volume = volume?.takeIf { it.max > 0 }?.let { it.level.toFloat() / it.max },
                             muted = volume?.muted,
+                            playback = playing?.playback,
+                            mediaTitle = playing?.title,
+                            mediaApp = playing?.app,
                         ),
                     )
                 }.collect { _devices.value = listOf(it) }
+            }
+            // What's playing, read over the TV's debugging link while the TV is on (docs/TV.md).
+            launch {
+                val conditions = combine(r.connectionState, r.isOn, settings.settings) { conn, on, s ->
+                    LinkConditions(
+                        enabled = s.tvPlaybackLink,
+                        approved = s.tvPlaybackLinkApproved,
+                        host = host,
+                        tvOn = conn == ConnectionState.CONNECTED && on == true,
+                    )
+                }
+                launch { link.status.collect { _linkStatus.value = it } }
+                link.run(conditions, lookedAt)
             }
             // Every app the TV shows becomes one of the household's TV apps (Settings → Your home → TV apps).
             launch { r.currentApp.collect { pkg -> learn(pkg) } }
@@ -284,9 +390,11 @@ class TvController(
     @Synchronized
     fun forget() {
         stopSession()
-        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null) }
+        // Another TV paired later has not allowed this tablet's key: the link waits for Connect again.
+        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false) }
         mutedByUs = false
         _error.value = null
+        _linkStatus.value = PlaybackLinkStatus.OFF
         _devices.value = emptyList()
         _status.value = DriverStatus.NOT_CONFIGURED
     }
@@ -347,7 +455,11 @@ class TvController(
             when (command) {
                 is Command.SetPower -> if (r.isOn.value != command.on) r.sendKey(KeyCode.POWER)
                 Command.Toggle -> r.sendKey(KeyCode.POWER)
-                is Command.PressKey -> if (command.longPress) r.longPress(key(command.key)) else r.sendKey(key(command.key))
+                is Command.PressKey -> {
+                    if (command.longPress) r.longPress(key(command.key)) else r.sendKey(key(command.key))
+                    // Read often for a moment, so the button and the assistant see the change.
+                    if (command.key in MEDIA_KEYS) link.burst()
+                }
                 is Command.AdjustVolume -> repeat(kotlin.math.abs(command.steps).coerceAtMost(20)) {
                     r.sendKey(if (command.steps > 0) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
                     delay(120)
@@ -467,5 +579,6 @@ class TvController(
         private const val REDISCOVER_AFTER_MS = 30_000L
         private const val REDISCOVER_MAX_MS = 10 * 60_000L
         private const val REDISCOVER_SCAN_MS = 8_000L
+        private val MEDIA_KEYS = setOf(TvKey.PLAY, TvKey.PAUSE, TvKey.PLAY_PAUSE, TvKey.STOP, TvKey.NEXT, TvKey.PREVIOUS)
     }
 }

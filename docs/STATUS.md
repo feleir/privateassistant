@@ -10,7 +10,7 @@ Everything below compiles into one APK and 368 tests pass (24 November 2026). Co
 | `nlu` | Command model: WordPiece tokenizer and a small BERT encoder (intent + slots) in plain Kotlin; training code in `nlu/train` ([NLU.md](NLU.md)) | 5 |
 | `assistant` | Command understanding (model reading → intent table → tool call), follow-ups and undo; tool-calling loop for the language model; general questions by Wikipedia lookup; evaluation harness | 40 |
 | `casambi` | Casambi Bluetooth protocol, Evolution and Classic, pure Kotlin | 98 |
-| `androidtv` | Android TV Remote protocol v2: pairing, keys, app launch, state, reconnect | 63 |
+| `androidtv` | Android TV Remote protocol v2: pairing, keys, app launch, state, reconnect; the read-only playback link over ADB ([TV.md](TV.md)) | 86 |
 | `speechcheck` | Runs the speech models that ship in the app end to end on a desktop: the bundled voice speaks, and the wake-word, voice-detection and recognition models must understand it | 2 |
 | `app` | Launcher, home screen, first-run flow, settings, Bluetooth transport, voice pipeline, LiteRT-LM engine, model downloads | 10 screenshot tests that render every screen |
 
@@ -18,7 +18,7 @@ Everything below compiles into one APK and 368 tests pass (24 November 2026). Co
 
 - **Launcher**: registers as a home screen; dashboard with clock, weather, lights by room, scenes, TV remote, timers; app drawer for everything else. Rooms start as the Casambi groups; Settings → Rooms makes your own from any lights, gives a single light its own card, renames, deletes and hides them from Home (voice and routines use the same rooms).
 - **Lights**: scan for a network, enter its password, then on/off, dimming, colour temperature, colour, groups and scenes, with live state.
-- **TV**: discovery on the network, PIN pairing, remote keys, volume, app shortcuts, power and current-app state.
+- **TV**: discovery on the network, PIN pairing, remote keys, volume, app shortcuts, power, current-app and mute state. With "What's playing" set up (Settings → TV, [TV.md](TV.md)), whether it plays or is paused: Play and Pause show and send the right key, and the assistant skips a pause on a paused TV and confirms the change before saying "Paused."
 - **Voice**: wake phrase → record until you pause → transcribe → act → speak. Push-to-talk and typed input use the same path.
 - **Simple commands without the language model**: lights, scenes, TV, timers, time, weather, news, follow-ups and undo, read by an 11 MB trained model ([NLU.md](NLU.md)); anything it is unsure of goes to the language model.
 - **Language model**: FunctionGemma 270M, fine-tuned for this assistant, for everything else, restricted to the same tools: 0.37 s a command on the tablet, loaded at start and kept loaded, warmed when the wake word fires. Without its file the command model answers alone and says when it didn't understand.
@@ -44,6 +44,7 @@ Highest risk first.
 
 1. **Casambi against real hardware.** The upstream protocol work is itself reverse-engineered and labelled alpha. Classic support is the least certain part. A wrong network password is detected from the cloud's HTTP status, and what a device does on a bad key is assumed, not known.
 2. **TV certificate rejection.** How the Xiaomi box signals "pair again" is inferred. A wrong guess shows up as either endless reconnecting or a false "pair again" message.
+2a. **The playback link has not run from the tablet.** The dump format and the play/pause/stop transitions were read on the household's box from a Mac; the tablet's dadb connection, the "Allow debugging?" approval and the polling are tested only against a fake adbd (docs/TV.md). Apps that keep no media session report nothing, and the buttons stay the plain Play/pause there.
 3. **TV standby.** Power uses the POWER key as a toggle. If the box drops off Wi-Fi in standby, it cannot be woken from the tablet.
 4. **The app's Android layer is untested on a device.** The screens render off-device (see [UX.md](UX.md)), but Bluetooth GATT, the microphone service, audio playback, permissions and location have only been compiled.
 5. **The fast language model is not hosted anywhere.** It is our own fine-tune and is installed from a file or with adb; a tablet without it has the command model only. General questions answer only what a Wikipedia summary says: 9 of 40 kitchen questions had their answer there, and the search takes the question as asked.

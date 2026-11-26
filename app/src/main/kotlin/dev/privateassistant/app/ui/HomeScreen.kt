@@ -42,11 +42,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Tv
@@ -100,6 +98,7 @@ import dev.privateassistant.core.CountdownTimer
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.Playback
 import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
@@ -944,8 +943,9 @@ private fun TvNotPaired(onPair: () -> Unit) {
 }
 
 /**
- * Shown while the TV is on (or its state is not known yet): what is playing, a dominant Play/pause,
- * volume, and "More" for Mute, the full remote and switching off. Every button says what it does.
+ * Shown while the TV is on (or its state is not known yet): what is playing, a dominant Play or Pause (as the TV's
+ * playback state says, see [playPause]), volume, and "More" for Mute, the full remote and switching off. Every button
+ * says what it does.
  */
 @Composable
 internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier: Modifier = Modifier, onRemote: () -> Unit) {
@@ -954,6 +954,8 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
     val isOn = tv.state.on == true
     val ready = connected && isOn
     var more by remember { mutableStateOf(false) }
+    val shown = shownPlayback(graph, tv.state.playback)
+    val button = playPause(shown)
     Row(
         modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -963,12 +965,19 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             status == DriverStatus.CONNECTING -> "Connecting…"
             !connected -> "Not answering"
             !isOn -> if (tv.state.on == null) "Checking…" else "Off"
-            else -> tv.state.currentApp ?: "On"
+            // "Netflix · The Crown · paused · muted": the title only while something is on screen.
+            else -> listOfNotNull(
+                tv.state.currentApp ?: "On",
+                tv.state.mediaTitle?.takeIf { shown == Playback.PLAYING || shown == Playback.PAUSED },
+                playbackWord(shown),
+                "muted".takeIf { tv.state.muted == true },
+            ).joinToString(" · ")
         }
         Text(
             "${tv.name} · $what",
             style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
+            // Three lines: upright, "Living room TV · Netflix · paused · muted" needs them.
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { stateDescription = what },
         )
@@ -980,14 +989,17 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(if (ready) Ink.Text else Ink.Raised)
                 .focusRing()
-                .clickable(enabled = ready, role = Role.Button, onClickLabel = "Play or pause") { key(TvKey.PLAY_PAUSE) }
+                .clickable(enabled = ready, role = Role.Button, onClickLabel = if (button.look == PlayPause.Look.BOTH) "Play or pause" else button.label) {
+                    key(button.key)
+                    graph.tvGuess.expect(button.after)
+                }
                 .padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             val ink = if (ready) Ink.Background else Ink.TextSecondary
-            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = ink, modifier = Modifier.size(36.dp))
-            Text("Play/pause", style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
+            PlayPauseIcon(button.look, ink, 36.dp)
+            Text(button.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
         }
         LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Vol −", { key(TvKey.VOLUME_DOWN) }, enabled = ready)
         LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Vol +", { key(TvKey.VOLUME_UP) }, enabled = ready)
@@ -995,7 +1007,7 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             LabeledButton(Icons.Default.MoreHoriz, "More", { more = true }, enabled = connected)
             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 for ((icon, label, action) in listOf(
-                    Triple(Icons.AutoMirrored.Filled.VolumeOff, "Mute", { key(TvKey.MUTE) }),
+                    Triple(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }),
                     Triple(Icons.Default.SettingsRemote, "Remote", onRemote),
                     Triple(Icons.Default.PowerSettingsNew, "Turn TV off", { graph.act(tv.id, Command.SetPower(false)) }),
                 )) {
