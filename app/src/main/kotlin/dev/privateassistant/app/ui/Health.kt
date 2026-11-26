@@ -30,6 +30,13 @@ data class HealthItem(
      * a lamp out of range) leaves Home working, so Home doesn't mention it; Status and Lights do.
      */
     val showOnHome: Boolean = true,
+    /** The state in a word or two, for Settings' at-a-glance tiles and rows: "8 lights", "Connected", "Off". */
+    val glance: String = when (state) {
+        State.WORKING -> "On"
+        State.WAITING -> "Waiting"
+        State.NOT_SET_UP -> "Not set up"
+        State.PROBLEM -> "Not working"
+    },
 ) {
     /** WAITING covers "connecting" and "TV is off": normal, so never shown as a warning. */
     enum class State { WORKING, WAITING, NOT_SET_UP, PROBLEM }
@@ -51,7 +58,7 @@ fun Context.isDefaultHome(): Boolean {
     return packageManager.resolveActivity(home, 0)?.activityInfo?.packageName == packageName
 }
 
-/** The single source for "is everything working?", used by the dashboard warning and the Status page. */
+/** The single source for "is everything working?", used by the dashboard warning and Settings → Overview. */
 @Composable
 fun rememberHealth(graph: AppGraph): List<HealthItem> {
     val context = LocalContext.current
@@ -76,22 +83,22 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         hasPermission = graph.casambi.hasPermission(), bluetoothOn = context.isBluetoothOn(), error = lightsError,
     )
     val tvItem = when (tv) {
-        DriverStatus.NOT_CONFIGURED -> HealthItem("TV", NONE, "Not paired yet.", SettingsSection.TV, "Pair")
-        DriverStatus.CONNECTED -> HealthItem("TV", W, "Connected.", SettingsSection.TV, "Open")
-        DriverStatus.ERROR -> HealthItem("TV", BAD, "The TV no longer accepts this tablet. Pair it again.", SettingsSection.TV, "Fix")
+        DriverStatus.NOT_CONFIGURED -> HealthItem("TV", NONE, "Not paired yet.", SettingsSection.TV, "Pair", glance = "Not paired")
+        DriverStatus.CONNECTED -> HealthItem("TV", W, "Connected.", SettingsSection.TV, "Open", glance = "Connected")
+        DriverStatus.ERROR -> HealthItem("TV", BAD, "The TV no longer accepts this tablet. Pair it again.", SettingsSection.TV, "Fix", glance = "Not paired any more")
         // A TV box in standby often leaves the network, so silence is normal rather than a fault.
-        else -> HealthItem("TV", WAIT, "Not answering right now. It may be switched off.", SettingsSection.TV, "Open")
+        else -> HealthItem("TV", WAIT, "Not answering right now. It may be switched off.", SettingsSection.TV, "Open", glance = "Off or asleep")
     }
     val speechModels = listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).map { models[it.id] }
     val voiceItem = when {
-        !settings.voiceEnabled -> HealthItem("Voice", NONE, "Off. Touch and typing still work.", SettingsSection.VOICE, "Turn on")
-        !graph.voice.hasMicPermission() -> HealthItem("Voice", BAD, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
-        speechModels.any { it is ModelState.Downloading } -> HealthItem("Voice", WAIT, "Speech models are downloading.", SettingsSection.VOICE, "Open")
-        speechModels.any { it != ModelState.Ready } -> HealthItem("Voice", BAD, "Speech models are not installed.", SettingsSection.VOICE, "Fix")
-        voice.problem != null -> HealthItem("Voice", BAD, voice.problem!!, SettingsSection.VOICE, "Fix")
+        !settings.voiceEnabled -> HealthItem("Voice", NONE, "Off. Touch and typing still work.", SettingsSection.VOICE, "Turn on", glance = "Off")
+        !graph.voice.hasMicPermission() -> HealthItem("Voice", BAD, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix", glance = "No microphone")
+        speechModels.any { it is ModelState.Downloading } -> HealthItem("Voice", WAIT, "Speech models are downloading.", SettingsSection.VOICE, "Open", glance = "Downloading")
+        speechModels.any { it != ModelState.Ready } -> HealthItem("Voice", BAD, "Speech models are not installed.", SettingsSection.VOICE, "Fix", glance = "Not installed")
+        voice.problem != null -> HealthItem("Voice", BAD, voice.problem!!, SettingsSection.VOICE, "Fix", glance = "Not working")
         // Another app (usually Alexa) has taken the microphone; Android gives this app silence without an error.
-        voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix")
-        else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open")
+        voice.micSilenced -> HealthItem("Voice", BAD, "Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet's settings.", SettingsSection.VOICE, "Fix", glance = "Microphone busy")
+        else -> HealthItem("Voice", W, if (settings.wakeWordEnabled) "Listening for “${settings.wakePhrase}”." else "Tap the microphone to talk.", SettingsSection.VOICE, "Open", glance = if (settings.wakeWordEnabled) "“${settings.wakePhrase.replaceFirstChar { it.uppercase() }}”" else "Tap to talk")
     }
     val weatherItem = weatherHealth(
         hasLocation = settings.home.latitude != null && settings.home.longitude != null,
@@ -100,8 +107,8 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         failed = weatherFailed,
         nowMillis = System.currentTimeMillis(),
     )
-    val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open")
-    else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change")
+    val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open", glance = "This app")
+    else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change", glance = "Another app")
     return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
 }
 
@@ -116,19 +123,19 @@ fun lightsHealth(status: DriverStatus, units: List<Device>, hasPermission: Boole
     val l = SettingsSection.LIGHTS
     val silent = units.filter { !it.state.online }
     return when {
-        status == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", HealthItem.State.NOT_SET_UP, "Not set up yet.", l, "Set up")
-        status == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", HealthItem.State.WORKING, "${units.size} lights connected.", l, "Open")
+        status == DriverStatus.NOT_CONFIGURED && units.isEmpty() -> HealthItem("Lights", HealthItem.State.NOT_SET_UP, "Not set up yet.", l, "Set up", glance = "Not set up")
+        status == DriverStatus.CONNECTED && silent.isEmpty() -> HealthItem("Lights", HealthItem.State.WORKING, "${units.size} lights connected.", l, "Open", glance = if (units.size == 1) "1 light" else "${units.size} lights")
         status == DriverStatus.CONNECTED && silent.size == units.size ->
-            HealthItem("Lights", bad, "None of the lights is answering. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false)
+            HealthItem("Lights", bad, "None of the lights is answering. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false, glance = "Not answering")
         status == DriverStatus.CONNECTED -> {
             val names = silent.take(3).joinToString { it.name } + if (silent.size > 3) " and ${silent.size - 3} more" else ""
-            HealthItem("Lights", bad, "No signal from $names. Check the wall switch.", l, "Details", showOnHome = false)
+            HealthItem("Lights", bad, "No signal from $names. Check the wall switch.", l, "Details", showOnHome = false, glance = "${units.size - silent.size} of ${units.size} answering")
         }
-        !hasPermission -> HealthItem("Lights", bad, "This app is no longer allowed to use Bluetooth.", l, "Fix")
-        !bluetoothOn -> HealthItem("Lights", bad, "Bluetooth is turned off on this tablet.", l, "Fix")
-        status == DriverStatus.CONNECTING -> HealthItem("Lights", HealthItem.State.WAITING, "Connecting to the lights…", l, "Open")
-        status == DriverStatus.ERROR -> HealthItem("Lights", bad, error ?: "The saved lights setup is damaged. Remove it and add it again.", l, "Fix")
-        else -> HealthItem("Lights", bad, error ?: "Lights are not responding. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false)
+        !hasPermission -> HealthItem("Lights", bad, "This app is no longer allowed to use Bluetooth.", l, "Fix", glance = "No Bluetooth")
+        !bluetoothOn -> HealthItem("Lights", bad, "Bluetooth is turned off on this tablet.", l, "Fix", glance = "Bluetooth off")
+        status == DriverStatus.CONNECTING -> HealthItem("Lights", HealthItem.State.WAITING, "Connecting to the lights…", l, "Open", glance = "Connecting")
+        status == DriverStatus.ERROR -> HealthItem("Lights", bad, error ?: "The saved lights setup is damaged. Remove it and add it again.", l, "Fix", glance = "Setup damaged")
+        else -> HealthItem("Lights", bad, error ?: "Lights are not responding. The tablet may be too far from the nearest light.", l, "Details", showOnHome = false, glance = "Not answering")
     }
 }
 
@@ -158,19 +165,19 @@ fun homeFault(health: List<HealthItem>, lightsUnreachable: Boolean): HomeFault? 
 }
 
 /**
- * The weather service in words, for Settings → Status only ([HealthItem.showOnHome] false in every state):
+ * The weather service in words, for Settings → Overview only ([HealthItem.showOnHome] false in every state):
  * Wi-Fi that is not back yet after a restart or a wake is normal, and Home and the screen saver say
  * "Weather unavailable" or show the last forecast with its time instead of a warning.
  */
 fun weatherHealth(hasLocation: Boolean, placeName: String?, forecast: Forecast?, failed: Boolean, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): HealthItem {
-    val section = SettingsSection.TABLET
-    fun item(state: HealthItem.State, detail: String, action: String = "Open") = HealthItem("Weather", state, detail, section, action, showOnHome = false)
+    val section = SettingsSection.WEATHER
+    fun item(state: HealthItem.State, detail: String, glance: String, action: String = "Open") = HealthItem("Weather", state, detail, section, action, showOnHome = false, glance = glance)
     val last = forecast?.let { "Last forecast at ${forecastTime(it.fetchedAtMillis, nowMillis, zone)}." }
     return when {
-        !hasLocation -> item(HealthItem.State.NOT_SET_UP, "No location yet.", "Set up")
-        forecast != null && !failed -> item(HealthItem.State.WORKING, "Showing ${placeName ?: "your location"}. $last")
-        forecast != null -> item(HealthItem.State.WAITING, "Can't reach the weather service right now; retrying. $last")
-        failed -> item(HealthItem.State.PROBLEM, "Can't reach the weather service. Check the internet connection.")
-        else -> item(HealthItem.State.WAITING, "Getting the forecast…")
+        !hasLocation -> item(HealthItem.State.NOT_SET_UP, "No location yet.", "No location", "Set up")
+        forecast != null && !failed -> item(HealthItem.State.WORKING, "Showing ${placeName ?: "your location"}. $last", placeName ?: "Your location")
+        forecast != null -> item(HealthItem.State.WAITING, "Can't reach the weather service right now; retrying. $last", "Last forecast kept")
+        failed -> item(HealthItem.State.PROBLEM, "Can't reach the weather service. Check the internet connection.", "Can't connect")
+        else -> item(HealthItem.State.WAITING, "Getting the forecast…", "Getting forecast")
     }
 }

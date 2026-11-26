@@ -74,10 +74,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Everyday items first; anything only the installer needs is under Advanced. */
-enum class SettingsSection(val title: String) {
-    STATUS("Status"), ROUTINES("Routines"), LIGHTS("Lights"), ROOMS("Rooms"), TV("TV"), VOICE("Voice"), TABLET("This tablet"), PRIVACY("Privacy"), ADVANCED("Advanced"),
-}
 
 @Composable
 fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (SettingsSection) -> Unit, onVoiceSettingChanged: () -> Unit, onRunSetup: () -> Unit) {
@@ -135,6 +131,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
                     SettingsSection.TABLET -> TabletPage(graph)
                     SettingsSection.PRIVACY -> PrivacyPage(graph)
                     SettingsSection.ADVANCED -> AdvancedPage(graph)
+                    else -> {}
                 }
             }
         }
