@@ -57,9 +57,12 @@ class CompactEngine(
             val answer = session.send(userText, preamble)
             return when (val parsed = CompactCalls.parse(answer.text, tools)) {
                 is CompactCalls.Parsed.Calls -> LlmTurn("", parsed.calls)
-                CompactCalls.Parsed.Nothing -> LlmTurn("Okay, I'll leave it.")
+                CompactCalls.Parsed.Nothing -> LlmTurn("Okay, I'll leave it.", outcome = AssistantReply.Outcome.DECLINED)
                 // The model's own sentence when it wrote one ("There is no garage light."), not a bare list of names.
-                is CompactCalls.Parsed.Ask -> LlmTurn(parsed.question.takeIf { it.endsWith("?") || it.endsWith(".") } ?: "Which one do you mean?")
+                is CompactCalls.Parsed.Ask -> LlmTurn(
+                    parsed.question.takeIf { it.endsWith("?") || it.endsWith(".") } ?: "Which one do you mean?",
+                    outcome = AssistantReply.Outcome.ASKED,
+                )
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
                 is CompactCalls.Parsed.Invalid -> LlmTurn("Sorry, I didn't understand that. Please say it another way.")
             }

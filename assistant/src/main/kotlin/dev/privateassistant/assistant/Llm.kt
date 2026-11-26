@@ -4,8 +4,16 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
 
-/** What the model produced in one turn: text for the user, tool calls, or both. */
-data class LlmTurn(val text: String, val toolCalls: List<ToolCall> = emptyList())
+/**
+ * What the model produced in one turn: text for the user, tool calls, or both. [outcome] marks a turn with no
+ * calls that asks back ([AssistantReply.Outcome.ASKED]) or deliberately does nothing ([AssistantReply.Outcome.DECLINED]),
+ * as a compact-format model's `ask(...)` and `none` do (CompactEngine).
+ */
+data class LlmTurn(
+    val text: String,
+    val toolCalls: List<ToolCall> = emptyList(),
+    val outcome: AssistantReply.Outcome = AssistantReply.Outcome.DONE,
+)
 
 /** One earlier request and the answer that was spoken, for follow-ups like "and the bedroom?". */
 data class LlmExchange(val user: String, val assistant: String)

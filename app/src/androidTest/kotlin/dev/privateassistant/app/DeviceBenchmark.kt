@@ -110,7 +110,8 @@ class DeviceBenchmark {
         val cases = cases()
         report(
             "device: ${android.os.Build.MODEL} ${android.os.Build.SOC_MODEL}; ${cases.size} cases; skipReply=$skipReply skipUnderstanding=$skipUnderstanding; " +
-                "gpu=${graph.settings.value.llmUseGpu}; format=${if (graph.settings.value.llmNativeTools) "native" else "compact"}",
+                "gpu=${graph.settings.value.llmUseGpu}; format=${if (graph.settings.value.llmNativeTools) "native" else "compact"}; " +
+                "command tier (FunctionGemma)=${if (llm.commandTierReady) "installed" else "not installed"}",
         )
         report("before: ${memory()}; ${thermal()}")
         // How long the screen says "Getting ready…": the model's own load, without its instructions.

@@ -66,11 +66,13 @@ data class AssistantReply(
     /**
      * One line for the device log about a request that took [millis]: what answered it, the outcome and
      * the names of the tools called. Never what was said, the answer or a tool's arguments (device names).
+     * [tier] names the language model that answered (the app has two), when the language model did.
      */
-    fun logLine(millis: Long): String {
+    fun logLine(millis: Long, tier: String? = null): String {
         val tools = actions.map { it.first.name }.ifEmpty { listOf("none") }.joinToString(",")
         val failed = actions.count { !it.second.ok }
-        return "Request: ${source.label}, ${outcome.name.lowercase()}, tools $tools" +
+        val who = if (tier != null && source == Source.LANGUAGE_MODEL) "${source.label} ($tier)" else source.label
+        return "Request: $who, ${outcome.name.lowercase()}, tools $tools" +
             (if (failed > 0) " ($failed failed)" else "") + ", $millis ms"
     }
 
@@ -316,7 +318,10 @@ class Assistant(
                 // The model acted but said nothing: fall back to what the tools reported.
                 tracker.actions.joinToString(" ") { it.second.message }.ifEmpty { "Sorry, I'm not sure how to help with that." }
             }
-            return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList())
+            // A question back or a deliberate "nothing" from the model counts as the command model's would; once
+            // something was done, the request is done.
+            val outcome = if (rounds == 0 && tracker.actions.isEmpty()) turn.outcome else AssistantReply.Outcome.DONE
+            return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList(), outcome)
         }
         val results = checkNotNull(toWrite)
         currentCoroutineContext().ensureActive()
