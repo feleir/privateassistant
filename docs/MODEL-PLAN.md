@@ -12,6 +12,8 @@ This is the hand-over for the next steps on the owner's MacBook M2.
 
 **Update, 25 November 2026: the app ships the compact command format v4.** The whole stack on blind set 2 went from 26 wrong actions to 10 and from 73% to 85% right ("The whole stack on blind set 2"). On the tablet a Gemma command takes 2.6 s and a cold start 22–33 s, at about 2.2–2.6 GB ("The shipped stack").
 
+**Update, 26 November 2026: FunctionGemma 270M round 2.** Fine-tuned on many more wordings, it beats Gemma 4 compact as the command tier: blind set 2, model alone 79% right and 11 wrong actions against 72% and 16; whole stack 86% and 8 against 85% and 10; 0.93 s and ~0.9 GB on the tablet. Not wired into the app yet ("FunctionGemma round 2").
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -329,6 +331,135 @@ request, greedy. The app was stopped; no light or TV was touched.
   and the benchmark is greedy, so some difference is expected. The tablet showed the same weaknesses as the Mac run:
   routine names sent to `activate_scene`, "any reminders today" adding a reminder, "erase the shopping list"
   inventing `action=cancel`, and "launch youtube on the tv" asked about (the sample home has no "TV apps:" line).
+
+### FunctionGemma round 2: data v2 (26 November, Mac M2 and tablet)
+
+**Data v2** (`TrainingData.kt`). Round 1's misses were wordings the generator never produced: the plainest ones equal
+evaluation templates and were dropped. v2 adds many wordings per intent, written from the tools' schemas and the
+app's own instructions, not from the evaluation templates (which stay held out with both blind sets, as before):
+- **Dimming and brightening verbs** ("dim down", "make it darker", "soften", "boost", "pump up"): `brightness_change`
+  about −25 / +25, 10 for "a little", as the tool describes; "dim X to 30" is still a level.
+- **Complaints and what the user is doing**, following the app's rule "too dark means on or brighter, too bright means
+  dimmer (not off), leaving a room means off": "the X is pitch dark" → on, "the X is too dim" → brighter, "it's like
+  an operating theatre in the X" → dimmer, "nobody's in the X any more" → off. Remarks with no request in them ("the
+  X gets dark early in winter") stay `none`.
+- **Routines:** the name in "Routines:" with any verb ("kick off", "trigger", "let's do"), the built-ins said short
+  ("sunset lights" → Lights at sunset, "wake up light" → Wake-up light); a name that is also a scene's is left out.
+  **Bedtime and morning phrases** ("I'm heading up to bed", "rise and shine") run Goodnight / Good morning when the
+  home has them, a bedtime or morning scene otherwise, else `chat`. A routine the home lacks is a question.
+- **Alarm, reminder and list questions** ("when does my alarm go off", "what did I ask you to remind me about",
+  "what do I need to buy") → `list` / `read`, never set or add.
+- **List names:** grocery/groceries/supermarket → `list=shopping`, chores/tasks/jobs → `list=todo` (the tool's two
+  lists); any other list ("the Christmas list") → `ask(...)`. Clearing, removing and reading with and without a list.
+- **Undo:** the model has no undo tool (`Assistant` puts lights back itself when the command model reads "undo"; the
+  model must not invent `action=undo`), so "undo that" is the command that reverses the last one: off after on, the
+  opposite change after a dim, both rooms after a two-room command. "Undo" with nothing before → `ask(There's nothing
+  I can undo.)`.
+- **Follow-ups** that change the light again (dimmer, warmer, red) or change topic (time, a timer, the list, thanks →
+  chat), TV follow-ups ("more" after volume up).
+- **TV:** about twice the wordings, sound complaints ("the telly is deafening" → volume down). **TV apps from
+  `TvAppCatalog`**, with its aliases ("prime", "disney"); a third of the homes with a TV have no "TV apps:" line, and
+  there a catalog app is opened by its catalog name, as `TvAppTool` does. An app neither listed nor in the catalog is
+  a question.
+- The short prompt is unchanged (~110 tokens on the sample home, `CompactFormat.shortPrompt`).
+
+24,000 training requests (seed 1), 1,500 dev (seed 2); 2,486 dropped as evaluation requests (9.4%; round 1: 11%):
+
+| Kind of answer | Requests | Kinds |
+|---|---|---|
+| Lights | 10,050 | on/off 2,368, level 1,400, relative 1,332, indirect 1,053, white 587, two rooms 516, all 343, colour 306, here 97, follow-ups 1,182, corrections and undo 866 |
+| Scenes, TV, TV apps, routines | 3,316 | scene 717, TV 855, TV apps 660, routines 1,084 |
+| Timers, alarms, reminders, lists | 2,882 | timer 681, alarm 722, reminder 709, lists 770 |
+| Lookups | 1,220 | time/weather/news/status 640, `home_status` of a light or room 580 |
+| `none` | 3,940 | negation 1,143, "I'll do it myself" 351, reported speech 351, talking to someone else 351, descriptions 643, hypotheticals 352, app mentions 130, "never mind" 317, noise 302 |
+| `ask(...)` | 1,524 | two lights sharing a word 310, a light/room/scene/app/list/routine the home lacks 252/266/128/118/125/72, nothing before "that" or "undo" 253 |
+| `chat` | 1,068 | general knowledge 351, conversation 446, devices the home cannot control 240, TV with no TV 31 |
+
+**Training:** round 1's recipe exactly (full fine-tune, embeddings frozen, lr 3e-5 cosine, effective batch 32, one
+epoch, 750 steps), **from the base checkpoint, not v1**: v2's data covers every kind of v1's, so this is a clean
+comparison of the data with one reproducible command, and does not stack a second epoch of round 1's phrasings.
+9.2 s a step, 1 h 55 min, 6.3 GB MPS, 14.4 GB peak footprint. **The first attempt was lost to a Metal "GPU Hang"**
+(`kIOGPUCommandBufferCallbackErrorHang`) at step ~640: training carried on but every later step was NaN.
+`train.py` now never applies a non-finite step and stops if the weights are no longer finite. Its step-500
+checkpoint (before the hang) scored 91% right with 1 wrong action on the built-in cases; the clean full run below is
+better on every measure and is v2. Conversion 0.7 minutes, 8.6 GB peak, 284 MB.
+
+**Dev** (`dev_eval.py`, 1,500 requests): **98.1% exact, 99.9% same outcome** (v1 on its own dev split: 97.9 / 99.9%).
+
+**Built-in 552 cases, Mac** (`llmeval --format short`, the model alone, veto on; tuned only here):
+
+| | **FunctionGemma v2** | FunctionGemma v1 | Gemma 4 E2B, compact v4 |
+|---|---|---|---|
+| Right | **92%** (510) | 64% (354) | 76–77% |
+| Exact call | 80% | 53% | – |
+| Wrong actions | **0** | 4 | 5 |
+| Wrong on do-nothing | **0/26** | 0/26 | 0/26 |
+| Malformed | 6 (1%) | 35 (6%) | 10 (2%) |
+| Refused an actionable request | 2 | 31 | – |
+| Median per request, Mac | 0.2 s | 0.2 s | 0.8 s |
+
+By category, v2 (v1): simple 100% (93), natural 82% (52), TV 73% (47), info 89% (72), negative 81% (75),
+follow-up 100% (72), undo 71% (65), routines 100% (51), time 92% (66), lists 94% (47). Part of this gain is the new
+wordings being closer to how the built-in cases are phrased; the blind set below is the honest measure.
+
+**v2 on the tablet** (same `SmallModelBenchmark` run as v1 above, same 40 cases):
+
+| | **v2** | v1 |
+|---|---|---|
+| Engine load / instructions processed | 1.5 s / 1.1 s | 1.1 s / 0.7 s |
+| Median per command / slowest | **0.93 s** / 1.32 s | 0.87 s / 1.16 s |
+| Writing | 34 tokens/s | 38 tokens/s |
+| Peak PSS (RSS high-water) | **893 MB** (1.36 GB) | 742 MB (0.93 GB) |
+| Tablet's lowest MemAvailable | 2.4 GB | 3.2 GB |
+| Same outcome as the Mac | **40/40** | 35/40 |
+
+The two files have the same size and architecture, so the differences are run-to-run (the tablet had less free memory
+for this run, and a third run of the step-500 checkpoint peaked at 1.05 GB PSS with a different test build). Peak PSS
+varies 0.74–1.05 GB between runs: under the kill rule's 1.2 GB, with less room than v1's first run suggested. On the
+40 tablet cases v2 now opens YouTube with no "TV apps:" line, runs the routines by name, reads reminders and lists for
+questions, and clears the list instead of inventing `action=cancel`.
+
+**Blind set 2, scored once for this decision** (154 cases, 55 do-nothing or ambiguous, unseen home; nothing was
+changed because of it and its failures were not read):
+
+| Model alone (`--format short`) | **FunctionGemma v2** | Gemma 4 E2B compact v4 (25 November) |
+|---|---|---|
+| Right | **122 (79%)** | 111 (72%) |
+| Exact call | **71%** | 55% |
+| Wrong actions (all on do-nothing requests) | **11** | 16 |
+| Malformed | 2 | 4 |
+| Refused an actionable request | 1 | 2 |
+| Median per request, Mac | 0.2 s | 1.9 s (busy Mac) |
+| Load + instructions + first reply, Mac | 1.4 s | 29.0 s (busy Mac) |
+
+| Whole stack (`--rules on`) | **Command model it. 10 + FunctionGemma v2, Gemma 4 for `chat`** | Shipped: it. 10 + Gemma 4 compact v4 |
+|---|---|---|
+| Right | **132 (86%)** | 131 (85%) |
+| Exact call | **73%** | 71% |
+| Wrong actions | **8** | 10 |
+| … by the command model / by the language model | 3 / **5** | 3 / 7 |
+| Wrong on do-nothing | **8/55** | 10/55 |
+| Malformed | 2 | 2 |
+| Refused an actionable request | 1 | 0 |
+| Reached the language model | 42 | 42 |
+| Their median, Mac | **0.2 s** | 1.7 s (busy Mac) |
+
+`llmeval --rules on --format short --chat-model gemma-4-E2B-it.litertlm` runs exactly this stack: the command model,
+then FunctionGemma for what it passes on, and Gemma 4 loaded only when FunctionGemma answers `chat` (it loaded once
+in this run). Wrong actions are within noise of the shipped stack at n=154 but in the right direction, at a tenth of
+the time per request and about a third of the memory.
+
+**Next for this tier:**
+1. **Wire it into the app** as the command tier: `CompactEngine(Style.SHORT, chatEngine = Gemma)` already exists. Still
+   needed: a model catalogue entry and download (Gemma Terms, gated on Hugging Face), keeping it resident (~0.9 GB)
+   while Gemma loads only for `chat` and unloads after 2 idle minutes. FunctionGemma and Gemma together would be about
+   3.5 GB, so unload FunctionGemma while Gemma is loaded, or measure both on the tablet first.
+2. **Measure the whole stack on the tablet** (`DeviceBenchmark#languageModel` with FunctionGemma, `skipUnderstanding
+   false`), including the cold start when a `chat` hand-over has to load Gemma.
+3. **Do-nothing and ambiguous requests are what is left:** all 8 whole-stack wrong actions on blind set 2 are there.
+   Blind set 2 has now been used for this decision, so the next data round needs a new dev set from other wordings
+   and a **blind set 3** for its decision.
+4. With Gemma only for chat, its prompt can shrink and the context return to 2,048 (revised step 5 below).
 
 ## Revised next steps (24 November, after the tablet measurements)
 
