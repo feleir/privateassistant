@@ -49,6 +49,8 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--show", type=int, default=10, help="print this many mistakes")
+    ap.add_argument("--max-new-tokens", type=int, default=128,
+                    help="the app's limit for an answer (data v3's \"everything except\" answers run to six lines; 48 until data v3)")
     ap.add_argument("--out", help="write every answer to this JSONL")
     args = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -77,7 +79,7 @@ def main():
         input_ids = torch.tensor([[pad] * (width - len(ids)) + ids for _, ids, _ in chunk], device=args.device)
         mask = torch.tensor([[0] * (width - len(ids)) + [1] * len(ids) for _, ids, _ in chunk], device=args.device)
         with torch.no_grad():
-            out = model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=48, do_sample=False,
+            out = model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=args.max_new_tokens, do_sample=False,
                                  eos_token_id=[end, tok.eos_token_id], pad_token_id=pad)
         for seq in out[:, width:]:
             answers.append(tok.decode(seq, skip_special_tokens=True).strip())
