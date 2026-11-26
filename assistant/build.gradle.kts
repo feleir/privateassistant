@@ -25,6 +25,8 @@ val nluModel = rootProject.layout.projectDirectory.dir("nlu/assets/nlu").asFile.
 
 tasks.test {
     systemProperty("nlu.model", nluModel)
+    // The tests load the shipped command model from there: a retrained model must run them again, not reuse results.
+    inputs.dir(nluModel).withPropertyName("nluModel").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Scores the command model on a sample home: eval/templates.json and the hand-written sets in nlu/data.

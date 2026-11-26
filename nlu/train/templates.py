@@ -203,7 +203,7 @@ INTENTS = {
         (3, "<PRE> unmute (the |)([TV]|sound|audio|volume|it|) " + PLS),
         (2, "<PRE> (turn|switch|put) (the sound|the audio|the volume) back on (on the [TV]|)"),
         (1, "<PRE> (the |)(sound|audio) back on (please|)"),
-        (1, "<PRE> take (it|the [TV]|the sound) off mute"),
+        (1, "<PRE> take (the [TV]|the sound|the volume) off mute"),
         (1, "<PRE> (bring|get) (the sound|the audio) back (on the [TV]|)"),
     ],
     "tv_volume_up": [
