@@ -59,6 +59,8 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.voice.OnDeviceSpeech
 import dev.privateassistant.app.voice.SpeechEngine
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Slider
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 import kotlinx.coroutines.delay
@@ -224,8 +226,9 @@ fun LightsSetup(graph: AppGraph) {
     Problem(setupError)
 }
 
+/** [withApps] false in Settings, where the TV's apps are a page of their own beside it. */
 @Composable
-fun TvSetup(graph: AppGraph) {
+fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val status by graph.tv.status.collectAsStateWithLifecycle()
     val error by graph.tv.error.collectAsStateWithLifecycle()
@@ -250,8 +253,10 @@ fun TvSetup(graph: AppGraph) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Problem(error)
-        TvAppsSection(graph)
-        HorizontalDivider(color = Ink.Hairline)
+        if (withApps) {
+            TvAppsSection(graph)
+            HorizontalDivider(color = Ink.Hairline)
+        }
         PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
         return
     }
@@ -315,9 +320,12 @@ fun TvSetup(graph: AppGraph) {
 
 private val SPEECH_MODELS = listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)
 
-/** Turning voice on is three explicit choices — use it, allow the microphone, download the models — never a side effect of one switch. */
+/**
+ * Turning voice on is three explicit choices — use it, allow the microphone, download the models — never a side effect of one switch.
+ * [compact] is Settings → Voice: the switch carries the state in one line and nothing is explained twice.
+ */
 @Composable
-fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
+fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Boolean = false) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
@@ -327,23 +335,45 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
     }
     // Android 13+ needs this for the "assistant is listening" notification that keeps voice alive.
     val notifications = rememberPermissionRequest(Manifest.permission.POST_NOTIFICATIONS)
+    fun turnOn() {
+        if (mic.granted) {
+            graph.settings.update { it.copy(voiceEnabled = true) }
+            onVoiceSettingChanged()
+        } else mic.ask()
+    }
 
-    Note("Speech is recognised on this tablet. No audio or transcript is stored or leaves it.")
+    val states = SPEECH_MODELS.map { models[it.id] ?: ModelState.Missing }
+    val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
+    val ready = states.all { it == ModelState.Ready }
+
+    if (!compact) Note("Speech is recognised on this tablet. No audio or transcript is stored or leaves it.")
     if (!settings.voiceEnabled) {
+        if (compact) {
+            RowGroup { SwitchRow("Voice assistant", false, "Off. Touch and typing still work.") { if (!mic.blocked) turnOn() } }
+            if (mic.blocked) PermissionBlocked("The microphone")
+            return
+        }
         Text("Voice is off. Touch and typing work without it.", style = MaterialTheme.typography.bodyLarge)
         if (mic.blocked) PermissionBlocked("The microphone")
-        else BigButton("Turn on voice") {
-            if (mic.granted) {
-                graph.settings.update { it.copy(voiceEnabled = true) }
-                onVoiceSettingChanged()
-            } else mic.ask()
-        }
+        else BigButton("Turn on voice") { turnOn() }
         return
     }
 
-    ToggleRow("Voice assistant", true) {
+    val off: (Boolean) -> Unit = {
         graph.settings.update { s -> s.copy(voiceEnabled = false) }
         onVoiceSettingChanged()
+    }
+    if (compact) {
+        val state = when {
+            !mic.granted -> "Needs the microphone."
+            ready && voice.problem == null -> "Ready. Speech stays on this tablet."
+            ready -> "Not working right now."
+            states.any { it is ModelState.Downloading } -> "Getting ready…"
+            else -> "Needs speech models."
+        }
+        RowGroup { SwitchRow("Voice assistant", true, state, off) }
+    } else {
+        ToggleRow("Voice assistant", true, onChange = off)
     }
     if (!mic.granted) {
         Problem("Voice needs the microphone.")
@@ -352,15 +382,13 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
     }
 
     if (!notifications.granted) {
-        Note("Android shows a small “assistant is listening” notice while voice is on. Allow notifications so voice keeps working when another app is open.")
+        Note(if (compact) "Allow notifications so voice keeps working while another app is open." else "Android shows a small “assistant is listening” notice while voice is on. Allow notifications so voice keeps working when another app is open.")
         if (notifications.blocked) PermissionBlocked("Notifications") else QuietButton("Allow notifications", onClick = notifications.ask)
     }
 
-    val states = SPEECH_MODELS.map { models[it.id] ?: ModelState.Missing }
-    val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
     when {
-        states.all { it == ModelState.Ready } -> {
-            Text("Voice is ready. Nothing needs downloading.", style = MaterialTheme.typography.bodyLarge)
+        ready -> {
+            if (!compact) Text("Voice is ready. Nothing needs downloading.", style = MaterialTheme.typography.bodyLarge)
             Problem(voice.problem)
         }
         // Models that ship inside the app are being unpacked: seconds, not a download.
@@ -389,16 +417,11 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit) {
     }
 }
 
+/** Settings → Voice → Wake phrase: the phrase, a few that are heard well, and how easily it wakes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VoiceOptions(graph: AppGraph) {
+fun WakePhraseOptions(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val models by graph.models.states.collectAsStateWithLifecycle()
-    ToggleRow("Listen for the wake phrase", settings.wakeWordEnabled, "When off, the microphone is only used after you tap it.") { on ->
-        graph.settings.update { it.copy(wakeWordEnabled = on) }
-    }
-    SubHeading("Wake phrase")
-    Note("Any English phrase works. Longer ones such as “hey computer” are heard far more reliably than short ones such as “hey home”.")
     var phrase by remember(settings.wakePhrase) { mutableStateOf(settings.wakePhrase) }
     val valid = phrase.isNotBlank() && phrase.all { it.isLetter() && it.code < 128 || it == ' ' || it == '\'' }
     fun save(value: String) {
@@ -415,19 +438,40 @@ fun VoiceOptions(graph: AppGraph) {
             ChoiceChip(suggestion.replaceFirstChar { it.uppercase() }, settings.wakePhrase == suggestion, { save(suggestion) })
         }
     }
-    SubHeading("Voice feedback")
-    Note("How the screen shows that it heard you and what it did, readable from across the room. The assistant bar at the bottom works the same with every choice.")
-    val feedback = VoiceFeedbackStyle.fromKey(settings.voiceFeedback)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (style in VoiceFeedbackStyle.entries) {
-            ChoiceChip(style.label + if (style == VoiceFeedbackStyle.DEFAULT) " (recommended)" else "", feedback == style, { graph.settings.update { it.copy(voiceFeedback = style.key) } })
-        }
+    Note("Any English phrase works; longer ones are heard more reliably.")
+
+    // A separate choice: twice the space of the related lines above.
+    Box(Modifier.height(16.dp))
+    SubHeading("Sensitivity")
+    var sensitivity by remember(settings.wakeSensitivity) { mutableStateOf(1f - settings.wakeSensitivity) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Strict", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+        Slider(
+            value = sensitivity,
+            onValueChange = { sensitivity = it },
+            onValueChangeFinished = {
+                graph.settings.update { it.copy(wakeSensitivity = 1f - sensitivity) }
+                graph.voice.restart()
+            },
+            modifier = Modifier.weight(1f),
+        )
+        Text("Sensitive", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
     }
-    Note(feedback.description)
+    Note("More sensitive hears you from further away, and wakes by mistake more often.")
+}
+
+/** Settings → Voice → Speech: which recogniser turns speech into text, and the voice that answers. */
+@Composable
+fun SpeechOptions(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val models by graph.models.states.collectAsStateWithLifecycle()
     SpeechEngineOptions(graph)
+    SubHeading("Spoken answers")
     val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing
     when (natural) {
-        ModelState.Ready -> ToggleRow("Natural voice", settings.neuralVoice, "When off, the tablet's built-in voice is used.") { on -> graph.settings.update { it.copy(neuralVoice = on) } }
+        ModelState.Ready -> RowGroup {
+            SwitchRow("Natural voice", settings.neuralVoice, "Off: the tablet's built-in voice.") { on -> graph.settings.update { it.copy(neuralVoice = on) } }
+        }
         is ModelState.Downloading -> {
             Text("Downloading the natural voice…", style = MaterialTheme.typography.bodyLarge)
             val f = natural.fraction
@@ -435,15 +479,37 @@ fun VoiceOptions(graph: AppGraph) {
         }
         else -> {
             if (natural is ModelState.Failed) Problem("The download stopped: ${natural.reason}")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Natural voice", style = MaterialTheme.typography.bodyLarge)
-                    Note("${ModelCatalog.TTS.sizeMb} MB. Until then the tablet's built-in voice is used, if it has one.")
+            RowGroup {
+                ValueRow("Natural voice", null, "${ModelCatalog.TTS.sizeMb} MB. Until then, the tablet's built-in voice.") {
+                    QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
                 }
-                QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
             }
         }
     }
+}
+
+/** What Settings → Voice shows for the recogniser and the answering voice, in a few words. */
+@Composable
+fun speechSummary(graph: AppGraph): String {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val models by graph.models.states.collectAsStateWithLifecycle()
+    val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) "Android on-device" else "Moonshine"
+    val natural = models[ModelCatalog.TTS.id] == ModelState.Ready && settings.neuralVoice
+    return "$engine · ${if (natural) "natural voice" else "built-in voice"}"
+}
+
+/** Settings → Display → Voice feedback: how the screen shows a voice request. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun VoiceFeedbackOptions(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val feedback = VoiceFeedbackStyle.fromKey(settings.voiceFeedback)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (style in VoiceFeedbackStyle.entries) {
+            ChoiceChip(style.label + if (style == VoiceFeedbackStyle.DEFAULT) " (recommended)" else "", feedback == style, { graph.settings.update { it.copy(voiceFeedback = style.key) } })
+        }
+    }
+    Note(feedback.description)
 }
 
 /** Which recogniser turns speech into text, and whether Android's is ready to be used. */
@@ -455,32 +521,33 @@ private fun SpeechEngineOptions(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { graph.androidSpeech.refresh() } }
     val chosen = SpeechEngine.fromKey(settings.speechEngine)
-    Text("Speech recognition", style = MaterialTheme.typography.titleMedium)
-    Note("Both recognise your words on this tablet. No audio is sent anywhere with either.")
+    SubHeading("Speech recognition")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChoiceChip("Android on-device (recommended if available)", chosen == SpeechEngine.ANDROID, { graph.settings.update { it.copy(speechEngine = SpeechEngine.ANDROID.key) } })
         ChoiceChip("Moonshine (open source)", chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
     }
-    if (chosen != SpeechEngine.ANDROID) return
+    if (chosen != SpeechEngine.ANDROID) {
+        Note("Both recognise your words on this tablet. No audio is sent anywhere.")
+        return
+    }
     when (status) {
-        OnDeviceSpeech.READY -> Note("Android's recogniser is ready. If it ever fails on a request, Moonshine recognises that request instead.")
+        OnDeviceSpeech.READY -> Note("Android's recogniser is ready; Moonshine steps in if it ever fails.")
         OnDeviceSpeech.CHECKING -> Note("Checking Android's recogniser…")
-        OnDeviceSpeech.UNKNOWN -> Note("Android does not say whether its recogniser is ready. It is tried, and Moonshine steps in when it fails.")
-        OnDeviceSpeech.DOWNLOADING -> Note("Android is downloading its English speech pack. Moonshine is used until it is ready.")
-        OnDeviceSpeech.NEEDS_DOWNLOAD -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Android needs its English speech pack", style = MaterialTheme.typography.bodyLarge)
-                Note("Android downloads it from Google once; no audio is sent. Moonshine is used until then.")
+        OnDeviceSpeech.UNKNOWN -> Note("Android doesn't say whether it is ready; Moonshine steps in when it fails.")
+        OnDeviceSpeech.DOWNLOADING -> Note("Android is downloading its English speech pack. Moonshine is used until then.")
+        OnDeviceSpeech.NEEDS_DOWNLOAD -> RowGroup {
+            ValueRow("Android's English speech pack", null, "Downloaded once from Google; no audio is sent. Moonshine until then.") {
+                QuietButton("Download") { graph.androidSpeech.downloadLanguage { scope.launch { runCatching { graph.androidSpeech.refresh() } } } }
             }
-            QuietButton("Download") { graph.androidSpeech.downloadLanguage { scope.launch { runCatching { graph.androidSpeech.refresh() } } } }
         }
-        OnDeviceSpeech.NOT_SUPPORTED -> Note("Android's recogniser on this tablet does not offer English, so Moonshine is used.")
+        OnDeviceSpeech.NOT_SUPPORTED -> Note("Android's recogniser here has no English, so Moonshine is used.")
         OnDeviceSpeech.NOT_AVAILABLE -> Note("This tablet has no on-device recogniser from Android, so Moonshine is used.")
     }
 }
 
+/** [compact] is Settings → Display → Weather: what is sent where is folded behind "About this". */
 @Composable
-fun WeatherSetup(graph: AppGraph) {
+fun WeatherSetup(graph: AppGraph, compact: Boolean = false) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val location = rememberPermissionRequest(Manifest.permission.ACCESS_COARSE_LOCATION) { graph.detectLocation(force = true) }
@@ -496,7 +563,7 @@ fun WeatherSetup(graph: AppGraph) {
         },
         style = MaterialTheme.typography.bodyLarge,
     )
-    Note("To get a forecast, the position of your town is sent to the weather service (Open-Meteo). A town you type is also sent there once, to look up where it is.")
+    if (!compact) Note("To get a forecast, the position of your town is sent to the weather service (Open-Meteo). A town you type is also sent there once, to look up where it is.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("Town or city") }, singleLine = true, modifier = Modifier.width(320.dp))
         BigButton("Use this town", enabled = city.isNotBlank()) {
@@ -516,7 +583,9 @@ fun WeatherSetup(graph: AppGraph) {
     Problem(cityError)
     if (location.blocked) PermissionBlocked("Location")
     else QuietButton("Use this tablet's location instead") { if (location.granted) graph.detectLocation(force = true) else location.ask() }
-    Note("Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet's own location service, run by Amazon or Google, which may use nearby Wi-Fi networks.")
+    val approximate = "Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet's own location service, run by Amazon or Google, which may use nearby Wi-Fi networks."
+    if (compact) MoreInfo("The position of your town is sent to the weather service (Open-Meteo); a town you type is sent there once, to look up where it is. $approximate")
+    else Note(approximate)
 }
 
 /**
@@ -543,8 +612,11 @@ private fun Context.startFirst(intents: List<Intent>): Boolean = intents.any { i
     runCatching { startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 }
 
+/** Whether this app is the home screen, re-checked while shown, and the way to make it so. */
+private class HomeScreenState(val isHome: Boolean, val failed: Boolean, val make: () -> Unit)
+
 @Composable
-fun HomeScreenSetup() {
+private fun rememberHomeScreen(): HomeScreenState {
     val context = LocalContext.current
     // Re-checked whenever this is shown again, e.g. after returning from system settings.
     var isHome by remember { mutableStateOf(context.isDefaultHome()) }
@@ -560,20 +632,40 @@ fun HomeScreenSetup() {
         isHome = context.isDefaultHome()
         if (!isHome) failed = !context.startFirst(context.homeAppRequests().settings)
     }
-    if (isHome) {
+    return HomeScreenState(isHome, failed) {
+        failed = false
+        val requests = context.homeAppRequests()
+        val asked = requests.ask?.let { runCatching { ask.launch(it) }.isSuccess } ?: false
+        if (!asked) failed = !context.startFirst(requests.settings)
+    }
+}
+
+private const val HOME_APP_BY_HAND = "This tablet did not open its home-app setting. Open the tablet's Settings, then Apps, Default apps, Home app, and choose “Home”."
+
+@Composable
+fun HomeScreenSetup() {
+    val home = rememberHomeScreen()
+    if (home.isHome) {
         Text("This app is the tablet's home screen.", style = MaterialTheme.typography.bodyLarge)
         Note("To check, press the tablet's Home button: the dashboard should come back. If another home screen appears instead, the tablet has overridden the choice; set it again here.")
     } else {
         Text("Make this the home screen so the tablet always returns here, also after a restart.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
         Note("Android asks whether to use “Home” as the home app, or opens its list of home apps to choose it from. Your other apps stay available under Apps.")
-        BigButton("Make this the home screen") {
-            failed = false
-            val requests = context.homeAppRequests()
-            val asked = requests.ask?.let { runCatching { ask.launch(it) }.isSuccess } ?: false
-            if (!asked) failed = !context.startFirst(requests.settings)
-        }
-        if (failed) Problem("This tablet did not open its home-app setting. Open the tablet's Settings, then Apps, Default apps, Home app, and choose “Home”.")
+        BigButton("Make this the home screen", onClick = home.make)
+        if (home.failed) Problem(HOME_APP_BY_HAND)
     }
+}
+
+/** Settings → Tablet & privacy: the same choice as one row, its value, or the button that makes it so. */
+@Composable
+fun HomeScreenRow() {
+    val home = rememberHomeScreen()
+    if (home.isHome) {
+        ValueRow("Home screen", "This app", "The Home button always comes back here.")
+    } else {
+        ValueRow("Home screen", null, "Another app. Voice can't start after a restart.") { BigButton("Make this the home screen", onClick = home.make) }
+    }
+    if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(HOME_APP_BY_HAND) }
 }
 
 const val PRIVACY_STATEMENT =

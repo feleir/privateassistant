@@ -115,10 +115,14 @@ class SettingsNavTest {
         assertEquals("Connected", tiles[0].value)
         assertNull("a working row needs no sentence", tiles[0].detail)
         assertEquals(SettingsSection.TV, tiles[0].section)
-        assertEquals(mic.detail, tiles[1].detail)
-        // A fault is on an action card above; its tile just says so quietly.
+        // A fault is on an action card above, in full; its tile only marks it, never repeats the sentence.
+        assertNull(tiles[1].detail)
+        assertEquals("Not working", tiles[1].value)
         assertTrue(tiles[1].attention)
         assertFalse(tiles[2].attention)
+        // Not set up: the value says so, with no sentence repeating it.
+        val weather = HealthItem("Weather", HealthItem.State.NOT_SET_UP, "No location yet.", SettingsSection.WEATHER, "Set up", glance = "No location")
+        assertNull(glanceTiles(listOf(weather)).single().detail)
         // No "Open ›" or "Working" labels repeated per row: the value is the state.
         assertTrue(tiles.none { it.value.contains("›") || it.value == "Working" })
     }

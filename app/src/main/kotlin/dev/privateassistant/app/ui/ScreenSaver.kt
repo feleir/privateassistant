@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +24,7 @@ enum class ScreenSaverStatus { ON, OFF, OTHER, UNKNOWN }
 
 /**
  * Whether Android uses this app's screen saver. The app cannot choose itself (that needs a system
- * permission), so Settings → This tablet shows the state and opens Android's screen saver settings.
+ * permission), so Settings → Display → Screen saver shows the state and opens Android's screen saver settings.
  */
 object ScreenSaver {
     // Android's own keys (Settings.Secure, hidden from the SDK but readable).
@@ -54,40 +54,59 @@ object ScreenSaver {
         .map { Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 }
 
-/** Settings → This tablet: whether the clock is the screen saver, and the way to Android's setting. */
+/** The screen saver's state in a word, for Settings → Display. Read again whenever it is shown. */
+@Composable
+fun rememberScreenSaverStatus(): ScreenSaverStatus {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf(ScreenSaver.status(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            status = ScreenSaver.status(context)
+            delay(1500)
+        }
+    }
+    return status
+}
+
+fun ScreenSaverStatus.word(): String = when (this) {
+    ScreenSaverStatus.ON -> "On"
+    ScreenSaverStatus.OFF -> "Off"
+    ScreenSaverStatus.OTHER -> "Another one"
+    ScreenSaverStatus.UNKNOWN -> "Can't tell"
+}
+
+/** Settings → Display → Screen saver: whether the clock is the screen saver, and the way to Android's setting. */
 @Composable
 fun ScreenSaverSetup() {
     val context = LocalContext.current
-    var status by remember { mutableStateOf(ScreenSaver.status(context)) }
+    val status = rememberScreenSaverStatus()
     var charging by remember { mutableStateOf(ScreenSaver.whileCharging(context)) }
     // Read again while shown, so coming back from Android's settings shows the new choice.
     LaunchedEffect(Unit) {
         while (true) {
-            status = ScreenSaver.status(context)
             charging = ScreenSaver.whileCharging(context)
             delay(1500)
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "Screen saver: Private Assistant clock — " + when (status) {
-                ScreenSaverStatus.ON -> "on"
-                ScreenSaverStatus.OFF -> "off"
-                ScreenSaverStatus.OTHER -> "another screen saver is chosen"
-                ScreenSaverStatus.UNKNOWN -> "can't tell"
-            },
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Note(
+    RowGroup {
+        ValueRow(
+            "Private Assistant clock",
+            if (status == ScreenSaverStatus.OTHER) "Another is chosen" else status.word(),
             when (status) {
-                ScreenSaverStatus.ON -> "After the screen timeout the tablet shows the time, the weather, what is on and the next alarm, dimmer at night." +
-                    if (charging == false) " Android starts it only while docked; choose “While charging” there for a tablet that is always plugged in." else ""
-                ScreenSaverStatus.UNKNOWN -> "Open Android's screen saver settings to check that “Private Assistant clock” is chosen."
-                else -> "In Android's screen saver settings, choose “Private Assistant clock” and switch it on, so the tablet shows the time when idle instead of going dark."
+                ScreenSaverStatus.ON -> if (charging == false) "Android starts it only while docked." else "The time, weather and what is on, when idle."
+                ScreenSaverStatus.UNKNOWN -> "Check in Android's screen saver settings."
+                else -> "Choose it in Android's screen saver settings."
             },
         )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton("Open screen saver settings") {
             ScreenSaver.settingsIntents().firstOrNull { runCatching { context.startActivity(it) }.isSuccess }
         }
     }
+    MoreInfo(
+        "After Android's screen timeout the tablet shows the time, the weather, what is on and the next alarm, dimmer at night. " +
+            "A touch brings the dashboard back; so do the wake phrase and a ringing alarm. From 22:00 to 07:00 the dashboard is dimmer too. " +
+            "For a tablet that is always plugged in, choose “While charging” in Android's setting.",
+    )
 }

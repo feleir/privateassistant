@@ -86,12 +86,16 @@ fun overviewHeading(needs: List<NeedsYou>): String = when (needs.size) {
 
 /**
  * One tile of Overview's at-a-glance grid: the value is the state ("8 lights", "Connected"); [detail] is a
- * sentence only when something is not simply working. [attention] marks a fault already on an action card.
+ * sentence only when something is not simply working. [attention] marks a fault already on an action card,
+ * which says it in full, so the tile does not say it again.
  */
 data class GlanceTile(val name: String, val value: String, val detail: String?, val section: SettingsSection, val attention: Boolean)
 
 fun glanceTiles(health: List<HealthItem>): List<GlanceTile> = health.map {
-    GlanceTile(it.name, it.glance, it.detail.takeUnless { _ -> it.ok }, it.section, attention = it.isProblem && it.showOnHome)
+    val attention = it.isProblem && it.showOnHome
+    // "Not set up" says it all; only waiting and problems need their sentence.
+    val explain = it.state == HealthItem.State.WAITING || (it.isProblem && !attention)
+    GlanceTile(it.name, it.glance, it.detail.takeIf { _ -> explain }, it.section, attention)
 }
 
 /** The routines in a word, for Overview and Your home. */

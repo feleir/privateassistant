@@ -79,16 +79,25 @@ class BackNavigationTest {
     }
 
     @Test
-    fun backStepsFromASettingsPageToStatusThenHome() {
+    fun backStepsFromASettingsPageToItsGroupThenOverviewThenHome() {
         show()
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("Privacy")[0].performClick()
+        compose.onNodeWithText("Tablet & privacy").performClick()
+        compose.onNodeWithText("Privacy").performClick()
         compose.waitForIdle()
+        // On Privacy: the list's entry, and the way back above the title.
+        assertEquals(2, count("Tablet & privacy"))
 
         back()
-        // The Status page names itself in its heading as well as in the list of sections.
-        assertEquals(2, count("Status"))
-        assertEquals("still on Settings", 1, count("Privacy"))
+        // The group's page: its title and the list's entry, and the Privacy row again.
+        assertEquals(2, count("Tablet & privacy"))
+        assertEquals("on the group's page", 1, count("Privacy"))
+
+        back()
+        // Overview: the group is only in the list now.
+        assertEquals(1, count("Tablet & privacy"))
+        assertEquals(0, count("Privacy"))
+        compose.onNodeWithText("At a glance").assertIsDisplayed()
 
         back()
         compose.onNodeWithContentDescription("Open Living Room").assertIsDisplayed()

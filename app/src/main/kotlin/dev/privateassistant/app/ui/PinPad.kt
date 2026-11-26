@@ -164,14 +164,14 @@ fun PinGate(graph: AppGraph, enabled: Boolean = true, what: String = "Settings",
  * tablet was unlocked to get here, so a plain confirmation is enough.
  */
 @Composable
-fun PinConfirmButton(graph: AppGraph, label: String, question: String, confirmLabel: String, onConfirm: () -> Unit) {
+fun PinConfirmButton(graph: AppGraph, label: String, question: String, confirmLabel: String, quiet: Boolean = false, onConfirm: () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     if (settings.pinHash == null || LocalDeviceSecure.current) {
-        ConfirmButton(label, question, confirmLabel, onConfirm)
+        ConfirmButton(label, question, confirmLabel, quiet, onConfirm)
         return
     }
     var asking by remember { mutableStateOf(false) }
-    TextButton(onClick = { asking = true }) { Text(label, color = Ink.Alert) }
+    if (quiet) QuietButton(label) { asking = true } else TextButton(onClick = { asking = true }) { Text(label, color = Ink.Alert) }
     if (asking) {
         val (message, attempt, submit) = rememberPinCheck(graph) { asking = false; onConfirm() }
         AlertDialog(
@@ -184,7 +184,7 @@ fun PinConfirmButton(graph: AppGraph, label: String, question: String, confirmLa
     }
 }
 
-/** Settings → Privacy: set, change or remove the PIN. */
+/** Settings → Tablet & privacy → PIN for Settings: set, change or remove the PIN. */
 @Composable
 fun PinSettings(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
@@ -196,15 +196,17 @@ fun PinSettings(graph: AppGraph) {
     var saved by remember { mutableStateOf(false) }
 
     val secure = LocalDeviceSecure.current
-    Text("PIN for Settings", style = MaterialTheme.typography.titleMedium)
     Note(
         when {
-            secure -> "The tablet's own screen lock protects Settings, Apps and other apps: over the lock screen only the dashboard, voice and alarms work. " +
-                "This PIN is used only if the screen lock is removed." + if (settings.pinHash == null) "" else " A PIN is set."
-            settings.pinHash == null -> "Optional. With a PIN, opening Settings or Apps and removing the lights, TV or downloads asks for it. They then stay open for five minutes. " +
-                "A screen lock set in Android's settings does this instead, and keeps the dashboard usable over the lock screen."
-            else -> "Set. Settings and Apps ask for it, and stay open for five minutes after. Removing the lights, the TV or a download also asks for it."
+            secure -> "The tablet's screen lock protects Settings now; this PIN is used only without it." + if (settings.pinHash == null) "" else " A PIN is set."
+            settings.pinHash == null -> "Optional. Settings and Apps ask for it, then stay open for five minutes."
+            else -> "Set. Settings and Apps ask for it, then stay open for five minutes."
         },
+    )
+    MoreInfo(
+        "With a PIN, opening Settings or Apps and removing the lights, the TV or a download ask for it. " +
+            "A screen lock set in Android's settings does this instead, and keeps the dashboard usable over the lock screen: " +
+            "there only the dashboard, voice and alarms work.",
     )
     if (saved) Text("PIN saved.", style = MaterialTheme.typography.bodyMedium, color = Ink.Timer)
     if (!setting) {

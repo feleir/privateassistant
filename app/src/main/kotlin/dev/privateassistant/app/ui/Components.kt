@@ -366,11 +366,14 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
     }
 }
 
-/** A button that asks before doing something that cannot be undone. */
+/**
+ * A button that asks before doing something that cannot be undone. [quiet] for a routine clear-out
+ * (a download that can be fetched again): an ordinary outlined button, not red.
+ */
 @Composable
-fun ConfirmButton(label: String, question: String, confirmLabel: String, onConfirm: () -> Unit) {
+fun ConfirmButton(label: String, question: String, confirmLabel: String, quiet: Boolean = false, onConfirm: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    TextButton(onClick = { asking = true }) { Text(label, color = Ink.Alert) }
+    if (quiet) QuietButton(label) { asking = true } else TextButton(onClick = { asking = true }) { Text(label, color = Ink.Alert) }
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },

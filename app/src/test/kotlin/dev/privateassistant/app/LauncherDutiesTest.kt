@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
 /**
  * The launcher's duties in the real [MainActivity] (UX-TIER1-AUDIT §4 #1, LCH-01, LCH-04, LCH-10):
  * the Home key and coming back after the screen saver return to the dashboard, the screen timeout is
- * Android's, the bar icons suit the palette, Settings > This tablet asks Android for the home role, and
+ * Android's, the bar icons suit the palette, Settings > Tablet & privacy asks Android for the home role, and
  * nothing sensitive opens over Android's lock screen. The policies themselves are in [LauncherPolicyTest]
  * and [LockPolicyTest].
  */
@@ -137,7 +137,7 @@ class LauncherDutiesTest {
         compose.waitForIdle()
     }
 
-    private fun settingsShown() = count("Privacy") > 0
+    private fun settingsShown() = count("Tablet & privacy") > 0
 
     @Test
     fun homeKeyClosesTheRoomPanel() {
@@ -152,7 +152,8 @@ class LauncherDutiesTest {
     @Test
     fun homeKeyLeavesSettingsForTheDashboardAndForgetsThePage() {
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("Privacy")[0].performClick()
+        compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
+        compose.onNodeWithText("Privacy").performClick()
         compose.waitForIdle()
 
         deliver(homeKey())
@@ -172,7 +173,8 @@ class LauncherDutiesTest {
     @Test
     fun comingBackAfterTheScreenSaverShowsTheDashboard() {
         openSettings()
-        compose.onAllNodesWithText("Privacy")[0].performClick()
+        compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
+        compose.onNodeWithText("Privacy").performClick()
         compose.waitForIdle()
         awayAndBack()
         assertEquals(Screen.HOME, launcher.screen)
@@ -182,13 +184,14 @@ class LauncherDutiesTest {
     @Test
     fun comingBackFromAndroidsScreenSaverSettingsKeepsThePage() {
         openSettings()
-        compose.onAllNodesWithText("This tablet")[0].performClick()
+        compose.onAllNodesWithText("Display")[0].performClick()
+        compose.onNodeWithText("Screen saver").performClick()
         compose.onNodeWithText("Open screen saver settings").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(Settings.ACTION_DREAM_SETTINGS, shadowOf(activity).nextStartedActivity?.action)
         awayAndBack()
         assertEquals(Screen.SETTINGS, launcher.screen)
-        assertEquals(SettingsSection.TABLET, launcher.section)
+        assertEquals(SettingsSection.SCREEN_SAVER, launcher.section)
     }
 
     @Test
@@ -307,7 +310,7 @@ class LauncherDutiesTest {
     @Test
     fun thisTabletAsksAndroidForTheHomeRole() {
         compose.onNodeWithText("Settings").performClick()
-        compose.onAllNodesWithText("This tablet")[0].performClick()
+        compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
         compose.onNodeWithText("Make this the home screen").performScrollTo().performClick()
         compose.waitForIdle()
         val started = shadowOf(activity).nextStartedActivityForResult

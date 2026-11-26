@@ -453,7 +453,7 @@ private fun SwitchBinder(graph: AppGraph, bound: RoutineTrigger.WallSwitch?, onB
                     ChoiceChip("Hold", bound.action == RoutineTrigger.LONG_PRESS, { onBind(bound.copy(action = RoutineTrigger.LONG_PRESS)) })
                 }
             }
-            if (b == ButtonBinding.NothingHeard) Problem("No button press reached the tablet in 30 seconds. Check that the lights are connected; Settings → Status lists every press that arrives.")
+            if (b == ButtonBinding.NothingHeard) Problem("No button press reached the tablet in 30 seconds. Check that the lights are connected; Settings → Your home → Lights lists every press that arrives.")
             QuietButton(if (bound == null) "Press the button now" else "Choose another button") { graph.routines.listenForButton() }
             Note("The button keeps doing whatever it does in the Casambi app as well.")
         }
@@ -461,7 +461,7 @@ private fun SwitchBinder(graph: AppGraph, bound: RoutineTrigger.WallSwitch?, onB
 }
 
 /**
- * "Allow Do Not Disturb access", on Status, on the routine list and in the Do Not Disturb step:
+ * "Allow Do Not Disturb access", on the routine list and in the Do Not Disturb step (Overview has it as an action card):
  * shown while a routine that is on turns Do Not Disturb on (or [always]) and Android has not allowed
  * it. Not a fault of the home, so Home never mentions it. Checked again on coming back from Android's settings.
  */
@@ -489,17 +489,49 @@ fun DndAccessRow(graph: AppGraph, always: Boolean = false) {
     }
 }
 
-/** Settings → Status: the last presses heard, to prove they reach the tablet at all. */
+/**
+ * The routine that needs Do Not Disturb access while Android has not given it, for Overview's action card;
+ * null when none does or access is given. Checked again on coming back from Android's settings.
+ */
+@Composable
+fun rememberDndRequest(graph: AppGraph): String? {
+    val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
+    var granted by remember { mutableStateOf(graph.routines.dndAccessGranted) }
+    LifecycleResumeEffect(Unit) {
+        granted = graph.routines.dndAccessGranted
+        onPauseOrDispose {}
+    }
+    if (granted || !graph.routines.usesDoNotDisturb(routines)) return null
+    return routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name ?: "A routine"
+}
+
+/** Settings → Tablet & privacy: Do Not Disturb access as a value, or the button that asks for it. */
+@Composable
+fun DndAccessValueRow(graph: AppGraph) {
+    val context = LocalContext.current
+    val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
+    var granted by remember { mutableStateOf(graph.routines.dndAccessGranted) }
+    LifecycleResumeEffect(Unit) {
+        granted = graph.routines.dndAccessGranted
+        onPauseOrDispose {}
+    }
+    val needed = graph.routines.usesDoNotDisturb(routines)
+    when {
+        granted -> ValueRow("Do Not Disturb access", "Allowed", "Lets routines silence the tablet overnight.")
+        needed -> ValueRow("Do Not Disturb access", null, "A routine silences the tablet overnight.") { BigButton("Allow") { AndroidDnd.openAccessSettings(context) } }
+        else -> ValueRow("Do Not Disturb access", null, "Not needed by any routine yet.") { QuietButton("Allow") { AndroidDnd.openAccessSettings(context) } }
+    }
+}
+
+/** Settings → Your home → Lights: the last wall-switch presses heard, to prove they reach the tablet at all. */
 @Composable
 fun SwitchPressesSection(graph: AppGraph) {
     val presses by graph.routines.recentPresses.collectAsStateWithLifecycle()
     HorizontalDivider(color = Ink.Hairline)
     SubHeading("Wall switches")
     if (presses.isEmpty()) {
-        Note(
-            "No button presses have reached this tablet since it started. Press a button on a Casambi wall switch and it should appear here within a second. " +
-                "Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.",
-        )
+        Note("No button presses have reached this tablet yet. Press one on a Casambi wall switch to check.")
+        MoreInfo("A press should appear here within a second. Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.")
         return
     }
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.ENGLISH) }

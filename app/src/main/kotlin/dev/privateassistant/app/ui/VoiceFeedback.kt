@@ -93,7 +93,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.exp
 
 /**
- * How the screen shows a voice request, chosen in Settings → Voice → Voice feedback. All four read the same
+ * How the screen shows a voice request, chosen in Settings → Display → Voice feedback. All four read the same
  * [VoiceView]; only the drawing differs. The assistant bar is there in every case.
  */
 enum class VoiceFeedbackStyle(val key: String, val label: String, val description: String) {

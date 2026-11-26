@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 /**
  * The tablet's screen saver: the app's idle clock (time, date, temperature, what is on, the next alarm,
  * timers), started by Android after the screen timeout while charging. It is chosen in Android's
- * Settings → Display → Screen saver (Settings → This tablet links there; docs/TESTING.md has the adb way).
+ * Settings → Display → Screen saver (Settings → Display → Screen saver links there; docs/TESTING.md has the adb way).
  *
  * Not interactive: a touch ends it and shows whatever was in front, the dashboard as the home app.
  * The wake phrase (the voice service keeps listening) and a ringing alarm end it too and bring the

@@ -163,7 +163,7 @@ class TvController(
                     )
                 }.collect { _devices.value = listOf(it) }
             }
-            // Every app the TV shows becomes one of the household's TV apps (Settings → TV).
+            // Every app the TV shows becomes one of the household's TV apps (Settings → Your home → TV apps).
             launch { r.currentApp.collect { pkg -> learn(pkg) } }
             // If the TV stops answering, it may have a new address: look for it by name.
             launch {

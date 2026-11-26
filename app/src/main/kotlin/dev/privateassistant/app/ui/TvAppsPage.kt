@@ -34,18 +34,23 @@ import dev.privateassistant.core.TvApps
 /**
  * Settings → TV, below the paired TV: the household's TV apps. They are learned from what the TV shows,
  * and their names are what the remote's buttons and voice use. Rename, hide, remove, or add one by name
- * (from [TvAppCatalog]) or by package.
+ * (from [TvAppCatalog]) or by package. [standalone] is Settings → Your home → TV apps, a page of its own
+ * with its title above; otherwise it follows the paired TV in setup.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TvAppsSection(graph: AppGraph) {
+fun TvAppsSection(graph: AppGraph, standalone: Boolean = false) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val apps = settings.home.tvApps
     fun edit(transform: (List<TvApp>) -> List<TvApp>) = graph.settings.update { it.copy(home = it.home.copy(tvApps = transform(it.home.tvApps))) }
 
-    HorizontalDivider(color = Ink.Hairline)
-    Text("TV apps", style = MaterialTheme.typography.headlineSmall)
-    Note("Apps opened on the TV are added here by themselves. Their names are what the remote shows and what you say, as in “open Netflix”. Hidden apps stay off the remote and out of the assistant's list.")
+    if (standalone) {
+        Note("Learned from what the TV opens. Their names are what the remote shows and what you say.")
+    } else {
+        HorizontalDivider(color = Ink.Hairline)
+        Text("TV apps", style = MaterialTheme.typography.headlineSmall)
+        Note("Apps opened on the TV are added here by themselves. Their names are what the remote shows and what you say, as in “open Netflix”. Hidden apps stay off the remote and out of the assistant's list.")
+    }
     // Most recent first, in the order they had when the page was opened: rows never jump under a finger.
     val order = remember { apps.sortedByDescending { it.lastUsedAt }.map { it.packageName } }
     val rows = apps.sortedWith(compareBy<TvApp> { order.indexOf(it.packageName).let { i -> if (i < 0) -1 else i } }.thenByDescending { it.lastUsedAt })
