@@ -240,6 +240,15 @@ private fun TabletPage(graph: AppGraph) {
             }
         }
     }
+    SubHeading("Home layout")
+    Note("What Home puts first. Every layout has the same rooms, scenes, timers and lists; brightness is always one tap away in a room.")
+    val homeLayout = HomeLayout.fromKey(settings.homeLayout)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (layout in HomeLayout.entries) {
+            ChoiceChip(layout.label, homeLayout == layout, { graph.settings.update { it.copy(homeLayout = layout.key) } })
+        }
+    }
+    Note(homeLayout.description)
     HorizontalDivider(color = Ink.Hairline)
     SubHeading("Weather")
     WeatherSetup(graph)
