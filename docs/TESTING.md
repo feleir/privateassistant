@@ -30,6 +30,17 @@ Then on Home:
 - Settings → Advanced → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
 - Settings → Status should show every row as Working.
 
+## Tests on the laptop
+
+The JVM suites need no tablet (JDK 21; the Android SDK is at `~/Library/Android/sdk` on the owner's Mac):
+
+```
+export ANDROID_HOME=~/Library/Android/sdk
+./gradlew test
+```
+
+That runs every module's unit tests, including the app's Robolectric and screenshot tests. The screenshot tests re-render every PNG in `docs/ux/` (`proposed/` and `current/`), so after a run restore the ones a change did not mean to alter (`git checkout -- docs/ux` and keep only the intended ones). `./gradlew :app:compileDebugAndroidTestKotlin` checks that the on-device benchmarks still compile, without a tablet. The language tiers (which model answers, and the order models are loaded and released in) are covered by `LanguageTiersTest`, with fake models.
+
 ## Measuring the assistant
 
 Settings → Advanced → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
@@ -130,6 +141,33 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 ```
 
 The marker must hold the file's SHA-256 as pinned in `ModelCatalog.LLM`, so check the file with `shasum -a 256` first. The app reads markers only at start-up, which is why it is stopped afterwards.
+
+### Installing the command tier (FunctionGemma v2)
+
+The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 conversion, `functiongemma-home_q8_ekv1024.litertlm` (284,117,632 bytes, SHA-256 `b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/`.
+
+```
+F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/functiongemma-home_q8_ekv1024.litertlm
+shasum -a 256 $F
+adb push $F /data/local/tmp/command.litertlm
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
+adb shell rm /data/local/tmp/command.litertlm
+adb shell am force-stop --user 10 dev.privateassistant.app
+adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+```
+
+No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place. Writing the marker by hand as for Gemma above (`echo download:b69cde54…556c > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Advanced → Fast language model → **From file** does the same from a copy on the tablet.
+
+Then check:
+
+- `adb logcat -s CommandTier Assistant`: `Language model loaded on CPU, context 1024` (tag `CommandTier`) a few seconds after start, before any request.
+- Settings → Advanced → Downloaded files: "Fast language model · 284 MB", Installed.
+- Type `make it cosy in the living room`. The log line names the tier: `Request: language model (FunctionGemma), done, tools …, … ms`. A request the command model handles still logs `Request: command model, …`.
+- With Settings → Advanced → "Answer general questions" off (the default), `who wrote Hamlet` gets the fixed reply listing what the assistant can do and loads nothing. With it on, Gemma 4 loads for the answer (`Request: language model (Gemma 4 chat), …`): FunctionGemma is released first and loaded again right after the reply, so `dumpsys meminfo dev.privateassistant.app` should never show both (about 3.5 GB).
+
+To remove it, Settings → Remove, or delete `files/models/command.litertlm` and `files/models/.command.ready` and restart the app: everything then goes to Gemma 4 compact, as before.
+
+`DeviceBenchmark#languageModel` runs the app's own route, so with this file installed it measures FunctionGemma as the command tier (its first report line says whether the tier is installed); use `-e skipUnderstanding false` for the whole stack.
 
 ## Home key, reboot and power cut
 

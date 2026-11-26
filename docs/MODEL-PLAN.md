@@ -12,7 +12,7 @@ This is the hand-over for the next steps on the owner's MacBook M2.
 
 **Update, 25 November 2026: the app ships the compact command format v4.** The whole stack on blind set 2 went from 26 wrong actions to 10 and from 73% to 85% right ("The whole stack on blind set 2"). On the tablet a Gemma command takes 2.6 s and a cold start 22–33 s, at about 2.2–2.6 GB ("The shipped stack").
 
-**Update, 26 November 2026: FunctionGemma 270M round 2.** Fine-tuned on many more wordings, it beats Gemma 4 compact as the command tier: blind set 2, model alone 79% right and 11 wrong actions against 72% and 16; whole stack 86% and 8 against 85% and 10; 0.93 s and ~0.9 GB on the tablet. Not wired into the app yet ("FunctionGemma round 2").
+**Update, 26 November 2026: FunctionGemma 270M round 2.** Fine-tuned on many more wordings, it beats Gemma 4 compact as the command tier: blind set 2, model alone 79% right and 11 wrong actions against 72% and 16; whole stack 86% and 8 against 85% and 10; 0.93 s and ~0.9 GB on the tablet ("FunctionGemma round 2"). Wired into the app as the resident command tier on 26 November, not yet measured there ("In the app").
 
 **Update, night of 25–26 November 2026: a small reply writer was measured** ("Reply writer"). Neither Gemma 3 270M nor Gemma 3 1B, used without training, words replies better than the tools' own sentences at a cost the tablet can carry. The setting stays off. The cheap way forward is to teach FunctionGemma the reply task too. General questions are off by default: they get a fixed reply listing what the assistant can do.
 
@@ -452,16 +452,43 @@ in this run). Wrong actions are within noise of the shipped stack at n=154 but i
 the time per request and about a third of the memory.
 
 **Next for this tier:**
-1. **Wire it into the app** as the command tier: `CompactEngine(Style.SHORT, chatEngine = Gemma)` already exists. Still
-   needed: a model catalogue entry and download (Gemma Terms, gated on Hugging Face), keeping it resident (~0.9 GB)
-   while Gemma loads only for `chat` and unloads after 2 idle minutes. FunctionGemma and Gemma together would be about
-   3.5 GB, so unload FunctionGemma while Gemma is loaded, or measure both on the tablet first.
+1. **Wire it into the app** as the command tier. **Done 26 November**, see "In the app" below; the file is installed by
+   hand until it is hosted.
 2. **Measure the whole stack on the tablet** (`DeviceBenchmark#languageModel` with FunctionGemma, `skipUnderstanding
    false`), including the cold start when a `chat` hand-over has to load Gemma.
 3. **Do-nothing and ambiguous requests are what is left:** all 8 whole-stack wrong actions on blind set 2 are there.
    Blind set 2 has now been used for this decision, so the next data round needs a new dev set from other wordings
    and a **blind set 3** for its decision.
 4. With Gemma only for chat, its prompt can shrink and the context return to 2,048 (revised step 5 below).
+
+### In the app: FunctionGemma as the command tier (26 November)
+
+The app now runs the stack `llmeval --rules on --format short --chat-model` scored, with the same code:
+`CompactEngine(FunctionGemma, Style.SHORT, chatEngine = Gemma 4)` (`app/.../llm/AssistantLanguageModel.kt`).
+
+- **Route.** The command model first, unchanged. What it passes on goes to FunctionGemma with
+  `CompactFormat.shortPrompt`. Its lines go through the same `CompactCalls` schema check, value normalisation and
+  `ActionVeto` as Gemma's did; an invented action is refused, not rewritten. `ask(...)` is spoken as a question back
+  (outcome `asked`, the question kept in the history for the answer), `none` is `declined`. `chat` is the fixed
+  capability reply, or with Settings → Advanced → "Answer general questions" on (default off), Gemma 4 E2B answers.
+  Native tool declarations (diagnosis) still use Gemma 4.
+- **Memory.** FunctionGemma is loaded in the background at start, once its file is installed, and its instructions
+  read; again when the home's names change. It is never released for idleness (context 1,024, the converted file's
+  KV cache; at most 128 tokens an answer; CPU). The two models are never loaded together (~3.5 GB): every session
+  holds one slot, FunctionGemma is released before Gemma loads, and right after Gemma's answer Gemma is released and
+  FunctionGemma loaded again with its instructions read. "Getting ready…" shows only when a request has to wait for a
+  load. `LanguageTiersTest` checks the routes and this order with fake models.
+- **Without the file**, everything goes to Gemma 4 compact v4 as before, with its 2-minute idle unload.
+- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 284 MB, Gemma Terms), pinned to the v2
+  conversion's SHA-256. It is not hosted anywhere, so its Download fails with a note; it is installed with "From file"
+  or copied with adb ([TESTING.md](TESTING.md), "Installing the command tier"), and a copied file is checked once at
+  start and then counts as installed.
+- **Log.** `Request: language model (FunctionGemma), done, tools control_lights, 950 ms`; the other tiers are
+  `Gemma 4 chat`, `Gemma 4 compact` and `Gemma 4 native tools`.
+
+**Not measured yet:** the whole stack on the tablet (`DeviceBenchmark#languageModel -e skipUnderstanding false` now
+runs this route when the file is installed), resident memory over a day, and the time a `chat` answer takes with
+the swap (Gemma cold plus FunctionGemma's reload, ~2.6 s, after the answer).
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
@@ -594,7 +621,7 @@ What the replies look like:
 - "Answer general questions": off gives a `chat` answer the fixed reply `CompactEngine.GENERAL_QUESTIONS_OFF_REPLY`,
   which lists what the assistant can do. On, Gemma 4 E2B answers as before.
 
-Gemma 4 code is untouched: it still handles what the command model passes on until FunctionGemma is wired in.
+Gemma 4 code is untouched: it handles what the command model passes on when FunctionGemma is not installed ("In the app").
 
 ## Revised next steps (24 November, after the tablet measurements)
 
@@ -635,7 +662,8 @@ Each request goes through these stages in order:
    - It reads the intent and the slots, and acts only above a confidence threshold of 0.88.
    - It is plain Kotlin, with no ONNX Runtime; [NLU.md](NLU.md) explains why.
 2. **The owner's routine phrases.** "Goodnight" or "movie time" runs a routine, by exact lookup. This comes after the command model, so a routine phrase can never take over a device command.
-3. **Gemma 4 E2B** through LiteRT-LM, for everything else.
+3. **FunctionGemma 270M (fine-tuned), when installed**, for everything else, with Gemma 4 only for general questions: see "In the app" under "Measured on the tablet". Without it:
+4. **Gemma 4 E2B** through LiteRT-LM, for everything else.
    - Since 25 November it uses the **compact command format v4** (`CompactEngine`, wired in `app/.../llm/AssistantLanguageModel.kt`): one command line per action, parsed and checked against the tools' schemas. A `chat` answer goes to a short chat conversation on the same engine. The instructions are about 1,800 tokens on blind set 2's home (native: about 2,450), with a 3,072-token context.
    - Native tool declarations are still there for diagnosis: Settings → Advanced → "Use the language model's older command format".
    - After successful home actions the tools' own confirmations are spoken, with no second model turn.
