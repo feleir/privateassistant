@@ -158,7 +158,7 @@ class LauncherPolicyTest {
     /** The awake dashboard dims at 22:00 and comes back to the system's own brightness at 07:00. */
     @Test
     fun theDashboardFollowsNightAsItChanges() {
-        graph.settings.update { it.copy(onboardingDone = true, theme = "midnight", firstUseAtMillis = 1L, voiceEnabled = false) }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, theme = "midnight", firstUseAtMillis = 1L, voiceEnabled = false) }
         val levels = mutableListOf<Float?>()
         var night by mutableStateOf(false)
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, onScreenBrightness = { levels += it }, nightOverride = night) }
@@ -177,7 +177,7 @@ class LauncherPolicyTest {
     /** No keep-screen-on while idle, so Android's timeout and screen saver apply; on while talking or ringing. */
     @Test
     fun theScreenIsKeptOnOnlyWhileBusy() {
-        graph.settings.update { it.copy(onboardingDone = true, theme = "midnight", firstUseAtMillis = 1L, voiceEnabled = false) }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, theme = "midnight", firstUseAtMillis = 1L, voiceEnabled = false) }
         val keep = mutableListOf<Boolean>()
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, onKeepScreenOn = { keep += it }) }
         compose.waitForIdle()

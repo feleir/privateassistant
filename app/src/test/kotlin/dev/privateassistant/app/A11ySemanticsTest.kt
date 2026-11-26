@@ -74,7 +74,7 @@ class A11ySemanticsTest {
             Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)
@@ -120,7 +120,7 @@ class A11ySemanticsTest {
         assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().size >= 4)
     }
 
-    /** General questions by lookup are switched on under Tablet & privacy → Privacy, where the decline says they are; off at first. */
+    /** General questions by lookup are switched under Tablet & privacy → Privacy, where the decline says they are. */
     @Test
     fun lookingThingsUpOnlineIsASwitchOnThePrivacyPage() {
         show()
@@ -130,10 +130,11 @@ class A11ySemanticsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Privacy").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Only the question is sent", substring = true).assertExists()
+        compose.onNodeWithText("Only the words of the question are sent", substring = true).assertExists()
         compose.onNodeWithText("Look things up online").performClick()
         compose.waitForIdle()
         assertTrue(graph.settings.value.lookUpOnline)
+        assertTrue("the switch is a choice too", graph.settings.value.lookupChoiceMade)
         assertTrue("the decline names this place", "Tablet and privacy, then Privacy" in dev.privateassistant.assistant.GeneralQuestions.SWITCHED_OFF_REPLY)
         graph.settings.update { it.copy(lookUpOnline = false) }
     }

@@ -145,7 +145,7 @@ class AppGraph(context: Context) {
             RunRoutineTool(routines.engine),
             // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
             // nothing calls them, and the short prompt does not list them.
-        ) + timeAndLists.tools + KitchenTools.all(),
+        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 
     /**
@@ -365,7 +365,7 @@ class AppGraph(context: Context) {
     private fun keepForecastUpdated() {
         watchNetwork()
         scope.launch {
-            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.useFahrenheit) }
+            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.usMeasures) }
                 .distinctUntilChanged()
                 .collectLatest { (lat, lon, fahrenheit) ->
                     if (weatherPreview) return@collectLatest

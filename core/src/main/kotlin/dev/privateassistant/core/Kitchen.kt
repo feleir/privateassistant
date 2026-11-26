@@ -16,11 +16,13 @@ import kotlin.math.roundToLong
 /**
  * The units [ConvertUnitsTool] knows, with the size of each in millilitres or grams.
  *
- * Sources: the cup, tablespoon, teaspoon and fluid ounce are the US *legal* (labelling) measures, 240, 15, 5 and 30 ml
- * (US FDA, 21 CFR 101.9(b)(5)(viii)); they keep 1 cup = 16 tablespoons = 48 teaspoons exact. The customary US cup is
- * 236.6 ml and the metric (UK, Australian) cup 250 ml, both within 4%. The ounce (28.349523125 g) and the pound
- * (453.59237 g) are exact by the 1959 international yard and pound agreement. Gas marks: 1 is 275 °F, each mark
- * 25 °F more, ½ is 250 °F and ¼ is 225 °F (the British gas mark scale; Wikipedia, "Gas mark").
+ * The cup depends on the household's [MeasurementSystem] ([sizeOf]): metric, the default, is the metric (UK,
+ * Australian) cup of 250 ml; US is the US *legal* (labelling) cup of 240 ml (US FDA, 21 CFR 101.9(b)(5)(viii)). The
+ * customary US cup, 236.6 ml, is within 2% of the legal one. The tablespoon, teaspoon and fluid ounce are 15, 5 and
+ * 30 ml in both (the US legal measures; the metric tablespoon and teaspoon are the same 15 and 5 ml), so in US
+ * measures 1 cup = 16 tablespoons = 48 teaspoons exactly. The ounce (28.349523125 g) and the pound (453.59237 g) are
+ * exact by the 1959 international yard and pound agreement. Gas marks: 1 is 275 °F, each mark 25 °F more, ½ is
+ * 250 °F and ¼ is 225 °F (the British gas mark scale; Wikipedia, "Gas mark").
  */
 object KitchenUnits {
     enum class Kind { VOLUME, WEIGHT, TEMPERATURE }
@@ -28,7 +30,7 @@ object KitchenUnits {
     class Measure(
         val key: String,
         val kind: Kind,
-        /** Millilitres or grams in one unit; unused for temperatures. */
+        /** Millilitres or grams in one unit; unused for temperatures. The cup's is the US one: see [sizeOf]. */
         val size: Double,
         val singular: String,
         val plural: String,
@@ -62,12 +64,45 @@ object KitchenUnits {
         return units.firstOrNull { it.key.replace('_', ' ') == n } ?: units.firstOrNull { n in it.aliases }
     }
 
+    /** Millilitres or grams in one [unit] in [system]'s measures: only the cup differs. */
+    fun sizeOf(unit: Measure, system: MeasurementSystem): Double = if (unit.key == "cup") system.cupMl else unit.size
+
+    private fun unit(key: String) = units.first { it.key == key }
+
+    /** The units [system] itself answers in, for each kind; the others are the other system's. */
+    private fun isOwn(unit: Measure, system: MeasurementSystem): Boolean = when (system) {
+        MeasurementSystem.METRIC -> unit.key in setOf("millilitre", "litre", "gram", "kilogram", "celsius")
+        MeasurementSystem.US -> unit.key in setOf("cup", "tablespoon", "teaspoon", "fluid_ounce", "ounce", "pound", "fahrenheit")
+    }
+
+    /**
+     * The unit to answer in when the user named none: [system]'s own for [from]'s kind, sized to the amount ([base] in
+     * millilitres or grams). When [from] is already one of [system]'s own units the other system's is used, so
+     * "180 degrees Celsius" still gets an answer in metric.
+     */
+    fun defaultTarget(from: Measure, base: Double, system: MeasurementSystem): Measure {
+        val answerIn = if (isOwn(from, system)) MeasurementSystem.entries.first { it != system } else system
+        return when (from.kind) {
+            Kind.TEMPERATURE -> unit(if (answerIn == MeasurementSystem.METRIC) "celsius" else "fahrenheit")
+            Kind.WEIGHT -> when (answerIn) {
+                MeasurementSystem.METRIC -> unit(if (base >= 1000) "kilogram" else "gram")
+                MeasurementSystem.US -> unit(if (base >= unit("pound").size) "pound" else "ounce")
+            }
+            Kind.VOLUME -> when (answerIn) {
+                MeasurementSystem.METRIC -> unit(if (base >= 1000) "litre" else "millilitre")
+                // A quarter of a cup or more in cups, then tablespoons, then teaspoons.
+                MeasurementSystem.US -> unit(if (base >= system.cupMl / 4) "cup" else if (base >= 15) "tablespoon" else "teaspoon")
+            }
+        }
+    }
+
     /** Fahrenheit for each gas mark (¼, ½, then 1 to 10). */
     val gasMarks: List<Pair<Double, Double>> = listOf(0.25 to 225.0, 0.5 to 250.0) + (1..10).map { it.toDouble() to 250.0 + 25 * it }
 }
 
 /**
- * Grams in one cup (240 ml) of the ingredients [ConvertUnitsTool] can turn between weight and volume.
+ * Grams in one US cup (240 ml, [TABLE_CUP_ML]) of the ingredients [ConvertUnitsTool] can turn between weight and
+ * volume. The tool uses them per millilitre, so a metric cup (250 ml) of flour is 125 g: one table for both systems.
  *
  * Sources: plain (all-purpose) flour, spooned and levelled, 120 g (King Arthur Baking, "Ingredient weight chart");
  * granulated sugar 200 g, butter 227 g (two US sticks), raw long-grain white rice 185 g and whole milk 244 g a cup
@@ -75,7 +110,12 @@ object KitchenUnits {
  * answers say "about" when rounded.
  */
 object Ingredients {
-    class Ingredient(val key: String, val gramsPerCup: Double, val aliases: Set<String>)
+    /** The cup [Ingredient.gramsPerCup] is measured in. */
+    const val TABLE_CUP_ML = 240.0
+
+    class Ingredient(val key: String, val gramsPerCup: Double, val aliases: Set<String>) {
+        val gramsPerMl: Double get() = gramsPerCup / TABLE_CUP_ML
+    }
 
     val all = listOf(
         Ingredient("flour", 120.0, setOf("plain flour", "all-purpose flour", "all purpose flour", "white flour", "wheat flour")),
@@ -93,8 +133,11 @@ object Ingredients {
     }
 }
 
-/** Converts cooking amounts and oven temperatures ([KitchenUnits], [Ingredients]). The answer is a spoken sentence. */
-class ConvertUnitsTool : Tool {
+/**
+ * Converts cooking amounts and oven temperatures ([KitchenUnits], [Ingredients]). The answer is a spoken sentence.
+ * [measurement] is the household's choice: what "cup" means, and the units of the answer when none is asked for.
+ */
+class ConvertUnitsTool(private val measurement: () -> MeasurementSystem = { MeasurementSystem.METRIC }) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Convert a cooking amount or an oven temperature between units: cups, spoons, millilitres, litres, grams, " +
@@ -103,22 +146,25 @@ class ConvertUnitsTool : Tool {
         schema {
             string("amount", "How much, as said: a number such as 2, 1.5 or 1/2", required = true)
             string("from", "The unit of the amount", required = true, enum = KitchenUnits.keys)
-            string("to", "The unit wanted", required = true, enum = KitchenUnits.keys)
+            string("to", "The unit wanted; leave out when none was named, for the household's own units", enum = KitchenUnits.keys)
             string("ingredient", "Only between weight and volume: what is measured", enum = Ingredients.keys)
         },
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult {
+        val system = measurement()
         val amountText = args.str("amount") ?: return ToolResult(false, "How much should I convert?")
         val from = KitchenUnits.find(args.str("from")) ?: return unknownUnit(args.str("from"))
-        val to = KitchenUnits.find(args.str("to")) ?: return unknownUnit(args.str("to"))
         val amount = Amounts.parse(amountText) ?: return ToolResult(false, "I didn't catch the amount to convert.")
+        // A unit the user named always wins; with none, the answer is in the household's measures.
+        val to = args.str("to")?.let { KitchenUnits.find(it) ?: return unknownUnit(it) }
+            ?: KitchenUnits.defaultTarget(from, amount * KitchenUnits.sizeOf(from, system), system)
         val temperature = from.kind == KitchenUnits.Kind.TEMPERATURE
         if (amount < 0 && !temperature) return ToolResult(false, "I can't convert a negative amount.")
         if (temperature != (to.kind == KitchenUnits.Kind.TEMPERATURE)) {
             return ToolResult(false, "I can't convert between a temperature and an amount.")
         }
-        return if (temperature) temperature(amount, from, to) else amount(amount, from, to, args.str("ingredient"))
+        return if (temperature) temperature(amount, from, to) else amount(amount, from, to, args.str("ingredient"), system)
     }
 
     private fun unknownUnit(name: String?) = ToolResult(
@@ -126,19 +172,20 @@ class ConvertUnitsTool : Tool {
         "I don't know the unit ${name ?: "you said"}. I can do cups, spoons, millilitres, litres, grams, kilograms, ounces, pounds, degrees and gas marks.",
     )
 
-    private fun amount(amount: Double, from: KitchenUnits.Measure, to: KitchenUnits.Measure, ingredientName: String?): ToolResult {
+    private fun amount(amount: Double, from: KitchenUnits.Measure, to: KitchenUnits.Measure, ingredientName: String?, system: MeasurementSystem): ToolResult {
         val same = from.kind == to.kind
         val ingredient = if (same) null else Ingredients.find(ingredientName) ?: return ToolResult(
             false,
             (if (ingredientName == null) "To turn weight into volume I need the ingredient." else "I don't know how much a cup of $ingredientName weighs.") +
                 " I know flour, sugar, butter, rice and milk.",
         )
-        val base = amount * from.size
+        val base = amount * KitchenUnits.sizeOf(from, system)
+        val toSize = KitchenUnits.sizeOf(to, system)
         val result = when {
-            same -> base / to.size
-            // Volume to weight: millilitres to cups, cups to grams.
-            from.kind == KitchenUnits.Kind.VOLUME -> base / CUP_ML * ingredient!!.gramsPerCup / to.size
-            else -> base / ingredient!!.gramsPerCup * CUP_ML / to.size
+            same -> base / toSize
+            // Volume to weight: millilitres to grams, by the ingredient's weight per millilitre.
+            from.kind == KitchenUnits.Kind.VOLUME -> base * ingredient!!.gramsPerMl / toSize
+            else -> base / ingredient!!.gramsPerMl / toSize
         }
         val of = if (ingredient != null) " of ${ingredientName!!.trim().lowercase()}" else ""
         val (spoken, exact) = Amounts.speak(result, to)
@@ -174,7 +221,6 @@ class ConvertUnitsTool : Tool {
 
     companion object {
         const val NAME = "convert_units"
-        private const val CUP_ML = 240.0
     }
 }
 
@@ -309,11 +355,11 @@ object CookingTimes {
         ),
         Food(
             "potatoes", setOf("potato", "boiled potatoes", "baked potato", "jacket potato", "roast potatoes", "new potatoes", "mashed potatoes"),
-            "Potatoes take 15 to 20 minutes boiled in chunks, 45 minutes to 1 hour roasted at 200 degrees Celsius, and 1 hour to 1 hour 15 baked whole at 200 degrees.",
+            "Potatoes take 15 to 20 minutes boiled in chunks, 45 minutes to 1 hour roasted at [200 degrees Celsius|400 degrees Fahrenheit], and 1 hour to 1 hour 15 baked whole at [200 degrees|400 degrees].",
             mapOf(
                 "boiled" to "Potatoes take 15 to 20 minutes boiled in chunks, until a knife slides in easily.",
-                "roast" to "Roast potatoes take 45 minutes to 1 hour at 200 degrees Celsius, turned once.",
-                "baked" to "A baked potato takes 1 hour to 1 hour 15 minutes at 200 degrees Celsius.",
+                "roast" to "Roast potatoes take 45 minutes to 1 hour at [200 degrees Celsius|400 degrees Fahrenheit], turned once.",
+                "baked" to "A baked potato takes 1 hour to 1 hour 15 minutes at [200 degrees Celsius|400 degrees Fahrenheit].",
             ),
             mapOf("roasted" to "roast", "jacket" to "baked", "mashed" to "boiled", "boil" to "boiled", "bake" to "baked"),
         ),
@@ -328,20 +374,20 @@ object CookingTimes {
         Food("corn", setOf("corn on the cob", "sweetcorn", "sweet corn"), "Corn on the cob takes 5 to 7 minutes boiled."),
         Food(
             "chicken_breast", setOf("chicken breast", "chicken breasts", "chicken"),
-            "A chicken breast takes 20 to 25 minutes in the oven at 200 degrees Celsius, until it is 74 degrees Celsius in the middle.",
+            "A chicken breast takes 20 to 25 minutes in the oven at [200 degrees Celsius|400 degrees Fahrenheit], until it is [74 degrees Celsius|165 degrees Fahrenheit] in the middle.",
         ),
         Food(
             "whole_chicken", setOf("whole chicken", "roast chicken"),
-            "A whole chicken takes about 20 minutes per 450 grams plus 20 minutes at 190 degrees Celsius, until it is 74 degrees Celsius in the thickest part.",
+            "A whole chicken takes about 20 minutes per [450 grams|pound] plus 20 minutes at [190 degrees Celsius|375 degrees Fahrenheit], until it is [74 degrees Celsius|165 degrees Fahrenheit] in the thickest part.",
         ),
-        Food("salmon", setOf("salmon fillet", "salmon fillets", "fish"), "A salmon fillet takes 12 to 15 minutes in the oven at 200 degrees Celsius."),
+        Food("salmon", setOf("salmon fillet", "salmon fillets", "fish"), "A salmon fillet takes 12 to 15 minutes in the oven at [200 degrees Celsius|400 degrees Fahrenheit]."),
         Food(
             "steak", setOf("steaks"),
-            "A steak 2 centimetres thick takes about 2 minutes a side for rare, 3 to 4 for medium and 5 to 6 for well done, in a very hot pan. Rest it for 5 minutes.",
+            "A steak [2 centimetres|three quarters of an inch] thick takes about 2 minutes a side for rare, 3 to 4 for medium and 5 to 6 for well done, in a very hot pan. Rest it for 5 minutes.",
             mapOf(
-                "rare" to "A steak 2 centimetres thick takes about 2 minutes a side for rare, in a very hot pan. Rest it for 5 minutes.",
-                "medium" to "A steak 2 centimetres thick takes 3 to 4 minutes a side for medium, in a very hot pan. Rest it for 5 minutes.",
-                "well_done" to "A steak 2 centimetres thick takes 5 to 6 minutes a side for well done, in a very hot pan. Rest it for 5 minutes.",
+                "rare" to "A steak [2 centimetres|three quarters of an inch] thick takes about 2 minutes a side for rare, in a very hot pan. Rest it for 5 minutes.",
+                "medium" to "A steak [2 centimetres|three quarters of an inch] thick takes 3 to 4 minutes a side for medium, in a very hot pan. Rest it for 5 minutes.",
+                "well_done" to "A steak [2 centimetres|three quarters of an inch] thick takes 5 to 6 minutes a side for well done, in a very hot pan. Rest it for 5 minutes.",
             ),
             mapOf("well done" to "well_done", "medium rare" to "medium"),
         ),
@@ -359,17 +405,24 @@ object CookingTimes {
         return foods.firstOrNull { it.key.replace('_', ' ') == n || n in it.aliases }
     }
 
-    /** The sentence for [food] cooked [style]: that style's, or everything known about the food. */
-    fun answer(food: Food, style: String?, asked: String?): String {
+    /**
+     * The sentence for [food] cooked [style]: that style's, or everything known about the food, in [system]'s measures.
+     * The table writes each measure as "[metric|US]"; the US oven temperatures are the usual round settings (200 °C is
+     * given as 400 °F, 190 °C as 375 °F), 74 °C is 165 °F, 450 g a pound and 2 cm three quarters of an inch.
+     */
+    fun answer(food: Food, style: String?, asked: String?, system: MeasurementSystem = MeasurementSystem.METRIC): String {
         val s = style?.trim()?.lowercase()
         val fromName = asked?.trim()?.lowercase()?.split(' ')?.firstOrNull { it in food.styles }
         val key = s?.let { food.styleAliases[it] ?: it.replace(' ', '_').takeIf { k -> k in food.styles } } ?: fromName
-        return key?.let { food.styles[it] } ?: food.general
+        val sentence = key?.let { food.styles[it] } ?: food.general
+        return MEASURE.replace(sentence) { m -> m.groupValues[if (system == MeasurementSystem.US) 2 else 1] }
     }
+
+    private val MEASURE = Regex("""\[([^|\]]+)\|([^]]+)]""")
 }
 
-/** How long common foods take to cook ([CookingTimes]). */
-class CookingTimeTool : Tool {
+/** How long common foods take to cook ([CookingTimes]), with oven temperatures and sizes in the household's [measurement]. */
+class CookingTimeTool(private val measurement: () -> MeasurementSystem = { MeasurementSystem.METRIC }) : Tool {
     override val spec = ToolSpec(
         NAME,
         "How long a common food takes to cook, from a built-in table: eggs, pasta, rice, potatoes, vegetables, chicken, salmon, steak and grains.",
@@ -383,7 +436,7 @@ class CookingTimeTool : Tool {
         val asked = args.str("food") ?: return ToolResult(false, "Which food do you mean?")
         val food = CookingTimes.find(asked)
             ?: return ToolResult(false, "I don't have a cooking time for $asked. I know eggs, pasta, rice, potatoes, common vegetables, chicken, salmon, steak and grains.")
-        return ToolResult(true, CookingTimes.answer(food, args.str("style"), asked))
+        return ToolResult(true, CookingTimes.answer(food, args.str("style"), asked, measurement()))
     }
 
     companion object {
@@ -391,9 +444,10 @@ class CookingTimeTool : Tool {
     }
 }
 
-/** The kitchen tools, as the app registers them. */
+/** The kitchen tools, as the app registers them, reading the household's [measurement] at each call. */
 object KitchenTools {
-    fun all(): List<Tool> = listOf(ConvertUnitsTool(), CookingTimeTool())
+    fun all(measurement: () -> MeasurementSystem = { MeasurementSystem.METRIC }): List<Tool> =
+        listOf(ConvertUnitsTool(measurement), CookingTimeTool(measurement))
 }
 
 private fun String.cap(): String = replaceFirstChar { it.uppercase() }

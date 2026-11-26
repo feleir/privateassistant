@@ -50,7 +50,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,7 +162,14 @@ fun AppRoot(
         val lock = gate.state
         val pinSet = settings.pinHash != null
         val screenBlocked = LockPolicy.access(LockPolicy.of(nav.screen), lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE
-        val setupBlocked = onboarding && LockPolicy.access(Destination.SETUP, lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE
+        val setupLocked = LockPolicy.access(Destination.SETUP, lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE
+        val setupBlocked = onboarding && setupLocked
+        // Set up before the wizard asked about lookups: that one step, once. Not over the lock screen (it changes
+        // what leaves the tablet); the dashboard shows meanwhile, and lookups stay off until a choice is made.
+        // A tap on On or Off is written at once; the step stays until its "Done".
+        var askingLookups by rememberSaveable { mutableStateOf(false) }
+        val lookupChoice = !onboarding && !setupLocked && (settings.lookupChoicePending || askingLookups)
+        SideEffect { if (lookupChoice) askingLookups = true }
         val screen = if (screenBlocked) Screen.HOME else nav.screen
         LaunchedEffect(screenBlocked) { if (screenBlocked) nav.screen = Screen.HOME }
         val pinApplies = LockPolicy.pinApplies(lock)
@@ -195,6 +204,8 @@ fun AppRoot(
                         nav.rerunSetup = false
                         nav.screen = Screen.HOME
                     }
+                    // Its "Done" writes the choice shown.
+                    lookupChoice -> OnboardingScreen(graph, onVoiceSettingChanged, startAt = LOOKUP_STEP, only = true) { askingLookups = false }
                     // The Home key bumps resets: everything below is composed afresh, so every panel and dialog closes.
                     else -> key(nav.resets) { Row(Modifier.fillMaxSize()) {
                         Rail(screen, locked) { go(it) }

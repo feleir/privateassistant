@@ -4,6 +4,7 @@ import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.core.MeasurementSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -49,6 +50,45 @@ class SettingsStoreTest {
         store.update { it.copy(tvName = "Den") }
         val saved = f.readText()
         for (key in listOf("answerGeneralQuestions", "llmUseGpu", "llmNativeTools", "llmUrl")) assertFalse(key, key in saved)
+    }
+
+    /** The weather's old "Fahrenheit" switch became the one Units choice: a tablet that had it on reads as US measures. */
+    @Test
+    fun theOldFahrenheitSwitchBecomesUsMeasures() {
+        val f = file()
+        f.writeText("""{"home": {"locationName": "Boston", "useFahrenheit": true}}""")
+        val store = SettingsStore(f)
+        assertNull(store.loadProblem)
+        assertEquals(MeasurementSystem.US, store.value.home.measurement)
+        store.update { it.copy(tvName = "Den") }
+        assertFalse("useFahrenheit" in f.readText())
+        assertEquals(MeasurementSystem.US, SettingsStore(f).value.home.measurement)
+        f.writeText("""{"home": {"useFahrenheit": false}}""")
+        assertEquals(MeasurementSystem.METRIC, SettingsStore(f).value.home.measurement)
+        assertEquals("metric by default", MeasurementSystem.METRIC, AppSettings().home.measurement)
+    }
+
+    /**
+     * "Look things up online" tells "never chosen" from Off. A tablet set up before the wizard asked has
+     * `"lookUpOnline": false` saved as a default, not as a choice, so it is asked once; one that had switched lookups
+     * on in Settings chose already.
+     */
+    @Test
+    fun aLookupChoiceIsPendingUntilMade() {
+        val f = file()
+        f.writeText("""{"onboardingDone": true, "lookUpOnline": false}""")
+        val old = SettingsStore(f).value
+        assertTrue(old.lookupChoicePending)
+        assertFalse("never switched on silently", old.lookUpOnline)
+        assertTrue("the step shows On chosen", old.lookupPreselected)
+        f.writeText("""{"onboardingDone": true, "lookUpOnline": true}""")
+        assertFalse(SettingsStore(f).value.lookupChoicePending)
+        val store = SettingsStore(file().also { it.delete() })
+        store.update { it.withLookupChoice(false) }
+        assertFalse(store.value.lookupChoicePending)
+        assertFalse(store.value.lookupPreselected)
+        assertFalse(SettingsStore(file()).value.lookupChoicePending)
+        assertFalse(SettingsStore(file()).value.lookUpOnline)
     }
 
     @Test

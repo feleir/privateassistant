@@ -86,7 +86,7 @@ class HomeLayoutsScreenshotTest {
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         graph.settings.update {
-            it.copy(onboardingDone = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar", homeLayout = layout.key)
+            it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar", homeLayout = layout.key)
         }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)

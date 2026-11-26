@@ -41,7 +41,7 @@ class BackNavigationTest {
     }
 
     private fun show() {
-        graph.settings.update { it.copy(onboardingDone = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         graph.home.addDriver(
             Lights(

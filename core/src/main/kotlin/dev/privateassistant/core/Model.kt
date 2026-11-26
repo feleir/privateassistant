@@ -1,6 +1,19 @@
 package dev.privateassistant.core
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
+
+/**
+ * The household's measures, one choice for the whole app (Settings → Display → Units). [cupMl] is what "cup" means;
+ * temperatures, weights and volumes are answered in this system unless the user names another unit.
+ */
+enum class MeasurementSystem(val cupMl: Double) {
+    /** The metric (UK, Australian) cup; grams and kilograms; degrees Celsius. */
+    METRIC(250.0),
+    /** The US legal cup; ounces and pounds; degrees Fahrenheit. */
+    US(240.0),
+}
 
 enum class DeviceKind { LIGHT, LIGHT_GROUP, SCENE, TV }
 
@@ -89,11 +102,20 @@ data class HomeConfig(
     val locationName: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val useFahrenheit: Boolean = false,
+    /**
+     * The household's measures ([measurement]): false for metric (the default), true for US. It replaced the
+     * weather's "Fahrenheit" switch, so a tablet that had Fahrenheit on reads as US measures.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("useFahrenheit")
+    val usMeasures: Boolean = false,
     val newsFeeds: List<String> = listOf("https://feeds.bbci.co.uk/news/rss.xml"),
     /** The TV's apps as the household knows them, see [TvApps]. Their names are what voice and the remote use. */
     val tvApps: List<TvApp> = emptyList(),
 ) {
+    /** Metric or US: the weather's degrees, and what "cup" means and which units answer in the kitchen tools. */
+    val measurement: MeasurementSystem get() = if (usMeasures) MeasurementSystem.US else MeasurementSystem.METRIC
+
     /** The room [device] is in once [rooms] is applied to what its driver reported; null for no room. */
     fun roomOf(device: Device): String? = rooms[device.id]?.takeIf { it.isNotBlank() } ?: device.room.takeIf { device.id !in rooms }
 

@@ -63,7 +63,7 @@ class TypedRequestTest {
     fun typeFocusesTheFieldAndEnterSendsTheRequest() {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, voiceEnabled = true, roomTaps = 1, firstUseAtMillis = 1L) }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         // The owner's home: a room "Bedroom" and a scene they named "beedrom", first in the scene row.
         val lights = FakeDriver(
