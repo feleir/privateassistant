@@ -25,6 +25,8 @@ import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.AndroidSpeech
 import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.speechRoute
+import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
@@ -226,8 +228,10 @@ class AppGraph(context: Context) {
 
     val speaker = Speaker(
         context,
-        voiceDir = { models.path(ModelCatalog.TTS).takeIf { models.isReady(ModelCatalog.TTS) } },
-        preferNeural = { settings.value.neuralVoice },
+        // Read for every answer: a voice chosen in Settings speaks the next one.
+        chosen = { settings.value.voiceChoice },
+        resolve = { choice -> speechRoute(choice, models::isReady, models::path) },
+        rate = { settings.value.speechRate },
     )
 
     /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */

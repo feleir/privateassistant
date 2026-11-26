@@ -59,6 +59,9 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.voice.OnDeviceSpeech
 import dev.privateassistant.app.voice.SpeechEngine
+import dev.privateassistant.app.voice.shortLabel
+import dev.privateassistant.app.voice.speechRoute
+import dev.privateassistant.app.voice.voiceChoice
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Slider
 import dev.privateassistant.core.DeviceKind
@@ -464,39 +467,19 @@ fun WakePhraseOptions(graph: AppGraph) {
 /** Settings → Voice → Speech: which recogniser turns speech into text, and the voice that answers. */
 @Composable
 fun SpeechOptions(graph: AppGraph) {
-    val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val models by graph.models.states.collectAsStateWithLifecycle()
     SpeechEngineOptions(graph)
-    SubHeading("Spoken answers")
-    val natural = models[ModelCatalog.TTS.id] ?: ModelState.Missing
-    when (natural) {
-        ModelState.Ready -> RowGroup {
-            SwitchRow("Natural voice", settings.neuralVoice, "Off: the tablet's built-in voice.") { on -> graph.settings.update { it.copy(neuralVoice = on) } }
-        }
-        is ModelState.Downloading -> {
-            Text("Downloading the natural voice…", style = MaterialTheme.typography.bodyLarge)
-            val f = natural.fraction
-            if (f != null && !natural.unpacking) LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().height(8.dp)) else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
-        }
-        else -> {
-            if (natural is ModelState.Failed) Problem("The download stopped: ${natural.reason}")
-            RowGroup {
-                ValueRow("Natural voice", null, "${ModelCatalog.TTS.sizeMb} MB. Until then, the tablet's built-in voice.") {
-                    QuietButton("Download") { graph.models.download(ModelCatalog.TTS) }
-                }
-            }
-        }
-    }
+    // The voice list lives in SpokenAnswers.kt.
+    SpokenAnswersOptions(graph)
 }
 
-/** What Settings → Voice shows for the recogniser and the answering voice, in a few words. */
+/** What Settings → Voice shows for the recogniser and the answering voice, in a few words: "Moonshine · Cori". */
 @Composable
 fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) "Android on-device" else "Moonshine"
-    val natural = models[ModelCatalog.TTS.id] == ModelState.Ready && settings.neuralVoice
-    return "$engine · ${if (natural) "natural voice" else "built-in voice"}"
+    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel()
+    return "$engine · $voice"
 }
 
 /** Settings → Display → Voice feedback: how the screen shows a voice request. */

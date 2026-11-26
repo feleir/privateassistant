@@ -2,6 +2,7 @@ package dev.privateassistant.app.models
 
 import android.content.res.AssetManager
 import dev.privateassistant.app.data.DurableFiles
+import dev.privateassistant.app.voice.englishAccent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -51,6 +52,34 @@ data class ModelSpec(
     val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
 }
 
+/**
+ * A Piper voice the answers can be spoken in. Its name and region come from the voice's own Piper name, which
+ * sherpa-onnx keeps as the folder (`vits-piper-en_GB-cori-medium`: region en_GB, voice "cori"); [name] and [accent]
+ * replace them where those words read badly. [sex] is not in Piper's metadata, so the catalog says it. [licence] is
+ * the licence of the voice's recordings, from its model card.
+ */
+data class NaturalVoice(
+    val spec: ModelSpec,
+    val sex: String,
+    val name: String? = null,
+    val accent: String? = null,
+    val licence: String,
+) {
+    private val parts = spec.dirName.removePrefix("vits-piper-").split('-')
+
+    /** The Piper region code, e.g. "en_GB". */
+    val locale: String get() = parts.first()
+
+    /** "Cori", "Northern English". */
+    val displayName: String
+        get() = name ?: parts.getOrNull(1).orEmpty().split('_').joinToString(" ").replaceFirstChar { it.uppercase() }
+
+    val accentWords: String get() = accent ?: englishAccent(java.util.Locale.forLanguageTag(locale.replace('_', '-')))
+
+    /** "Cori · British English, female". */
+    val title: String get() = "$displayName · $accentWords, $sex"
+}
+
 object ModelCatalog {
     private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 
@@ -77,11 +106,70 @@ object ModelCatalog {
         ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, false,
         sha256 = "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e", sizeBytes = 250_807_309L,
     )
+    /**
+     * The bundled natural voice, Piper "lessac" (medium). Licence: the model card points to the Blizzard 2013 Lessac
+     * data licence (https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html), a research
+     * licence, not an open one; it is the voice the app has always shipped. The other voices are the ones to prefer
+     * where that matters ([naturalVoices]).
+     */
     val TTS = ModelSpec(
-        "tts", "Voice", "Piper voice. Without it the tablet's built-in voice is used",
+        "tts", "Lessac voice", "Natural voice, American English, female. Comes with the app",
         "$SHERPA/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
         ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false,
         sha256 = "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e", sizeBytes = 67_230_653L, bundled = true,
+    )
+
+    // Optional natural voices: official sherpa-onnx conversions of Piper voices (k2-fsa's tts-models release), each
+    // checked against its own MODEL_CARD in the archive (November 2026). Voices whose recordings are licensed for
+    // non-commercial use only (ryan, amy, hfc_female, hfc_male, semaine) are left out, as are those whose card gives
+    // no licence (southern_english_male, alan, jenny_dioco: "see URL").
+
+    /** Piper "norman" (medium): trained from scratch on LibriVox recordings. Licence: public domain. */
+    val TTS_NORMAN = ModelSpec(
+        "tts-norman", "Norman voice", "Natural voice, American English, male. Public-domain recordings (LibriVox)",
+        "$SHERPA/tts-models/vits-piper-en_US-norman-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_US-norman-medium", 67, false,
+        sha256 = "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8", sizeBytes = 67_203_672L,
+    )
+
+    /** Piper "cori" (medium): trained from scratch on Cori Samuel's LibriVox recordings. Licence: public domain. */
+    val TTS_CORI = ModelSpec(
+        "tts-cori", "Cori voice", "Natural voice, British English, female. Public-domain recordings (LibriVox)",
+        "$SHERPA/tts-models/vits-piper-en_GB-cori-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", 67, false,
+        sha256 = "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b", sizeBytes = 67_257_412L,
+    )
+
+    /**
+     * Piper "alba" (medium), a Scottish speaker. Licence: recordings CC BY 4.0 (CSTR, University of Edinburgh,
+     * https://datashare.ed.ac.uk/handle/10283/3270); the model was fine-tuned from the Lessac voice.
+     */
+    val TTS_ALBA = ModelSpec(
+        "tts-alba", "Alba voice", "Natural voice, Scottish English, female. Recordings CC BY 4.0, University of Edinburgh",
+        "$SHERPA/tts-models/vits-piper-en_GB-alba-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_GB-alba-medium", 67, false,
+        sha256 = "fcd45962906933eec4431d3688f7d74aaac8713c87c6717f91fd3b23463aa1a1", sizeBytes = 67_212_349L,
+    )
+
+    /**
+     * Piper "northern_english_male" (medium). Licence: recordings CC BY-SA 4.0 (Google's crowd-sourced UK and
+     * Ireland English dataset, OpenSLR 83, http://www.openslr.org/83/); the model was fine-tuned from the Lessac
+     * voice. The only British male Piper voice with an open licence.
+     */
+    val TTS_NORTHERN = ModelSpec(
+        "tts-northern-male", "Northern English voice", "Natural voice, British English, male. Recordings CC BY-SA 4.0, OpenSLR 83",
+        "$SHERPA/tts-models/vits-piper-en_GB-northern_english_male-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_GB-northern_english_male-medium", 67, false,
+        sha256 = "2bb2c1e709f58c11f17c693b3b38f500e110e7f54f2651774ec48b8d41f12c55", sizeBytes = 67_210_490L,
+    )
+
+    /** The voices Settings → Voice → Speech offers, the bundled one first. */
+    val naturalVoices = listOf(
+        NaturalVoice(TTS, "female", licence = "Blizzard 2013 Lessac research licence"),
+        NaturalVoice(TTS_NORMAN, "male", licence = "Public domain"),
+        NaturalVoice(TTS_CORI, "female", licence = "Public domain"),
+        NaturalVoice(TTS_ALBA, "female", accent = "Scottish English", licence = "CC BY 4.0"),
+        NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0"),
     )
     /**
      * The talker (docs/TALKER.md): Qwen3-0.6B, Qwen's own Q8_0 GGUF (Apache 2.0), run by llama.cpp (`:llamacpp`). It
@@ -116,7 +204,7 @@ object ModelCatalog {
         sha256 = "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8", sizeBytes = 300_822_656L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER)
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_CORI, TTS_ALBA, TTS_NORTHERN)
 
     /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
     const val NOT_HOSTED = "not-hosted:"
@@ -219,6 +307,9 @@ class ModelManager(
 
     /** For previews and screenshot tests only. */
     fun showReadyForPreview(spec: ModelSpec) = set(spec, ModelState.Ready)
+
+    /** For previews and screenshot tests only: a download in progress, one that stopped, or none. */
+    fun showStateForPreview(spec: ModelSpec, state: ModelState) = set(spec, state)
 
     private fun marker(spec: ModelSpec) = File(root, ".${spec.id}.ready")
     private fun partFile(spec: ModelSpec) = File(root, "${spec.id}.part")

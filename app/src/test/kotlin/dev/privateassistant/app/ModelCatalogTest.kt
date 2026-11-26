@@ -49,4 +49,27 @@ class ModelCatalogTest {
             if (spec.bundled) assertTrue("${spec.id} hash in FetchSpeechModels", spec.sha256 in build)
         }
     }
+
+    /**
+     * The natural voices: the bundled Lessac and a few official sherpa-onnx Piper voices, US and British, male and
+     * female, each an optional download from k2-fsa's tts-models release, managed like every other model, with its
+     * licence recorded. No voice whose recordings are licensed for non-commercial use only.
+     */
+    @Test
+    fun naturalVoicesAreOfficialPiperVoicesWithFreeLicences() {
+        val voices = ModelCatalog.naturalVoices
+        assertTrue(voices.size in 4..6)
+        assertTrue(voices.first().spec === ModelCatalog.TTS)
+        assertTrue(voices.single { it.spec.bundled }.spec === ModelCatalog.TTS)
+        for (v in voices) {
+            assertTrue(v.spec.id, v.spec in ModelCatalog.all)
+            assertFalse(v.spec.id, v.spec.required)
+            assertTrue(v.spec.url, v.spec.url.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_"))
+            assertTrue(v.spec.url, v.spec.url.endsWith("/${v.spec.dirName}.tar.bz2"))
+            assertTrue(v.spec.id, v.licence.isNotBlank())
+            assertFalse(v.spec.id, "NC" in v.licence || "non-commercial" in v.licence.lowercase())
+        }
+        val kinds = voices.map { it.locale to it.sex }.toSet()
+        for (kind in listOf("en_US" to "female", "en_US" to "male", "en_GB" to "female", "en_GB" to "male")) assertTrue("$kind", kind in kinds)
+    }
 }

@@ -31,7 +31,20 @@ data class AppSettings(
     val wakePhrase: String = "hey computer",
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
+    /**
+     * The "Natural voice" switch from before the voice list: true for the bundled natural voice, false for the
+     * tablet's. Decides the voice only while [spokenVoice] is null, and is kept in step with it so an older app reads
+     * the nearest choice.
+     */
     val neuralVoice: Boolean = true,
+    /**
+     * The voice that speaks answers, a [dev.privateassistant.app.voice.VoiceChoice] key: `natural:<model id>`,
+     * `tablet:<Android voice name>` or `tablet` for the engine's default. Null until a voice is picked in Settings →
+     * Voice → Speech; see [dev.privateassistant.app.voice.voiceChoice].
+     */
+    val spokenVoice: String? = null,
+    /** How fast answers are spoken, 1.0 normal: a [dev.privateassistant.app.voice.SpeakingSpeed] rate. */
+    val speechRate: Float = 1.0f,
     /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
     /** How the screen shows the assistant listening, working and answering: a [dev.privateassistant.app.ui.VoiceFeedbackStyle] key. */
