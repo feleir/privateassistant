@@ -41,13 +41,12 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Gemma running on the tablet through LiteRT-LM. It takes native tool declarations; the app wraps it
- * in the compact command format instead (AssistantLanguageModel), which gives it none.
+ * A language model running on the tablet through LiteRT-LM: the command tier (FunctionGemma, AssistantLanguageModel)
+ * and the reply writer's small model. It can take native tool declarations; the command tier gets none (the compact
+ * format's short prompt names the home instead).
  *
- * Gemma costs well over a gigabyte of memory, so it is loaded on first use and released after
- * [idleUnloadMillis] without a request. The command tier (FunctionGemma, ~0.9 GB) is loaded at start
- * and never released for idleness ([idleUnloadMillis] null): a cold start during use is what the
- * owner ruled out (AssistantLanguageModel swaps it out only while Gemma answers a general question).
+ * The command tier is loaded at start and never released for idleness ([idleUnloadMillis] null): a cold start during
+ * use is what the owner ruled out. Another model can be released after [idleUnloadMillis] without a request.
  *
  * Every native call runs on one worker thread through [SerialRunner], one session at a time. A
  * cancelled request (timeout or Stop) returns at once after asking the native call to stop with
@@ -58,8 +57,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (`prefillPrefaceOnInit`), and each request runs on a `clone()` of it, so only the request itself
  * is read by the model. The base is rebuilt when the instructions change, i.e. when devices are
  * added, removed or renamed. If cloning fails, each request falls back to a fresh conversation.
- * A short prompt without tools (the compact format's chat conversation) is read afresh instead of
- * replacing the base, so a question does not make the next command read its instructions again.
+ * With [shortPromptIsChat], a short prompt without tools is read afresh instead of replacing the base.
  */
 class LiteRtLlmEngine(
     private val modelFile: () -> File?,
@@ -73,9 +71,9 @@ class LiteRtLlmEngine(
     private val outputTokens: Int = MAX_OUTPUT_TOKENS,
     private val tag: String = TAG,
     /**
-     * True (Gemma): a short prompt without tools is the compact format's chat conversation, read afresh so it does not
-     * replace the processed command instructions. False for an engine with one kind of prompt only (the command
-     * tier, whose short prompt is its command instructions): a changed prompt replaces the processed one.
+     * True: a short prompt without tools is a one-off conversation, read afresh so it does not replace the processed
+     * instructions. False for an engine with one kind of prompt only (the command tier, whose short prompt is its
+     * command instructions): a changed prompt replaces the processed one.
      */
     private val shortPromptIsChat: Boolean = true,
 ) : ManagedEngine {
@@ -138,6 +136,41 @@ class LiteRtLlmEngine(
             throw t
         }
         return session
+    }
+
+    /**
+     * Brings the model back into memory after Android swapped it out (an idle FunctionGemma was entirely in zram after
+     * ~27 minutes, and its first command then took ~1.6 s instead of ~0.35 s; docs/MODEL-PLAN.md).
+     *
+     * The cheapest touch that reaches every page a command needs: a one-token answer to a one-word message on a
+     * clone of the processed instructions, exactly a request's own path cut short. The prefill runs every layer, so
+     * every weight is read; attending over the instructions reads their KV cache; the clone and its activations
+     * allocate what a request allocates. On a warm model that is one short prefill (the word and the chat template's
+     * turn markers, the 32-token signature) and one decode step, a fraction of a command (not measured on the tablet
+     * yet). Cheaper options miss part of it: a fresh `Session.runPrefill` uses its own empty KV cache, not
+     * the base conversation's; there is no call to page memory in without computing; and mlock is capped at 64 KB for
+     * the app's process. A full answer would decode up to 128 tokens for nothing.
+     *
+     * Runs as a session (one at a time on the runner), and cancelling it stops the native call with `cancelProcess()`,
+     * as a request's does, so a real request is never held up by it. Nothing is answered when the model is not loaded
+     * or its instructions have not been read yet.
+     */
+    override suspend fun touch() {
+        runner.acquire()
+        val probe = java.util.concurrent.atomic.AtomicReference<Conversation?>()
+        try {
+            runner.call(onCancel = { runCatching { probe.get()?.takeIf { it.isAlive }?.cancelProcess() } }) {
+                val b = base?.takeIf { engine != null && cloneWorks && it.isAlive } ?: return@call
+                val c = b.clone()
+                probe.set(c)
+                c.sendMessage(TOUCH_TEXT, maxOutputToken = 1)
+            }
+        } finally {
+            runner.release {
+                runCatching { probe.get()?.takeIf { it.isAlive }?.close() }
+                probe.set(null)
+            }
+        }
     }
 
     // ---- runner thread only --------------------------------------------------
@@ -321,17 +354,14 @@ class LiteRtLlmEngine(
     companion object {
         private const val TAG = "LiteRtLlm"
 
-        /**
-         * Context window. A compact-format command conversation held at most 1,828 tokens on blind set
-         * 2's home, two earlier exchanges included, so 2,048 leaves too little for a larger home or a
-         * long earlier answer. On the tablet a smaller window answers faster (median per command 2.3 s
-         * at 2,048, 2.6 s at 3,072, 2.9-3.1 s at 4,096; memory the same within noise), so 3,072
-         * (docs/MODEL-PLAN.md). Native tool declarations (diagnosis only) take about 2,450 and still fit.
-         */
+        /** Context window by default; the command tier and the reply writer use 1,024 (AppGraph). */
         const val MAX_CONTEXT_TOKENS = 3072
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
         const val MAX_OUTPUT_TOKENS = 256
+
+        /** What [touch] sends, answered with one token. */
+        private const val TOUCH_TEXT = "ok"
 
         /** Prompts shorter than this with no tools (the compact chat prompt, ~330 characters) do not replace the base conversation. */
         const val SHORT_PROMPT_CHARS = 1000

@@ -682,8 +682,14 @@ fun HomeScreenRow() {
     if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(HOME_APP_BY_HAND) }
 }
 
+/** The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy. */
+const val LOOK_UP_ONLINE_TITLE = "Look things up online"
+const val LOOK_UP_ONLINE_HINT =
+    "Answers general questions from Wikipedia. Only the question is sent, nothing about you or your home."
+
 const val PRIVACY_STATEMENT =
-    "What you say is processed on this tablet. No audio or transcript is stored or leaves it. " +
+    "What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, unless you switch on " +
+        "“$LOOK_UP_ONLINE_TITLE”: then a general question you ask, and nothing else, is sent to Wikipedia. " +
         "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. " +
         "A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, " +
         "and “use this tablet's location” goes through the tablet's own location service, run by Amazon or Google. " +

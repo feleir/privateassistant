@@ -29,13 +29,16 @@ import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.CompactFormat
+import dev.privateassistant.assistant.GeneralQuestions
 import dev.privateassistant.assistant.LazyUnderstanding
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Home
+import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.NewsProvider
@@ -92,7 +95,7 @@ class AppGraph(context: Context) {
     val models = ModelManager(
         File(context.filesDir, "models"), scope, context.assets,
         appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
-    ) { settings.value.llmUrl }
+    )
 
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
@@ -108,7 +111,7 @@ class AppGraph(context: Context) {
     val allowedHosts: Set<String>
         get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
 
-    private val http = AllowlistHttp { allowedHosts }
+    private val http = AllowlistHttp({ allowedHosts })
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
     val timers = TimerManager(scope, TimeAndLists.timerStore(context))
@@ -140,14 +143,16 @@ class AppGraph(context: Context) {
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-        ) + timeAndLists.tools,
+            // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
+            // nothing calls them, and the short prompt does not list them.
+        ) + timeAndLists.tools + KitchenTools.all(),
     )
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M fine-tuned on the compact format, for
-     * what the command model passes on. Loaded at start and kept loaded, never released for idleness: about 0.9 GB,
-     * 1.5 s to load and 1.1 s to read its instructions on the tablet. Its file was converted with a 1,024-token KV
-     * cache; its answers are a few command lines (2-21 tokens measured).
+     * what the command model passes on, the app's only language model. Loaded at start and kept loaded, never released
+     * for idleness: 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file was
+     * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
@@ -164,24 +169,24 @@ class AppGraph(context: Context) {
     )
 
     /**
-     * FunctionGemma for what the command model passes on when it is installed, Gemma 4 for general questions (when
-     * switched on) and for everything when FunctionGemma is not installed; never both in memory (AssistantLanguageModel).
+     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
+     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
+     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
      */
-    val llm = AssistantLanguageModel(
-        gemma = LiteRtLlmEngine(
-            modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
-            cacheDir = context.cacheDir,
-            useGpu = { settings.value.llmUseGpu },
-            scope = scope,
-            // Measured on the tablet: 2.5-2.9 GB while loaded with native tools, which pushes it into swap
-            // and makes Android kill other apps (docs/MODEL-PLAN.md). Release it soon after use.
-            idleUnloadMillis = 2 * 60_000,
+    val generalQuestions = GeneralQuestions(
+        online = ::hasValidatedNetwork,
+        lookupsOn = { settings.value.lookUpOnline },
+        search = WikipediaSearch(
+            AllowlistHttp(
+                { setOf(WikipediaSearch.HOST) },
+                userAgent = "PrivateAssistant/${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"} (Android home assistant)",
+                timeoutMillis = 2_500,
+            ),
         ),
-        command = commandEngine,
-        scope = scope,
-        nativeTools = { settings.value.llmNativeTools },
-        answerGeneralQuestions = { settings.value.answerGeneralQuestions },
     )
+
+    /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */
+    val llm = AssistantLanguageModel(command = commandEngine, scope = scope, questions = generalQuestions)
 
     /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
@@ -226,7 +231,10 @@ class AppGraph(context: Context) {
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
         // From the screen saver, the screen saver itself hands over (ClockDream).
+        // The wake word (or a tap) also touches the command tier, so a model Android swapped out while idle is back in
+        // memory by the time the request is transcribed (AssistantLanguageModel.warm).
         onListeningChanged = { listening ->
+            if (listening) llm.warm()
             tv.setDucked(listening)
             if (listening && ScreenWake.screenOff(context)) ScreenWake.wake(context, "voice")
         },
@@ -276,6 +284,8 @@ class AppGraph(context: Context) {
         scope.launch(Dispatchers.Default) { understanding.preload() }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
         models.adoptCopied()
+        // Gemma 4 E2B is no longer used: its 2.6 GB file, if a tablet still has it, is deleted.
+        models.removeRetired()
         keepCommandTierLoaded()
         // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
         scope.launch {
@@ -399,6 +409,14 @@ class AppGraph(context: Context) {
     private fun showForecast(forecast: Forecast?) {
         _weather.value = forecast?.report
         _weatherFetchedAt.value = forecast?.fetchedAtMillis
+    }
+
+    /** True when the default network has reached the internet (Android's validation), so a lookup can go out. */
+    private fun hasValidatedNetwork(): Boolean {
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
+        return runCatching {
+            connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        }.getOrDefault(false)
     }
 
     /** Signals [networkBack] each time a network becomes the validated default (not for every later change to it). */

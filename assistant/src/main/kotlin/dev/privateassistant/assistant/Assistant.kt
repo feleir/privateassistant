@@ -8,6 +8,8 @@ import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.Command
+import dev.privateassistant.core.ConvertUnitsTool
+import dev.privateassistant.core.CookingTimeTool
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -162,6 +164,9 @@ class Assistant(
         var call: ToolCall? = null
         val before = LinkedHashMap<String, Device>()
         var untrusted = false
+
+        /** A looked-up answer was spoken ([LlmTurn.outsideText]). */
+        var outside = false
         val actions = ArrayList<Pair<ToolCall, ToolResult>>()
 
         suspend fun invoke(call: ToolCall): ToolResult {
@@ -186,10 +191,13 @@ class Assistant(
         said = emptyList()
     }
 
-    /** Loads the model and processes the fixed instructions, so the first real request is quick. */
+    /**
+     * Loads the model and processes the fixed instructions, so the first real request is quick: a session is opened
+     * and closed without asking anything.
+     */
     suspend fun warmUp() {
         val engine = llm?.takeIf { it.isAvailable } ?: return
-        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).use { it.send("Say ok.", timePreamble(now())) }
+        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).close()
     }
 
     suspend fun handle(utterance: String): AssistantReply {
@@ -244,11 +252,9 @@ class Assistant(
             return AssistantReply(word(text, tracker.actions, result.message), AssistantReply.Route.FAST_PATH, tracker.actions, source = AssistantReply.Source.ROUTINE)
         }
 
-        val engine = llm?.takeIf { it.isAvailable }
-            ?: return AssistantReply(
-                "I can do lights, the TV, timers, the weather and the news. For anything else, the language model needs installing in Settings.",
-                AssistantReply.Route.UNAVAILABLE,
-            )
+        // Without a language model (none installed, or its file will not load) the command model answers alone.
+        val unavailable = { AssistantReply(DIDNT_UNDERSTAND, AssistantReply.Route.UNAVAILABLE) }
+        val engine = llm?.takeIf { it.isAvailable } ?: return unavailable()
         val history = freshExchanges()
         // The model runs detached from the caller so that a timeout or Stop returns at once even
         // if an engine's call does not notice cancellation; the run is cancelled, and it checks
@@ -264,6 +270,8 @@ class Assistant(
             withTimeoutOrNull(modelTimeoutMillis) { run.await() } ?: tooLong()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LlmUnavailableException) {
+            unavailable()
         } catch (e: Exception) {
             AssistantReply("Sorry, something went wrong with the language model.", AssistantReply.Route.MODEL, tracker.actions.toList())
         } finally {
@@ -283,6 +291,7 @@ class Assistant(
             // What the user said that a light or scene call may refer to: this request and the one before.
             val said = (history.lastOrNull()?.user.orEmpty() + " " + text).trim()
             var turn = session.send(text, timePreamble(now()))
+            if (turn.outsideText) tracker.outside = true
             var rounds = 0
             while (turn.toolCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
                 val results = turn.toolCalls.take(MAX_CALLS_PER_ROUND).map { call ->
@@ -378,10 +387,10 @@ class Assistant(
             lastAction = LastAction(call ?: ToolCall(SceneTool.NAME), tracker.before.values.toList(), at)
         }
         // A reply built from external text is not repeated to the model in later requests either.
-        val answer = if (tracker.untrusted) {
-            "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
-        } else {
-            reply.text
+        val answer = when {
+            tracker.untrusted -> "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
+            tracker.outside -> "(I read out an answer looked up online.)"
+            else -> reply.text
         }
         if (reply.route != AssistantReply.Route.UNAVAILABLE) {
             said = (said.filter { at - it.at <= contextMillis } + Said(LlmExchange(text, answer), at)).takeLast(MAX_HISTORY)
@@ -455,7 +464,12 @@ class Assistant(
         private val SELF_CONFIRMING = setOf(
             LightsTool.NAME, SceneTool.NAME, TvTool.NAME, TvAppTool.NAME, RunRoutineTool.NAME,
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
+            // Their sentences are the whole answer, from fixed tables.
+            ConvertUnitsTool.NAME, CookingTimeTool.NAME,
         )
+
+        /** What a request the command model could not place gets when no language model can take it. */
+        const val DIDNT_UNDERSTAND = "Sorry, I didn't understand that. Please say it another way."
 
         /** Name under which an undo appears in [AssistantReply.actions]; it is not a model tool. */
         const val UNDO = "undo"

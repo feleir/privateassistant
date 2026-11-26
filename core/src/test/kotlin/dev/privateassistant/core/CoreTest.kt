@@ -113,7 +113,7 @@ class CoreTest {
 
     @Test
     fun allowlistRefusesOtherHostsBeforeConnecting() = runTest {
-        val http = AllowlistHttp { setOf("api.open-meteo.com") }
+        val http = AllowlistHttp({ setOf("api.open-meteo.com") })
         assertTrue(assertFailsWith<IOException> { http.get("https://example.com/x") }.message!!.contains("allowlist"))
         assertFailsWith<IOException> { http.get("http://api.open-meteo.com/x") }
         assertFailsWith<IOException> { http.get("https://api.open-meteo.com.evil.example/x") }

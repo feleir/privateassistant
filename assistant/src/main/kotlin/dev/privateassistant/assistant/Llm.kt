@@ -7,12 +7,14 @@ import dev.privateassistant.core.ToolSpec
 /**
  * What the model produced in one turn: text for the user, tool calls, or both. [outcome] marks a turn with no
  * calls that asks back ([AssistantReply.Outcome.ASKED]) or deliberately does nothing ([AssistantReply.Outcome.DECLINED]),
- * as a compact-format model's `ask(...)` and `none` do (CompactEngine).
+ * as a compact-format model's `ask(...)` and `none` do (CompactEngine). [outsideText] marks text from outside the
+ * home (a looked-up answer, GeneralQuestions): spoken, but never handed back to the model in a later request.
  */
 data class LlmTurn(
     val text: String,
     val toolCalls: List<ToolCall> = emptyList(),
     val outcome: AssistantReply.Outcome = AssistantReply.Outcome.DONE,
+    val outsideText: Boolean = false,
 )
 
 /** One earlier request and the answer that was spoken, for follow-ups like "and the bedroom?". */
@@ -66,6 +68,12 @@ interface LlmEngine {
     /** Measurements of the most recent turn, or null when the engine does not measure. */
     val lastStats: LlmStats? get() = null
 }
+
+/**
+ * Thrown by [LlmEngine.newSession] when the model cannot be used at all (its file is installed but will not load):
+ * the assistant answers as it does with no model, instead of reporting a failure.
+ */
+class LlmUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** How the first user turn is written when an engine cannot keep history as separate messages. */
 object LlmPrompt {

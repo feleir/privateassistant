@@ -1,6 +1,10 @@
 package dev.privateassistant.core
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -28,23 +32,43 @@ fun interface HttpFetcher {
 /**
  * The only door to the internet for information lookups. Requests to hosts outside
  * [allowedHosts] are refused before any connection is made.
+ *
+ * [userAgent] names the app, never a person; [timeoutMillis] bounds the connect and each read. A caller that is
+ * cancelled (a lookup's overall time limit) closes the connection at once instead of waiting for those timeouts.
  */
-class AllowlistHttp(private val allowedHosts: () -> Set<String>) : HttpFetcher {
-    override suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+class AllowlistHttp(
+    private val allowedHosts: () -> Set<String>,
+    private val userAgent: String = "privateassistant",
+    private val timeoutMillis: Int = 8000,
+) : HttpFetcher {
+    override suspend fun get(url: String): String {
         val uri = URI(url)
         val host = uri.host?.lowercase() ?: throw IOException("Bad URL")
         if (uri.scheme != "https") throw IOException("Only https is allowed")
         if (host !in allowedHosts()) throw IOException("$host is not on the allowlist")
+        // Opening the connection object does not connect yet.
         val conn = uri.toURL().openConnection() as HttpURLConnection
-        try {
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            conn.instanceFollowRedirects = false
-            conn.setRequestProperty("User-Agent", "privateassistant")
-            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} from $host")
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
+        return coroutineScope {
+            // A blocking read does not notice cancellation; closing the connection from here ends it.
+            val stopper = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    conn.connectTimeout = timeoutMillis
+                    conn.readTimeout = timeoutMillis
+                    conn.instanceFollowRedirects = false
+                    conn.setRequestProperty("User-Agent", userAgent)
+                    if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} from $host")
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                }
+            } finally {
+                stopper.cancel()
+            }
         }
     }
 

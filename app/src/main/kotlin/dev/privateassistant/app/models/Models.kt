@@ -83,15 +83,6 @@ object ModelCatalog {
         ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false,
         sha256 = "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e", sizeBytes = 67_230_653L, bundled = true,
     )
-    val LLM = ModelSpec(
-        "llm", "Language model", "Gemma 4 E2B. Needed for anything beyond simple commands",
-        // Pinned to a revision so the file behind the address cannot change under the checksum.
-        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it.litertlm",
-        ModelKind.FILE, "llm.litertlm", 2600, false,
-        // Hugging Face's LFS object id, which is the file's SHA-256.
-        sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", sizeBytes = 2_588_147_712L,
-    )
-
     /**
      * The reply writer's small model (Settings → Advanced, "Word replies with a small model"; docs/MODEL-PLAN.md,
      * "Reply writer"). Google's LiteRT build of Gemma 3 270M IT, int8, Gemma Terms of Use. The official repository
@@ -109,21 +100,23 @@ object ModelCatalog {
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
-     * round 2 ("v2"), converted int8 with a 1,024-token KV cache (`functiongemma-home_q8_ekv1024.litertlm`). It answers
-     * what the command model passes on, in about a second, and stays loaded (~0.9 GB); Gemma 4 E2B is then only for
-     * general questions. Without it the app uses Gemma 4 for everything, as before.
+     * round 2 ("v2"), converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v2-litertlm-mp`). The same weights as the first v2 file, which
+     * had only a 256-token prefill and so padded every request to 256: this one takes 0.37 s a command on the tablet
+     * against 0.95 s, with the same answers (blind set 3: 153 of 197 right and 15 wrong actions, against 152 and 15).
+     * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
      * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val COMMAND = ModelSpec(
-        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in about a second",
-        notHosted("functiongemma-home-v2"),
-        ModelKind.FILE, "command.litertlm", 284, false,
-        sha256 = "b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c", sizeBytes = 284_117_632L,
+        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in under half a second",
+        notHosted("functiongemma-home-v2-mp"),
+        ModelKind.FILE, "command.litertlm", 301, false,
+        sha256 = "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8", sizeBytes = 300_822_656L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, LLM, REPLY)
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, REPLY)
 
     /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
     const val NOT_HOSTED = "not-hosted:"
@@ -135,6 +128,12 @@ object ModelCatalog {
     fun notHosted(name: String): String = NOT_HOSTED + name
 
     const val NOT_HOSTED_REASON = "This file is not available for download yet. Install it with From file, or copy it onto the tablet."
+
+    /**
+     * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]): Gemma 4 E2B (2.6 GB,
+     * dropped on 26 November 2026), its marker and any half-finished download of it.
+     */
+    val retiredFiles = listOf("llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta")
 
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
@@ -176,8 +175,7 @@ private class AssetManagerBundle(private val am: AssetManager) : BundledAssets {
  * Downloads models once and keeps them in app-private storage. Nothing is fetched without a tap.
  *
  * Every model is pinned by SHA-256 and size ([ModelSpec.sha256]); a download or an imported file
- * that does not match is deleted and refused. Because of that a custom download address for the
- * language model works as a mirror (any https host) but cannot install a different file.
+ * that does not match is deleted and refused.
  *
  * @param appVersionCode the app's version code; bundled models are unpacked again when it changes.
  * @param bundle, specs, allowHost, requireHttps for tests only.
@@ -191,7 +189,6 @@ class ModelManager(
     private val specs: List<ModelSpec> = ModelCatalog.all,
     private val allowHost: (String?) -> Boolean = ModelCatalog::isDownloadHost,
     private val requireHttps: Boolean = true,
-    private val llmUrlOverride: () -> String?,
 ) {
     init {
         root.mkdirs()
@@ -245,6 +242,13 @@ class ModelManager(
 
     private fun initialState(spec: ModelSpec): ModelState =
         if (path(spec).exists() && markerValid(spec)) ModelState.Ready else ModelState.Missing
+
+    /** Deletes the files of models no longer in the catalog ([ModelCatalog.retiredFiles]); null when there are none. */
+    fun removeRetired(): Job? {
+        val found = ModelCatalog.retiredFiles.map { File(root, it) }.filter { it.exists() }
+        if (found.isEmpty()) return null
+        return scope.launch(Dispatchers.IO) { found.forEach { it.delete() } }
+    }
 
     /**
      * Accepts model files copied into place by hand, e.g. with adb (docs/TESTING.md), which have no marker: a file of
@@ -354,12 +358,11 @@ class ModelManager(
             previous?.join()
             set(spec, t, ModelState.Downloading(0f))
             val part = partFile(spec)
-            val override = if (spec.id == ModelCatalog.LLM.id) llmUrlOverride()?.trim()?.takeIf { it.isNotBlank() && it != spec.url } else null
             try {
-                if (override == null && !spec.hosted) throw IOException(ModelCatalog.NOT_HOSTED_REASON)
-                fetch(spec, override ?: spec.url, custom = override != null, part, t) { set(spec, t, ModelState.Downloading(it)) }
+                if (!spec.hosted) throw IOException(ModelCatalog.NOT_HOSTED_REASON)
+                fetch(spec, spec.url, part, t) { set(spec, t, ModelState.Downloading(it)) }
                 set(spec, t, ModelState.Downloading(null, verifying = true))
-                verify(spec, part, custom = override != null, imported = false)
+                verify(spec, part, imported = false)
                 install(spec, part) { set(spec, t, it) }
                 metaFile(spec).delete()
                 set(spec, t, ModelState.Ready)
@@ -422,7 +425,7 @@ class ModelManager(
             try {
                 open().use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
                 set(spec, ModelState.Downloading(null, verifying = true))
-                verify(spec, tmp, custom = false, imported = true)
+                verify(spec, tmp, imported = true)
                 install(spec, tmp) { set(spec, it) }
                 set(spec, ModelState.Ready)
             } catch (e: CancellationException) {
@@ -440,7 +443,7 @@ class ModelManager(
      * Checks size and SHA-256 against the catalog. On a mismatch the file is deleted (a resumed
      * download would otherwise be stuck on the damaged copy) and the reason is thrown.
      */
-    private suspend fun verify(spec: ModelSpec, file: File, custom: Boolean, imported: Boolean) {
+    private suspend fun verify(spec: ModelSpec, file: File, imported: Boolean) {
         val size = file.length()
         if (size == spec.sizeBytes && sha256(file) == spec.sha256) return
         file.delete()
@@ -454,7 +457,6 @@ class ModelManager(
         throw IOException(
             when {
                 imported -> "That file is not the expected $what ($detail), so it was not installed."
-                custom -> "The file at the custom download address is not the expected $what ($detail), so it was not installed. Only a mirror of the same file can be used."
                 else -> "The download was damaged ($detail). It was deleted; try again."
             },
         )
@@ -517,7 +519,7 @@ class ModelManager(
         return conn.getHeaderField("Last-Modified")?.trim()?.takeIf { it.isNotEmpty() }
     }
 
-    private suspend fun fetch(spec: ModelSpec, url: String, custom: Boolean, part: File, t: Transfer, progress: (Float?) -> Unit) {
+    private suspend fun fetch(spec: ModelSpec, url: String, part: File, t: Transfer, progress: (Float?) -> Unit) {
         // Only continue a partial file that came from the same address, for the same pinned file.
         val info = readPartInfo(spec)
         if (part.exists() && (info == null || info.url != url || info.sha256 != spec.sha256 || part.length() > spec.sizeBytes)) {
@@ -532,8 +534,7 @@ class ModelManager(
         while (true) {
             if (++hops > 8) throw IOException("Too many redirects")
             val uri = URI(current)
-            // A custom address is only a mirror: the checksum protects it, so any https host may serve it.
-            val hostOk = custom || allowHost(uri.host)
+            val hostOk = allowHost(uri.host)
             if ((requireHttps && uri.scheme != "https") || !hostOk) throw IOException("Download host not allowed: ${uri.host}")
             val conn = uri.toURL().openConnection() as HttpURLConnection
             t.connection = conn

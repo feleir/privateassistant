@@ -36,23 +36,19 @@ data class AppSettings(
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
     /** How the screen shows the assistant listening, working and answering: a [dev.privateassistant.app.ui.VoiceFeedbackStyle] key. */
     val voiceFeedback: String = dev.privateassistant.app.ui.VoiceFeedbackStyle.DEFAULT.key,
-    val llmUseGpu: Boolean = false,
-    /** Give the language model native tool declarations instead of the compact command format: for diagnosis only, slower and heavier. */
-    val llmNativeTools: Boolean = false,
     /**
      * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
      * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
      */
     val replyWithSmallModel: Boolean = false,
     /**
-     * Let the large language model answer general questions and chat from its own knowledge. Off by default (the
-     * owner's choice, 25 November 2026): a question gets a short list of what the assistant can do instead.
+     * Answer general questions by looking them up on English Wikipedia (GeneralQuestions): only the question is sent.
+     * Off by default (the owner's decision, 26 November 2026): a question then gets a decline saying where to switch
+     * this on. Settings → Tablet & privacy → Privacy → "Look things up online".
      */
-    val answerGeneralQuestions: Boolean = false,
+    val lookUpOnline: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,
-    /** Overrides the catalog's download address for the language model. */
-    val llmUrl: String? = null,
     /** True when the weather location was guessed from the time zone rather than measured or typed. */
     val locationApproximate: Boolean = false,
     val onboardingDone: Boolean = false,
@@ -78,7 +74,9 @@ data class AppSettings(
 )
 
 /**
- * App settings as one JSON file. Small, human-readable and trivially backed up.
+ * App settings as one JSON file. Small, human-readable and trivially backed up. Keys of settings that no longer exist
+ * (Gemma 4's `answerGeneralQuestions`, `llmUseGpu`, `llmNativeTools`, `llmUrl`) are ignored when read and dropped at
+ * the next save.
  *
  * Writes are atomic ([DurableFiles]): a power cut leaves either the old or the new settings.
  * The previous version is kept as `settings.json.bak`. A file that cannot be read falls back to

@@ -15,17 +15,18 @@ import dev.privateassistant.core.ToolSpec
  *
  * @param style [Style.FULL] describes every tool for a model that was not trained on the format (Gemma 4);
  *   [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on it.
- * @param chatEngine answers a `chat` hand-over; by default the same engine. Null when the command model
- *   cannot chat (a 270M fine-tune) and no chat model is loaded, or general questions are switched off:
- *   [noChatReply] is said instead of an answer.
- * @param noChatReply what a `chat` answer says without [chatEngine]; [GENERAL_QUESTIONS_OFF_REPLY] when the
- *   owner has general questions switched off (Settings → Advanced).
+ * @param chatEngine answers a `chat` hand-over; by default the same engine (llmeval's `--chat-model`). Null when
+ *   the command model cannot chat (a 270M fine-tune): [noChatReply] is said instead of an answer.
+ * @param noChatReply what a `chat` answer says without [chatEngine].
+ * @param questions answers a `chat` hand-over instead of any chat model (in the app [GeneralQuestions]: a lookup,
+ *   never an answer from a model's own knowledge), after the command session has closed.
  */
 class CompactEngine(
     private val inner: LlmEngine,
     private val style: Style = Style.FULL,
     private val chatEngine: LlmEngine? = inner,
     private val noChatReply: String = NO_CHAT_REPLY,
+    private val questions: QuestionAnswerer? = null,
 ) : LlmEngine {
     enum class Style { FULL, SHORT }
 
@@ -64,7 +65,7 @@ class CompactEngine(
                     outcome = AssistantReply.Outcome.ASKED,
                 )
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
-                is CompactCalls.Parsed.Invalid -> LlmTurn("Sorry, I didn't understand that. Please say it another way.")
+                is CompactCalls.Parsed.Invalid -> LlmTurn(Assistant.DIDNT_UNDERSTAND)
             }
         }
 
@@ -72,6 +73,7 @@ class CompactEngine(
         private suspend fun chat(userText: String, preamble: String?): LlmTurn {
             open?.close()
             open = null
+            questions?.let { return it.answer(userText) }
             val engine = chatEngine ?: return LlmTurn(noChatReply)
             val chat = engine.newSession(CHAT_PROMPT, emptyList(), history)
             open = chat

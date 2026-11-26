@@ -27,7 +27,7 @@ Then on Home:
 - Tap **Type** in the bottom bar: `what time is it`, `set a timer for 10 seconds`, `turn off the kitchen`, `what's the weather tomorrow`.
 - Say the wake phrase ("hey computer" by default), wait for the tone, speak. Mumble once to see it ask again. Tapping the microphone always gets a spoken answer, even when it cannot listen.
 - Leave it alone (while charging) for the screen timeout: Android shows the app's screen saver, a dim clock; touch brings the dashboard back. See "Screen saver" below for choosing it once.
-- Settings → Tablet & privacy → Downloads → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
+- Install the fast language model (FunctionGemma, "Installing the command tier" below), then ask `make it cosy in the living room`. It loads in the background at start, so the first answer waits only if it is asked within a few seconds.
 - Settings → Overview should say “Everything is working”.
 
 ## Tests on the laptop
@@ -84,10 +84,10 @@ adb shell am instrument --user 10 -w -e class $B#heatLoop -e minutes 30 $R
 | Test | What it measures |
 |---|---|
 | `commandModel` | Load time, cold first sentence, then median and 90th-percentile latency, and memory. |
-| `languageModel` | The built-in cases through Gemma. Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>`format native` uses native tool declarations instead of the compact format the app ships, for this run only.<br>`skipUnderstanding false` puts the command model in front, as in the app (the whole stack).<br>It also reports how long the model's own load took ("Getting ready…" on screen).<br>The engine's prompt-token count shows whether `clone()` works: about 50 tokens per request if it does, about 1,200 if not. |
+| `languageModel` | The built-in cases through FunctionGemma, the app's own route (needs the fast language model installed). Reports the first request (model load plus instructions), the engine's reading and writing speed, peak memory, heat before and after, and the full report.<br>`skipReply off` keeps the second model turn after actions, for comparison.<br>`skipUnderstanding false` puts the command model in front, as in the app (the whole stack).<br>It also reports how long the model's own load took ("Getting ready…" on screen).<br>The engine's prompt-token count shows whether `clone()` works: a few dozen tokens per request if it does, the instructions again if not. FunctionGemma stays loaded afterwards, as in the app. |
 | `heatLoop` | One command every 20 s, logging latency, thermal status and headroom. |
 
-A small command model (the FunctionGemma fine-tune, [MODEL-PLAN.md](MODEL-PLAN.md)) is measured with `SmallModelBenchmark`, outside the app's own engines. `-e prompt short` gives it the sample home's `CompactFormat.shortPrompt`, the prompt it was trained on, and sends `limit` single-turn built-in cases; each answer is also printed parsed, to compare with `llmeval --format short` on the Mac. Stop the app first, so Gemma is not loaded beside it:
+A small command model (the FunctionGemma fine-tune, [MODEL-PLAN.md](MODEL-PLAN.md)) is measured with `SmallModelBenchmark`, outside the app's own engines. `-e prompt short` gives it the sample home's `CompactFormat.shortPrompt`, the prompt it was trained on, and sends `limit` single-turn built-in cases; each answer is also printed parsed, to compare with `llmeval --format short` on the Mac. Stop the app first, so its own FunctionGemma is not loaded beside it:
 
 ```
 adb push functiongemma-home_q8_ekv1024.litertlm /data/local/tmp/fg.litertlm
@@ -150,7 +150,7 @@ its port (a `pkill -f "port 8191"` inside `adb shell sh -c` matches, and kills, 
 
 Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
 
-Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.
+Large models (the GGUF candidates above) can push this tablet into swap; while they are loaded the tablet can stall, and adb can drop off USB.
 - Don't use the app during a language-model run: requests queue behind the test's.
 - If adb drops, the test keeps running on the tablet. Its result still lands in `files/bench/`.
 - The tablet can say "USB debugging connected" while `adb devices` lists nothing: the laptop's adb server lost the device after a USB reset. Fix it with `adb kill-server && adb start-server`.
@@ -162,41 +162,35 @@ Results print as `INSTRUMENTATION_STATUS: bench=…` lines. They are also logged
 adb shell run-as dev.privateassistant.app --user 10 cat files/bench/languageModel-skip.txt
 ```
 
-To test without downloading the language model on the tablet, copy a verified file from the laptop:
+Gemma 4 E2B is no longer used by the app. A tablet that still holds its file (`files/models/llm.litertlm`, 2.6 GB) has it deleted at the next start.
+
+### Installing the command tier (FunctionGemma v2, four prefill sizes)
+
+The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 weights converted with four prefill sizes (32/64/128/256), `functiongemma-home_q8_ekv1024.litertlm` (300,822,656 bytes, SHA-256 `b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/`. It answers in 0.37 s a command on the tablet against 0.95 s for the first v2 file (256-token prefill only), with the same accuracy on blind set 3.
 
 ```
-adb push gemma-4-E2B-it.litertlm /data/local/tmp/llm.litertlm
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'cp /data/local/tmp/llm.litertlm files/models/llm.litertlm && echo download:181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > files/models/.llm.ready'"
-adb shell rm /data/local/tmp/llm.litertlm
-adb shell am force-stop --user 10 dev.privateassistant.app
-```
-
-The marker must hold the file's SHA-256 as pinned in `ModelCatalog.LLM`, so check the file with `shasum -a 256` first. The app reads markers only at start-up, which is why it is stopped afterwards.
-
-### Installing the command tier (FunctionGemma v2)
-
-The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 conversion, `functiongemma-home_q8_ekv1024.litertlm` (284,117,632 bytes, SHA-256 `b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/`.
-
-```
-F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 shasum -a 256 $F
 adb push $F /data/local/tmp/command.litertlm
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
 adb shell rm /data/local/tmp/command.litertlm
 adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place. Writing the marker by hand as for Gemma above (`echo download:b69cde54…556c > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Advanced → Fast language model → **From file** does the same from a copy on the tablet.
+No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place; that is what a tablet still holding the first v2 file (284,117,632 bytes) shows after this update, until the new file is copied over it. Writing the marker by hand (`echo download:b38ce0bf…e3f8 > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Tablet & privacy → Downloads → Fast language model → **From file** does the same from a copy on the tablet.
+
+If the runtime refuses a file whose checksum is right (a bad conversion), the log says `Loading the command tier failed` and the assistant carries on with the command model alone: what it cannot place gets "Sorry, I didn't understand that." Reinstalling the file tries it again.
 
 Then check:
 
 - `adb logcat -s CommandTier Assistant`: `Language model loaded on CPU, context 1024` (tag `CommandTier`) a few seconds after start, before any request.
-- Settings → Advanced → Downloaded files: "Fast language model · 284 MB", Installed.
+- Settings → Tablet & privacy → Downloads: "Fast language model · 301 MB", Installed.
 - Type `make it cosy in the living room`. The log line names the tier: `Request: language model (FunctionGemma), done, tools …, … ms`. A request the command model handles still logs `Request: command model, …`.
-- With Settings → Advanced → "Answer general questions" off (the default), `who wrote Hamlet` gets the fixed reply listing what the assistant can do and loads nothing. With it on, Gemma 4 loads for the answer (`Request: language model (Gemma 4 chat), …`): FunctionGemma is released first and loaded again right after the reply, so `dumpsys meminfo dev.privateassistant.app` should never show both (about 3.5 GB).
+- General questions ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app"). With Wi-Fi off, `who wrote Hamlet` gets "I need the internet to look that up." With Wi-Fi on and Settings → Tablet & privacy → Privacy → "Look things up online" off (the default), it gets the decline that says where to switch lookups on. Neither sends anything. With it on, it answers "Wikipedia says: …" from the first sentence or two of the article's summary, or gives up politely after about 3 s; `what is umami` and `what is the capital of Peru` have answers there, cooking times and conversions mostly do not ("Sorry, I couldn't find an answer to that." or an unrelated article).
+- Warm-up on the wake word: leave the tablet idle for half an hour, say the wake word and a command, and compare its `Request: language model (FunctionGemma) … ms` with the next command's. Before the warm-up the first one took about 1.6 s.
 
-To remove it, Settings → Remove, or delete `files/models/command.litertlm` and `files/models/.command.ready` and restart the app: everything then goes to Gemma 4 compact, as before.
+To remove it, Settings → Remove, or delete `files/models/command.litertlm` and `files/models/.command.ready` and restart the app: the command model then answers alone, and what it cannot place gets "Sorry, I didn't understand that."
 
 `DeviceBenchmark#languageModel` runs the app's own route, so with this file installed it measures FunctionGemma as the command tier (its first report line says whether the tier is installed); use `-e skipUnderstanding false` for the whole stack.
 
