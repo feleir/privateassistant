@@ -89,3 +89,21 @@ The task runs from `assistant/`, so give the paths in absolute form, as above.
 Language model through llmeval. The task's working directory is `llmeval/`.
 
     ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../eval-blind3/blind3-eval.json --home ../eval-blind3/blind3-home.json --out DIR"
+
+## Baseline (26 November 2026)
+
+Scored once, before data v3, so the next round has something to beat. Only these totals were read; the per-case results and the per-category split were not opened.
+
+The app's stack as shipped on 26 November: the command model, then FunctionGemma v2 (`functiongemma-home_q8_ekv1024.litertlm`) for what it passes on. `llmeval --rules on --format short`, Mac (x86-64, 8 cores), no chat model loaded.
+
+| | Blind set 3 |
+|---|---|
+| Right | 152 of 197 (77%) |
+| Exact call | 117 (59%) |
+| Right intent | 164 (83%) |
+| Wrong actions | 15 |
+| … on do-nothing cases | 9 of 73 |
+| Malformed | 3 |
+| Refused an actionable request | 0 |
+| Reached FunctionGemma | 92 |
+| Median per case / FunctionGemma's median | 0.02 s / 0.20 s |
