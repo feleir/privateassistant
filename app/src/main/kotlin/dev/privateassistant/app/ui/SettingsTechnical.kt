@@ -49,6 +49,10 @@ import java.io.File
 internal fun PrivacyPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+    // General questions by lookup (GeneralQuestions): the one switch here, since it is what sends a question out.
+    RowGroup {
+        SwitchRow(LOOK_UP_ONLINE_TITLE, settings.lookUpOnline, LOOK_UP_ONLINE_HINT) { on -> graph.settings.update { it.copy(lookUpOnline = on) } }
+    }
     SubHeading("What uses the internet")
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(

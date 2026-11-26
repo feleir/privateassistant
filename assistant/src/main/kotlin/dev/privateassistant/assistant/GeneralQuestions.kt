@@ -92,7 +92,7 @@ class GeneralQuestions(
     companion object {
         const val NO_INTERNET_REPLY = "I need the internet to look that up."
         const val SWITCHED_OFF_REPLY =
-            "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy."
+            "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy, then Privacy."
         const val NOT_FOUND_REPLY = "Sorry, I couldn't find an answer to that."
         const val FAILED_REPLY = "Sorry, I couldn't reach Wikipedia just now. Please try again in a moment."
     }

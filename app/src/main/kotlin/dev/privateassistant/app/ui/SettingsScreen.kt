@@ -353,8 +353,6 @@ private fun TabletPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
         RowGap()
         NavRow("Privacy", "On this tablet", hint = "What uses the internet, and why") { onSection(SettingsSection.PRIVACY) }
         RowGap()
-        SwitchRow(LOOK_UP_ONLINE_TITLE, settings.lookUpOnline, LOOK_UP_ONLINE_HINT) { on -> graph.settings.update { it.copy(lookUpOnline = on) } }
-        RowGap()
         NavRow("Downloads", downloadsSummary(graph), hint = "Speech models, voice, fast language model") { onSection(SettingsSection.DOWNLOADS) }
     }
     RowGroup {

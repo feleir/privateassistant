@@ -23,6 +23,11 @@ faster on the tablet and in under half the memory; LiteRT-LM's slowness is partl
 
 **Update, evening of 26 November 2026: a resident talker, measured on the tablet** ("A resident talker beside FunctionGemma"). FunctionGemma stays in LiteRT-LM: its four-prefill-signature file takes 0.37 s a command against 0.95 s, as fast as llama.cpp (0.39 s, 92% on the 552 cases there too). General questions are answered only from a lookup the user has switched on (the owner's decision), so the talker's two jobs are rewriting: tool results into a reply, a Wikipedia summary into an answer. Base: one resident LFM2.5-1.2B in llama.cpp through JNI (1.5 s a reply, 0.84 GB anonymous), with Qwen3-0.6B as the challenger to measure next; both need a fine-tune on the two jobs first. Wikipedia answers only 9 of 40 kitchen questions (no cooking times, no conversions). Idle models get swapped out (~1 s on the next request): warm them on the wake word.
 
+**Update, late on 26 November 2026: in the app** ("In the app"). Gemma 4 E2B is removed; FunctionGemma (the
+four-prefill file, 0.37 s a command, blind set 3 153/197 right and 15 wrong actions) is the only language model. A
+`chat` answer declines without the internet or with lookups off, and otherwise speaks the start of the Wikipedia
+summary. Unit conversions and cooking times are built-in tools that data v3 must teach. The wake word warms the model.
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -470,32 +475,71 @@ the time per request and about a third of the memory.
 
 ### In the app: FunctionGemma as the command tier (26 November)
 
-The app now runs the stack `llmeval --rules on --format short --chat-model` scored, with the same code:
-`CompactEngine(FunctionGemma, Style.SHORT, chatEngine = Gemma 4)` (`app/.../llm/AssistantLanguageModel.kt`).
+Updated on the evening of 26 November: Gemma 4 E2B is out of the app, general questions go to a lookup, and the
+command tier uses the four-prefill file. The app runs the stack `llmeval --rules on --format short` scored, with the
+same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestions)`
+(`app/.../llm/AssistantLanguageModel.kt`). FunctionGemma is the app's only language model.
 
 - **Route.** The command model first, unchanged. What it passes on goes to FunctionGemma with
-  `CompactFormat.shortPrompt`. Its lines go through the same `CompactCalls` schema check, value normalisation and
-  `ActionVeto` as Gemma's did; an invented action is refused, not rewritten. `ask(...)` is spoken as a question back
-  (outcome `asked`, the question kept in the history for the answer), `none` is `declined`. `chat` is the fixed
-  capability reply, or with Settings → Advanced → "Answer general questions" on (default off), Gemma 4 E2B answers.
-  Native tool declarations (diagnosis) still use Gemma 4.
-- **Memory.** FunctionGemma is loaded in the background at start, once its file is installed, and its instructions
-  read; again when the home's names change. It is never released for idleness (context 1,024, the converted file's
-  KV cache; at most 128 tokens an answer; CPU). The two models are never loaded together (~3.5 GB): every session
-  holds one slot, FunctionGemma is released before Gemma loads, and right after Gemma's answer Gemma is released and
-  FunctionGemma loaded again with its instructions read. "Getting ready…" shows only when a request has to wait for a
-  load. `LanguageTiersTest` checks the routes and this order with fake models.
-- **Without the file**, everything goes to Gemma 4 compact v4 as before, with its 2-minute idle unload.
-- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 284 MB, Gemma Terms), pinned to the v2
-  conversion's SHA-256. It is not hosted anywhere, so its Download fails with a note; it is installed with "From file"
-  or copied with adb ([TESTING.md](TESTING.md), "Installing the command tier"), and a copied file is checked once at
-  start and then counts as installed.
-- **Log.** `Request: language model (FunctionGemma), done, tools control_lights, 950 ms`; the other tiers are
-  `Gemma 4 chat`, `Gemma 4 compact` and `Gemma 4 native tools`.
+  `CompactFormat.shortPrompt`. Its lines go through the `CompactCalls` schema check, value normalisation and
+  `ActionVeto`; an invented action is refused, not rewritten. `ask(...)` is spoken as a question back (outcome
+  `asked`, the question kept in the history for the answer), `none` is `declined`, and `chat` goes to the general
+  questions below.
+- **Without FunctionGemma** (no file, or a file with the right checksum that the runtime will not load), the command
+  model answers alone and whatever it passes on gets "Sorry, I didn't understand that. Please say it another way."
+  A file that fails to load is not tried again on every request, only when it is installed again or the home's names
+  change. Before, a failed load said "something went wrong with the language model".
+- **General questions, as the owner decided** (`assistant/.../GeneralQuestions.kt`). A `chat` answer is never
+  answered from a model's own knowledge:
 
-**Not measured yet:** the whole stack on the tablet (`DeviceBenchmark#languageModel -e skipUnderstanding false` now
-runs this route when the file is installed), resident memory over a day, and the time a `chat` answer takes with
-the swap (Gemma cold plus FunctionGemma's reload, ~2.6 s, after the answer).
+  | Internet (a validated network) | Settings → Tablet & privacy → Privacy → "Look things up online" (off by default) | Spoken | Sent |
+  |---|---|---|---|
+  | no | either | "I need the internet to look that up." | nothing |
+  | yes | off | "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy, then Privacy." | nothing |
+  | yes | on | "Wikipedia says: " and the start of the summary | the question text, nothing else |
+
+  The lookup is English Wikipedia's search (`list=search&srlimit=1`) for the question as asked, then the top hit's
+  REST summary, about 3 s in all, under a generic User-Agent (`PrivateAssistant/<version> (Android home assistant)`).
+  No article, or a list of meanings: "Sorry, I couldn't find an answer to that."; a failure or timeout: "Sorry, I
+  couldn't reach Wikipedia just now." Until the resident talker exists the answer is extractive
+  (`SpokenSummary`): brackets and pronunciation guides dropped, the first sentence, a second one only when the two
+  are at most 25 words, a first sentence over 40 words cut at its last pause. The wording sits behind
+  `LookupAnswerer`, which the talker will implement. A looked-up answer is outside text: spoken, but never handed
+  back to FunctionGemma in the next request's history.
+- **Kitchen tools** (`core/.../Kitchen.kt`): `convert_units` (cups, spoons, millilitres, litres, grams, kilograms,
+  ounces, pounds, °C, °F, gas marks, and grams ↔ cups for flour, sugar, butter, rice and milk) and `cooking_time`
+  (eggs, pasta, rice, potatoes, common vegetables, chicken, salmon, steak, grains), from small tables with their
+  sources noted, deterministic and offline. They answer what Wikipedia could not (none of the 40 kitchen questions'
+  times or conversions). The app registers them, but FunctionGemma does not know them yet and the prompts and
+  training data are unchanged: **data v3 must include `convert_units` and `cooking_time`**, with their exact
+  `ToolSpec`s (the enums are the tables' keys), wordings like "how many grams in a cup of flour", "200 C in
+  Fahrenheit", "gas mark 6 in Celsius", "how long to boil an egg", "soft-boiled egg", and the do-nothing and `chat`
+  cases next to them (a recipe question is still `chat`).
+- **Memory.** FunctionGemma is loaded in the background at start, once its file is installed, and its instructions
+  read; again when the home's names change. It is never released for idleness (context 1,024; at most 128 tokens an
+  answer; CPU). One lock (the slot) is held by every session, load and warm-up touch. "Getting ready…" shows only
+  when a request has to wait for a load. `LanguageTiersTest` checks the route with a fake model.
+- **Warm on the wake word.** When listening starts (the wake word, or a tap), `AssistantLanguageModel.warm()`
+  touches the model if it has been idle for at least a minute and the lock is free: a one-token answer to "ok" on a
+  clone of the processed instructions (`LiteRtLlmEngine.touch`), which reads every weight and the instructions' KV
+  cache, so a model Android swapped out is back in memory while the user is still speaking. A request that arrives
+  meanwhile cancels the touch and goes ahead. Not measured on the tablet yet: the first command after a long idle
+  spell should drop from ~1.6 s towards ~0.4 s.
+- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 301 MB, Gemma Terms): the v2 weights
+  converted with prefill sizes 32/64/128/256, SHA-256 `b38ce0bf…e3f8`. 0.37 s a command on the tablet against 0.95 s
+  for the first v2 file, and the same accuracy on blind set 3 (153 of 197 right and 15 wrong actions, against 152 and
+  15). It is not hosted anywhere, so its Download fails with a note; it is installed with "From file" or copied with
+  adb ([TESTING.md](TESTING.md), "Installing the command tier"), and a copied file is checked once at start and then
+  counts as installed.
+- **Removed with Gemma 4:** its catalog entry and download (and the custom download address), the swap that released
+  FunctionGemma for it, the native-tools diagnosis format, "Run on the graphics chip", "Answer general questions" and
+  the "Say ok." warm-up. Settings saved with those keys still load; the keys are dropped at the next save. A tablet
+  that still holds Gemma's 2.6 GB file has it deleted at start. The reply-writer code stays for the talker.
+- **Log.** `Request: language model (FunctionGemma), done, tools control_lights, 370 ms`.
+
+**Not measured yet:** the whole stack on the tablet with this file (`DeviceBenchmark#languageModel -e
+skipUnderstanding false`), resident memory over a day, the warm-up's effect after a long idle spell, and a lookup's
+time on the tablet's Wi-Fi.
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
@@ -868,7 +912,8 @@ up" while the lookup runs; a 0.6B model would read about twice as fast as LFM2.5
 
 The cooking and conversion questions, the most common ones on a kitchen tablet, need something other than
 Wikipedia: built-in unit conversion (deterministic, in the tools), a small curated table of cooking times, or
-another source. Until then they get the decline.
+another source. Both now exist as tools (`convert_units`, `cooking_time`, "In the app"); FunctionGemma learns them in
+data v3, and until then these questions go to the lookup like any other.
 
 ### Keeping the talker resident without a cold start
 
@@ -960,7 +1005,7 @@ $T push Qwen3-0.6B-Q8_0.gguf && PORT=8191 $T start Qwen3-0.6B-Q8_0.gguf 1536 -lm
 ./gradlew :llmeval:run --args="--writer Qwen3-0.6B-Q8_0.gguf --prompting system --llama-url http://127.0.0.1:8191 --out build/reports/writer-qwen06-tablet"
 python3 -I llmeval/tools/general_questions.py http://127.0.0.1:8191 llmeval/tools/general-questions.json qwen06-general.json
 $T mem; $T stop; $T uninstall
-# 2. Blind set 3 with the four-signature FunctionGemma file, then pin its SHA-256 in ModelCatalog.COMMAND
+# 2. Done: blind set 3 on the four-signature file (153/197 right, 15 wrong actions); pinned in ModelCatalog.COMMAND
 ```
 
 - **Qwen3-0.6B on the tablet** (replies and lookup answers were scored on the Mac only); also Qwen3-1.7B, Gemma 3 1B
@@ -971,7 +1016,7 @@ $T mem; $T stop; $T uninstall
   `-ub 64` (measured) or estimated from its per-request timings (reading time scaled to the request's own tokens).
 - **PSS of the whole app with the talker inside its process**; the numbers here are separate processes.
 - The closed-book answers on the tablet were not re-judged; they are the same model and prompt as the Mac ones.
-- **Blind set 3** for FunctionGemma under the four-signature file (same weights; the 40 answers matched).
+- ~~Blind set 3 for FunctionGemma under the four-signature file~~: done, 153 of 197 right and 15 wrong actions (152 and 15 with the first file); the file is now `ModelCatalog.COMMAND`.
 - Restoring a saved state after the page cache was dropped (needs root); the restore read a file written moments before.
 - Swap-in after a real idle night, and heat over a long session with both models.
 
@@ -1178,7 +1223,8 @@ Not Qwen itself:
    - `EngineSettingsTest`-style guard so llmeval's bridge and the app's engine send the same prompt and sampler.
    Then LiteRT-LM leaves the app with Gemma 4: one runtime, as decision rule 4 asks.
 5. **FunctionGemma data v3 + blind set 3:** the do-nothing and ambiguous wordings, the 38 confident misses' kinds
-   from the built-in set (never blind-set failures), and optionally `say(...)` answers for small talk. Write
+   from the built-in set (never blind-set failures), the two kitchen tools `convert_units` and `cooking_time` (added
+   to the app on 26 November, "In the app"), and optionally `say(...)` answers for small talk. Write
    **blind set 3** before training (about 150 cases, at least a third do-nothing or ambiguous, by someone who has
    not seen the generator). Blind sets 1 and 2 are spent for this.
 6. **Only if general chat is wanted:** fine-tune one of LFM2.5-1.2B, Gemma 3 1B or Qwen3-1.7B (Q4) on short spoken

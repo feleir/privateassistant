@@ -2,7 +2,7 @@
 
 Simple commands ("turn off the kitchen", "set a ten minute timer", "a bit brighter", "undo") are
 understood by a small trained model on the tablet, not by hand-written patterns. Anything it is not
-sure of goes to the language model (Gemma 4 E2B).
+sure of goes to the language model (FunctionGemma 270M, our fine-tune; Gemma 4 E2B until 26 November 2026).
 
 ## How it works
 

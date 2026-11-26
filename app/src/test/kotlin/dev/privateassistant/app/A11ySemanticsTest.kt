@@ -120,19 +120,21 @@ class A11ySemanticsTest {
         assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().size >= 4)
     }
 
-    /** General questions by lookup are switched on under Tablet & privacy, where the decline says they are; off at first. */
+    /** General questions by lookup are switched on under Tablet & privacy → Privacy, where the decline says they are; off at first. */
     @Test
-    fun lookingThingsUpOnlineIsASwitchUnderTabletAndPrivacy() {
+    fun lookingThingsUpOnlineIsASwitchOnThePrivacyPage() {
         show()
         assertTrue(!graph.settings.value.lookUpOnline)
         compose.onNodeWithText("Settings").performClick()
         compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("Privacy").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("Only the question is sent", substring = true).assertExists()
         compose.onNodeWithText("Look things up online").performClick()
         compose.waitForIdle()
         assertTrue(graph.settings.value.lookUpOnline)
-        assertTrue("the decline names this place", "Tablet and privacy" in dev.privateassistant.assistant.GeneralQuestions.SWITCHED_OFF_REPLY)
+        assertTrue("the decline names this place", "Tablet and privacy, then Privacy" in dev.privateassistant.assistant.GeneralQuestions.SWITCHED_OFF_REPLY)
         graph.settings.update { it.copy(lookUpOnline = false) }
     }
 
