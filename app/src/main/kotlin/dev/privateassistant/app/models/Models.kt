@@ -46,7 +46,10 @@ data class ModelSpec(
     val sizeBytes: Long,
     /** Shipped inside the app and unpacked on first start, so no download is needed. */
     val bundled: Boolean = false,
-)
+) {
+    /** False for a file that is not hosted anywhere yet ([ModelCatalog.notHosted]): it is installed from a file only. */
+    val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
+}
 
 object ModelCatalog {
     private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
@@ -104,7 +107,34 @@ object ModelCatalog {
         sha256 = "757e9119fa5bd667a2774fb470ac4afcd3190a21c677f8e69a5d6bc908abdd63", sizeBytes = 304_005_120L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, LLM, REPLY)
+    /**
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
+     * round 2 ("v2"), converted int8 with a 1,024-token KV cache (`functiongemma-home_q8_ekv1024.litertlm`). It answers
+     * what the command model passes on, in about a second, and stays loaded (~0.9 GB); Gemma 4 E2B is then only for
+     * general questions. Without it the app uses Gemma 4 for everything, as before.
+     *
+     * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
+     * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
+     */
+    val COMMAND = ModelSpec(
+        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in about a second",
+        notHosted("functiongemma-home-v2"),
+        ModelKind.FILE, "command.litertlm", 284, false,
+        sha256 = "b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c", sizeBytes = 284_117_632L,
+    )
+
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, LLM, REPLY)
+
+    /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
+    const val NOT_HOSTED = "not-hosted:"
+
+    /**
+     * A placeholder download address for a file with no download yet (our own fine-tune, not to be uploaded to a
+     * third party): Download fails at once with [NOT_HOSTED_REASON] and makes no request.
+     */
+    fun notHosted(name: String): String = NOT_HOSTED + name
+
+    const val NOT_HOSTED_REASON = "This file is not available for download yet. Install it with From file, or copy it onto the tablet."
 
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
@@ -216,6 +246,45 @@ class ModelManager(
     private fun initialState(spec: ModelSpec): ModelState =
         if (path(spec).exists() && markerValid(spec)) ModelState.Ready else ModelState.Missing
 
+    /**
+     * Accepts model files copied into place by hand, e.g. with adb (docs/TESTING.md), which have no marker: a file of
+     * the pinned size is checked against its SHA-256 once, in the background, and becomes Ready with a marker
+     * written, so later starts know it at once. A different file is reported and left unused (not deleted: it is
+     * someone's copy). Returns the job, or null when there is nothing to check.
+     */
+    @Synchronized
+    fun adoptCopied(): Job? {
+        val candidates = specs.filter { it.kind == ModelKind.FILE && !isReady(it) && path(it).isFile && transfers[it.id]?.job?.isActive != true }
+        if (candidates.isEmpty()) return null
+        return scope.launch(Dispatchers.IO) {
+            for (spec in candidates) {
+                val file = path(spec)
+                val size = file.length()
+                if (size != spec.sizeBytes) {
+                    set(spec, ModelState.Failed(copiedReason(spec, "it is ${describeSize(size)}, the expected file is ${describeSize(spec.sizeBytes)}")))
+                    continue
+                }
+                set(spec, ModelState.Downloading(null, verifying = true))
+                try {
+                    if (sha256(file) != spec.sha256) {
+                        set(spec, ModelState.Failed(copiedReason(spec, "its checksum is different")))
+                        continue
+                    }
+                    writeSmall(marker(spec), "download:${spec.sha256}")
+                    set(spec, ModelState.Ready)
+                } catch (e: CancellationException) {
+                    set(spec, ModelState.Missing)
+                    throw e
+                } catch (e: Exception) {
+                    set(spec, ModelState.Failed("Could not check ${file.name}: ${e.message ?: e.javaClass.simpleName}"))
+                }
+            }
+        }
+    }
+
+    private fun copiedReason(spec: ModelSpec, detail: String) =
+        "The file copied to models/${spec.dirName} is not the expected ${spec.title.lowercase()} ($detail), so it is not used."
+
     private fun set(spec: ModelSpec, state: ModelState) = _states.update { it + (spec.id to state) }
 
     /** Sets the state only if [t] is still the model's current transfer (a cancelled one stays silent). */
@@ -287,6 +356,7 @@ class ModelManager(
             val part = partFile(spec)
             val override = if (spec.id == ModelCatalog.LLM.id) llmUrlOverride()?.trim()?.takeIf { it.isNotBlank() && it != spec.url } else null
             try {
+                if (override == null && !spec.hosted) throw IOException(ModelCatalog.NOT_HOSTED_REASON)
                 fetch(spec, override ?: spec.url, custom = override != null, part, t) { set(spec, t, ModelState.Downloading(it)) }
                 set(spec, t, ModelState.Downloading(null, verifying = true))
                 verify(spec, part, custom = override != null, imported = false)

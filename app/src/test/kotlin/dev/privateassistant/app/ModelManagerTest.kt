@@ -315,6 +315,52 @@ class ModelManagerTest {
         assertNotNull(ModelManager.parseContentRange("bytes 0-0/1"))
     }
 
+    /** A model file copied into place with adb (docs/TESTING.md), with no marker: checked once, then Ready and kept Ready. */
+    @Test
+    fun aFileCopiedIntoPlaceIsCheckedAndAccepted() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        installed().writeBytes(content)
+        val m = manager(s)
+        assertEquals(ModelState.Missing, m.states.value[s.id])
+        m.adoptCopied()?.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        // The marker is written, so the next start knows it at once without reading the file again.
+        assertEquals(ModelState.Ready, manager(s).states.value[s.id])
+        assertNull(manager(s).adoptCopied())
+    }
+
+    @Test
+    fun aDifferentFileCopiedIntoPlaceIsNotUsed() = run {
+        val s = spec()
+        File(tmp.root, "models").mkdirs()
+        installed().writeBytes(other)
+        val m = manager(s)
+        m.adoptCopied()?.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "not the expected" in failed.reason)
+        assertFalse(m.isReady(s))
+        // Of another size it is not even read.
+        installed().writeBytes(other.copyOf(1000))
+        val again = manager(s)
+        again.adoptCopied()?.join()
+        assertTrue(again.states.value[s.id] is ModelState.Failed)
+    }
+
+    /** A model that is not hosted anywhere yet (our own fine-tune) fails its download at once, saying how to install it. */
+    @Test
+    fun aModelThatIsNotHostedFailsItsDownloadCleanly() = run {
+        val s = spec(url = dev.privateassistant.app.models.ModelCatalog.notHosted("command"))
+        assertFalse(s.hosted)
+        val m = manager(s)
+        m.download(s)?.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "not available for download" in failed.reason && "From file" in failed.reason)
+        assertTrue(requests.isEmpty())
+        m.import(s) { ByteArrayInputStream(content) }
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+    }
+
     @Test
     fun stateWaitsAreBounded() = run {
         val s = spec()

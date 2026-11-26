@@ -19,7 +19,24 @@ class ModelCatalogTest {
 
     @Test
     fun everyCatalogAddressStartsOnAnAllowedSite() {
-        for (spec in ModelCatalog.all) assertTrue(spec.url, ModelCatalog.isDownloadHost(java.net.URI(spec.url).host))
+        for (spec in ModelCatalog.all.filter { it.hosted }) assertTrue(spec.url, ModelCatalog.isDownloadHost(java.net.URI(spec.url).host))
+    }
+
+    /**
+     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the converted
+     * v2 file, listed with the other models, and not hosted anywhere, so it is installed from a file only.
+     */
+    @Test
+    fun theCommandTierIsTheV2FileAndIsNotHosted() {
+        val spec = ModelCatalog.COMMAND
+        assertTrue(spec in ModelCatalog.all)
+        assertFalse(spec.hosted)
+        assertFalse(spec.required)
+        assertTrue(spec.dirName.endsWith(".litertlm"))
+        assertTrue(spec.sizeBytes == 284_117_632L)
+        assertTrue(spec.sha256 == "b69cde54068d0a1cba32264d085c1abcf140df7e30b3054b827876f962b8556c")
+        assertTrue(ModelCatalog.all.filter { it !== spec }.all { it.hosted })
+        assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
     }
 
     @Test
