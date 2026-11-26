@@ -20,9 +20,12 @@ Evaluates an on-device language model the way the app uses it, every request sen
 --rules on puts the command model in front, as the app does (the whole stack); --nlu DIR picks its
 weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/assets/nlu.
 
-  run:      --model FILE.litertlm [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
+  run:      --model FILE.litertlm|FILE.gguf [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
             [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact|short]
-            [--rules off|on] [--nlu DIR] [--chat-model FILE.litertlm] [--categories a,b] [--per-placeholder 3]
+            [--rules off|on] [--nlu DIR] [--chat-model FILE.litertlm|FILE.gguf] [--categories a,b] [--per-placeholder 3]
+            [--llama-server PATH] [--llama-args "-ngl 99 ..."] [--llama-url http://127.0.0.1:8190]
+            (a .gguf model runs in llama.cpp's llama-server, the bridge engine: CPU unless --llama-args say otherwise;
+            --llama-url uses a server already running with that model, e.g. on the tablet through adb forward)
             (--format short: compact lines with only the home's names as instructions, for a model fine-tuned
             on them such as FunctionGemma; a "chat" answer goes to --chat-model, or is only counted without one)
   compare:  --compare DIR [DIR ...] [--out FILE.md]
@@ -117,9 +120,11 @@ private fun run(opts: Map<String, String>) {
     val out = File(opts["out"] ?: "build/reports/$label-${variant.name}").apply { mkdirs() }
 
     System.err.println("$label: ${cases.size} cases, variant ${variant.name}, home ${File(homeSpec).name}")
-    val engine = JvmLiteRtLlmEngine(modelFile, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), threads)
+    val engine = EvalEngine.forModel(modelFile, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), threads, opts["llama-server"], opts["llama-args"], opts["llama-url"])
     val recorder = RecordingEngine(engine, variant)
-    val chatEngine = opts["chat-model"]?.let { JvmLiteRtLlmEngine(File(it), File(System.getProperty("java.io.tmpdir"), "llmeval-cache-chat"), threads) }
+    val chatEngine = opts["chat-model"]?.let {
+        EvalEngine.forModel(File(it), File(System.getProperty("java.io.tmpdir"), "llmeval-cache-chat"), threads, opts["llama-server"], opts["llama-args"])
+    }
     val compactEngine = when (opts["format"] ?: "native") {
         "native" -> null
         "compact" -> dev.privateassistant.assistant.CompactEngine(recorder)

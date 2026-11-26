@@ -117,6 +117,24 @@ adb shell run-as dev.privateassistant.app --user 10 cat files/bench/reply-gemma3
 
 `-e budget MS` (default 30000, the app uses 2000), `-e limit N`, `-e prompting inline`.
 
+Models in llama.cpp's GGUF format (MODEL-PLAN.md, "Replacing Gemma 4: resident models") run outside the app's
+engines, with llama.cpp's official Android build copied into the app's sandbox. `llmeval/tools/tablet-llama.sh`
+installs it, copies models, runs `llama-bench`, starts `llama-server` on the tablet (forwarded to the laptop's
+port 8190) and reads each server's PSS, anonymous and file-backed memory and swap from `/proc/PID/smaps_rollup`.
+The server only answers what the laptop sends, never the home. Score on the tablet's CPU with the laptop's harness:
+
+```
+llmeval/tools/tablet-llama.sh install llama-b12756          # once: the unpacked llama-*-bin-android-arm64.tar.gz
+llmeval/tools/tablet-llama.sh push fg-v2-q8_0.gguf
+llmeval/tools/tablet-llama.sh start fg-v2-q8_0.gguf 1024
+llmeval/tools/tablet-llama.sh sample 900 mem.txt &           # memory every 3 s
+./gradlew :llmeval:run --args="--model fg-v2-q8_0.gguf --format short --llama-url http://127.0.0.1:8190 --out ..."
+llmeval/tools/tablet-llama.sh stop; llmeval/tools/tablet-llama.sh uninstall
+```
+
+`llmeval/tools/kv_restore.py` measures saving the processed instructions to a file and restoring them after a
+restart (start the server with `--slot-save-path DIR`).
+
 Before a run, keep the screen awake while on USB: `adb shell svc power stayon usb`. Undo it with `adb shell svc power stayon false`.
 
 Gemma holds 2.5–2.9 GB while loaded, which pushes this tablet into swap. While it is loaded the tablet can stall, and adb can drop off USB. The tests unload it when they finish.
