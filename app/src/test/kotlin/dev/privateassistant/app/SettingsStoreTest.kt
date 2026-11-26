@@ -30,6 +30,26 @@ class SettingsStoreTest {
         assertFalse(File(tmp.root, "settings.json.tmp").exists())
     }
 
+    /**
+     * Settings saved before Gemma 4 was removed hold its keys, switched on or not: they are ignored, the file is not
+     * treated as damaged, everything else in it is kept, and the next save drops them.
+     */
+    @Test
+    fun settingsSavedWithGemmasOldKeysStillLoad() {
+        val f = file()
+        f.writeText(
+            """{"tvName": "Living room", "answerGeneralQuestions": true, "llmUseGpu": true, "llmNativeTools": true,
+               |"llmUrl": "https://example.com/gemma.litertlm", "vetoUnnamedTargets": false}""".trimMargin(),
+        )
+        val store = SettingsStore(f)
+        assertNull(store.loadProblem)
+        assertEquals("Living room", store.value.tvName)
+        assertFalse(store.value.vetoUnnamedTargets)
+        store.update { it.copy(tvName = "Den") }
+        val saved = f.readText()
+        for (key in listOf("answerGeneralQuestions", "llmUseGpu", "llmNativeTools", "llmUrl")) assertFalse(key, key in saved)
+    }
+
     @Test
     fun damagedFileFallsBackToTheBackup() {
         val f = file()

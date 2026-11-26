@@ -60,10 +60,10 @@ class ModelManagerTest {
     private fun spec(id: String = "llm", bytes: ByteArray = content, kind: ModelKind = ModelKind.FILE, url: String = this.url) =
         ModelSpec(id, "Language model", "", url, kind, "$id.bin", 1, false, sha256 = sha(bytes), sizeBytes = bytes.size.toLong())
 
-    private fun manager(spec: ModelSpec, override: String? = null, version: Long = 1, bundle: BundledAssets? = null) = ModelManager(
+    private fun manager(spec: ModelSpec, version: Long = 1, bundle: BundledAssets? = null) = ModelManager(
         File(tmp.root, "models"), scope, null, appVersionCode = version, bundle = bundle,
         specs = listOf(spec), allowHost = { it == "127.0.0.1" }, requireHttps = false,
-    ) { override }
+    )
 
     @Before
     fun startServer() {
@@ -222,21 +222,6 @@ class ModelManagerTest {
     }
 
     @Test
-    fun aCustomAddressMustServeThePinnedFile() = run {
-        val s = spec()
-        val mirror = manager(s, override = url.replace("model.bin", "model.bin?mirror=1"))
-        mirror.download(s)!!.join()
-        assertEquals(ModelState.Ready, mirror.states.value[s.id])
-
-        mirror.delete(s).join()
-        val wrong = manager(s, override = url.replace("model.bin", "other.bin"))
-        wrong.download(s)!!.join()
-        val failed = wrong.states.value[s.id] as ModelState.Failed
-        assertTrue(failed.reason, "custom download address" in failed.reason)
-        assertFalse(installed().exists())
-    }
-
-    @Test
     fun importIsVerified() = run {
         val s = spec()
         val m = manager(s)
@@ -345,6 +330,24 @@ class ModelManagerTest {
         val again = manager(s)
         again.adoptCopied()?.join()
         assertTrue(again.states.value[s.id] is ModelState.Failed)
+    }
+
+    /**
+     * Gemma 4 E2B is no longer in the catalog: a tablet that still holds its 2.6 GB file, its marker or a half-finished
+     * download gets them deleted at start. The other models' files are left alone.
+     */
+    @Test
+    fun theRetiredGemmaFilesAreDeletedAndNothingElse() = run {
+        val s = spec(id = "command")
+        val dir = File(tmp.root, "models").apply { mkdirs() }
+        val retired = listOf("llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta").map { File(dir, it).apply { writeText("x") } }
+        installed("command").writeBytes(content)
+        val m = manager(s)
+        m.removeRetired()?.join()
+        assertTrue(retired.none { it.exists() })
+        assertTrue(installed("command").exists())
+        // Nothing to do the next time.
+        assertNull(manager(s).removeRetired())
     }
 
     /** A model that is not hosted anywhere yet (our own fine-tune) fails its download at once, saying how to install it. */

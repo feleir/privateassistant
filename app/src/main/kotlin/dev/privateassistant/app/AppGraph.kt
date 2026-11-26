@@ -92,7 +92,7 @@ class AppGraph(context: Context) {
     val models = ModelManager(
         File(context.filesDir, "models"), scope, context.assets,
         appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
-    ) { settings.value.llmUrl }
+    )
 
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
@@ -145,9 +145,9 @@ class AppGraph(context: Context) {
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M fine-tuned on the compact format, for
-     * what the command model passes on. Loaded at start and kept loaded, never released for idleness: about 0.9 GB,
-     * 1.5 s to load and 1.1 s to read its instructions on the tablet. Its file was converted with a 1,024-token KV
-     * cache; its answers are a few command lines (2-21 tokens measured).
+     * what the command model passes on, the app's only language model. Loaded at start and kept loaded, never released
+     * for idleness: 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file was
+     * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
@@ -163,25 +163,8 @@ class AppGraph(context: Context) {
         shortPromptIsChat = false,
     )
 
-    /**
-     * FunctionGemma for what the command model passes on when it is installed, Gemma 4 for general questions (when
-     * switched on) and for everything when FunctionGemma is not installed; never both in memory (AssistantLanguageModel).
-     */
-    val llm = AssistantLanguageModel(
-        gemma = LiteRtLlmEngine(
-            modelFile = { models.path(ModelCatalog.LLM).takeIf { models.isReady(ModelCatalog.LLM) } },
-            cacheDir = context.cacheDir,
-            useGpu = { settings.value.llmUseGpu },
-            scope = scope,
-            // Measured on the tablet: 2.5-2.9 GB while loaded with native tools, which pushes it into swap
-            // and makes Android kill other apps (docs/MODEL-PLAN.md). Release it soon after use.
-            idleUnloadMillis = 2 * 60_000,
-        ),
-        command = commandEngine,
-        scope = scope,
-        nativeTools = { settings.value.llmNativeTools },
-        answerGeneralQuestions = { settings.value.answerGeneralQuestions },
-    )
+    /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */
+    val llm = AssistantLanguageModel(command = commandEngine, scope = scope)
 
     /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
@@ -276,6 +259,8 @@ class AppGraph(context: Context) {
         scope.launch(Dispatchers.Default) { understanding.preload() }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
         models.adoptCopied()
+        // Gemma 4 E2B is no longer used: its 2.6 GB file, if a tablet still has it, is deleted.
+        models.removeRetired()
         keepCommandTierLoaded()
         // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
         scope.launch {

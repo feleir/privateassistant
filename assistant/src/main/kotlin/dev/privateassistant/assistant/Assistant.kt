@@ -186,10 +186,13 @@ class Assistant(
         said = emptyList()
     }
 
-    /** Loads the model and processes the fixed instructions, so the first real request is quick. */
+    /**
+     * Loads the model and processes the fixed instructions, so the first real request is quick: a session is opened
+     * and closed without asking anything.
+     */
     suspend fun warmUp() {
         val engine = llm?.takeIf { it.isAvailable } ?: return
-        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).use { it.send("Say ok.", timePreamble(now())) }
+        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).close()
     }
 
     suspend fun handle(utterance: String): AssistantReply {

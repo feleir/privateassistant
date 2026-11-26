@@ -15,11 +15,9 @@ import dev.privateassistant.core.ToolSpec
  *
  * @param style [Style.FULL] describes every tool for a model that was not trained on the format (Gemma 4);
  *   [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on it.
- * @param chatEngine answers a `chat` hand-over; by default the same engine. Null when the command model
- *   cannot chat (a 270M fine-tune) and no chat model is loaded, or general questions are switched off:
- *   [noChatReply] is said instead of an answer.
- * @param noChatReply what a `chat` answer says without [chatEngine]; [GENERAL_QUESTIONS_OFF_REPLY] when the
- *   owner has general questions switched off (Settings → Advanced).
+ * @param chatEngine answers a `chat` hand-over; by default the same engine (llmeval's `--chat-model`). Null when
+ *   the command model cannot chat (a 270M fine-tune): [noChatReply] is said instead of an answer.
+ * @param noChatReply what a `chat` answer says without [chatEngine].
  */
 class CompactEngine(
     private val inner: LlmEngine,

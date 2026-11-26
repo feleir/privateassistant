@@ -5,7 +5,6 @@ import dev.privateassistant.app.llm.AssistantLanguageModel.Tier
 import dev.privateassistant.app.llm.ManagedEngine
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
-import dev.privateassistant.assistant.CompactEngine
 import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmSession
@@ -39,10 +38,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Which language model answers what the command model passes on, and when each is in memory (docs/MODEL-PLAN.md,
- * "In the app"): FunctionGemma with the short prompt when its file is installed, kept loaded; Gemma 4 only for a
- * `chat` answer with general questions on, with FunctionGemma released first and reloaded right after; Gemma 4
- * compact for everything, as before, when FunctionGemma's file is missing. The two are never loaded together.
+ * How the language model answers what the command model passes on (docs/MODEL-PLAN.md, "In the app"): FunctionGemma
+ * with the short prompt when its file is installed, kept loaded; without it (or with a file that will not load) the
+ * command model answers alone and the rest gets "didn't understand". There is no other language model.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LanguageTiersTest {
@@ -115,15 +113,12 @@ class LanguageTiersTest {
         }
     }
 
-    private class Rig(scope: TestScope, commandInstalled: Boolean = true, gemmaInstalled: Boolean = true) {
+    private class Rig(scope: TestScope, commandInstalled: Boolean = true) {
         val events = ArrayList<String>()
         val resident = LinkedHashSet<String>()
         val violations = ArrayList<String>()
         val command = FakeModel("command", events, resident, violations, available = commandInstalled)
-        val gemma = FakeModel("gemma", events, resident, violations, available = gemmaInstalled)
-        var native = false
-        var general = false
-        val llm = AssistantLanguageModel(gemma, command, scope.backgroundScope, nativeTools = { native }, answerGeneralQuestions = { general })
+        val llm = AssistantLanguageModel(command, scope.backgroundScope)
         private val dim = setOf(Capability.ON_OFF, Capability.DIM)
         val lights = FakeDriver(
             listOf(
@@ -140,35 +135,20 @@ class LanguageTiersTest {
         suspend fun say(text: String): AssistantReply = assistant.handle(text)
     }
 
-    private fun TestScope.rig(commandInstalled: Boolean = true, gemmaInstalled: Boolean = true) =
-        Rig(this, commandInstalled, gemmaInstalled).also { runCurrent() }
+    private fun TestScope.rig(commandInstalled: Boolean = true) = Rig(this, commandInstalled).also { runCurrent() }
 
     @Test
-    fun withoutTheCommandTierGemmaCompactAnswersAsBefore() = runTest {
+    fun withoutTheCommandTierTheCommandModelAnswersAlone() = runTest {
         val rig = rig(commandInstalled = false)
-        rig.gemma.answer = { _, _ -> "control_lights target=Kitchen action=off" }
-        val reply = rig.say("kitchen off")
-        // The reload runs in the app's scope (here the background scope), at once.
-        runCurrent()
-        assertEquals(1, rig.lights.log.size)
-        assertTrue(CompactEngine.isCommandPrompt(rig.gemma.prompts.single()))
-        assertFalse(rig.gemma.prompts.single().startsWith(CompactFormat.SHORT_PROMPT_START))
-        assertEquals(listOf("gemma load", "gemma open", "gemma close"), rig.events)
-        assertEquals(Tier.GEMMA_COMPACT, rig.llm.lastTier)
-        assertEquals("Request: language model (Gemma 4 compact), done, tools control_lights, 5 ms", reply.logLine(5, rig.llm.lastTier?.label))
+        val reply = rig.say("make it cosy in here")
+        assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
+        assertEquals(AssistantReply.Route.UNAVAILABLE, reply.route)
+        assertFalse(rig.llm.isAvailable)
+        assertEquals(emptyList<String>(), rig.events)
     }
 
     @Test
-    fun withoutTheCommandTierAGeneralQuestionStaysOnGemmaWhenSwitchedOn() = runTest {
-        val rig = rig(commandInstalled = false)
-        rig.general = true
-        rig.gemma.answer = { prompt, _ -> if (CompactEngine.isCommandPrompt(prompt)) "chat" else "Paris." }
-        assertEquals("Paris.", rig.say("what is the capital of France").text)
-        assertFalse(rig.command.events.any { it.startsWith("command") })
-    }
-
-    @Test
-    fun theCommandTierAnswersWithTheShortPromptAndGemmaStaysOut() = runTest {
+    fun theCommandTierAnswersWithTheShortPrompt() = runTest {
         val rig = rig()
         rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         val reply = rig.say("kitchen off")
@@ -183,52 +163,15 @@ class LanguageTiersTest {
     }
 
     @Test
-    fun chatWithGeneralQuestionsOffIsThePoliteReplyAndLoadsNothing() = runTest {
+    fun aChatAnswerLoadsNothingElse() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "chat" }
-        val reply = rig.say("who wrote Hamlet")
-        runCurrent()
-        assertEquals(CompactEngine.GENERAL_QUESTIONS_OFF_REPLY, reply.text)
-        assertEquals(listOf("command load", "command open", "command close"), rig.events)
-        assertTrue(rig.command.loaded)
-    }
-
-    @Test
-    fun chatWithGeneralQuestionsOnSwapsGemmaInAndTheCommandTierBack() = runTest {
-        val rig = rig()
-        rig.general = true
-        rig.command.answer = { _, _ -> "chat" }
-        rig.gemma.answer = { _, _ -> "Shakespeare." }
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         rig.events.clear()
-        val reply = rig.say("who wrote Hamlet")
-        assertEquals("Shakespeare.", reply.text)
-        assertEquals(Tier.GEMMA_CHAT, rig.llm.lastTier)
-        runCurrent()
-        assertEquals(
-            listOf(
-                "command open", "command close",
-                // FunctionGemma is released before Gemma loads...
-                "command unload", "gemma load", "gemma open", "gemma close",
-                // ...and Gemma right after its reply, so FunctionGemma is back with its instructions read.
-                "gemma unload", "command load", "command open", "command close",
-            ),
-            rig.events,
-        )
-        assertEquals(emptyList<String>(), rig.violations)
-        assertTrue(rig.command.loaded)
-        assertFalse(rig.gemma.loaded)
-        assertEquals(CompactFormat.shortPrompt(rig.systemPrompt, rig.tools.specs), rig.command.prompts.last())
-    }
-
-    @Test
-    fun chatWithGeneralQuestionsOnButNoGemmaSaysWhatIsMissing() = runTest {
-        val rig = rig(gemmaInstalled = false)
-        rig.general = true
         rig.command.answer = { _, _ -> "chat" }
-        val reply = rig.say("who wrote Hamlet")
-        assertEquals(AssistantLanguageModel.NO_GEMMA_FOR_CHAT_REPLY, reply.text)
-        assertFalse(rig.events.any { it.startsWith("gemma") })
+        rig.say("who wrote Hamlet")
+        runCurrent()
+        assertEquals(listOf("command open", "command close"), rig.events)
+        assertTrue(rig.command.loaded)
     }
 
     @Test
@@ -271,7 +214,7 @@ class LanguageTiersTest {
 
         val without = rig(commandInstalled = false)
         without.llm.prepare(without.systemPrompt, without.tools.specs)
-        assertEquals("Gemma is never loaded ahead", emptyList<String>(), without.events)
+        assertEquals("nothing to load", emptyList<String>(), without.events)
     }
 
     @Test
@@ -295,31 +238,13 @@ class LanguageTiersTest {
     }
 
     @Test
-    fun theOlderFormatForDiagnosisUsesGemmaWithTheCommandTierReleased() = runTest {
-        val rig = rig()
-        rig.native = true
-        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
-        rig.events.clear()
-        rig.gemma.answer = { _, _ -> "Okay." }
-        rig.say("kitchen off")
-        runCurrent()
-        assertEquals(rig.systemPrompt, rig.gemma.prompts.single())
-        assertEquals(listOf("command unload", "gemma load", "gemma open", "gemma close", "gemma unload", "command load", "command open", "command close"), rig.events)
-        assertEquals(emptyList<String>(), rig.violations)
-        assertEquals(Tier.GEMMA_NATIVE, rig.llm.lastTier)
-    }
-
-    @Test
-    fun removingTheCommandTierFileFallsBackWithoutBothLoaded() = runTest {
+    fun removingTheCommandTierFileLeavesTheCommandModelAlone() = runTest {
         val rig = rig()
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         rig.command.available = false
-        rig.gemma.answer = { _, _ -> "none" }
-        rig.say("leave the kitchen")
-        runCurrent()
-        assertEquals(emptyList<String>(), rig.violations)
-        assertFalse(rig.command.loaded)
-        assertEquals(Tier.GEMMA_COMPACT, rig.llm.lastTier)
+        rig.events.clear()
+        assertEquals(Assistant.DIDNT_UNDERSTAND, rig.say("leave the kitchen").text)
+        assertEquals(emptyList<String>(), rig.events)
     }
 
     /**
@@ -329,7 +254,7 @@ class LanguageTiersTest {
      */
     @Test
     fun aCommandTierThatWillNotLoadFallsBackToTheCommandModelAlone() = runTest {
-        val rig = rig(gemmaInstalled = false)
+        val rig = rig()
         rig.command.failLoad = true
         runCatching { rig.llm.prepare(rig.systemPrompt, rig.tools.specs) }
         val first = rig.say("make it cosy in here")
@@ -344,19 +269,11 @@ class LanguageTiersTest {
     /** The same when the first load happens for a request (no load at start): that request is not "something went wrong" either. */
     @Test
     fun aCommandTierThatFailsOnItsFirstRequestSaysItDidNotUnderstand() = runTest {
-        val rig = rig(gemmaInstalled = false)
+        val rig = rig()
         rig.command.failLoad = true
         val reply = rig.say("make it cosy in here")
         assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
         rig.say("make it cosy in here")
         assertEquals(listOf("command load failed"), rig.events)
-    }
-
-    @Test
-    fun unloadReleasesGemmaAndKeepsTheCommandTier() = runTest {
-        val rig = rig()
-        rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
-        rig.llm.unload()
-        assertTrue(rig.command.loaded)
     }
 }

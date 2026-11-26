@@ -55,7 +55,7 @@ internal fun PrivacyPage(graph: AppGraph) {
         "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
         "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
-        "Downloads you start: speech models, voice, language model" to "github.com, huggingface.co and the download servers they hand over to",
+        "Downloads you start: speech models, voice, the reply model" to "github.com, huggingface.co and the download servers they hand over to",
         "Check for updates: only when you press the button under Advanced. Asks for the latest release of ${settings.updateRepository}" to UpdateCheck.HOST,
         "“Use this tablet's location”: Android's own location service, run by Amazon or Google, not this app" to "the tablet's operating system",
     )) {
@@ -76,10 +76,6 @@ internal fun AdvancedPage(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     SubHeading("Language model")
     RowGroup {
-        SwitchRow("Answer general questions", settings.answerGeneralQuestions, "Answers from the language model's own knowledge. Needs its download.") { on ->
-            graph.settings.update { it.copy(answerGeneralQuestions = on) }
-        }
-        RowGap()
         SwitchRow("Only act on lights and scenes you named", settings.vetoUnnamedTargets, "Stops it guessing which lights you meant; it may ask for the room.") { on ->
             graph.settings.update { it.copy(vetoUnnamedTargets = on) }
         }
@@ -87,15 +83,6 @@ internal fun AdvancedPage(graph: AppGraph) {
         SwitchRow("Word replies with a small model", settings.replyWithSmallModel, "Joins the tools' own sentences. Needs the reply model download.") { on ->
             graph.settings.update { it.copy(replyWithSmallModel = on) }
             scope.launch { if (on) graph.replyWriter.warmUp() else graph.replyEngine.unload() }
-        }
-        RowGap()
-        SwitchRow("Run on the graphics chip", settings.llmUseGpu, "Can be faster; some tablets answer wrongly on it.") { on ->
-            graph.settings.update { it.copy(llmUseGpu = on) }
-            scope.launch { graph.llm.unload() }
-        }
-        RowGap()
-        SwitchRow("Use the older command format", settings.llmNativeTools, "For finding problems only: slower, and uses more memory.") { on ->
-            graph.settings.update { it.copy(llmNativeTools = on) }
         }
     }
 
@@ -168,7 +155,6 @@ internal fun downloadsSummary(graph: AppGraph): String {
 @Composable
 internal fun DownloadsPage(graph: AppGraph) {
     val states by graph.models.states.collectAsStateWithLifecycle()
-    val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importing by remember { mutableStateOf<ModelSpec?>(null) }
@@ -214,11 +200,6 @@ internal fun DownloadsPage(graph: AppGraph) {
             }
         }
     }
-    var url by remember(settings.llmUrl) { mutableStateOf(settings.llmUrl ?: ModelCatalog.LLM.url) }
-    OutlinedTextField(value = url, onValueChange = { url = it.trim() }, label = { Text("Language model download address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    if (url != (settings.llmUrl ?: ModelCatalog.LLM.url)) {
-        QuietButton("Save address") { graph.settings.update { it.copy(llmUrl = url.takeIf { u -> u != ModelCatalog.LLM.url }) } }
-    }
 }
 
 /** Under a row in a [RowGroup]: lined up with the row's text. */
@@ -235,7 +216,7 @@ private fun Evaluation(graph: AppGraph) {
     var report by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var skipUnderstanding by remember { mutableStateOf(false) }
-    val modelReady = models[ModelCatalog.LLM.id] == ModelState.Ready
+    val modelReady = models[ModelCatalog.COMMAND.id] == ModelState.Ready && graph.llm.isAvailable
 
     fun run(withModel: Boolean) {
         report = null
@@ -276,7 +257,7 @@ private fun Evaluation(graph: AppGraph) {
             QuietButton("Simple commands only") { run(withModel = false) }
             QuietButton("With the language model", enabled = modelReady) { run(withModel = true) }
         }
-        if (!modelReady) Note("Download the language model under Downloads to test it. That run takes several minutes.")
+        if (!modelReady) Note("Install the fast language model under Downloads to test it. That run takes a few minutes.")
         else ToggleRow("Skip the command model", skipUnderstanding, "Every request goes to the language model. Takes much longer.") { skipUnderstanding = it }
     }
     Problem(note)

@@ -38,7 +38,6 @@ import java.io.File
  *
  * Arguments (`-e name value`): `limit` cases (default all), `skipReply` on|off (default on, as in
  * the app), `skipUnderstanding` true|false (default true: every case goes to the language model),
- * `format` compact|native (default the owner's setting, compact unless changed under Advanced),
  * `minutes` and `everySeconds` for the heat loop.
  *
  * Results are printed as instrumentation status lines, logged under the tag `Bench`, and written to
@@ -98,19 +97,12 @@ class DeviceBenchmark {
         val llm = graph.llm
         // The model catalogue is scanned at start-up; give it a moment before deciding there is no model.
         repeat(50) { if (!llm.isAvailable) delay(200) }
-        assumeTrue("The language model is not installed (files/models/llm.litertlm)", llm.isAvailable)
+        assumeTrue("The fast language model is not installed (files/models/command.litertlm)", llm.isAvailable)
         val skipReply = args.getString("skipReply") != "off"
         val skipUnderstanding = args.getString("skipUnderstanding") != "false"
-        // `-e gpu true|false` overrides the owner's setting for this run only; it is put back afterwards.
-        val ownGpu = graph.settings.value.llmUseGpu
-        args.getString("gpu")?.let { g -> graph.settings.update { it.copy(llmUseGpu = g == "true") } }
-        // `-e format native|compact` likewise, for the command format.
-        val ownNative = graph.settings.value.llmNativeTools
-        args.getString("format")?.let { f -> graph.settings.update { it.copy(llmNativeTools = f == "native") } }
         val cases = cases()
         report(
             "device: ${android.os.Build.MODEL} ${android.os.Build.SOC_MODEL}; ${cases.size} cases; skipReply=$skipReply skipUnderstanding=$skipUnderstanding; " +
-                "gpu=${graph.settings.value.llmUseGpu}; format=${if (graph.settings.value.llmNativeTools) "native" else "compact"}; " +
                 "command tier (FunctionGemma)=${if (llm.commandTierReady) "installed" else "not installed"}",
         )
         report("before: ${memory()}; ${thermal()}")
@@ -129,9 +121,7 @@ class DeviceBenchmark {
             ).run(cases) { done, total -> if (done % 10 == 0 || done == total) Log.i(TAG, "$done / $total, ${thermal()}") }
         } finally {
             llm.setBenchmark(false)
-            graph.settings.update { it.copy(llmUseGpu = ownGpu, llmNativeTools = ownNative) }
-            // Gigabytes while loaded: release it now rather than leave the tablet in swap.
-            llm.unload()
+            // FunctionGemma stays loaded, as in the app.
             watch.cancel()
         }
         report("wall time: %.1f min".format(ms(start) / 60_000))
@@ -140,7 +130,7 @@ class DeviceBenchmark {
         result.speedLine()?.let(::report)
         report("after: ${memory()}; ${thermal()}")
         result.toText(maxFailures = 40).lines().forEach(::report)
-        save("languageModel-" + (if (skipReply) "skip" else "reply") + (if (args.getString("gpu") == "true") "-gpu" else ""))
+        save("languageModel-" + (if (skipReply) "skip" else "reply"))
     }
 
     /**
@@ -186,7 +176,7 @@ class DeviceBenchmark {
     fun heatLoop() = runBlocking {
         val llm = graph.llm
         repeat(50) { if (!llm.isAvailable) delay(200) }
-        assumeTrue("The language model is not installed", llm.isAvailable)
+        assumeTrue("The fast language model is not installed", llm.isAvailable)
         val minutes = args.getString("minutes")?.toIntOrNull() ?: 30
         val every = (args.getString("everySeconds")?.toIntOrNull() ?: 20) * 1000L
         val commands = cases().filter { !it.expectNothing && it.before.isEmpty() }
@@ -202,7 +192,6 @@ class DeviceBenchmark {
             i++
             delay((every - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
         }
-        llm.unload()
         save("heatLoop")
     }
 
