@@ -1,0 +1,63 @@
+package dev.privateassistant.app.voice.wake
+
+import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
+
+/**
+ * The steps of "Teach it your voice": the wake phrase [takes] times, then the phrase's last word on its own and in a
+ * sentence (the part of a wake phrase most often heard in ordinary talk, in this user's own voice), then a little
+ * ordinary talk, which may be skipped. The prompts are built from the phrase, so any phrase works.
+ */
+class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
+    enum class Kind { PHRASE, WORD, SENTENCE, TALK }
+
+    class Step(val kind: Kind, val prompt: String, val skippable: Boolean = false)
+
+    private val shown = phrase.trim().replaceFirstChar { it.uppercase() }
+    private val last = phrase.trim().split(Regex("\\s+")).last().lowercase()
+
+    val steps: List<Step> = List(takes) { Step(Kind.PHRASE, "Say “$shown”") } + listOf(
+        Step(Kind.WORD, "Now say just “${last.replaceFirstChar { it.uppercase() }}”"),
+        Step(Kind.SENTENCE, "Now say “The $last is over there.”"),
+        Step(Kind.TALK, "Now say anything, the way you talk in the kitchen", skippable = true),
+    )
+
+    private val takesWanted = takes
+    private val recorded = ArrayList<FloatArray?>()
+
+    val current: Step? get() = steps.getOrNull(recorded.size)
+    val done: Boolean get() = recorded.size >= steps.size
+    val canRedo: Boolean get() = recorded.isNotEmpty()
+
+    /** Where the user is among the takes of the phrase ("3 of 6"), or after them. */
+    val progress: String
+        get() = if (recorded.size < takesWanted) "${recorded.size + 1} of $takesWanted" else "Almost done"
+
+    /**
+     * Records the current step. Returns why it must be said again (nothing heard, or a "take" of the phrase that is
+     * far longer than the phrase), else null and the flow moves on.
+     */
+    fun record(audio: FloatArray?): String? {
+        val step = current ?: return null
+        if (audio == null) return "I didn't hear anything. Say it again."
+        if (step.kind == Kind.PHRASE && audio.size > MAX_PHRASE) return "That was longer than “$shown”. Say just the phrase."
+        recorded += audio
+        return null
+    }
+
+    fun skip() {
+        if (current?.skippable == true) recorded += null
+    }
+
+    fun redoLast() {
+        if (recorded.isNotEmpty()) recorded.removeAt(recorded.size - 1)
+    }
+
+    fun takes(): List<FloatArray> = recorded.take(takesWanted).filterNotNull()
+
+    fun others(): List<FloatArray> = recorded.drop(takesWanted).filterNotNull()
+
+    private companion object {
+        /** A wake phrase takes one or two seconds; a "take" much longer than that has other talk in it. */
+        const val MAX_PHRASE = SAMPLE_RATE * 4
+    }
+}

@@ -225,6 +225,18 @@ Settings → Voice → Speech → **Spoken answers** lists every voice the assis
 
 `adb logcat -s Speaker` shows `Voice vits-piper-en_GB-cori-medium loaded in … ms` when the voice changes, and never the spoken text. Alarms and timers ring as before, whatever the voice.
 
+## Teaching the wake phrase a voice
+
+Settings → Voice → Teach it your voice ([WAKE-WORD.md](WAKE-WORD.md)). With the person whose voice it misses, the TV off, standing where they usually talk to the tablet:
+
+1. Before teaching, count: say "hey computer" 10 times at normal pace, a few seconds apart, and note how many wake it (tap Stop or wait for "I didn't hear anything" after each).
+2. Settings → Voice → Teach it your voice → Start. Say the phrase 6 times as prompted, then "Computer", then "The computer is over there.", then a sentence. Note the result sentence and how long "Working out how you say it…" took (the log line `WakeTeach: Taught: N of 6 caught, M spellings, T ms`).
+3. Go Home and count again, 10 times. Then 10 times with the TV on at normal volume.
+4. False wakes: leave the TV on for 30 minutes (news or a talk show) with nobody talking to the tablet, and count wakes. Then say ordinary sentences with "computer" in them ("my computer is slow", "a new computer").
+5. If it caught fewer than 8 of 10, turn on "Keep the recordings on this tablet", teach it again (it then uses 12 takes) and count again.
+6. Check the other household members still wake it with the standard phrase.
+7. Reset to standard: the page goes back to "Not yet" and `run-as dev.privateassistant.app --user 10 ls no_backup/wake` shows no recordings.
+
 ## Home key, reboot and power cut
 
 These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tests in `LauncherDutiesTest` cover the logic, but the tablet still has to be checked by hand, in both OS dark modes. On the test tablet the app lives in **Android user 10**, so every `adb` command takes `--user 10`.

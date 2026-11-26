@@ -1,0 +1,225 @@
+package dev.privateassistant.app.voice.wake
+
+import android.content.Context
+import android.util.Log
+import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.ModelManager
+import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.VoiceController
+import dev.privateassistant.core.WakePhraseTokenizer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** What "Teach it your voice" shows. */
+data class TeachUi(
+    val stage: Stage = Stage.INTRO,
+    val prompt: String = "",
+    /** "3 of 6" during the takes of the phrase. */
+    val progress: String = "",
+    val step: Int = 0,
+    val steps: Int = 0,
+    /** Why the last recording must be said again, or why teaching could not start. */
+    val notice: String? = null,
+    val canRedo: Boolean = false,
+    val skippable: Boolean = false,
+    /** 0–1 while working out how the takes sound. */
+    val working: Float = 0f,
+    val result: String? = null,
+    val improved: Boolean = false,
+) {
+    enum class Stage { INTRO, RECORDING, WORKING, RESULT }
+}
+
+/**
+ * Settings → Voice → Teach it your voice. Records the takes through the voice loop's own microphone and voice
+ * detection ([VoiceController.recordTake], so the takes sound exactly like what the detector hears), works out the
+ * personal spellings and bars with the wake model ([WakeTraining.analyse]) and saves them; the voice loop then
+ * listens with them. Audio stays in memory unless [SettingsStore]'s keepWakeRecordings is on, and then only in
+ * Android's no-backup folder ([store]), deleted by [deleteRecordings] or [reset].
+ */
+class WakeTeacher(
+    private val context: Context,
+    private val settings: SettingsStore,
+    private val models: ModelManager,
+    private val voice: VoiceController,
+    /** Its natural voice makes the carrier sentences ([WakeCarriers]). */
+    private val speaker: Speaker,
+    private val scope: CoroutineScope,
+    /** In Android's no-backup folder (AppGraph), shared with the voice loop that listens with it. */
+    private val store: PersonalWakeStore,
+) {
+    private val _ui = MutableStateFlow(TeachUi())
+    val ui: StateFlow<TeachUi> = _ui.asStateFlow()
+
+    private val _profile = MutableStateFlow<PersonalWake?>(null)
+
+    /** The saved profile for the current wake phrase, null when it listens for the standard spelling only. */
+    val profile: StateFlow<PersonalWake?> = _profile.asStateFlow()
+
+    private val _hasRecordings = MutableStateFlow(false)
+    val hasRecordings: StateFlow<Boolean> = _hasRecordings.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    private var job: Job? = null
+    private var flow: TeachFlow? = null
+    private var action: Action? = null
+
+    private enum class Action { REDO, SKIP }
+
+    fun refresh() {
+        _profile.value = store.load()?.takeIf { it.phrase == settings.value.wakePhrase }
+        _hasRecordings.value = store.hasRecordings
+    }
+
+    fun start() {
+        if (job?.isActive == true) return
+        val phrase = settings.value.wakePhrase
+        job = scope.launch {
+            if (!voice.beginTeaching()) {
+                _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice isn't available right now.")
+                return@launch
+            }
+            val f = TeachFlow(phrase).also { flow = it }
+            var notice: String? = null
+            try {
+                while (!f.done) {
+                    publish(f, notice)
+                    val audio = voice.recordTake()
+                    if (audio == null && action == null && !voice.recordingTakes) {
+                        // The voice loop stopped (switched off, or the microphone failed): nothing more can be recorded.
+                        _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice stopped, so nothing was changed.")
+                        return@launch
+                    }
+                    when (action) {
+                        Action.REDO -> { f.redoLast(); notice = null }
+                        Action.SKIP -> { f.skip(); notice = null }
+                        null -> notice = f.record(audio)
+                    }
+                    action = null
+                }
+            } finally {
+                voice.endTeaching()
+                flow = null
+            }
+            analyse(phrase, f.takes(), f.others())
+        }
+    }
+
+    private fun publish(f: TeachFlow, notice: String?) {
+        val step = f.current ?: return
+        _ui.value = TeachUi(
+            stage = TeachUi.Stage.RECORDING,
+            prompt = step.prompt,
+            progress = f.progress,
+            step = f.steps.indexOf(step) + 1,
+            steps = f.steps.size,
+            notice = notice,
+            canRedo = f.canRedo,
+            skippable = step.skippable,
+        )
+    }
+
+    /** Says the previous recording again. */
+    fun redo() {
+        action = Action.REDO
+        voice.cancelTake()
+    }
+
+    fun skip() {
+        action = Action.SKIP
+        voice.cancelTake()
+    }
+
+    /** Stops teaching without changing anything. */
+    fun cancel() {
+        job?.cancel()
+        job = null
+        voice.endTeaching()
+        _ui.value = TeachUi()
+    }
+
+    /** Back from the result to the page. */
+    fun close() {
+        if (_ui.value.stage == TeachUi.Stage.RESULT) _ui.value = TeachUi()
+    }
+
+    private suspend fun analyse(phrase: String, newTakes: List<FloatArray>, newOthers: List<FloatArray>) {
+        _ui.value = TeachUi(stage = TeachUi.Stage.WORKING)
+        val keep = settings.value.keepWakeRecordings
+        // With recordings kept, earlier sessions count too: teaching it again adds to what it knows.
+        val earlier = keep && store.load()?.phrase == phrase
+        val (oldTakes, oldOthers) = if (earlier) withContext(Dispatchers.IO) { store.recordings() } else emptyList<FloatArray>() to emptyList()
+        val takes = (oldTakes + newTakes).takeLast(MAX_TAKES)
+        val others = (oldOthers + newOthers).takeLast(MAX_OTHERS)
+        // The tablet's own voice saying the phrase's last word in ordinary sentences: negatives the user need not say.
+        val carriers = WakeCarriers.sentences(phrase).flatMap { text ->
+            listOf(0.9f, 1.1f).mapNotNull { speed -> speaker.synthesize(text, speed)?.let { (audio, rate) -> WakeCarriers.resample(audio, rate) } }
+        }
+        val outcome = withContext(Dispatchers.Default) {
+            val dir = models.path(ModelCatalog.WAKE)
+            val tokens = WakePhraseTokenizer.load(File(dir, "bpe.model").readBytes()).tokenize(phrase)
+                ?: return@withContext null
+            val model = SherpaWakeModel(dir, File(context.cacheDir, "wake"))
+            try {
+                val started = System.nanoTime()
+                WakeTraining.analyse(model, phrase, tokens, takes, others + carriers, System.currentTimeMillis()) { done ->
+                    _ui.update { it.copy(working = done) }
+                }.also {
+                    // Counts and time only, never audio or what was said.
+                    Log.i(TAG, "Taught: ${it.caught} of ${it.takes} caught, ${it.profile?.spellings ?: 0} spellings, ${(System.nanoTime() - started) / 1_000_000} ms")
+                }
+            } finally {
+                model.release()
+            }
+        }
+        if (outcome == null) {
+            _ui.value = TeachUi(stage = TeachUi.Stage.RESULT, result = "“$phrase” can't be used as a wake phrase, so nothing was changed.")
+            return
+        }
+        withContext(Dispatchers.IO) {
+            outcome.profile?.let { store.save(it) }
+            if (keep && outcome.profile != null) store.keepRecordings(takes, others) else if (!keep) store.deleteRecordings()
+        }
+        refresh()
+        if (outcome.profile != null) voice.restart()
+        _ui.value = TeachUi(stage = TeachUi.Stage.RESULT, result = outcome.message, improved = outcome.profile != null)
+    }
+
+    /** "Reset to standard": the personal spellings and any recordings are deleted. */
+    fun reset() {
+        store.reset()
+        refresh()
+        voice.restart()
+    }
+
+    /** Deletes the recordings; what was learnt from them stays. */
+    fun deleteRecordings() {
+        store.deleteRecordings()
+        refresh()
+    }
+
+    /** For previews and screenshot tests only. */
+    fun showForPreview(ui: TeachUi, profile: PersonalWake? = null, recordings: Boolean = false) {
+        _ui.value = ui
+        _profile.value = profile
+        _hasRecordings.value = recordings
+    }
+
+    private companion object {
+        const val TAG = "WakeTeach"
+        const val MAX_TAKES = 18
+        const val MAX_OTHERS = 9
+    }
+}

@@ -155,10 +155,25 @@ class Speaker(
         _tabletVoices.value = list
     }
 
-    private suspend fun speakNeural(text: String, voiceDir: File): Boolean {
-        val dir = voiceDir.takeIf { it.isDirectory } ?: return false
-        // Another voice was chosen (or heard) since the last answer: the old one is released and this one loaded.
-        val tts = neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
+    /**
+     * The natural voice saying [text], as audio at its own rate, without playing it (teaching the wake phrase uses
+     * it for examples of ordinary speech): the chosen natural voice, or the bundled one when a tablet voice is chosen;
+     * null when neither is on the tablet.
+     */
+    suspend fun synthesize(text: String, speed: Float = 1f): Pair<FloatArray, Int>? {
+        val dir = (resolve(chosen()) as? SpeechRoute.Natural)?.dir ?: (resolve(VoiceChoice.BUNDLED) as? SpeechRoute.Natural)?.dir ?: return null
+        // Under the speaking lock: loading a voice releases the one an answer may be using.
+        return lock.withLock {
+            val tts = neuralTts(dir) ?: return@withLock null
+            val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
+            if (audio.samples.isEmpty()) null else audio.samples to audio.sampleRate
+        }
+    }
+
+    /** The natural voice in [voiceDir], loaded once; another voice chosen (or heard) since is released first. */
+    private suspend fun neuralTts(voiceDir: File): OfflineTts? {
+        val dir = voiceDir.takeIf { it.isDirectory } ?: return null
+        return neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
             val loadStart = System.nanoTime()
             neural?.release()
             neural = null
@@ -180,7 +195,11 @@ class Speaker(
                 neuralDir = dir.path
                 Log.i(TAG, "Voice ${dir.name} loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
             }
-        } ?: return false
+        }
+    }
+
+    private suspend fun speakNeural(text: String, voiceDir: File): Boolean {
+        val tts = neuralTts(voiceDir) ?: return false
 
         val genStart = System.nanoTime()
         val speed = rate()

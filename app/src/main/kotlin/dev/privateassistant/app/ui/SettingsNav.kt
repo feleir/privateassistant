@@ -36,6 +36,7 @@ enum class SettingsSection(val title: String, val group: SettingsGroup, val isGr
 
     VOICE("Voice", SettingsGroup.VOICE, isGroupPage = true),
     WAKE_PHRASE("Wake phrase", SettingsGroup.VOICE),
+    TEACH_WAKE("Teach it your voice", SettingsGroup.VOICE),
     SPEECH("Speech", SettingsGroup.VOICE),
 
     DISPLAY("Display", SettingsGroup.DISPLAY, isGroupPage = true),

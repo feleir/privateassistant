@@ -39,6 +39,11 @@ data class AppSettings(
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
     /**
+     * Keep the "Teach it your voice" recordings on this tablet (Android's no-backup folder), so teaching it again
+     * adds to them. Off by default: then the takes are used once, in memory, and only what was learnt is kept.
+     */
+    val keepWakeRecordings: Boolean = false,
+    /**
      * The "Natural voice" switch from before the voice list: true for the bundled natural voice, false for the
      * tablet's. Decides the voice only while [spokenVoice] is null, and is kept in step with it so an older app reads
      * the nearest choice.

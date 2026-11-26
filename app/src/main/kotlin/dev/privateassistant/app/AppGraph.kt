@@ -30,6 +30,8 @@ import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.SpeechHints
 import dev.privateassistant.app.voice.VoiceController
+import dev.privateassistant.app.voice.wake.PersonalWakeStore
+import dev.privateassistant.app.voice.wake.WakeTeacher
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.assistant.GeneralQuestions
@@ -241,8 +243,12 @@ class AppGraph(context: Context) {
     /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */
     val androidSpeech = AndroidSpeech(context)
 
+    /** The wake phrase as the household says it (Settings → Voice → Teach it your voice); in the no-backup folder, never copied off the tablet. */
+    private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))
+
     val voice = VoiceController(
         context, settings, models, speaker, scope,
+        wakeStore = wakeStore,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
         // From the screen saver, the screen saver itself hands over (ClockDream).
@@ -274,6 +280,8 @@ class AppGraph(context: Context) {
         android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
         reply
     }
+
+    val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore)
 
     private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
