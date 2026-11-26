@@ -271,4 +271,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
+    androidTestImplementation(project(":llamacpp")) // LlamaEngineBenchmark only; the app itself does not use it yet
 }

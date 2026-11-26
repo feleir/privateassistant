@@ -10,3 +10,4 @@ local.properties
 # Temporary working copies used by parallel agents
 .claude/
 *.jks
+.cxx/
