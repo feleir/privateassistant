@@ -78,16 +78,14 @@ internal fun PrivacyPage(graph: AppGraph) {
 @Composable
 internal fun AdvancedPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     SubHeading("Language model")
     RowGroup {
         SwitchRow("Only act on lights and scenes you named", settings.vetoUnnamedTargets, "Stops it guessing which lights you meant; it may ask for the room.") { on ->
             graph.settings.update { it.copy(vetoUnnamedTargets = on) }
         }
         RowGap()
-        SwitchRow("Word replies with a small model", settings.replyWithSmallModel, "Joins the tools' own sentences. Needs the reply model download.") { on ->
+        SwitchRow("Word replies with the talker", settings.replyWithSmallModel, "Joins the tools' own sentences into a natural reply, about a second later. Needs the talker model download.") { on ->
             graph.settings.update { it.copy(replyWithSmallModel = on) }
-            scope.launch { if (on) graph.replyWriter.warmUp() else graph.replyEngine.unload() }
         }
     }
 

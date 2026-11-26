@@ -243,6 +243,7 @@ dependencies {
     implementation(project(":assistant"))
     implementation(project(":casambi"))
     implementation(project(":androidtv"))
+    implementation(project(":llamacpp"))
 
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
@@ -271,5 +272,4 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
-    androidTestImplementation(project(":llamacpp")) // LlamaEngineBenchmark only; the app itself does not use it yet
 }

@@ -84,18 +84,18 @@ object ModelCatalog {
         sha256 = "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e", sizeBytes = 67_230_653L, bundled = true,
     )
     /**
-     * The reply writer's small model (Settings → Advanced, "Word replies with a small model"; docs/MODEL-PLAN.md,
-     * "Reply writer"). Google's LiteRT build of Gemma 3 270M IT, int8, Gemma Terms of Use. The official repository
-     * (litert-community/gemma-3-270m-it) is gated: it needs a Hugging Face login that has accepted the Gemma Terms,
-     * which the app does not have, so this download fails until that is solved. Deliberately not a third-party copy:
-     * the licence gate is the owner's to accept, not something to route around. Off by default and not recommended
-     * (docs/MODEL-PLAN.md, "Reply writer").
+     * The talker (docs/TALKER.md): Qwen3-0.6B, Qwen's own Q8_0 GGUF (Apache 2.0), run by llama.cpp (`:llamacpp`). It
+     * words the answer to a general question from the looked-up Wikipedia text (ModelLookupAnswerer) and, when
+     * Settings → Advanced → "Word replies with the talker" is on, the spoken reply after the tools ran
+     * (ModelReplyWriter). Both are checked against what it was given, and the fixed sentences are spoken otherwise.
+     * Optional: without it a looked-up answer is the start of the summary. Pinned to Qwen's repository at the commit
+     * measured on the tablet; to be replaced by our fine-tune of it (not hosted yet).
      */
-    val REPLY = ModelSpec(
-        "reply", "Reply model", "Gemma 3 270M. Optional: words the assistant's replies more naturally",
-        "https://huggingface.co/litert-community/gemma-3-270m-it/resolve/9d20932/gemma3-270m-it-q8.litertlm",
-        ModelKind.FILE, "reply.litertlm", 304, false,
-        sha256 = "757e9119fa5bd667a2774fb470ac4afcd3190a21c677f8e69a5d6bc908abdd63", sizeBytes = 304_005_120L,
+    val TALKER = ModelSpec(
+        "talker", "Talker model", "Qwen3-0.6B. Optional: words Wikipedia answers, and replies if you switch that on",
+        "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
+        ModelKind.FILE, "talker.gguf", 639, false,
+        sha256 = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031", sizeBytes = 639_446_688L,
     )
 
     /**
@@ -116,7 +116,7 @@ object ModelCatalog {
         sha256 = "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8", sizeBytes = 300_822_656L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, REPLY)
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER)
 
     /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
     const val NOT_HOSTED = "not-hosted:"
@@ -130,10 +130,11 @@ object ModelCatalog {
     const val NOT_HOSTED_REASON = "This file is not available for download yet. Install it with From file, or copy it onto the tablet."
 
     /**
-     * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]): Gemma 4 E2B (2.6 GB,
-     * dropped on 26 November 2026), its marker and any half-finished download of it.
+     * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]), each with its marker and
+     * any half-finished download of it: Gemma 4 E2B (2.6 GB, dropped on 26 November 2026) and the reply writer's
+     * Gemma 3 270M (304 MB, replaced by the talker the same night).
      */
-    val retiredFiles = listOf("llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta")
+    val retiredFiles = listOf("llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta", "reply.litertlm", ".reply.ready", "reply.part", "reply.part.meta")
 
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")

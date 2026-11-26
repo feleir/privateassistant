@@ -148,7 +148,7 @@ class TvTool(private val home: Home) : Tool {
         NAME,
         "Control the TV: power, playback, volume and remote-control navigation.",
         schema {
-            string("action", "on/off for power; play, pause, stop, next, previous, rewind, fast_forward for playback; volume_up, volume_down, set_volume or mute for sound; back, home, up, down, left, right, select, menu for navigation.", required = true, enum = ACTIONS.keys.toList() + listOf("on", "off", "set_volume"))
+            string("action", "on/off for power; play, pause, stop, next, previous, rewind, fast_forward for playback; volume_up, volume_down, set_volume, mute or unmute for sound; back, home, up, down, left, right, select, menu for navigation.", required = true, enum = ACTIONS.keys.toList() + listOf("on", "off", "set_volume", "mute", "unmute"))
             integer("amount", "For volume_up/volume_down: number of steps. For set_volume: percent 0-100.")
         },
     )
@@ -169,6 +169,15 @@ class TvTool(private val home: Home) : Tool {
                 val pct = amount?.coerceIn(0, 100) ?: return ToolResult(false, "What volume?")
                 home.execute(tv.id, Command.SetVolume(pct / 100f))
                 return ToolResult(true, "TV volume $pct percent.")
+            }
+            // The mute key only flips the sound; the TV reports whether it is muted, so the key is sent only when it
+            // changes the sound the way asked. Before the TV has reported it, the key is sent and the reply says only that.
+            "mute", "unmute" -> {
+                val mute = action == "mute"
+                val muted = tv.state.muted
+                if (muted == mute) return ToolResult(true, if (mute) "The TV is already muted." else "The TV isn't muted.")
+                home.execute(tv.id, Command.PressKey(TvKey.MUTE))
+                return ToolResult(true, if (muted == null) "I've pressed mute on the TV." else if (mute) "TV muted." else "TV unmuted.")
             }
             "volume_up", "volume_down" -> {
                 val steps = (amount ?: 3).coerceIn(1, 20) * if (action == "volume_up") 1 else -1
@@ -195,7 +204,6 @@ class TvTool(private val home: Home) : Tool {
             "fast_forward" to (TvKey.FAST_FORWARD to "Fast forwarding."),
             "volume_up" to (TvKey.VOLUME_UP to "Volume up."),
             "volume_down" to (TvKey.VOLUME_DOWN to "Volume down."),
-            "mute" to (TvKey.MUTE to "Okay."),
             "home" to (TvKey.HOME to "Okay."),
             "back" to (TvKey.BACK to "Okay."),
             "up" to (TvKey.UP to "Okay."),

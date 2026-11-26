@@ -1023,7 +1023,7 @@
                     "action": "mute"
                 },
                 "ok": true,
-                "message": "Okay."
+                "message": "I've pressed mute on the TV."
             },
             {
                 "tool": "control_lights",

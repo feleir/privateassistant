@@ -194,6 +194,23 @@ To remove it, Settings → Remove, or delete `files/models/command.litertlm` and
 
 `DeviceBenchmark#languageModel` runs the app's own route, so with this file installed it measures FunctionGemma as the command tier (its first report line says whether the tier is installed); use `-e skipUnderstanding false` for the whole stack.
 
+### Installing the talker (Qwen3-0.6B)
+
+The talker ([TALKER.md](TALKER.md)) is Qwen's own file, so Settings → Tablet & privacy → Downloads → Talker model → **Download** fetches it (639 MB, pinned by SHA-256 `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`). To copy it from the laptop instead (on the owner's Mac it is `~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf`):
+
+```
+F=~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf
+adb push $F /data/local/tmp/talker.gguf
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
+adb shell rm /data/local/tmp/talker.gguf
+adb shell am force-stop --user 10 dev.privateassistant.app
+adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+```
+
+It loads only while it has a job: "Look things up online" on, or Settings → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
+
+The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
+
 ## Home key, reboot and power cut
 
 These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tests in `LauncherDutiesTest` cover the logic, but the tablet still has to be checked by hand, in both OS dark modes. On the test tablet the app lives in **Android user 10**, so every `adb` command takes `--user 10`.

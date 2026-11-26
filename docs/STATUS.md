@@ -56,4 +56,4 @@ Highest risk first.
 
 ## Not built
 
-Sensors and switches, routines, aliases in the UI (the data model supports them), custom wake-word training, the resident talker that words replies and looked-up answers, Matter, multiple tablets.
+Sensors and switches, routines, aliases in the UI (the data model supports them), custom wake-word training, the talker fine-tune (Qwen3-0.6B is wired in untrained for looked-up answers; replies wait for the fine-tune, docs/TALKER.md), Matter, multiple tablets.
