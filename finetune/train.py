@@ -193,6 +193,8 @@ def main():
 
     start = time.time()
     i = 0
+    trained = [p for p in model.parameters() if p.requires_grad]
+    bad_steps = 0
     for step in range(total):
         loss_sum = 0.0
         for _ in range(args.grad_accum):
@@ -201,7 +203,19 @@ def main():
             loss = batch_loss(model, batch, pad_id, device)
             (loss / args.grad_accum).backward()
             loss_sum += loss.item()
-        torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0, foreach=False)
+        norm = torch.nn.utils.clip_grad_norm_(trained, 1.0, foreach=False)
+        # A Metal "GPU Hang" on the M2 (25 November, fg-v2 step ~640) left NaN in the run and every later step
+        # was NaN. Never apply a non-finite step; if the weights themselves are no longer finite, stop rather
+        # than train on, so the last step-N checkpoint is what is left.
+        if not (math.isfinite(loss_sum) and math.isfinite(norm.item())):
+            opt.zero_grad(set_to_none=True)
+            sched.step()
+            bad_steps += 1
+            weights_ok = all(torch.isfinite(p).all().item() for p in trained)
+            print(f"step {step + 1}/{total}: loss {loss_sum / args.grad_accum} grad norm {norm.item()}, skipped; weights finite: {weights_ok}", flush=True)
+            if not weights_ok or bad_steps >= 5:
+                raise SystemExit(f"stopping at step {step + 1}: non-finite weights or {bad_steps} skipped steps")
+            continue
         opt.step()
         sched.step()
         opt.zero_grad(set_to_none=True)

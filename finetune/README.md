@@ -54,21 +54,22 @@ prompt of the home's names (`CompactFormat.shortPrompt`, ~150 tokens, no tool de
 validation and veto as Gemma 4 with `--format compact`, and `chat` hands over to Gemma 4.
 
 ```
-# data: 20,000 training and 1,500 dev requests on random homes; built-in cases and both blind sets held out
-finetune/generate_data.sh 20000 ~/.cache/privateassistant-finetune/compact-train.jsonl 1 --format compact \
+# data v2: 24,000 training and 1,500 dev requests on random homes; built-in cases and both blind sets held out
+# (round 1 was 20,000 of the v1 generator, into compact-train.jsonl / compact-dev.jsonl)
+finetune/generate_data.sh 24000 ~/.cache/privateassistant-finetune/compact2-train.jsonl 1 --format compact \
     eval-blind/blind-eval.json eval-blind2/blind2-eval.json
-finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact-dev.jsonl 2 --format compact \
+finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact2-dev.jsonl 2 --format compact \
     eval-blind/blind-eval.json eval-blind2/blind2-eval.json
 
 # train (Google's FunctionGemma recipe: full fine-tune, cosine, effective batch 32; see below for what differs)
 PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cache/privateassistant-finetune-venv/bin/python \
-    finetune/train.py --base google/functiongemma-270m-it --data ~/.cache/privateassistant-finetune/compact-train.jsonl \
-    --out ~/.cache/privateassistant-finetune/runs/fg-v1 --full --freeze-embeddings --lr 3e-5 --schedule cosine \
-    --batch 4 --grad-accum 8 --epochs 1 --attn eager --device mps
+    finetune/train.py --base google/functiongemma-270m-it --data ~/.cache/privateassistant-finetune/compact2-train.jsonl \
+    --out ~/.cache/privateassistant-finetune/runs/fg-v2 --full --freeze-embeddings --lr 3e-5 --schedule cosine \
+    --batch 4 --grad-accum 8 --epochs 1 --attn eager --device mps --save-every 100
 
 # exact match on the dev split, before converting
-~/.cache/privateassistant-finetune-venv/bin/python finetune/dev_eval.py --model ~/.cache/privateassistant-finetune/runs/fg-v1 \
-    --data ~/.cache/privateassistant-finetune/compact-dev.jsonl
+~/.cache/privateassistant-finetune-venv/bin/python finetune/dev_eval.py --model ~/.cache/privateassistant-finetune/runs/fg-v2 \
+    --data ~/.cache/privateassistant-finetune/compact2-dev.jsonl
 
 # convert on the Mac (separate venv, no TensorFlow)
 ~/.local/bin/uv python install 3.12
@@ -76,12 +77,12 @@ PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cach
 ~/.cache/privateassistant-convert-venv/bin/pip install "torch==2.10.0" "transformers==5.24.0" "litert-torch==0.10.0" \
     "litert-lm-builder==0.18.1" "jax==0.8.3" "jaxlib==0.8.3" sentencepiece
 ~/.cache/privateassistant-convert-venv/bin/python finetune/convert_functiongemma.py \
-    --model ~/.cache/privateassistant-finetune/runs/fg-v1 --out ~/.cache/privateassistant-finetune/runs/fg-v1-litertlm
+    --model ~/.cache/privateassistant-finetune/runs/fg-v2 --out ~/.cache/privateassistant-finetune/runs/fg-v2-litertlm
 
 # score on the built-in cases, same scorer as --format compact (blind set 2 only for the final decision)
 ./gradlew :llmeval:installDist
-llmeval/build/install/llmeval/bin/llmeval --model ~/.cache/privateassistant-finetune/runs/fg-v1-litertlm/functiongemma-home_q8_ekv1024.litertlm \
-    --format short --label fg-v1 --out runs/fg-v1
+llmeval/build/install/llmeval/bin/llmeval --model ~/.cache/privateassistant-finetune/runs/fg-v2-litertlm/functiongemma-home_q8_ekv1024.litertlm \
+    --format short --label fg-v2 --out runs/fg-v2
 ```
 
 `--format short` gives the model `CompactFormat.shortPrompt` and parses its lines exactly as `--format compact` does.
@@ -96,11 +97,19 @@ on the M2:
   within 6 steps at 5e-5 in a probe.
 * Conversion is Google's own (prefill 256, KV cache 1024, int8, `function_gemma` model type, stop on `<end_of_turn>`).
 
-**Measured on the M2:** the run above, alone on the machine, 12.5 s per optimiser step of 32 turns (~180 tokens a
+**Measured on the M2, round 1 (v1):** the same command on the 20,000 requests of the v1 generator, alone on the machine, 12.5 s per optimiser step of 32 turns (~180 tokens a
 turn), 625 steps in 2 h 5 min, 4–8.6 GB of MPS memory, 13.9 GB peak footprint (close other large apps). Beside a
 Gemma 4 llmeval run it was ~22 s a step. Conversion: 0.7–1.3 minutes, 8.8 GB peak, 284 MB. Dev exact match 97.9%,
 built-in cases 64% right with 1% wrong actions at 0.2 s median on the Mac: docs/MODEL-PLAN.md, "FunctionGemma 270M
 as the command tier".
+
+**Round 2 (v2, 26 November):** the same recipe from the base checkpoint on data v2 (24,000 requests, 750 steps):
+9.2 s a step, 1 h 55 min, 6.3 GB of MPS memory, 14.4 GB peak footprint. Conversion 0.7 minutes, 8.6 GB peak. Dev
+98.1% exact, 99.9% same outcome; built-in cases 92% right, 0 wrong actions. The first attempt hit a Metal
+"GPU Hang" (`kIOGPUCommandBufferCallbackErrorHang`) at step ~640 and every later step was NaN; `train.py` now skips a
+step whose loss or gradient is not finite and stops if the weights are no longer finite, so keep `--save-every`.
+Started from the base rather than the v1 checkpoint: v2's data covers every kind of v1's, so this is a clean A/B of
+the data and one reproducible command, without stacking a second epoch of round 1's phrasings.
 
 ## Commands
 
