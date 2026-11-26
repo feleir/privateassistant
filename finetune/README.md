@@ -61,6 +61,10 @@ finetune/generate_data.sh 24000 ~/.cache/privateassistant-finetune/compact2-trai
 finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact2-dev.jsonl 2 --format compact \
     eval-blind/blind-eval.json eval-blind2/blind2-eval.json
 
+# data v3 and later: blind set 3 (frozen 26 November) is held out too; it judges data v3
+finetune/generate_data.sh 24000 ~/.cache/privateassistant-finetune/compact3-train.jsonl 1 --format compact \
+    eval-blind/blind-eval.json eval-blind2/blind2-eval.json eval-blind3/blind3-eval.json
+
 # train (Google's FunctionGemma recipe: full fine-tune, cosine, effective batch 32; see below for what differs)
 PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cache/privateassistant-finetune-venv/bin/python \
     finetune/train.py --base google/functiongemma-270m-it --data ~/.cache/privateassistant-finetune/compact2-train.jsonl \
