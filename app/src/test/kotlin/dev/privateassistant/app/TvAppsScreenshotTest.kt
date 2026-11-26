@@ -64,7 +64,7 @@ class TvAppsScreenshotTest {
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         graph.settings.update {
             it.copy(
-                onboardingDone = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L,
+                onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L,
                 tvHost = "192.168.1.40", tvName = "MiTV-AFKR0", tvPaired = true,
                 home = it.home.copy(tvApps = apps),
             )

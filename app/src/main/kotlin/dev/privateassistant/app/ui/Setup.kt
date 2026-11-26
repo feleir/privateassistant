@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Slider
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
+import dev.privateassistant.core.MeasurementSystem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -512,6 +513,64 @@ fun VoiceFeedbackOptions(graph: AppGraph) {
     Note(feedback.description)
 }
 
+/** The Units choice in plain words. */
+val MeasurementSystem.label: String
+    get() = when (this) {
+        MeasurementSystem.METRIC -> "Metric (250 ml cup, grams, °C)"
+        MeasurementSystem.US -> "US (240 ml cup, ounces, °F)"
+    }
+
+/** The Units choice in a word, for the row that opens it. */
+val MeasurementSystem.word: String
+    get() = when (this) {
+        MeasurementSystem.METRIC -> "Metric"
+        MeasurementSystem.US -> "US"
+    }
+
+/**
+ * Settings → Display → Units, the Weather page and the wizard's Weather step: one choice for the weather's degrees
+ * and the kitchen answers (what a cup is, oven temperatures, weights). Metric until the household picks US.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UnitsOptions(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val chosen = settings.home.measurement
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (system in MeasurementSystem.entries) {
+            ChoiceChip(system.label, chosen == system, { graph.settings.update { it.copy(home = it.home.copy(usMeasures = system == MeasurementSystem.US)) } })
+        }
+    }
+    Note("Used for the weather, and for cups, oven temperatures and weights in the assistant's answers. A unit you name, as in “350 Fahrenheit in Celsius”, is always used.")
+}
+
+/**
+ * The wizard's "Look things up online" step, also shown once on its own to a tablet set up before the wizard asked.
+ * The chip shows [AppSettings.lookupPreselected][dev.privateassistant.app.data.AppSettings.lookupPreselected]: On until
+ * the household chooses. A tap is written at once; the step's own button writes what is shown.
+ */
+@Composable
+fun LookupSetup(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val on = settings.lookupPreselected
+    Text(LOOKUP_STEP_INTRO, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+    for (line in listOf(LOOKUP_STEP_ON, LOOKUP_STEP_OFF)) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChoiceChip("On", on, { graph.settings.update { it.withLookupChoice(true) } })
+        ChoiceChip("Off", !on, { graph.settings.update { it.withLookupChoice(false) } })
+    }
+    Note(LOOKUP_STEP_NOTE)
+}
+
+const val LOOKUP_STEP_INTRO =
+    "The assistant can answer a general question, such as “how tall is Everest?”, by looking it up on Wikipedia."
+const val LOOKUP_STEP_ON =
+    "On: only the words of your question are sent over the internet to Wikipedia, never your name or anything about " +
+        "your home, and the answer is read from the article."
+const val LOOKUP_STEP_OFF = "Off: the assistant says it can't look things up, and nothing leaves the tablet."
+const val LOOKUP_STEP_NOTE =
+    "Lights, the TV, timers and lists never depend on this. You can change it later in Settings → Tablet & privacy → Privacy."
+
 /** Settings → Display → Home layout: what Home puts first. Every layout has the same rooms, scenes, timers and lists. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -682,14 +741,15 @@ fun HomeScreenRow() {
     if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(HOME_APP_BY_HAND) }
 }
 
-/** The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy. */
+/** The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy → Privacy, and the wizard's step. */
 const val LOOK_UP_ONLINE_TITLE = "Look things up online"
 const val LOOK_UP_ONLINE_HINT =
-    "Answers general questions from Wikipedia. Only the question is sent, nothing about you or your home."
+    "Answers general questions from Wikipedia. Only the words of the question are sent, never names or home details. " +
+        "Off: nothing leaves the tablet."
 
 const val PRIVACY_STATEMENT =
-    "What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, unless you switch on " +
-        "“$LOOK_UP_ONLINE_TITLE”: then a general question you ask, and nothing else, is sent to Wikipedia. " +
+    "What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, except while " +
+        "“$LOOK_UP_ONLINE_TITLE” is on: then the words of a general question you ask, and nothing else, are sent to Wikipedia. " +
         "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. " +
         "A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, " +
         "and “use this tablet's location” goes through the tablet's own location service, run by Amazon or Google. " +

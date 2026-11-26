@@ -93,7 +93,7 @@ class AppsScreenshotTest {
 
     private fun open(favourites: List<String>, theme: String = "midnight") {
         install()
-        app.graph.settings.update { it.copy(onboardingDone = true, theme = theme, favouriteApps = favourites.map(::key)) }
+        app.graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, theme = theme, favouriteApps = favourites.map(::key)) }
         compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.onNodeWithText("Apps").performClick()
         compose.waitForIdle()

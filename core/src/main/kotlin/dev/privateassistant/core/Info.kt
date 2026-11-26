@@ -246,7 +246,7 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
             return ToolResult(false, "I can't reach the weather service.")
         }
         val report = try {
-            weather.forecast(place, cfg.useFahrenheit)
+            weather.forecast(place, fahrenheit = cfg.measurement == MeasurementSystem.US)
         } catch (e: IOException) {
             return ToolResult(false, "I can't reach the weather service.")
         }
