@@ -14,6 +14,11 @@ This is the hand-over for the next steps on the owner's MacBook M2.
 
 **Update, 26 November 2026: FunctionGemma 270M round 2.** Fine-tuned on many more wordings, it beats Gemma 4 compact as the command tier: blind set 2, model alone 79% right and 11 wrong actions against 72% and 16; whole stack 86% and 8 against 85% and 10; 0.93 s and ~0.9 GB on the tablet. Not wired into the app yet ("FunctionGemma round 2").
 
+**Update, 26 November 2026, morning: replacing Gemma 4 with resident models** ("Replacing Gemma 4: resident models").
+Recommendation: FunctionGemma v2 as the only resident language model, no general chat model; accuracy work goes into
+FunctionGemma's training, judged on a new blind set 3. llama.cpp runs the same weights at the same accuracy, about 2.5×
+faster on the tablet and in under half the memory; LiteRT-LM's slowness is partly a fixable prefill-padding problem.
+
 **Update, night of 25–26 November 2026: a small reply writer was measured** ("Reply writer"). Neither Gemma 3 270M nor Gemma 3 1B, used without training, words replies better than the tools' own sentences at a cost the tablet can carry. The setting stays off. The cheap way forward is to teach FunctionGemma the reply task too. General questions are off by default: they get a fixed reply listing what the assistant can do.
 
 ## Measured on the tablet
@@ -595,6 +600,216 @@ What the replies look like:
   which lists what the assistant can do. On, Gemma 4 E2B answers as before.
 
 Gemma 4 code is untouched: it still handles what the command model passes on until FunctionGemma is wired in.
+
+## Replacing Gemma 4: resident models (26 November 2026)
+
+The owner: "I don't think we can afford that cold start and unloading them after idle makes it unusable as a
+product." The goal is a set of language models that **stay loaded**: no cold start during use, no unload after idle.
+
+**Budget** used below: all resident language models together at most **~1.5 GB PSS** on the tablet (it has 2–3 GB
+free at idle and already uses swap), a typical request at most **~1.5 s**, and nothing loading while someone waits.
+
+### Recommendation
+
+1. **Architecture (a): the command model, then FunctionGemma v2 as the only resident language model, then the tools.**
+   No general chat model on the tablet: a `chat` answer gets the fixed reply that lists what the assistant can do
+   (already the default). Gemma 4 E2B leaves the request path and the default download.
+   - On blind set 2 this stack is already the measured one: 86% right and 8 wrong actions, against 85% and 10 for
+     the shipped Gemma stack. Gemma 4 loaded once in that run, for one `chat` answer.
+   - A second, larger "fallback" model would rarely get the chance to help. Of FunctionGemma's 42 misses on the
+     built-in cases, 38 are confident wrong calls: nothing tells the app to ask a second model. Only 4 (2 `chat`,
+     2 malformed) are visible misses.
+   - Every small model tried without training scores 12–37% on the compact command task (table below). A second
+     model only pays after its own fine-tune, and then it is a replacement for FunctionGemma, not a fallback.
+2. **Improve accuracy by training FunctionGemma further, not by adding a model:** data v3 for the do-nothing and
+   ambiguous requests (where all 8 blind-set-2 wrong actions are), plus a short `say(...)` answer for small talk and
+   "I can't do that" if the owner wants friendlier replies than the fixed one. Judge it on a new **blind set 3**.
+   The one challenger worth keeping is **LFM2.5-350M** (LFM Open licence): fine-tuned here on 40% of data v2 it
+   reaches 89% right with 5 wrong actions, against FunctionGemma v2's 92% and 0–2. Train both on data v3 and let
+   blind set 3 decide; neither changes the memory budget much (both ~0.3–0.5 GB in llama.cpp).
+3. **Runtime: the fine-tuned FunctionGemma runs the same in llama.cpp, faster and in less memory.**
+   - Accuracy: the same weights as a Q8_0 GGUF score the same (built-in cases: 506 and 508 right in two runs against
+     510), with one repeatable difference: "turn it off" with nothing before turns the TV off instead of asking.
+   - Speed on the tablet: llama.cpp reads a 35-token request at about 340 tokens/s and writes at 46 tokens/s, against
+     LiteRT-LM's effective ~60 and 34–38. That makes a command about 0.35–0.4 s instead of 0.93 s (worked out from
+     the measured speeds; the end-to-end run on the tablet is still to do).
+   - Memory: llama.cpp's own accounting gives ~0.48 GB with weight repacking and ~0.31 GB without, against
+     0.74–1.05 GB PSS for the LiteRT-LM file.
+   - Part of LiteRT-LM's slowness is fixable inside LiteRT-LM: it pads every request to a prefill signature, and our
+     file has only a 256-token one. A re-conversion with 32/64/128/256 is in `convert_functiongemma.py --prefill`.
+4. **If general questions are wanted later**, keep the second model resident instead of loading it on demand. Use
+   llama.cpp with `--no-repack` so its weights are file-backed pages, not swap. Restore the processed instructions
+   from a saved KV file, so a restart costs a file read instead of a prefill: 0.18 s against 16–26 s, measured on
+   the Mac. Candidates in the budget beside FunctionGemma: LFM2.5-1.2B (Q4_0, ~0.8 GB) or Gemma 3 1B (Q4, ~0.85 GB),
+   each to be fine-tuned for the reply style first. Gemma 4 E2B does not fit beside anything (3.2 GB in llama.cpp, 1.9 GB of it mapped with `--no-repack`).
+
+### Candidates compared
+
+Accuracy: Mac M2, all 552 built-in cases, the model alone (rules skipped), veto on, temperature 0.3 (±1–2 points
+run to run). Fine-tuned models use `--format short` (the ~110-token prompt they were trained on); untrained ones
+`--format compact` (compact v4's full instructions with examples, ~1,650 tokens, the fairest zero-shot prompt we
+have). GGUF rows run through the new bridge engine.
+
+Memory for llama.cpp rows: llama.cpp's own load report at a 1,024-token context, as weights repacked into
+anonymous memory + weights mapped from the file + KV cache + compute buffer. Its weight code is the same on ARM.
+That is what the process holds; PSS on the tablet can be lower where mapped pages are never touched, such as
+Gemma 4's per-layer embeddings.
+
+| Model | Runtime, file | Right | Wrong actions (do-nothing) | Malformed | Resident memory | Load + instructions | Warm per command, tablet | Licence |
+|---|---|---|---|---|---|---|---|---|
+| **FunctionGemma 270M v2 (fine-tuned)** | LiteRT-LM int8, 284 MB | **92%** (510) | 0 (0/26) | 6 | **0.74–1.05 GB PSS**, tablet | 1.5 + 1.1 s, tablet | **0.93 s** median, 1.32 s slowest, tablet | Gemma Terms |
+| **FunctionGemma 270M v2, same weights** | llama.cpp Q8_0, 291 MB | **92%** (506; 508 in a second run) | 2 (2/26)¹ | 4 | **0.48 GB** (0.27 repacked + 0.17 mapped + 0.02 + 0.02); **0.31 GB** with `--no-repack` | 3.5 s to "model loaded" (file not cached), tablet; instructions ~0.3 s, estimated | **~0.35–0.4 s**, estimated from tablet llama-bench (reads 343, writes 46 tokens/s) | Gemma Terms |
+| FunctionGemma 270M v2 | llama.cpp Q4_0, 241 MB | 88% (486) | 4 (4/26) | 4 | 0.43 GB | | | Gemma Terms |
+| LFM2.5-350M, fine-tuned here (FunctionGemma's recipe, 9,600 of the 24,000 data-v2 requests): step 100 | llama.cpp Q8_0, 379 MB | 78% (430) | 13 (2/26) | 24 | 0.48 GB (0.41 with `--no-repack`) | | | LFM Open 1.0 |
+| … step 200 | llama.cpp Q8_0, 379 MB | 84% (466) | 7 (3/26) | 16 | 0.48 GB | | | LFM Open 1.0 |
+| **… final, step 300** | llama.cpp Q8_0, 379 MB | **89%** (494) | 5 (3/26) | 7 | 0.48 GB (0.41 with `--no-repack`) | | | LFM Open 1.0 |
+| Gemma 4 E2B, compact v4 (shipped) | LiteRT-LM, 2.6 GB | 76–77% | 5 (0/26) | 10 | 2.2–2.6 GB PSS, tablet | 22–33 s, tablet | 2.6–3.1 s, tablet | Apache-2.0 |
+| Gemma 4 E2B, compact v4 | llama.cpp Q4_0, 2.8 GB | 39% (214)² | 8 (0/26) | 16 | 3.2 GB (1.9 GB with `--no-repack`) | | | Apache-2.0 |
+| Qwen3-1.7B, untrained | llama.cpp Q8_0, 1.8 GB | 59% (326) | 1 (0/26) | 34 | 2.2 GB at Q8_0 (~1.1 GB at Q4_0, estimated) | | | Apache-2.0 |
+| Qwen3.5-0.8B, untrained | llama.cpp Q4_0, 563 MB | 37% (202) | 6 (1/26) | 173 | 0.85 GB | | | Apache-2.0 |
+| Qwen3-0.6B, untrained | llama.cpp Q8_0, 639 MB | 34% (187) | 7 (0/26) | 60 | 0.90 GB (0.11 of it KV) | | | Apache-2.0 |
+| LFM2.5-1.2B-Instruct, untrained | llama.cpp QAD-Q4_0, 696 MB | 25% (136) | 18 (2/26) | 273 | 0.85 GB | | | LFM Open 1.0 |
+| Gemma 3 1B IT, untrained | llama.cpp Q4_K_M, 806 MB | 15% (85) | 29 (1/26) | 190 | 0.87 GB | | | Gemma Terms |
+| LFM2-700M, untrained | llama.cpp Q4_0, 446 MB | 13% (70) | 2 (0/26) | 516 | – | | | LFM Open 1.0 |
+| LFM2.5-350M, untrained | llama.cpp Q8_0, 379 MB | 12% (67) | 24 (1/26) | 340 | 0.48 GB | | | LFM Open 1.0 |
+
+¹ In both runs "turn it off" with nothing before turns the TV off, where the LiteRT-LM file asks which light; the
+other is a different one-off each run. A real but small difference between the two 8-bit encodings of the same weights.
+
+² Not the model: with the GGUF's own chat template and plain Q4_0 it puts a `get_time` call before most commands
+(the "time preamble" failure of 24 November), which LiteRT-LM's build does not. Google's file is
+quantisation-aware 2/4/8-bit. Not pursued, since Gemma 4 is being taken off the request path.
+
+With native tool declarations instead (`--format native`, llama.cpp parsing Qwen's own tool-call syntax), Qwen3-1.7B
+does worse: 42% right, 4 wrong actions, 57 malformed. The compact format suits small models better too.
+
+Granite 4.0 (350M, H-350M, 1B) GGUFs were downloaded but not scored, to leave the Mac to the fine-tune. They are
+Apache-2.0, with BFCL v3 39–55 on IBM's card, and in the same size class as LFM2.5-350M and Qwen3-0.6B.
+
+**What the table says:**
+- No published small model does this task untrained. The best, Qwen3-1.7B, reaches 59% at 2.2 GB. Everything that
+  fits the budget beside FunctionGemma is at 12–37%, mostly malformed lines.
+- Fine-tuning decides it. On a short run over 9,600 of data v2's 24,000 requests (FunctionGemma's recipe, 31 s a
+  step on the M2, 2.6 h), LFM2.5-350M goes 12% → 78% after 100 steps → 84% after 200 → **89%** at the end, with 5 wrong actions (3 on do-nothing requests). FunctionGemma v2
+  reached 92% on all 24,000. LFM2.5-350M is the strongest alternative base found: small vocabulary (65k), a tenth of
+  Qwen3-0.6B's KV cache, Liquid's own GGUF builds. It is not a reason to switch yet: it costs about as much memory
+  as FunctionGemma in llama.cpp and more per token (it has 3× the non-embedding weights), and it would have to beat
+  FunctionGemma on blind set 3 to be worth a second training pipeline.
+- 4-bit costs FunctionGemma 4 points and 2 more wrong actions on do-nothing requests: keep 8-bit.
+
+### Runtimes
+
+| Runtime | Runs here | Notes (source, date) |
+|---|---|---|
+| **LiteRT-LM** (today; Apache-2.0; v0.20.0, 23 Nov 2026) | Gemma 3/3n/4, FunctionGemma, Qwen3, Qwen2.5, LFM2 model types; CPU, GPU (OpenCL) | Measured here: FunctionGemma 0.93 s and 0.74–1.05 GB, Gemma 4 E2B 2.6 s and 2.2–2.6 GB. `Conversation.clone()` is copy-on-write; no saving a processed prompt to disk; prefix caching exists only in C++ (`CachedSession`), not in Kotlin; int8 KV cache on GPU only, CPU activations float32 ([LiteRT-LM source](https://github.com/google-ai-edge/LiteRT-LM), main 5731d7c, 25 Nov 2026). |
+| **llama.cpp** (MIT; v1.0.0, 13 Nov 2026; build b12756, 26 Nov) | Every candidate here (gemma3/gemma4, qwen3/qwen35, lfm2, granite) | Official `android-arm64` release: CPU only, picks the `armv8.2_2` build (dot product, fp16) on this chip. The A78 has no i8mm, so Q4_0/Q8_0 are repacked to the 4×4 dot-product layout at load. Repacked weights are **anonymous** memory; `--no-repack` keeps them file-backed. State can be saved and restored (`llama_state_seq_save_file`/`_load_file`, server `--slot-save-path` + `POST /slots/0?action=save|restore`). |
+| ExecuTorch (BSD; v1.6.0, 12 Nov 2026) | Qwen3, Qwen3.5, LFM2, Gemma 3/4 on XNNPACK CPU | MediaTek backend "temporarily unsupported" in 1.6, and only for Dimensity 9300/9400. A third runtime and a new export path for no measured gain. |
+| MLC-LLM (Apache-2.0) | Qwen3/3.5, LFM2, Gemma | GPU (OpenCL)-centred; no release since 2023. Weak fit for a Mali-G57. |
+| MediaPipe LLM Inference | Gemma | Google AI Edge now points to LiteRT-LM for LLMs (no formal deprecation notice found). |
+| MediaTek NPU (NeuroPilot through LiteRT) | — | MT8189 is in LiteRT's NeuroPilot compiler SoC list, but no LLM build exists for it; the LiteRT-LM NPU guide lists MT6989/MT6991 only. Fire OS exposing the vendor libraries is unverified. Not worth pursuing now. |
+| Liquid LEAP SDK | — | Deprecated; Liquid points to llama.cpp. |
+
+LiteRT-LM details from the source above: the `.litertlm` is memory-mapped, and XNNPack's repacked weights go to
+`cacheDir` and are mapped from there (`MMapWeightCacheProvider`); the app passes a writable `cacheDir`, so most of the
+model is file-backed already.
+
+**Why LiteRT-LM is slow at reading short requests.** LiteRT-LM runs each piece of a prompt through a fixed-size
+"prefill signature" and pads it (`GetOptimizedPrefillWorkGroups` in `runtime/executor/litert_compiled_model_executor_utils.cc`:
+80 tokens with a 128 signature run as `{"sig_128", 80}`). FunctionGemma v2's file has only `prefill_256`, so a
+35-token request costs a 256-token prefill. The ~60 tokens/s "reading speed" measured on the tablet is
+256 tokens at roughly the 400 tokens/s llama.cpp reaches, divided over the 35 real ones. Gemma 4 E2B's file has
+`prefill_128` and `prefill_1024`, so its requests waste about 3.5×. `convert_functiongemma.py --prefill 32,64,128,256`
+now writes a file with four signatures (301 MB instead of 284). It is not yet measured on the tablet.
+
+**Android memory.** PSS counts file-backed pages too: mapping weights does not lower PSS. lmkd kills from the
+highest `oom_score_adj` down, and among foreground and perceptible processes (or with `ro.lmk.kill_heaviest_task`) it
+kills the heaviest by resident pages, file pages included (AOSP `system/memory/lmkd/lmkd.cpp`). What mapping changes is what happens under pressure.
+Clean file pages are dropped and read back, while anonymous pages must be compressed into zram swap. The tablet's
+stalls, killed apps and adb drop-outs came from Gemma's ~2.5 GB of mostly anonymous memory pushing it into swap.
+The risk with mapped weights is the opposite: if the kernel drops pages that every token reads, the next request
+reads them back from flash. Keep the resident set small enough that this does not happen, and measure the slowest
+request after the tablet has been busy.
+
+### Cold start, independent of the model
+
+| Technique | Effect | Status |
+|---|---|---|
+| Keep the model loaded, process the instructions once, `clone()` per request | Removes the per-request prefill | In the app since 24 November (LiteRT-LM); llama.cpp does the same with its prompt cache (one slot, `cache_prompt`). |
+| **Short prompt** (~110 tokens of names instead of ~1,800 of tool descriptions) | FunctionGemma loads and reads its instructions in 1.8–2.6 s on the tablet, against 22–33 s for Gemma compact v4 | Needs a fine-tuned model; done for FunctionGemma. |
+| **Save the processed instructions to disk and restore them** | Qwen3-0.6B, compact v4 instructions (1,651 tokens), Mac CPU under load: prefill 16–26 s; **restore of the 190 MB file 0.18 s**, then the request reads only its own 13 tokens | llama.cpp only (`--slot-save-path`, `llmeval/tools/kv_restore.py`). LiteRT-LM has no equivalent. Size is the KV cache: ~115 KB a token for Qwen3-0.6B, ~18 KB for FunctionGemma (~2 MB for its prompt, so not worth it there). Not yet measured on the tablet. |
+| Smaller context | Writing gets faster as the window shrinks (Gemma: 2.3 s at 2,048 against 2.6 s at 3,072, measured 25 November); KV memory shrinks | FunctionGemma runs at 1,024. |
+| Fewer bits (int4) | Smaller file and faster writing; accuracy must be re-checked per model | FunctionGemma Q4_0: 88% against 92%, 4 wrong actions against 2 (Mac): not worth 50 MB. |
+| Multiple prefill signatures (LiteRT-LM) | No 256-token prefill for a 35-token request | File made (`--prefill 32,64,128,256`); tablet run pending. |
+| Speculative decoding | Speeds up writing only, not reading. FunctionGemma writes ~10 tokens, so there is little to win. Gemma 4 has drafters (LiteRT-LM `SpeculativeDecodingConfig`, llama.cpp `mtp-gemma-4-E2B-it` GGUF) | Not measured; irrelevant once Gemma is off the request path. |
+| Page-cache warmth | Gemma's load varied 0.8–1.8 s with the file cached or not (25 November) | Irrelevant for a resident model. |
+
+### Why Qwen3 on LiteRT-LM measured 1.9–4.3 GB
+
+Not Qwen itself:
+- Google's own LiteRT card for Qwen3-0.6B reports 1.5–1.9 GB peak RSS at a 2,048-token cache (int8 and
+  `dynamic_wi4b32_afp32`, 4 Nov 2026). That file family uses a **float32 KV cache and float32 activations** on CPU:
+  28 layers × 8 KV heads × 128 × 2 × 4 bytes = 229 KB a token, 0.9 GB at 4,096 tokens.
+- The x86 container figures (3.8–4.3 GB) are the whole JVM's peak RSS, which includes up to 2 GB of Java heap.
+- The 24 November tablet runs (1.9 GB int4, 3.9 GB int8, 1,024 context) are not fully explained by the cache alone
+  (0.23 GB at 1,024). The likely rest: XNNPack repacking the int4/int8 weights and the 152k-token embedding and
+  output head into anonymous memory, on top of the mapped file (not verified with `smaps`).
+- In llama.cpp the same model at Q8_0 needs 0.60 GB of weights + 0.11 GB of f16 KV cache at 1,024 tokens + 0.03 GB
+  of compute buffer, plus the 0.16 GB mapped embedding: ~0.9 GB (llama.cpp's load report), with a 16-bit KV cache half
+  the size of LiteRT's float32 one.
+
+### What is measured and what is from the literature
+
+- **Measured here, Mac M2:** every accuracy number (llmeval, all 552 built-in cases, model alone, veto on; the
+  `.gguf` rows through the new bridge engine, Metal, so their Mac speeds are not the tablet's); llama.cpp's
+  memory breakdown at a 1,024 context (identical code on ARM; the A78's repack layout differs, the sizes do not);
+  KV save and restore.
+- **Measured on the tablet today:** llama.cpp's speed for FunctionGemma v2 (`llama-bench`, CPU: reading 35 tokens
+  at 343 ± 89 tokens/s and 110 at 445 ± 53 with 2 threads, 366 and 380 with 4; writing 46 ± 2 with 2 threads, 40 with
+  4) and its load (3.5 s from start to "model loaded"). All other "tablet" figures in the table are from the sections
+  above (24–26 November).
+- **Not measured, because the tablet's Wi-Fi adb went down at 07:37 and did not come back during this session:** PSS
+  and swap of the llama.cpp builds on the tablet, the 552 cases through `--llama-url` on the tablet's CPU, the
+  four-signature LiteRT-LM file, KV restore on flash, and ten minutes of FunctionGemma resident beside the app.
+  `llmeval/tools/tablet-llama.sh` and `kv_restore.py` run all of them (docs/TESTING.md).
+- **From the literature (dated, with links above):** runtime features, NPU support, licences, the lmkd rule, Qwen's LiteRT memory card.
+
+### Licences
+
+| Model | Licence | Gated |
+|---|---|---|
+| FunctionGemma 270M, Gemma 3 270M/1B | Gemma Terms of Use (prohibited-use policy passes to fine-tunes) | yes. FunctionGemma is accepted by this account; v2's GGUF is converted here from the owner's own fine-tune. The Gemma 3 1B GGUF scored above is `ggml-org`'s ungated copy (allowed for this evaluation); anything shipped should come from Google's gated `google/gemma-3-1b-it-qat-q4_0-gguf` after accepting the terms. |
+| Gemma 4 E2B | Apache-2.0 | no |
+| Qwen3-0.6B/1.7B, Qwen3.5-0.8B | Apache-2.0 | no |
+| LFM2 / LFM2.5 (230M, 350M, 700M, 1.2B) | LFM Open License v1.0: free commercial use under $10M yearly revenue, keep the notice | no |
+| Granite 4.0 (350M, 1B, H) | Apache-2.0 | no |
+| Llama 3.2 1B | Llama 3.2 Community Licence | yes (not tried) |
+| MobileLLM-Pro/R1, xLAM-2, Hammer 2.1 | non-commercial (FAIR NC, CC-BY-NC-4.0) | ruled out |
+
+### Next steps
+
+1. **Now (no training):** ship FunctionGemma v2 resident as the language tier, as the other agent is wiring it.
+   Keep "Answer general questions" off and drop Gemma 4 E2B from the default model download, so no 2.6 GB load
+   can happen during use.
+2. **Owner decision:** do general questions matter? If not, the stack is finished apart from training. If they do,
+   go to step 6.
+3. **LiteRT-LM, cheap win (half a day):** install the four-signature FunctionGemma file
+   (`convert_functiongemma.py --prefill 32,64,128,256`) and re-run `SmallModelBenchmark -e prompt short -e limit 40`.
+   Adopt it if the median drops and the answers match (they should: same weights).
+4. **llama.cpp in the app (2–3 days), if step 3 does not get FunctionGemma under ~0.5 s and ~0.6 GB:**
+   - an `LlmEngine` over llama.cpp's C API through JNI, built from the same release (b12756 or later) with the NDK;
+     `examples/llama.android` is the starting point;
+   - FunctionGemma v2 as Q8_0 GGUF (`convert_hf_to_gguf.py --outtype q8_0`, 291 MB);
+   - `--no-repack` equivalent (`use_extra_bufts = false`) if the speed allows, so the weights are file-backed;
+   - one sequence, the short prompt's KV kept, a copy per request (`llama_memory_seq_cp`), the same as `clone()`.
+   - `EngineSettingsTest`-style guard so llmeval's bridge and the app's engine send the same prompt and sampler.
+   Then LiteRT-LM leaves the app with Gemma 4: one runtime, as decision rule 4 asks.
+5. **FunctionGemma data v3 + blind set 3:** the do-nothing and ambiguous wordings, the 38 confident misses' kinds
+   from the built-in set (never blind-set failures), and optionally `say(...)` answers for small talk. Write
+   **blind set 3** before training (about 150 cases, at least a third do-nothing or ambiguous, by someone who has
+   not seen the generator). Blind sets 1 and 2 are spent for this.
+6. **Only if general chat is wanted:** fine-tune one of LFM2.5-1.2B, Gemma 3 1B or Qwen3-1.7B (Q4) on short spoken
+   answers, run it resident in llama.cpp beside FunctionGemma with its instructions restored from disk, and measure
+   ten minutes of both resident beside the app (PSS, swap, MemAvailable, slowest request) before turning it on.
 
 ## Revised next steps (24 November, after the tablet measurements)
 
