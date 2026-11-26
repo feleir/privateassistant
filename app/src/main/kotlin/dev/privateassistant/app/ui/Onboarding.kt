@@ -40,36 +40,53 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 
-private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Weather", "Home screen", "Ready")
+private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Looking things up", "Weather", "Home screen", "Ready")
+
+private val LIGHTS = STEPS.indexOf("Lights")
+private val TV = STEPS.indexOf("TV")
+private val VOICE = STEPS.indexOf("Voice")
+private val WEATHER = STEPS.indexOf("Weather")
+private val HOME_SCREEN = STEPS.indexOf("Home screen")
+
+/** The "Look things up online" step: after voice, so the question it asks follows "Talk to it, or don't". */
+val LOOKUP_STEP = STEPS.indexOf("Looking things up")
 
 /**
  * First run, one thing per screen. Nothing is asked before it is explained,
  * each permission is requested by the step that needs it, and every step can be
  * left for later — the tablet is useful with any subset set up.
+ *
+ * With [only], just the step [startAt] is shown, with "Done" and no way to the others: how a tablet set up
+ * before a step existed is asked that one question (AppRoot, for [LOOKUP_STEP]).
  */
 @Composable
-fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt: Int = 0, onDone: () -> Unit) {
+fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt: Int = 0, only: Boolean = false, onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startAt) }
     val last = STEPS.lastIndex
     // System Back is the "Back" button: one step at a time.
-    BackHandler(enabled = step > 0) { step-- }
+    BackHandler(enabled = step > 0 && !only) { step-- }
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Whether the current step has achieved its purpose decides the button: "Next" only when it has.
     val done = when (step) {
-        1 -> settings.casambiAddress != null
-        2 -> settings.tvPaired
-        3 -> settings.voiceEnabled
-        4 -> settings.home.latitude != null
-        5 -> context.isDefaultHome()
+        LIGHTS -> settings.casambiAddress != null
+        TV -> settings.tvPaired
+        VOICE -> settings.voiceEnabled
+        WEATHER -> settings.home.latitude != null
+        HOME_SCREEN -> context.isDefaultHome()
+        // The lookup step always shows a choice made (On until the household picks), so it is never skipped.
         else -> true
     }
     // The first network request the app ever makes, and only once the user has chosen to start.
-    LaunchedEffect(step) { if (step == 4) graph.detectLocation() }
+    LaunchedEffect(step) { if (step == WEATHER) graph.detectLocation() }
+    // Leaving the lookup step writes what it shows, so the choice is explicit even when On was left as it was.
+    fun leave() {
+        if (step == LOOKUP_STEP) graph.settings.update { it.withLookupChoice(it.lookupPreselected) }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp)) {
         Text(
-            if (step in 1 until last) "Step $step of ${last - 1} · ${STEPS[step]}" else STEPS[step],
+            if (step in 1 until last && !only) "Step $step of ${last - 1} · ${STEPS[step]}" else STEPS[step],
             style = MaterialTheme.typography.titleSmall,
             color = Ink.TextSecondary,
         )
@@ -86,29 +103,35 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                         "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
                         "News headlines when you ask for them (BBC unless you change it)",
                         "Casambi, once, to fetch your lights' keys",
-                        "General questions, looked up on Wikipedia, only if you switch that on in Settings",
+                        "General questions, looked up on Wikipedia, only while “$LOOK_UP_ONLINE_TITLE” is on (a later step asks)",
                         "Downloads you start yourself, such as a more accurate speech model",
                         "Checking for updates, only when you press that button (GitHub)",
                     )) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
                     Note("Setup takes a few minutes. You can skip any step and come back to it in Settings.")
                 }
-                1 -> {
+                LIGHTS -> {
                     StepTitle("Find your lights")
                     LightsSetup(graph)
                 }
-                2 -> {
+                TV -> {
                     StepTitle("Pair your TV")
                     TvSetup(graph)
                 }
-                3 -> {
+                VOICE -> {
                     StepTitle("Talk to it, or don't")
                     VoiceSetup(graph, onVoiceSettingChanged)
                 }
-                4 -> {
+                LOOKUP_STEP -> {
+                    StepTitle(LOOK_UP_ONLINE_TITLE)
+                    LookupSetup(graph)
+                }
+                WEATHER -> {
                     StepTitle("Weather")
                     WeatherSetup(graph)
+                    SubHeading("Units")
+                    UnitsOptions(graph)
                 }
-                5 -> {
+                HOME_SCREEN -> {
                     StepTitle("Home screen")
                     HomeScreenSetup()
                 }
@@ -130,13 +153,20 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
         ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (step > 0) QuietButton("Back") { step-- }
+            if (step > 0 && !only) QuietButton("Back") { step-- }
             Spacer(Modifier.weight(1f))
             when {
+                only -> BigButton("Done") {
+                    leave()
+                    onDone()
+                }
                 step == 0 -> BigButton("Start") { step++ }
                 step == last -> BigButton("Go to the dashboard", onClick = onDone)
                 // An unfinished step offers only a quiet skip, so it never competes with the step's own button.
-                done -> BigButton("Next") { step++ }
+                done -> BigButton("Next") {
+                    leave()
+                    step++
+                }
                 else -> QuietButton("Skip for now") { step++ }
             }
         }

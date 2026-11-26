@@ -56,7 +56,7 @@ class RoutinesScreenshotTest {
         )
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         // No weather location: these tests never reach the network, so a forecast would only show as failing.
-        graph.settings.update { it.copy(onboardingDone = true, voiceEnabled = true, theme = "midnight") }
+        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = "midnight") }
         val caps = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, caps, DeviceState(on = on, level = 0.6f), room = room, colorTempRangeK = 2200..6000)

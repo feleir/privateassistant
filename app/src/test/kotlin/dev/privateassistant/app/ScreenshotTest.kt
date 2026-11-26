@@ -110,7 +110,7 @@ class ScreenshotTest {
         // Screenshots of the main screens use Midnight explicitly; the app's own default is Automatic.
         // The card hint and the assistant's example are for a household's first days; most shots show the settled screen.
         // These shots document the assistant bar itself; the full-screen feedback is VoiceFeedbackScreenshotTest.
-        graph.settings.update { it.copy(onboardingDone = done, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar") }
+        graph.settings.update { it.copy(onboardingDone = done, lookupChoiceMade = true, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar") }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
@@ -326,6 +326,10 @@ class ScreenshotTest {
         advance()
         shot("15-setup-voice")
         advance()
+        shot("15-setup-lookups")
+        noScrollCue("The lookup step")
+        advance()
+        shot("15-setup-weather-units")
         advance()
         advance()
         shot("16-setup-ready")
@@ -402,6 +406,9 @@ class ScreenshotTest {
         group("Display")
         compose.onNodeWithText("Voice feedback").performClick()
         shot("85-settings-voice-feedback")
+        group("Your home")
+        compose.onNodeWithText("Units").performClick()
+        shot("85-settings-units")
         group("Tablet & privacy")
         compose.onNodeWithText("Downloads").performClick()
         shot("85-settings-downloads")

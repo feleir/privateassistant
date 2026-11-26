@@ -17,16 +17,114 @@ import kotlin.test.assertTrue
  * offline. Only 9 of 40 kitchen questions got a useful Wikipedia summary, and none of the times or conversions did.
  */
 class KitchenTest {
-    private val convert = ConvertUnitsTool()
-    private val times = CookingTimeTool()
+    /** The household's measures, as Settings → Display → Units sets them. The older tests below are in US measures (the 240 ml cup). */
+    private var system = MeasurementSystem.US
+    private val convert = ConvertUnitsTool { system }
+    private val times = CookingTimeTool { system }
 
-    private suspend fun convert(amount: String, from: String, to: String, ingredient: String? = null): ToolResult =
+    private suspend fun convert(amount: String, from: String, to: String?, ingredient: String? = null): ToolResult =
         convert.invoke(jsonArgs("amount" to amount, "from" to from, "to" to to, "ingredient" to ingredient))
 
-    private suspend fun said(amount: String, from: String, to: String, ingredient: String? = null): String {
+    private suspend fun said(amount: String, from: String, to: String?, ingredient: String? = null): String {
         val r = convert(amount, from, to, ingredient)
         assertTrue(r.ok, r.message)
         return r.message
+    }
+
+    // ---- metric, the default: the 250 ml cup -----------------------------------------
+
+    @Test
+    fun metricIsTheDefault() = runTest {
+        assertEquals("1 cup is 250 millilitres.", ConvertUnitsTool().invoke(jsonArgs("amount" to "1", "from" to "cup", "to" to "millilitre")).message)
+        assertTrue("200 degrees Celsius" in CookingTimeTool().invoke(jsonArgs("food" to "salmon")).message)
+        assertEquals(MeasurementSystem.METRIC, HomeConfig().measurement)
+    }
+
+    @Test
+    fun theMetricCupIs250Millilitres() = runTest {
+        system = MeasurementSystem.METRIC
+        assertEquals("1 cup is 250 millilitres.", said("1", "cup", "millilitre"))
+        assertEquals("300 millilitres is about 1 and a quarter cups.", said("300", "millilitre", "cup"))
+        assertEquals("1 litre is 4 cups.", said("1", "litre", "cup"))
+        // The spoons are the same in both: 15 and 5 ml.
+        assertEquals("1 tablespoon is 15 millilitres.", said("1", "tablespoon", "millilitre"))
+        assertEquals("1 teaspoon is 5 millilitres.", said("1", "teaspoon", "millilitre"))
+        assertEquals("Half a cup is 125 millilitres.", said("1/2", "cup", "millilitre"))
+    }
+
+    @Test
+    fun ingredientWeightsScaleWithTheCup() = runTest {
+        system = MeasurementSystem.METRIC
+        // 120 g in a 240 ml cup is 125 g in a 250 ml one: the table is used per millilitre, not per cup.
+        assertEquals("1 cup of flour is 125 grams.", said("1", "cup", "gram", "flour"))
+        assertEquals("250 grams of flour is 2 cups.", said("250", "gram", "cup", "flour"))
+        assertEquals("1 tablespoon of butter is about 14 grams.", said("1", "tablespoon", "gram", "butter"))
+        system = MeasurementSystem.US
+        assertEquals("1 cup of flour is 120 grams.", said("1", "cup", "gram", "flour"))
+    }
+
+    @Test
+    fun unitsTheUserNamesAlwaysWin() = runTest {
+        for (s in MeasurementSystem.entries) {
+            system = s
+            assertEquals("350 degrees Fahrenheit is about 177 degrees Celsius.", said("350", "fahrenheit", "celsius"), s.name)
+            assertEquals("180 degrees Celsius is 356 degrees Fahrenheit.", said("180", "celsius", "fahrenheit"), s.name)
+            assertEquals("1 pound is about 455 grams.", said("1", "pound", "gram"), s.name)
+            assertEquals("100 grams is about 3.5 ounces.", said("100", "gram", "ounce"), s.name)
+        }
+    }
+
+    @Test
+    fun withNoTargetTheAnswerIsInTheChosenMeasures() = runTest {
+        system = MeasurementSystem.METRIC
+        assertEquals("350 degrees Fahrenheit is about 177 degrees Celsius.", said("350", "fahrenheit", null))
+        assertEquals("Gas mark 4 is about 177 degrees Celsius.", said("4", "gas_mark", null))
+        assertEquals("8 ounces is about 225 grams.", said("8", "ounce", null))
+        assertEquals("3 pounds is about 1.36 kilograms.", said("3", "pound", null))
+        assertEquals("2 cups is 500 millilitres.", said("2", "cup", null))
+        assertEquals("6 cups is 1.5 litres.", said("6", "cup", null))
+        // Already in the chosen measures: the other ones, so the question still gets an answer.
+        assertEquals("180 degrees Celsius is 356 degrees Fahrenheit.", said("180", "celsius", null))
+        system = MeasurementSystem.US
+        assertEquals("180 degrees Celsius is 356 degrees Fahrenheit.", said("180", "celsius", null))
+        assertEquals("Gas mark 4 is 350 degrees Fahrenheit.", said("4", "gas_mark", null))
+        assertEquals("200 grams is about 7 ounces.", said("200", "gram", null))
+        assertEquals("1 kilogram is about 2.2 pounds.", said("1", "kilogram", null))
+        assertEquals("500 millilitres is about 2 cups.", said("500", "millilitre", null))
+        assertEquals("30 millilitres is 2 tablespoons.", said("30", "millilitre", null))
+        assertEquals("10 millilitres is 2 teaspoons.", said("10", "millilitre", null))
+        assertEquals("350 degrees Fahrenheit is about 177 degrees Celsius.", said("350", "fahrenheit", null))
+    }
+
+    @Test
+    fun cookingTimesUseTheChosenMeasures() = runTest {
+        system = MeasurementSystem.METRIC
+        val metric = time("chicken_breast").message
+        assertTrue("200 degrees Celsius" in metric && "74 degrees Celsius" in metric, metric)
+        assertTrue("450 grams" in time("whole_chicken").message)
+        assertTrue("2 centimetres" in time("steak").message)
+        system = MeasurementSystem.US
+        assertEquals(
+            "A chicken breast takes 20 to 25 minutes in the oven at 400 degrees Fahrenheit, until it is 165 degrees Fahrenheit in the middle.",
+            time("chicken_breast").message,
+        )
+        assertEquals(
+            "A whole chicken takes about 20 minutes per pound plus 20 minutes at 375 degrees Fahrenheit, until it is 165 degrees Fahrenheit in the thickest part.",
+            time("whole_chicken").message,
+        )
+        assertEquals("A salmon fillet takes 12 to 15 minutes in the oven at 400 degrees Fahrenheit.", time("salmon").message)
+        assertTrue("three quarters of an inch thick" in time("steak", "rare").message, time("steak", "rare").message)
+        for (food in CookingTimes.keys) {
+            val m = time(food).message
+            assertFalse("Celsius" in m || "grams" in m || "centimetre" in m, "$food in US measures: $m")
+            assertFalse("[" in m || "|" in m, m)
+        }
+        system = MeasurementSystem.METRIC
+        for (food in CookingTimes.keys) {
+            val m = time(food).message
+            assertFalse("Fahrenheit" in m || "pound" in m || "inch" in m, "$food in metric: $m")
+            assertFalse("[" in m || "|" in m, m)
+        }
     }
 
     // ---- volume and weight -------------------------------------------------
@@ -159,7 +257,7 @@ class KitchenTest {
             assertTrue(r.message.endsWith("."), r.message)
             assertTrue(Regex("\\d").containsMatchIn(r.message), r.message)
         }
-        assertTrue("74 degrees Celsius" in time("chicken_breast").message)
+        assertTrue("165 degrees Fahrenheit" in time("chicken_breast").message)
         assertTrue("packet" in time("pasta").message)
     }
 
@@ -189,7 +287,8 @@ class KitchenTest {
         assertEquals("convert_units", c.name)
         val props = c.parameters["properties"]!!.jsonObject
         assertEquals(setOf("amount", "from", "to", "ingredient"), props.keys)
-        assertEquals(listOf("amount", "from", "to"), (c.parameters["required"] as JsonArray).map { it.jsonPrimitive.content })
+        // "to" may be left out: the answer is then in the household's own measures.
+        assertEquals(listOf("amount", "from"), (c.parameters["required"] as JsonArray).map { it.jsonPrimitive.content })
         val units = props["from"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
         assertEquals(KitchenUnits.keys, units)
         assertEquals(units, props["to"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
@@ -206,7 +305,7 @@ class KitchenTest {
 
     @Test
     fun theyWorkThroughTheRegistry() = runTest {
-        val registry = ToolRegistry(KitchenTools.all())
+        val registry = ToolRegistry(KitchenTools.all { MeasurementSystem.US })
         assertEquals("1 cup is 240 millilitres.", registry.invoke(ToolCall("convert_units", jsonArgs("amount" to 1, "from" to "cup", "to" to "millilitre"))).message)
         assertTrue(registry.invoke(ToolCall("cooking_time", jsonArgs("food" to "rice"))).ok)
     }

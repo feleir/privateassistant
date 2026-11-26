@@ -42,11 +42,18 @@ data class AppSettings(
      */
     val replyWithSmallModel: Boolean = false,
     /**
-     * Answer general questions by looking them up on English Wikipedia (GeneralQuestions): only the question is sent.
-     * Off by default (the owner's decision, 26 November 2026): a question then gets a decline saying where to switch
-     * this on. Settings → Tablet & privacy → Privacy → "Look things up online".
+     * Answer general questions by looking them up on English Wikipedia (GeneralQuestions): only the question's words
+     * are sent. Off, a question gets a decline saying where to switch this on. The first-run wizard asks, with On
+     * chosen (the owner's decision, 26 November 2026), and writes the answer ([withLookupChoice]); until then it is
+     * false, so a tablet that has not chosen behaves as Off. Settings → Tablet & privacy → Privacy →
+     * "Look things up online".
      */
     val lookUpOnline: Boolean = false,
+    /**
+     * True once the household has chosen On or Off for [lookUpOnline], in the wizard or in Settings. Files saved
+     * before the wizard asked hold `"lookUpOnline": false` as a default, not a choice; see [lookupChoicePending].
+     */
+    val lookupChoiceMade: Boolean = false,
     /** Block language-model light and scene actions whose target the user never named (ActionVeto). */
     val vetoUnnamedTargets: Boolean = true,
     /** True when the weather location was guessed from the time zone rather than measured or typed. */
@@ -71,7 +78,19 @@ data class AppSettings(
     val pinHash: String? = null,
     /** "owner/name" of the GitHub repository whose latest release "Check for updates" compares with. */
     val updateRepository: String = "feleir/privateassistant",
-)
+) {
+    /**
+     * Lookups were never chosen: switching them on in Settings before the wizard asked counts as a choice. A tablet
+     * set up before the wizard had the step is shown it once (AppRoot); until then it behaves as Off.
+     */
+    val lookupChoicePending: Boolean get() = !lookupChoiceMade && !lookUpOnline
+
+    /** What the lookup step shows chosen: the household's choice, or On until one is made. */
+    val lookupPreselected: Boolean get() = if (lookupChoicePending) true else lookUpOnline
+
+    /** [on] as the household's explicit choice for "Look things up online". */
+    fun withLookupChoice(on: Boolean): AppSettings = copy(lookUpOnline = on, lookupChoiceMade = true)
+}
 
 /**
  * App settings as one JSON file. Small, human-readable and trivially backed up. Keys of settings that no longer exist

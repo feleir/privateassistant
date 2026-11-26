@@ -31,6 +31,7 @@ import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.assistant.GeneralQuestions
 import dev.privateassistant.assistant.LazyUnderstanding
+import dev.privateassistant.assistant.ModelLookupAnswerer
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.WikipediaSearch
@@ -81,6 +82,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import dev.privateassistant.llamacpp.LlamaCppEngine
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -145,7 +147,7 @@ class AppGraph(context: Context) {
             RunRoutineTool(routines.engine),
             // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
             // nothing calls them, and the short prompt does not list them.
-        ) + timeAndLists.tools + KitchenTools.all(),
+        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 
     /**
@@ -173,9 +175,24 @@ class AppGraph(context: Context) {
      * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
      * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
      */
+    /**
+     * The talker (docs/TALKER.md): Qwen3-0.6B under llama.cpp, beside FunctionGemma. It only rewrites what it is given:
+     * a looked-up Wikipedia summary into a short answer, and (when switched on) the tools' sentences into a reply.
+     * Loaded at start while either job is on and kept loaded (0.94 GB); its two sets of instructions are processed
+     * once ever and restored from files in under 0.1 s after a restart.
+     */
+    val talker = LlamaCppEngine(
+        modelFile = { models.path(ModelCatalog.TALKER).takeIf { models.isReady(ModelCatalog.TALKER) } },
+        stateDir = File(context.filesDir, "llama-state"),
+    )
+
+    /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
+    val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
+
     val generalQuestions = GeneralQuestions(
         online = ::hasValidatedNetwork,
         lookupsOn = { settings.value.lookUpOnline },
+        answerer = lookupAnswerer,
         search = WikipediaSearch(
             AllowlistHttp(
                 { setOf(WikipediaSearch.HOST) },
@@ -189,22 +206,12 @@ class AppGraph(context: Context) {
     val llm = AssistantLanguageModel(command = commandEngine, scope = scope, questions = generalQuestions)
 
     /**
-     * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): a small model that words the tools' results, used only
-     * when Settings → Advanced → "Word replies with a small model" is on and its file is installed. Its own engine
-     * with a small context and short answers; it never overlaps the command model's sessions.
+     * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): the talker words the tools' results, used only when
+     * Settings → Advanced → "Word replies with the talker" is on and its file is installed. It never overlaps a
+     * lookup answer: the engine runs one request at a time.
      */
-    val replyEngine = LiteRtLlmEngine(
-        modelFile = { models.path(ModelCatalog.REPLY).takeIf { models.isReady(ModelCatalog.REPLY) } },
-        cacheDir = context.cacheDir,
-        useGpu = { false },
-        scope = scope,
-        // About 0.3-0.6 GB while loaded (docs/MODEL-PLAN.md, "Reply writer"): kept while the house is in use.
-        idleUnloadMillis = 30 * 60_000,
-        contextTokens = 1024,
-        outputTokens = 64,
-        tag = "ReplyWriter",
-    )
-    val replyWriter = ModelReplyWriter(replyEngine, budgetMillis = 2_000)
+    val replyWriter = ModelReplyWriter(talker, budgetMillis = 2_000)
+
 
     /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */
     val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
@@ -234,7 +241,10 @@ class AppGraph(context: Context) {
         // The wake word (or a tap) also touches the command tier, so a model Android swapped out while idle is back in
         // memory by the time the request is transcribed (AssistantLanguageModel.warm).
         onListeningChanged = { listening ->
-            if (listening) llm.warm()
+            if (listening) {
+                llm.warm()
+                warmTalker()
+            }
             tv.setDucked(listening)
             if (listening && ScreenWake.screenOff(context)) ScreenWake.wake(context, "voice")
         },
@@ -287,12 +297,7 @@ class AppGraph(context: Context) {
         // Gemma 4 E2B is no longer used: its 2.6 GB file, if a tablet still has it, is deleted.
         models.removeRetired()
         keepCommandTierLoaded()
-        // The reply model loads as soon as it is installed and switched on, so the first reply fits its 2 s budget.
-        scope.launch {
-            combine(models.states.map { it[ModelCatalog.REPLY.id] == ModelState.Ready }, settings.settings.map { it.replyWithSmallModel }) { ready, on -> ready && on }
-                .distinctUntilChanged()
-                .collect { if (it) replyWriter.warmUp() }
-        }
+        keepTalkerLoaded()
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()
@@ -357,6 +362,54 @@ class AppGraph(context: Context) {
     }
 
     /**
+     * The talker is loaded while it has a job (lookups on, or replies worded by it) and its file is installed, and its
+     * instructions for both jobs are made ready, so the first answer fits its budget; unloaded when neither is on.
+     */
+    private fun keepTalkerLoaded() {
+        scope.launch {
+            combine(
+                models.states.map { it[ModelCatalog.TALKER.id] == ModelState.Ready },
+                settings.settings.map { it.lookUpOnline || it.replyWithSmallModel },
+            ) { ready, used -> ready && used }
+                .distinctUntilChanged()
+                .collectLatest { wanted ->
+                    try {
+                        if (wanted) {
+                            val info = talker.load()
+                            val reply = talker.prepare(ModelReplyWriter.SYSTEM_PROMPT)
+                            val lookup = talker.prepare(ModelLookupAnswerer.INSTRUCTIONS)
+                            android.util.Log.i("Talker", "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
+                        } else if (talker.loaded) {
+                            talker.unload()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("Talker", "Loading the talker failed: ${e.javaClass.simpleName}")
+                    }
+                }
+        }
+    }
+
+    @Volatile private var talkerWarmedAt = 0L
+
+    /**
+     * For the wake word, like [AssistantLanguageModel.warm]: an idle talker is swapped out by Android, and its next
+     * answer then waits for its pages. One token from its lookup instructions brings them back while the user is still
+     * speaking. At most once every [TALKER_WARM_EVERY_MILLIS]; a request that comes meanwhile waits for it (a few
+     * hundred milliseconds at most).
+     */
+    private fun warmTalker() {
+        if (!talker.loaded) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - talkerWarmedAt < TALKER_WARM_EVERY_MILLIS) return
+        talkerWarmedAt = now
+        scope.launch {
+            runCatching { talker.generate(ModelLookupAnswerer.INSTRUCTIONS, "Question: hello\nText: hello", maxTokens = 1) }
+        }
+    }
+
+    /**
      * Fetches the forecast for the weather location and keeps it on show, starting from the one kept on
      * disk. Half an hour apart; after a failure again at 10 s, 30 s, then every minute
      * ([WeatherSchedule]), and at once when the network comes back. A failure is a Settings matter
@@ -365,7 +418,7 @@ class AppGraph(context: Context) {
     private fun keepForecastUpdated() {
         watchNetwork()
         scope.launch {
-            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.useFahrenheit) }
+            settings.settings.map { Triple(it.home.latitude, it.home.longitude, it.home.usMeasures) }
                 .distinctUntilChanged()
                 .collectLatest { (lat, lon, fahrenheit) ->
                     if (weatherPreview) return@collectLatest
@@ -533,5 +586,8 @@ class AppGraph(context: Context) {
 
     private companion object {
         const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
+
+        /** The talker is warmed on the wake word at most this often: within it, it was just used and is still in memory. */
+        const val TALKER_WARM_EVERY_MILLIS = 2 * 60_000L
     }
 }

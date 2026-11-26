@@ -68,7 +68,7 @@ class LauncherDutiesTest {
             val app = ApplicationProvider.getApplicationContext<App>()
             // Android's home role exists on this "tablet" and this app does not hold it yet.
             shadowOf(app.getSystemService(RoleManager::class.java)).addAvailableRole(RoleManager.ROLE_HOME)
-            app.graph.settings.update { it.copy(onboardingDone = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceEnabled = false) }
+            app.graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceEnabled = false) }
             val dim = setOf(Capability.ON_OFF, Capability.DIM)
             app.graph.home.addDriver(
                 Lights(

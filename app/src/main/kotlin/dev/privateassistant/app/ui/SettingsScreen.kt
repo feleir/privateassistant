@@ -55,6 +55,7 @@ import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.diag.DiagnosticsReport
 import dev.privateassistant.app.routines.AndroidDnd
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.MeasurementSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,12 +135,12 @@ private fun SettingsPage(
         SettingsSection.VOICE_FEEDBACK -> VoiceFeedbackOptions(graph)
         SettingsSection.SCREEN_SAVER -> ScreenSaverSetup()
         SettingsSection.WEATHER -> {
-            val settings by graph.settings.settings.collectAsStateWithLifecycle()
             WeatherSetup(graph, compact = true)
-            RowGroup {
-                SwitchRow("Fahrenheit", settings.home.useFahrenheit) { on -> graph.settings.update { it.copy(home = it.home.copy(useFahrenheit = on)) } }
-            }
+            // The weather's degrees are the one Units choice, also on its own page under Display.
+            SubHeading("Units")
+            UnitsOptions(graph)
         }
+        SettingsSection.UNITS -> UnitsOptions(graph)
 
         SettingsSection.TABLET -> TabletPage(graph, health, onSection, onRunSetup)
         SettingsSection.PIN -> PinSettings(graph)
@@ -249,7 +250,7 @@ private fun GlanceTileView(tile: GlanceTile, modifier: Modifier, onClick: () -> 
     }
 }
 
-/** Your home: the household's rooms, lights, TV and routines, each with its state in a few words. */
+/** Your home: the household's rooms, lights, TV and routines, each with its state in a few words, and its units. */
 @Composable
 private fun YourHomePage(graph: AppGraph, health: List<HealthItem>, onSection: (SettingsSection) -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
@@ -272,6 +273,9 @@ private fun YourHomePage(graph: AppGraph, health: List<HealthItem>, onSection: (
         NavRow("Routines", routinesGlance(routines.count { it.enabled }, routines.size)) { onSection(SettingsSection.ROUTINES) }
         RowGap()
         NavRow("This tablet's room", settings.home.defaultRoom ?: "Whole home", hint = "Used when you don't name a room") { onSection(SettingsSection.TABLET_ROOM) }
+        RowGap()
+        // The household's measures: the kitchen answers and the weather's degrees (also on the Weather page).
+        NavRow("Units", settings.home.measurement.word, hint = "Cups, oven temperatures, weights, weather") { onSection(SettingsSection.UNITS) }
     }
 }
 
@@ -334,7 +338,7 @@ private fun DisplayPage(graph: AppGraph, onSection: (SettingsSection) -> Unit) {
         RowGap()
         NavRow("Screen saver", rememberScreenSaverStatus().word(), hint = "What the tablet shows when idle") { onSection(SettingsSection.SCREEN_SAVER) }
         RowGap()
-        NavRow("Weather", "$place · ${if (settings.home.useFahrenheit) "°F" else "°C"}") { onSection(SettingsSection.WEATHER) }
+        NavRow("Weather", "$place · ${if (settings.home.measurement == MeasurementSystem.US) "°F" else "°C"}") { onSection(SettingsSection.WEATHER) }
     }
 }
 

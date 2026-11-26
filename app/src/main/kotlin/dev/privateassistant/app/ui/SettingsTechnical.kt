@@ -51,14 +51,14 @@ internal fun PrivacyPage(graph: AppGraph) {
     Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
     // General questions by lookup (GeneralQuestions): the one switch here, since it is what sends a question out.
     RowGroup {
-        SwitchRow(LOOK_UP_ONLINE_TITLE, settings.lookUpOnline, LOOK_UP_ONLINE_HINT) { on -> graph.settings.update { it.copy(lookUpOnline = on) } }
+        SwitchRow(LOOK_UP_ONLINE_TITLE, settings.lookUpOnline, LOOK_UP_ONLINE_HINT) { on -> graph.settings.update { it.withLookupChoice(on) } }
     }
     SubHeading("What uses the internet")
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(
         "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
         "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
-        "General questions, only with “$LOOK_UP_ONLINE_TITLE” on (${if (settings.lookUpOnline) "on" else "off"}): the question as you asked it, nothing else" to "en.wikipedia.org",
+        "General questions, only with “$LOOK_UP_ONLINE_TITLE” on (${if (settings.lookUpOnline) "on" else "off"}): the words of the question, nothing about you or your home" to "en.wikipedia.org",
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
         "Downloads you start: speech models, voice, the reply model" to "github.com, huggingface.co and the download servers they hand over to",
         "Check for updates: only when you press the button under Advanced. Asks for the latest release of ${settings.updateRepository}" to UpdateCheck.HOST,
@@ -78,16 +78,14 @@ internal fun PrivacyPage(graph: AppGraph) {
 @Composable
 internal fun AdvancedPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     SubHeading("Language model")
     RowGroup {
         SwitchRow("Only act on lights and scenes you named", settings.vetoUnnamedTargets, "Stops it guessing which lights you meant; it may ask for the room.") { on ->
             graph.settings.update { it.copy(vetoUnnamedTargets = on) }
         }
         RowGap()
-        SwitchRow("Word replies with a small model", settings.replyWithSmallModel, "Joins the tools' own sentences. Needs the reply model download.") { on ->
+        SwitchRow("Word replies with the talker", settings.replyWithSmallModel, "Joins the tools' own sentences into a natural reply, about a second later. Needs the talker model download.") { on ->
             graph.settings.update { it.copy(replyWithSmallModel = on) }
-            scope.launch { if (on) graph.replyWriter.warmUp() else graph.replyEngine.unload() }
         }
     }
 

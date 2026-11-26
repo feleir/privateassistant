@@ -187,12 +187,29 @@ Then check:
 - `adb logcat -s CommandTier Assistant`: `Language model loaded on CPU, context 1024` (tag `CommandTier`) a few seconds after start, before any request.
 - Settings → Tablet & privacy → Downloads: "Fast language model · 301 MB", Installed.
 - Type `make it cosy in the living room`. The log line names the tier: `Request: language model (FunctionGemma), done, tools …, … ms`. A request the command model handles still logs `Request: command model, …`.
-- General questions ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app"). With Wi-Fi off, `who wrote Hamlet` gets "I need the internet to look that up." With Wi-Fi on and Settings → Tablet & privacy → Privacy → "Look things up online" off (the default), it gets the decline that says where to switch lookups on. Neither sends anything. With it on, it answers "Wikipedia says: …" from the first sentence or two of the article's summary, or gives up politely after about 3 s; `what is umami` and `what is the capital of Peru` have answers there, cooking times and conversions mostly do not ("Sorry, I couldn't find an answer to that." or an unrelated article).
+- General questions ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app"). With Wi-Fi off, `who wrote Hamlet` gets "I need the internet to look that up." With Wi-Fi on and Settings → Tablet & privacy → Privacy → "Look things up online" off (chosen Off in the wizard, or not yet chosen), it gets the decline that says where to switch lookups on. Neither sends anything. With it on, it answers "Wikipedia says: …" from the first sentence or two of the article's summary, or gives up politely after about 3 s; `what is umami` and `what is the capital of Peru` have answers there, cooking times and conversions mostly do not ("Sorry, I couldn't find an answer to that." or an unrelated article).
 - Warm-up on the wake word: leave the tablet idle for half an hour, say the wake word and a command, and compare its `Request: language model (FunctionGemma) … ms` with the next command's. Before the warm-up the first one took about 1.6 s.
 
 To remove it, Settings → Remove, or delete `files/models/command.litertlm` and `files/models/.command.ready` and restart the app: the command model then answers alone, and what it cannot place gets "Sorry, I didn't understand that."
 
 `DeviceBenchmark#languageModel` runs the app's own route, so with this file installed it measures FunctionGemma as the command tier (its first report line says whether the tier is installed); use `-e skipUnderstanding false` for the whole stack.
+
+### Installing the talker (Qwen3-0.6B)
+
+The talker ([TALKER.md](TALKER.md)) is Qwen's own file, so Settings → Tablet & privacy → Downloads → Talker model → **Download** fetches it (639 MB, pinned by SHA-256 `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`). To copy it from the laptop instead (on the owner's Mac it is `~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf`):
+
+```
+F=~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf
+adb push $F /data/local/tmp/talker.gguf
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
+adb shell rm /data/local/tmp/talker.gguf
+adb shell am force-stop --user 10 dev.privateassistant.app
+adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+```
+
+It loads only while it has a job: "Look things up online" on, or Settings → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
+
+The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
 
 ## Home key, reboot and power cut
 
