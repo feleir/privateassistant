@@ -92,12 +92,14 @@ object ModelCatalog {
     /**
      * The reply writer's small model (Settings → Advanced, "Word replies with a small model"; docs/MODEL-PLAN.md,
      * "Reply writer"). Google's LiteRT build of Gemma 3 270M IT, int8, Gemma Terms of Use. The official repository
-     * (litert-community/gemma-3-270m-it, revision 9d20932, the same SHA-256) is gated and needs a Hugging Face login,
-     * which the app does not have, so the address is an ungated copy; the checksum makes sure it is the same file.
+     * (litert-community/gemma-3-270m-it) is gated: it needs a Hugging Face login that has accepted the Gemma Terms,
+     * which the app does not have, so this download fails until that is solved. Deliberately not a third-party copy:
+     * the licence gate is the owner's to accept, not something to route around. Off by default and not recommended
+     * (docs/MODEL-PLAN.md, "Reply writer").
      */
     val REPLY = ModelSpec(
         "reply", "Reply model", "Gemma 3 270M. Optional: words the assistant's replies more naturally",
-        "https://huggingface.co/warped-community/gemma-3-270m-it-litert-lm/resolve/097476ffea7815326d665251ef8716a264673b1d/gemma-3-270m-it.litertlm",
+        "https://huggingface.co/litert-community/gemma-3-270m-it/resolve/9d20932/gemma3-270m-it-q8.litertlm",
         ModelKind.FILE, "reply.litertlm", 304, false,
         sha256 = "757e9119fa5bd667a2774fb470ac4afcd3190a21c677f8e69a5d6bc908abdd63", sizeBytes = 304_005_120L,
     )

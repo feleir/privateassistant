@@ -365,10 +365,10 @@ a light not responding, the veto, list and alarm misses, the weather service dow
 | Gemma 3 1B IT | `litert-community/Gemma3-1B-IT` @ `a9bd856`, `gemma3-1b-it-int4.litertlm` (int4, KV 4,096) | 584 MB | SHA-256 `1325ae36…98be` |
 
 Both litert-community repositories are gated, and this Hugging Face account is not on their list (only Google's
-own `google/gemma-3-*` repositories). Byte-identical copies are public in `warped-community/gemma-3-270m-it-litert-lm`
-and `warped-community/gemma-3-1b-it-litert-lm`: their LFS SHA-256 values equal the official ones, and the downloads
-were checked against them. The app cannot log in to download a gated file either, so `ModelCatalog.REPLY` points at
-the ungated copy of the 270M file, pinned by revision and SHA-256. There are int8 and NPU builds too, but only
+own `google/gemma-3-*` repositories). For this measurement the files were taken from byte-identical public copies
+(`warped-community/…`, LFS SHA-256 equal to the official ones, checked). That routed around Google's licence gate,
+which the project does not do for anything it ships: `ModelCatalog.REPLY` points at the official, gated file, so the
+optional download fails until the owner's account has access. The writer is off by default and not recommended. There are int8 and NPU builds too, but only
 for other chips (Tensor, Snapdragon, Dimensity 9x00); none is for this MT8189.
 
 **Tablet** (`ReplyWriterBenchmark`, the app's engine and writer, context 1,024, at most 64 tokens, CPU, all 125 cases,
