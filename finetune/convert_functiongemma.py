@@ -52,12 +52,25 @@ llm_model_type: { function_gemma: {} }
 """
 
 
+def prefill_lengths(spec):
+    """"256" -> 256; "32,64,128,256" -> [32, 64, 128, 256] (litert-torch takes an int or a list)."""
+    lengths = sorted({int(x) for x in str(spec).split(",") if x.strip()})
+    if not lengths or lengths[0] <= 0:
+        raise ValueError(f"bad --prefill {spec!r}")
+    return lengths[0] if len(lengths) == 1 else lengths
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="merged Hugging Face checkpoint folder (safetensors + tokenizer.model)")
     ap.add_argument("--out", required=True, help="output folder")
     ap.add_argument("--name", default="functiongemma-home", help="file name prefix")
-    ap.add_argument("--prefill", type=int, default=256)
+    ap.add_argument(
+        "--prefill", default="256",
+        help="prefill length, or several comma-separated (e.g. 32,64,128,256): LiteRT-LM pads each prompt chunk to a "
+             "prefill signature, so with only 256 a 35-token request costs a 256-token prefill (docs/MODEL-PLAN.md, "
+             "\"Replacing Gemma 4: resident models\")",
+    )
     ap.add_argument("--context", type=int, default=1024)
     ap.add_argument("--quant", default="dynamic_int8")
     args = ap.parse_args()
@@ -84,7 +97,7 @@ def main():
         model,
         output_path=args.out,
         output_name_prefix=args.name,
-        prefill_seq_len=args.prefill,
+        prefill_seq_len=prefill_lengths(args.prefill),
         kv_cache_max_len=args.context,
         quantize=args.quant,
         export_config=config,
