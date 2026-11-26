@@ -170,8 +170,37 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     val voiceTurn = voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING || voice.reply.isNotEmpty()
 
+    val onAllOff: () -> Unit = {
+        val snapshot = undo
+        if (snapshot != null) {
+            graph.restore(snapshot)
+            undo = null
+        } else {
+            undo = graph.allOff()
+        }
+    }
+    // With the strip hidden (TV known to be off), this is the one touch path to switching it on.
+    val tvButton: (() -> Unit)? = if (tv != null && !showTvStrip && tvStatus != DriverStatus.NOT_CONFIGURED) {
+        { if (tvStatus == DriverStatus.ERROR) onOpenSettings(SettingsSection.TV) else graph.act(tv.id, Command.SetPower(true)) }
+    } else null
+    val layout = HomeLayout.fromKey(settings.homeLayout)
+
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        if (layout != HomeLayout.CLASSIC) {
+            val model = HomeModel(
+                graph = graph, rooms = rooms, requests = requests, scenes = scenes, activeScene = activeScene,
+                tv = tv, tvStatus = tvStatus, showTvStrip = showTvStrip, tvButton = tvButton,
+                lightsStatus = lightsStatus, linkDown = linkDown, allHidden = allHidden, foundNetworks = found.map { it.name },
+                weather = weather, weatherFetchedAt = weatherFetchedAt, timers = timers,
+                undoAvailable = undo != null, fault = fault, voiceTurn = voiceTurn,
+                voiceEnabled = settings.voiceEnabled, wakeWord = settings.wakeWordEnabled, micActive = voice.micActive,
+                hasLocation = settings.home.latitude != null && settings.home.longitude != null,
+                roomIcons = settings.home.roomIcons,
+                onOpenSettings = onOpenSettings, onOpenRoom = { openRoom = it.name }, onRemote = { remoteOpen = true },
+                onAgenda = { agendaOpen = true }, onForecast = { forecastOpen = true }, onAllOff = onAllOff,
+            )
+            if (layout == HomeLayout.BANDS) BandsHome(model) else ClockFirstHome(model)
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             if (fault != null) FaultLine(fault) { onOpenSettings(fault.section) }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
                 Column(Modifier.width(352.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
@@ -188,45 +217,17 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
                 }
 
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                    if (allHidden) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            SetupPrompt(
-                                title = "No lights on Home",
-                                detail = "Every light is hidden from Home. Voice and routines still work them.",
-                                action = "Edit rooms",
-                            ) { onOpenSettings(SettingsSection.ROOMS) }
-                        }
-                    } else if (rooms.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            SetupPrompt(
-                                title = if (found.isNotEmpty()) "Found your lights" else "Lights aren't set up yet",
-                                detail = when {
-                                    found.size == 1 -> "“${found.first().name}” is nearby. Add it with the network password."
-                                    found.isNotEmpty() -> "${found.size} Casambi networks are nearby."
-                                    else -> "Add your Casambi network to control lights from here."
-                                },
-                                action = "Set up lights",
-                            ) { onOpenSettings(SettingsSection.LIGHTS) }
-                        }
+                    if (rooms.isEmpty()) {
+                        LightsSetupPrompt(allHidden, found.map { it.name }, onOpenSettings, Modifier.weight(1f))
                     } else {
                         SceneRow(
                             scenes, activeScene,
                             lightsOn = rooms.any { it.anyOn } && !linkDown,
                             undoAvailable = undo != null,
-                            // With the strip hidden (TV known to be off), this is the one touch path to switching it on.
-                            tvButton = if (tv != null && !showTvStrip && tvStatus != DriverStatus.NOT_CONFIGURED) {
-                                { if (tvStatus == DriverStatus.ERROR) onOpenSettings(SettingsSection.TV) else graph.act(tv.id, Command.SetPower(true)) }
-                            } else null,
+                            tvButton = tvButton,
                             onScene = { graph.act(it.id, Command.Activate) },
-                        ) {
-                            val snapshot = undo
-                            if (snapshot != null) {
-                                graph.restore(snapshot)
-                                undo = null
-                            } else {
-                                undo = graph.allOff()
-                            }
-                        }
+                            onAllOff = onAllOff,
+                        )
                         RoomGrid(
                             rooms, requests, graph, Modifier.weight(1f),
                             voiceTurn = voiceTurn,
@@ -258,7 +259,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
 
 /** One line, in words, with what to do and a button to the place that fixes it. Never red text, never repeated. */
 @Composable
-private fun FaultLine(fault: HomeFault, onDetails: () -> Unit) {
+internal fun FaultLine(fault: HomeFault, onDetails: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -326,7 +327,7 @@ private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForeca
  * in place of the weather, never a warning. Settings → Status says why.
  */
 @Composable
-private fun WeatherUnavailable() {
+internal fun WeatherUnavailable() {
     Box(Modifier.fillMaxWidth().heightIn(min = Dim.Touch), contentAlignment = Alignment.CenterStart) {
         Text("Weather unavailable", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary)
     }
@@ -340,7 +341,7 @@ private fun WeatherUnavailable() {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
+internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
     val today = weather.days.firstOrNull()
     val line = weatherLine(weather) + (asOf?.let { ", $it" } ?: "")
     Row(
@@ -406,7 +407,7 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
 
 /** A running timer is read from the hob, so it is the largest thing after the clock. Shown only while it runs. */
 @Composable
-private fun TimerCard(timer: CountdownTimer, onStop: () -> Unit) {
+internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onStop: () -> Unit) {
     val left by produceState(((timer.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0), timer.id) {
         while (true) {
             value = ((timer.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
@@ -414,7 +415,7 @@ private fun TimerCard(timer: CountdownTimer, onStop: () -> Unit) {
         }
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -429,7 +430,7 @@ fun formatLeft(seconds: Long): String =
     if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60) else "%d:%02d".format(seconds / 60, seconds % 60)
 
 @Composable
-private fun SetupPrompt(title: String, detail: String, action: String, onClick: () -> Unit) {
+internal fun SetupPrompt(title: String, detail: String, action: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(56.dp))
         Text(title, style = MaterialTheme.typography.headlineMedium)
@@ -438,44 +439,70 @@ private fun SetupPrompt(title: String, detail: String, action: String, onClick: 
     }
 }
 
+/** In place of the rooms when Home has none: every light hidden from Home, or no lights set up yet. */
+@Composable
+internal fun LightsSetupPrompt(allHidden: Boolean, found: List<String>, onOpenSettings: (SettingsSection) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (allHidden) {
+            SetupPrompt(
+                title = "No lights on Home",
+                detail = "Every light is hidden from Home. Voice and routines still work them.",
+                action = "Edit rooms",
+            ) { onOpenSettings(SettingsSection.ROOMS) }
+        } else {
+            SetupPrompt(
+                title = if (found.isNotEmpty()) "Found your lights" else "Lights aren't set up yet",
+                detail = when {
+                    found.size == 1 -> "“${found.first()}” is nearby. Add it with the network password."
+                    found.isNotEmpty() -> "${found.size} Casambi networks are nearby."
+                    else -> "Add your Casambi network to control lights from here."
+                },
+                action = "Set up lights",
+            ) { onOpenSettings(SettingsSection.LIGHTS) }
+        }
+    }
+}
+
 /** Scenes as tonal chips; "All lights off" only while something is on (or to undo it); "TV" only while the TV strip is hidden. */
 @Composable
-private fun SceneRow(
+internal fun SceneRow(
     scenes: List<Device>,
     active: String?,
     lightsOn: Boolean,
     undoAvailable: Boolean,
     tvButton: (() -> Unit)?,
     onScene: (Device) -> Unit,
+    height: androidx.compose.ui.unit.Dp = 64.dp,
     onAllOff: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) {
             val scroll = rememberScrollState()
             Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (scene in scenes) {
-                    ChoiceChip(scene.name, scene.id == active, { onScene(scene) }, icon = SceneIcons.forScene(scene.name), height = 64.dp, outlined = false)
+                    ChoiceChip(scene.name, scene.id == active, { onScene(scene) }, icon = SceneIcons.forScene(scene.name), height = height, outlined = false)
                 }
             }
             SideScrollCue(scroll, Modifier.align(Alignment.CenterEnd))
         }
-        if (tvButton != null) TonalButton(Icons.Default.Tv, "TV", "Turn the TV on", tvButton)
+        if (tvButton != null) TonalButton(Icons.Default.Tv, "TV", "Turn the TV on", tvButton, height)
         if (lightsOn || undoAvailable) {
             TonalButton(
                 if (undoAvailable) Icons.AutoMirrored.Filled.Undo else Icons.Default.PowerSettingsNew,
                 if (undoAvailable) "Turn lights back on" else "All lights off",
                 null,
                 onAllOff,
+                height,
             )
         }
     }
 }
 
 @Composable
-private fun TonalButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, clickLabel: String?, onClick: () -> Unit) {
+internal fun TonalButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, clickLabel: String?, onClick: () -> Unit, height: androidx.compose.ui.unit.Dp = 64.dp) {
     Row(
         Modifier
-            .height(64.dp)
+            .height(height)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
             .focusRing()
@@ -668,7 +695,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
  * else 0. Not on first showing, and never repeating.
  */
 @Composable
-private fun rememberVoicePulse(state: Any, active: Boolean): Animatable<Float, AnimationVector1D> {
+internal fun rememberVoicePulse(state: Any, active: Boolean): Animatable<Float, AnimationVector1D> {
     val pulse = remember { Animatable(0f) }
     var last by remember { mutableStateOf(state) }
     val pulsing by rememberUpdatedState(active)
@@ -703,7 +730,7 @@ private fun RoomSwitch(on: Boolean) {
 
 /** Switch colours for a light: dark track and amber thumb when on (on a lit card, the card's own dark control colour). */
 @Composable
-private fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
+internal fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
     checkedTrackColor = if (onLitCard) Ink.LitControl else Ink.OnLight,
     checkedThumbColor = if (onLitCard) Ink.LitControlInk else Ink.LightOn,
     checkedIconColor = if (onLitCard) Ink.LitControl else Ink.OnLight,
@@ -921,14 +948,14 @@ private fun TvNotPaired(onPair: () -> Unit) {
  * volume, and "More" for Mute, the full remote and switching off. Every button says what it does.
  */
 @Composable
-private fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, onRemote: () -> Unit) {
+internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier: Modifier = Modifier, onRemote: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     val connected = status == DriverStatus.CONNECTED
     val isOn = tv.state.on == true
     val ready = connected && isOn
     var more by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

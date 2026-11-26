@@ -62,6 +62,8 @@ data class AppSettings(
     val theme: String = "auto",
     /** The dark theme Automatic uses after dark: the last dark theme the household picked. */
     val nightTheme: String = "midnight",
+    /** How Home is laid out: a [dev.privateassistant.app.ui.HomeLayout] key. Rooms first until the owner picks another. */
+    val homeLayout: String = dev.privateassistant.app.ui.HomeLayout.DEFAULT.key,
     /** How many times a room card has been tapped; the "Tap the card" hint retires after the first tap. */
     val roomTaps: Int = 0,
     /**

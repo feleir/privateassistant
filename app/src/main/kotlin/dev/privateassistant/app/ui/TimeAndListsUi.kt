@@ -99,12 +99,31 @@ fun nextAlarmSoon(agenda: dev.privateassistant.core.Agenda, alarms: List<Alarm>)
 }
 
 /**
+ * How many rows [TimeAndListsPane] shows besides its quiet link: notices (at most two), an alarm and a
+ * reminder due within 12 hours, and the shopping list when it has items. 0 means only the link.
+ */
+@Composable
+fun rememberTodayCount(graph: AppGraph): Int {
+    val agenda = graph.timeAndLists.agenda
+    val alarms by agenda.alarms.collectAsStateWithLifecycle()
+    val reminders by agenda.reminders.collectAsStateWithLifecycle()
+    val notices by agenda.notices.collectAsStateWithLifecycle()
+    val lists by graph.timeAndLists.lists.lists.collectAsStateWithLifecycle()
+    val nowMillis = agenda.now().toInstant().toEpochMilli()
+    val reminder = reminders.any { it.atMillis >= nowMillis && it.atMillis - nowMillis <= SOON_MILLIS }
+    return notices.takeLast(2).size + (if (nextAlarmSoon(agenda, alarms) != null) 1 else 0) + (if (reminder) 1 else 0) +
+        (if (lists[ListBook.SHOPPING].orEmpty().isNotEmpty()) 1 else 0)
+}
+
+/**
  * Home's left pane, under the weather, showing only what is happening: things missed while the tablet
  * was off, an alarm or reminder due within 12 hours, and the shopping list as one compact row with a
  * large Add. With none of those it is a single quiet link to alarms and lists.
+ *
+ * [horizontal] lays the same rows side by side, sharing the width, for a Home layout with a "today" band.
  */
 @Composable
-fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal: Boolean = false, onOpen: () -> Unit) {
     val agenda = graph.timeAndLists.agenda
     val book = graph.timeAndLists.lists
     val alarms by agenda.alarms.collectAsStateWithLifecycle()
@@ -118,10 +137,10 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
     val alarm = nextAlarmSoon(agenda, alarms)
     val reminder = reminders.filter { it.atMillis >= nowMillis && it.atMillis - nowMillis <= SOON_MILLIS }.minByOrNull { it.atMillis }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    PaneLayout(horizontal, modifier) { item ->
         for (notice in notices.takeLast(2)) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                item.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -130,14 +149,14 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
                 OutlinedButton(onClick = { agenda.dismissNotice(notice.id) }, modifier = Modifier.height(Dim.Touch)) { Text("OK") }
             }
         }
-        if (alarm != null) PaneRow(Icons.Default.Alarm, alarm, onOpen)
+        if (alarm != null) PaneRow(Icons.Default.Alarm, alarm, item, onOpen)
         if (reminder != null) {
-            PaneRow(Icons.Default.NotificationsActive, "${agenda.at(reminder.atMillis)} · ${reminder.text.replaceFirstChar { it.uppercase() }}", onOpen)
+            PaneRow(Icons.Default.NotificationsActive, "${agenda.at(reminder.atMillis)} · ${reminder.text.replaceFirstChar { it.uppercase() }}", item, onOpen)
         }
         if (shopping.isNotEmpty() || adding) {
             // One row, never a clipped list: the count, and Add. Tapping the row opens the whole list.
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius),
+                item.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -168,7 +187,7 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
                 draft = ""
                 adding = false
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(item.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     draft, { draft = it },
                     modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
@@ -195,10 +214,22 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () 
     }
 }
 
+/** A column of rows, or (when [horizontal]) the same rows side by side, each given an equal share through `item`. */
 @Composable
-private fun PaneRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onOpen: () -> Unit) {
+private fun PaneLayout(horizontal: Boolean, modifier: Modifier, content: @Composable (item: Modifier) -> Unit) {
+    if (horizontal) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
+            content(Modifier.weight(1f))
+        }
+    } else {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content(Modifier) }
+    }
+}
+
+@Composable
+private fun PaneRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius)
+        modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius)
             .clickable(role = Role.Button, onClickLabel = "Alarms and lists", onClick = onOpen).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
