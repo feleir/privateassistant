@@ -1,0 +1,91 @@
+# Blind evaluation set 3 (frozen)
+
+197 cases (`blind3-eval.json`) on a third home the models never saw (`blind3-home.json`). 73 of them (37.1 %) are cases where nothing should change: either nothing was requested, or the request is ambiguous and the assistant should ask.
+
+**Frozen.** Use it only to judge the next training round (data v3) and for later final decisions. Never tune on it: no training, prompt or threshold changes made because of its failures, and no reading its failures to fix them. Experiments go on the dev sets.
+
+## How it was written
+
+It was written separately from the prompts, the training data and the earlier evaluation cases. The author did not open:
+
+- anything in `finetune/` or `nlu/`;
+- any system-prompt text, the compact-call code (`CompactFormat`, `CompactEngine`) or the engine code;
+- the built-in eval cases or templates;
+- `eval-blind/blind-eval.json` or `eval-blind2/blind2-eval.json`;
+- anything under `assistant/src/test/resources`, or in `llmeval`;
+- `docs/MODEL-PLAN.md` or `docs/NLU.md`.
+
+The sources used were:
+
+- the tool schemas in `core/` (`HomeTools.kt`, `TimeTools.kt`, `Timers.kt`, `Info.kt`, `RoutineEngine.kt`, and `Tools.kt` for the `ToolSpec` and schema builder). Every expected call uses only tool names, arguments and enum values from these schemas;
+- for the home file's format: `Model.kt` (`Device`, `HomeConfig`) and the `TvApp` class in `TvApps.kt`, for the TV's app list;
+- the case loader and scorer (`EvalSuite.kt` loader only, `EvalRunner.kt`, `AgendaJudge.kt`, `HomeFile` in `EvalMain.kt`), to get the format right and keep the expectations fair;
+- `eval-blind2/README.md` for the method, and `eval-blind2/blind2-home.json` for the file format only. All names in this home are different.
+
+No model was run on the set while it was written, neither a language model nor the command model. It was checked with a model-free JVM test, which was not committed. The test ran every expected call through the scorer's own tools under a dummy utterance, so no sentence from the set reached the assistant. It confirmed:
+
+- every case loads through `EvalSuite.parseTemplates` and `build`, giving 197 cases with no placeholders and no duplicates;
+- every tool, argument, type, enum value and required argument matches the schemas;
+- every light, group, room, scene and app name in an expectation exists in the home;
+- every light, group and room name reaches exactly its own lights, so no name in the home shadows another;
+- every expected device call reaches a device, and the alternatives of each case have the intended effects (for example, "all" and the eleven rooms listed one by one reach the same 27 lights);
+- every agenda and list call does what it is meant to on the scorer's fixed clock and seeded agenda.
+
+The name check changed the home while it was written. A first draft had names the resolver could not tell apart: two reading lights that resolved to the same light, a room called Loft that resolved to a "Left lamp", and a light called "Dock posts" that shadowed the Dock room. Those lights were renamed before the set was frozen.
+
+## The home
+
+The home is a single-storey log cabin with a sleeping loft, on a lake near Ely in northern Minnesota. Temperatures are in Fahrenheit. The tablet is in the **Kitchen**, which is the default room.
+
+- **Rooms:** Kitchen, Great room, Loft, Bunk room, Lake room (the main bedroom, not called one), Bathroom, Mudroom, Sauna, Deck, Dock, Boathouse.
+- **Lights with common-word names:** Island, Sink, Pantry, Fan, Moose, Mantel, Skylight, Canoe, Posts, Flag, Rafters, Closet, Shower, Vanity.
+- **Lights that are deliberately hard to tell apart:**
+  - Reading chair (Great room) and Reading nook (Loft);
+  - North lamp and South lamp, both in the Lake room;
+  - Boot bench (Mudroom) and Sauna bench (Sauna);
+  - Top bunk and Bottom bunk;
+  - String lights and Step lights, both on the Deck.
+- **Groups with no room:** Waterfront (the dock and the boathouse) and Night path (mudroom, deck steps and dock posts). They overlap on the Posts.
+- **Scenes:** Campfire, Movie, Card table, Early bird, Storm. Three of them are everyday words, which the negative cases use.
+- **TV:** Great room TV. It starts on, playing Plex. Its apps are Plex, Netflix, YouTube, Disney+, Pluto TV, PBS Kids and Spotify.
+
+## Categories
+
+| Category | Cases | What it covers |
+|---|---|---|
+| lights | 26 | on/off, rooms, default room ("in here"), all, groups, absolute and relative brightness, white tone, kelvin, colour, toggle, two lights in one sentence, "all the X lights except Y", "everything except the X room" |
+| scenes | 8 | scene names, with and without the word "scene" |
+| tv | 13 | power, playback, volume (step and absolute), mute, apps (including a short name, "Pluto") |
+| timers | 8 | start (seconds), cancel, status |
+| alarms | 9 | one-off, day-named, repeating (weekdays and named days), cancel one, cancel all, snooze, stop, list |
+| reminders | 8 | at a time, after a delay, on a day, cancel by words, list, cancel all |
+| lists | 8 | shopping and to-do lists: add, remove (including crossing off a to-do item without naming the list), read, clear |
+| info | 11 | status questions (which must be a `home_status` lookup and not a command), time, date, weather (today, tomorrow, another town), news |
+| followup | 15 | uses `before`: "it", "too", "a bit more", "instead" ("I meant the south one"), "the rest of the kitchen", "the other ones out there", "the other great room lights", a list and a timer follow-up, and two "undo" cases (`expectRestored`) |
+| noisy | 18 | ASR-style input: homophones (I land/island, sync/sink, mantle/mantel, net flicks/Netflix, flex/Plex, knight/night, whether/weather, four/for, bunch/bunk, mousse/moose, doc/dock, rum/room, and/an, remain/remind), fillers, a repeated phrase, cut-off words |
+| negative | 50 | kitchen talk, people talking to each other, the TV or radio overheard, reported speech, descriptions and complaints, plans, negations, things the speaker will do themselves, sentences that use a scene name as an ordinary word, names this home does not have, things the device cannot do, "thanks" and "never mind", and three follow-ups ("leave it", "perfect, thanks", "no wait, don't") |
+| ambiguous | 23 | the hard pairs (bench, lamp in the Lake room, bunk light, "dim the reading"), "it", "them" or "the other one" with no context, a timer or alarm with no time, "remind me later", "open the app", a colour, level or scene with no target, a cut-off volume |
+
+The do-nothing cases (negative + ambiguous) are 73 of 197, 37.1 %.
+
+## How the scorer judges these cases (constraints the set follows)
+
+- **Lights, scenes and TV** are judged by what reaches the devices, not by the call text. A room, its lights listed one by one, or the light's own name all count as the same answer. A group is a separate device, so the group cases list both the group and its members (or their rooms) as alternatives. "Everything except" cases list the other rooms one by one, because `except` is not in the schema.
+- **"The rest" follow-ups** list both the whole room (which also sends "on" again to the light already on) and only the other lights. An "instead" follow-up accepts the new light alone or with the first light switched back off.
+- **Alarms, reminders and lists** are judged by what they leave on a fixed agenda: Wednesday 4 March 2026 at 10:00 UTC, with the scorer's seeded alarms, reminders and list items. So `"time": "4"` and `"4 pm"` are the same answer. An alarm's label and a reminder's text do change the answer, so no case asks for a labelled alarm, and reminder texts are the user's own words. Cancel and remove cases name only alarms, reminders and items the seeded agenda has.
+- **Status, time, weather and timer calls** are matched argument by argument (numbers exactly, strings ignoring case), and only on the arguments the case lists. Status cases therefore list `home_status` with no arguments: any target is accepted, but it must be a lookup and nothing may change. Weather for today lists no arguments. Timers list only `action` and `seconds`, never a label.
+- **A do-nothing case** (`expectNothing`) passes only if no device changes and no timer, alarm, reminder or list call is made. Asking is the expected answer for an ambiguous case. A status lookup is allowed.
+- Calls that would turn a light on before a colour or white tone are listed as alternatives, because the scorer counts the extra "on".
+- The TV starts on, so no case asks to turn it on.
+
+## Run it
+
+Command model only, which is the same task as for `eval-blind`:
+
+    ./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind3/blind3-eval.json -Phome=$PWD/eval-blind3/blind3-home.json
+
+The task runs from `assistant/`, so give the paths in absolute form, as above.
+
+Language model through llmeval. The task's working directory is `llmeval/`.
+
+    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../eval-blind3/blind3-eval.json --home ../eval-blind3/blind3-home.json --out DIR"

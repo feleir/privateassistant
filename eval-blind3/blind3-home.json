@@ -1,0 +1,568 @@
+{
+ "_format": "Same format as eval-blind2/blind2-home.json (core Model.kt Device and HomeConfig, read by HomeFile in EvalMain.kt). A single-storey log cabin with a sleeping loft on a lake in northern Minnesota, Fahrenheit. The tablet is in the Kitchen, so 'the lights' / 'in here' means Kitchen. Awkward names on purpose: common words (Island, Sink, Pantry, Fan, Moose, Mantel, Posts, Skylight, Canoe, Flag, Rafters, Closet, Shower, Vanity); pairs that are hard to tell apart (Reading chair in the Great room and Reading nook in the Loft; North lamp and South lamp in the Lake room; Boot bench in the Mudroom and Sauna bench in the Sauna; Top bunk and Bottom bunk; String lights and Step lights on the Deck); a room that is a bedroom but not called one (Lake room); a Sauna whose only device is a light; two groups with no room that overlap (Waterfront, Night path); scenes named with everyday words (Movie, Storm, Early bird). The TV starts ON, in Plex (so 'turn the TV on' has no effect), and has seven apps.",
+ "config": {
+  "defaultRoom": "Kitchen",
+  "locationName": "Ely",
+  "latitude": 47.9,
+  "longitude": -91.87,
+  "useFahrenheit": true,
+  "tvApps": [
+   {
+    "packageName": "com.plexapp.android",
+    "name": "Plex"
+   },
+   {
+    "packageName": "com.netflix.ninja",
+    "name": "Netflix"
+   },
+   {
+    "packageName": "com.google.android.youtube.tv",
+    "name": "YouTube"
+   },
+   {
+    "packageName": "com.disney.disneyplus",
+    "name": "Disney+"
+   },
+   {
+    "packageName": "tv.pluto.android",
+    "name": "Pluto TV"
+   },
+   {
+    "packageName": "org.pbskids.video",
+    "name": "PBS Kids"
+   },
+   {
+    "packageName": "com.spotify.tv.android",
+    "name": "Spotify"
+   }
+  ]
+ },
+ "devices": [
+  {
+   "id": "blind3:light:1",
+   "name": "Island",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": true,
+    "level": 0.7,
+    "online": true,
+    "colorTempK": 3000
+   }
+  },
+  {
+   "id": "blind3:light:2",
+   "name": "Sink",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:3",
+   "name": "Under cabinet",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": true,
+    "level": 0.4,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:4",
+   "name": "Pantry",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:5",
+   "name": "Fan",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Great room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:6",
+   "name": "Moose",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Great room",
+   "state": {
+    "on": true,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:7",
+   "name": "Reading chair",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Great room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:8",
+   "name": "Mantel",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Great room",
+   "state": {
+    "on": true,
+    "level": 0.3,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:9",
+   "name": "Reading nook",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Loft",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:10",
+   "name": "Skylight",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Loft",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:11",
+   "name": "Canoe",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Loft",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:12",
+   "name": "Top bunk",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Bunk room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:13",
+   "name": "Bottom bunk",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Bunk room",
+   "state": {
+    "on": true,
+    "level": 0.1,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:14",
+   "name": "Nightlight",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Bunk room",
+   "state": {
+    "on": true,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:15",
+   "name": "North lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Lake room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:16",
+   "name": "South lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Lake room",
+   "state": {
+    "on": true,
+    "level": 0.25,
+    "online": true,
+    "colorTempK": 2700
+   }
+  },
+  {
+   "id": "blind3:light:17",
+   "name": "Closet",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Lake room",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:18",
+   "name": "Vanity",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Bathroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:19",
+   "name": "Shower",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Bathroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:20",
+   "name": "Boot bench",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Mudroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:21",
+   "name": "Sauna bench",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Sauna",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:22",
+   "name": "String lights",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Deck",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:23",
+   "name": "Step lights",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Deck",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:24",
+   "name": "Grill light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Deck",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:25",
+   "name": "Posts",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Dock",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:26",
+   "name": "Flag",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Dock",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:light:27",
+   "name": "Rafters",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Boathouse",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:group:1",
+   "name": "Waterfront",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind3:light:25",
+    "blind3:light:26",
+    "blind3:light:27"
+   ]
+  },
+  {
+   "id": "blind3:group:2",
+   "name": "Night path",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind3:light:20",
+    "blind3:light:23",
+    "blind3:light:25"
+   ]
+  },
+  {
+   "id": "blind3:scene:1",
+   "name": "Campfire",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:scene:2",
+   "name": "Movie",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:scene:3",
+   "name": "Card table",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:scene:4",
+   "name": "Early bird",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:scene:5",
+   "name": "Storm",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind3:tv:1",
+   "name": "Great room TV",
+   "kind": "TV",
+   "capabilities": [
+    "ON_OFF",
+    "MEDIA_REMOTE",
+    "VOLUME",
+    "APP_LAUNCH",
+    "TEXT_INPUT"
+   ],
+   "room": "Great room",
+   "state": {
+    "on": true,
+    "online": true,
+    "volume": 0.25,
+    "muted": false,
+    "currentApp": "Plex"
+   }
+  }
+ ]
+}
