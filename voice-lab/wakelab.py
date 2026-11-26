@@ -1,0 +1,122 @@
+"""The pieces of the personal wake-word prototype: spot, score, decode, calibrate.
+
+The app's Kotlin code (app/.../voice/wake/) implements the same calibration; keep the two in step.
+"""
+import os
+import tempfile
+
+import numpy as np
+import sherpa_onnx
+import soundfile as sf
+
+from decode import DEC, ENC, JOIN, decode, recognizer
+
+SR = 16000
+TAIL = np.zeros(int(SR * 0.6), dtype=np.float32)
+
+
+def load(path):
+    x, sr = sf.read(path, dtype="float32")
+    assert sr == SR, path
+    return x if x.ndim == 1 else x[:, 0]
+
+
+class Spotter:
+    """One KeywordSpotter; each run gets its own stream with its own keyword lines (no file rewrite needed)."""
+
+    def __init__(self, model, boost=1.0):
+        d = tempfile.mkdtemp()
+        # The constructor needs a file; this line can never fire (a probability is never above 1) and shares
+        # no first piece with any wake phrase, so it does not change the search for the lines under test.
+        self.dummy = os.path.join(d, "k.txt")
+        with open(self.dummy, "w") as f:
+            f.write("▁QUESTION ▁QUESTION ▁QUESTION #1.01 @never\n")
+        self.kws = sherpa_onnx.KeywordSpotter(
+            tokens=f"{model}/tokens.txt", encoder=f"{model}/{ENC}", decoder=f"{model}/{DEC}", joiner=f"{model}/{JOIN}",
+            keywords_file=self.dummy, num_threads=1, keywords_score=boost, keywords_threshold=0.25,
+        )
+
+    def fires(self, x, lines):
+        """How many times the keyword lines fire on x (a fresh stream after each, as the app does).
+
+        lines: list of (tokens, threshold, boost or None)."""
+        text = "/".join(f"{t}{'' if b is None else f' :{b:g}'} #{th:.4f} @wake" for t, th, b in lines)
+        s = self.kws.create_stream(text)
+        n = 0
+        step = SR // 10
+        audio = np.concatenate([x, TAIL])
+        for i in range(0, len(audio), step):
+            s.accept_waveform(SR, audio[i:i + step])
+            while self.kws.is_ready(s):
+                self.kws.decode_stream(s)
+                if self.kws.get_result(s):
+                    n += 1
+                    self.kws.reset_stream(s)
+        return n
+
+    def score(self, x, tokens, boost=None, steps=7):
+        """The highest threshold at which this one line still fires on x (0 when it never does)."""
+        lo, hi = 0.0, 1.0
+        if not self.fires(x, [(tokens, 0.005, boost)]):
+            return 0.0
+        lo = 0.005
+        for _ in range(steps):
+            mid = (lo + hi) / 2
+            if self.fires(x, [(tokens, mid, boost)]):
+                lo = mid
+            else:
+                hi = mid
+        return lo
+
+
+class Decoder:
+    def __init__(self, model):
+        self.greedy = recognizer(model, "greedy_search")
+        self.beam = recognizer(model, "modified_beam_search", 4)
+
+    def variants(self, x):
+        out = []
+        for r in (self.greedy, self.beam):
+            toks = [t for t in decode(r, x) if t.strip()]
+            out.append(" ".join(toks))
+        return out
+
+
+def usable_variant(tokens, standard):
+    """A decoded take becomes a keyword line only when it is a real alternative: not empty, not the standard
+    spelling, and at least as long as the shortest phrase the app accepts (3 pieces)."""
+    pieces = tokens.split()
+    return len(pieces) >= 3 and tokens != standard
+
+
+def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6, standard_index=0):
+    """Chooses each keyword line's threshold from the enrolment scores (the app's WakeCalibration does the same).
+
+    scores_pos[l][p], scores_neg[l][n]: the highest threshold at which line l fires on positive p / negative n.
+    Each positive goes to the line that separates it best from that line's loudest negative. A positive that no
+    line separates by at least 2 x margin cannot be caught safely and is given up. Each line's threshold sits
+    midway between its loudest negative and the weakest positive it is responsible for, not below t_min unless
+    that positive needs it. Lines responsible for no positive are dropped, except the standard spelling, which
+    stays at the default (other people in the household).
+
+    Returns (thresholds by line index, None meaning the default; caught positives; given-up positives)."""
+    L, P = len(lines), len(scores_pos[0]) if scores_pos else 0
+    negmax = [max(scores_neg[l]) if scores_neg[l] else 0.0 for l in range(L)]
+    owner, given_up = {}, set()
+    for p in range(P):
+        seps = [scores_pos[l][p] - negmax[l] for l in range(L)]
+        l = int(np.argmax(seps))
+        if seps[l] >= 2 * margin:
+            owner[p] = l
+        else:
+            given_up.add(p)
+    thresholds = {}
+    for l in range(L):
+        mine = [scores_pos[l][p] for p, o in owner.items() if o == l]
+        if not mine:
+            continue
+        low = min(mine)
+        t = max((negmax[l] + low) / 2, min(t_min, low - margin))
+        thresholds[l] = min(t, t_max)
+    thresholds.setdefault(standard_index, None)
+    return thresholds, len(owner), given_up

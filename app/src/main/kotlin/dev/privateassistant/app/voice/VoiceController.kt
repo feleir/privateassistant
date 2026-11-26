@@ -25,7 +25,10 @@ import dev.privateassistant.app.voice.pipeline.MicRunner
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.WakeSeed
 import dev.privateassistant.assistant.AssistantReply
+import dev.privateassistant.app.voice.wake.PersonalWakeStore
+import dev.privateassistant.app.voice.wake.WakeKeywords
 import dev.privateassistant.core.WakePhraseTokenizer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -87,6 +90,8 @@ class VoiceController(
     private val androidSpeech: AndroidSpeech? = null,
     /** The home's names for the recogniser to expect ([SpeechHints]); read for each request. */
     private val speechHints: () -> List<String> = { emptyList() },
+    /** The wake phrase as this household's own voice says it ("Teach it your voice"); null listens for the standard one only. */
+    private val wakeStore: PersonalWakeStore? = null,
     private val handle: suspend (String) -> AssistantReply,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
@@ -108,6 +113,11 @@ class VoiceController(
     @Volatile private var epoch = 0
 
     private var listening = false
+
+    // Teaching the wake phrase (Settings → Voice → Teach it your voice): while true the microphone stays on but the
+    // wake phrase is not listened for, and [recordTake] gets one utterance from the same audio the detector hears.
+    @Volatile private var teaching = false
+    @Volatile private var take: CompletableDeferred<FloatArray?>? = null
 
     // Phase changes come from the main and microphone threads; the lock keeps the phase and the
     // listening hook's true/false calls in the same order.
@@ -344,15 +354,19 @@ class VoiceController(
                 _state.update { st -> st.copy(problem = "“${s.wakePhrase}” can't be used as a wake phrase; using “$DEFAULT_WAKE_PHRASE”.") }
             }
             if (!r.current) return
-            keywords.writeText("$tokens @wake\n")
-            // Sensitivity 0 → 0.05 (triggers easily), 1 → 0.45 (strict). Measured with the bundled models:
-            // phrases of several syllables are caught reliably up to 0.3, while very short ones
-            // ("hey home" is three sound pieces) need a much lower bar, so they get one automatically.
-            val base = 0.05f + 0.40f * s.wakeSensitivity.coerceIn(0f, 1f)
-            val threshold = if (tokens.split(' ').size <= 3) base * 0.4f else base
+            // The standard spelling, plus the user's own spellings and bars when the phrase was taught (a profile for
+            // another phrase is deleted here). The slider moves every bar around its calibrated value.
+            val personal = runCatching { wakeStore?.forPhrase(wakePhrase, tokens) }.getOrNull()
+            keywords.writeText(WakeKeywords.file(tokens, s.wakeSensitivity, personal))
+            if (personal != null) Log.i(TAG, "Wake phrase taught: ${personal.spellings} own spellings")
+            val threshold = WakeKeywords.defaultThreshold(s.wakeSensitivity, tokens.split(' ').size)
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
             vad = SileroSegmenter(models.path(ModelCatalog.VAD))
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
+            // A take for teaching: the same voice detection, a little more time to start, and short.
+            val takeSession = ListeningSession(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
+            var taking: CompletableDeferred<FloatArray?>? = null
+            var wasTeaching = false
             // The larger Moonshine model is used when the owner has chosen to download it.
             val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
             fun moonshine(): Transcriber = transcriber ?: Transcriber(models.path(recogniser)).also { transcriber = it }
@@ -418,7 +432,18 @@ class VoiceController(
                     beginListening(null)
                 }
                 val wakeOn = settings.value.wakeWordEnabled
-                val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && wakeOn)
+                val teachingNow = teaching
+                if (teachingNow != wasTeaching) {
+                    wasTeaching = teachingNow
+                    // Nothing heard while teaching may count towards a wake afterwards.
+                    wake.reset()
+                    ring.clear()
+                    if (!teachingNow) {
+                        taking?.complete(null)
+                        taking = null
+                    }
+                }
+                val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && (wakeOn || teachingNow))
                 if (needMic != recordingNow.get()) {
                     if (needMic) record.startRecording() else record.stop()
                     recordingNow.set(needMic)
@@ -438,16 +463,31 @@ class VoiceController(
                 val samples = FloatArray(n) { pcm[it] / 32768f }
 
                 when (phase) {
-                    VoicePhase.IDLE -> {
+                    VoicePhase.IDLE -> if (teachingNow) {
+                        if (taking == null) take?.let { wanted ->
+                            taking = wanted
+                            takeSession.begin(System.currentTimeMillis())
+                        }
+                        val current = taking
+                        if (current != null) {
+                            _state.update { it.copy(level = loudness(samples)) }
+                            when (val result = takeSession.accept(samples, System.currentTimeMillis())) {
+                                ListenResult.Continue -> {}
+                                ListenResult.NoSpeech -> current.complete(null)
+                                is ListenResult.Utterance -> current.complete(result.audio)
+                            }
+                            if (current.isCompleted) {
+                                taking = null
+                                if (take === current) take = null
+                                _state.update { it.copy(level = 0f) }
+                            }
+                        }
+                    } else {
                         ring.write(samples)
                         wake.accept(samples)?.let { hit -> beginListening(WakeSeed.seed(ring, hit)) }
                     }
                     VoicePhase.LISTENING -> {
-                        var sum = 0f
-                        for (v in samples) sum += v * v
-                        // Speech at arm's length is roughly 0.02–0.2 RMS; scale that range to 0–1.
-                        val loudness = (kotlin.math.sqrt(sum / samples.size) * 6f).coerceIn(0f, 1f)
-                        _state.update { it.copy(level = loudness) }
+                        _state.update { it.copy(level = loudness(samples)) }
                         when (val result = session.accept(samples, System.currentTimeMillis())) {
                             ListenResult.Continue -> {}
                             ListenResult.NoSpeech -> fail("I didn't hear anything.")
@@ -498,6 +538,8 @@ class VoiceController(
                 setPhase(VoicePhase.OFF)
             }
         } finally {
+            // A take in progress ends with the loop (stop, restart); the teaching screen asks again.
+            take?.complete(null)
             silenceWatch?.let { cb -> runCatching { audioManager.unregisterAudioRecordingCallback(cb) } }
             runCatching { record?.stop() }
             runCatching { record?.release() }
@@ -510,7 +552,50 @@ class VoiceController(
         }
     }
 
+    /**
+     * Starts teaching the wake phrase: the microphone loop runs (started if it was not) but the wake phrase is
+     * not listened for until [endTeaching]. False when voice cannot run (no permission or models).
+     */
+    fun beginTeaching(): Boolean {
+        teaching = true
+        if (!running) start()
+        if (!running) teaching = false
+        return running
+    }
+
+    fun endTeaching() {
+        teaching = false
+        take?.complete(null)
+        take = null
+    }
+
+    /**
+     * Records one utterance while teaching: from the moment speech starts until the speaker pauses, cut with a
+     * little room either side, as listening does. Null when nothing was said in time or teaching ended. The audio
+     * stays in memory; the caller decides whether anything is kept.
+     */
+    suspend fun recordTake(): FloatArray? {
+        if (!teaching || !running) return null
+        val wanted = CompletableDeferred<FloatArray?>()
+        take?.complete(null)
+        take = wanted
+        return wanted.await()
+    }
+
+    /** Ends the take being recorded, if any: [recordTake] returns null (the screen asked to say one again or skip). */
+    fun cancelTake() {
+        take?.complete(null)
+    }
+
     companion object {
+        /** Speech at arm's length is roughly 0.02–0.2 RMS; this scales that range to 0–1 for the screen. */
+        fun loudness(samples: FloatArray): Float {
+            if (samples.isEmpty()) return 0f
+            var sum = 0f
+            for (v in samples) sum += v * v
+            return (kotlin.math.sqrt(sum / samples.size) * 6f).coerceIn(0f, 1f)
+        }
+
         private const val TAG = "Voice"
         const val DEFAULT_WAKE_PHRASE = "hey computer"
         private const val CHUNK = 1600 // 100 ms
@@ -533,5 +618,7 @@ class VoiceController(
             return recommended(maxOf(base, 3_000L + words * MILLIS_PER_WORD))
         }
         private const val MAX_UTTERANCE_MS = 15000L
+        private const val TAKE_NO_SPEECH_MS = 8000L
+        private const val TAKE_MAX_MS = 10_000L
     }
 }

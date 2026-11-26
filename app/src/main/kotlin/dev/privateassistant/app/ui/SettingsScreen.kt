@@ -128,6 +128,7 @@ private fun SettingsPage(
 
         SettingsSection.VOICE -> VoicePage(graph, onVoiceSettingChanged, onSection)
         SettingsSection.WAKE_PHRASE -> WakePhraseOptions(graph)
+        SettingsSection.TEACH_WAKE -> TeachWakePage(graph)
         SettingsSection.SPEECH -> SpeechOptions(graph)
 
         SettingsSection.DISPLAY -> DisplayPage(graph, onSection)
@@ -306,6 +307,9 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
         }
         RowGap()
         NavRow("Wake phrase", "“${settings.wakePhrase.replaceFirstChar { it.uppercase() }}”", hint = "And how easily it wakes") { onSection(SettingsSection.WAKE_PHRASE) }
+        RowGap()
+        val taught by graph.wakeTeacher.profile.collectAsStateWithLifecycle()
+        NavRow("Teach it your voice", if (taught != null) "Taught" else "Not yet", hint = "If it doesn't wake when you say it") { onSection(SettingsSection.TEACH_WAKE) }
         RowGap()
         NavRow("Speech", speechSummary(graph), hint = "Recognition and the answering voice") { onSection(SettingsSection.SPEECH) }
     }

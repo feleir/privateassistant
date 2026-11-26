@@ -116,9 +116,19 @@ class Speaker(
         pending.values.forEach { it.complete(Unit) }
     }
 
-    private suspend fun speakNeural(text: String): Boolean {
-        val dir = voiceDir()?.takeIf { it.isDirectory } ?: return false
-        val tts = neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
+    /**
+     * The natural voice saying [text], as audio at its own rate, without playing it (teaching the wake phrase uses
+     * it for examples of ordinary speech); null when the voice is not on the tablet.
+     */
+    suspend fun synthesize(text: String, speed: Float = 1f): Pair<FloatArray, Int>? {
+        val tts = neuralTts() ?: return null
+        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
+        return if (audio.samples.isEmpty()) null else audio.samples to audio.sampleRate
+    }
+
+    private suspend fun neuralTts(): OfflineTts? {
+        val dir = voiceDir()?.takeIf { it.isDirectory } ?: return null
+        return neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
             val loadStart = System.nanoTime()
             neural?.release()
             val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return@withContext null
@@ -138,7 +148,11 @@ class Speaker(
                 neuralDir = dir.path
                 Log.i(TAG, "Voice loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
             }
-        } ?: return false
+        }
+    }
+
+    private suspend fun speakNeural(text: String): Boolean {
+        val tts = neuralTts() ?: return false
 
         val genStart = System.nanoTime()
         val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = 1.0f) }

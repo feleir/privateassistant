@@ -31,6 +31,11 @@ data class AppSettings(
     val wakePhrase: String = "hey computer",
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
+    /**
+     * Keep the "Teach it your voice" recordings on this tablet (Android's no-backup folder), so teaching it again
+     * adds to them. Off by default: then the takes are used once, in memory, and only what was learnt is kept.
+     */
+    val keepWakeRecordings: Boolean = false,
     val neuralVoice: Boolean = true,
     /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
