@@ -37,6 +37,11 @@ data class AppSettings(
     /** How the screen shows the assistant listening, working and answering: a [dev.privateassistant.app.ui.VoiceFeedbackStyle] key. */
     val voiceFeedback: String = dev.privateassistant.app.ui.VoiceFeedbackStyle.DEFAULT.key,
     /**
+     * After a spoken answer, keep listening for a few seconds without the wake phrase for a follow-up
+     * ([dev.privateassistant.app.voice.FollowUp]). Settings → Voice → "Listen for a follow-up".
+     */
+    val followUpEnabled: Boolean = true,
+    /**
      * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
      * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
      */

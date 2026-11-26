@@ -294,6 +294,9 @@ private fun TabletRoomPage(graph: AppGraph) {
     }
 }
 
+/** Settings → Voice → "Listen for a follow-up": what it does, in one line. */
+const val FOLLOW_UP_HINT = "After an answer, keeps listening a few seconds so you can ask more without the wake phrase."
+
 /** Voice: the switch with its state, then the wake phrase and speech, each a row that opens its page. */
 @Composable
 private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSection: (SettingsSection) -> Unit) {
@@ -303,6 +306,10 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
     RowGroup {
         SwitchRow("Listen for the wake phrase", settings.wakeWordEnabled, "Off: the microphone is used only after you tap it.") { on ->
             graph.settings.update { it.copy(wakeWordEnabled = on) }
+        }
+        RowGap()
+        SwitchRow("Listen for a follow-up", settings.followUpEnabled, FOLLOW_UP_HINT) { on ->
+            graph.settings.update { it.copy(followUpEnabled = on) }
         }
         RowGap()
         NavRow("Wake phrase", "“${settings.wakePhrase.replaceFirstChar { it.uppercase() }}”", hint = "And how easily it wakes") { onSection(SettingsSection.WAKE_PHRASE) }

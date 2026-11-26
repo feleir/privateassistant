@@ -2,6 +2,8 @@ package dev.privateassistant.app
 
 import dev.privateassistant.app.ui.VoiceFeedbackStyle
 import dev.privateassistant.app.ui.VoiceStage
+import dev.privateassistant.app.ui.FOLLOW_UP_CUE
+import dev.privateassistant.app.ui.announcement
 import dev.privateassistant.app.ui.headline
 import dev.privateassistant.app.ui.lingerMillis
 import dev.privateassistant.app.ui.paginate
@@ -96,5 +98,34 @@ class VoiceFeedbackTest {
         assertEquals(VoiceFeedbackStyle.WASH, VoiceFeedbackStyle.DEFAULT)
         assertEquals(VoiceFeedbackStyle.WASH, VoiceFeedbackStyle.fromKey("nonsense"))
         assertEquals(VoiceFeedbackStyle.BAR, VoiceFeedbackStyle.fromKey("bar"))
+    }
+
+    @Test
+    fun theAnswerStaysWhileItListensForAFollowUp() {
+        val window = VoiceUiState(phase = VoicePhase.LISTENING, heard = "what's the weather like", reply = "Twelve degrees and cloudy.", followUp = true, level = 0.4f, micActive = true)
+        val v = voiceViewOf(window)!!
+        // Still the answer, readable, with the voice level for a quieter listening cue.
+        assertEquals(VoiceStage.ANSWER, v.stage)
+        assertEquals("Twelve degrees and cloudy.", headline(v))
+        assertTrue(v.followUp)
+        assertEquals(0.4f, v.level)
+        // Not busy: a tap anywhere or Close ends it, rather than the Stop of a request in progress.
+        assertTrue(!v.busy)
+        // TalkBack is not read the answer a second time when the window opens.
+        assertEquals("Twelve degrees and cloudy.", announcement(v))
+        assertEquals("Listening for a follow-up…", FOLLOW_UP_CUE)
+        val done = voiceViewOf(window.copy(reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", false)))!!
+        assertEquals(VoiceStage.DONE, done.stage)
+        assertTrue(done.followUp)
+        // The same result as just before, so it is not shown again after being put away.
+        assertEquals(voiceViewOf(window.copy(phase = VoicePhase.IDLE, followUp = false))!!.resultKey, v.resultKey)
+        // Ordinary listening is unchanged.
+        assertEquals(VoiceStage.LISTENING, voiceViewOf(VoiceUiState(phase = VoicePhase.LISTENING, level = 0.4f))?.stage)
+    }
+
+    @Test
+    fun aConfirmationStaysUpWhileTheWindowIsOpen() {
+        assertNull(lingerMillis(VoiceStage.DONE, followUp = true))
+        assertEquals(1_500L, lingerMillis(VoiceStage.DONE, followUp = false))
     }
 }

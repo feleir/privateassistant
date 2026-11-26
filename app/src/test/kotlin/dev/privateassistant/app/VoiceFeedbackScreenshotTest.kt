@@ -31,7 +31,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Ringing
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
+import dev.privateassistant.app.ui.FOLLOW_UP_CUE
+import dev.privateassistant.app.ui.FOLLOW_UP_HINT
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -275,6 +282,121 @@ class VoiceFeedbackScreenshotTest {
     @Test fun edgeGlowStill() = stillStates("edge")
     @Test fun fullScreenStill() = stillStates("wash")
     @Test fun spotlightStill() = stillStates("spotlight")
+
+    // ---- Listening for a follow-up ----
+
+    /** Every character of [node]'s text on a visible line, none traded for "…" (as HomeLayoutsScreenshotTest checks). */
+    private fun assertNotCut(node: SemanticsNodeInteraction, what: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val text = layouts.single()
+        val last = text.lineCount - 1
+        val shown = text.getLineEnd(last, visibleEnd = true)
+        assertFalse(
+            "$what is cut short: shows ${text.layoutInput.text.take(shown)}",
+            shown < text.layoutInput.text.length || text.isLineEllipsized(last) || text.getLineRight(last) > text.size.width + 1,
+        )
+    }
+
+    /** The cue's words, wherever they are drawn (the overlay and the bar may both show them). */
+    private fun cueNotCut() {
+        val cues = compose.onAllNodesWithText(FOLLOW_UP_CUE, useUnmergedTree = true)
+        val n = cues.fetchSemanticsNodes().size
+        assertTrue("the follow-up cue is on screen", n > 0)
+        for (i in 0 until n) assertNotCut(cues[i], "The follow-up cue")
+    }
+
+    private val weather = VoiceUiState(
+        phase = VoicePhase.SPEAKING, heard = "what's the weather like", micActive = true,
+        reply = "It's 12 degrees and partly cloudy. Up to 14 today, with a 30% chance of rain.",
+    )
+    private val kitchenOff = VoiceUiState(
+        phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", micActive = true,
+        done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", on = false),
+    )
+
+    /** The answer said, then the microphone open for a follow-up: the answer stays, with the calm cue beside Close. */
+    private fun followUp(direction: String, night: Boolean) {
+        val palette = if (night) "night" else "paper"
+        populate(direction, "paper")
+        show(night)
+        fun name(state: String) = "70-voice-$direction-$state-$palette"
+
+        voice(weather)
+        advance(600)
+        voice(weather.copy(phase = VoicePhase.LISTENING, followUp = true, level = 0f))
+        advance(600)
+        shot(name("followup"))
+        assertTrue(compose.onAllNodesWithText("12 degrees", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        cueNotCut()
+        // Someone starts a follow-up: the cue moves with the voice, the answer stays put.
+        for (l in speech.take(8)) voice(weather.copy(phase = VoicePhase.LISTENING, followUp = true, level = l)).also { advance(68) }
+        shot(name("followup-speaking"))
+
+        // A confirmation is not put away while the window is open...
+        reset()
+        setLights("Kitchen", false)
+        voice(kitchenOff)
+        advance(600)
+        voice(kitchenOff.copy(phase = VoicePhase.LISTENING, followUp = true, level = 0.2f))
+        advance(3_000)
+        if (direction != "bar") assertEquals("a confirmation stays while it listens", 1, overlays())
+        shot(name("followup-done"))
+        cueNotCut()
+        // ...and once nobody has spoken, it closes quietly: no notice, and the confirmation goes as usual.
+        voice(kitchenOff.copy(phase = VoicePhase.IDLE))
+        advance(400)
+        assertEquals("the cue goes with the window", 0, compose.onAllNodesWithText(FOLLOW_UP_CUE, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("hear anything", substring = true).fetchSemanticsNodes().size)
+        advance(1_500)
+        assertEquals(0, overlays())
+        setLights("Kitchen", true)
+    }
+
+    @Test fun followUpEdgeGlowByDay() = followUp("edge", night = false)
+    @Test fun followUpEdgeGlowAtNight() = followUp("edge", night = true)
+    @Test fun followUpFullScreenByDay() = followUp("wash", night = false)
+    @Test fun followUpFullScreenAtNight() = followUp("wash", night = true)
+    @Test fun followUpSpotlightByDay() = followUp("spotlight", night = false)
+    @Test fun followUpSpotlightAtNight() = followUp("spotlight", night = true)
+    @Test fun followUpBarByDay() = followUp("bar", night = false)
+    @Test fun followUpBarAtNight() = followUp("bar", night = true)
+
+    /** With "Remove animations" on, the cue still says it is listening, and tapping Close ends it. */
+    @Test
+    fun followUpStillAndClose() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            populate("wash", "paper")
+            show(night = false)
+            voice(weather.copy(phase = VoicePhase.LISTENING, followUp = true, level = 0.6f))
+            advance(100)
+            shot("70-voice-wash-still-followup-paper")
+            cueNotCut()
+            compose.onAllNodesWithText("Close")[0].performClick()
+            advance(600)
+            // Close stops listening (the controller goes back to the wake phrase, which a preview cannot show) and puts the answer away.
+            assertEquals("", graph.voice.state.value.reply)
+        } finally {
+            Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
+
+    /** Settings → Voice: the switch, on by default, with its one-line explanation in full. */
+    @Test
+    fun theFollowUpSwitchInSettings() {
+        populate("wash", "paper")
+        assertTrue(graph.settings.value.followUpEnabled)
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("Voice")[0].performClick()
+        compose.onNodeWithText("Listen for a follow-up").performScrollTo()
+        assertNotCut(compose.onNodeWithText(FOLLOW_UP_HINT, useUnmergedTree = true), "The follow-up hint")
+        shot("70-voice-followup-setting-paper")
+        compose.onNodeWithText("Listen for a follow-up").performClick()
+        compose.waitForIdle()
+        assertFalse(graph.settings.value.followUpEnabled)
+    }
 
     private companion object {
         const val LONG_ANSWER = "Warm two spoons of olive oil and soften a sliced garlic clove for a minute. Add a tin of chopped tomatoes, a pinch of salt and a little sugar. " +

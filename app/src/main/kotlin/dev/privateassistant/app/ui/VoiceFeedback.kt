@@ -128,6 +128,8 @@ data class VoiceView(
     val level: Float = 0f,
     /** The tablet is saying the reply out loud. */
     val speaking: Boolean = false,
+    /** The answer has been said and the microphone is open for a follow-up ([FOLLOW_UP_CUE]); [level] is the voice. */
+    val followUp: Boolean = false,
 ) {
     val busy: Boolean get() = stage == VoiceStage.LISTENING || stage == VoiceStage.HEARD || stage == VoiceStage.WORKING || stage == VoiceStage.PREPARING
 
@@ -137,7 +139,10 @@ data class VoiceView(
 
 /** What the voice feedback shows for [s], or null when there is nothing to show (idle, or the result was cleared). */
 fun voiceViewOf(s: VoiceUiState): VoiceView? = when {
-    s.phase == VoicePhase.LISTENING -> VoiceView(VoiceStage.LISTENING, notice = s.notice, level = s.level)
+    // Listening for a follow-up: the answer stays, with a quieter listening cue.
+    s.phase == VoicePhase.LISTENING && s.followUp && s.reply.isNotEmpty() ->
+        VoiceView(if (s.done != null) VoiceStage.DONE else VoiceStage.ANSWER, heard = s.heard, reply = s.reply, done = s.done, level = s.level, followUp = true)
+    s.phase == VoicePhase.LISTENING ->VoiceView(VoiceStage.LISTENING, notice = s.notice, level = s.level)
     s.phase == VoicePhase.THINKING && s.preparing -> VoiceView(VoiceStage.PREPARING, heard = s.heard)
     s.phase == VoicePhase.THINKING && (s.heard.isEmpty() || s.slow) -> VoiceView(VoiceStage.WORKING, heard = s.heard, slow = s.slow)
     s.phase == VoicePhase.THINKING -> VoiceView(VoiceStage.HEARD, heard = s.heard)
@@ -152,8 +157,9 @@ fun isMishear(notice: String): Boolean = notice.contains("catch", ignoreCase = t
 /**
  * How long a result stays full screen once the tablet has stopped talking, before the dashboard comes back
  * (the bar keeps it a while longer). A confirmation is a short peak; an answer stays until it is cleared, to be read.
+ * While the microphone is open for a [followUp], everything stays; the countdown starts when the window closes.
  */
-fun lingerMillis(stage: VoiceStage, spoken: Boolean = true): Long? = when (stage) {
+fun lingerMillis(stage: VoiceStage, spoken: Boolean = true, followUp: Boolean = false): Long? = if (followUp) null else when (stage) {
     // Heard said aloud, a confirmation needs only a moment more; a typed one is only ever read.
     VoiceStage.DONE -> if (spoken) 1_500L else 3_000L
     VoiceStage.MISSED, VoiceStage.PROBLEM -> 5_000L
@@ -304,7 +310,7 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
     val talking = voice.phase == VoicePhase.SPEAKING
     LaunchedEffect(view?.busy) { if (view?.busy == true) { putAway = null; spoke = false } }
     LaunchedEffect(talking) { if (talking) spoke = true }
-    val linger = view?.let { lingerMillis(it.stage, spoke) }
+    val linger = view?.let { lingerMillis(it.stage, spoke, it.followUp) }
     val lingerFor = recommendedTimeout(linger ?: 0L)
     LaunchedEffect(view?.resultKey, talking, linger) {
         if (view != null && !view.busy && !talking && linger != null) {
@@ -616,12 +622,16 @@ fun DoneMark(d: VoiceDone, actions: VoiceActions, size: Dp, modifier: Modifier =
 
 /**
  * The way out, always on screen and large: Stop while it listens, works or talks; Close (and Try again after a
- * mishear) once it has finished. The whole screen is also a Stop/Close target.
+ * mishear) once it has finished. The whole screen is also a Stop/Close target. While the microphone is open for a
+ * follow-up its cue sits beside Close, where it moves nothing the answer has laid out; Close also ends the listening.
  */
 @Composable
 fun VoiceButtons(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modifier, container: Color = Ink.Raised, content: Color = Ink.Text) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (v.stage == VoiceStage.MISSED || v.stage == VoiceStage.PROBLEM) {
+        if (v.followUp) {
+            FollowUpCue(v, actions, Modifier.padding(end = 16.dp))
+            VoicePill("Close", Icons.Default.Close, actions.close, container, content)
+        } else if (v.stage == VoiceStage.MISSED || v.stage == VoiceStage.PROBLEM) {
             VoicePill("Try again", Icons.Default.Mic, actions.tryAgain, container, content)
             VoicePill("Close", Icons.Default.Close, actions.close, container, content)
         } else if (v.busy || v.speaking) {
@@ -648,6 +658,36 @@ private fun VoicePill(label: String, icon: ImageVector, onClick: () -> Unit, con
     ) {
         Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(32.dp))
         Text(label, style = VoiceHintStyle.copy(fontWeight = FontWeight.Medium), color = content)
+    }
+}
+
+/** The words under an answer while the microphone is open for a follow-up. */
+const val FOLLOW_UP_CUE = "Listening for a follow-up…"
+
+/**
+ * The calm cue under an answer while the microphone is open for a follow-up: a small level meter that moves with
+ * the voice (in steps when motion is off) and [FOLLOW_UP_CUE]. Quieter than listening after the wake phrase, so
+ * the answer stays the thing to read. TalkBack hears it once when it appears; the answer is not read again.
+ */
+@Composable
+fun FollowUpCue(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modifier, color: Color = Ink.Assistant, text: Color = Ink.TextSecondary) {
+    if (!v.followUp) return
+    val level = rememberVoiceLevel(v.level, actions.motion)
+    Row(
+        modifier.semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = "Listening for a follow-up"
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (i in 0 until 5) {
+                val weight = listOf(0.5f, 0.8f, 1f, 0.8f, 0.5f)[i]
+                Box(Modifier.size(width = 7.dp, height = (7 + 29 * (level * weight).coerceIn(0f, 1f)).dp).clip(RoundedCornerShape(4.dp)).background(color))
+            }
+        }
+        Text(FOLLOW_UP_CUE, style = VoiceHintStyle, color = text, maxLines = 1)
     }
 }
 

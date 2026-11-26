@@ -121,7 +121,8 @@ fun WashFeedback(v: VoiceView, actions: VoiceActions) {
                         VoiceStage.DONE -> if (motion && peak < 1f) {
                             drawCircle(accent, r + peak * 300f * u, c, alpha = (1f - peak) * 0.7f * glow, style = Stroke(8f * u))
                         }
-                        VoiceStage.ANSWER -> orb(c, r, accent, amplitude = 0.01f, phase = phase)
+                        // Listening for a follow-up: the small orb answers the voice, gently.
+                        VoiceStage.ANSWER -> if (v.followUp) orb(c, r + level * 16f * u, accent, amplitude = 0.01f + level * 0.05f, phase = phase) else orb(c, r, accent, amplitude = 0.01f, phase = phase)
                         VoiceStage.MISSED, VoiceStage.PROBLEM -> drawCircle(accent, r, c, alpha = 0.5f)
                     }
                 }

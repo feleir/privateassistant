@@ -95,6 +95,8 @@ fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
             // At night the band is dimmer and thinner, never a flash: still plain to see in a dark kitchen.
             val glow = if (night) 0.7f else 1f
             val u = 1.dp.toPx()
+            // Listening for a follow-up: the still band answers the voice a little.
+            val follow = if (v.followUp) level * (if (night) 24f else 40f) else 0f
             when (v.stage) {
                 VoiceStage.LISTENING -> {
                     val breathing = 6f * sin(breath * 2 * PI).toFloat()
@@ -106,9 +108,9 @@ fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
                 VoiceStage.PREPARING -> edgeProgress(accent, 28f * u, glow, progress)
                 VoiceStage.DONE -> {
                     val swell = if (motion) sin(PI * peak.toDouble()).toFloat().coerceAtLeast(0f) else 0.4f
-                    edgeGlow(accent, (22f + swell * (if (night) 40f else 110f)) * u, glow, 0.12f, sharpness = 0f)
+                    edgeGlow(accent, (22f + swell * (if (night) 40f else 110f) + follow) * u, glow, 0.12f, sharpness = 0f)
                 }
-                VoiceStage.ANSWER -> edgeGlow(accent, 14f * u, glow * 0.8f, 0.12f, sharpness = 0f)
+                VoiceStage.ANSWER -> edgeGlow(accent, (14f + follow) * u, glow * 0.8f, 0.12f, sharpness = 0f)
                 VoiceStage.MISSED, VoiceStage.PROBLEM -> edgeGlow(accent, 12f * u, glow * 0.7f, 0.12f, sharpness = 0f)
             }
         }

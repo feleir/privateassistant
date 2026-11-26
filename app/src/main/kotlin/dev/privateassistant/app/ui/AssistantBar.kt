@@ -89,10 +89,12 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     LaunchedEffect(voice.notice) { if (voice.notice != null) misheardAt = System.currentTimeMillis() }
 
     val phase = voice.phase
-    val listening = phase == VoicePhase.LISTENING
+    // The answer has been said and the microphone is open for a follow-up: the answer stays, with a quiet cue.
+    val followUp = phase == VoicePhase.LISTENING && voice.followUp && voice.reply.isNotEmpty()
+    val listening = phase == VoicePhase.LISTENING && !followUp
     val working = phase == VoicePhase.THINKING
     val speaking = phase == VoicePhase.SPEAKING
-    val busy = listening || working || speaking
+    val busy = listening || working || speaking || followUp
     val hasResult = voice.reply.isNotEmpty() || voice.notice != null
     val wakeArmed = phase == VoicePhase.IDLE && settings.wakeWordEnabled && voice.micActive
     val now = System.currentTimeMillis()
@@ -150,6 +152,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                 Icon(
                     when {
                         working -> Icons.Default.Stop
+                        followUp -> Icons.Default.Mic
                         speaking || (hasResult && voice.notice == null) -> Icons.AutoMirrored.Filled.VolumeUp
                         phase == VoicePhase.OFF -> Icons.Default.MicOff
                         else -> Icons.Default.Mic
@@ -203,7 +206,14 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     }
                     voice.reply.isNotEmpty() -> {
                         Text(voice.reply, style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text("You said: “${voice.heard}”", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (followUp) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LevelMeter(voice.level, height = 24.dp)
+                                Text(FOLLOW_UP_CUE, style = MaterialTheme.typography.bodySmall, color = Ink.Assistant, maxLines = 1)
+                            }
+                        } else {
+                            Text("You said: “${voice.heard}”", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     phase == VoicePhase.OFF -> {
                         Text(if (settings.voiceEnabled) "Microphone off" else "Voice is off", style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -226,6 +236,8 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text("Cancel") }
                 }
                 working || speaking -> OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text("Stop") }
+                // Stops listening for a follow-up and puts the answer away.
+                followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text("Close") }
                 voice.notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text("Try again") }
                 hasResult -> OutlinedButton(onClick = { graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text("OK") }
                 else -> {
@@ -269,15 +281,16 @@ private fun MicState(on: Boolean) {
     }
 }
 
-/** Five bars that rise with the speaker's voice: proof, visible across the room, that it can hear you. */
+/** Five bars that rise with the speaker's voice: proof, visible across the room, that it can hear you. Smaller for a follow-up. */
 @Composable
-private fun LevelMeter(level: Float) {
-    Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun LevelMeter(level: Float, height: androidx.compose.ui.unit.Dp = 56.dp) {
+    val bar = if (height < 56.dp) 5.dp else 8.dp
+    Row(Modifier.height(height), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(bar * 0.75f)) {
         for (i in 0 until 5) {
             // The middle bars react first and most, like a simple sound-level display.
             val weight = listOf(0.5f, 0.8f, 1f, 0.8f, 0.5f)[i]
-            val h = (8 + 48 * (level * weight).coerceIn(0f, 1f)).dp
-            Box(Modifier.width(8.dp).height(h).clip(RoundedCornerShape(4.dp)).background(Ink.Assistant))
+            val h = height * ((8f + 48f * (level * weight).coerceIn(0f, 1f)) / 56f)
+            Box(Modifier.width(bar).height(h).clip(RoundedCornerShape(4.dp)).background(Ink.Assistant))
         }
     }
 }
