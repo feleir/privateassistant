@@ -504,6 +504,16 @@ class TrainingData(private val random: Random) {
                     Triple("left", "move left on the tv", null), Triple("right", "one to the right", null), Triple("menu", "show the menu on the tv", null),
                     Triple("channel_up", "next channel", null), Triple("channel_up", "change the channel", null), Triple("channel_down", "previous channel", null),
                     Triple("set_volume", "put the volume on 30", 30), Triple("set_volume", "tv volume at 15", 15), Triple("set_volume", "set the tv volume to 50 percent", 50),
+                    // Data v3: unmute is its own action (mute on a muted TV no longer toggles), and more playback words.
+                    Triple("unmute", "unmute the tv", null), Triple("unmute", "unmute", null), Triple("unmute", "unmute it", null), Triple("unmute", "turn the sound back on", null),
+                    Triple("unmute", "sound back on", null), Triple("unmute", "take it off mute", null), Triple("unmute", "take the telly off mute", null),
+                    Triple("unmute", "unmute the television", null), Triple("unmute", "bring the sound back", null), Triple("unmute", "sound on please", null),
+                    Triple("unmute", "can I have the sound back", null), Triple("unmute", "unmute the telly please", null), Triple("unmute", "put the sound back on the tv", null),
+                    Triple("mute", "mute", null), Triple("mute", "mute the telly please", null), Triple("mute", "put the tv on mute", null),
+                    Triple("play", "continue", null), Triple("play", "carry on watching", null), Triple("play", "continue watching", null), Triple("play", "resume playing", null),
+                    Triple("play", "unpause the tv", null), Triple("play", "play the film again", null),
+                    Triple("pause", "hold it", null), Triple("pause", "hold it there", null), Triple("pause", "pause the tv", null), Triple("pause", "pause the show please", null),
+                    Triple("stop", "stop the tv", null), Triple("stop", "stop the programme", null), Triple("stop", "stop playing", null),
                 ).pick()
                 out += Example("tv", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action, "amount" to amount))))
             }
@@ -708,6 +718,8 @@ class TrainingData(private val random: Random) {
                 Triple(LlmExchange("pause the tv", "Paused."), "play", listOf("ok carry on", "play it again", "resume it", "unpause").pick()),
                 Triple(LlmExchange("tv volume up", "Volume up."), "volume_up", listOf("more", "louder still", "a bit more").pick()),
                 Triple(LlmExchange("turn the tv down", "Volume down."), "volume_down", listOf("more", "still too loud", "quieter still").pick()),
+                Triple(LlmExchange("mute the tv", "Muted."), "unmute", listOf("unmute it", "ok, sound back on", "unmute again", "turn the sound back on", "take it off mute now").pick()),
+                Triple(LlmExchange("pause the tv", "Paused."), "play", listOf("continue", "carry on", "keep going", "ok play").pick()),
             ).pick()
             out += Example("followup", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to call))), history = listOf(history))
         }
@@ -784,7 +796,7 @@ class TrainingData(private val random: Random) {
             out += none("negation", listOf("don't start the $sc scene", "not $sc yet, wait a bit", "we used the $sc scene last night", "no $sc tonight thanks").pick())
         }
         if (hasTv && random.nextBoolean()) {
-            out += none("negation", listOf("don't turn the tv off, I'm still watching", "leave the telly on", "the kids watched tv all afternoon", "Sam, turn the tv down please", "no, don't pause it").pick())
+            out += none("negation", listOf("don't turn the tv off, I'm still watching", "leave the telly on", "the kids watched tv all afternoon", "Sam, turn the tv down please", "no, don't pause it", "don't mute it, I'm listening", "leave the sound off for now", "don't unmute it yet").pick())
         }
         if (random.nextBoolean()) {
             out += none("negation", listOf("don't set an alarm tomorrow, it's Saturday", "no need for a timer", "don't put milk on the list, we have some", "I don't need a reminder for that").pick())
