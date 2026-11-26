@@ -4,7 +4,7 @@ The owner reported that "opening Netflix" was heard as "up Netflix". This page r
 
 ## What runs where
 
-The wake phrase (sherpa-onnx keyword spotter) and voice detection (Silero) are always ours. They decide when a request starts and ends. Only the step that turns the request into text can be switched in Settings → Voice → Speech recognition:
+The wake phrase (sherpa-onnx keyword spotter) and voice detection (Silero) are always ours. They decide when a request starts and ends. Only the step that turns the request into text can be switched in Settings → Voice → Speech:
 
 - **Android on-device (recommended if available).** `AndroidSpeech` uses `SpeechRecognizer.createOnDeviceSpeechRecognizer`. It never uses `createSpeechRecognizer`, which binds to whichever recognition service the tablet names and may send audio to a server. `EXTRA_PREFER_OFFLINE` is only a hint. On the Fire tablet the on-device service is Android System Intelligence (`com.google.android.as`, AiAiSpeechRecognitionService, running Google's SODA models).
 - **Moonshine (open source).** This is the bundled Tiny model, or Base if it has been downloaded (`Transcriber`).
@@ -21,7 +21,7 @@ The second plan was to release our microphone and let Android record. It was nev
 
 - **Final text arrives as a partial result.** Android System Intelligence sends the final text as a last partial result marked `final_result`, then calls `onResults` with an empty bundle. Every request first came back as "no match" for this reason. `AndroidSpeech` now keeps that last partial result.
 - **The last word is dropped without trailing silence.** "Make the kitchen brighter" came back as "make the kitchen", and "All lights off" as "all lights". Adding 0.5 s of silence either side fixed this, which is the same padding Moonshine gets. Piper exact matches went from 32 to 38 of 42.
-- **The language pack follows the tablet's language.** The tablet is set to English (UK). `checkRecognitionSupport` reports en-GB as installed and en-US as needing a download, so the app asks for the tablet's own English (`SpeechEngine.language`). When the pack is missing, Settings → Voice shows a Download button (`triggerModelDownload`), and Moonshine is used until the pack is ready.
+- **The language pack follows the tablet's language.** The tablet is set to English (UK). `checkRecognitionSupport` reports en-GB as installed and en-US as needing a download, so the app asks for the tablet's own English (`SpeechEngine.language`). When the pack is missing, Settings → Voice → Speech shows a Download button (`triggerModelDownload`), and Moonshine is used until the pack is ready.
 - **Biasing had no measurable effect.** `EXTRA_BIASING_STRINGS` carries the home's rooms, lights, groups, scenes, routines, TV apps and list names, plus command words and the catalog's TV apps. Android documents no limit for it, and the app sends at most 100 phrases. The service logs "Adding phrases biasing…", but results with and without the phrases were identical on every recording. The latency was the same within noise, so the list is kept: it may help on real voices and costs nothing measurable.
 
 ## Measurement
@@ -64,7 +64,7 @@ Android on-device is the default (`SpeechEngine.DEFAULT`), and it is used whenev
 3. **No model in our process.** Moonshine Tiny or Base holds 100–250 MB in this app, on a tablet that already swaps when the language model is loaded. With Android in use, Moonshine is loaded only for a fallback.
 4. **The cost is about 80 ms more latency than Moonshine Base per request, and about 140 ms more than Tiny.** That is small next to the rest of a request.
 
-Where Android's recogniser is missing, the language is not offered, or its pack is not installed, Moonshine is used automatically. Settings → Voice says which applies.
+Where Android's recogniser is missing, the language is not offered, or its pack is not installed, Moonshine is used automatically. Settings → Voice → Speech says which applies.
 
 ### Next steps
 

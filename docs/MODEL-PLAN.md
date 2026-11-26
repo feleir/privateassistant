@@ -588,7 +588,7 @@ What the replies look like:
     session has closed, so the writer can share FunctionGemma's engine (`theWriterMayShareTheCommandModelsEngine`).
   - Score it with `llmeval --writer`, then on the tablet with `ReplyWriterBenchmark`.
 
-**Settings** (Settings → Advanced, both off by default):
+**Settings** (Settings → Tablet & privacy → Advanced, both off by default):
 - "Word replies with a small model" uses `ModelCatalog.REPLY` (Gemma 3 270M, an optional download in the model list)
   with the 2 s budget. It loads once it is installed and switched on.
 - "Answer general questions": off gives a `chat` answer the fixed reply `CompactEngine.GENERAL_QUESTIONS_OFF_REPLY`,
@@ -637,7 +637,7 @@ Each request goes through these stages in order:
 2. **The owner's routine phrases.** "Goodnight" or "movie time" runs a routine, by exact lookup. This comes after the command model, so a routine phrase can never take over a device command.
 3. **Gemma 4 E2B** through LiteRT-LM, for everything else.
    - Since 25 November it uses the **compact command format v4** (`CompactEngine`, wired in `app/.../llm/AssistantLanguageModel.kt`): one command line per action, parsed and checked against the tools' schemas. A `chat` answer goes to a short chat conversation on the same engine. The instructions are about 1,800 tokens on blind set 2's home (native: about 2,450), with a 3,072-token context.
-   - Native tool declarations are still there for diagnosis: Settings → Advanced → "Use the language model's older command format".
+   - Native tool declarations are still there for diagnosis: Settings → Tablet & privacy → Advanced → "Use the older command format".
    - After successful home actions the tools' own confirmations are spoken, with no second model turn.
    - Its light and scene calls pass through `ActionVeto`: the call runs only if the user named its target in this request or the one before.
    - The veto can be switched off in Settings, and every block is logged.

@@ -27,12 +27,12 @@ Then on Home:
 - Tap **Type** in the bottom bar: `what time is it`, `set a timer for 10 seconds`, `turn off the kitchen`, `what's the weather tomorrow`.
 - Say the wake phrase ("hey computer" by default), wait for the tone, speak. Mumble once to see it ask again. Tapping the microphone always gets a spoken answer, even when it cannot listen.
 - Leave it alone (while charging) for the screen timeout: Android shows the app's screen saver, a dim clock; touch brings the dashboard back. See "Screen saver" below for choosing it once.
-- Settings → Advanced → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
-- Settings → Status should show every row as Working.
+- Settings → Tablet & privacy → Downloads → Language model → Download (2.6 GB), then ask `make it cosy in the living room`. The first answer is slow while the model loads.
+- Settings → Overview should say “Everything is working”.
 
 ## Measuring the assistant
 
-Settings → Advanced → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
+Settings → Tablet & privacy → Advanced → **Check the assistant** runs about 180 test requests against a copy of your home (nothing is switched) and reports how many are right and how long they take.
 
 - **Simple commands only** takes a second and checks the command model against your real light, room and scene names.
 - **With the language model** takes several minutes. Its three numbers — share handled by the command model, the language model's accuracy, and the model's median time — are what decide whether fine-tuning is worth doing; the report ends with a plain-language reading of them.
@@ -138,17 +138,17 @@ These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tes
 ### Home key
 
 1. Open a room panel, then press Home (`adb shell input keyevent KEYCODE_HOME`). The panel closes and the dashboard shows.
-2. Open Settings → Privacy and press Home. You get the dashboard. Settings then opens on Status, and asks for the PIN again if one is set (only on a tablet without a screen lock).
+2. Open Settings → Tablet & privacy → Privacy and press Home. You get the dashboard. Settings then opens on Overview, and asks for the PIN again if one is set (only on a tablet without a screen lock).
 3. Let the screen saver come up, then touch the screen. The dashboard shows at the system brightness by day, at the night level (20 %) from 22:00 to 07:00.
 4. Open another app from Apps, then press Home or Back. You get the dashboard.
-5. In Settings → This tablet press "Open screen saver settings", then Back. You are on This tablet again, not the dashboard.
+5. In Settings → Display → Screen saver press "Open screen saver settings", then Back. You are on Screen saver again, not the dashboard.
 6. Check the status-bar and navigation-bar icons on Paper (dark icons) and on Midnight and at night (light icons). On the ringing screen the bars are hidden, and a swipe from the edge brings them back.
 
 ### Screen saver
 
 Idling is Android's: after the screen timeout, while charging, Android starts the app's screen saver, "Private Assistant clock" (`ClockDream`): the time, date, temperature, what is on, the next alarm and running timers, dim, and dimmer and warmer from 22:00 to 07:00. A touch ends it. The wake phrase and a ringing alarm end it too and bring the dashboard forward. Unit tests: `ScreenSaverTest`, `LauncherPolicyTest`.
 
-**Choose it once, in user 10.** The app cannot choose itself (that needs a system permission). Either in the app, Settings → This tablet → "Open screen saver settings": choose "Private Assistant clock", "When to start: While charging", and switch it on. Or from the laptop:
+**Choose it once, in user 10.** The app cannot choose itself (that needs a system permission). Either in the app, Settings → Display → Screen saver → "Open screen saver settings": choose "Private Assistant clock", "When to start: While charging", and switch it on. Or from the laptop:
 
 ```sh
 adb shell settings --user 10 put secure screensaver_components dev.privateassistant.app/.ClockDream
@@ -156,7 +156,7 @@ adb shell settings --user 10 put secure screensaver_enabled 1
 adb shell settings --user 10 put secure screensaver_activate_on_sleep 1   # while charging
 ```
 
-Settings → This tablet then reads "Screen saver: Private Assistant clock — on".
+Settings → Display then shows Screen saver "On".
 
 **"Stay awake while charging" must be off**, or the screen never times out and the screen saver never starts: `adb shell settings get global stay_on_while_plugged_in` must print `0` (`adb shell svc power stayon false`). The benchmark instructions above turn it on for USB runs; turn it off again afterwards.
 
@@ -185,7 +185,7 @@ Before you start: set an alarm for about 10 minutes ahead and a 15-minute timer.
 
 1. Cut the power or run `adb reboot`. Do not touch the tablet.
 2. `adb shell am get-current-user`. If it says **0**, the tablet booted into the owner profile. The app is installed only in user 10, so it is **not running**, and nothing rings until someone switches to that profile and unlocks it. Record which profile the tablet starts in and whether it asks for a PIN.
-3. Once user 10 is unlocked (by itself or by hand), the dashboard should appear with no touch. This needs the app to be the default home app for that user: check Settings → This tablet.
+3. Once user 10 is unlocked (by itself or by hand), the dashboard should appear with no touch. This needs the app to be the default home app for that user: check Settings → Tablet & privacy → Home screen.
 4. `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app` should again list the `TIME_DUE` alarm (alarms, timers and reminders) and, if any routine has a time trigger, `ROUTINE_ALARM`. `BootReceiver` sets them again on `BOOT_COMPLETED`. Android sends that to each user only after the user unlocks.
 5. The alarm rings on time, and so does the timer if it is still running. Anything that came due while the app was not running rings on start-up if it is less than 10 minutes late. Anything later shows as a notice ("Your 07:00 alarm went off while the tablet was not running").
 6. Voice starts once the dashboard is on screen. Lights and TV reconnect by themselves.
@@ -202,7 +202,7 @@ Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts th
 
 **Grant once, in user 10.** The permission is per Android user, so it must be given in the profile the app runs in.
 
-1. In the app: Settings → Status (or Settings → Routines) shows "Allow Do Not Disturb access". Press **Allow**.
+1. In the app: Settings → Overview (or Settings → Your home → Routines) shows "Allow Do Not Disturb access". Press **Allow**.
 2. Android opens its "Do Not Disturb access" list. Find **Private Assistant**, switch it on, confirm, and press Back. The row disappears.
 3. Without touching the tablet: `adb shell cmd notification allow_dnd dev.privateassistant.app --user 10` does the same.
 
