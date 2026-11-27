@@ -50,7 +50,7 @@ QUESTION_SYSTEM = """You help build test questions for the voice assistant on a 
 Given an article summary, write:
 - "answered": 3 questions a person might ask out loud that THIS summary clearly answers, each with a short spoken answer (one or two sentences, at most 30 words) that uses only facts stated in the summary, mostly in its own words. Start the answer with the fact itself; never mention "the article", "the text" or "the summary". Keep names and numbers exactly as the summary writes them.
 - "not_answered": 3 questions a person might ask about the same subject that the summary does NOT answer at all (for food: cooking times, temperatures, amounts, substitutes, storage, how to make it; otherwise: numbers, dates, places or reasons the summary does not give). The summary must not contain the answer, not even partly.
-Questions are casual and spoken, like "what's a roux", "how long do I boil quinoa", "where is lake bled", "who painted the night watch". Vary how they start. Do not copy the summary's first words into the question.
+Questions are casual and spoken, often in lower case, about THIS article's subject, and name the subject (never "it" or "this"). Vary how they start (what, how, who, when, where, which, is, does, can). Do not copy the summary's first words into the question, and do not reuse wording from these instructions.
 
 Answer with JSON: {"answered": [{"q": "...", "a": "..."}, ...], "not_answered": ["...", ...]}"""
 

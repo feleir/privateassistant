@@ -118,7 +118,7 @@ ACKS = [
     "thanks for that", "thank you for that", "much appreciated", "cheers, that's great", "fab, thanks", "thanks love", "wonderful, thank you",
     "good, thanks", "that's perfect, thanks", "thanks, that's all", "cool, thanks", "excellent, thank you", "right, thanks",
 ]
-ACK_REPLIES = ["You're welcome."] * 6 + ["You're very welcome."] * 2 + ["No problem."] * 2 + ["You're welcome, any time."]
+ACK_REPLIES = ["You're welcome."] * 7 + ["You're very welcome."] * 2 + ["You're welcome, any time."]  # "No problem." fails ReplyGuard (a "no" with nothing failed)
 
 
 def cmd_ack_cases(out, n=240, seed=3):
