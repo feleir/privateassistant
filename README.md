@@ -143,7 +143,7 @@ sequenceDiagram
     A->>Tools: tool calls (see the next diagram)
     Tools-->>A: results, each with a spoken sentence
     A->>TTS: reply
-    TTS-->>Mic: microphone ignored while speaking, then 0.3 s for the echo
+    TTS-->>Mic: while speaking only the wake phrase at a stricter bar is listened for (barge-in), then 0.3 s for the echo
     Note over Mic,A: follow-up: 7 s to start speaking without the wake phrase, up to 4 times
 ```
 
@@ -155,6 +155,7 @@ sequenceDiagram
 | Understanding | Command model, then FunctionGemma, then tools | `assistant/`, `app/.../llm/` | next section |
 | Reply | The tools' own sentences, or the talker's wording when switched on | `Assistant.word`, `ModelReplyWriter` | next section |
 | Speech | Piper voices through sherpa-onnx (Lessac bundled; four optional downloads) or an offline Android voice | `voice/Speaker.kt`, `voice/SpokenVoice.kt` | |
+| Barge-in | The wake phrase (stricter bar, louder than the tablet's own echo) or a tap stops the answer and listens | `voice/pipeline/BargeIn.kt` | Settings → Voice → Speech → Let me interrupt it, on by default. [docs/SPEECH.md](docs/SPEECH.md), "Interrupting the tablet" |
 | Follow-up | The microphone reopens after a spoken answer | `voice/FollowUp.kt` | 7 s window, 0.3 s echo pause, at most 4 follow-ups; "thanks" or anything the models decline ends the conversation quietly |
 
 Push-to-talk and typed requests (the **Type** button) take the same path from "Understanding" on.
