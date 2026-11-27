@@ -10,6 +10,7 @@ import dev.privateassistant.androidtv.ConnectionState
 import dev.privateassistant.androidtv.FileCertificateStore
 import dev.privateassistant.androidtv.InvalidAuthException
 import dev.privateassistant.androidtv.KeyCode
+import dev.privateassistant.androidtv.VolumeInfo
 import dev.privateassistant.androidtv.playback.AdbKeyFiles
 import dev.privateassistant.androidtv.playback.DadbTvShell
 import dev.privateassistant.androidtv.playback.LinkConditions
@@ -32,6 +33,7 @@ import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvAppCatalog
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
+import dev.privateassistant.samsungtv.SoundShown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,14 +42,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** A TV found on the network. [name] is its network service name. */
@@ -60,6 +61,84 @@ object TvRules {
 
     /** Unmute after ducking only if we muted it and nobody has unmuted it since. */
     fun shouldUnmuteAfterDuck(mutedByUs: Boolean, muted: Boolean?): Boolean = mutedByUs && muted != false
+
+    /**
+     * Listening lowers the box's volume to this share of its level. 15 → 9 was the owner's test on the box with
+     * Netflix (26 November 2026): clearly quieter, still there. A share rather than fixed steps keeps a quiet TV from
+     * going silent and a loud one from staying loud.
+     */
+    const val DUCK_FRACTION = 0.6
+
+    /** At least this many steps down, so a low level still ducks audibly (3 → 1, not 3 → 2). */
+    const val DUCK_MIN_STEPS = 2
+
+    /** The level ducking lowers [level] to. */
+    fun duckLevel(level: Int): Int = minOf(Math.round(level * DUCK_FRACTION).toInt(), level - DUCK_MIN_STEPS).coerceAtLeast(0)
+
+    /** What listening does to the box. */
+    sealed interface DuckPlan {
+        data class Lower(val from: Int, val to: Int) : DuckPlan
+        /** The box reports whether it is muted but no usable level. */
+        data object Mute : DuckPlan
+        /** Off, not known, or already silent: nothing to do that could be undone. */
+        data object Leave : DuckPlan
+    }
+
+    fun duckPlan(isOn: Boolean?, volume: VolumeInfo?): DuckPlan = when {
+        isOn != true || volume == null || volume.muted -> DuckPlan.Leave
+        volume.max <= 0 -> DuckPlan.Mute
+        volume.level <= 0 -> DuckPlan.Leave
+        else -> DuckPlan.Lower(volume.level, duckLevel(volume.level))
+    }
+
+    /**
+     * Whether to put the level back after listening: only from where ducking left it. Someone who changed it
+     * meanwhile keeps theirs. While not [TvDuckMemory.settled] (a crash on the way), anywhere on the way counts.
+     */
+    fun shouldRestore(level: Int, memory: TvDuckMemory): Boolean {
+        val before = memory.before ?: return false
+        val to = memory.loweredTo ?: return false
+        return if (memory.settled) level == to else level != before && level in minOf(to, before)..before
+    }
+
+    /** The volume and mute requests among the TV's commands; everything else stays with the box. */
+    fun soundOp(command: Command): SoundOp? = when (command) {
+        is Command.AdjustVolume -> SoundOp.Adjust(command.steps.coerceIn(-MAX_VOLUME_STEPS, MAX_VOLUME_STEPS))
+        is Command.SetVolume -> SoundOp.SetLevel(command.level.coerceIn(0f, 1f))
+        is Command.PressKey -> if (command.longPress) null else when (command.key) {
+            TvKey.VOLUME_UP -> SoundOp.Adjust(1)
+            TvKey.VOLUME_DOWN -> SoundOp.Adjust(-1)
+            TvKey.MUTE -> SoundOp.Mute
+            else -> null
+        }
+        else -> null
+    }
+
+    const val MAX_VOLUME_STEPS = 20
+
+    /** The TV's volume (0..1) and mute as Home and the assistant see them. */
+    data class Sound(val volume: Float?, val muted: Boolean?)
+
+    /** The Samsung's reading while it is the route ([samsung] not null), else the box's. */
+    fun sound(box: VolumeInfo?, samsung: SoundShown?): Sound =
+        if (samsung != null) Sound(samsung.volume, samsung.muted)
+        else Sound(box?.takeIf { it.max > 0 }?.let { it.level.toFloat() / it.max }, box?.muted)
+
+    /** Volume and mute go to the Samsung only while it is paired, answering and still allows this tablet. */
+    fun samsungIsTheRoute(paired: Boolean, reachable: Boolean, allowed: Boolean): Boolean = paired && reachable && allowed
+
+    /**
+     * What Settings → TV → "TV sound" says. [attempt] is a Connect under way or how the last one ended, until the
+     * next; [reachable] is null before the first reading.
+     */
+    fun samsungStatus(paired: Boolean, attempt: SamsungLinkStatus?, reachable: Boolean?, allowed: Boolean): SamsungLinkStatus = when {
+        attempt != null -> attempt
+        !paired -> SamsungLinkStatus.NOT_SET_UP
+        !allowed -> SamsungLinkStatus.ASKS_AGAIN
+        reachable == null -> SamsungLinkStatus.CHECKING
+        !reachable -> SamsungLinkStatus.NOT_ANSWERING
+        else -> SamsungLinkStatus.CONNECTED
+    }
 
     /**
      * The address of the paired TV among [found]: matched by its saved service name, else by its
@@ -160,9 +239,15 @@ class TvController(
     private var pairingServiceName: String? = null
     private var discovery: NsdManager.DiscoveryListener? = null
 
-    private val duckLock = Mutex()
-    @Volatile private var duckWanted = false
-    private var mutedByUs = false
+    /** Listening lowers the box's own volume and puts it back (TvDuck, docs/TV.md "Ducking"). */
+    private val duck = TvDuck(
+        scope,
+        box = ::duckBox,
+        load = { settings.value.tvDuck },
+        save = { m -> settings.update { if (it.tvDuck == m) it else it.copy(tvDuck = m) } },
+        log = { message, e -> Log.w(TAG, message, e) },
+        context = kotlinx.coroutines.Dispatchers.IO,
+    )
 
     // ---- what's playing: the TV's debugging link, read-only (docs/TV.md) ----
     private val linkKeys = AdbKeyFiles(File(context.filesDir, "drivers/tv-link").apply { mkdirs() })
@@ -174,6 +259,14 @@ class TvController(
     private val listening = MutableStateFlow(false)
     /** Read every few seconds while someone may be looking at the TV controls or talking to the tablet. */
     private val lookedAt = MutableStateFlow(false)
+    /** The Samsung TV behind the box: "TV volume" and mute go to it while it is paired and answering (docs/TV.md). */
+    val sound = SamsungSoundController(File(context.filesDir, "drivers/samsung").apply { mkdirs() }, settings, scope, lookedAt)
+
+    private val router = TvSoundRouter(
+        samsung = { sound.target() },
+        box = { op -> boxSound(op) },
+        log = { message, e -> Log.i(TAG, "$message: ${e?.message}") },
+    )
     private val _linkStatus = MutableStateFlow(PlaybackLinkStatus.OFF)
     /** Settings → TV → "What's playing". */
     val linkStatus: StateFlow<PlaybackLinkStatus> = _linkStatus.asStateFlow()
@@ -188,6 +281,8 @@ class TvController(
     fun setListening(on: Boolean) {
         listening.value = on
         lookedAt.value = foreground.value || listening.value
+        // "Mute the TV" may follow: the Samsung's mute state should be fresh by then.
+        if (on) sound.wake()
     }
 
     /** Settings → "What's playing" switch. Off closes the link; the TV's approval is kept. */
@@ -237,7 +332,9 @@ class TvController(
             // The app in front and what the playback link last read, as one input.
             val appAndMedia = combine(r.currentApp, link.sessions) { app, sessions -> app to sessions }
             launch {
-                combine(r.connectionState, r.isOn, appAndMedia, r.volumeInfo, settings.settings.map { it.home.tvApps }.distinctUntilChanged()) { conn, on, (app, sessions), volume, apps ->
+                // Volume and mute: the Samsung's while it is the route, else the box's.
+                val soundState = combine(r.volumeInfo, sound.shown) { box, samsung -> TvRules.sound(box, samsung) }
+                combine(r.connectionState, r.isOn, appAndMedia, soundState, settings.settings.map { it.home.tvApps }.distinctUntilChanged()) { conn, on, (app, sessions), volume, apps ->
                     _status.value = when (conn) {
                         ConnectionState.CONNECTED -> DriverStatus.CONNECTED
                         ConnectionState.CONNECTING -> DriverStatus.CONNECTING
@@ -253,8 +350,8 @@ class TvController(
                             online = connected,
                             on = if (connected) on else null,
                             currentApp = TvRules.currentAppName(app, apps),
-                            volume = volume?.takeIf { it.max > 0 }?.let { it.level.toFloat() / it.max },
-                            muted = volume?.muted,
+                            volume = volume.volume,
+                            muted = volume.muted,
                             playback = playing?.playback,
                             mediaTitle = playing?.title,
                             mediaApp = playing?.app,
@@ -274,6 +371,13 @@ class TvController(
                 }
                 launch { link.status.collect { _linkStatus.value = it } }
                 link.run(conditions, lookedAt)
+            }
+            // Connected, on and its volume reported: put back a level that listening lowered before a crash or a drop.
+            launch {
+                combine(r.connectionState, r.isOn, r.volumeInfo) { conn, on, volume -> conn == ConnectionState.CONNECTED && on == true && volume != null }
+                    .distinctUntilChanged()
+                    .filter { it }
+                    .collect { duck.resume() }
             }
             // Every app the TV shows becomes one of the household's TV apps (Settings → Your home → TV apps).
             launch { r.currentApp.collect { pkg -> learn(pkg) } }
@@ -353,30 +457,42 @@ class TvController(
     }
 
     /**
-     * Turns the TV's sound off while the assistant listens. With [ducked] true, a TV that is on
-     * and not muted is muted and remembered as muted by us; with false it is unmuted only if we
-     * muted it and it is still muted. Only the latest call counts; safe to call from any thread.
+     * Lowers the box's own volume while the assistant listens (to [TvRules.DUCK_FRACTION] of it), and puts back exactly
+     * what it was unless someone changed it meanwhile; mutes instead only when the level is not usable. The level
+     * from before is kept in settings until restored, so a restart mid-duck restores it on the next connect. Only the
+     * latest call counts; safe to call from any thread.
      */
     fun setDucked(ducked: Boolean) {
-        duckWanted = ducked
-        scope.launch {
-            duckLock.withLock {
-                if (duckWanted != ducked) return@withLock
-                val r = remote?.takeIf { it.isConnected }
-                try {
-                    if (ducked) {
-                        if (!mutedByUs && r != null && TvRules.shouldMuteForDuck(r.isOn.value, r.volumeInfo.value?.muted)) {
-                            r.sendKey(KeyCode.VOLUME_MUTE)
-                            mutedByUs = true
-                        }
-                    } else if (mutedByUs) {
-                        mutedByUs = false
-                        if (r != null && TvRules.shouldUnmuteAfterDuck(true, r.volumeInfo.value?.muted)) r.sendKey(KeyCode.VOLUME_MUTE)
-                    }
-                } catch (e: AndroidTvException) {
-                    Log.w(TAG, "Could not change the TV's mute for listening", e)
+        duck.set(ducked)
+    }
+
+    private fun duckBox(): DuckBox? {
+        val r = remote?.takeIf { it.isConnected } ?: return null
+        return object : DuckBox {
+            override val isOn get() = r.isOn.value
+            override val volume: VolumeInfo? get() = r.volumeInfo.value
+            override suspend fun stepTo(level: Int, keepGoing: () -> Boolean) = r.setVolume(level, keepGoing = keepGoing)
+            override suspend fun pressMute() = r.sendKey(KeyCode.VOLUME_MUTE)
+        }
+    }
+
+    /** Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way. */
+    private suspend fun boxSound(op: SoundOp) = duck.exclusive {
+        val r = remote?.takeIf { it.isConnected } ?: throw CommandException("The TV isn't reachable.")
+        try {
+            when (op) {
+                is SoundOp.Adjust -> repeat(kotlin.math.abs(op.steps)) {
+                    r.sendKey(if (op.steps > 0) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
+                    delay(120)
+                }
+                SoundOp.Mute -> r.sendKey(KeyCode.VOLUME_MUTE)
+                is SoundOp.SetLevel -> {
+                    val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException("The TV doesn't report its volume.")
+                    if (!r.setVolume(Math.round(op.fraction * max))) throw CommandException("The TV volume didn't change.")
                 }
             }
+        } catch (e: AndroidTvException) {
+            throw CommandException("The TV didn't respond.", e)
         }
     }
 
@@ -391,8 +507,7 @@ class TvController(
     fun forget() {
         stopSession()
         // Another TV paired later has not allowed this tablet's key: the link waits for Connect again.
-        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false) }
-        mutedByUs = false
+        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false, tvDuck = null) }
         _error.value = null
         _linkStatus.value = PlaybackLinkStatus.OFF
         _devices.value = emptyList()
@@ -450,6 +565,8 @@ class TvController(
     }
 
     override suspend fun execute(deviceId: String, command: Command) {
+        // Volume and mute: the Samsung while it is paired and answering, else the box (docs/TV.md).
+        TvRules.soundOp(command)?.let { return router.run(it) }
         val r = remote?.takeIf { it.isConnected } ?: throw CommandException("The TV isn't reachable.")
         try {
             when (command) {
@@ -459,14 +576,6 @@ class TvController(
                     if (command.longPress) r.longPress(key(command.key)) else r.sendKey(key(command.key))
                     // Read often for a moment, so the button and the assistant see the change.
                     if (command.key in MEDIA_KEYS) link.burst()
-                }
-                is Command.AdjustVolume -> repeat(kotlin.math.abs(command.steps).coerceAtMost(20)) {
-                    r.sendKey(if (command.steps > 0) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
-                    delay(120)
-                }
-                is Command.SetVolume -> {
-                    val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException("The TV doesn't report its volume.")
-                    if (!r.setVolume(Math.round(command.level.coerceIn(0f, 1f) * max))) throw CommandException("The TV volume didn't change.")
                 }
                 is Command.LaunchApp -> {
                     val launch = TvRules.launch(command.app, settings.value.home.tvApps)

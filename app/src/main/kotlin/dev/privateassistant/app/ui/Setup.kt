@@ -264,6 +264,8 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
             // In Settings, not the first-run wizard: an extra the household sets up on the TV when it wants.
             WhatsPlayingSection(graph)
             HorizontalDivider(color = Ink.Hairline)
+            TvSoundSection(graph)
+            HorizontalDivider(color = Ink.Hairline)
         }
         PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
         return

@@ -243,6 +243,7 @@ dependencies {
     implementation(project(":assistant"))
     implementation(project(":casambi"))
     implementation(project(":androidtv"))
+    implementation(project(":samsungtv"))
     implementation(project(":llamacpp"))
 
     implementation(libs.coroutines.android)

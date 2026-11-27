@@ -426,6 +426,22 @@ class AndroidTvRemoteEndToEndTest {
         assertEquals(1, tv.keys.size)
     }
 
+    /** Ducking stops lowering the moment listening ends (TvDuck in the app). */
+    @Test
+    fun setVolumeStopsWhenToldTo() = test {
+        val tv = fakeTv()
+        tv.volume = 15
+        val remote = pairedRemote(tv)
+        remote.connect()
+        remote.volumeInfo.awaitValue(VolumeInfo(15, 15, false))
+        var steps = 0
+        assertFalse(remote.setVolume(9, keepGoing = { steps++ < 2 }))
+        assertEquals(13, tv.volume)
+        assertEquals(13, remote.volumeInfo.value?.level)
+        assertTrue(remote.setVolume(9, keepGoing = { true }))
+        assertEquals(9, tv.volume)
+    }
+
     @Test
     fun setVolumeWithoutVolumeInfoReturnsFalse() = test {
         val remote = pairedRemote(fakeTv())
