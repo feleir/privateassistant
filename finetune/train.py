@@ -37,12 +37,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render import Renderer  # noqa: E402
 
 
-def batch_loss(model, batch, pad_id, device):
+def batch_loss(model, batch, pad_id, device, bucket=0):
     """Mean loss over the target tokens of a batch. Sequences are left-padded so every target sits at the end,
     and only the logits for the last positions are computed: with a 262k-token vocabulary, logits for whole
-    prompts would cost gigabytes and most of the time."""
+    prompts would cost gigabytes and most of the time.
+
+    bucket: round the padded width up to a multiple of it, and the kept positions up to a multiple of half of it,
+    so batches come in a few shapes. The extra positions are masked or carry no target, so the loss is the same;
+    on MPS every new shape leaves cached blocks the allocator cannot give back (data v3, 27 November: the cache
+    grew past 6 GB in 550 steps and the run stopped out of memory)."""
     width = max(len(ids) for ids, _ in batch)
     keep = max(len(ids) - next(i for i, x in enumerate(labels) if x != -100) for ids, labels in batch) + 1
+    if bucket:
+        width = -(-width // bucket) * bucket
+        half = max(1, bucket // 2)
+        keep = min(width, -(-keep // half) * half)
     input_ids, attention, positions, targets = [], [], [], []
     for ids, labels in batch:
         pad = width - len(ids)
@@ -105,6 +114,7 @@ def main():
                          "so the optimiser state fits beside other work on a 16 GB Mac")
     ap.add_argument("--no-checkpointing", action="store_true", help="keep activations (faster, much more memory)")
     ap.add_argument("--save-every", type=int, default=0, help="also save a merged checkpoint every N steps")
+    ap.add_argument("--bucket", type=int, default=0, help="pad batch shapes to multiples of N tokens (32 on MPS for long runs; see batch_loss)")
     ap.add_argument("--device", choices=["cpu", "cuda", "mps"], help="default: cuda if available, else cpu; mps on Apple silicon (trains in float32)")
     args = ap.parse_args()
 
@@ -200,7 +210,7 @@ def main():
         for _ in range(args.grad_accum):
             batch = [examples[(i + k) % len(examples)] for k in range(args.batch)]
             i += args.batch
-            loss = batch_loss(model, batch, pad_id, device)
+            loss = batch_loss(model, batch, pad_id, device, args.bucket)
             (loss / args.grad_accum).backward()
             loss_sum += loss.item()
         norm = torch.nn.utils.clip_grad_norm_(trained, 1.0, foreach=False)
