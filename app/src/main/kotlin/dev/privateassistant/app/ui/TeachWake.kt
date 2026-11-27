@@ -73,11 +73,19 @@ fun TeachWakePage(graph: AppGraph) {
         TeachUi.Stage.RECORDING -> {
             Text(if (ui.step <= WakeTraining.TAKES) "Take ${ui.progress}" else ui.progress, style = MaterialTheme.typography.titleMedium, color = Ink.TextSecondary)
             Text(ui.prompt, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.widthIn(max = Dim.Measure).semantics { liveRegion = LiveRegionMode.Polite })
-            LinearProgressIndicator(
-                progress = { voice.level },
-                modifier = Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = "How loud it hears you" },
-            )
-            if (ui.notice != null) Problem(ui.notice) else Note("Speak from where you usually stand, in your normal voice.")
+            if (ui.listening) {
+                // From the tap until the pause (or a second tap): what it hears, and how loud.
+                Text("Listening…", style = MaterialTheme.typography.titleLarge, color = Ink.Assistant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                LinearProgressIndicator(
+                    progress = { voice.level },
+                    modifier = Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = "How loud it hears you" },
+                )
+                BigButton("Tap when you've finished") { teacher.tap() }
+            } else {
+                // Nothing is recorded until the tap, so the owner can read the prompt first.
+                BigButton(ui.tap) { teacher.tap() }
+            }
+            if (ui.notice != null) Problem(ui.notice) else Note("Speak from where you usually stand, in your normal voice. It stops by itself when you pause.")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (ui.canRedo) QuietButton("Say the last one again") { teacher.redo() }
                 if (ui.skippable) QuietButton("Skip") { teacher.skip() }

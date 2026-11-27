@@ -10,16 +10,17 @@ import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
     enum class Kind { PHRASE, WORD, SENTENCE, TALK }
 
-    class Step(val kind: Kind, val prompt: String, val skippable: Boolean = false)
+    /** [tap]: the big button that starts the take (TapTake), saying what to say once it is tapped. */
+    class Step(val kind: Kind, val prompt: String, val tap: String, val skippable: Boolean = false)
 
     private val shown = phrase.trim().replaceFirstChar { it.uppercase() }
     private val last = phrase.trim().split(Regex("\\s+")).last().lowercase()
     private val lastShown = last.replaceFirstChar { it.uppercase() }
 
-    val steps: List<Step> = List(takes) { Step(Kind.PHRASE, "Say “$shown”") } + listOf(
-        Step(Kind.WORD, "Now say just “${last.replaceFirstChar { it.uppercase() }}”"),
-        Step(Kind.SENTENCE, "Now say “The $last is over there.”"),
-        Step(Kind.TALK, "Now say anything, the way you talk in the kitchen", skippable = true),
+    val steps: List<Step> = List(takes) { Step(Kind.PHRASE, "Say “$shown”", "Tap, then say “$shown”") } + listOf(
+        Step(Kind.WORD, "Now say just “$lastShown”", "Tap, then say “$lastShown”"),
+        Step(Kind.SENTENCE, "Now say “The $last is over there.”", "Tap, then say “The $last is over there.”"),
+        Step(Kind.TALK, "Now say anything, the way you talk in the kitchen", "Tap, then say anything", skippable = true),
     )
 
     private val takesWanted = takes

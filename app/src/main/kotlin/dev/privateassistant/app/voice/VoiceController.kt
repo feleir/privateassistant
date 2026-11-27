@@ -30,6 +30,7 @@ import dev.privateassistant.app.voice.pipeline.WakeHit
 import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
+import dev.privateassistant.app.voice.pipeline.TapTake
 import dev.privateassistant.app.voice.pipeline.MicRunner
 import dev.privateassistant.app.voice.pipeline.PreRoll
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
@@ -188,6 +189,8 @@ class VoiceController(
     // wake phrase is not listened for, and [recordTake] gets one utterance from the same audio the detector hears.
     @Volatile private var teaching = false
     @Volatile private var take: CompletableDeferred<FloatArray?>? = null
+    // A second tap on the teaching screen: the take in progress ends with what was said (TapTake).
+    @Volatile private var finishTakeWanted = false
 
     // Phase changes come from the main and microphone threads; the lock keeps the phase and the
     // listening hook's true/false calls in the same order.
@@ -577,8 +580,8 @@ class VoiceController(
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
             // A follow-up window: the same voice detection, with FollowUp.WINDOW_MS to start speaking.
             val followUpSession = ListeningSession(vad, noSpeechMs = FollowUp.WINDOW_MS, maxMs = MAX_UTTERANCE_MS)
-            // A take for teaching: the same voice detection, a little more time to start, and short.
-            val takeSession = ListeningSession(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
+            // A take for teaching, started by a tap with a short pre-roll: the same voice detection, and short.
+            val tapTake = TapTake(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
             var taking: CompletableDeferred<FloatArray?>? = null
             var wasTeaching = false
             // The larger Moonshine model is used when the owner has chosen to download it.
@@ -730,6 +733,7 @@ class VoiceController(
                     wake.reset()
                     catchUpLive = false
                     ring.clear()
+                    tapTake.reset()
                     if (!teachingNow) {
                         taking?.complete(null)
                         taking = null
@@ -797,12 +801,17 @@ class VoiceController(
                     VoicePhase.IDLE -> if (teachingNow) {
                         if (taking == null) take?.let { wanted ->
                             taking = wanted
-                            takeSession.begin(System.currentTimeMillis())
+                            tapTake.start(System.currentTimeMillis())
                         }
                         val current = taking
-                        if (current != null) {
+                        if (current == null) {
+                            // Waiting for the tap: only the pre-roll is kept.
+                            tapTake.idle(samples)
+                        } else {
                             _state.update { it.copy(level = loudness(samples)) }
-                            when (val result = takeSession.accept(samples, System.currentTimeMillis())) {
+                            val finish = finishTakeWanted
+                            if (finish) finishTakeWanted = false
+                            when (val result = tapTake.accept(samples, System.currentTimeMillis(), finish)) {
                                 ListenResult.Continue -> {}
                                 ListenResult.NoSpeech -> current.complete(null)
                                 is ListenResult.Utterance -> current.complete(result.audio)
@@ -963,16 +972,22 @@ class VoiceController(
     }
 
     /**
-     * Records one utterance while teaching: from the moment speech starts until the speaker pauses, cut with a
-     * little room either side, as listening does. Null when nothing was said in time or teaching ended. The audio
-     * stays in memory; the caller decides whether anything is kept.
+     * Records one take while teaching, from now (the tap) with a short pre-roll ([TapTake]) until the speaker pauses or
+     * [finishTake], cut with a little room either side, as listening does. Null when nothing was said in time or
+     * teaching ended. The audio stays in memory; the caller decides whether anything is kept.
      */
     suspend fun recordTake(): FloatArray? {
         if (!teaching || !running) return null
+        finishTakeWanted = false
         val wanted = CompletableDeferred<FloatArray?>()
         take?.complete(null)
         take = wanted
         return wanted.await()
+    }
+
+    /** The second tap: the take being recorded ends now with what was said ([recordTake] returns it). */
+    fun finishTake() {
+        if (take != null) finishTakeWanted = true
     }
 
     /** Ends the take being recorded, if any: [recordTake] returns null (the screen asked to say one again or skip). */

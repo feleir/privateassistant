@@ -130,6 +130,13 @@ class ListeningSession(
         return ListenResult.Continue
     }
 
+    /** Ends listening now (the speaker said they are done): whatever speech is in progress is the utterance. */
+    fun finish(): ListenResult {
+        early?.let { early = null; return ListenResult.Utterance(it) }
+        vad.flush()
+        return take()?.let { ListenResult.Utterance(it) } ?: ListenResult.NoSpeech
+    }
+
     private fun record(samples: FloatArray): FloatArray? {
         if (heardSize + samples.size > heard.size) heard = heard.copyOf(maxOf(heard.size * 2, heardSize + samples.size))
         samples.copyInto(heard, heardSize)

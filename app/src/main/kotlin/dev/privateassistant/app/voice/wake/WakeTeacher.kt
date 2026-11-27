@@ -11,6 +11,7 @@ import dev.privateassistant.core.WakePhraseTokenizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,10 @@ data class TeachUi(
     val notice: String? = null,
     val canRedo: Boolean = false,
     val skippable: Boolean = false,
+    /** The big button that starts the take ("Tap, then say “Hey computer”"). */
+    val tap: String = "",
+    /** A take is being recorded: from the tap until the pause or a second tap. */
+    val listening: Boolean = false,
     /** 0–1 while working out how the takes sound. */
     val working: Float = 0f,
     val result: String? = null,
@@ -74,7 +79,10 @@ class WakeTeacher(
 
     private var job: Job? = null
     private var flow: TeachFlow? = null
-    private var action: Action? = null
+    @Volatile private var action: Action? = null
+
+    // Wakes the flow waiting for a tap: a tap on the big button, or Redo or Skip before any take was started.
+    private val taps = Channel<Unit>(Channel.CONFLATED)
 
     private enum class Action { REDO, SKIP }
 
@@ -108,8 +116,17 @@ class WakeTeacher(
             }
             try {
                 while (!f.done) {
+                    // Each take starts with a tap (TapTake): nothing is recorded while the owner reads the prompt.
+                    // A tap left over from Redo or Skip during the last take is not a tap for this one.
+                    taps.tryReceive()
                     publish(f, notice)
-                    val audio = voice.recordTake()
+                    taps.receive()
+                    val audio = if (action == null) {
+                        publish(f, null, listening = true)
+                        voice.recordTake()
+                    } else {
+                        null
+                    }
                     if (audio == null && action == null && !voice.recordingTakes) {
                         // The voice loop stopped (switched off, or the microphone failed): nothing more can be recorded.
                         _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice stopped, so nothing was changed.")
@@ -136,7 +153,7 @@ class WakeTeacher(
         }
     }
 
-    private fun publish(f: TeachFlow, notice: String?) {
+    private fun publish(f: TeachFlow, notice: String?, listening: Boolean = false) {
         val step = f.current ?: return
         _ui.value = TeachUi(
             stage = TeachUi.Stage.RECORDING,
@@ -147,18 +164,27 @@ class WakeTeacher(
             notice = notice,
             canRedo = f.canRedo,
             skippable = step.skippable,
+            tap = step.tap,
+            listening = listening,
         )
+    }
+
+    /** The big button: the first tap starts the take, a second one while it records ends it with what was said. */
+    fun tap() {
+        if (_ui.value.listening) voice.finishTake() else taps.trySend(Unit)
     }
 
     /** Says the previous recording again. */
     fun redo() {
         action = Action.REDO
         voice.cancelTake()
+        taps.trySend(Unit)
     }
 
     fun skip() {
         action = Action.SKIP
         voice.cancelTake()
+        taps.trySend(Unit)
     }
 
     /** Stops teaching without changing anything. */
