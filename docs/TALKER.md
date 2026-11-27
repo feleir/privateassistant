@@ -99,6 +99,14 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
 - **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Advanced → "Word replies with the talker" is on.
   It is **off** until the fine-tune, because untrained only 57% of replies pass the guard, and the rest would cost
   about a second for nothing.
+- **Acknowledgements** ("thanks", "cheers", "great, thanks"; the owner's decision, 27 November 2026): FunctionGemma
+  answers `reply` (data v4), never a tool and never a lookup. The talker gets the same `ModelReplyWriter` request with
+  **no results**: `ReplyInput(request, steps = [], outcome = REPLIED)`, rendered as `Request: thanks\nResults:\nReply:`
+  under the usual `SYSTEM_PROMPT`, and writes one short sentence ("You're welcome.", "Any time.", "Glad to help.").
+  The same guard applies, so with nothing in the input a reply may not name a light or room, state on or off, give a
+  number, ask a question or use a negative word ("Any time." and "Glad to help." pass; "No problem" and "Anything else?"
+  are refused). Refused, late, off or
+  missing: `ACKNOWLEDGEMENT_REPLY`, "You're welcome." The conversation ends after it (no follow-up window).
 
 ### The checks
 

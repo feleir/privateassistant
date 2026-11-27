@@ -87,6 +87,13 @@ data class AssistantReply(
 
         /** The sentence asked for nothing ("don't turn off the hall"): nothing changed. */
         DECLINED,
+
+        /**
+         * An acknowledgement ("thanks", "great, thanks"): a short reply was said, nothing changed and nothing was looked
+         * up. The language model decides it ([CompactFormat.REPLY]); the words come from the reply writer, else
+         * [ACKNOWLEDGEMENT_REPLY].
+         */
+        REPLIED,
     }
 }
 
@@ -286,6 +293,7 @@ class Assistant(
         // Results for the reply writer, worded after the command session has closed: sessions of one engine never
         // overlap, and the writer may run on the same model (a fine-tuned command model that also words replies).
         var toWrite: List<Pair<ToolCall, ToolResult>>? = null
+        var acknowledged: AssistantReply? = null
         engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), tools.specs, history).use { session ->
             opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
@@ -294,9 +302,12 @@ class Assistant(
             if (turn.outsideText) tracker.outside = true
             var rounds = 0
             while (turn.toolCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
-                val results = turn.toolCalls.take(MAX_CALLS_PER_ROUND).map { call ->
+                val round = turn.toolCalls.take(MAX_CALLS_PER_ROUND)
+                // "Everything except the kitchen": the other rooms, one call each, pass together (ActionVeto.allowed).
+                val allowed = ActionVeto.allowed(round, said, devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }.distinct())
+                val results = round.mapIndexed { i, call ->
                     currentCoroutineContext().ensureActive()
-                    if (vetoUnnamedTargets() && !ActionVeto.allows(call, said)) {
+                    if (vetoUnnamedTargets() && !allowed[i]) {
                         onVeto(call, text)
                         call to ToolResult(false, "I'm not sure which lights or scene you mean. Please say the name.")
                     } else {
@@ -330,7 +341,17 @@ class Assistant(
             // A question back or a deliberate "nothing" from the model counts as the command model's would; once
             // something was done, the request is done.
             val outcome = if (rounds == 0 && tracker.actions.isEmpty()) turn.outcome else AssistantReply.Outcome.DONE
-            return AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList(), outcome)
+            val reply = AssistantReply(tidy(answer), AssistantReply.Route.MODEL, tracker.actions.toList(), outcome)
+            // An acknowledgement is worded by the reply writer, after the command session has closed (see above).
+            if (outcome == AssistantReply.Outcome.REPLIED && replyWriter() != null) {
+                acknowledged = reply
+                return@use
+            }
+            return reply
+        }
+        acknowledged?.let { reply ->
+            currentCoroutineContext().ensureActive()
+            return reply.copy(text = acknowledge(text, reply.text))
         }
         val results = checkNotNull(toWrite)
         currentCoroutineContext().ensureActive()
@@ -354,6 +375,19 @@ class Assistant(
         val input = ReplyInput(request, steps.map { (c, r) -> ReplyStep(c, r) }, names = homeNames())
         return try {
             writer.write(input).ifBlank { fallback }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    /** The reply to an acknowledgement: the reply writer's, from the request alone, else [fallback]. */
+    private suspend fun acknowledge(request: String, fallback: String): String {
+        val writer = replyWriter() ?: return fallback
+        val input = ReplyInput(request, emptyList(), AssistantReply.Outcome.REPLIED, names = homeNames())
+        return try {
+            tidy(writer.write(input)).ifBlank { fallback }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

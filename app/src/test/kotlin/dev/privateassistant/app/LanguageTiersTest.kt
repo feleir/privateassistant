@@ -3,6 +3,7 @@ package dev.privateassistant.app
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.AssistantLanguageModel.Tier
 import dev.privateassistant.app.llm.ManagedEngine
+import dev.privateassistant.assistant.ACKNOWLEDGEMENT_REPLY
 import dev.privateassistant.assistant.Article
 import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.AssistantReply
@@ -219,6 +220,23 @@ class LanguageTiersTest {
         rig.lookups = true
         assertEquals("Wikipedia says: Hamlet is a tragedy written by William Shakespeare. It is set in Denmark.", rig.say("who wrote Hamlet?").text)
         assertEquals(listOf("who wrote Hamlet"), rig.searched)
+    }
+
+    /**
+     * "Thanks" (data v4): FunctionGemma answers `reply`, and a short reply is said with no tool and no lookup, whatever
+     * the lookup settings (on the tablet, v3's `chat` for "thanks" said "Sorry, I couldn't find an answer to that.").
+     */
+    @Test
+    fun anAcknowledgementIsAnsweredWithoutALookup() = runTest {
+        val rig = rig()
+        rig.command.answer = { _, _ -> CompactFormat.REPLY }
+        rig.lookups = true
+        val reply = rig.say("thanks")
+        assertEquals(ACKNOWLEDGEMENT_REPLY, reply.text)
+        assertEquals(AssistantReply.Outcome.REPLIED, reply.outcome)
+        assertTrue("nothing was sent", rig.searched.isEmpty())
+        assertTrue(rig.lights.log.isEmpty())
+        assertEquals("Request: language model (FunctionGemma), replied, tools none, 5 ms", reply.logLine(5, rig.llm.lastTier?.label))
     }
 
     @Test

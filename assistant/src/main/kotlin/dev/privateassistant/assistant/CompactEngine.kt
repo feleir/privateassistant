@@ -65,6 +65,8 @@ class CompactEngine(
                     outcome = AssistantReply.Outcome.ASKED,
                 )
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
+                // Worded by the assistant's reply writer when it has one (Assistant.runModel), after this session closes.
+                CompactCalls.Parsed.Reply -> LlmTurn(ACKNOWLEDGEMENT_REPLY, outcome = AssistantReply.Outcome.REPLIED)
                 is CompactCalls.Parsed.Invalid -> LlmTurn(Assistant.DIDNT_UNDERSTAND)
             }
         }

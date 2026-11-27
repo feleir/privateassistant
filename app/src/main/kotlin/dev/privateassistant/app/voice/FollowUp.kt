@@ -23,7 +23,7 @@ object FollowUp {
 
     /**
      * False when the models found nothing to do: the command model's or the language model's "nothing"
-     * ([AssistantReply.Outcome.DECLINED], e.g. "thanks", or talk not meant for the tablet), no model to hand the
+     * ([AssistantReply.Outcome.DECLINED], e.g. "no thanks", or talk not meant for the tablet), no model to hand the
      * sentence to ([AssistantReply.Route.UNAVAILABLE]), or a model answer that made no sense
      * ([Assistant.DIDNT_UNDERSTAND], the assistant's own reply for it). A question back counts as a request.
      */
@@ -73,10 +73,13 @@ class Conversation(private val maxFollowUps: Int = FollowUp.MAX_FOLLOW_UPS) {
         windows = 0
     }
 
-    /** Whether the microphone reopens once [reply] has been said; null is a request that failed. */
+    /**
+     * Whether the microphone reopens once [reply] has been said; null is a request that failed. An acknowledgement
+     * ("thanks", the models' [AssistantReply.Outcome.REPLIED]) is answered and ends the conversation.
+     */
     @Synchronized
     fun opensWindow(spoken: Boolean, reply: AssistantReply?): Boolean =
-        engaged && spoken && reply != null && !endsQuietly(reply) && windows < maxFollowUps
+        engaged && spoken && reply != null && !endsQuietly(reply) && reply.outcome != AssistantReply.Outcome.REPLIED && windows < maxFollowUps
 
     @Synchronized
     fun openWindow() {

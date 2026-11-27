@@ -36,8 +36,33 @@ object ActionVeto {
         if (target.split(' ').any { it in ALL }) return tokens(said).any { it in ALL }
         val wanted = words(target)
         if (wanted.isEmpty()) return true
+        return named(target, said)
+    }
+
+    /**
+     * [allows] for one round of calls, with one more case: light calls that together are exactly the home's [rooms] the
+     * user did not name, while the user named every other room ("everything except the kitchen", "now the other rooms"
+     * after "the dining room on"), pass together. The answer is then "every room but what was said" and nothing else; any
+     * other set of calls is checked call by call. [rooms] are the home's rooms as the prompt lists them.
+     */
+    fun allowed(calls: List<ToolCall>, said: String, rooms: List<String>): List<Boolean> {
+        val alone = calls.map { allows(it, said) }
+        if (alone.all { it }) return alone
+        val lightCalls = calls.filter { it.name == LightsTool.NAME }
+        val targets = lightCalls.map { (it.args["target"] as? JsonPrimitive)?.content?.trim().orEmpty() }
+        val called = rooms.filter { r -> targets.any { it.equals(r, ignoreCase = true) } }
+        val nameOf = rooms.filter { r -> named(r.lowercase(), said) }
+        val everyRoomBut = lightCalls.isNotEmpty() && called.size == targets.size && targets.distinctBy { it.lowercase() }.size == targets.size &&
+            nameOf.isNotEmpty() && called.none { it in nameOf } && (called + nameOf).toSet() == rooms.toSet()
+        if (!everyRoomBut) return alone
+        return calls.mapIndexed { i, call -> alone[i] || call.name == LightsTool.NAME }
+    }
+
+    /** True when the user said a word of [target] (lower case). A word sharing its first four letters counts, so "hall" grounds "Hallway". */
+    private fun named(target: String, said: String): Boolean {
+        val wanted = words(target)
+        if (wanted.isEmpty()) return true
         val heard = words(said)
-        // A word sharing its first four letters counts, so "hall" grounds "Hallway".
         fun close(a: String, b: String) = a == b || (a.length >= 4 && b.length >= 4 && a.take(4) == b.take(4))
         return wanted.any { w -> heard.any { close(w, it) } }
     }

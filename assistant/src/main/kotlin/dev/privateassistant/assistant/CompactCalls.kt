@@ -29,6 +29,8 @@ object CompactCalls {
         data class Ask(val question: String) : Parsed
         /** A question or conversation: answer in words, not with a command. */
         data object Chat : Parsed
+        /** An acknowledgement ("thanks"): a short reply in words, no tool and no lookup ([CompactFormat.REPLY]). */
+        data object Reply : Parsed
         data class Invalid(val why: String) : Parsed
     }
 
@@ -77,6 +79,7 @@ object CompactCalls {
         when {
             first.equals("none", ignoreCase = true) -> return Parsed.Nothing
             first.equals("chat", ignoreCase = true) -> return Parsed.Chat
+            first.equals(CompactFormat.REPLY, ignoreCase = true) -> return Parsed.Reply
             first.startsWith("ask(", ignoreCase = true) -> return Parsed.Ask(first.substringAfter('(').substringBeforeLast(')').trim())
         }
         val byName = specs.associateBy { it.name }

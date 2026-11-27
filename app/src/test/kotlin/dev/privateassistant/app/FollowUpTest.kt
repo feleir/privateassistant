@@ -64,6 +64,20 @@ class FollowUpTest {
         assertTrue(FollowUp.isRequest(AssistantReply("You're welcome.", Route.MODEL)))
     }
 
+    /** "Thanks" (the models' REPLIED): "You're welcome." is said, in a follow-up too, and the conversation ends there. */
+    @Test
+    fun anAcknowledgementIsAnsweredAndEndsTheConversation() {
+        val thanks = AssistantReply("You're welcome.", Route.MODEL, outcome = Outcome.REPLIED)
+        val c = spokenTurn(Conversation())
+        assertFalse(c.endsQuietly(thanks))
+        assertFalse("no window after thanks", c.opensWindow(spoken = true, reply = thanks))
+        c.openWindow()
+        c.heard(woke = false)
+        assertFalse("said in a follow-up too", c.endsQuietly(thanks))
+        assertFalse(c.opensWindow(spoken = true, reply = thanks))
+        assertTrue(c.opensWindow(spoken = true, reply = answer))
+    }
+
     @Test
     fun onlyAFollowUpEndsQuietly() {
         val declined = AssistantReply("Okay, I'll leave it.", Route.MODEL, outcome = Outcome.DECLINED)
