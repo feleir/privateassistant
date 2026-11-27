@@ -63,6 +63,11 @@ class LightsTool(private val home: Home) : Tool {
             return ToolResult(false, "I'm not sure what to do with ${match.label}.")
         }
 
+        // Plain on or off with every light's state known and already so: the reply says so. The command still goes,
+        // so a light whose reported state is stale ends up right anyway.
+        val plainPower = (action == "on" || action == "off") && brightness == null && change == null && effectiveKelvin == null && rgb == null
+        val already = plainPower && match.devices.all { it.state.on == (action == "on") }
+
         val commands = buildList {
             when (action) {
                 "on" -> if (brightness == null) add(Command.SetPower(true))
@@ -93,7 +98,19 @@ class LightsTool(private val home: Home) : Tool {
         if (applied == 0) {
             return ToolResult(false, lastError ?: "${match.label} can't do that.")
         }
+        if (already) return ToolResult(true, alreadySo(match, action!!))
         return ToolResult(true, describe(match.label, action, brightness, change, args, effectiveKelvin, rgb))
+    }
+
+    /** "Lamp is already off.", "The Bedroom lights are already off.", "All lights are already on." */
+    private fun alreadySo(match: EntityResolver.Match, action: String): String {
+        val label = match.label
+        return when {
+            match.devices.size == 1 && label == match.devices.single().name -> "$label is already $action."
+            " except " in label -> "Those lights are already $action."
+            label.endsWith("lights", ignoreCase = true) -> "${label.replaceFirstChar { it.uppercase() }} are already $action."
+            else -> "The $label lights are already $action."
+        }
     }
 
     private fun supports(device: Device, command: Command): Boolean = when (command) {
