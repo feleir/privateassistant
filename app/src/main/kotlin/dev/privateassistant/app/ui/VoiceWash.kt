@@ -56,7 +56,6 @@ import kotlin.math.sin
 @Composable
 fun WashFeedback(v: VoiceView, actions: VoiceActions) {
     val motion = actions.motion
-    val night = voiceAtNight
     val level = rememberVoiceLevel(v.level, motion)
     val wake = rememberWake(v.stage == VoiceStage.LISTENING, motion)
     val peak = rememberPeak(v.reply, v.stage == VoiceStage.DONE, motion)
@@ -82,50 +81,7 @@ fun WashFeedback(v: VoiceView, actions: VoiceActions) {
             verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         ) {
             Box(Modifier.fillMaxWidth().height(slot), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val u = 1.dp.toPx()
-                    val glow = if (night) 0.45f else 1f
-                    val c = Offset(size.width / 2, size.height / 2)
-                    val base = when (v.stage) {
-                        VoiceStage.ANSWER -> 44f
-                        VoiceStage.MISSED, VoiceStage.PROBLEM -> 64f
-                        VoiceStage.DONE -> 110f
-                        else -> 96f
-                    } * u
-                    val listening = v.stage == VoiceStage.LISTENING
-                    val r = base + if (listening) level * 52f * u + 4f * u * sin(phase * 2 * PI).toFloat() else 0f
-                    // A soft halo: the one gradient, because light from a source does fall off like this.
-                    if (v.stage != VoiceStage.MISSED && v.stage != VoiceStage.PROBLEM) {
-                        drawCircle(
-                            Brush.radialGradient(listOf(accent.copy(alpha = 0.34f * glow), accent.copy(alpha = 0f)), c, r * 2.4f),
-                            radius = r * 2.4f, center = c,
-                        )
-                    }
-                    when (v.stage) {
-                        VoiceStage.LISTENING -> {
-                            // Echo rings follow the voice; the wake ring leaves once.
-                            for (k in 1..2) drawCircle(accent, r * (1f + 0.22f * k + level * 0.18f * k), c, alpha = glow * level * 0.45f / k, style = Stroke(3f * u))
-                            if (wake < 1f) drawCircle(accent, r + wake * 420f * u, c, alpha = glow * (1f - wake) * 0.8f, style = Stroke(10f * u * (1f - wake) + 2f * u))
-                            orb(c, r, accent, amplitude = 0.02f + level * 0.11f, phase = phase)
-                        }
-                        VoiceStage.HEARD, VoiceStage.WORKING -> {
-                            orb(c, r, accent, amplitude = 0.012f, phase = phase)
-                            drawArc(accent, turn * 360f, 80f, false, topLeft = c - Offset(r + 32 * u, r + 32 * u), size = Size((r + 32 * u) * 2, (r + 32 * u) * 2), alpha = glow.coerceAtLeast(0.7f), style = Stroke(10f * u, cap = StrokeCap.Round))
-                        }
-                        VoiceStage.PREPARING -> {
-                            orb(c, r * 0.92f, accent, amplitude = 0.01f, phase = phase)
-                            val rr = r + 32 * u
-                            drawCircle(accent, rr, c, alpha = 0.2f, style = Stroke(10f * u))
-                            drawArc(accent, -90f, progress * 360f, false, topLeft = c - Offset(rr, rr), size = Size(rr * 2, rr * 2), style = Stroke(10f * u, cap = StrokeCap.Round))
-                        }
-                        VoiceStage.DONE -> if (motion && peak < 1f) {
-                            drawCircle(accent, r + peak * 300f * u, c, alpha = (1f - peak) * 0.7f * glow, style = Stroke(8f * u))
-                        }
-                        // Listening for a follow-up: the small orb answers the voice, gently.
-                        VoiceStage.ANSWER -> if (v.followUp) orb(c, r + level * 16f * u, accent, amplitude = 0.01f + level * 0.05f, phase = phase) else orb(c, r, accent, amplitude = 0.01f, phase = phase)
-                        VoiceStage.MISSED, VoiceStage.PROBLEM -> drawCircle(accent, r, c, alpha = 0.5f)
-                    }
-                }
+                Canvas(Modifier.fillMaxSize()) { washOrb(v.stage, v.followUp, accent, level, wake, peak, progress, phase, turn, motion) }
                 if (v.stage == VoiceStage.DONE && v.done != null) {
                     DoneMark(v.done, actions, 220.dp, Modifier.graphicsLayer { val s = peakScale(peak); scaleX = s; scaleY = s })
                 }
@@ -138,6 +94,66 @@ fun WashFeedback(v: VoiceView, actions: VoiceActions) {
             if (v.stage == VoiceStage.PREPARING) PreparingBar(progress, seconds, accent, Ink.Background.copy(alpha = 0.5f), Modifier.width(640.dp))
         }
         VoiceButtons(v, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 56.dp), container = Ink.Background.copy(alpha = 0.55f))
+    }
+}
+
+/**
+ * The orb, its halo and rings for one frame, centred in the canvas: the drawing of [WashFeedback], also used
+ * at small scale by the Voice feedback choice in Settings ([VoiceFeedbackPicture]).
+ */
+internal fun DrawScope.washOrb(
+    stage: VoiceStage,
+    followUp: Boolean,
+    accent: Color,
+    level: Float,
+    wake: Float,
+    peak: Float,
+    progress: Float,
+    phase: Float,
+    turn: Float,
+    motion: Boolean,
+) {
+    val u = 1.dp.toPx()
+    val glow = if (voiceAtNight) 0.45f else 1f
+    val c = Offset(size.width / 2, size.height / 2)
+    val base = when (stage) {
+        VoiceStage.ANSWER -> 44f
+        VoiceStage.MISSED, VoiceStage.PROBLEM -> 64f
+        VoiceStage.DONE -> 110f
+        else -> 96f
+    } * u
+    val listening = stage == VoiceStage.LISTENING
+    val r = base + if (listening) level * 52f * u + 4f * u * sin(phase * 2 * PI).toFloat() else 0f
+    // A soft halo: the one gradient, because light from a source does fall off like this.
+    if (stage != VoiceStage.MISSED && stage != VoiceStage.PROBLEM) {
+        drawCircle(
+            Brush.radialGradient(listOf(accent.copy(alpha = 0.34f * glow), accent.copy(alpha = 0f)), c, r * 2.4f),
+            radius = r * 2.4f, center = c,
+        )
+    }
+    when (stage) {
+        VoiceStage.LISTENING -> {
+            // Echo rings follow the voice; the wake ring leaves once.
+            for (k in 1..2) drawCircle(accent, r * (1f + 0.22f * k + level * 0.18f * k), c, alpha = glow * level * 0.45f / k, style = Stroke(3f * u))
+            if (wake < 1f) drawCircle(accent, r + wake * 420f * u, c, alpha = glow * (1f - wake) * 0.8f, style = Stroke(10f * u * (1f - wake) + 2f * u))
+            orb(c, r, accent, amplitude = 0.02f + level * 0.11f, phase = phase)
+        }
+        VoiceStage.HEARD, VoiceStage.WORKING -> {
+            orb(c, r, accent, amplitude = 0.012f, phase = phase)
+            drawArc(accent, turn * 360f, 80f, false, topLeft = c - Offset(r + 32 * u, r + 32 * u), size = Size((r + 32 * u) * 2, (r + 32 * u) * 2), alpha = glow.coerceAtLeast(0.7f), style = Stroke(10f * u, cap = StrokeCap.Round))
+        }
+        VoiceStage.PREPARING -> {
+            orb(c, r * 0.92f, accent, amplitude = 0.01f, phase = phase)
+            val rr = r + 32 * u
+            drawCircle(accent, rr, c, alpha = 0.2f, style = Stroke(10f * u))
+            drawArc(accent, -90f, progress * 360f, false, topLeft = c - Offset(rr, rr), size = Size(rr * 2, rr * 2), style = Stroke(10f * u, cap = StrokeCap.Round))
+        }
+        VoiceStage.DONE -> if (motion && peak < 1f) {
+            drawCircle(accent, r + peak * 300f * u, c, alpha = (1f - peak) * 0.7f * glow, style = Stroke(8f * u))
+        }
+        // Listening for a follow-up: the small orb answers the voice, gently.
+        VoiceStage.ANSWER -> if (followUp) orb(c, r + level * 16f * u, accent, amplitude = 0.01f + level * 0.05f, phase = phase) else orb(c, r, accent, amplitude = 0.01f, phase = phase)
+        VoiceStage.MISSED, VoiceStage.PROBLEM -> drawCircle(accent, r, c, alpha = 0.5f)
     }
 }
 

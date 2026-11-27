@@ -202,7 +202,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             if (fault != null) FaultLine(fault) { onOpenSettings(fault.section) }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
-                Column(Modifier.width(352.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                Column(Modifier.width(HomeGeometry.ClassicClockColumn).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                     ClockBlock(weather, weatherFetchedAt) { forecastOpen = true }
                     // Only what is happening: a running timer, an alarm within 12 hours, the shopping list. Often nothing.
                     Box(Modifier.weight(1f).fillMaxWidth()) {
