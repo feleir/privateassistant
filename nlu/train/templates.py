@@ -663,6 +663,16 @@ PRE = ["", "", "", "", "", "please", "can you", "could you", "would you", "will 
        "jarvis", "hello house", "would you mind", "do me a favour and", "hi", "yo", "oh and", "actually", "and"]
 POST = ["", "please", "thanks", "thank you", "for me", "now", "cheers", "mate", "right now", "if you can"]
 
+# A scene named after a device (the owner's scene "TV"): always with "scene" or "mode", since "put on the tv" is
+# the TV. generate.py adds these, and the lights intents' sentences again with names like "the tv lights"
+# (names.DEVICE_NAMES), on top of the sentences above, so those stay as they were.
+DEVICE_SCENES = [
+    (3, "<PRE> (activate|start|run|set|enable|put on|launch|trigger|load|apply|go to|switch to|change to|use) (the |)[SD] (scene|mode) " + PLS),
+    (2, "(the |)[SD] (scene|mode) (please|now|)"),
+    (1, "<PRE> (turn|switch|put) on the [SD] (scene|mode)"),
+    (1, "<PRE> (set|change) the (scene|lighting|lights) to (the |)[SD] (scene|mode|)"),
+]
+
 OTHER_DEVICES = """oven|kettle|heating|heater|fan|radiator|dishwasher|washing machine|dryer|tumble dryer|coffee machine|
 coffee maker|toaster|microwave|sprinklers|sprinkler|alarm system|burglar alarm|air conditioning|aircon|ac|blinds|curtains|
 shutters|door|front door|back door|garage door|gate|window|windows|music|radio|speaker|vacuum|hoover|robot vacuum|

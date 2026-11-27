@@ -193,6 +193,10 @@ Data sets:
   must beat a scene's close one ("set the bedroom to 30 percent") and a scene's exact name a room's
   close one ("turn on beedrom"). Not blind; `OwnerHomeTest` runs it, or
   `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/near-names-test.json -Phome=$PWD/nlu/data/near-names-home.json`.
+- **TV names** (`nlu/data/tv-names-test.json` on `nlu/data/tv-names-home.json`, 27 cases): the owner's home,
+  where "TV" is a light group and room (the lights in the TV area), a scene and the TV. "The TV lights" must be
+  the group, "the TV" the TV, "the TV scene" the scene. Not blind (written with the fix); `TvNamedLightsTest`
+  runs it, or `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/tv-names-test.json -Phome=$PWD/nlu/data/tv-names-home.json`.
 - **Blind** (302 cases, a home with unusual names, written by someone who never saw the generator):
   scored once at the end; not committed.
 
@@ -204,7 +208,65 @@ acted (or answered) itself; everything else went to the language model. A **wron
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
 
-### Ask, nothing and corrections (iteration 10, shipped)
+### Lights named like the TV (iteration 11, shipped, 27 November)
+
+**Report.** "Turn off the TV lights" sometimes turned off the TV. The owner's home has a Casambi group and
+room "TV" (the lights in the TV area), a scene "TV" and the TV. Reproduced offline on `tv-names-home.json`:
+
+| Wording | Iteration 10 read it as | What happened |
+|---|---|---|
+| "turn off the TV lights", "turn the TV lights off", "turn off TV lights", "turn on the TV lights" | `tv_off`/`tv_on` at 0.52–0.76, "tv" tagged as the TV (`device`), "lights" as a target | Below 0.88: the language model got it, and FunctionGemma had never seen a light named like the TV (docs/MODEL-PLAN.md, data v5) |
+| "TV lights off", "the tv lights off please" | `tv_off` 0.78–0.91 with a target | `tv_off` uses no target: language model |
+| "set the TV lights to 30 percent", "TV lights to half" | `lights_set_brightness` 0.90, `device`=tv, target "lights" | **Wrong action**: every light set to 30 / 50 percent (the TV marker was dropped, "lights" is all lights) |
+| "dim the TV lights", "make the TV lights warm white" | right intent, target "tv lights", 0.76–0.85 | Language model |
+| "TV scene", "put on the TV scene" | `scene_activate` 0.56 / 0.81 (the first with "tv" as the TV) | Language model |
+| "switch off the lights in the TV room", "turn off the TV" | right, 0.98–0.99 | Right (the room's "tv room" was trained; "tv" as a light word only in held-out names) |
+
+The cause was in the training data: "tv room" is a trained room, but "tv" next to a light word was only in the
+held-out half of the light-name adjectives, so in training every "tv" was the TV. Two planner gaps made it
+worse: a lights reading whose target is the TV's name always went to the language model, even with a light
+group of that name; and a lights reading with the TV marked was carried out with what was left of the target.
+
+**Fix.**
+- **Data** (`names.DEVICE_NAMES`, `generate.device_named`, `templates.DEVICE_SCENES`): rooms, groups and scenes
+  named after a device (tv, telly, television, fan, computer, projector, radio, speaker, playstation, xbox; tv
+  most often), always said with a light or room word in lights requests ("the tv lights", "the tv area") and with
+  "scene" or "mode" for scenes; the device word alone stays the TV or "other". 2,398 sentences (7% of each
+  lights intent, of `home_status`, follow-ups, corrections and `nothing`, plus 444 scenes) **added on top from
+  their own random stream**, so every earlier sentence is the same, in the same order. A first try that swapped
+  9% of all targets inside the generator instead changed the whole random stream: it fixed the TV names as well
+  but lost confidence elsewhere (templates 501 → 498, hand-written 244 → 240, "turn on beedrom" 0.46).
+- **Planner** (`CommandPlanner`): the TV's name in a lights reading is the light, group or room of exactly that
+  name when the home has one (the model said lights; in a home without one, the TV still is not a light); a
+  lights reading that also marks the TV goes to the language model, never to "all lights".
+
+**Results** (same settings, seed 13; before = iteration 10 with the code before; numbers without the language
+model):
+
+| Set | | Passed | Wrong actions in-domain / do-nothing | Handled in-domain |
+|---|---|---|---|---|
+| eval/templates.json, 552 | before | 501 | 0/526, 0/26 | 89.7% |
+| | **after** | **501** | **0/526, 0/26** | **89.7%** |
+| hand-written test, 258 | before | 244 | 0/221, 0/37 | 93.2% |
+| | **after** | **241** | **0/221, 0/37** | **91.9%** |
+| ask and nothing, 99 | before | 92 | 0/30, 0/69 | 76.7% |
+| | **after** | **94** | **0/30, 0/69** | **83.3%** |
+| near names, 8 | before / after | 8 / **8** | 0 / **0** | 100% / **100%** |
+| **TV names, 27** | before | 13 | **2/25**, 0/2 | 48.0% |
+| | **after** | **27** | **0/25, 0/2** | **100%** |
+| blind set 1, 302 (totals only) | before | 213 | 9/222, 8/80 | 67.6% |
+| | **after** | **212** | **9/222, 6/80** | **66.2%** |
+| blind set 2, 154 (totals only) | before | 126 | 1/99, 4/55 | 76.8% |
+| | **after** | **126** | **0/99, 4/55** | **75.8%** |
+
+The eval sets' changes are confidence just under 0.88 either way (and one question), never another action: lost
+"wake up light please" and three other wordings of that routine, "lamp in the Hall off", "turn the Bedroom up a
+bit", "what's on the shopping list", "get me up at quarter to seven", "the floor lamp" (now asks what to do); gained "turn on Relax", "don't leave the Hall on, switch it off" (three rooms), "run wake up
+light", "kick off the morning routine", "add olive oil". Validation (held-out names) 98.8 / 97.3, dev 98.8 / 98.0
+(iteration 10: 98.8 / 97.4 and 99.2 / 98.0); int8 and float agree on 568 of 568 parity sentences. The blind sets
+were run once, at the end, totals only.
+
+### Ask, nothing and corrections (iteration 10)
 
 Same architecture and settings (L4-H256, 3 epochs, lr 1.5e-4, seed 13), 83.8k generated sentences
 plus 12k CLINC150: `nothing` 3,048, `ask` 622, `correct_target` 1,598, `correct_other` 393,
