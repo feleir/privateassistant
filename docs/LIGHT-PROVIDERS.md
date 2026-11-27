@@ -1,51 +1,86 @@
 # Light providers
 
-Design proposal (24 November 2026). Nothing here is built yet. Goal: keep Casambi working exactly as it does now, support **several Casambi networks** (the owner has two), and make a new light system "implement one interface, register it in one place". The user picks their systems in the first-run flow and in Settings.
+Two parts:
 
-Line numbers refer to the working tree on 24 November 2026. The rooms work running at the same time (`HomeConfig.rooms`, `hiddenOnHome`, `Rooms.kt`, `RoomEditor.kt`) is taken into account.
+- **[How to add a provider today](#0-adding-a-provider-with-todays-code)**, with the code as it is on 27 November
+  2026. The step-by-step guide, a minimal driver that compiles and a checklist are in the README,
+  ["Adding a new lights provider"](../README.md#adding-a-new-lights-provider).
+- **A design proposal (24 November 2026), §2 onwards. None of it is built yet.** Goal: keep Casambi working exactly
+  as it does now, support **several Casambi networks** (the owner has two), and make a new light system "implement
+  one interface, register it in one place". The user picks their systems in the first-run flow and in Settings.
+
+---
+
+## 0. Adding a provider with today's code
+
+There is no `LightProvider`, `LightSystem`, `SetupFlow`, `ProviderEnv`, `ButtonEvent` or `Home.removeDriver` in the
+code yet (checked 27 November 2026). A new light system is added the way Casambi is:
+
+1. A protocol client in its own plain JVM module (like `casambi/`), with seams for its transport, cloud access and
+   key store, and an end-to-end test against an in-process fake of the device (`casambi/src/test/.../EndToEndTest.kt`).
+2. A driver in `app/.../drivers/` that implements `DeviceDriver` (`core/.../Home.kt:13-21`): a stable lower-case `id`
+   that prefixes every device id, `devices` and `status` as `StateFlow`s, and `execute`, which throws a short
+   `CommandException` sentence on failure. Map the system's lights, groups and scenes to `Device`s with their
+   `Capability` sets (`core/.../Model.kt`).
+3. Keys and tokens in `AppGraph.driverStore` (a `FileKeyValueStore` over `files/drivers/`) under the provider's own
+   prefix; only non-secret pairing data in `AppSettings`, as new fields with defaults.
+4. `AppGraph`: construct it, then `home.addDriver(...)` and `start()` in `init`, beside Casambi.
+5. A setup composable like `LightsSetup`, shown in the first-run Lights step and Settings → Lights; Health, the Home
+   empty state, diagnostics (and its `secrets`), and the Privacy page's host list: each of the Casambi-only places in
+   the second table below.
+6. Nothing in the assistant, the tools or either model changes: they work by names, rooms and capabilities, so no
+   retraining is needed.
+
+`core/src/test/kotlin/dev/privateassistant/core/ExampleLightDriverTest.kt` holds the README's skeleton driver and runs
+it through `Home`, `LightsTool` and `SceneTool` with a fake bridge, so the sample keeps matching the interfaces.
 
 ---
 
 ## 1. Current state
 
+Line numbers were updated to the working tree on 27 November 2026 (the proposal below still quotes 24 November's in
+places). The rooms work (`HomeConfig.rooms`, `hiddenOnHome`, `Rooms.kt`, `RoomEditor.kt`) is built and taken into
+account.
+
 ### Already provider-neutral
 
 | Piece | Where | Why it is already fine |
 |---|---|---|
-| `Device`, `DeviceKind`, `Capability`, `Command`, `DeviceState` | `core/.../Model.kt:5-63` | No Casambi types. Capabilities are set per device (`ON_OFF`, `DIM`, `COLOR_TEMP`, `COLOR`, `ACTIVATE`). |
+| `Device`, `DeviceKind`, `Capability`, `Command`, `DeviceState` | `core/.../Model.kt:18-100` | No Casambi types. Capabilities are set per device (`ON_OFF`, `DIM`, `COLOR_TEMP`, `COLOR`, `ACTIVATE`). |
 | `DeviceDriver` | `core/.../Home.kt:13-21` | `id`, `devices`, `status`, `execute`. Any system fits. |
-| `Home` | `core/.../Home.kt` | Merges every driver's devices and applies `HomeConfig` (`applyTo`: rooms, hidden). Sends a command to the driver whose `id` prefixes the device id (`Home.kt:53`). |
-| `HomeConfig` rooms, aliases, hidden, icons | `core/.../Model.kt:71-100` | Keyed by **device id** and room **name**, so a room can mix systems already. |
+| `Home` | `core/.../Home.kt` | Merges every driver's devices and applies `HomeConfig` (`applyTo`: rooms, hidden). Sends a command to the driver whose `id + ":"` starts the device id (`Home.kt:53`). |
+| `HomeConfig` rooms, aliases, hidden, icons | `core/.../Model.kt:104-143` | Keyed by **device id** and room **name**, so a room can mix systems already. |
 | Tools (`LightsTool`, `SceneTool`, `StatusTool`) | `core/.../HomeTools.kt` | Work only through `Home`, `EntityResolver` and `Capability`. |
 | `EntityResolver`, assistant, command model | `core/.../EntityResolver.kt`, `assistant/` | Match by device name, room and alias; the command model outputs text slots that the resolver maps to devices. No provider ids. |
-| Room cards | `app/.../ui/Rooms.kt:35-40` | A room uses its group only when the group is exactly the room's lights; otherwise one command per light. Mixed rooms work. |
-| "All lights off" and undo | `AppGraph.kt` `allOff()`/`restore()` | Iterate over all `LIGHT` devices. |
-| Routine steps | `core/.../Routines.kt` `RoutineSteps` | Tool calls by name, not by device id. |
+| Room cards | `app/.../ui/Rooms.kt:42-43` (`Room.targets`) | A room uses its group only when the group is exactly the room's lights; otherwise one command per light. Mixed rooms work. |
+| "All lights off" and undo | `AppGraph.kt:582-593` `allOff()`/`restore()` | Iterate over all `LIGHT` devices. |
+| Touch commands from the cards | `AppGraph.sendToLights` | Clears the remembered scene for any light, not only Casambi's. |
+| Routine steps | `core/.../Routines.kt:124` `RoutineSteps` | Tool calls by name, not by device id. |
 
 ### Where Casambi is hard-wired
 
 | Concern | Location | What is assumed |
 |---|---|---|
 | Persisted pairing | `app/.../data/Settings.kt:20-22` | One network: `casambiAddress`, `casambiName`. |
-| Construction | `app/.../AppGraph.kt:69` | One `CasambiController` field, `graph.casambi`, used by the UI directly. |
-| Registration | `AppGraph.kt:138-140` | `home.addDriver(casambi)`; `casambi.start()`. There is no `Home.removeDriver`. |
-| Scene memory | `AppGraph.kt:181`, `:219` | `deviceId.startsWith("casambi:")` clears the active scene. |
-| Driver id | `drivers/CasambiController.kt:85` | `id = "casambi"`, so device ids are `casambi:unit:N`, `casambi:group:N`, `casambi:scene:N`. |
-| Reads/writes settings | `CasambiController.kt:151`, `:238`, `:299`, `:324` | Reads `settings.casambiAddress` and writes it on setup and forget. |
-| One BLE scanner per controller | `CasambiController.kt:87`, `:128`, `:439-483` | `ScanStartLimiter` and the scan callback belong to the controller. Android's limit of 5 scan starts in 30 s is **per app**, so two controllers would starve each other. |
-| One network per client | `casambi/.../CasambiClient.kt:191-245` | `install()` refuses to switch networks while connected, so each network needs its own client. Key storage is already per network (`casambi/<uuid>/…`, `NetworkRepository.kt:55`), so no migration is needed for keys. |
-| Groups become rooms | `CasambiController.kt:351`, `:377` | A light's room is its first group; a group device's `room` is its own name. |
-| Scenes | `CasambiController.kt:381` | Scenes apply to the whole network, have no room, and Casambi does not report which one is active. |
-| Switch events | `drivers/CasambiSupport.kt:16`; `CasambiController.kt:110-117` | `SwitchPress(unitId: Int, …)`, with no network identity. |
-| Routine trigger | `core/.../Routines.kt:80` | `WallSwitch(unitId: Int, unitName, button, action)`, with no source system. The action names are Casambi's (`Routines.kt:89`). |
-| Routines wiring | `app/.../routines/RoutinesFeature.kt:105`, `:135`, `:176-177`, `:205` | Collects `graph.casambi.switchPresses` and waits for `graph.casambi.status`. |
-| Setup screen | `app/.../ui/Setup.kt:100-208` (`LightsSetup`) | A Casambi-only UI: BLE permission, scan, choose, password. |
-| First-run flow | `ui/Onboarding.kt:39`, `:54`, `:80` | The "Lights" step is done when `casambiAddress != null`; the welcome screen lists "Casambi, once, to fetch your lights' keys". |
-| Settings | `ui/SettingsScreen.kt:115`, `:243` | The Lights page is `LightsSetup`; the privacy list hard-codes `api.casambi.com`. |
-| Health | `ui/Health.kt:52`, `:57`, `:66-80` | One "Lights" row built from `graph.casambi` status, error and BLE permission. |
-| Home | `ui/HomeScreen.kt:114-115`, `:172-173` | The empty state uses `graph.casambi.found` and the text "Casambi networks". |
-| Diagnostics | `diag/DiagnosticsReport.kt:84`, `:112` | One "lights (casambi)" line; secrets come from `casambiName`/`casambiAddress`. |
-| Wording | `RoutinesScreen.kt:407`, `:420`; `Rooms.kt:69-113`; `RoomEditor.kt:49-165` | "Casambi app", "Casambi group" (text only). |
+| Construction | `app/.../AppGraph.kt:109` | One `CasambiController` field, `graph.casambi`, used by the UI directly. |
+| Registration | `AppGraph.kt:320-322` | `home.addDriver(casambi)`; `casambi.start()`. There is no `Home.removeDriver`. |
+| Scene memory | `AppGraph.kt:537` (`act`) | `deviceId.startsWith("casambi:")` clears the active scene for a touch command sent through `act`. |
+| Driver id | `drivers/CasambiController.kt:86` | `id = "casambi"`, so device ids are `casambi:unit:N`, `casambi:group:N`, `casambi:scene:N`. |
+| Reads/writes settings | `CasambiController.kt:155`, `:254`, `:314-315`, `:344` | Reads `settings.casambiAddress` and writes it on setup and forget. |
+| One BLE scanner per controller | `CasambiController.kt:132`, `:459-505` | `ScanStartLimiter` and the scan callback belong to the controller. Android's limit of 5 scan starts in 30 s is **per app**, so two controllers would starve each other. |
+| One network per client | `casambi/.../CasambiClient.kt:181`, `:220` (`setup`, `install`) | `install()` refuses to switch networks while connected, so each network needs its own client. Key storage is already per network (`casambi/<uuid>/…`, `NetworkRepository.kt:55`), so no migration is needed for keys. |
+| Groups become rooms | `CasambiController.kt:371`, `:397` | A light's room is its first group; a group device's `room` is its own name. |
+| Scenes | `CasambiController.kt:401` | Scenes apply to the whole network, have no room, and Casambi does not report which one is active. |
+| Switch events | `drivers/CasambiSupport.kt:16`; `CasambiController.kt:139` | `SwitchPress(unitId: Int, …)`, with no network identity. |
+| Routine trigger | `core/.../Routines.kt:108` | `WallSwitch(unitId: Int, unitName, button, action)`, with no source system. The action names are Casambi's (`Routines.kt:118-119`). |
+| Routines wiring | `app/.../routines/RoutinesFeature.kt:115`, `:152`, `:214-215`, `:243` | Collects `graph.casambi.switchPresses` and waits for `graph.casambi.status`. |
+| Setup screen | `app/.../ui/Setup.kt:123-233` (`LightsSetup`) | A Casambi-only UI: BLE permission, scan, choose, password. |
+| First-run flow | `ui/Onboarding.kt:72`, `:105`, `:114` | The "Lights" step is done when `casambiAddress != null`; the welcome screen lists "Casambi, once, to fetch your lights' keys". |
+| Settings | `ui/SettingsScreen.kt:121`; `ui/SettingsTechnical.kt:62` | The Lights page is `LightsSetup`; the privacy list hard-codes `api.casambi.com`. |
+| Health | `ui/Health.kt:67`, `:72`, `:81-84` | One "Lights" row built from `graph.casambi` status, error and BLE permission. |
+| Home | `ui/HomeScreen.kt:141-142`, `:456-457` | The empty state uses `graph.casambi.found` and the text "Casambi networks". |
+| Diagnostics | `diag/DiagnosticsReport.kt:87`, `:120` | One "lights (casambi)" line; secrets come from `casambiName`/`casambiAddress`. |
+| Wording | `RoutinesScreen.kt`; `Rooms.kt`; `RoomEditor.kt` | "Casambi app", "Casambi group" (text only). |
 | Eval fixtures | `assistant/.../eval/SampleHome.kt` | `casambi:*` ids. These are harmless and stay as they are. |
 
 ---
