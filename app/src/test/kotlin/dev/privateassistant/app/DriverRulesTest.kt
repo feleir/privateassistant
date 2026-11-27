@@ -12,7 +12,9 @@ import dev.privateassistant.app.drivers.TvRules
 import dev.privateassistant.androidtv.VolumeInfo
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.TvKey
+import dev.privateassistant.samsungtv.SamsungTvInfo
 import dev.privateassistant.samsungtv.SoundShown
+import dev.privateassistant.samsungtv.Whereabouts
 import dev.privateassistant.androidtv.playback.MediaPlayback
 import dev.privateassistant.androidtv.playback.MediaSessionInfo
 import dev.privateassistant.androidtv.playback.MediaSessions
@@ -174,17 +176,54 @@ class DriverRulesTest {
 
     @Test
     fun theSamsungsStatusSaysWhereTheVolumeGoes() {
-        assertEquals(SamsungLinkStatus.NOT_SET_UP, TvRules.samsungStatus(paired = false, attempt = null, reachable = null, allowed = true))
-        assertEquals(SamsungLinkStatus.WAITING_FOR_APPROVAL, TvRules.samsungStatus(false, SamsungLinkStatus.WAITING_FOR_APPROVAL, null, true))
-        assertEquals(SamsungLinkStatus.CHECKING, TvRules.samsungStatus(paired = true, attempt = null, reachable = null, allowed = true))
-        assertEquals(SamsungLinkStatus.CONNECTED, TvRules.samsungStatus(true, null, reachable = true, allowed = true))
-        assertEquals(SamsungLinkStatus.NOT_ANSWERING, TvRules.samsungStatus(true, null, reachable = false, allowed = true))
-        assertEquals(SamsungLinkStatus.ASKS_AGAIN, TvRules.samsungStatus(true, null, reachable = true, allowed = false))
-        assertEquals(SamsungLinkStatus.REFUSED, TvRules.samsungStatus(true, SamsungLinkStatus.REFUSED, true, true))
-        assertTrue(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = true))
-        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = false, allowed = true))
-        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = false))
-        assertFalse(TvRules.samsungIsTheRoute(paired = false, reachable = true, allowed = true))
+        val here = Whereabouts("192.168.1.54", identified = true)
+        assertEquals(SamsungLinkStatus.NOT_SET_UP, TvRules.samsungStatus(paired = false, attempt = null, reachable = null, allowed = true, where = null))
+        assertEquals(SamsungLinkStatus.WAITING_FOR_APPROVAL, TvRules.samsungStatus(false, SamsungLinkStatus.WAITING_FOR_APPROVAL, null, true, null))
+        assertEquals(SamsungLinkStatus.CHECKING, TvRules.samsungStatus(paired = true, attempt = null, reachable = null, allowed = true, where = here))
+        assertEquals(SamsungLinkStatus.CONNECTED, TvRules.samsungStatus(true, null, reachable = true, allowed = true, where = here))
+        assertEquals(SamsungLinkStatus.NOT_ANSWERING, TvRules.samsungStatus(true, null, reachable = false, allowed = true, where = here))
+        assertEquals(SamsungLinkStatus.ASKS_AGAIN, TvRules.samsungStatus(true, null, reachable = true, allowed = false, where = here))
+        assertEquals(SamsungLinkStatus.REFUSED, TvRules.samsungStatus(true, SamsungLinkStatus.REFUSED, true, true, here))
+        // Finding the TV: its address not checked yet, or a search under way.
+        assertEquals(SamsungLinkStatus.CHECKING, TvRules.samsungStatus(true, null, true, true, here.copy(identified = null)))
+        assertEquals(SamsungLinkStatus.CHECKING, TvRules.samsungStatus(true, null, false, true, here.copy(identified = false, searching = true)))
+        // Not found, or another device at its address (even one whose UPnP answers): not answering, volume to the box.
+        assertEquals(SamsungLinkStatus.NOT_ANSWERING, TvRules.samsungStatus(true, null, true, true, here.copy(identified = false, wrongDevice = true)))
+        // Found at a new address that no longer takes the token.
+        assertEquals(SamsungLinkStatus.ASKS_AGAIN, TvRules.samsungStatus(true, null, true, true, here.copy(tokenRejected = true)))
+
+        assertTrue(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = true, where = here))
+        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = false, allowed = true, where = here))
+        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = false, where = here))
+        assertFalse(TvRules.samsungIsTheRoute(paired = false, reachable = true, allowed = true, where = here))
+        // Keys go only to the device confirmed to be the paired TV.
+        assertFalse(TvRules.samsungIsTheRoute(true, true, true, where = null))
+        assertFalse(TvRules.samsungIsTheRoute(true, true, true, here.copy(identified = null)))
+        assertFalse(TvRules.samsungIsTheRoute(true, true, true, here.copy(identified = false, wrongDevice = true)))
+        assertFalse(TvRules.samsungIsTheRoute(true, true, true, here.copy(tokenRejected = true)))
+    }
+
+    @Test
+    fun theSamsungsTokenIsKeptForTheSameTvAtAnyAddress() {
+        val info = SamsungTvInfo.parse(
+            """{"device":{"type":"Samsung SmartTV","duid":"uuid:00000000-0000-0000-0000-000000000000","modelName":"QE85Q60AAUXXN"},"name":"[TV] Samsung Q60AA 85"}""",
+        )
+        val id = "uuid:00000000-0000-0000-0000-000000000000"
+        assertTrue(TvRules.samsungKeepsToken(savedId = id, savedHost = "192.168.1.54", host = "192.168.1.77", info = info))
+        assertFalse(TvRules.samsungKeepsToken(savedId = "uuid:11111111-1111-1111-1111-111111111111", savedHost = "192.168.1.77", host = "192.168.1.77", info = info))
+        // Paired before ids were kept: as before, by address.
+        assertTrue(TvRules.samsungKeepsToken(savedId = null, savedHost = "192.168.1.54", host = "192.168.1.54", info = info))
+        assertFalse(TvRules.samsungKeepsToken(savedId = null, savedHost = "192.168.1.54", host = "192.168.1.77", info = info))
+        assertFalse(TvRules.samsungKeepsToken(savedId = null, savedHost = null, host = "192.168.1.54", info = info))
+    }
+
+    @Test
+    fun aTypedSamsungAddressMustBeOnTheHomeNetwork() {
+        assertNull(TvRules.samsungAddressProblem("192.168.68.20"))
+        assertNull(TvRules.samsungAddressProblem("10.0.0.7"))
+        for (off in listOf("8.8.8.8", "tv.example.com", "192.168.1", "http://192.168.1.54")) {
+            assertEquals(off, "Type the TV's address on the home network, such as 192.168.1.54.", TvRules.samsungAddressProblem(off))
+        }
     }
 
     @Test

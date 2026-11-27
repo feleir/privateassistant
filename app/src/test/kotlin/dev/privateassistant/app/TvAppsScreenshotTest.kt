@@ -7,6 +7,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
 import dev.privateassistant.app.ui.WHATS_PLAYING_STEPS
 import dev.privateassistant.app.ui.CONNECT_SAMSUNG
+import dev.privateassistant.app.ui.ENTER_SAMSUNG_ADDRESS
+import dev.privateassistant.app.ui.LOOK_AGAIN
+import dev.privateassistant.app.ui.NO_SAMSUNG_FOUND
+import dev.privateassistant.app.ui.SAMSUNG_ADDRESS_LABEL
+import dev.privateassistant.app.drivers.TvRules
+import dev.privateassistant.samsungtv.FoundSamsungTv
+import dev.privateassistant.samsungtv.SamsungTvInfo
 import dev.privateassistant.app.ui.TV_SOUND_HINT
 import dev.privateassistant.app.ui.tvSoundStatus
 import dev.privateassistant.app.drivers.SamsungLinkStatus
@@ -165,7 +172,10 @@ class TvAppsScreenshotTest {
         compose.waitForIdle()
     }
 
-    /** Settings → TV → TV sound: the address and Connect until paired, then the TV's name and Forget. No TV is reached. */
+    /**
+     * Settings → TV → TV sound: the Samsung TVs found, the address as the fallback, Connect until paired, then the
+     * TV's name and Forget. No TV is reached, and nothing is searched: Robolectric has no Wi-Fi address.
+     */
     @Test
     fun settingsTvSound() {
         populate(learned())
@@ -173,8 +183,28 @@ class TvAppsScreenshotTest {
         compose.onNodeWithText(TV_SOUND_HINT).performScrollTo()
         assertNotCut(compose.onNodeWithText(TV_SOUND_HINT), "The hint")
         assertNotCut(compose.onNodeWithText(tvSoundStatus(SamsungLinkStatus.NOT_SET_UP)), "The status")
-        // Nothing to connect to until an address is typed.
+        // Nothing found: the address is the way, and there is nothing to connect to until one is typed.
+        assertNotCut(compose.onNodeWithText(NO_SAMSUNG_FOUND).performScrollTo(), "Nothing found")
+        compose.onNodeWithText(LOOK_AGAIN).performScrollTo()
         compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().assertIsNotEnabled()
+
+        // A Samsung on the network: listed by name and model, with the address behind "Enter its address".
+        graph.tv.sound.showFoundForPreview(
+            listOf(FoundSamsungTv("192.168.1.54", SamsungTvInfo("[TV] Samsung Q60AA 85", "QE85Q60AAUXXN", tokenAuth = true, powerState = "on", id = "uuid:00000000-0000-0000-0000-000000000000"))),
+        )
+        compose.waitForIdle()
+        val label = "Samsung Q60AA 85 · QE85Q60AAUXXN"
+        compose.onNodeWithText(label).performScrollTo()
+        assertNotCut(compose.onNodeWithText(label, useUnmergedTree = true), "The TV found")
+        assertTrue(compose.onAllNodesWithText(CONNECT_SAMSUNG).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(ENTER_SAMSUNG_ADDRESS).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().assertIsNotEnabled()
+        // A typed address must be on the home network.
+        compose.onNodeWithText(SAMSUNG_ADDRESS_LABEL).performTextInput("tv.example.com")
+        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(TvRules.samsungAddressProblem("tv.example.com")!!).performScrollTo()
 
         graph.settings.update { it.copy(samsungHost = "192.168.1.54", samsungName = "Samsung Q60AA 85", samsungPaired = true) }
         compose.waitForIdle()
