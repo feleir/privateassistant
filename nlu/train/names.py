@@ -44,6 +44,13 @@ holiday|away|vacation|welcome home|arrive home|leaving|nap|siesta|late night|mid
 arctic|tropical|ocean|forest|savanna|aurora|lava|ember|velvet|neon|lounge|jazz|concert|presentation|
 movie marathon|sunday morning|lazy sunday|rainy day|winter evening|summer night""".replace("\n", "").split("|")
 
+# Rooms, light groups and scenes named after a device in them: the owner's group "TV" is the lights in the
+# TV area, and their scene "TV" too. In a lights request such a name always has a light or room word after it
+# ("the tv lights", "the tv area"), in a scene request "scene" or "mode" ("the tv scene"); said on its own,
+# "the tv" is the TV (the device slot) and "the fan" another device ("other"). Never held out: the owner's
+# own name has to be trained on.
+DEVICE_NAMES = "tv|tv|tv|tv|tv|tv|telly|television|fan|computer|projector|radio|speaker|playstation|xbox".split("|")
+
 APPS = """netflix|youtube|prime video|amazon prime|prime|disney plus|disney|spotify|plex|kodi""".split("|")
 
 PLACES = """paris|london|new york|berlin|madrid|rome|lisbon|dublin|edinburgh|glasgow|manchester|liverpool|leeds|bristol|

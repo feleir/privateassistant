@@ -36,7 +36,8 @@ tasks.register<JavaExec>("eval") {
     description = "Runs the assistant evaluation against a sample home (command model only)."
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("dev.privateassistant.assistant.eval.EvalMain")
-    systemProperty("nlu.model", nluModel)
+    // -Pnlu=/path/dir scores other weights, as for evalBlind.
+    systemProperty("nlu.model", project.findProperty("nlu") as String? ?: nluModel)
     args(
         "--cases", "builtin", "--cases", rootProject.file("nlu/data/handwritten-test.json").path,
         "--cases", rootProject.file("nlu/data/ask-nothing-test.json").path,

@@ -1,6 +1,10 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.assistant.CommandPlanner.Plan
+import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.TvApp
@@ -210,5 +214,38 @@ class CommandPlannerTest {
         // Catalog apps the household hasn't used yet are known too; anything else still goes to the model.
         assertEquals(ToolCall("open_tv_app", jsonArgs("app" to "hbo")), call(open("hbo")))
         assertIs<Plan.Model>(open("front door"))
+    }
+
+    /** The owner's home has a light group, a room and a scene called "TV" besides the TV (nlu/data/tv-names-home.json). */
+    private val tvNamedHome = devices + listOf(
+        Device("casambi:unit:20", "TV light 1", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(on = true, level = 0.5f), room = "TV"),
+        Device("casambi:group:20", "TV", DeviceKind.LIGHT_GROUP, setOf(Capability.ON_OFF, Capability.DIM), room = "TV", memberIds = listOf("casambi:unit:20")),
+        Device("casambi:scene:20", "TV", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
+    )
+
+    /** When the model says lights, the home's light group called "TV" is meant; in a home without one, the TV is not a light. */
+    @Test
+    fun aLightsReadingOfTheTvsNameIsTheLightGroupOfThatName() {
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off", "target" to "tv")), call(plan("lights_off", "target" to "tv", devices = tvNamedHome)))
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "off", "target" to "the tv")), call(plan("lights_off", "target" to "the tv", devices = tvNamedHome)))
+        // A lights_on reading: the group's exact name beats the scene's, as for any room and scene.
+        assertEquals(ToolCall("control_lights", jsonArgs("action" to "on", "target" to "tv")), call(plan("lights_on", "target" to "tv", devices = tvNamedHome)))
+        assertIs<Plan.Model>(plan("lights_off", "target" to "tv"))
+        // The TV's own readings stay the TV's, and the scene's the scene's.
+        assertEquals(ToolCall("control_tv", jsonArgs("action" to "off")), call(plan("tv_off", "device" to "tv", devices = tvNamedHome)))
+        assertEquals(ToolCall("activate_scene", jsonArgs("scene" to "TV")), call(plan("scene_activate", "scene" to "tv", devices = tvNamedHome)))
+    }
+
+    /**
+     * "set the TV lights to 30 percent" read as {device: "tv", target: "lights"}: the model marked the TV inside a
+     * lights request, so "lights" is not the whole target. It set every light; now the language model gets it.
+     */
+    @Test
+    fun aLightsReadingThatAlsoMarksTheTvGoesToTheLanguageModel() {
+        assertIs<Plan.Model>(plan("lights_set_brightness", "device" to "tv", "target" to "lights", "level" to "30 percent", devices = tvNamedHome))
+        assertIs<Plan.Model>(plan("lights_off", "device" to "tv", "target" to "lights", devices = tvNamedHome))
+        assertIs<Plan.Model>(plan("lights_off", "device" to "tv"))
+        // The marker still only marks the TV for the TV's own intents.
+        assertTrue(call(plan("tv_open_app", "app" to "mubi", "device" to "tv", devices = tvNamedHome)).args.toString().contains("mubi"))
     }
 }
