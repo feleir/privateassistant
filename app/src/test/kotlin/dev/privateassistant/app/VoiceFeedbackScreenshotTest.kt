@@ -277,7 +277,7 @@ class VoiceFeedbackScreenshotTest {
         compose.onNodeWithText("Spotlight").performClick()
         compose.waitForIdle()
         assertEquals("spotlight", graph.settings.value.voiceFeedback)
-        compose.onNodeWithText("Full screen (recommended)").performClick()
+        compose.onNodeWithText("Full screen").performClick()
         compose.waitForIdle()
         assertEquals("wash", graph.settings.value.voiceFeedback)
         shot("70-voice-settings-paper")

@@ -21,13 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -341,13 +337,15 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
 private fun DisplayPage(graph: AppGraph, onSection: (SettingsSection) -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     SubHeading("Theme")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val night = Palettes.all.firstOrNull { it.key == settings.nightTheme && !it.isLight } ?: Palettes.Midnight
-        ThemeSwatch("Automatic", Palettes.Paper, night, settings.theme == Palettes.AUTO, Modifier.weight(1f)) {
-            graph.settings.update { it.copy(theme = Palettes.AUTO) }
-        }
-        for (palette in Palettes.all) {
-            ThemeSwatch(palette.name, palette, null, settings.theme == palette.key, Modifier.weight(1f)) {
+    val night = Palettes.all.firstOrNull { it.key == settings.nightTheme && !it.isLight } ?: Palettes.Midnight
+    // Automatic first (no palette of its own), then each theme.
+    PictureChoices(listOf<Palette?>(null) + Palettes.all) { palette, modifier ->
+        if (palette == null) {
+            ThemeSwatch("Automatic", Palettes.Paper, night, settings.theme == Palettes.AUTO, modifier) {
+                graph.settings.update { it.copy(theme = Palettes.AUTO) }
+            }
+        } else {
+            ThemeSwatch(palette.name, palette, null, settings.theme == palette.key, modifier) {
                 // Automatic uses whichever dark theme the household picked last.
                 graph.settings.update { it.copy(theme = palette.key, nightTheme = if (palette.isLight) it.nightTheme else palette.key) }
             }
@@ -416,18 +414,13 @@ private fun ShareDiagnosticsButton(graph: AppGraph, health: List<HealthItem>) {
     }
 }
 
-/** A small picture of a theme: its background, a card, a lit room and its accents, so the choice is made by eye. */
+/**
+ * A small picture of a theme: its background, a card, a lit room and its accents, so the choice is made by eye.
+ * The card around it ([PictureChoice]) is the one Home layout and Voice feedback use too.
+ */
 @Composable
 private fun ThemeSwatch(name: String, palette: Palette, second: Palette?, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(Dim.ControlRadius))
-            .background(Ink.Raised)
-            .then(if (selected) Modifier.border(3.dp, Ink.Text, RoundedCornerShape(Dim.ControlRadius)) else Modifier)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    PictureChoice(name, selected, modifier, onClick = onClick) {
         Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp))) {
             for (p in listOfNotNull(palette, second)) {
                 Row(Modifier.weight(1f).fillMaxHeight().background(Color(p.background)).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -440,11 +433,6 @@ private fun ThemeSwatch(name: String, palette: Palette, second: Palette?, select
                     }
                 }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // The tick is decoration for a screen reader: the card already announces "selected".
-            if (selected) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -491,20 +491,6 @@ fun speechSummary(graph: AppGraph): String {
     return "$engine · $voice"
 }
 
-/** Settings → Display → Voice feedback: how the screen shows a voice request. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun VoiceFeedbackOptions(graph: AppGraph) {
-    val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val feedback = VoiceFeedbackStyle.fromKey(settings.voiceFeedback)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (style in VoiceFeedbackStyle.entries) {
-            ChoiceChip(style.label + if (style == VoiceFeedbackStyle.DEFAULT) " (recommended)" else "", feedback == style, { graph.settings.update { it.copy(voiceFeedback = style.key) } })
-        }
-    }
-    Note(feedback.description)
-}
-
 /** The Units choice in plain words. */
 val MeasurementSystem.label: String
     get() = when (this) {
@@ -562,20 +548,6 @@ const val LOOKUP_STEP_ON =
 const val LOOKUP_STEP_OFF = "Off: the assistant says it can't look things up, and nothing leaves the tablet."
 const val LOOKUP_STEP_NOTE =
     "Lights, the TV, timers and lists never depend on this. You can change it later in Settings → Tablet & privacy → Privacy."
-
-/** Settings → Display → Home layout: what Home puts first. Every layout has the same rooms, scenes, timers and lists. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun HomeLayoutOptions(graph: AppGraph) {
-    val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val layout = HomeLayout.fromKey(settings.homeLayout)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (option in HomeLayout.entries) {
-            ChoiceChip(option.label, layout == option, { graph.settings.update { it.copy(homeLayout = option.key) } })
-        }
-    }
-    Note(layout.description)
-}
 
 /** Which recogniser turns speech into text, and whether Android's is ready to be used. */
 @OptIn(ExperimentalLayoutApi::class)

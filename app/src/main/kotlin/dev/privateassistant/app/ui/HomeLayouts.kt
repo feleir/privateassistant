@@ -104,6 +104,23 @@ enum class HomeLayout(val key: String, val label: String, val description: Strin
 }
 
 /**
+ * The measures that decide where each layout puts things. Home and its miniatures in Settings → Display →
+ * Home layout ([HomeLayoutPicture]) both read them, so a change here shows in the picture too.
+ */
+internal object HomeGeometry {
+    /** Rooms first: the clock's column beside the room cards. */
+    val ClassicClockColumn = 352.dp
+    /** Clock first: the reading side (clock and what is happening) and the acting side (strip, scenes, rooms). */
+    const val ClockFirstReading = 0.55f
+    const val ClockFirstActing = 0.45f
+    val ClockFirstGap = Dim.Pad + Dim.Gap
+    /** Clock first: the tallest a room row grows. */
+    val RoomRowMax = 96.dp
+    /** Bands: the row of room tiles at the foot. */
+    val BandsTiles = 152.dp
+}
+
+/**
  * One entry of Home's quiet connection strip: the normal state of something the tablet depends on, in
  * words ("Lights · 3 on", "TV · off", "Listening"). There is deliberately no warning state: real faults
  * are the fault line's job ([homeFault]), and lights that don't answer are never a problem on Home.
@@ -249,7 +266,7 @@ private fun rememberMinute(): LocalDateTime {
 private fun LocalDateTime.millis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 /** The accent of a lit room: amber by day, the warm night edge after 22:00. Used as a thin bar only. */
-private val litAccent: Color get() = if (Ink.palette.night) Color(Palettes.NIGHT_LIT_EDGE) else Ink.LightOn
+internal val litAccent: Color get() = if (Ink.palette.night) Color(Palettes.NIGHT_LIT_EDGE) else Ink.LightOn
 
 /** A − B layout: Clock first. */
 @Composable
@@ -267,10 +284,10 @@ internal fun ClockFirstHome(m: HomeModel) {
 private fun ClockFirstWide(m: HomeModel, now: LocalDateTime, hasNow: Boolean) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
         m.fault?.let { fault -> FaultLine(fault) { m.onOpenSettings(fault.section) } }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad + Dim.Gap)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HomeGeometry.ClockFirstGap)) {
             // Reading side: the clock is the largest thing on the screen; under it only what is happening.
             Column(
-                Modifier.weight(0.55f).fillMaxHeight(),
+                Modifier.weight(HomeGeometry.ClockFirstReading).fillMaxHeight(),
                 verticalArrangement = if (hasNow) Arrangement.spacedBy(Dim.Pad) else Arrangement.spacedBy(Dim.Pad, Alignment.CenterVertically),
             ) {
                 ClockFace(now, m, large = true)
@@ -286,7 +303,7 @@ private fun ClockFirstWide(m: HomeModel, now: LocalDateTime, hasNow: Boolean) {
                 }
             }
             // Acting side: how things are, the scenes, then the rooms as a short list.
-            Column(Modifier.weight(0.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+            Column(Modifier.weight(HomeGeometry.ClockFirstActing).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 ConnectionStrip(m.chips(), m::open, m::openLabel)
                 ScenesAndRooms(m)
             }
@@ -470,7 +487,7 @@ private fun RoomRows(m: HomeModel, modifier: Modifier) {
         val columns = if (twoAcross) 2 else 1
         val rows = m.rooms.chunked(columns)
         val fits = share(rows.size) >= 72.dp
-        val height = if (fits) min(share(rows.size), 96.dp) else 88.dp
+        val height = if (fits) min(share(rows.size), HomeGeometry.RoomRowMax) else 88.dp
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().then(if (fits) Modifier else Modifier.verticalScroll(scroll)), verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in rows) {
@@ -546,7 +563,7 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
 /** The rooms as one row of small tiles at the foot of the screen; more than six scroll sideways. */
 @Composable
 private fun RoomTiles(m: HomeModel) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(152.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(HomeGeometry.BandsTiles)) {
         val gap = 12.dp
         val n = m.rooms.size
         val share = (maxWidth - gap * (n - 1)) / n

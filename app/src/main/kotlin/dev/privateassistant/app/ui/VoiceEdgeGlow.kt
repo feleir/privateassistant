@@ -10,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +61,6 @@ import kotlin.math.sin
 @Composable
 fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
     val motion = actions.motion
-    val night = voiceAtNight
     val level = rememberVoiceLevel(v.level, motion)
     val wake = rememberWake(v.stage == VoiceStage.LISTENING, motion)
     val peak = rememberPeak(v.reply, v.stage == VoiceStage.DONE, motion)
@@ -72,8 +70,6 @@ fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
     // The page dims at once behind the band (the band itself is there from the first frame).
     val dim = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { dim.animateTo(1f, if (motion) tween(120) else snap()) }
-    // Dim enough that the dashboard is a backdrop, not something to read: a little more in the middle, where the words are.
-    val scrim = if (night) 0.9f else 0.88f
 
     val spin = if (motion) {
         val t = rememberInfiniteTransition(label = "edge")
@@ -85,35 +81,8 @@ fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
     val (drift, comet, breath) = spin
 
     Box(Modifier.fillMaxSize()) {
-        val page = Ink.Background
-        Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(page.copy(alpha = scrim)).drawBehind {
-                drawRect(Brush.radialGradient(listOf(page.copy(alpha = 0.85f), page.copy(alpha = 0f)), center, size.width * 0.42f))
-            },
-        )
-        Canvas(Modifier.fillMaxSize()) {
-            // At night the band is dimmer and thinner, never a flash: still plain to see in a dark kitchen.
-            val glow = if (night) 0.7f else 1f
-            val u = 1.dp.toPx()
-            // Listening for a follow-up: the still band answers the voice a little.
-            val follow = if (v.followUp) level * (if (night) 24f else 40f) else 0f
-            when (v.stage) {
-                VoiceStage.LISTENING -> {
-                    val breathing = 6f * sin(breath * 2 * PI).toFloat()
-                    val bloom = (1f - wake)
-                    val depth = (18f + breathing + level * 100f + bloom * 180f) * u * (if (night) 0.75f else 1f)
-                    edgeGlow(accent, depth, glow * (0.85f + 0.15f * level + 0.3f * bloom).coerceAtMost(1f), drift, sharpness = 1f)
-                }
-                VoiceStage.HEARD, VoiceStage.WORKING -> edgeGlow(accent, 48f * u, glow, comet, sharpness = 3f, floor = 0.3f)
-                VoiceStage.PREPARING -> edgeProgress(accent, 28f * u, glow, progress)
-                VoiceStage.DONE -> {
-                    val swell = if (motion) sin(PI * peak.toDouble()).toFloat().coerceAtLeast(0f) else 0.4f
-                    edgeGlow(accent, (22f + swell * (if (night) 40f else 110f) + follow) * u, glow, 0.12f, sharpness = 0f)
-                }
-                VoiceStage.ANSWER -> edgeGlow(accent, (14f + follow) * u, glow * 0.8f, 0.12f, sharpness = 0f)
-                VoiceStage.MISSED, VoiceStage.PROBLEM -> edgeGlow(accent, 12f * u, glow * 0.7f, 0.12f, sharpness = 0f)
-            }
-        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.edgeScrim())
+        Canvas(Modifier.fillMaxSize()) { edgeBand(v.stage, v.followUp, accent, level, wake, peak, progress, drift, comet, breath, motion) }
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 160.dp).widthIn(max = 1040.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -130,6 +99,53 @@ fun EdgeGlowFeedback(v: VoiceView, actions: VoiceActions) {
             if (v.stage == VoiceStage.PREPARING) PreparingBar(progress, seconds, accent, Ink.Raised, Modifier.width(640.dp))
         }
         VoiceButtons(v, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 56.dp))
+    }
+}
+
+/** Dims the dashboard enough that it is a backdrop, not something to read: a little more in the middle, where the words are. */
+internal fun Modifier.edgeScrim(): Modifier = drawBehind {
+    val page = Ink.Background
+    drawRect(page.copy(alpha = if (voiceAtNight) 0.9f else 0.88f))
+    drawRect(Brush.radialGradient(listOf(page.copy(alpha = 0.85f), page.copy(alpha = 0f)), center, size.width * 0.42f))
+}
+
+/**
+ * The band round the screen's edge for one frame: the drawing of [EdgeGlowFeedback], also used at small scale by
+ * the Voice feedback choice in Settings ([VoiceFeedbackPicture]).
+ */
+internal fun DrawScope.edgeBand(
+    stage: VoiceStage,
+    followUp: Boolean,
+    accent: Color,
+    level: Float,
+    wake: Float,
+    peak: Float,
+    progress: Float,
+    drift: Float,
+    comet: Float,
+    breath: Float,
+    motion: Boolean,
+) {
+    // At night the band is dimmer and thinner, never a flash: still plain to see in a dark kitchen.
+    val glow = if (voiceAtNight) 0.7f else 1f
+    val u = 1.dp.toPx()
+    // Listening for a follow-up: the still band answers the voice a little.
+    val follow = if (followUp) level * (if (voiceAtNight) 24f else 40f) else 0f
+    when (stage) {
+        VoiceStage.LISTENING -> {
+            val breathing = 6f * sin(breath * 2 * PI).toFloat()
+            val bloom = (1f - wake)
+            val depth = (18f + breathing + level * 100f + bloom * 180f) * u * (if (voiceAtNight) 0.75f else 1f)
+            edgeGlow(accent, depth, glow * (0.85f + 0.15f * level + 0.3f * bloom).coerceAtMost(1f), drift, sharpness = 1f)
+        }
+        VoiceStage.HEARD, VoiceStage.WORKING -> edgeGlow(accent, 48f * u, glow, comet, sharpness = 3f, floor = 0.3f)
+        VoiceStage.PREPARING -> edgeProgress(accent, 28f * u, glow, progress)
+        VoiceStage.DONE -> {
+            val swell = if (motion) sin(PI * peak.toDouble()).toFloat().coerceAtLeast(0f) else 0.4f
+            edgeGlow(accent, (22f + swell * (if (voiceAtNight) 40f else 110f) + follow) * u, glow, 0.12f, sharpness = 0f)
+        }
+        VoiceStage.ANSWER -> edgeGlow(accent, (14f + follow) * u, glow * 0.8f, 0.12f, sharpness = 0f)
+        VoiceStage.MISSED, VoiceStage.PROBLEM -> edgeGlow(accent, 12f * u, glow * 0.7f, 0.12f, sharpness = 0f)
     }
 }
 

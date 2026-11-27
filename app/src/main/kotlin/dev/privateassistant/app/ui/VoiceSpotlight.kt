@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -46,6 +47,12 @@ import kotlin.math.sin
 /** Where the assistant bar's microphone button sits on the 1280×800 dp dashboard, as fractions of the screen. */
 private const val MIC_X = 150f / 1280f
 private const val MIC_Y = 748f / 800f
+
+/** The card's size and shape, and the dimmed room round it; also drawn small by the Voice feedback choice in Settings. */
+internal val SpotlightCardWidth = 1040.dp
+internal val SpotlightCardHeight = 600.dp
+internal val SpotlightCardShape = RoundedCornerShape(40.dp)
+internal fun spotlightScrim(night: Boolean): Color = Color(0xFF05070A).copy(alpha = if (night) 0.84f else 0.78f)
 
 /**
  * Direction C, "Spotlight": the room's screen goes dark around one large card that grows out of the microphone
@@ -82,13 +89,13 @@ fun SpotlightFeedback(v: VoiceView, actions: VoiceActions) {
         val screenW = maxWidth
         val screenH = maxHeight
         // The dark is a dimmed room, not a blackout: a little of the dashboard shows through.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (grow.value * 2f).coerceAtMost(1f) }.background(Color(0xFF05070A).copy(alpha = if (night) 0.84f else 0.78f)))
-        val cardW = 1040.dp
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (grow.value * 2f).coerceAtMost(1f) }.background(spotlightScrim(night)))
+        val cardW = SpotlightCardWidth
         val cardTall = v.stage == VoiceStage.ANSWER
-        val cardH = if (cardTall) 700.dp else 600.dp
+        val cardH = if (cardTall) 700.dp else SpotlightCardHeight
         val left = (screenW - cardW) / 2
         val top = (screenH - cardH) / 2
-        val shape = RoundedCornerShape(40.dp)
+        val shape = SpotlightCardShape
         Column(
             Modifier
                 .align(Alignment.Center)
@@ -139,18 +146,21 @@ fun SpotlightFeedback(v: VoiceView, actions: VoiceActions) {
 /** Bars from the voice level history, mirrored about the middle line, newest on the right. */
 @Composable
 private fun Waveform(history: FloatArray, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val n = history.size
-        val gap = size.width / n
-        val bar = gap * 0.55f
-        val mid = size.height / 2
-        for (i in 0 until n) {
-            // Older samples fade and shrink a little towards the left edge.
-            val age = i / (n - 1f)
-            val h = (size.height * 0.04f + size.height * 0.96f * history[i].coerceIn(0f, 1f).pow(0.8f)) * (0.55f + 0.45f * age)
-            val x = gap * i + gap / 2
-            drawLine(lerp(color.copy(alpha = 0.35f), color, age), Offset(x, mid - h / 2), Offset(x, mid + h / 2), strokeWidth = bar, cap = StrokeCap.Round)
-        }
+    Canvas(modifier) { waveform(history, color) }
+}
+
+/** The waveform's bars for one frame; also drawn small by the Voice feedback choice in Settings. */
+internal fun DrawScope.waveform(history: FloatArray, color: Color) {
+    val n = history.size
+    val gap = size.width / n
+    val bar = gap * 0.55f
+    val mid = size.height / 2
+    for (i in 0 until n) {
+        // Older samples fade and shrink a little towards the left edge.
+        val age = i / (n - 1f)
+        val h = (size.height * 0.04f + size.height * 0.96f * history[i].coerceIn(0f, 1f).pow(0.8f)) * (0.55f + 0.45f * age)
+        val x = gap * i + gap / 2
+        drawLine(lerp(color.copy(alpha = 0.35f), color, age), Offset(x, mid - h / 2), Offset(x, mid + h / 2), strokeWidth = bar, cap = StrokeCap.Round)
     }
 }
 
