@@ -94,6 +94,11 @@ class A11ySemanticsTest {
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true))
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Stop the assistant").assert(hasClickAction())
+        // While it talks with "Let me interrupt it" on (the default), the same button stops it and listens.
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "what is umami", reply = "Wikipedia says: umami is one of the five basic tastes.", micActive = true))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Stop the assistant and listen").assert(hasClickAction())
+        assertEquals("Stop the assistant", micButtonName(busy = true, voiceOff = false, interrupts = false))
         assertEquals("Turn on voice", micButtonName(busy = false, voiceOff = true))
     }
 
