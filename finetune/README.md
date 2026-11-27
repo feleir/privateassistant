@@ -131,6 +131,22 @@ PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cach
 9.7 s a step, 2 h 2 min, 3.3–4.6 GB of MPS memory, 10.3 GB peak footprint. Use `--bucket 32` for any long MPS run.
 Results: docs/MODEL-PLAN.md, "FunctionGemma data v3".
 
+**Round 4 (v4, 27 November):** the round 3 command exactly, on data v4 (acknowledgements answer `reply`, longer and
+more varied "everything except" lists; the built-in cases now include kitchen, "except" and acknowledgement cases, all
+held out):
+
+```
+finetune/generate_data.sh 24000 ~/.cache/privateassistant-finetune/compact4-train.jsonl 1 --format compact \
+    eval-blind/blind-eval.json eval-blind2/blind2-eval.json eval-blind3/blind3-eval.json
+finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact4-dev.jsonl 2 --format compact \
+    eval-blind/blind-eval.json eval-blind2/blind2-eval.json eval-blind3/blind3-eval.json
+# then train.py as in round 3 with --data .../compact4-train.jsonl --out .../runs/fg-v4, and convert with --prefill 32,64,128,256
+```
+
+When another job trains on the same Mac's MPS (the talker), take the shared lock around every MPS run:
+`until mkdir ~/.cache/privateassistant-finetune/gpu.lock 2>/dev/null; do sleep 60; done` and `rm -rf` it afterwards.
+Results: docs/MODEL-PLAN.md, "FunctionGemma data v4".
+
 ## Commands
 
 ```

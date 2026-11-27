@@ -39,6 +39,7 @@ class TrainingDataTest {
                     ex.calls.isNotEmpty() -> assertEquals(CompactCalls.Parsed.Calls(ex.calls), parsed, "${ex.say} -> $target")
                     target == CompactFormat.NOTHING -> assertEquals(CompactCalls.Parsed.Nothing, parsed)
                     target == CompactFormat.CHAT -> assertEquals(CompactCalls.Parsed.Chat, parsed)
+                    target == CompactFormat.REPLY -> assertEquals(CompactCalls.Parsed.Reply, parsed)
                     // A question, or a sentence the app speaks as written ("There's nothing I can undo.").
                     else -> assertTrue(parsed is CompactCalls.Parsed.Ask && (parsed.question.endsWith("?") || parsed.question.endsWith(".")), "${ex.kind}: $target")
                 }
@@ -139,6 +140,57 @@ class TrainingDataTest {
             }
         }
         assertTrue(checked > 40, "checked $checked")
+    }
+
+    /** Data v4: long lists too, one to three rooms kept, every other room once, in the prompt's order. */
+    @Test
+    fun exceptListsVaryInLengthAndFollowThePromptsRoomOrder() {
+        val gen = TrainingData(Random(29))
+        val lengths = HashMap<Int, Int>()
+        val keptCounts = HashMap<Int, Int>()
+        repeat(150) {
+            val (devices, config) = gen.home()
+            val rooms = devices.mapNotNull { it.room }.distinct()
+            for (ex in gen.examples(devices, config)) {
+                if (ex.kind != "lights_except") continue
+                val targets = ex.calls.map { it.args.str("target")!! }
+                assertEquals(rooms.filter { it in targets }, targets, "prompt order: ${ex.say}")
+                assertEquals(1, ex.calls.map { JsonObject(it.args - "target") }.distinct().size, "one change for every room: ${ex.say}")
+                lengths.merge(targets.size, 1, Int::plus)
+                keptCounts.merge(rooms.size - targets.size, 1, Int::plus)
+            }
+        }
+        assertTrue((4..6).all { (lengths[it] ?: 0) >= 20 }, "long answers: $lengths")
+        assertTrue((1..3).all { (keptCounts[it] ?: 0) >= 20 }, "rooms kept: $keptCounts")
+    }
+
+    /**
+     * Data v4: acknowledgements are `reply` (a short spoken reply, no tool, no lookup), alone and after an exchange;
+     * "no thanks" is `none`; thanks followed by a request is the request.
+     */
+    @Test
+    fun acknowledgementsAreAReplyNeverChat() {
+        val gen = TrainingData(Random(31))
+        val seen = HashMap<String, Int>()
+        repeat(80) {
+            val (devices, config) = gen.home()
+            for (ex in gen.examples(devices, config)) {
+                if (ex.kind !in setOf("thanks", "thanks_request", "chat", "dismiss")) continue
+                val words = TrainingData.normalise(ex.say)
+                when (ex.kind) {
+                    "thanks" -> {
+                        assertTrue(ex.calls.isEmpty(), ex.say)
+                        assertEquals(CompactFormat.REPLY, gen.compactNoCall(ex), ex.say)
+                    }
+                    "thanks_request" -> assertTrue(ex.calls.isNotEmpty(), ex.say)
+                    // Chat is for questions and conversation, not thanks.
+                    "chat" -> assertTrue(listOf("thank", "cheers").none { it in words }, "chat: ${ex.say}")
+                    "dismiss" -> if ("thank" in words) assertEquals(CompactFormat.NOTHING, gen.compactNoCall(ex), ex.say)
+                }
+                seen.merge(if (ex.kind == "thanks" && ex.history.isNotEmpty()) "thanks after" else ex.kind, 1, Int::plus)
+            }
+        }
+        assertTrue(listOf("thanks", "thanks after", "thanks_request").all { (seen[it] ?: 0) >= 10 }, seen.toString())
     }
 
     @Test
