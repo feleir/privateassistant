@@ -71,3 +71,69 @@ Where Android's recogniser is missing, the language is not offered, or its pack 
 - **Real voices.** Record a few household voices across the room and repeat the comparison. This is the measurement that matters.
 - **Streaming.** Feed Android while the person is still speaking, by opening the session at the wake phrase and writing each 100 ms chunk. The measured latency after the end of speech then falls to under 100 ms, against about 300 ms today. It needs the wake-phrase removal and the "only the wake phrase" case reworked for a stream.
 - **Moonshine Tiny against Base.** Base mishears about 40 % fewer words than Tiny for about 60 ms more per request. This is worth knowing for tablets without Android's recogniser.
+
+## Robustness for a Spanish speaker speaking English (27 November 2026)
+
+On the tablet the owner's "play" came out as "Blake", one "Pause the TV" as "A TV" (the first word lost, in a follow-up window), 3 of about 10 requests got Android's error 7 (no match) and went to Moonshine, and after an `adb install` with the tablet locked the wake word stayed deaf until someone opened the app. Four changes answer these. None of them adds a word list or a "blake → play" table: what a sentence means is still decided by the models. On-tablet checks for all four are in [TESTING.md](TESTING.md#speech-robustness).
+
+### Alternatives: the command model chooses among what Android heard
+
+`AndroidSpeech` asks for `EXTRA_MAX_RESULTS` = 5 (`Hypotheses.MAX`) and reads `SpeechRecognizer.CONFIDENCE_SCORES` from the same bundle, including the final partial result, which is where Android System Intelligence puts its final text. `Alternatives.from` keeps them best first, drops blank ones and repeats that differ only in capitals or punctuation, and treats -1 or a missing score as no score. Moonshine (sherpa-onnx) decodes greedily and offers no alternatives, so it gives one.
+
+`VoiceController` removes the wake phrase from every alternative (`Alternatives.requests`) and asks `Assistant.choose` (assistant module) which one to act on. Each alternative is read by the BERT command model and planned against the home and the conversation exactly as the request would be (`CommandPlanner`), without acting. That gives one of four kinds: **act** (a confident command the assistant would carry out at once, or an owner's routine phrase), **ask** (a question back), **decline** (the model's "nothing": talk not meant for the tablet), or **model** (the command model cannot place it, so it would go to FunctionGemma). The rules are in `Hypotheses`:
+
+1. The top hypothesis stands if it is *act*, *ask* or *decline*. A clear non-command is never swapped for a command: "she turned off the lights" (overheard) stays as it is even with "turn off the lights" among the alternatives, and "turn on the lamp" with two lamps asks which rather than guessing from an alternative.
+2. The top stands if the recogniser scored it 0.9 or more.
+3. Otherwise an alternative wins only if it is *act* with the command model's confidence at least 0.95 (above the table's 0.88), and, where the recogniser gave scores, at least half the top's score. Among several, the higher recogniser score × model confidence wins, and the earlier one wins a tie. Without scores, only the first three hypotheses count.
+4. **In a follow-up window** (no wake phrase, so the words may not be meant for the tablet) an alternative is taken only when the recogniser scored both it and the top, never on rank alone.
+
+The shipped command model reads "Blake" as `other` (0.999, so it would go to FunctionGemma) and "play" as `tv_play` (0.996), so "Blake, play, …" becomes "play". It reads "A TV" as `tv_on` at 0.667 (below the threshold, so *model*) and "Pause the TV" as `tv_pause` at 0.990. `ChooseHypothesisTest` checks these with the real model, and checks that choosing changes nothing in the home. Only the chosen text goes on to `Assistant.handle` and FunctionGemma, and it is what "You said" shows. A light the home does not have ("turn on the garage lights") is not *act*, however sure the reading, because the planner would ask about it.
+
+**Latency.** The top's reading is kept (`RecentReadings`, 8 entries) and reused when the request is handled, so a top that is understood (the usual case) costs nothing extra. When the top is *model*, the other alternatives are read side by side on the compute dispatcher. On the Mac (JVM, with other training jobs running, load average about 45) choosing among five hypotheses none of which is a command took a median of 46 ms (worst 97 ms). A single reading of a short sentence takes 10–30 ms there. The tablet logs `Voice: Chose alternative k of n in N ms` for every request with more than one alternative (positions and time only); TESTING.md says how to read it.
+
+**What could go wrong.** An alternative is chosen only when the top would have gone to the language model anyway. The new failure is therefore a *model* top that was really meant ("Blake" said to a person called Blake) turning into a command after the wake phrase. A playing TV is muted while the tablet listens, refusals and questions back are never overridden, and follow-up windows need the recogniser's own scores. The "what it heard" list (below) shows every choice, so false swaps can be counted in real use.
+
+**Error 7.** `AndroidSpeech` now logs `Recognition error N after M partial results` (counts only) when the service fails without a final text. The on-tablet check can then tell whether "no match" comes after partial text (the service giving up at the end) or with none at all (the audio not reaching it, or too quiet). The "what it heard" list records "Moonshine (Android: no match, error 7)" for those requests.
+
+### No lost first word in a follow-up window
+
+Before this change, once an answer had been said the app waited `FollowUp.ECHO_MS` (300 ms). Then the microphone loop noticed (up to 40 ms later), and then `AudioRecord.startRecording()` started capturing, after its own start-up delay (typically 50–200 ms with the echo canceller). Anything said in all of that time was lost. With "Pause the TV" started 300–400 ms after the answer, "pau" went and "-se the TV" came out as "A TV".
+
+Now the microphone starts recording as soon as the answer has been said (still never while the tablet talks), and `PreRoll` keeps that audio. The follow-up window opens once audio from `ECHO_MS` after the end of the answer has arrived, and it starts with everything captured since that fence, up to 0.8 s. The start-up delay and a late window no longer cut anything. Only the first 300 ms after the tablet stops is ignored, as before.
+
+**Why the tablet's own voice is not fed in.** Recording starts only after `Speaker.speak` has returned. The natural voice returns when the track's play head has reached the end, and the tablet's text-to-speech when it reports the utterance done. So the recording holds nothing from while the tablet talked. The first 300 ms after that are dropped, which covers the output delay and the room's echo, as `ECHO_MS` always did. The echo canceller (VOICE_COMMUNICATION and `AcousticEchoCanceler`) works on what is left.
+
+Which samples are past the fence is worked out from when each read returned. A sample was captured no later than the read that returned it, and the most prompt read gives the tightest bound. A read that came back late (the loop stalled, or audio waited in the buffer) therefore never makes older audio look newer. `PreRollTest` checks this with synthetic microphone audio whose sample values are their capture times. Nothing from before the fence comes out, with prompt or with late reads. The start of speech that began before the window opened does come out. The utterance cut from the window never reaches behind the fence. The wake-phrase case needed nothing new: the wake detector's ring buffer already seeds listening with audio from just before the wake phrase (`WakeSeed`).
+
+To check the margin on the tablet, the app logs the loudness the microphone heard between the end of each answer and its window: `Follow-up window: N ms of pre-roll; levels after the answer (rms x1000 per 100 ms): …`. If those levels are down at the room's quiet level by the second value, `ECHO_MS` could be shortened later. That needs this measurement first.
+
+Not covered: speech that starts while the tablet is still talking. That would need the microphone open over the tablet's voice (barge-in), which this app does not do.
+
+### Voice comes back by itself
+
+What Android allows (Android 14–16):
+
+- **Starting a foreground service from the background** has been restricted since Android 12. A `BOOT_COMPLETED`, `LOCKED_BOOT_COMPLETED` or `MY_PACKAGE_REPLACED` broadcast is one of the exemptions, so the service itself may start.
+- **The microphone is a while-in-use permission.** A foreground service started while the app is in the background does not get it, unless the service was started by a system component, from a notification or widget the user touched, by a `PendingIntent` from a visible app, by a device owner, by the app that provides the `VoiceInteractionService` (the default digital assistant), or by an app holding the privileged `START_ACTIVITIES_FROM_BACKGROUND`. Since Android 14 a service of type `microphone` started without it is refused (`startForeground` throws). Android 15 lists `microphone` among the types a `BOOT_COMPLETED` receiver may not start, restricted since 14. A sticky restart by the system is not an exemption either. So none of a boot, an update or a restarted process can start the wake word directly.
+- **Opening an activity from the background** is blocked too, but the **default home app** (`ROLE_HOME`) is exempt. That is not documented as a while-in-use exemption, so being the home app does not let the service take the microphone from the background. It does let the app put its dashboard in front, and an app in front may start the service.
+
+What the app does (`VoiceRestart`, `VoiceRecovery`):
+
+1. Whatever starts the process (an update, a reboot, an alarm, Android restarting it), `App.onCreate` asks 3 s later, and `BootReceiver` asks at once on `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`. If voice is switched on, the microphone is allowed and `VoiceService` is not running, the service is started (one try per 10 s).
+2. If Android refuses (the start throws, or `startForeground` does), the app is the tablet's home app, and the tablet is not in use (the screen is off, or the lock screen is showing), it brings the dashboard forward over the lock screen with the screen switched on (`ScreenWake.wake`, as the wake phrase does). The dashboard's `onStart` then starts the service in front. The screen goes off again after the usual timeout. This happens at most once a minute.
+3. Otherwise it posts a notification: "The wake phrase is not being listened for. Tap to open the assistant…". That covers a tablet where the app is not the home app, a second refusal within the minute, and a tablet in use (screen on and unlocked: someone may be in another app, which is also when Android is likeliest to have restarted this one for memory, and they are not pulled out of it). The notification goes when the service starts. If the dashboard itself was in front, Android recreates it and it starts voice on its own.
+
+So after an update or a restart the screen comes on by itself for one screen timeout. If the household finds that unwelcome at night, the alternative that needs no screen is to make the app the tablet's digital assistant (a `VoiceInteractionService`), which is a larger change. The JVM tests (`VoiceRestartTest`) cover the decisions, and check in Robolectric that the receiver, the process start and a refusal each do the right thing. Android's own refusal can only be seen on the tablet.
+
+### What it heard (opt-in)
+
+Settings → Voice → **Keep a list of what I heard (on this tablet only)**, off by default. While it is on, every spoken request is kept with:
+
+- its time, and whether it was a follow-up;
+- the recogniser's alternatives and scores, with the wake phrase removed, and which one was acted on;
+- which recogniser answered, and Android's error when Moonshine had to;
+- what was done: the command model or the language model, the outcome and the tools, never the answer.
+
+The last 50 are kept in `no_backup/heard/heard.json`. Settings → Voice → What I heard shows them, newest first, with **Clear the list**. Switching the setting off deletes the list.
+
+The list never reaches the log (only positions, counts and times are logged). It is in Android's no-backup folder, and the app's backup rules exclude everything anyway. The ordinary "Share diagnostics" report says only whether the list is on and how many requests it holds. **Share diagnostics with this list**, on the list's own page, adds it to the report unmasked, because the person sharing chose to.
