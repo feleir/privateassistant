@@ -177,8 +177,9 @@ class WakeTeacher(
     private suspend fun analyse(phrase: String, newTakes: List<FloatArray>, newOthers: List<FloatArray>) {
         _ui.value = TeachUi(stage = TeachUi.Stage.WORKING)
         val keep = settings.value.keepWakeRecordings
-        // With recordings kept, earlier sessions count too: teaching it again adds to what it knows.
-        val earlier = keep && store.load()?.phrase == phrase
+        // With recordings kept, earlier sessions count too (also one that made no profile): teaching it again adds to
+        // what it knows.
+        val earlier = keep && withContext(Dispatchers.IO) { store.recordingsPhrase() } == phrase
         val (oldTakes, oldOthers) = if (earlier) withContext(Dispatchers.IO) { store.recordings() } else emptyList<FloatArray>() to emptyList()
         val takes = (oldTakes + newTakes).takeLast(MAX_TAKES)
         val others = (oldOthers + newOthers).takeLast(MAX_OTHERS)
@@ -198,6 +199,8 @@ class WakeTeacher(
                 }.also {
                     // Counts and time only, never audio or what was said.
                     Log.i(TAG, "Taught: ${it.caught} of ${it.takes} caught, ${it.profile?.spellings ?: 0} spellings, ${(System.nanoTime() - started) / 1_000_000} ms")
+                    // Stage by stage, so a low count shows where the takes were lost; and how many were kept from before.
+                    Log.i(TAG, "Taught stages: ${it.stages.summary()}; ${oldTakes.size} takes and ${oldOthers.size} other clips from before, ${carriers.size} carriers")
                 }
             } finally {
                 model.release()
@@ -209,7 +212,8 @@ class WakeTeacher(
         }
         withContext(Dispatchers.IO) {
             outcome.profile?.let { store.save(it) }
-            if (keep && outcome.profile != null) store.keepRecordings(takes, others) else if (!keep) store.deleteRecordings()
+            // Kept whether or not a profile came of it: a poor result can then be added to, and looked into.
+            if (keep) store.keepRecordings(phrase, takes, others) else store.deleteRecordings()
         }
         refresh()
         if (outcome.profile != null) voice.restart()

@@ -90,7 +90,7 @@ def usable_variant(tokens, standard):
 
 
 def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6, standard_index=0, personal_min=None,
-              excluded=()):
+              excluded=(), standard_bar=None):
     """Chooses each keyword line's threshold from the enrolment scores (the app's WakeCalibration does the same).
 
     scores_pos[l][p], scores_neg[l][n]: the highest threshold at which line l fires on positive p / negative n.
@@ -103,17 +103,24 @@ def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6,
     personal_min: as the app's WakeCalibration.PERSONAL_MIN (0.25 since the wider beam): a personal line whose bar would
     be lower is dropped and the calibration run again without it. None keeps the behaviour the first results used.
 
+    standard_bar: as the app's WakeTraining.standardBar (0.25 at the slider's middle): the standard spelling listens at
+    that bar whatever the takes say, so its takes are measured against min(loudest negative, standard_bar - margin), and
+    a bar midway at or above standard_bar stays the default (None). None keeps the behaviour before 28 November.
+
     Returns (thresholds by line index, None meaning the default; caught positives; given-up positives)."""
     if personal_min is not None:
         excluded = set(excluded)
         while True:
-            th, caught, given_up = calibrate(scores_pos, scores_neg, lines, margin, t_min, t_max, standard_index, None, excluded)
+            th, caught, given_up = calibrate(scores_pos, scores_neg, lines, margin, t_min, t_max, standard_index, None, excluded,
+                                             standard_bar)
             low = {l for l, t in th.items() if l != standard_index and t is not None and t < personal_min}
             if not low:
                 return th, caught, given_up
             excluded |= low
     L, P = len(lines), len(scores_pos[0]) if scores_pos else 0
     negmax = [max(scores_neg[l]) if scores_neg[l] else 0.0 for l in range(L)]
+    if standard_bar is not None:
+        negmax[standard_index] = min(negmax[standard_index], standard_bar - margin)
     owner, given_up = {}, set()
     for p in range(P):
         seps = [scores_pos[l][p] - negmax[l] if l not in excluded else -1e9 for l in range(L)]
@@ -128,7 +135,7 @@ def calibrate(scores_pos, scores_neg, lines, margin=0.04, t_min=0.05, t_max=0.6,
         if l not in owner.values():
             continue
         low = min(scores_pos[l][p] for p in range(P) if scores_pos[l][p] - negmax[l] >= 2 * margin)
-        t = max((negmax[l] + low) / 2, min(t_min, low - margin))
-        thresholds[l] = min(t, t_max)
+        t = min(max((negmax[l] + low) / 2, min(t_min, low - margin)), t_max)
+        thresholds[l] = None if (l == standard_index and standard_bar is not None and t >= standard_bar) else t
     thresholds.setdefault(standard_index, None)
     return thresholds, len(owner), given_up
