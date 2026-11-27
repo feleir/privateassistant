@@ -204,7 +204,28 @@ acted (or answered) itself; everything else went to the language model. A **wron
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
 
-### Ask, nothing and corrections (iteration 10, shipped)
+### "Everything except" and "the other rooms" passed on (iteration 11, shipped, 27 November)
+
+Iteration 10 acted on two kinds of request that only the language model can answer (several rooms, one call each,
+docs/MODEL-PLAN.md "FunctionGemma data v4"): "switch everything off but leave the bedroom on" was read as "bedroom
+off", a wrong action, and "now the other rooms as well" after a lights command as a correction ("the other one": the
+last change taken back, then "Which one did you mean?"). Twelve `other` templates now cover both ("everything off
+except the X (and the Y)", "dim every room apart from the X", "leave the X on and turn everything else off", "the
+other rooms too", "the rest of the house"); `OTHER_GENERATED` 9,000 → 10,000 so the rest of `other` keeps its share.
+Same architecture, seed and settings. Dev 98.8% intent / 98.0% exact; int8 and float agree on 568 of 568.
+
+| Set | Handled without the language model, before → after | Wrong actions |
+|---|---|---|
+| eval/templates.json (now 590 cases, 551 in-domain) | 472 → 473 of the in-domain cases (the 25 new kitchen, except and thanks requests are passed on by design) | 0 |
+| hand-written test, 258 | 93.2% → 93.7% | 0 |
+| ask and nothing, 99 | 76.7% → 73.3% | 0 |
+
+Tested in `ExceptUnderstandingTest` (phrasings that are not the templates) and `AcknowledgementTest`: "thanks",
+"cheers", "great, thanks" and the like are passed on (FunctionGemma answers them `reply`), never declined or acted on.
+Two variants that also added acknowledgement templates to `other` were trained and discarded: each moved "dim the
+lamp" below the threshold (to the language model instead of asking which lamp), and one also a context follow-up.
+
+### Ask, nothing and corrections (iteration 10)
 
 Same architecture and settings (L4-H256, 3 epochs, lr 1.5e-4, seed 13), 83.8k generated sentences
 plus 12k CLINC150: `nothing` 3,048, `ask` 622, `correct_target` 1,598, `correct_other` 393,

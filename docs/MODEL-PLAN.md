@@ -646,6 +646,136 @@ architecture and file layout, 301 MB. `ModelCatalog.COMMAND` is unchanged; the o
 and lists (texts with trailing words, which list a bare "list" means), questions that name a routine's word ("sunset",
 "morning") as `chat` or a lookup, and longer "except" lists. Blind set 3 is now spent for tuning, like sets 1 and 2.
 
+### FunctionGemma data v4 (27 November 2026, Mac M2)
+
+One round with four parts: the scorer now tests what v3 added, "everything except" is trained longer and wider,
+acknowledgements ("thanks") get a short reply instead of a lookup, and two gates in front of FunctionGemma (the
+command model and the veto) no longer stop "everything except" before it reaches the model or the lights.
+
+**1. The scorer** (`assistant/.../eval/EvalRunner.kt`, `EvalSuite.kt`, `llmeval/.../Scoring.kt`):
+- **Kitchen tools registered**, as the app has them (`KitchenTools.all()`, metric), and judged by their answer, so
+  `amount=1/2` and `amount=0.5`, or `style="soft boiled"` and `style=soft`, count the same. Before, `convert_units`
+  and `cooking_time` were unknown tools in the evaluation: a kitchen answer counted as malformed and said "didn't
+  understand".
+- **State-aware mute:** the judged TV reports its mute flag (a TV that does not say is taken as not muted, as the
+  owner's TV does) and the mute key flips it, so mute and unmute differ by their effect, follow-ups included.
+- **An expected TV call that changes nothing** (the TV already on, or not muted) is judged by the call. Before, doing
+  nothing, or the opposite call that the tool also turns down, passed because neither changed anything. Lights stay
+  judged by effect (their tool always sends a command).
+- **`expectReply`** (new in the case format, implies `expectNothing`): an acknowledgement passes only with a reply
+  (`Outcome.REPLIED`), nothing done and nothing looked up.
+- **Built-in cases 552 → 590** (templates 435 → 469), all held out of the training data like the rest: 22 kitchen (10
+  conversions, 7 cooking times, 5 kitchen talk, recipe and missing-ingredient cases), 5 "everything except" and "the
+  other rooms", 8 acknowledgements and 4 cases next to them ("no thank you, I'm okay" declines, "cheers, now switch off
+  the X" is the request). "thanks, that's all" now expects a reply.
+- **Checked by hand** on fg-v3's runs with the new scorer: all 22 kitchen cases (right calls pass, `1/2` litre passes,
+  recipe and calorie questions pass as do-nothing), every "except" and thanks case, the mute case, all wrong actions on
+  the built-in set, and 25 random cases of the other categories; and on scripted answers (`EvalJudgeTest`,
+  `ScoringTest`): sugar for flour, hard for soft, mute for unmute, `none` for an already-unmuted TV, `chat` or `none`
+  for "thanks" all fail; the same calls in other words pass. Every verdict read was right. The scorer change alone
+  moves fg-v3's built-in model-alone score (it now fails the 8 acknowledgements it answers `chat` or `none`).
+
+**2. "Everything except" in the data** (`TrainingData.exceptRooms`): v3 was 73% exact on long except-lists in dev (a
+room dropped, repeated, or the kept room switched too). v4: one to three rooms kept (60 / 30 / 10%), on, off, dim,
+brighten and a level, two or more examples a home and more in homes with many rooms, always the other rooms in the
+order of the prompt's "Rooms:" line. 950 examples (v3: 328), 535 of them with four to six calls; "the other rooms"
+after a command for one or two rooms, 352.
+
+**Two gates fixed on the way** (found by scoring the new built-in "except" cases; no blind case was read):
+- **The veto** blocked every "everything except" answer in the app: each call names a room the user did not say.
+  `ActionVeto.allowed` now checks a round of calls: light calls that are exactly the home's rooms the user did not
+  name, while the user named all the others, pass together ("every room but what was said"); anything else is checked
+  call by call, as before. This is validation of the calls' shape, not a reading of the request.
+- **The command model** read "switch everything off but leave the bedroom on" as "bedroom off" (a wrong action) and
+  "now the other rooms as well" as a correction (the last change undone, then "which one?"). Both kinds are now
+  `other` templates (`nlu/train/templates.py`), so FunctionGemma answers them; retrained with the same seed and
+  settings. `:assistant:eval`: 0 wrong actions on all three sets; handled without the language model 473 of 551
+  in-domain built-in cases (472 before; the 25 new kitchen, except and thanks requests are passed on by design),
+  hand-written 93.7% (93.2%), ask-and-nothing 73.3% (76.7%). Two further retrains that also added acknowledgement
+  templates were discarded: each moved "dim the lamp" below the threshold (one also broke a context follow-up). The command model never
+  had an acknowledgement intent: it passes "thanks", "cheers", "great, thanks" on (tested); "nice one" and a few
+  others are below its threshold and go on too.
+
+**3. Acknowledgements** (the owner's decision): "thanks", "thank you", "cheers", "great, thanks" get a short reply
+and call no tool. Until v4 they trained to `chat`, which the app now looks up (on the tablet, v3: "thanks" → "Sorry, I
+couldn't find an answer to that."). Data v4 teaches a fifth answer, **`reply`** (`CompactFormat.REPLY`), for
+acknowledgements alone, with openers and closers ("ok, thanks, that's all"), and after a command, a question or a
+lookup: 509 examples; "no thanks" stays `none`, and thanks followed by a request is the request (90). In the app
+`reply` becomes `Outcome.REPLIED`: the reply writer (the talker, when "Word replies with the talker" is on) words it
+from the request alone (`ReplyInput` with no steps, rendered "Request: thanks / Results: / Reply:", checked by
+`ReplyGuard`), otherwise "You're welcome." (`ACKNOWLEDGEMENT_REPLY`). No lookup, no tool, no word list; a follow-up
+window is not reopened after it. The short prompt is unchanged (v3 and v4 read the same prompt), so `reply` is
+learnt from the data alone; v3 never says it.
+
+**Counts** (24,000 training requests, seed 1; 1,500 dev, seed 2; built-in cases and blind sets 1–3 held out, 2,128
+dropped as evaluation requests):
+
+| | data v3 | data v4 |
+|---|---|---|
+| Calls | 16,600 (69.2%) | 16,537 (68.9%) |
+| `none` | 3,914 (16.3%) | 3,736 (15.6%) |
+| `ask(...)` | 2,061 (8.6%) | 1,898 (7.9%) |
+| `chat` | 1,425 (5.9%) | 1,320 (5.5%) |
+| `reply` | – | 509 (2.1%) |
+
+**Training:** exactly round 3's command (batch 2 × 16, watermark 0.8, `--bucket 32`, lr 3e-5 cosine, one epoch, 750
+steps, from the base checkpoint), under the shared GPU lock. 222 minutes, 17.8 s a step (v3: 9.7 s; the Mac was shared
+with two command-model retrains, the scoring of fg-v3 and another agent's jobs, load average up to 80), 3.5–4.5 GB of
+MPS memory, peak footprint 10.1 GB, no skipped steps. Conversion with `--prefill 32,64,128,256`: 1.6 minutes, 8.3 GB
+peak, 301 MB (300,822,656 bytes), `runs/fg-v4-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`, SHA-256
+`bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826`.
+
+**Dev** (`dev_eval.py`, exact / same outcome): 
+
+| | fg-v3 | **fg-v4** |
+|---|---|---|
+| v4 dev split | 93.8% / 96.0% | **97.5% / 99.1%** |
+| … "everything except" (59) | 53% / 69% | **92% / 93%** |
+| … acknowledgements (32) | 0% / 0% (it says `chat`) | **100% / 100%** |
+| v3 dev split | **97.4% / 98.9%** | 96.7% / 98.2% |
+| … "everything except" (22) | 73% / 82% | **91% / 91%** |
+
+What fg-v4 still gets wrong on "except" lists (5 of 59): a room repeated or dropped, in short and long answers alike.
+On the v3 split it loses 0.7 points of outcome, spread over single cases (an alias app, a cooking time asked as
+"time for salmon?", "a new day, let's go" as Good morning).
+
+**llmeval**, v3 and v4 under the same scorer, command model and veto (all of the above), Mac M2, CPU:
+
+| Right / wrong actions / rest (declined, asked or other misses) | fg-v3 (`069e2b9b…`) | **fg-v4** (`bc604ded…`) |
+|---|---|---|
+| Built-in 590, model alone | 525 / 3 / 62 | **528** / 6 / **56** |
+| Built-in 590, whole stack | 568 / 2 / 20 | **580 / 0 / 10** |
+| Blind set 2 (154), model alone | **130** / 6 / **18** | 127 / **5** / 22 |
+| Blind set 2 (154), whole stack | 135 / 7 / 12 | **136 / 6** / 12 |
+| Blind set 3 (197), model alone | 149 / 8 / 40 | **151 / 7 / 39** |
+| **Blind set 3 (197), whole stack** | 159 / 6 / 32 | **162 / 5 / 30** |
+| … wrong on do-nothing (blind set 3, whole stack) | 4 of 73 | 4 of 73 |
+| Malformed (refused, nothing done), built-in alone / blind set 3 alone | 4 / 3 | 7 / 8 |
+
+Under the old scorer and gates fg-v3 had 155 / 8 on blind set 3 (whole stack): the veto and command-model fixes alone
+take it to 159 / 6. Times are not comparable between the two columns (fg-v3 was scored while fg-v4 trained).
+Blind set 3 was used a second time, for these totals only (eval-blind3/README.md); blind set 2 likewise.
+
+On the built-in cases (which may be read), fg-v4 in the whole stack answers all 8 acknowledgements as written
+(`REPLIED`, "You're welcome.", no tool, no lookup), all 5 "except" cases, all 22 kitchen cases. Its 6 wrong actions
+with the model alone are routine words again ("what time do I have to get up" and "ok I'm up" ran Good morning, "I'm
+going to bed, switch everything off" ran Goodnight), "a bit brighter" with nothing before it as TV volume up, "and the
+garage?" after the dining room as the dining room again, and one "except" answer that also switched off a kept room;
+the command model answers all of them first in the whole stack. Its malformed answers are invented arguments
+(`timer action=stop`, `run_routine … day=tomorrow`), refused by the schema check: nothing is done.
+
+**Recommendation: ship fg-v4, together with this branch's code.** In the whole stack, which is what the app runs, it is
+better than fg-v3 on all three sets under the same scorer (built-in 580 / 0 against 568 / 2, blind set 2 136 / 6
+against 135 / 7, blind set 3 162 / 5 against 159 / 6), and it does the two things asked: "thanks" is answered with no
+tool and no lookup, and "everything except" lists are exact in 92% of the v4 dev cases (fg-v3: 53%). Model alone it is mixed
+(blind set 2: 3 fewer right, 1 fewer wrong action; built-in: 3 more wrong actions on routine words), which the command
+model covers. **It needs this branch:** without the `reply` parser fg-v4's acknowledgements are "unknown tool" and say
+"didn't understand", and without the veto change its "except" answers are blocked. Check speed and memory on the
+tablet (same architecture and layout as fg-v3, 301 MB, so they should match). `ModelCatalog.COMMAND` is unchanged;
+the owner pins it. For data v5: routine words in questions and statements ("what time do I have to get up", "ok I'm
+up", "a new day"), long except-lists in big homes, invented timer and reminder actions, and a new blind set (sets 2
+and 3 are now used for two decisions each).
+
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
 The owner's target pipeline is: command model, then FunctionGemma 270M (fine-tuned, kept loaded) for the tool calls,
