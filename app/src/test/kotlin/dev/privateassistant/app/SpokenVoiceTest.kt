@@ -227,11 +227,33 @@ class SpokenVoiceTest {
         assertNull(TabletVoices.of(listOf(voice("en-us-x-net-network", "en-US", network = true)), null).pick(null))
     }
 
+    /** Seven steps from 0.8 to 1.5, Normal in the middle; both voices take the same number (1.0 normal). */
     @Test
-    fun speakingSpeedHasThreeSteps() {
+    fun speakingSpeedHasSevenSteps() {
+        assertEquals(listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.35f, 1.5f), SpeakingSpeed.entries.map { it.rate })
         assertEquals(SpeakingSpeed.NORMAL, SpeakingSpeed.of(1.0f))
-        assertEquals(SpeakingSpeed.SLOWER, SpeakingSpeed.of(SpeakingSpeed.SLOWER.rate))
-        assertEquals(SpeakingSpeed.FASTER, SpeakingSpeed.of(1.3f))
+        assertEquals("Normal", SpeakingSpeed.NORMAL.label)
+        assertEquals("1.35×", SpeakingSpeed.of(1.35f).label)
         assertEquals(1.0f, AppSettings().speechRate)
+        // Each step says in words how it compares with normal.
+        assertEquals(SpeakingSpeed.entries.size, SpeakingSpeed.entries.map { it.words }.toSet().size)
+    }
+
+    /**
+     * The old steps (0.85 Slower, 1.15 Faster) are still saved on tablets: they keep speaking at exactly that rate
+     * until another step is chosen, and the chip nearest to it, on the side of normal, is the one shown chosen.
+     */
+    @Test
+    fun oldSavedSpeedsStillWork() {
+        assertEquals(SpeakingSpeed.SLOWER, SpeakingSpeed.of(0.85f))
+        assertEquals(SpeakingSpeed.FASTER, SpeakingSpeed.of(1.15f))
+        assertEquals(SpeakingSpeed.FASTEST, SpeakingSpeed.of(3f))
+        assertEquals(SpeakingSpeed.SLOWEST, SpeakingSpeed.of(0.1f))
+        // Nothing is rewritten: the rate spoken is the one saved.
+        assertEquals(0.85f, SpeakingSpeed.spoken(0.85f))
+        // A value no build ever wrote (hand-edited, or a corrupt file) is kept inside the range both engines take.
+        assertEquals(1.5f, SpeakingSpeed.spoken(9f))
+        assertEquals(0.8f, SpeakingSpeed.spoken(0f))
+        assertEquals(1.0f, SpeakingSpeed.spoken(Float.NaN))
     }
 }

@@ -25,10 +25,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Ringing
 import androidx.compose.ui.semantics.SemanticsActions
@@ -36,6 +39,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.app.ui.FOLLOW_UP_CUE
 import dev.privateassistant.app.ui.FOLLOW_UP_HINT
+import dev.privateassistant.app.ui.INTERRUPT_HINT
+import dev.privateassistant.app.ui.STOP_AND_LISTEN
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -396,6 +401,58 @@ class VoiceFeedbackScreenshotTest {
         compose.onNodeWithText("Listen for a follow-up").performClick()
         compose.waitForIdle()
         assertFalse(graph.settings.value.followUpEnabled)
+    }
+
+    /**
+     * Settings → Voice → Speech, under the speaking speed: "Let me interrupt it", on by default, its explanation in full,
+     * and it can be switched off. (The Voice page itself is full: Settings' group pages fit without scrolling.)
+     */
+    @Test
+    fun theInterruptSwitchInSettings() {
+        populate("wash", "paper")
+        assertTrue(graph.settings.value.interruptEnabled)
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("Voice")[0].performClick()
+        compose.onNodeWithText("Recognition, the answering voice, interrupting it").assertExists()
+        compose.onNodeWithText("Speech").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(INTERRUPT_HINT, useUnmergedTree = true).performScrollTo()
+        // To the end of the page, so the switch is clear of the "More below" cue.
+        compose.onNode(androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("While it talks")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        compose.waitForIdle()
+        assertNotCut(compose.onNodeWithText(INTERRUPT_HINT, useUnmergedTree = true), "The interrupt hint")
+        shot("70-voice-interrupt-setting-paper")
+        compose.onNodeWithText("Let me interrupt it").performClick()
+        compose.waitForIdle()
+        assertFalse(graph.settings.value.interruptEnabled)
+    }
+
+    /**
+     * While the tablet talks a long answer: "Stop and listen" comes first and a tap anywhere does the same; Stop only
+     * stops. With the switch off only Stop is offered, and a tap stops, as before. (What the controller then does is
+     * BargeInTest's; a preview has no microphone loop.)
+     */
+    @Test
+    fun stopAndListenWhileItTalks() {
+        populate("wash", "paper")
+        show(night = false)
+        val talking = VoiceUiState(phase = VoicePhase.SPEAKING, heard = "what is umami", reply = LONG_ANSWER, micActive = true)
+        voice(talking)
+        advance(600)
+        assertNotCut(compose.onNodeWithText(STOP_AND_LISTEN, useUnmergedTree = true), STOP_AND_LISTEN)
+        // A tap interrupts now, so the page count no longer offers "tap for more".
+        assertTrue(compose.onAllNodesWithText("tap for more", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue("Stop is still offered", compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isNotEmpty())
+        shot("70-voice-wash-interrupt-paper")
+        compose.onNodeWithText(STOP_AND_LISTEN).assert(hasClickAction())
+
+        graph.settings.update { it.copy(interruptEnabled = false) }
+        voice(talking)
+        advance(600)
+        assertTrue(compose.onAllNodesWithText(STOP_AND_LISTEN).fetchSemanticsNodes().isEmpty())
+        assertTrue("Stop is still offered", compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isNotEmpty())
     }
 
     private companion object {

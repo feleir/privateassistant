@@ -16,10 +16,11 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeHit
+import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import java.io.File
 
 /** Always-on wake phrase detector. Tiny (3 M parameters) so it can run continuously. */
-class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
+class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeSpotter {
     private val spotter = KeywordSpotter(
         config = KeywordSpotterConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -46,7 +47,7 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
     private var fed = 0L
 
     /** Feeds audio; returns where the wake phrase was when it has just been heard, else null. */
-    fun accept(samples: FloatArray): WakeHit? {
+    override fun accept(samples: FloatArray): WakeHit? {
         stream.acceptWaveform(samples, SAMPLE_RATE)
         fed += samples.size
         while (spotter.isReady(stream)) {
@@ -69,7 +70,7 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
 
     private fun ago(seconds: Float): Int = (fed - (seconds * SAMPLE_RATE).toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
-    fun reset() {
+    override fun reset() {
         stream.release()
         stream = spotter.createStream()
         fed = 0

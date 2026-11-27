@@ -270,6 +270,10 @@ fun doneIcon(d: VoiceDone, rooms: List<String>, chosen: Map<String, String>): Im
 @Stable
 class VoiceActions(
     val stop: () -> Unit,
+    /** While the tablet talks: stop it and listen at once for a new request ("Stop and listen"). */
+    val interrupt: () -> Unit = stop,
+    /** Settings → Voice → Speech → "Let me interrupt it": a tap while it talks interrupts it rather than only stopping it. */
+    val interrupts: Boolean = false,
     val close: () -> Unit,
     val tryAgain: () -> Unit,
     /** Shows the next page of a long answer; false when it is already on the last. */
@@ -328,6 +332,8 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
 
     val actions = remember(devices, settings, motion) { VoiceActions(
         stop = { graph.voice.cancel(); graph.voice.dismiss() },
+        interrupt = { graph.voice.interrupt() },
+        interrupts = settings.interruptEnabled,
         close = {
             putAway = view?.resultKey
             graph.voice.cancel()
@@ -352,11 +358,13 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
             Modifier
                 .fillMaxSize()
                 .semantics { paneTitle = "Assistant" }
-                // A tap anywhere stops the assistant, turns a long answer's page or puts the result away.
-                // It also keeps a tap meant for the assistant from reaching a light switch underneath.
+                // A tap anywhere stops the assistant (and, while it talks with "Let me interrupt it" on, listens at once),
+                // turns a long answer's page or puts the result away. It also keeps a tap meant for the assistant from
+                // reaching a light switch underneath.
                 .pointerInput(Unit) {
                     detectTapGestures {
                         when {
+                            current.speaking && actions.interrupts -> actions.interrupt()
                             current.busy -> actions.stop()
                             current.stage == VoiceStage.ANSWER && pages.next() -> {}
                             else -> actions.close()
@@ -508,7 +516,9 @@ fun VoiceTexts(
         val sub = subline(v, actions.wakePhrase)
         if (sub != null) Text(sub, style = VoiceHintStyle, color = secondary, textAlign = textAlign, maxLines = 2, modifier = Modifier.widthIn(max = 900.dp))
         if (v.stage == VoiceStage.ANSWER && actions.pages.count > 1) {
-            Text("${actions.pages.page + 1} of ${actions.pages.count} · tap for more", style = VoiceHintStyle, color = secondary)
+            // While it talks with "Let me interrupt it" on, a tap interrupts it instead; the pages turn by themselves.
+            val tapTurns = !(v.speaking && actions.interrupts)
+            Text("${actions.pages.page + 1} of ${actions.pages.count}" + if (tapTurns) " · tap for more" else "", style = VoiceHintStyle, color = secondary)
         }
     }
 }
@@ -623,7 +633,8 @@ fun DoneMark(d: VoiceDone, actions: VoiceActions, size: Dp, modifier: Modifier =
 
 /**
  * The way out, always on screen and large: Stop while it listens, works or talks; Close (and Try again after a
- * mishear) once it has finished. The whole screen is also a Stop/Close target. While the microphone is open for a
+ * mishear) once it has finished. The whole screen is also a Stop/Close target. While it talks with "Let me interrupt
+ * it" on, "Stop and listen" comes first: it stops and listens for a new request at once, as a tap anywhere does. While the microphone is open for a
  * follow-up its cue sits beside Close, where it moves nothing the answer has laid out; Close also ends the listening.
  */
 @Composable
@@ -635,6 +646,9 @@ fun VoiceButtons(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modif
         } else if (v.stage == VoiceStage.MISSED || v.stage == VoiceStage.PROBLEM) {
             VoicePill("Try again", Icons.Default.Mic, actions.tryAgain, container, content)
             VoicePill("Close", Icons.Default.Close, actions.close, container, content)
+        } else if (v.speaking && actions.interrupts) {
+            VoicePill(STOP_AND_LISTEN, Icons.Default.Mic, actions.interrupt, container, content)
+            VoicePill("Stop", Icons.Default.Stop, actions.stop, container, content)
         } else if (v.busy || v.speaking) {
             VoicePill("Stop", Icons.Default.Stop, actions.stop, container, content)
         } else {
@@ -661,6 +675,9 @@ private fun VoicePill(label: String, icon: ImageVector, onClick: () -> Unit, con
         Text(label, style = VoiceHintStyle.copy(fontWeight = FontWeight.Medium), color = content)
     }
 }
+
+/** The button (and what a tap on the answer does) while the tablet talks with "Let me interrupt it" on. */
+const val STOP_AND_LISTEN = "Stop and listen"
 
 /** The words under an answer while the microphone is open for a follow-up. */
 const val FOLLOW_UP_CUE = "Listening for a follow-up…"

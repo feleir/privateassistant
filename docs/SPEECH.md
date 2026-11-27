@@ -126,7 +126,7 @@ Which samples are past the fence is worked out from when each read returned. A s
 
 To check the margin on the tablet, the app logs the loudness the microphone heard between the end of each answer and its window: `Follow-up window: N ms of pre-roll; levels after the answer (rms x1000 per 100 ms): …`. If those levels are down at the room's quiet level by the second value, `ECHO_MS` could be shortened later. That needs this measurement first.
 
-Not covered: speech that starts while the tablet is still talking. That would need the microphone open over the tablet's voice (barge-in), which this app does not do.
+Speech that starts while the tablet is still talking is not heard by the follow-up window. With "Let me interrupt it" on, only the wake phrase is listened for then ("Interrupting the tablet", below). The microphone is then already recording when the answer ends, so the recorder's start-up delay disappears as well; PreRoll is unchanged and keeps only what is captured after the fence, so nothing the tablet said reaches the window.
 
 ### Voice comes back by itself
 
@@ -201,3 +201,66 @@ Settings → Voice → **Keep a list of what I heard (on this tablet only)**, of
 The last 50 are kept in `no_backup/heard/heard.json`. Settings → Voice → What I heard shows them, newest first, with **Clear the list**. Switching the setting off deletes the list.
 
 The list never reaches the log (only positions, counts and times are logged). It is in Android's no-backup folder, and the app's backup rules exclude everything anyway. The ordinary "Share diagnostics" report says only whether the list is on and how many requests it holds. **Share diagnostics with this list**, on the list's own page, adds it to the report unmasked, because the person sharing chose to.
+
+## Interrupting the tablet
+
+The owner: "the ability to interrupt it when talking — right now we wait till the end — then start listening". Settings → Voice → Speech → **Let me interrupt it** (`AppSettings.interruptEnabled`, on by default): while the tablet talks, the wake phrase or a tap on the answer stops it at once and starts listening for a new request. The code is in `voice/pipeline/BargeIn.kt` (plain Kotlin, tested by `BargeInTest`) and `VoiceController`.
+
+### How it works
+
+- **The microphone while it talks.** With the switch and the wake phrase on, the voice loop keeps its one `AudioRecord` (VOICE_COMMUNICATION, with the echo canceller and noise suppressor) recording while the tablet speaks. What it hears goes to one place only: a second wake detector with the same phrase and spellings at a stricter bar. It never reaches voice detection or the recogniser. With the switch off, the microphone stays shut while the tablet talks, as before.
+- **The stricter bar** (`BargeInBar`, internal). Every line of the wake detector's keyword file gets `max(1.4 × its bar, 0.35)`, at most 0.6 (`BargeInKeywords`). The standard phrase at the default sensitivity goes from 0.25 to 0.35. The second detector is made the first time the tablet talks (one more small spotter, about 10 MB) and is fed only then.
+- **Louder than the echo.** A wake while it talks is taken only if the phrase is at least 2 times louder (RMS) than the median level of the 1.5 s before it. That level is the tablet's own voice as the microphone hears it, after the echo canceller. A wake the detector made of the tablet's own voice is at that level. With less than 0.3 s heard (it has only just started talking), no wake is taken; a tap still works.
+- **Then, as after any wake phrase.** Speech stops at once (`Speaker.stop`: the track is paused and flushed, Android's engine is stopped, a streamed answer's queue is cancelled). The request being answered is abandoned, as a new tap does. Listening starts with the phrase as its start, so "hey computer, what time is it" in one breath works. The tone is left out if you are still talking.
+- **The tablet's voice is not fed in.** The request's audio starts at the phrase, not before it. Between the end of the phrase and the moment the speech has stopped, and for 0.3 s of listening after that, any 100 ms that is no louder than the echo bar is silenced: it is the tablet still talking, or the room's echo of it. Words said straight after the phrase are louder and are kept.
+- **A tap.** In the full-screen styles, a tap anywhere on the answer while it talks does the same, and the buttons are **Stop and listen** and **Stop** (Stop only stops, as before). In the bar, the round button shows a microphone while it talks. With the switch off, a tap only stops it. docs/ux/VOICE-FEEDBACK.md has the screens.
+- **Logged, numbers only.** At start: `Echo canceller: available=…, on=… (implementor: name)`. After each answer: `While speaking: echo rms x1000 E …; heard H at the stricter bar, too quiet Q (best R of 2.00), too soon S, interrupted I`. And one line for each interruption or refused wake. TESTING.md, "Interrupting the tablet", is the on-tablet test, and says how to tune the bar from these lines.
+
+### Measured on the Mac
+
+A script in the style of the voice-lab ones (kept outside the repository with its output) ran the bundled wake model, Cori and Moonshine Tiny through sherpa-onnx 1.13.8 on the Mac. There is no echo canceller in this test. It gives the worst case for the tablet hearing itself, and shows how far below the person's voice the echo has to be for a wake to get through.
+
+**Self-wakes.** Cori read 25 Wikipedia-style answers of 11–17 s each, at speed 1.0 and 1.35, both as produced and through a crude small loudspeaker (band-limited and slightly clipped): 100 runs, about 20 minutes of speech. Nine of the answers are about computers ("A computer is a machine…", the Apollo Guidance Computer, Star Trek's crew saying "computer", HAL 9000, the computer mouse), and three contain "Hey" ("Hey Jude", "Hey Arnold", "Hey There Delilah"). The standard spelling and the owner's taught spelling (`▁TAKE ▁COMP U TER`) **never fired, even at a bar of 0.02**. Only an answer that says the phrase itself wakes it: in three answers that quote "hey computer" (12 runs, both speeds, both paths) it fired at 0.52–0.88, above any bar. That is what the echo check is for. At each of those wakes the phrase was 0.85–1.48 times the level of the 1.5 s before it, all refused at 2.0.
+
+**Getting through the echo.** "Hey computer" from 120 synthetic voices (the wake-word test set) and from the owner's six takes recorded on the tablet, said over Cori at several levels. Wakes caught at the normal bar (0.25) and the stricter one (0.35):
+
+| Cori's voice, against the phrase | none | −20 dB | −10 dB | −6 dB | 0 dB | +6 dB |
+|---|---|---|---|---|---|---|
+| Synthetic voices (of 120), bar 0.25 | 62 | 39 | 11 | 4 | 1 | 0 |
+| Synthetic voices (of 120), bar 0.35 | 58 | 34 | 11 | 4 | 1 | 0 |
+| The owner's takes (of 6), bar 0.25 / 0.35 | 6 / 6 | 1 / 1 | 0 | 0 | 0 | 0 |
+| Phrase ÷ echo level, lowest of those caught | | 8.5 | 3.3 | 2.7 | 2.5 | |
+
+Many synthetic voices are missed by the standard spelling even in silence (WAKE-WORD.md explains why). Only the change with echo matters here.
+
+- **The stricter bar costs little:** 58 of 62 are kept in silence, and all six of the owner's takes.
+- **The echo check costs nothing** where a wake gets through at all. Every one caught had a ratio of 2.5 or more, against the 2.0 required, while the tablet saying the phrase itself was at 0.85–1.48.
+- **Competing speech is what stops a wake, not the bar.** With the tablet's voice 10 dB below the person's, four in five wakes are lost; at equal level, nearly all are. Voice barge-in therefore works only as well as the tablet's echo canceller removes its own voice. It needs the echo about 20 dB or more below the person's voice at the microphone.
+
+### The echo canceller on this tablet
+
+What is known without the tablet in hand:
+
+- **What the app does.** It records with `MediaRecorder.AudioSource.VOICE_COMMUNICATION`, and enables `AcousticEchoCanceler` and `NoiseSuppressor` on that session. It never changes the audio mode, which stays `MODE_NORMAL`. Answers play with `USAGE_ASSISTANT` / `CONTENT_TYPE_SPEECH`, through an `AudioTrack` (Piper voices) or Android's engine (`setAudioAttributes`), to the tablet's speaker.
+- **What Android promises.** Android's compatibility requirements ask for an echo canceller on the VOICE_COMMUNICATION capture path, controllable through `AcousticEchoCanceler` ([source.android.com, pre-processing](https://source.android.com/docs/core/audio/implement-pre-processing)). Where it gets its reference of what is playing is up to the vendor's audio HAL. Many HALs run their full voice processing, with the reference taken from the call or VoIP output, only in `MODE_IN_COMMUNICATION` with playback on `USAGE_VOICE_COMMUNICATION`. Others take the reference from the speaker's whole output, which would include our answers whatever their usage. Which of these this tablet's MediaTek (MT8189) HAL does, and whether Amazon's build changes it, cannot be told from here. Behaviour varies by device: one developer reports a VOICE_COMMUNICATION recorder suppressing the person's voice while another app played music ([Samsung developer forum](https://forum.developer.samsung.com/t/built-in-aec-cancels-human-voice-how-to-configure-correctly/41426)).
+- **What the app keeps for now: `USAGE_ASSISTANT`, and no mode change.** Switching answers to `MODE_IN_COMMUNICATION` and `USAGE_VOICE_COMMUNICATION` might give the echo canceller its reference. But it puts the tablet "in a call" for the length of every answer. The volume keys then move the call volume, not the one the household set. Other audio on the tablet is treated as during a call (ducked, paused, or played through the voice path). And a crash that leaves the mode set keeps the tablet that way until the app runs again. The TV is turned down over the network, so it is not affected either way. This is worth trying only if the tablet test shows the echo level while it talks (E) close to the level of speech at arm's length. It would then be one experiment behind an internal switch, measured the same way.
+- **What the log now tells.** Whether the echo canceller exists and is on, and whose it is (the line at start). E while it talks, against the room's level just after it (the `Follow-up window` line), is the echo canceller's effect on our own voice. If E stays near the room's level, voice barge-in will work; if it is near speech level, only the tap will.
+
+### Default
+
+On. Without any echo cancelling, the tablet's voice did not wake the stricter detector once in 100 long answers, and the echo check would refuse such a wake anyway. On a tablet whose echo canceller does little, the cost is that saying the wake phrase over an answer rarely works, while the tap always does. The microphone indicator shows while it talks, as it does in the follow-up window. If the tablet test counts a self-wake, the bar goes up. If a voice never gets through, the switch can stay on for the tap.
+
+## Speaking speed
+
+Settings → Voice → Speech → Speaking speed has seven steps: 0.8, 0.9, Normal (1.0), 1.1, 1.2, 1.35 and 1.5. A line in words sits under them, and **Hear it** says the sample in the chosen voice at that speed (`SpeakingSpeed`, `ui/SpokenAnswers.kt`). The number goes to both kinds of voice unchanged: sherpa-onnx's `speed` for a Piper voice (its length scale is divided by it), and `TextToSpeech.setSpeechRate` for an Android voice. Both are read again for every answer and for every part of a streamed answer (`Speaker.natural`, `startSystem`), so a new speed applies from the next sentence made. Parts kept made ahead ("Wikipedia says:") are kept per speed.
+
+A tablet that saved the old Slower (0.85) or Faster (1.15) keeps speaking at exactly that until another step is chosen; the step next to it on the side of normal (0.9 or 1.1) shows chosen. A saved value outside 0.8–1.5 is spoken at the nearest end.
+
+**Intelligibility with Cori**, measured as above. Cori said 12 kitchen-style sentences (commands, the weather, Wikipedia openings) at each speed, and Moonshine Tiny recognised them. The word error rate stands in for "can it be followed". It is a machine listener, so only the trend means anything.
+
+| Speed | 0.8 | 0.9 | 1.0 | 1.1 | 1.2 | 1.35 | 1.5 | 1.7 (not offered) |
+|---|---|---|---|---|---|---|---|---|
+| Word errors | 6.9 % | 6.3 % | 12.6 % | 13.8 % | 12.6 % | 14.5 % | 14.5 % | 29.6 % |
+| Words a minute | 179 | 193 | 207 | 214 | 228 | 248 | 269 | 292 |
+
+Up to 1.5, Cori is recognised about as well as at normal speed. At 1.7 the errors double, so the range stops at 1.5. Cori's speed changes the pace of words more than the pauses between sentences, so 1.5 gives about 30 % more words a minute, not 50 %. The slower steps were recognised best of all, which fits their purpose: answers for someone across the kitchen, or hard of hearing. How 1.5 sounds to a person is part of the tablet test.

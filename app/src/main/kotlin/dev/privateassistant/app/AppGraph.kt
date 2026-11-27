@@ -28,6 +28,7 @@ import dev.privateassistant.app.voice.AndroidSpeech
 import dev.privateassistant.app.voice.HeardLog
 import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.SpeakingSpeed
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.SpeechHints
@@ -241,7 +242,7 @@ class AppGraph(context: Context) {
         // Read for every answer: a voice chosen in Settings speaks the next one.
         chosen = { settings.value.voiceChoice },
         resolve = { choice -> speechRoute(choice, models::isReady, models::path) },
-        rate = { settings.value.speechRate },
+        rate = { SpeakingSpeed.spoken(settings.value.speechRate) },
     )
 
     /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */

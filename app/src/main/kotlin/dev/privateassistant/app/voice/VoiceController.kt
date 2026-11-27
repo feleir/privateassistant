@@ -19,6 +19,12 @@ import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.voice.pipeline.AudioRing
+import dev.privateassistant.app.voice.pipeline.BargeIn
+import dev.privateassistant.app.voice.pipeline.BargeInBar
+import dev.privateassistant.app.voice.pipeline.BargeInKeywords
+import dev.privateassistant.app.voice.pipeline.Interruption
+import dev.privateassistant.app.voice.pipeline.WakeHit
+import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.MicRunner
@@ -146,6 +152,25 @@ class VoiceController(
 
     private var listening = false
 
+    // "Let me interrupt it": the wake phrase heard while the tablet talks (on the microphone thread, through the stricter
+    // detector the loop makes), or a tap on the answer, stops the speech and starts listening. A wake hands its audio over
+    // in [pendingSeed], and the loop begins listening with it, as after any wake phrase.
+    private val strictWake = object : WakeSpotter {
+        @Volatile var detector: WakeSpotter? = null
+        override fun accept(samples: FloatArray): WakeHit? = detector?.accept(samples)
+        override fun reset() { detector?.reset() }
+    }
+    @Volatile private var pendingSeed: WakeSeed.Seed? = null
+    private val interruption = Interruption(
+        enabled = { settings.value.interruptEnabled },
+        bargeIn = BargeIn(BargeInBar.DEFAULT, strictWake),
+        stopSpeaking = ::stopSpeaking,
+        listen = { seed ->
+            pendingSeed = seed
+            listenRequested = true
+        },
+    )
+
     // Teaching the wake phrase (Settings → Voice → Teach it your voice): while true the microphone stays on but the
     // wake phrase is not listened for, and [recordTake] gets one utterance from the same audio the detector hears.
     @Volatile private var teaching = false
@@ -240,12 +265,30 @@ class VoiceController(
                 return
             }
         }
-        if (phase == VoicePhase.SPEAKING) speaker.stop()
+        stopSpeaking()
+        pendingSeed = null
+        listenRequested = true
+    }
+
+    /** Abandons the request in hand and stops anything being said: a new request is taking over. */
+    private fun stopSpeaking() {
         epoch++
         work?.cancel()
         followUpRequested = false
         followUpFence = 0L
-        listenRequested = true
+        speaker.stop()
+    }
+
+    /**
+     * A tap on the answer (or on "Stop and listen") while the tablet talks: with "Let me interrupt it" on, it stops and
+     * listens at once for a new request; otherwise, or when it is not talking, it stops, as [cancel] does.
+     */
+    fun interrupt() {
+        if (running && interruption.tap(phase == VoicePhase.SPEAKING)) {
+            Log.i(TAG, "Barge-in: tapped while speaking")
+            return
+        }
+        cancel()
     }
 
     /** Stops listening, thinking or talking and returns to idle. */
@@ -464,6 +507,7 @@ class VoiceController(
     @SuppressLint("MissingPermission")
     private fun micLoop(r: MicRunner.Run) {
         var wake: WakeDetector? = null
+        var strict: WakeDetector? = null
         var vad: SileroSegmenter? = null
         // Owned by this thread alone: it transcribes here and releases it in finally, so a released
         // recogniser can never be used by queued work.
@@ -485,10 +529,20 @@ class VoiceController(
             // The standard spelling, plus the user's own spellings and bars when the phrase was taught (a profile for
             // another phrase is deleted here). The slider moves every bar around its calibrated value.
             val personal = runCatching { wakeStore?.forPhrase(wakePhrase, tokens) }.getOrNull()
-            keywords.writeText(WakeKeywords.file(tokens, s.wakeSensitivity, personal))
+            val keywordLines = WakeKeywords.file(tokens, s.wakeSensitivity, personal)
+            keywords.writeText(keywordLines)
             if (personal != null) Log.i(TAG, "Wake phrase taught: ${personal.spellings} own spellings")
             val threshold = WakeKeywords.defaultThreshold(s.wakeSensitivity, tokens.split(' ').size)
             wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
+            // While the tablet talks: the same phrase and spellings at a stricter bar (BargeInBar), made the first time it
+            // is needed (a second small spotter, about 10 MB) and fed only while the tablet talks.
+            fun strictDetector() {
+                if (strict != null) return
+                val bar = BargeInBar.DEFAULT
+                val file = File(context.filesDir, "keywords-barge-in.txt")
+                file.writeText(BargeInKeywords.stricter(keywordLines, bar))
+                strict = WakeDetector(models.path(ModelCatalog.WAKE), file, bar.threshold(threshold)).also { strictWake.detector = it }
+            }
             vad = SileroSegmenter(models.path(ModelCatalog.VAD))
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
             // A follow-up window: the same voice detection, with FollowUp.WINDOW_MS to start speaking.
@@ -526,8 +580,12 @@ class VoiceController(
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE * 2 * 2),
             )
             check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
-            if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.enabled = true }
-            if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.enabled = true }
+            val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
+            val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
+            // For the barge-in check on the tablet (docs/TESTING.md): whether Android's echo canceller is there and on, and whose.
+            Log.i(TAG, "Echo canceller: available=${AcousticEchoCanceler.isAvailable()}, on=${runCatching { aec?.enabled }.getOrNull() ?: false}" +
+                (aec?.let { e -> runCatching { " (${e.descriptor.implementor}: ${e.descriptor.name})" }.getOrNull() } ?: "") +
+                "; noise suppressor on=${runCatching { ns?.enabled }.getOrNull() ?: false}")
 
             val sessionId = record.audioSessionId
             val recordingNow = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -551,6 +609,11 @@ class VoiceController(
             // Loudness after each answer until its window opens, as numbers only: how much of the tablet's own voice
             // the echo canceller leaves (docs/TESTING.md, "No lost first word").
             val echoLevels = ArrayList<Int>()
+            // While the tablet talks with "Let me interrupt it" on: whether this stretch of its speech is being listened to,
+            // and, after an interruption by voice, until when the end of its voice is silenced (BargeIn.clean).
+            var hearingSpeech = false
+            var cleanFor: BargeIn.Interrupt? = null
+            var cleanUntil = 0L
 
             fun beginListening(seed: WakeSeed.Seed?) {
                 session.begin(System.currentTimeMillis(), seed?.audio ?: FloatArray(0), seed?.wakeEnd ?: 0)
@@ -595,7 +658,12 @@ class VoiceController(
             while (r.current) {
                 if (listenRequested) {
                     listenRequested = false
-                    beginListening(null)
+                    val seed = pendingSeed
+                    pendingSeed = null
+                    beginListening(seed)
+                    // After an interruption by voice the speaker's last buffer and the room's echo of it are still arriving.
+                    cleanFor = if (seed != null) interruption.last else null
+                    cleanUntil = if (cleanFor != null) System.nanoTime() + BargeIn.CLEAN_MS * 1_000_000 else 0L
                 }
                 val fence = followUpFence
                 if (fence != primedFor) {
@@ -623,9 +691,16 @@ class VoiceController(
                         taking = null
                     }
                 }
-                // Also once an answer has been said and its follow-up window is about to open (never while the tablet talks).
+                // While the tablet talks with "Let me interrupt it" on, for the wake phrase at the stricter bar only.
+                val bargeIn = phase == VoicePhase.SPEAKING && primedFor == 0L && !teachingNow && interruption.micNeeded(speaking = true, wakeOn = wakeOn)
+                if (hearingSpeech && !bargeIn) {
+                    hearingSpeech = false
+                    // Numbers only: how loud the tablet's own voice came back, and what was heard over it.
+                    Log.i(TAG, "While speaking: ${interruption.bargeIn.summary()}")
+                }
+                // Also once an answer has been said and its follow-up window is about to open.
                 val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && (wakeOn || teachingNow)) ||
-                    (phase == VoicePhase.SPEAKING && primedFor != 0L)
+                    (phase == VoicePhase.SPEAKING && primedFor != 0L) || bargeIn
                 if (needMic != recordingNow.get()) {
                     if (needMic) record.startRecording() else record.stop()
                     recordingNow.set(needMic)
@@ -650,6 +725,21 @@ class VoiceController(
                     VoicePhase.SPEAKING -> if (primedFor != 0L) {
                         preRoll.write(samples, readAt)
                         if (echoLevels.size < 20) echoLevels += (rms(samples) * 1000).toInt()
+                    } else if (bargeIn) {
+                        // The tablet is talking: only the stricter wake listener hears this, never the recogniser.
+                        if (!hearingSpeech) {
+                            hearingSpeech = true
+                            strictDetector()
+                            interruption.speakingStarted()
+                        }
+                        val heardBefore = interruption.bargeIn.heard
+                        if (interruption.hear(samples)) {
+                            hearingSpeech = false
+                            val hit = interruption.last
+                            Log.i(TAG, "Barge-in: interrupted by the wake phrase (rms x1000: phrase ${((hit?.phrase ?: 0f) * 1000).toInt()}, echo ${((hit?.echo ?: 0f) * 1000).toInt()}); ${interruption.bargeIn.summary()}")
+                        } else if (interruption.bargeIn.heard != heardBefore) {
+                            Log.i(TAG, "Barge-in: wake phrase heard while speaking, not taken; ${interruption.bargeIn.summary()}")
+                        }
                     }
                     VoicePhase.IDLE -> if (teachingNow) {
                         if (taking == null) take?.let { wanted ->
@@ -676,7 +766,10 @@ class VoiceController(
                     }
                     VoicePhase.LISTENING -> {
                         _state.update { it.copy(level = loudness(samples)) }
-                        when (val result = listen.accept(samples, System.currentTimeMillis())) {
+                        val c = cleanFor
+                        if (c != null && readAt >= cleanUntil) cleanFor = null
+                        val input = if (c != null && readAt < cleanUntil) interruption.bargeIn.clean(samples, c) else samples
+                        when (val result = listen.accept(input, System.currentTimeMillis())) {
                             ListenResult.Continue -> {}
                             // Nobody spoke in a follow-up window: it simply closes.
                             ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail("I didn't hear anything.")
@@ -771,6 +864,8 @@ class VoiceController(
             runCatching { record?.stop() }
             runCatching { record?.release() }
             runCatching { wake?.release() }
+            strict?.let { mine -> if (strictWake.detector === mine) strictWake.detector = null }
+            runCatching { strict?.release() }
             runCatching { vad?.release() }
             runCatching { transcriber?.release() }
             // A newer loop may already own the screen state.

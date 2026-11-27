@@ -96,15 +96,34 @@ fun levelled(samples: FloatArray): FloatArray {
     return FloatArray(samples.size) { samples[it] * gain }
 }
 
-/** Three speeds; sherpa-onnx's `speed` and Android's speech rate both take 1.0 as normal. */
-enum class SpeakingSpeed(val rate: Float, val label: String) {
-    SLOWER(0.85f, "Slower"),
-    NORMAL(1.0f, "Normal"),
-    FASTER(1.15f, "Faster"),
+/**
+ * Seven speaking speeds, Normal in the middle. Both voices take the same number with 1.0 as normal: sherpa-onnx's
+ * `speed` for a natural (Piper) voice (its length scale divided by it) and Android's `setSpeechRate` for a tablet
+ * voice, for every part of a streamed answer too. Measured with Cori (docs/SPEECH.md, "Speaking speed"): recognised
+ * about as well as at normal up to 1.5; at 1.7 the errors doubled, so the steps stop at 1.5.
+ */
+enum class SpeakingSpeed(val rate: Float, val label: String, val words: String) {
+    SLOWEST(0.8f, "0.8×", "Much slower than normal"),
+    SLOWER(0.9f, "0.9×", "A little slower than normal"),
+    NORMAL(1.0f, "Normal", "Normal speed"),
+    FASTER(1.1f, "1.1×", "A little faster than normal"),
+    QUICK(1.2f, "1.2×", "Faster than normal"),
+    QUICKER(1.35f, "1.35×", "Much faster than normal"),
+    FASTEST(1.5f, "1.5×", "The fastest it goes"),
     ;
 
     companion object {
-        fun of(rate: Float): SpeakingSpeed = entries.minBy { kotlin.math.abs(it.rate - rate) }
+        /**
+         * The step shown chosen for a saved [rate]: the nearest, and between two (the old 0.85 and 1.15) the one
+         * nearer normal. The rate itself is not changed ([spoken]).
+         */
+        fun of(rate: Float): SpeakingSpeed {
+            val r = spoken(rate)
+            return entries.minWith(compareBy<SpeakingSpeed> { Math.round(kotlin.math.abs(it.rate - r) * 1000) }.thenBy { kotlin.math.abs(it.rate - 1f) })
+        }
+
+        /** What is spoken for a saved [rate]: as saved, within the steps' range; 1.0 for a value that is not a number. */
+        fun spoken(rate: Float): Float = if (rate.isNaN()) 1.0f else rate.coerceIn(SLOWEST.rate, FASTEST.rate)
     }
 }
 

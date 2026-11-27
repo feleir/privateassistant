@@ -317,7 +317,7 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
         val taught by graph.wakeTeacher.profile.collectAsStateWithLifecycle()
         NavRow("Teach it your voice", if (taught != null) "Taught" else "Not yet", hint = "If it doesn't wake when you say it") { onSection(SettingsSection.TEACH_WAKE) }
         RowGap()
-        NavRow("Speech", speechSummary(graph), hint = "Recognition and the answering voice") { onSection(SettingsSection.SPEECH) }
+        NavRow("Speech", speechSummary(graph), hint = "Recognition, the answering voice, interrupting it") { onSection(SettingsSection.SPEECH) }
     }
     RowGroup {
         SwitchRow(HEARD_LOG_TITLE, settings.keepHeardLog, HEARD_LOG_HINT) { on ->

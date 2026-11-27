@@ -233,7 +233,7 @@ Settings → Voice → Speech → **Spoken answers** lists every voice the assis
 4. After updating from a build with Lessac: `adb shell run-as dev.privateassistant.app --user 10 ls files/models` no longer lists `vits-piper-en_US-lessac-medium` or `.tts.ready`.
 5. **Tablet voices** (Android's own). Only English voices that work offline are listed, best quality first, as "British English · GBA" with their quality. Voices that need the internet are left out, with a line saying how many and why; check that none of the listed ones is a "network" voice in Android's own list. Choose one, Hear it, then ask something: the answer uses it. "Android's default voice" follows whatever Android picks, as long as it works offline.
 6. **Open Android's voice settings** → install another English voice for offline use (Google: Settings → Speech services → Install voice data) → back: the new voice is listed.
-7. **Speaking speed**: Slower / Normal / Faster changes both kinds of voice from the next answer.
+7. **Speaking speed**: seven steps, 0.8× to 1.5×, with Normal in the middle and a line in words under them. Choose 1.35× and tap **Hear it** next to the steps: the sample is said in the chosen voice at that speed. Ask "what is a roux" (a streamed answer): every sentence is at the new speed, with Cori and with an Android voice. At 1.5× with Cori, listen from across the kitchen and write down whether the answer is still easy to follow. A tablet that had the old Slower or Faster keeps speaking at 0.85 or 1.15 (the 0.9× or 1.1× step shows chosen) until another step is tapped.
 8. Settings → Tablet & privacy → **Share diagnostics**: the Voice line says `answering voice=natural:tts-cori (speaks: Cori, speed 1.0)`.
 
 `adb logcat -s Speaker` shows `Voice vits-piper-en_GB-cori-medium loaded in … ms` when the voice changes, and never the spoken text. Alarms and timers ring as before, whatever the voice.
@@ -315,6 +315,32 @@ Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_
 | Date | Build | Boots into user | Dashboard without touch | Alarm re-set | Alarm rang | Notes |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+## Interrupting the tablet
+
+Settings → Voice → Speech → **Let me interrupt it** (on by default): while the tablet talks, the wake phrase or a tap on the answer stops it and starts listening at once ([SPEECH.md](SPEECH.md), "Interrupting the tablet"). Unit tests: `BargeInTest` (the stricter bar, the echo check, the state machine for a wake, a tap and the switch off, and the tablet's voice kept from the recogniser), `VoiceFeedbackScreenshotTest` (`theInterruptSwitchInSettings`, `stopAndListenWhileItTalks`), `A11ySemanticsTest`. Have "Look things up online" on, so long Wikipedia answers can be asked for, and run `adb logcat -s Voice`.
+
+**At start**, the log has `Voice: Echo canceller: available=…, on=… (implementor: name); noise suppressor on=…`. Write it down: `available=false` means the tablet has no echo canceller for our recording, and the echo levels below will show the tablet's voice at full strength.
+
+What the log gives, numbers only:
+
+- `Voice: While speaking: echo rms x1000 E over N chunks; heard H at the stricter bar, too quiet Q (best R of 2.00), too soon S, interrupted I` once each answer has been said. **E** is how loud the tablet's own voice came back through the microphone (after the echo canceller); compare it with the levels after the answer in the `Follow-up window` line (the room's quiet). **H** counts wakes at the stricter bar: in a run with nobody speaking every one is a self-wake the detector made of the tablet's voice; **Q** of them were refused because they were no louder than the echo (R is the loudest of those, against the 2.0 needed).
+- `Voice: Barge-in: interrupted by the wake phrase (rms x1000: phrase P, echo E)` when it worked; `Voice: Barge-in: wake phrase heard while speaking, not taken; …` when a wake was refused; `Voice: Barge-in: tapped while speaking` for a tap.
+
+1. **By voice.** Ask "hey computer, what is the Matterhorn" (or any long answer). During its second sentence, say from where you usually stand, at your normal voice, "hey computer, what time is it" in one breath. Speech stops within about a second of the phrase, the screen goes to listening without a tone (you were still talking), and it answers the time, not the rest of the Matterhorn. Do it 10 times, then 10 more saying "hey computer", waiting for the tone, then "stop". Count how many interrupted, and write down P and E from each `interrupted` line and R from each `not taken` line.
+2. **By tap.** Ask for a long answer and tap anywhere on the answer (Wash, Edge or Spotlight), or **Stop and listen**: speech stops at once and it listens (the listening screen, the tone). Say "what time is it": it answers. **Stop** next to it only stops, as before. In the bar style (Settings → Display → Voice feedback → Bar) the round button shows a microphone while it talks and does the same; the Stop button beside it only stops.
+3. **Self-wakes, nobody speaking.** Ask for 20 long answers, in a quiet room, saying nothing while they are read. None may be interrupted. Pick some about computers ("what is a computer", "what is the Commodore 64", "who was Alan Turing", "what is HAL 9000"): the tablet says "computer" in them many times. For each, write down H, Q, R and I from the `While speaking` line. Any I > 0 is a self-wake: send the line, and the bar must go up (`BargeInBar.DEFAULT`) or the switch default off.
+4. **With the TV playing**, at its usual volume: repeat 1 (five times) and 3 (five answers). The TV is turned down for the request as before, and stays down through the interruption. Count interruptions and self-wakes as above.
+5. **Each voice.** Repeat 1 and 3 (five each) with Cori (the bundled voice) and with one of Android's voices (Settings → Voice → Speech). The echo canceller may treat the two differently: compare E.
+6. **Switch off.** Settings → Voice → Speech → Let me interrupt it off. Ask for a long answer and say "hey computer, stop" during it: nothing happens (no `While speaking` line, and the status bar's microphone dot stays off while it talks). A tap on the answer stops it without listening; there is no Stop and listen button.
+7. **Follow-up still works.** With both switches on, ask "what time is it" and say nothing: the follow-up window opens and closes as before (`Follow-up window: …`), and the answer was not interrupted.
+
+| Date | Build | Echo canceller line | Voice | E (typical) | By voice, one breath (of 10) | Wake then "stop" (of 10) | P / E when it worked | R when refused | Self-wakes in 20 (I) | H / Q in 20 | With TV: interrupted (of 5) / self-wakes | Tap stops and listens |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | Cori | | | | | | | | | |
+| | | | Android | | | | | | | | | |
+
+**Tuning.** If a person speaking normally is refused with R just under 2.0, lower `echoRatio` a little; if the tablet woke itself, look at that line's R: the ratio must stay above it. If H is often above 0 with nobody speaking, raise `thresholdScale`/`minThreshold`. If E is about as high as speech at arm's length (100 or more), the echo canceller is not removing our playback on this tablet: voice barge-in will rarely work, the tap still does, and the switch is better off by default.
 
 ## Speech robustness
 

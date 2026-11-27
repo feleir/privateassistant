@@ -51,6 +51,9 @@ import kotlinx.coroutines.launch
 // own, and only those that work without the internet are offered, since a network voice would send every answer off
 // the tablet. The choice is saved at once and speaks the next answer.
 
+/** Settings → Voice → Speech → "Let me interrupt it": what it does, in one line. */
+const val INTERRUPT_HINT = "While it talks, say the wake phrase or tap the screen to stop it and ask something else."
+
 /** Android's text-to-speech settings: the only place more of its voices can be installed. */
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
 
@@ -143,9 +146,20 @@ fun SpokenAnswersOptions(graph: AppGraph) {
     }
 
     SubHeading("Speaking speed")
+    // Seven steps, slowest on the left; the voice that answers says the sample at the chosen speed.
     val speed = SpeakingSpeed.of(settings.speechRate)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (s in SpeakingSpeed.entries) ChoiceChip(s.label, speed == s, { graph.settings.update { it.copy(speechRate = s.rate) } })
+        QuietButton("Hear it") { hear(settings.voiceChoice) }
+    }
+    Note("${speed.words}. Slower is easier to follow from across the room; it applies to every voice, and to long answers as they are read.")
+
+    // Next to how it talks: whether it can be stopped mid-answer by voice or a tap (docs/SPEECH.md, "Interrupting the tablet").
+    SubHeading("While it talks")
+    RowGroup {
+        SwitchRow("Let me interrupt it", settings.interruptEnabled, INTERRUPT_HINT) { on ->
+            graph.settings.update { it.copy(interruptEnabled = on) }
+        }
     }
 }
 
