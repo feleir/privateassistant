@@ -535,15 +535,16 @@ Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts th
 
 While the assistant listens, the box's own volume drops to 60 % of its level and comes back to exactly what it was; "TV volume" and mute go to the Samsung TV once it is paired (Settings → TV → TV sound), and to the box otherwise. Design and the full check with the owner: [TV.md](TV.md), "Ducking", "The Samsung" and "On-device test".
 
-Unit tests, no TV needed: `./gradlew :samsungtv:test` (the WebSocket client, pairing and keys, UPnP and `/api/v2/` against `FakeSamsungTv`, over plain sockets and TLS with a self-signed certificate; what is learnt about whether UPnP follows the keys), `TvSoundTest` in the app (ducking against a fake box: 60 %, exact restore, someone changed it, a crash mid-duck, only the latest call counts, the mute fallback; where volume goes), `DriverRulesTest` (the rules), `AndroidTvRemoteEndToEndTest.setVolumeStopsWhenToldTo`.
+Unit tests, no TV needed: `./gradlew :samsungtv:test` (the WebSocket client, pairing and keys, UPnP and `/api/v2/` against `FakeSamsungTv`, over plain sockets and TLS with a self-signed certificate; what is learnt about whether UPnP follows the keys; finding the TV: `SsdpTest` with SSDP answers in Samsung's shape and fake uuids, one UDP search against a responder on localhost, and `DiscoveryTest` with a fake network for an IP change, another device on the old IP, a token rejected at the new address, a TV off for the night and the search schedule), `TvSoundTest` in the app (ducking against a fake box: 60 %, exact restore, someone changed it, a crash mid-duck, only the latest call counts, the mute fallback; where volume goes), `DriverRulesTest` (the rules, including keys only to the TV confirmed by its id, and typed addresses on the home network only), `TvAppsScreenshotTest.settingsTvSound` (the list of TVs found, the address as the fallback), `AndroidTvRemoteEndToEndTest.setVolumeStopsWhenToldTo`. No test multicasts: the UDP test talks to localhost, and under Robolectric the tablet has no Wi-Fi address, so the app's search sends nothing.
 
-**Check by hand,** short version (the steps in TV.md have more):
+**Check by hand,** short version (the steps in TV.md have more, including "On-device test: finding the Samsung"):
 
 1. With the box at volume 15 and something playing, say the wake phrase: the sound drops (the box's bar shows 9) and comes back to 15 after the answer.
-2. Settings → TV → TV sound: type the Samsung's address, Connect the Samsung TV, Allow on the TV. It says "Connected — volume and mute go to the TV".
+2. Settings → TV → TV sound lists "Samsung Q60AA 85 · QE85Q60AAUXXN" within about 3 s. Choose it, Allow on the TV. It says "Connected — volume and mute go to the TV". (Nothing listed: Enter its address.)
 3. "Turn the TV volume up" moves the soundbar, not the box's bar. "Mute the TV", "unmute the TV" work, and "mute" twice says it is already muted, if the TV's mute state follows its keys.
-4. "Set the TV volume to 20": note whether the soundbar changes (that needs checking on this TV).
-5. `adb shell run-as dev.privateassistant.app --user 10 cat files/settings.json | grep -i "samsung\|tvDuck"` shows what was learnt, and `tvDuck` is null when nothing is ducked.
+4. "Set the TV volume to 20" is refused on this TV ("The TV can only turn the sound up or down, not to a number."): its UPnP volume is the TV speakers', not the soundbar's (27 November 2026).
+5. Give the TV a new address in the router (TV.md, "finding the Samsung", step 3): within a minute it is "Connected" at the new one without asking.
+6. `adb shell run-as dev.privateassistant.app --user 10 cat files/settings.json | grep -i "samsung\|tvDuck"` shows what was learnt (`samsungId` is the TV's uuid), and `tvDuck` is null when nothing is ducked.
 
 ## If something fails
 
