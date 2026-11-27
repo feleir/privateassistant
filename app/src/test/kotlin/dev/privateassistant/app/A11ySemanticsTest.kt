@@ -100,6 +100,8 @@ class A11ySemanticsTest {
     @Test
     fun everySettingsPageHasHeadings() {
         show()
+        // "What I heard" is offered once its list is switched on.
+        graph.settings.update { it.copy(keepHeardLog = true) }
         compose.onNodeWithText("Settings").performClick()
         // Every page, reached as a person would: its group in the list, then (for a page in a group) its row.
         for (section in SettingsSection.entries) {

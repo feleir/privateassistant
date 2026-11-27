@@ -16,6 +16,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
+import dev.privateassistant.assistant.Hypotheses
+import dev.privateassistant.assistant.Hypothesis
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,9 +32,18 @@ import java.nio.ByteOrder
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 
-/** What one Android recognition gave: the text, or one of [SpeechRecognizer]'s ERROR_ codes. */
+/** What one Android recognition gave: the text and its alternatives, or one of [SpeechRecognizer]'s ERROR_ codes. */
 sealed interface AndroidSpeechResult {
-    data class Text(val text: String) : AndroidSpeechResult
+    /** [hypotheses] best first, never empty ([Alternatives.from]); [text] is the first. */
+    data class Text(val hypotheses: List<Hypothesis>) : AndroidSpeechResult {
+        init {
+            require(hypotheses.isNotEmpty()) { "at least one hypothesis" }
+        }
+
+        constructor(text: String) : this(listOf(Hypothesis(text)))
+
+        val text: String get() = hypotheses.first().text
+    }
 
     data class Failed(val error: Int) : AndroidSpeechResult
 }
@@ -205,7 +216,9 @@ class AndroidSpeech(context: Context) {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        // Alternatives for the command model to choose from (Alternatives, docs/SPEECH.md); the service may give fewer.
+        // Confidence scores come with the results where the service gives them (SpeechRecognizer.CONFIDENCE_SCORES).
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, Hypotheses.MAX)
         // The voice bar shows what was heard only once it is final, so no partial results are asked for.
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         if (hints.isNotEmpty()) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(hints))
@@ -304,8 +317,9 @@ class AndroidSpeech(context: Context) {
 
         // Main thread. Android System Intelligence delivers the final text as a last partial result marked
         // "final_result" and then calls onResults with an empty bundle (seen on the Fire tablet, Android 16).
-        private var lastFinal: String? = null
-        private var lastPartial: String? = null
+        private var lastFinal: List<Hypothesis>? = null
+        private var lastPartial: List<Hypothesis>? = null
+        private var partials = 0
 
         private val listener = object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -317,25 +331,30 @@ class AndroidSpeech(context: Context) {
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (active !== this@Session) return
-                val text = firstText(partialResults) ?: return
-                if (partialResults?.containsKey(FINAL_RESULT) == true) lastFinal = text else lastPartial = text
+                val heard = hypotheses(partialResults) ?: return
+                partials++
+                if (partialResults?.containsKey(FINAL_RESULT) == true) lastFinal = heard else lastPartial = heard
             }
 
             override fun onError(error: Int) {
                 if (active !== this@Session) return
+                // Counts only, never text: whether "no match" (7) came after partial results says where the service gave up.
+                if (lastFinal == null) Log.i(TAG, "Recognition error $error after $partials partial results")
                 // A final text already given counts, whatever the service says afterwards.
                 complete(lastFinal?.let { AndroidSpeechResult.Text(it) } ?: AndroidSpeechResult.Failed(error))
             }
 
             override fun onResults(results: Bundle?) {
                 if (active !== this@Session) return
-                val text = firstText(results) ?: lastFinal ?: lastPartial
-                complete(if (text == null) AndroidSpeechResult.Failed(SpeechRecognizer.ERROR_NO_MATCH) else AndroidSpeechResult.Text(text))
+                val heard = hypotheses(results) ?: lastFinal ?: lastPartial
+                complete(if (heard == null) AndroidSpeechResult.Failed(SpeechRecognizer.ERROR_NO_MATCH) else AndroidSpeechResult.Text(heard))
             }
         }
     }
 
-    private fun firstText(b: Bundle?): String? = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    private fun hypotheses(b: Bundle?): List<Hypothesis>? =
+        b?.let { Alternatives.from(it.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION), it.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)) }
+            ?.takeIf { it.isNotEmpty() }
 
     companion object {
         private const val TAG = "AndroidSpeech"

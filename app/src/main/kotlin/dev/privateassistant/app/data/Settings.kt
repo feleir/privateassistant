@@ -67,6 +67,12 @@ data class AppSettings(
      */
     val followUpEnabled: Boolean = true,
     /**
+     * Settings → Voice → "Keep a list of what I heard (on this tablet only)": the last 50 spoken requests with the
+     * recogniser's alternatives and what was done ([dev.privateassistant.app.voice.HeardLog]), for seeing how an accent is
+     * heard. Off by default; switching it off deletes the list.
+     */
+    val keepHeardLog: Boolean = false,
+    /**
      * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
      * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
      */

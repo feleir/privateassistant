@@ -22,9 +22,11 @@ import dev.privateassistant.app.voice.pipeline.AudioRing
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.MicRunner
+import dev.privateassistant.app.voice.pipeline.PreRoll
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.WakeSeed
 import dev.privateassistant.assistant.AssistantReply
+import dev.privateassistant.assistant.Hypothesis
 import dev.privateassistant.app.voice.wake.PersonalWakeStore
 import dev.privateassistant.app.voice.wake.WakeKeywords
 import dev.privateassistant.core.WakePhraseTokenizer
@@ -100,8 +102,19 @@ class VoiceController(
     private val speechHints: () -> List<String> = { emptyList() },
     /** The wake phrase as this household's own voice says it ("Teach it your voice"); null listens for the standard one only. */
     private val wakeStore: PersonalWakeStore? = null,
+    /**
+     * Which of the recogniser's alternatives (best first, wake phrase removed) to act on, by index; false for words
+     * heard in a follow-up window. The assistant's command model decides ([dev.privateassistant.assistant.Assistant.choose]);
+     * the default takes the first.
+     */
+    private val choose: suspend (List<Hypothesis>, addressed: Boolean) -> Int = { _, _ -> 0 },
+    /** Settings → Voice → "Keep a list of what I heard"; it keeps nothing while that is off. */
+    private val heardLog: HeardLog? = null,
     private val handle: suspend (String) -> AssistantReply,
 ) {
+    /** What was heard for the request being answered, for [heardLog]. */
+    private class Spoken(val transcript: Transcript, val candidates: List<Hypothesis>, val chosen: Int, val followUp: Boolean)
+
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
 
@@ -114,6 +127,10 @@ class VoiceController(
 
     // Set once a spoken answer has been said and a follow-up window should open; the microphone thread opens it.
     @Volatile private var followUpRequested = false
+
+    // Set (System.nanoTime) as soon as an answer has been said and a follow-up window will open: the microphone starts
+    // recording at once, and the window is handed the audio captured from this moment on ([PreRoll]). 0: none.
+    @Volatile private var followUpFence = 0L
     private val conversation = Conversation()
     @Volatile private var work: Job? = null
     private var clearJob: Job? = null
@@ -193,6 +210,7 @@ class VoiceController(
         epoch++
         listenRequested = false
         followUpRequested = false
+        followUpFence = 0L
         work?.cancel()
         speaker.stop()
         setPhase(VoicePhase.OFF)
@@ -224,6 +242,7 @@ class VoiceController(
         epoch++
         work?.cancel()
         followUpRequested = false
+        followUpFence = 0L
         listenRequested = true
     }
 
@@ -232,6 +251,7 @@ class VoiceController(
         epoch++
         listenRequested = false
         followUpRequested = false
+        followUpFence = 0L
         work?.cancel()
         speaker.stop()
         if (running) setPhase(VoicePhase.IDLE) else if (phase != VoicePhase.OFF) setPhase(VoicePhase.OFF)
@@ -244,11 +264,39 @@ class VoiceController(
         work?.cancel()
         // Typed text ends a spoken conversation; it never opens the microphone itself.
         followUpRequested = false
+        followUpFence = 0L
         conversation.end()
         work = scope.launch { respond(text.trim(), speak) }
     }
 
-    private suspend fun respond(text: String, speak: Boolean) {
+    /**
+     * The alternative to act on ([choose]); the first when there is only one or choosing fails. Takes a few readings of
+     * the command model, logged as a time only.
+     */
+    private suspend fun pick(candidates: List<Hypothesis>, addressed: Boolean): Int {
+        if (candidates.size <= 1) return 0
+        val started = System.nanoTime()
+        val i = try {
+            choose(candidates, addressed).coerceIn(0, candidates.lastIndex)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Choosing an alternative failed: ${e.javaClass.name}")
+            0
+        }
+        // Positions and time only: diagnostics must not carry what was said.
+        Log.i(TAG, "Chose alternative ${i + 1} of ${candidates.size} in ${(System.nanoTime() - started) / 1_000_000} ms")
+        return i
+    }
+
+    /** Keeps what was heard and what came of it, when the list is switched on. Never logged. */
+    private fun remember(spoken: Spoken?, reply: AssistantReply?, endedQuietly: Boolean = false) {
+        val log = heardLog ?: return
+        val s = spoken ?: return
+        log.add(HeardLog.entry(log.now, s.candidates, s.chosen, s.transcript.engine, s.transcript.androidError, s.followUp, reply, endedQuietly))
+    }
+
+    private suspend fun respond(text: String, speak: Boolean, spoken: Spoken? = null) {
         val idlePhase = if (running) VoicePhase.IDLE else VoicePhase.OFF
         clearJob?.cancel()
         var listeningOn = false
@@ -275,6 +323,7 @@ class VoiceController(
                 _state.update { it.copy(preparing = false) }
             }
             if (reply == null) {
+                remember(spoken, null)
                 fail("Something went wrong. Try again.")
                 return
             }
@@ -283,20 +332,26 @@ class VoiceController(
                 // A follow-up the models found nothing to do for ("thanks", talk not meant for the tablet): the
                 // conversation ends without a word, and nothing is left on screen.
                 Log.i(TAG, "Follow-up was not a request (${reply.route}, ${reply.outcome}); conversation ended")
+                remember(spoken, reply, endedQuietly = true)
                 _state.update { it.copy(heard = "", reply = "", done = null, slow = false) }
                 return
             }
+            remember(spoken, reply)
             _state.update { it.copy(reply = reply.text, done = VoiceDone.of(reply), slow = false) }
             if (speak) {
                 setPhase(VoicePhase.SPEAKING)
                 speaker.speak(reply.text)
             }
+            val spokeAt = System.nanoTime()
             // Timings and lengths only: diagnostics must not carry what was said.
             Log.i(TAG, "Answered by ${reply.route} in ${(answered - started) / 1_000_000} ms" +
-                if (speak) ", spoke ${reply.text.length} characters in ${(System.nanoTime() - answered) / 1_000_000} ms" else "")
-            // Only once the answer has been said (the microphone is never open while the tablet talks), and after
-            // a moment for the room's echo of it: listen for a follow-up while the answer is still on screen.
+                if (speak) ", spoke ${reply.text.length} characters in ${(spokeAt - answered) / 1_000_000} ms" else "")
+            // Only once the answer has been said (the microphone is never open while the tablet talks): listen for a
+            // follow-up while the answer is still on screen. The microphone starts at once, and the window gets what it
+            // hears from FollowUp.ECHO_MS on, when the room's echo of the answer has died away (PreRoll), so speech that
+            // starts as the window opens keeps its first word.
             if (running && settings.value.followUpEnabled && conversation.opensWindow(spoken = speak, reply = reply)) {
+                followUpFence = spokeAt + FollowUp.ECHO_MS * 1_000_000
                 delay(FollowUp.ECHO_MS)
                 if (phase == VoicePhase.SPEAKING && running) {
                     conversation.openWindow()
@@ -305,6 +360,7 @@ class VoiceController(
                 }
             }
         } finally {
+            if (!listeningOn) followUpFence = 0L
             // A new push-to-talk may already have moved on to listening; don't undo it. A follow-up window
             // takes over from speaking on the microphone thread.
             if (!listeningOn && (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING)) setPhase(idlePhase)
@@ -463,6 +519,12 @@ class VoiceController(
             // The session in use, and whether it is a follow-up window (no wake phrase, no tone, closes quietly).
             var listen = session
             var inWindow = false
+            // Audio from just after an answer, for the follow-up window it is about to open (FollowUp.ECHO_MS, PreRoll).
+            val preRoll = PreRoll()
+            var primedFor = 0L
+            // Loudness after each answer until its window opens, as numbers only: how much of the tablet's own voice
+            // the echo canceller leaves (docs/TESTING.md, "No lost first word").
+            val echoLevels = ArrayList<Int>()
 
             fun beginListening(seed: WakeSeed.Seed?) {
                 session.begin(System.currentTimeMillis(), seed?.audio ?: FloatArray(0), seed?.wakeEnd ?: 0)
@@ -481,9 +543,15 @@ class VoiceController(
             }
 
             // The answer has been said: listen again without the wake phrase, the answer still on screen. No tone:
-            // the screen shows it is listening, and silence must end it as quietly as it began.
+            // the screen shows it is listening, and silence must end it as quietly as it began. The window starts with
+            // what the microphone heard since the echo of the answer died away, so a first word said a moment early is kept.
             fun beginFollowUp() {
-                followUpSession.begin(System.currentTimeMillis())
+                val seed = if (primedFor != 0L) preRoll.take(PreRoll.MAX_SAMPLES) else FloatArray(0)
+                Log.i(TAG, "Follow-up window: ${seed.size * 1000 / SAMPLE_RATE} ms of pre-roll; levels after the answer (rms x1000 per 100 ms): ${echoLevels.joinToString(",")}")
+                primedFor = 0L
+                followUpFence = 0L
+                echoLevels.clear()
+                followUpSession.begin(System.currentTimeMillis(), seed)
                 listen = followUpSession
                 inWindow = true
                 wakeSeeded = false
@@ -503,7 +571,16 @@ class VoiceController(
                     listenRequested = false
                     beginListening(null)
                 }
-                if (followUpRequested) {
+                val fence = followUpFence
+                if (fence != primedFor) {
+                    // An answer has just been said (or the window it was for was given up): record from now, keep from the fence.
+                    primedFor = fence
+                    echoLevels.clear()
+                    if (fence != 0L) preRoll.start(fence)
+                }
+                // The window opens once audio from after the fence has come in, so nothing older is ever heard live;
+                // a microphone that delivers nothing does not hold it up for long.
+                if (followUpRequested && (primedFor == 0L || preRoll.pastFence || System.nanoTime() > primedFor + FENCE_WAIT_NS)) {
                     followUpRequested = false
                     // Not if a tap, Stop or typed text has moved on meanwhile.
                     if (phase == VoicePhase.SPEAKING) beginFollowUp()
@@ -520,7 +597,9 @@ class VoiceController(
                         taking = null
                     }
                 }
-                val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && (wakeOn || teachingNow))
+                // Also once an answer has been said and its follow-up window is about to open (never while the tablet talks).
+                val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && (wakeOn || teachingNow)) ||
+                    (phase == VoicePhase.SPEAKING && primedFor != 0L)
                 if (needMic != recordingNow.get()) {
                     if (needMic) record.startRecording() else record.stop()
                     recordingNow.set(needMic)
@@ -536,10 +615,16 @@ class VoiceController(
                     continue
                 }
                 val n = record.read(pcm, 0, pcm.size)
+                val readAt = System.nanoTime()
                 if (n <= 0 || !r.current) continue
                 val samples = FloatArray(n) { pcm[it] / 32768f }
 
                 when (phase) {
+                    // Only between an answer and its follow-up window: kept for the window, nothing else is done with it.
+                    VoicePhase.SPEAKING -> if (primedFor != 0L) {
+                        preRoll.write(samples, readAt)
+                        if (echoLevels.size < 20) echoLevels += (rms(samples) * 1000).toInt()
+                    }
                     VoicePhase.IDLE -> if (teachingNow) {
                         if (taking == null) take?.let { wanted ->
                             taking = wanted
@@ -580,17 +665,18 @@ class VoiceController(
                                 val turn = epoch
                                 if (!setPhaseIfCurrent(r, VoicePhase.THINKING)) continue
                                 // Recognition runs here, on the microphone thread, never on the main thread.
-                                val raw = try {
+                                val t = try {
                                     val started = System.nanoTime()
                                     // Android's recogniser answers on the main thread; this thread waits for it.
-                                    val t = runBlocking { router.transcribe(result.audio) }
-                                    // Engine and time only: diagnostics must not carry what was said.
-                                    Log.i(TAG, "Recognised by ${t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms")
-                                    t.text
+                                    runBlocking { router.transcribe(result.audio) }.also { t ->
+                                        // Engine, counts and time only: diagnostics must not carry what was said.
+                                        Log.i(TAG, "Recognised by ${t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms, ${t.alternatives.size} alternatives")
+                                    }
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Transcription failed: ${e.javaClass.name}")
-                                    ""
+                                    Transcript("", SpeechEngine.MOONSHINE)
                                 }
+                                val raw = t.text
                                 // Cancelled, restarted or interrupted by a tap while recognising: drop the result.
                                 if (!r.current || epoch != turn || phase != VoicePhase.THINKING) continue
                                 if (window) {
@@ -605,25 +691,38 @@ class VoiceController(
                                         is FollowUp.Heard.Request -> {
                                             if (heard.woke) conversation.begin(enabled = settings.value.followUpEnabled)
                                             conversation.heard(woke = heard.woke)
+                                            // Each alternative with the wake phrase removed, as the top was.
+                                            val candidates = Alternatives.requests(t.alternatives) { WakeSeed.strip(it, wakePhrase) }
                                             work = scope.launch {
                                                 if (epoch != turn) return@launch
-                                                respond(heard.text, speak = true)
+                                                // Without the wake phrase the words may not be meant for the tablet: choosing is stricter.
+                                                val i = pick(candidates, addressed = heard.woke)
+                                                respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = true))
                                             }
                                         }
                                     }
                                     continue
                                 }
-                                val text = if (wakeSeeded) WakeSeed.strip(raw, wakePhrase) else raw
-                                if (wakeSeeded && raw.isNotBlank() && text.isBlank()) {
+                                val seeded = wakeSeeded
+                                val text = if (seeded) WakeSeed.strip(raw, wakePhrase) else raw
+                                if (seeded && raw.isNotBlank() && text.isBlank()) {
                                     // Only the wake phrase was caught; the command is still to come.
                                     wakeSeeded = false
                                     session.resume()
                                     setPhaseIfCurrent(r, VoicePhase.LISTENING)
                                     continue
                                 }
+                                val candidates = Alternatives.requests(t.alternatives) { if (seeded) WakeSeed.strip(it, wakePhrase) else it }
                                 work = scope.launch {
                                     if (epoch != turn) return@launch
-                                    if (text.isBlank()) fail("Didn't catch that. Say it again.", listenAgain = true) else respond(text, speak = true)
+                                    if (text.isBlank()) {
+                                        heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false)) }
+                                        fail("Didn't catch that. Say it again.", listenAgain = true)
+                                    } else {
+                                        val i = pick(candidates, addressed = true)
+                                        // "You said" shows the alternative acted on.
+                                        respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = false))
+                                    }
                                 }
                             }
                         }
@@ -694,12 +793,17 @@ class VoiceController(
 
     companion object {
         /** Speech at arm's length is roughly 0.02–0.2 RMS; this scales that range to 0–1 for the screen. */
-        fun loudness(samples: FloatArray): Float {
+        fun loudness(samples: FloatArray): Float = (rms(samples) * 6f).coerceIn(0f, 1f)
+
+        private fun rms(samples: FloatArray): Float {
             if (samples.isEmpty()) return 0f
             var sum = 0f
             for (v in samples) sum += v * v
-            return (kotlin.math.sqrt(sum / samples.size) * 6f).coerceIn(0f, 1f)
+            return kotlin.math.sqrt(sum / samples.size)
         }
+
+        /** How long after the fence a follow-up window waits for audio from after it before opening anyway. */
+        private const val FENCE_WAIT_NS = 700_000_000L
 
         private const val TAG = "Voice"
         const val DEFAULT_WAKE_PHRASE = "hey computer"

@@ -130,6 +130,7 @@ private fun SettingsPage(
         SettingsSection.WAKE_PHRASE -> WakePhraseOptions(graph)
         SettingsSection.TEACH_WAKE -> TeachWakePage(graph)
         SettingsSection.SPEECH -> SpeechOptions(graph)
+        SettingsSection.HEARD -> HeardPage(graph, health)
 
         SettingsSection.DISPLAY -> DisplayPage(graph, onSection)
         SettingsSection.HOME_LAYOUT -> HomeLayoutOptions(graph)
@@ -319,6 +320,17 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
         NavRow("Teach it your voice", if (taught != null) "Taught" else "Not yet", hint = "If it doesn't wake when you say it") { onSection(SettingsSection.TEACH_WAKE) }
         RowGap()
         NavRow("Speech", speechSummary(graph), hint = "Recognition and the answering voice") { onSection(SettingsSection.SPEECH) }
+    }
+    RowGroup {
+        SwitchRow(HEARD_LOG_TITLE, settings.keepHeardLog, HEARD_LOG_HINT) { on ->
+            // Off deletes the list (AppGraph).
+            graph.settings.update { it.copy(keepHeardLog = on) }
+        }
+        if (settings.keepHeardLog) {
+            val heard by graph.heardLog.entries.collectAsStateWithLifecycle()
+            RowGap()
+            NavRow("What I heard", heardSummary(heard.size), hint = "What it heard, what it chose and what it did") { onSection(SettingsSection.HEARD) }
+        }
     }
 }
 

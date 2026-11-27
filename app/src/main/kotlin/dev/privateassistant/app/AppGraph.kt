@@ -25,6 +25,8 @@ import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.AndroidSpeech
+import dev.privateassistant.app.voice.HeardLog
+import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
@@ -39,6 +41,7 @@ import dev.privateassistant.assistant.LazyUnderstanding
 import dev.privateassistant.assistant.ModelLookupAnswerer
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.RecentReadings
 import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
@@ -225,7 +228,8 @@ class AppGraph(context: Context) {
     val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
 
     val assistant = Assistant(
-        home, tools, llm, understanding = understanding,
+        // Readings made while choosing among the recogniser's alternatives are reused for the request itself.
+        home, tools, llm, understanding = RecentReadings(understanding),
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
         replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The target only, never the sentence: diagnostics must not carry transcripts.
@@ -246,9 +250,15 @@ class AppGraph(context: Context) {
     /** The wake phrase as the household says it (Settings → Voice → Teach it your voice); in the no-backup folder, never copied off the tablet. */
     private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))
 
+    /** Settings → Voice → "Keep a list of what I heard": off by default; in the no-backup folder, never copied off the tablet. */
+    val heardLog = HeardLog(File(context.noBackupFilesDir, "heard/heard.json"), enabled = { settings.value.keepHeardLog })
+
     val voice = VoiceController(
         context, settings, models, speaker, scope,
         wakeStore = wakeStore,
+        // The recogniser's alternatives, read by the command model: "Blake" gives way to "play" (docs/SPEECH.md).
+        choose = { hypotheses, addressed -> assistant.choose(hypotheses, addressed).index },
+        heardLog = heardLog,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
         // From the screen saver, the screen saver itself hands over (ClockDream).
@@ -282,6 +292,9 @@ class AppGraph(context: Context) {
     }
 
     val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore)
+
+    /** Voice back by itself after an update, a reboot or a restart of the process (docs/SPEECH.md). */
+    val voiceRestart = VoiceRestart(context, settings)
 
     private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
@@ -324,6 +337,8 @@ class AppGraph(context: Context) {
         if (settings.value.onboardingDone) detectLocation()
 
         scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
+        // "Keep a list of what I heard" switched off (or never on): nothing of it stays on the tablet.
+        scope.launch { settings.settings.map { it.keepHeardLog }.distinctUntilChanged().collect { on -> if (!on) heardLog.clear() } }
 
         keepForecastUpdated()
 
