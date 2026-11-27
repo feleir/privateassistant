@@ -157,16 +157,17 @@ class AppGraph(context: Context) {
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers, timeAndLists.agenda), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-            // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
-            // nothing calls them, and the short prompt does not list them.
+            // Unit conversions and cooking times (core/Kitchen.kt). The command model does not call them; FunctionGemma
+            // v3 (ModelCatalog.COMMAND) learned them in data v3, so the short prompt, which names no tools, does not list them.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M fine-tuned on the compact format, for
-     * what the command model passes on, the app's only language model. Loaded at start and kept loaded, never released
-     * for idleness: 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file was
-     * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M v3 ([ModelCatalog.COMMAND]) fine-tuned on
+     * the compact format, for what the command model passes on. It is the only language model that picks tools; the
+     * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness: with the v2 file
+     * of the same layout, 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file
+     * was converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
@@ -183,11 +184,6 @@ class AppGraph(context: Context) {
     )
 
     /**
-     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
-     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
-     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
-     */
-    /**
      * The talker (docs/TALKER.md): Qwen3-0.6B under llama.cpp, beside FunctionGemma. It only rewrites what it is given:
      * a looked-up Wikipedia summary into a short answer, and (when switched on) the tools' sentences into a reply.
      * Loaded at start while either job is on and kept loaded (0.94 GB); its two sets of instructions are processed
@@ -201,6 +197,11 @@ class AppGraph(context: Context) {
     /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
     val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
 
+    /**
+     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
+     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
+     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
+     */
     val generalQuestions = GeneralQuestions(
         online = ::hasValidatedNetwork,
         lookupsOn = { settings.value.lookUpOnline },
@@ -219,8 +220,8 @@ class AppGraph(context: Context) {
 
     /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): the talker words the tools' results, used only when
-     * Settings → Advanced → "Word replies with the talker" is on and its file is installed. It never overlaps a
-     * lookup answer: the engine runs one request at a time.
+     * Settings → Tablet & privacy → Advanced → "Word replies with the talker" is on and its file is installed. It
+     * never overlaps a lookup answer: the engine runs one request at a time.
      */
     val replyWriter = ModelReplyWriter(talker, budgetMillis = 2_000)
 
@@ -326,7 +327,8 @@ class AppGraph(context: Context) {
         scope.launch(Dispatchers.Default) { understanding.preload() }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
         models.adoptCopied()
-        // Gemma 4 E2B is no longer used: its 2.6 GB file, if a tablet still has it, is deleted.
+        // Models no longer used (Gemma 4 E2B, the old reply writer's Gemma 3 270M and the Lessac voice): their files,
+        // if a tablet still has them, are deleted (ModelCatalog.retiredFiles).
         models.removeRetired()
         keepCommandTierLoaded()
         keepTalkerLoaded()

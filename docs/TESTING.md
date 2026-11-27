@@ -2,9 +2,18 @@
 
 ## Install
 
-Every push builds a debug APK. On GitHub open **Actions → Build → latest run → Artifacts → privateassistant-debug-apk**, download and unzip it, then open `app-debug.apk` on the tablet and allow installation from that source.
+Every push to a branch runs the unit tests (`./gradlew test`) and builds a debug and a release APK (`./gradlew :app:assembleDebug :app:assembleRelease`, `.github/workflows/build.yml`). On GitHub open **Actions → Build → latest run → Artifacts**: **privateassistant-debug-apk** holds `app-debug.apk`, and **privateassistant-release-apk** holds `app-release.apk`, signed with the release key when the repository's signing secrets exist and with the debug key otherwise. Download and unzip one, then open the APK on the tablet and allow installation from that source. A pushed `v*` tag instead publishes the release-signed APK and its SHA-256 as a GitHub Release (`release.yml`, [RELEASING.md](RELEASING.md)).
 
-With a laptop: `./gradlew :app:assembleDebug` then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+CI's debug APK is signed with a debug key made on the CI machine, not the laptop's, so Android will not install it over a build from the laptop (or the other way round) without an uninstall, which wipes the pairing, the lights and the models copied in.
+
+With a laptop (JDK 21, the Android SDK at `ANDROID_HOME` or `sdk.dir` in `local.properties`):
+
+```
+./gradlew :app:assembleDebug
+adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
+```
+
+The first build downloads the bundled speech models (wake word, voice detection, Moonshine Tiny, the Cori voice) from sherpa-onnx's releases and checks them by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`). The talker's native library builds only when NDK 29.0.14206865 is installed in the SDK (or with `-Pllamacpp.native=true`); without it the APK builds, but the talker cannot load. `--user 10` is the tablet user that has the app (`adb shell am get-current-user`).
 
 ## Walk-through
 
@@ -14,9 +23,10 @@ The app opens on a setup flow. Each step isolates one part; note what happens at
 2. **Lights.** Allow Bluetooth → the network should be found by itself → enter the network password. Needs internet this once. "N lights found" should follow within about 20 seconds.
 3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
 4. **Voice.** Turn on voice → allow the microphone. Nothing needs downloading: the speech models are inside the app and unpack in a few seconds on first start.
-5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
-6. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home". Below it, **Make this the tablet's assistant** → Android's "Digital assistant app" page opens: choose "Home" (see "The tablet's assistant" below).
-7. **Ready** shows what is set up. Go to the dashboard.
+5. **Look things up online.** On is chosen; Off makes general questions get a decline and sends nothing. It can be changed later in Settings → Tablet & privacy → Privacy.
+6. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong. The Units choice (Metric or US) is here too.
+7. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home". Below it, **Make this the tablet's assistant** → Android's "Digital assistant app" page opens: choose "Home" (see "The tablet's assistant" below).
+8. **Ready** shows what is set up. Go to the dashboard.
 
 Then on Home:
 
@@ -207,7 +217,7 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-It loads only while it has a job: "Look things up online" on, or Settings → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
+It loads only while it has a job: "Look things up online" on (Settings → Tablet & privacy → Privacy), or Settings → Tablet & privacy → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
 
 The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
 

@@ -34,7 +34,8 @@ summary. Unit conversions and cooking times are built-in tools that data v3 must
 "the other lights", the kitchen tools, unmute, and more do-nothing, unclear and general-question wordings. In the
 whole stack, blind set 3 goes to 155/197 right with 8 wrong actions, against 153 and 14 for fg-v2 under the same
 scorer (baseline 152 and 15). It is better on blind set 2 too. With the model alone it is 13 cases worse on the
-built-in set; in the whole stack it is 2 better. Recommended to ship after a tablet check; not pinned in `ModelCatalog`.
+built-in set; in the whole stack it is 2 better. **Pinned as the command model** in `ModelCatalog.COMMAND`
+(SHA-256 `069e2b9b…405c`, installed from a file like v2); its speed and memory on the tablet are still to be checked.
 
 ## Measured on the tablet
 
@@ -535,8 +536,9 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
   cache, so a model Android swapped out is back in memory while the user is still speaking. A request that arrives
   meanwhile cancels the touch and goes ahead. Not measured on the tablet yet: the first command after a long idle
   spell should drop from ~1.6 s towards ~0.4 s.
-- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 301 MB, Gemma Terms): the v2 weights
-  converted with prefill sizes 32/64/128/256, SHA-256 `b38ce0bf…e3f8`. 0.37 s a command on the tablet against 0.95 s
+- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 301 MB, Gemma Terms): since 27 November
+  the v3 weights (SHA-256 `069e2b9b…405c`, "FunctionGemma data v3"); before that, and for the figures here, the v2
+  weights converted with prefill sizes 32/64/128/256, SHA-256 `b38ce0bf…e3f8`. 0.37 s a command on the tablet against 0.95 s
   for the first v2 file, and the same accuracy on blind set 3 (153 of 197 right and 15 wrong actions, against 152 and
   15). It is not hosted anywhere, so its Download fails with a note; it is installed with "From file" or copied with
   adb ([TESTING.md](TESTING.md), "Installing the command tier"), and a copied file is checked once at start and then
@@ -642,7 +644,8 @@ is what the app runs, the command model answers most of those first and fg-v3 is
 
 **Recommendation: ship fg-v3** (it teaches the kitchen tools and unmute, which fg-v2 cannot do, and it roughly
 halves wrong actions on both blind sets) after a tablet check of speed and memory, which should be fg-v2's: same
-architecture and file layout, 301 MB. `ModelCatalog.COMMAND` is unchanged; the owner decides. For data v4: reminders
+architecture and file layout, 301 MB. **Done: fg-v3 is pinned in `ModelCatalog.COMMAND`** (`069e2b9b…405c`, installed
+as in [TESTING.md](TESTING.md), "Installing the command tier"). For data v4: reminders
 and lists (texts with trailing words, which list a bare "list" means), questions that name a routine's word ("sunset",
 "morning") as `chat` or a lookup, and longer "except" lists. Blind set 3 is now spent for tuning, like sets 1 and 2.
 
