@@ -14,6 +14,7 @@ class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
 
     private val shown = phrase.trim().replaceFirstChar { it.uppercase() }
     private val last = phrase.trim().split(Regex("\\s+")).last().lowercase()
+    private val lastShown = last.replaceFirstChar { it.uppercase() }
 
     val steps: List<Step> = List(takes) { Step(Kind.PHRASE, "Say “$shown”") } + listOf(
         Step(Kind.WORD, "Now say just “${last.replaceFirstChar { it.uppercase() }}”"),
@@ -32,14 +33,27 @@ class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
     val progress: String
         get() = if (recorded.size < takesWanted) "${recorded.size + 1} of $takesWanted" else "Almost done"
 
+    /** Whether the current step wants anything but the phrase: a recording heard as the phrase is then asked for again. */
+    val wantsOtherThanPhrase: Boolean get() = current?.let { it.kind != Kind.PHRASE } ?: false
+
     /**
-     * Records the current step. Returns why it must be said again (nothing heard, or a "take" of the phrase that is
-     * far longer than the phrase), else null and the flow moves on.
+     * Records the current step. Returns why it must be said again (nothing heard, a "take" of the phrase that is far
+     * longer than the phrase, or the phrase itself where something else was asked for: [heardAsPhrase], from the wake
+     * model), else null and the flow moves on. The last matters: a "Computer" clip that is really the phrase becomes a
+     * negative that pushes every bar above the user's own takes (docs/WAKE-WORD.md).
      */
-    fun record(audio: FloatArray?): String? {
+    fun record(audio: FloatArray?, heardAsPhrase: Boolean = false): String? {
         val step = current ?: return null
         if (audio == null) return "I didn't hear anything. Say it again."
         if (step.kind == Kind.PHRASE && audio.size > MAX_PHRASE) return "That was longer than “$shown”. Say just the phrase."
+        if (step.kind != Kind.PHRASE && heardAsPhrase) {
+            val again = when (step.kind) {
+                Kind.WORD -> "Say just “$lastShown”."
+                Kind.SENTENCE -> "Say “The $last is over there.”"
+                else -> "Say something else, the way you talk in the kitchen."
+            }
+            return "That sounded like “$shown”. $again"
+        }
         recorded += audio
         return null
     }

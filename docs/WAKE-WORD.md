@@ -165,6 +165,189 @@ Not now. The two candidates:
 
 Do this only if the on-tablet test shows the owner still below about 8 caught in 10 after teaching twice. The fine-tune is the better of the two, because it keeps one model, one runtime and any phrase.
 
+## Model comparison on the owner's voice (27 November 2026)
+
+The owner (Spanish accent) taught "Hey computer" with "Keep the recordings" on, and reported that it "doesn't work quite well". The app said it caught 4 of 6. The takes were copied to the Mac with the owner's consent. They stay in `~/.cache/privateassistant-wake/`, and nothing from them is in git. The scripts are in `voice-lab/` (see Reproducing below).
+
+### What went wrong in the teaching itself
+
+- **A negative slot held the wake phrase.** The clip recorded for "Now say just 'Computer'" is a seventh "hey computer". Both the wake model, used as a recogniser, and Moonshine hear it as exactly the phrase. The next clip holds "Computer. The computer is over there.", and the last one "The computer is over there.". So the owner answered one prompt behind. Calibration treated that seventh take as a negative. It scores 0.61 on the standard spelling, above most real takes, so 2 takes were given up. The `▁TAKE ▁COMP U TER` spelling ("take" for the owner's "hey") was kept at 0.42. `wake_compare.py teach` reproduces this result exactly: 4 of 6, the same spelling, bar 0.421 against the app's 0.425. With the labels checked, all 7 takes are caught and the spelling's bar is 0.16.
+- **The clean takes were not the problem.** Each take, scored on its own, reaches 0.50–0.70 on the standard spelling. That is well above the 0.25 bar.
+- **Lowering the bar does nothing.** In real conditions the standard spelling at 0.15 caught exactly what it caught at 0.25. The path drops out of the 4-wide beam search, so it never reaches the bar.
+
+### How it was tested
+
+- **Owner positives.** The 6 prompted takes plus the seventh, unprompted one. Each was tested in 10 conditions:
+  - clean;
+  - far: a simulated 1–4 m kitchen room, made with pyroomacoustics, with test rooms kept separate from training rooms;
+  - another voice 10 dB below (LibriSpeech test-clean);
+  - TV-like speech 5 dB below;
+  - Spanish speech 10 dB below (FLEURS es_419);
+  - far, with speech 10 dB below;
+  - fan noise 5 dB below;
+  - 0.9× or 1.1× speed;
+  - followed at once by more of the owner's speech;
+  - after 25 s of other speech that carries on under the take.
+  
+  Each non-clean condition had 3 variants, so there are 196 trials. Each trial starts with 1.7–3 s of room sound; see the blind slot below for why. Learned detectors are tested only on takes they were not trained on: the bars of the taught profiles and the openWakeWord heads come from the other 6 takes (leave one out).
+- **Secondary positives.** Synthetic takes by held-out Piper voices: 200 accented takes (L2-ARCTIC speakers whose first language is Spanish, Arabic, Hindi, Korean, Mandarin or Vietnamese; Spanish es_MX/es_AR voices; Portuguese), plus native voices. Also the earlier proxy set (macOS and eSpeak voices, a different TTS family): 180 takes.
+- **Negatives.**
+  - The owner's two non-phrase clips in every condition: 56 clips.
+  - 541 confuser clips with "computer", "hey" and similar sounds, said by held-out voices.
+  - 1.8 h of LibriSpeech test-clean and 0.7 h of FLEURS Spanish, each fed as a continuous stream.
+  - 5 minutes of the TV proxy.
+  - For openWakeWord only, its own 10.7 h false-positive set (dinner-party, conversational and music audio).
+- **Uncertainty.** The intervals resample the 7 takes, not the trials. They are still optimistic, because all the takes come from one session, one day and one microphone. The noise is added after the tablet's noise suppressor, which makes noisy conditions harder than in real use.
+
+### Results
+
+| Detector | Owner caught (196 trials) | 95 % interval | Owner's other talk, false (56) | Accented synthetic (200) | Proxy set (180) | Confusers, false (541) | English speech, false/h | Spanish speech, false/h | Latency after the phrase |
+|---|---|---|---|---|---|---|---|---|---|
+| A0 today: standard @0.25, beam 4 | 46 % | 37–56 % | 0 | 34 % | 23 % | 0 | 0 | 0 | ~0 |
+| A1 the saved profile (as taught) | 49 % | 41–57 % | 0 | 34 % | 23 % | 3 | 0 | 0 | ~0 |
+| A2 re-taught with labels checked (LOO) | 52 % | 44–59 % | 0 | 35 % | 23 % | 4 | 0 | 0 | ~0 |
+| A4 standard @0.25, beam 16 | 69 % | 64–75 % | 3 | 52 % | 44 % | 8 | 0 | 1.4 | ~0 |
+| A5 standard @0.25, beam 32 | 77 % | 73–80 % | 4 | 55 % | 49 % | 15 | 0 | 2.9 | ~0 |
+| A6 re-taught (LOO), beam 16 | 74 % | 70–79 % | 12 | 52 % | 44 % | 16 | 0 | 1.4 | ~0 |
+| A7 today + catch-up pass | 58 % | 49–67 % | 0 | 42 % | 33 % | 1 | 0 | 0 | ~0; +0.7 s when recovered |
+| **A8 beam 16 + catch-up pass** | **81 %** | **74–86 %** | 3 | 64 % | 63 % | 10 | 0 | 1.4 | ~0; +0.7 s when recovered |
+| A9 beam 32 + catch-up pass | 87 % | 84–90 % | 4 | 70 % | 69 % | 17 | 0 | 2.9 | ~0; +0.7 s when recovered |
+| B1 beam 16 @0.10 + Moonshine Tiny check | 10 % | 6–14 % | 0 | 2 % | 2 % | 0 | 0 | 0 | +270 ms CPU per check |
+| C openWakeWord, synthetic takes only, @0.5 | 99 % | 97–100 % | 22 | 91 % | 92 % | 84 | 17 | 13 | before the phrase ends |
+| C openWakeWord, synthetic only, @0.999 | 96 % | 91–99 % | 6 | 87 % | 81 % | 24 | 2.7 | 1.4 | before the phrase ends |
+| C openWakeWord + owner's takes (LOO), @0.99 | 95 % | 92–98 % | 7 | 86 % | 78 % | 20 | 1.1 | 1.4 | before the phrase ends |
+| **C openWakeWord + owner's takes (LOO), @0.999** | **93 %** | **88–97 %** | 5 | 82 % | 68 % | 10 | 0.55 | 0 | before the phrase ends |
+| C synthetic only, second round on mined hard negatives, @0.999 | 98 % | 96–100 % | 21 | 90 % | 91 % | 65 | 9.3 | 7.3 | before the phrase ends |
+
+The other columns:
+
+- **TV proxy (5 minutes, with "computer" in 4 sentences).** No zipformer configuration fired. openWakeWord fired 1–3 times.
+- **openWakeWord's own 10.7 h false-positive set** (dinner party, conversation, music). It applies only to openWakeWord: 0.84 false wakes an hour with the owner's takes at 0.999, 2.5 an hour synthetic-only at 0.999, and 12.7 an hour at 0.5.
+- **Latency.** A zipformer wake comes within about 0.1 s of the phrase's end. openWakeWord fires 0.3–0.5 s before the take ends, during "-puter".
+
+Per condition (owner takes; 7 trials clean, 21 in each other condition):
+
+| Detector | clean | far | speech 10 dB | TV 5 dB | Spanish 10 dB | far + speech | fan 5 dB | tempo | then more talk | after 25 s of talk |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A0 today | 6 | 8 | 10 | 3 | 7 | 4 | 13 | 13 | 19 | 8 |
+| A4 beam 16 | 7 | 11 | 14 | 12 | 14 | 9 | 15 | 15 | 20 | 19 |
+| A8 beam 16 + catch-up | 7 | 18 | 14 | 12 | 17 | 10 | 20 | 21 | 20 | 19 |
+| A9 beam 32 + catch-up | 7 | 20 | 17 | 17 | 17 | 12 | 20 | 21 | 20 | 19 |
+| C openWakeWord + owner's takes @0.999 | 7 | 21 | 20 | 13 | 21 | 17 | 21 | 21 | 21 | 20 |
+
+Per take (28 trials each): A8 caught 24, 19, 20, 24, 24, 22 and 25. openWakeWord with the owner's takes at 0.999 caught 27, 27, 24, 23, 26, 27 and 28. It catches more on 6 of the 7 takes.
+
+Cost and fit:
+
+| | Zipformer KWS (today, any beam) | + catch-up pass | openWakeWord |
+|---|---|---|---|
+| Always-on CPU, M2 core (`wake_cost.py`) | 4.8–5.3 % (beam 4 / 16 / 32) | + Silero VAD while idle (already in the app; about 1 % of a core) and 25 ms per short segment | 5.9 % (melspectrogram + embedding + head) |
+| Tablet estimate (MT8189, its big cores about 2.5× slower per core than the M2) | about 12–13 % of one big core | about 14 % | about 15 % |
+| Model files | 20 MB (fp32, shipped) | none | 1.1 MB melspectrogram + 1.3 MB embedding (Apache-2.0) + 0.2 MB head per phrase |
+| Runtime | sherpa-onnx (shipped) | sherpa-onnx | ONNX Runtime Java (`onnxruntime-android`, already in the version catalog). sherpa-onnx's AAR bundles its own `libonnxruntime.so` (1.28.2), so the build needs `pickFirst` and the newer library. Alternatively the TFLite versions with the LiteRT interpreter; the app's LiteRT-LM is for the language model and does not expose a generic interpreter |
+| Any phrase | yes (open vocabulary) | yes | no: one trained head per phrase (about 1.5 h on the Mac CPU, mostly feature extraction) |
+
+The table reads as follows:
+
+- **The beam is the cheapest large gain.** It needs no new model and no teaching. With beam 16, more trials were caught for every one of the 7 takes: 19, 18, 16, 20, 21, 19 and 23 of 28, against 10, 9, 8, 16, 15, 14 and 19 at beam 4. The cost is a few false wakes on sentences that have "computer" in them. There were no false wakes on 1.8 h of English read speech, and one in 0.7 h of Spanish speech. It costs no CPU: the encoder dominates, and beams 4, 16 and 32 all ran at 21× real time on one M2 core.
+- **The catch-up pass fixes the blind slot** described in the next section. With it, beam 16 goes from 69 % to 81 %, with almost no extra false wakes, because the second look uses the same model and bar.
+- **The personal spellings add little once the beam is wide**, and they add false wakes. A6's `▁TAKE ▁COMP U TER` at 0.16 fires on 12 of the owner's 56 "The computer is over there." clips.
+- **A Moonshine Tiny check does not work as a second stage.** Moonshine returns nothing for most 2 s windows that hold only the wake phrase (2 of the 6 clean takes even with padding). So it rejects real wakes.
+- **openWakeWord catches the most, and wakes falsely the most.** A small head trained on synthetic takes catches 96 % of the owner's trials without ever hearing the owner; with the owner's takes (held out) at 0.999 it catches 93 %. Its false wakes on general audio are about 0.5–0.8 an hour at 0.999, against 0 for the zipformer configurations in the same 1.8 h of speech. It also fires on the owner's own "The computer is over there." (5 of 56) and on the TV proxy. A second training round on mined hard negatives (with 360 h of ACAV instead of 180 h) made it worse, not better. The likely cause is that our 180–360 h of negatives is a tenth of what openWakeWord's own recipe uses (2000 h). So openWakeWord's false-wake rate here is an upper bound that more negative data could bring down; that is not yet shown.
+
+### The spotter's blind slot (a real bug, in sherpa-onnx 1.13.8's keyword spotter)
+
+A wake phrase whose speech starts at certain moments is never caught, whatever the speaker. To reproduce it, run `voice-lab/kws_dead_zone.py`. It uses 8 native-voice takes, each caught normally. When the speech starts 1.4–1.5 s into a fresh stream after near-silence, 0 of 8 are caught; 0.1 s earlier or later, 7–8 of 8. The same happens at 3.0–3.1 s and 4.6–4.7 s: a slot 0.2 s wide, every 1.6 s.
+
+- **It does not depend on how the audio is fed.** Pieces of 160 to 5120 samples give the same table (`kws_feed_size.py`).
+- **The encoder still hears the phrase.** The same model, run as a plain recogniser, hears the phrase in the slot; the spotter misses it (`kws_blind_cause.py`).
+- **Cause.** `KeywordSpotterTransducerImpl::DecodeStreams` resets a stream by itself after 1.5 s of trailing blanks ("it resets automatically after detecting 1.5 seconds of silence"). The reset re-initialises the encoder states. A phrase that starts just before such a reset loses its beginning.
+- **Feeding silence first or calling `reset_stream()` does not help.** Both only move the slot.
+- **In the app.** The stream starts afresh whenever the tablet returns to listening: after every answer, after "I didn't hear anything", after teaching, and after each wake. In a quiet kitchen the reset then repeats every 1.6 s until someone speaks. So a phrase said after a pause can land in the slot. For these takes that is about 1 in 8; it should be about the same for any voice. A phrase repeated about 1.5 s after a failed wake is the worst case.
+- **The fix measured here: a catch-up pass.** When voice detection closes a short speech segment (3 s or less) and the spotter did not wake during it, the segment is run through a second, fresh spotter stream, starting 0.3 s before the speech. A stream that starts just before the speech is never in the slot. The cost is about 25 ms of CPU per short segment, plus the voice detection, which the app already runs while listening. A wake found this way comes about 0.7 s after the phrase, when voice detection closes the segment.
+- **A second always-on stream 0.8 s behind does not fix it.** Both streams' silence counters line up again after any speech.
+- **The proper fix is in sherpa-onnx (Apache-2.0).** The automatic reset should clear the hypotheses and keep the encoder states. That needs our own build of the library, or an upstream fix.
+
+### Other phrases
+
+The owner also tried "topo" (taught 1 of 6) and "jarvis" (0 of 6, twice). Spanish Piper voices saying them were caught as follows:
+
+| Phrase | Beam 4 | Beam 16 |
+|---|---|---|
+| "jarvis" | 1 of 20 | 3 of 20 |
+| "hey jarvis" | 0 of 20 | 1 of 20 |
+| "topo" | 0 of 20 | 0 of 20 |
+
+The model hears them as "CUTIES", "DEVAS" and "DOPA". A Spanish "Jarvis" is closer to /ˈxarβis/. Words that are rare in English audiobooks and podcasts (the model was trained on GigaSpeech) are beyond this 3.3 M model, with or without teaching. A fixed-phrase model is the realistic route for such phrases. With the scripts here, a new phrase costs about 15 minutes of synthetic takes, about an hour of feature extraction and a few minutes of training on the Mac's CPU. The owner's takes for that phrase are optional.
+
+Mic contention may also have played a part. Until 27 November, Amazon's Alexa held the assistant role on the tablet and ran its own hotword detector on the microphone, and Android silenced one of our recordings during teaching. Hit rates from before that day may be lower for that reason.
+
+### Recommendation
+
+Keep the zipformer model, and fix how it is run. Do this in three steps, each measurable on the tablet.
+
+1. **Beam 16** (`maxActivePaths = 16` in `WakeDetector`, and in `SherpaWakeModel`'s spotter so that teaching scores the same way). It is a one-line change with no new model and no CPU cost. For the owner it raised 46 % to 69 % (64–75 %), and every take improved. Beam 32 catches more (77 %) but doubles the false wakes on "computer" sentences (15 of 541 against 8) and on Spanish speech. Start with 16.
+2. **The catch-up pass for the blind slot** (`VoiceController` / `WakeDetector`):
+   - keep the Silero voice detection running while waiting for the wake phrase;
+   - when it closes a segment of 3 s or less in which the spotter did not wake, feed the segment, from 0.3 s before it, to a fresh stream of the same spotter (one extra `createStream`, no extra model);
+   - on a hit, start listening, without the chime when the user is still talking.
+   
+   With beam 16 this gives 81 % (74–86 %), with 3 own-voice and 10 confuser false wakes out of 597 clips and none in 1.8 h of English speech. It also helps every user, because the slot is independent of the voice. Report the reset to sherpa-onnx upstream.
+3. **Fix the teaching**:
+   - re-ask a "Computer" or sentence clip that the model hears as exactly the phrase. Here it turned a 7-of-7 teaching into "4 of 6" and a bar of 0.42;
+   - score each clip with 2 s of room audio before it, which is more like real use and stays out of the blind slot;
+   - keep a personal spelling only when its bar stays clear of the owner's own "computer" sentences at the wide beam. A6 shows that the low `▁TAKE` line at beam 16 costs 12 own-voice false wakes for 5 more points.
+
+**openWakeWord is the next experiment, not the next change.** It caught the most (93 % with the owner's takes held out, 96 % without them), and it is the only route to phrases this model cannot hear ("jarvis", "topo"). But it woke falsely about once every 1–2 hours of talk and on the TV proxy, and it needs a second runtime and one training per phrase. Before shipping it:
+
+- train with more negative audio: the full 2000 h of openWakeWord features, or kitchen recordings the owner chooses to give;
+- run it in shadow mode on the tablet for a few days, logging only counts, next to the zipformer, to measure real false wakes an hour.
+
+**A zipformer fine-tune (icefall) is not needed now.** Steps 1–2 bring the owner to about 8 in 10 in hard conditions without new training. If the on-tablet test stays below that: k2 has no Apple GPU build, so it means CPU training on the Mac, 50–200 owner takes, GigaSpeech or LibriSpeech negatives against forgetting, and checking the exported ONNX in sherpa-onnx. That is 2–4 days of work for an uncertain gain, and it keeps the blind slot unless sherpa-onnx is fixed.
+
+### What was changed after the comparison (28 November 2026)
+
+Steps 1–3 shipped together.
+
+- **Beam 16.** `WakeKeywords.BEAM` is used by `WakeDetector` for listening and by `SherpaWakeModel` for teaching, so taught bars mean the same as the bars listened with. The barge-in detector, which runs while the tablet talks, keeps beam 4 (`BARGE_IN_BEAM`), the width its stricter bar was measured at.
+- **The catch-up pass.** `WakeCatchUp` (pipeline, plain Kotlin) is fed what the idle loop feeds the spotter, through the idle loop's own Silero. Listening resets that Silero at every turn, so the catch-up pass starts afresh too. When a stretch of 0.4–3 s of speech closes without a wake, `WakeDetector.check` runs it, from 0.3 s before it, through a fresh stream of the same spotter: the same model, keyword lines and bars. A hit starts listening exactly as a wake does, with the seed and the phrase's end, so a command said in the same breath is kept. It never runs while the tablet talks or while teaching. The log says `Wake: caught by the catch-up pass (C of L second looks so far)`, counts only. `WakeCatchUpTest` checks it against a fake spotter that has the real one's blind slot.
+- **Teaching:**
+  - A "Computer", sentence or talk clip that the wake model hears as exactly the phrase is asked for again ("That sounded like “Hey computer”. Say just “Computer”."). One from earlier kept recordings is left out of the negatives.
+  - Every clip is scored after 2 s of silence, as a phrase said in a quiet kitchen is heard. That is also clear of the blind slot.
+  - A personal spelling is kept only if its bar is at least the standard spelling's default of 0.25 (`WakeCalibration.PERSONAL_MIN`). A lower one is dropped, and its takes go to the other spellings or are given up.
+  - Profiles record the beam they were taught at. One from before (the tablet's, with `▁TAKE ▁COMP U TER` at 0.37 and the standard spelling at 0.20, saved without the field) is not listened with, and the Voice page says "Teach it again".
+
+**Does the owner need to teach again after installing? Yes, once.** Until then the tablet listens for the standard spelling at beam 16 with the catch-up pass, which is A8 above: 81 % in the Mac conditions. With "Keep the recordings" on, teaching again uses the old takes too. The misplaced seventh "hey computer" in them is now left out of the negatives, and the old personal spelling is measured again at the new beam.
+
+Ignoring the old profile is measured, not assumed (`wake_compare.py run tablet`). The tablet's profile at beam 16 catches 145 of 196, but fires on 11 of the owner's 56 non-phrase clips, against 3 for the standard spelling alone (A4). Those are mostly "The computer is over there." in the noisy conditions. The profile's own bar of 0.37 was set at beam 4, where that spelling scored lower on those clips. With the standard spelling at 0.25 instead of 0.20 it is the same (142 caught, 11 false). Its 145 is also flattered, because it was taught on these very takes. Teaching again at beam 16 measures the spelling on the owner's "computer" clips at the same beam, and drops it if it cannot be kept above them.
+
+### How many more takes would settle it
+
+With 7 takes, the intervals above are about ±6 points for the best configurations, and they cover only one session's variation. A8 and openWakeWord differ by 12 points and by 6 of 7 takes. That is suggestive, not settled.
+
+- **12 more takes** (teaching twice more with "Keep the recordings" on, up to 18 in all), recorded on other days and at other distances, would halve the interval and test the result against sessions not yet seen.
+- **One or two days of the tablet's own counts** (wakes, misses followed by a tap, cancels) after steps 1–2 would settle the false-wake side, which the Mac sets measure only coarsely: 2.5 h of read speech and 5 minutes of TV.
+
+### What each step takes in the app
+
+| | Beam 16 | Catch-up pass | openWakeWord (later) |
+|---|---|---|---|
+| Code | 2 lines (`WakeDetector`, `SherpaWakeModel`) and a test | about 60 lines in the voice loop: voice detection while idle, a second stream, a hit path; plus unit tests with a fake spotter | a new `WakeEngine` (melspectrogram, embedding and head in ONNX Runtime, 80 ms steps), a setting to choose it, and a model per phrase |
+| Model files | none | none | 2.4 MB shared + 0.2 MB per phrase, downloaded like the other models |
+| Teaching | unchanged, scored at the same beam | unchanged | the takes would be features for training on the Mac (with consent), or a small on-tablet fine-tune of the head only; not built |
+| Settings | none | none | "Wake engine: standard or trained for your voice" |
+| Privacy | unchanged | unchanged; the segment stays in memory | takes leave the tablet only if the owner chooses to train with them |
+| Effort | an hour, plus the on-tablet check | half a day | 2–3 days, plus per-phrase training |
+
+### Licences
+
+- sherpa-onnx and its KWS model: Apache-2.0.
+- openWakeWord code and its melspectrogram and embedding models: Apache-2.0; the embedding model is from Google's speech_embedding.
+- openWakeWord's precomputed ACAV100M negative features: CC BY-NC-SA 4.0. That is non-commercial, which this private tablet is; a head trained on them inherits that question for anything beyond private use.
+- Piper voices (rhasspy/piper-voices): MIT code, and each voice's MODEL_CARD gives its data licence. L2-ARCTIC is CC BY-NC 4.0, LibriTTS-R and VCTK are CC BY 4.0, and CMU Arctic has the CMU licence for its original speakers. Among the other voices, es_AR daniela is CC BY-SA 4.0, es_ES sharvard is CC BY 3.0, the MLS voices and fr_FR siwis are CC BY 4.0, es_MX claude is Apache-2.0, es_MX ald is Unlicense, es_ES carlfm is public domain, and de_DE thorsten, es_ES davefx, it_IT paola and pt_BR faber are CC0. They were used only to make training and test audio on the Mac.
+- LibriSpeech (CC BY 4.0) and FLEURS (CC BY 4.0) were used only as noise and test audio.
+- openWakeWord's 10.7 h validation set (DiPCo, Santa Barbara corpus, MUSDB) was used only for testing.
+
 ## Reproducing
 
 ```
@@ -176,5 +359,23 @@ python -I voice-lab/make_audio.py ~/.cache/privateassistant/wake-lab/audio app/b
 python -I voice-lab/evaluate.py MODEL_DIR ~/.cache/privateassistant/wake-lab/audio LESSAC_DIR result.json
 python -I voice-lab/summarize.py result.json ~/.cache/privateassistant/wake-lab/audio
 ```
+
+The model comparison on the owner's voice (all large files go under `~/.cache/privateassistant-wake/`; the owner's takes stay there):
+
+```
+uv venv --python 3.12 ~/.cache/privateassistant-wake/venv-oww
+VIRTUAL_ENV=~/.cache/privateassistant-wake/venv-oww uv pip install sherpa-onnx==1.13.8 numpy soundfile scipy sentencepiece onnxruntime openwakeword pyroomacoustics torch onnx
+bash voice-lab/fetch_wake_data.sh            # then untar LibriSpeech test/dev-clean and FLEURS es_419 dev into .../corpora/
+PY="$HOME/.cache/privateassistant-wake/venv-oww/bin/python -I"
+export APP_MODELS=<main checkout>/app/build/speechModels/models    # Moonshine Tiny, Cori, Silero
+$PY voice-lab/make_synth.py ~/.cache/privateassistant-wake/synth 3 # synthetic takes, voices split train/test
+$PY voice-lab/wake_compare.py teach                                # labels, the app's result, leave-one-out profiles
+$PY voice-lab/wake_compare.py run baseline 4                       # also: beam, catchup, twostage
+$PY voice-lab/oww_train.py features && $PY voice-lab/oww_train.py train synth && $PY voice-lab/oww_train.py train owner
+$PY voice-lab/wake_compare.py run oww 4 && $PY voice-lab/wake_compare.py report
+$PY voice-lab/kws_dead_zone.py; $PY voice-lab/kws_feed_size.py; $PY voice-lab/kws_blind_cause.py; $PY voice-lab/wake_cost.py HEAD.onnx
+```
+
+A full run takes about 6 hours on the M2 with four processes, most of it the zipformer runs over long negative streams.
 
 The Python package is pinned to the app's sherpa-onnx (1.13.8). `voice-lab/wakelab.py` and the app's `WakeCalibration` and `WakeVariants` implement the same rules; keep them in step. One evaluation takes about an hour on the M2 with three processes.

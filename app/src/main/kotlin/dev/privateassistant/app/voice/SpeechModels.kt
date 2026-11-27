@@ -17,10 +17,15 @@ import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeHit
 import dev.privateassistant.app.voice.pipeline.WakeSpotter
+import dev.privateassistant.app.voice.wake.WakeKeywords
 import java.io.File
 
-/** Always-on wake phrase detector. Tiny (3 M parameters) so it can run continuously. */
-class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeSpotter {
+/**
+ * Always-on wake phrase detector. Tiny (3 M parameters) so it can run continuously. [beam] is the keyword search's
+ * width (max active paths): WakeKeywords.BEAM for listening, measured on an accented speaker's takes in
+ * docs/WAKE-WORD.md (4, the library's default, lost the phrase's path for half of them; 16 costs no more CPU).
+ */
+class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float, beam: Int = WakeKeywords.BEAM) : WakeSpotter {
     private val spotter = KeywordSpotter(
         config = KeywordSpotterConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -39,6 +44,7 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeS
             // such as "hey home"; 1.0 detects them without firing on ordinary speech.
             keywordsScore = 1.0f,
             keywordsThreshold = threshold,
+            maxActivePaths = beam,
         ),
     )
     private var stream: OnlineStream = spotter.createStream()
@@ -74,6 +80,35 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeS
         stream.release()
         stream = spotter.createStream()
         fed = 0
+    }
+
+    /**
+     * A second look (WakeCatchUp): [audio] alone through a fresh stream of the same spotter, in the microphone's 100 ms
+     * pieces, with 0.6 s of silence after it to flush the encoder. Where the phrase is, counted back from the end of
+     * [audio], else null. The always-on stream is not touched.
+     */
+    fun check(audio: FloatArray): WakeHit? {
+        val s = spotter.createStream()
+        try {
+            val padded = audio + FloatArray(SAMPLE_RATE * 6 / 10)
+            var i = 0
+            while (i < padded.size) {
+                s.acceptWaveform(padded.copyOfRange(i, minOf(i + SAMPLE_RATE / 10, padded.size)), SAMPLE_RATE)
+                i += SAMPLE_RATE / 10
+                while (spotter.isReady(s)) {
+                    spotter.decode(s)
+                    val result = spotter.getResult(s)
+                    if (result.keyword.isEmpty()) continue
+                    val times = result.timestamps
+                    fun back(seconds: Float) = (audio.size - (seconds * SAMPLE_RATE).toInt()).coerceIn(0, audio.size)
+                    return if (times.isNotEmpty()) WakeHit(startAgo = back(times.first()), endAgo = back(times.last()))
+                    else WakeHit(startAgo = minOf(audio.size, SAMPLE_RATE * 3 / 2), endAgo = minOf(audio.size, SAMPLE_RATE / 2))
+                }
+            }
+            return null
+        } finally {
+            s.release()
+        }
     }
 
     fun release() {

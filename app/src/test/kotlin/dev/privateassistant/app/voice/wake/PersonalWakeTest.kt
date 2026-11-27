@@ -47,13 +47,32 @@ class PersonalWakeTest {
         val r = WakeCalibration.calibrate(
             pos = listOf(
                 listOf(0.40f, 0.00f, 0.00f), // the standard spelling catches only the first take
-                listOf(0.00f, 0.50f, 0.30f), // the way this user says it catches the others
+                listOf(0.00f, 0.60f, 0.40f), // the way this user says it catches the others
             ),
-            neg = listOf(listOf(0f), listOf(0.10f)),
+            neg = listOf(listOf(0f), listOf(0.20f)),
         )
         assertEquals(0.20f, r.thresholds[0]!!, 1e-4f)
-        assertEquals(0.20f, r.thresholds[1]!!, 1e-4f)
+        assertEquals(0.30f, r.thresholds[1]!!, 1e-4f)
         assertEquals(3, r.caught)
+    }
+
+    /**
+     * At the wide beam a personal spelling with a low bar wakes on the user's own "computer" sentences (docs/WAKE-WORD.md,
+     * A6: 0.16 woke on 12 of 56), so none is kept below the standard spelling's default; its takes are given up instead.
+     */
+    @Test
+    fun aPersonalSpellingNeverGetsABarBelowTheStandardDefault() {
+        val r = WakeCalibration.calibrate(
+            pos = listOf(
+                listOf(0.40f, 0.00f, 0.00f),
+                listOf(0.00f, 0.32f, 0.30f), // separated, but only at about 0.16
+            ),
+            neg = listOf(listOf(0f), listOf(0f)),
+        )
+        assertFalse(1 in r.thresholds)
+        assertEquals(1, r.caught)
+        assertEquals(setOf(1, 2), r.givenUp)
+        assertEquals(0.20f, r.thresholds[0]!!, 1e-4f)
     }
 
     @Test
@@ -131,6 +150,7 @@ class PersonalWakeTest {
         takes = 6,
         caught = 6,
         madeAtMillis = 1L,
+        beam = WakeKeywords.BEAM,
     )
 
     @Test
@@ -158,6 +178,26 @@ class PersonalWakeTest {
         fun withStandard(t: Float) = profile().copy(lines = listOf(WakeLine(standard, t)))
         assertEquals("▁HE Y ▁COMP U TER #0.1200 @wake\n", WakeKeywords.file(standard, 0.5f, withStandard(0.12f)))
         assertEquals("▁HE Y ▁COMP U TER #0.2500 @wake\n", WakeKeywords.file(standard, 0.5f, withStandard(0.40f)))
+    }
+
+    /**
+     * A profile taught before the wider beam (saved without the field, so at 4) had its bars measured where the search was
+     * narrower: it is not listened with, and the page asks for teaching again (TeachWake), until it is.
+     */
+    @Test
+    fun aProfileTaughtAtTheOldBeamIsNotListenedWith() {
+        val old = profile().copy(beam = 4)
+        assertFalse(old.current)
+        assertEquals("▁HE Y ▁COMP U TER #0.2500 @wake\n", WakeKeywords.file(standard, sensitivity = 0.5f, personal = old))
+        // What the tablet holds today reads as such: the field is missing from its file.
+        val json = """{"phrase":"hey computer","standardTokens":"$standard","lines":[{"tokens":"$standard","threshold":0.2},""" +
+            """{"tokens":"▁TAKE ▁COMP U TER","threshold":0.3717}],"takes":12,"caught":12,"madeAtMillis":1}"""
+        val dir = tmp.newFolder("old")
+        java.io.File(dir, "personal.json").writeText(json)
+        val loaded = PersonalWakeStore(dir).load()!!
+        assertEquals(4, loaded.beam)
+        assertFalse(loaded.current)
+        assertTrue(profile().current)
     }
 
     @Test
@@ -276,6 +316,25 @@ class PersonalWakeTest {
         val outcome = WakeTraining.analyse(model, "hey computer", standard, takes, talk, now = 0L)
         assertEquals(listOf(standard), outcome.profile!!.lines.map { it.tokens })
         assertEquals("Caught 6 of 6. It is now tuned to your voice.", outcome.message)
+    }
+
+    /**
+     * The owner's first teaching: the clip for "Computer" was a seventh "hey computer", and as a negative it pushed the
+     * bars above most takes ("Caught 4 of 6"). A clip the model hears as exactly the phrase is left out of the negatives.
+     */
+    @Test
+    fun aNegativeHeardAsExactlyThePhraseIsLeftOut() {
+        val takes = (1..6).map { clip(it.toFloat()) }
+        val misplaced = clip(100f)
+        val model = FakeModel(
+            heard = (1..6).associate { it.toFloat() to listOf(standard) } + mapOf(100f to listOf(standard, standard)),
+            scores = (1..6).associate { (it.toFloat() to standard) to 0.5f } + mapOf((100f to standard) to 0.61f),
+        )
+        val outcome = WakeTraining.analyse(model, "hey computer", standard, takes, listOf(misplaced), now = 0L)
+        assertEquals(6, outcome.caught)
+        assertEquals(WakeKeywords.BEAM, outcome.profile!!.beam)
+        assertTrue(WakeTraining.heardAsPhrase(model, misplaced, standard))
+        assertFalse(WakeTraining.heardAsPhrase(model, clip(7f), standard))
     }
 
     @Test

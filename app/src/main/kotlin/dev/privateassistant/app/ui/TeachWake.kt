@@ -101,6 +101,8 @@ fun TeachWakePage(graph: AppGraph) {
 
 /** What was learnt, in a sentence, for the page's top. */
 fun taughtSummary(p: PersonalWake): String {
+    // Taught before the wider search (WakeKeywords.BEAM): its bars no longer fit, so it is not listened with.
+    if (!p.current) return "It was taught before the wake word was improved, so it listens for the standard phrase until you teach it again."
     val ways = when (p.spellings) {
         0 -> "it is tuned to your voice"
         1 -> "it also listens for 1 more way you say it"

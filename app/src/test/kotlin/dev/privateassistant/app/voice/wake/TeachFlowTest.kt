@@ -48,6 +48,25 @@ class TeachFlowTest {
         assertNull(flow.current)
     }
 
+    /** The owner's first teaching put a seventh "hey computer" where "Computer" was asked for: it is asked for again. */
+    @Test
+    fun thePhraseSaidWhereSomethingElseWasAskedForIsAskedForAgain() {
+        val flow = TeachFlow("hey computer")
+        // Takes of the phrase are of course heard as the phrase.
+        repeat(6) { assertNull(flow.record(seconds(1f), heardAsPhrase = true)) }
+        assertTrue(flow.wantsOtherThanPhrase)
+        assertEquals("That sounded like “Hey computer”. Say just “Computer”.", flow.record(seconds(1f), heardAsPhrase = true))
+        assertEquals("Now say just “Computer”", flow.current!!.prompt)
+        assertNull(flow.record(seconds(1f)))
+        assertEquals("That sounded like “Hey computer”. Say “The computer is over there.”", flow.record(seconds(2f), heardAsPhrase = true))
+        assertNull(flow.record(seconds(2f)))
+        assertEquals("That sounded like “Hey computer”. Say something else, the way you talk in the kitchen.", flow.record(seconds(2f), heardAsPhrase = true))
+        assertNull(flow.record(seconds(2f)))
+        assertTrue(flow.done)
+        assertFalse(flow.wantsOtherThanPhrase)
+        assertEquals(3, flow.others().size)
+    }
+
     @Test
     fun theTakesAndTheOtherRecordingsComeApart() {
         val flow = TeachFlow("hey computer")
@@ -81,10 +100,15 @@ class TeachFlowTest {
 
     @Test
     fun theTaughtPageSaysWhatWasLearntInASentence() {
-        fun p(spellings: Int) = PersonalWake("hey computer", "▁HE Y ▁COMP U TER", listOf(WakeLine("▁HE Y ▁COMP U TER", 0.2f)) + List(spellings) { WakeLine("▁X$it Y Z", 0.3f) }, 6, 5, 0L)
+        fun p(spellings: Int) = PersonalWake("hey computer", "▁HE Y ▁COMP U TER", listOf(WakeLine("▁HE Y ▁COMP U TER", 0.2f)) + List(spellings) { WakeLine("▁X$it Y Z", 0.3f) }, 6, 5, 0L, beam = WakeKeywords.BEAM)
         assertEquals("Taught: it caught 5 of 6, and it is tuned to your voice.", dev.privateassistant.app.ui.taughtSummary(p(0)))
         assertEquals("Taught: it caught 5 of 6, and it also listens for 1 more way you say it.", dev.privateassistant.app.ui.taughtSummary(p(1)))
         assertEquals("Taught: it caught 5 of 6, and it also listens for 2 more ways you say it.", dev.privateassistant.app.ui.taughtSummary(p(2)))
+        // Taught before the wider search: it says so, and that it is to be taught again.
+        assertEquals(
+            "It was taught before the wake word was improved, so it listens for the standard phrase until you teach it again.",
+            dev.privateassistant.app.ui.taughtSummary(p(1).copy(beam = 4)),
+        )
     }
 
     @Test

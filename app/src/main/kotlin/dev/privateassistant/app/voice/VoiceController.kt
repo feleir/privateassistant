@@ -25,6 +25,7 @@ import dev.privateassistant.app.voice.pipeline.BargeInKeywords
 import dev.privateassistant.app.voice.pipeline.InterruptBy
 import dev.privateassistant.app.voice.pipeline.Interruption
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
+import dev.privateassistant.app.voice.pipeline.WakeCatchUp
 import dev.privateassistant.app.voice.pipeline.WakeHit
 import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import dev.privateassistant.app.voice.pipeline.ListenResult
@@ -546,7 +547,8 @@ class VoiceController(
             keywords.writeText(keywordLines)
             if (personal != null) Log.i(TAG, "Wake phrase taught: ${personal.spellings} own spellings")
             val threshold = WakeKeywords.defaultThreshold(s.wakeSensitivity, tokens.split(' ').size)
-            wake = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
+            val spotter = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
+            wake = spotter
             // While the tablet talks: the same phrase and spellings at a stricter bar (BargeInBar), made the first time it
             // is needed (a second small spotter, about 10 MB) and fed only while the tablet talks.
             fun strictDetector() {
@@ -554,7 +556,9 @@ class VoiceController(
                 val bar = BargeInBar.DEFAULT
                 val file = File(context.filesDir, "keywords-barge-in.txt")
                 file.writeText(BargeInKeywords.stricter(keywordLines, bar))
-                strict = WakeDetector(models.path(ModelCatalog.WAKE), file, bar.threshold(threshold)).also { strictWake.detector = it }
+                // At the beam its bar was measured at; the wider listening beam is for the wake phrase in a quiet room.
+                strict = WakeDetector(models.path(ModelCatalog.WAKE), file, bar.threshold(threshold), beam = WakeKeywords.BARGE_IN_BEAM)
+                    .also { strictWake.detector = it }
             }
             // While the tablet talks, interrupting by speaking: a second Silero (about 2 MB) that needs a longer stretch of
             // speech before it counts (BargeInBar.speechMinSeconds), so a cough or a clatter does not; made when first needed.
@@ -563,7 +567,13 @@ class VoiceController(
                 overVad = SileroSegmenter(models.path(ModelCatalog.VAD), minSpeechSeconds = BargeInBar.DEFAULT.speechMinSeconds)
                     .also { speechOver.detector = it }
             }
-            vad = SileroSegmenter(models.path(ModelCatalog.VAD))
+            val idleVad = SileroSegmenter(models.path(ModelCatalog.VAD))
+            vad = idleVad
+            // The second look for a wake phrase the spotter missed in its blind slot (WakeCatchUp, docs/WAKE-WORD.md), with
+            // the same voice detection: idle while waiting for the wake phrase, and reset by every listening turn.
+            val catchUp = WakeCatchUp(idleVad, spotter::check)
+            // Whether the catch-up pass has been fed since the spotter last started afresh; when not, it starts afresh too.
+            var catchUpLive = false
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
             // A follow-up window: the same voice detection, with FollowUp.WINDOW_MS to start speaking.
             val followUpSession = ListeningSession(vad, noSpeechMs = FollowUp.WINDOW_MS, maxMs = MAX_UTTERANCE_MS)
@@ -718,6 +728,7 @@ class VoiceController(
                     wasTeaching = teachingNow
                     // Nothing heard while teaching may count towards a wake afterwards.
                     wake.reset()
+                    catchUpLive = false
                     ring.clear()
                     if (!teachingNow) {
                         taking?.complete(null)
@@ -740,6 +751,7 @@ class VoiceController(
                     recordingNow.set(needMic)
                     if (needMic) {
                         wake.reset()
+                        catchUpLive = false
                         ring.clear()
                         updateSilenced(audioManager.activeRecordingConfigurations, sessionId)
                     }
@@ -753,6 +765,8 @@ class VoiceController(
                 val readAt = System.nanoTime()
                 if (n <= 0 || !r.current) continue
                 val samples = FloatArray(n) { pcm[it] / 32768f }
+                // Anything but waiting for the wake phrase uses the voice detection for itself (listening resets it).
+                if (phase != VoicePhase.IDLE || teachingNow) catchUpLive = false
 
                 when (phase) {
                     // Only between an answer and its follow-up window: kept for the window, nothing else is done with it.
@@ -801,7 +815,20 @@ class VoiceController(
                         }
                     } else {
                         ring.write(samples)
-                        wake.accept(samples)?.let { hit -> beginListening(WakeSeed.seed(ring, hit)) }
+                        if (!catchUpLive) {
+                            catchUp.reset()
+                            catchUpLive = true
+                        }
+                        val hit = wake.accept(samples)
+                        if (hit != null) {
+                            beginListening(WakeSeed.seed(ring, hit))
+                        } else {
+                            catchUp.accept(samples)?.let { seed ->
+                                // Counts only: how often the second look saves a wake the spotter missed.
+                                Log.i(TAG, "Wake: caught by the catch-up pass (${catchUp.caught} of ${catchUp.checks} second looks so far)")
+                                beginListening(seed)
+                            }
+                        }
                     }
                     VoicePhase.LISTENING -> {
                         _state.update { it.copy(level = loudness(samples)) }

@@ -22,6 +22,7 @@ import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.app.voice.wake.PersonalWake
 import dev.privateassistant.app.voice.wake.TeachUi
 import dev.privateassistant.app.voice.wake.WakeLine
+import dev.privateassistant.app.voice.wake.WakeKeywords
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,8 +45,8 @@ class TeachWakeScreenshotTest {
 
     private val taught = PersonalWake(
         "hey computer", "▁HE Y ▁COMP U TER",
-        listOf(WakeLine("▁HE Y ▁COMP U TER", null), WakeLine("▁HIGH ▁COMP LE TE", 0.15f), WakeLine("▁ Y ET ▁COMP U TER", 0.27f)),
-        takes = 6, caught = 6, madeAtMillis = 1L,
+        listOf(WakeLine("▁HE Y ▁COMP U TER", null), WakeLine("▁HIGH ▁COMP LE TE", 0.31f), WakeLine("▁ Y ET ▁COMP U TER", 0.27f)),
+        takes = 6, caught = 6, madeAtMillis = 1L, beam = WakeKeywords.BEAM,
     )
 
     private fun open(fontScale: Float = 1f) {
@@ -167,5 +168,16 @@ class TeachWakeScreenshotTest {
         compose.onNodeWithText("Reset to standard").assertIsDisplayed()
         compose.onNodeWithText("Delete my recordings").assertIsDisplayed()
         shot("86-teach-taught")
+    }
+
+    /** A profile taught before the wider search is not listened with: the page says so and offers teaching again. */
+    @Test
+    fun aProfileFromBeforeTheWiderSearchAsksToBeTaughtAgain() {
+        open()
+        graph.wakeTeacher.showForPreview(TeachUi(), profile = taught.copy(beam = 4), recordings = true)
+        teachPage()
+        val summary = "It was taught before the wake word was improved, so it listens for the standard phrase until you teach it again."
+        assertNotCut(compose.onNodeWithText(summary), "The summary")
+        compose.onNodeWithText("Reset to standard").assertIsDisplayed()
     }
 }

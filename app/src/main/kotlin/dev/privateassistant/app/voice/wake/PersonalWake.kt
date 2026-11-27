@@ -18,7 +18,9 @@ data class WakeLine(val tokens: String, val threshold: Float?)
 /**
  * The personal wake phrase: the standard spelling plus the spellings the model heard in the user's takes, each
  * with the bar chosen from those takes. Tied to the phrase and its standard pieces, so changing the phrase (or a
- * model that splits it differently) makes it stale ([appliesTo]).
+ * model that splits it differently) makes it stale ([appliesTo]). [beam] is the search width the bars were measured
+ * at: a profile from before the wider beam ([WakeKeywords.BEAM]; saved ones without the field were taught at 4) is
+ * not [current], is not listened with, and asks to be taught again.
  */
 @Serializable
 data class PersonalWake(
@@ -28,11 +30,15 @@ data class PersonalWake(
     val takes: Int,
     val caught: Int,
     val madeAtMillis: Long,
+    val beam: Int = 4,
 ) {
     fun appliesTo(phrase: String, standardTokens: String): Boolean = phrase == this.phrase && standardTokens == this.standardTokens
 
     /** The spellings added for this user (the standard one is always there). */
     val spellings: Int get() = lines.count { it.tokens != standardTokens }
+
+    /** Measured at the beam the detector listens with; an older profile is ignored until taught again. */
+    val current: Boolean get() = beam == WakeKeywords.BEAM
 }
 
 /**
@@ -51,20 +57,39 @@ object WakeCalibration {
     const val T_MIN = 0.05f
     const val T_MAX = 0.6f
 
+    /**
+     * The lowest bar a personal spelling may have: the standard spelling's default at the middle of the slider. At the
+     * wide beam a lower one fires on the user's own sentences with the phrase's last word in them: "▁TAKE ▁COMP U TER"
+     * at 0.16 woke on 12 of 56 of the owner's "The computer is over there." (docs/WAKE-WORD.md, A6). A spelling that
+     * would need a lower bar is dropped, and its takes go to the other spellings or are given up.
+     */
+    const val PERSONAL_MIN = 0.25f
+
     class Result(val thresholds: Map<Int, Float?>, val caught: Int, val givenUp: Set<Int>)
 
     fun calibrate(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int = 0): Result {
+        val excluded = HashSet<Int>()
+        while (true) {
+            val r = calibrateOnce(pos, neg, standardIndex, excluded)
+            val low = r.thresholds.filter { (l, t) -> l != standardIndex && t != null && t < PERSONAL_MIN }.keys
+            if (low.isEmpty()) return r
+            excluded += low
+        }
+    }
+
+    private fun calibrateOnce(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int, excluded: Set<Int>): Result {
         val lines = pos.size
         val takes = pos.firstOrNull()?.size ?: 0
         val loudest = List(lines) { l -> neg.getOrNull(l)?.maxOrNull() ?: 0f }
+        val candidates = (0 until lines).filter { it !in excluded }
         val owner = HashMap<Int, Int>()
         val givenUp = HashSet<Int>()
         for (p in 0 until takes) {
-            val best = (0 until lines).maxByOrNull { l -> pos[l][p] - loudest[l] } ?: continue
+            val best = candidates.maxByOrNull { l -> pos[l][p] - loudest[l] } ?: continue
             if (pos[best][p] - loudest[best] >= 2 * MARGIN) owner[p] = best else givenUp += p
         }
         val thresholds = LinkedHashMap<Int, Float?>()
-        for (l in 0 until lines) {
+        for (l in candidates) {
             // A line is kept when it catches some take best; its bar then comes from every take it separates safely.
             if (l !in owner.values) continue
             val weakest = (0 until takes).map { pos[l][it] }.filter { it - loudest[l] >= 2 * MARGIN }.min()
@@ -127,6 +152,15 @@ object WakeVariants {
 
 /** The keyword file the wake detector reads: every spelling under the one name "wake", each with its own bar. */
 object WakeKeywords {
+    /**
+     * The keyword search's width while listening and while teaching (WakeDetector, SherpaWakeModel): 16 caught 69 % of
+     * an accented speaker's held-out trials against 46 % at the library's 4, at the same CPU (docs/WAKE-WORD.md).
+     */
+    const val BEAM = 16
+
+    /** While the tablet talks (BargeInBar) the stricter detector keeps the width its bar was measured at. */
+    const val BARGE_IN_BEAM = 4
+
     /** Sensitivity 0 → 0.05 (triggers easily), 1 → 0.45 (strict); very short phrases get 0.4 of that. */
     fun defaultThreshold(sensitivity: Float, pieces: Int): Float {
         // Measured with the bundled models: phrases of several syllables are caught reliably up to 0.3, while very
@@ -139,14 +173,17 @@ object WakeKeywords {
     fun scale(sensitivity: Float): Float = 0.5f + sensitivity.coerceIn(0f, 1f)
 
     fun file(standard: String, sensitivity: Float, personal: PersonalWake?): String {
+        // A profile measured at another beam would put its bars in the wrong place: the standard spelling alone until
+        // it is taught again.
+        val profile = personal?.takeIf { it.current }
         val scale = scale(sensitivity)
         fun line(tokens: String, t: Float) = "$tokens #${String.format(Locale.ROOT, "%.4f", t)} @wake\n"
         val default = defaultThreshold(sensitivity, standard.split(' ').size)
         // One person's takes may lower the standard spelling's bar, never raise it: the rest of the household
         // was not measured.
-        val calibratedStandard = personal?.lines?.firstOrNull { it.tokens == standard }?.threshold
+        val calibratedStandard = profile?.lines?.firstOrNull { it.tokens == standard }?.threshold
         val sb = StringBuilder(line(standard, calibratedStandard?.let { minOf((it * scale).coerceIn(0.02f, 0.9f), default) } ?: default))
-        for (l in personal?.lines.orEmpty()) {
+        for (l in profile?.lines.orEmpty()) {
             val t = l.threshold ?: continue
             if (l.tokens == standard) continue
             sb.append(line(l.tokens, (t * scale).coerceIn(0.02f, 0.9f)))
@@ -171,6 +208,10 @@ object WakeTraining {
 
     class Outcome(val profile: PersonalWake?, val caught: Int, val takes: Int, val message: String)
 
+    /** True when the model hears [audio] as exactly the [standard] spelling (by greedy or by beam search). */
+    fun heardAsPhrase(model: WakeModel, audio: FloatArray, standard: String): Boolean =
+        model.heard(audio).any { it.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ") == standard }
+
     /**
      * From the user's [takes] of [phrase] and their [others] (ordinary talk, the phrase's last word alone and in a
      * sentence) to a profile: hear each take, keep the spellings heard more than once, score every spelling on every
@@ -182,10 +223,14 @@ object WakeTraining {
         phrase: String,
         standard: String,
         takes: List<FloatArray>,
-        others: List<FloatArray>,
+        allOthers: List<FloatArray>,
         now: Long,
         progress: (Float) -> Unit = {},
     ): Outcome {
+        // A clip meant to be anything but the phrase that the model hears as exactly the phrase is the phrase said in
+        // the wrong slot (kept recordings from before the flow asked again): as a negative it would push every bar above
+        // the user's own takes. It is left out.
+        val others = allOthers.filterNot { heardAsPhrase(model, it, standard) }
         val heard = takes.map { model.heard(it) }
         val lines = listOf(standard) + WakeVariants.choose(heard, standard)
         val clips = takes + others
@@ -198,7 +243,7 @@ object WakeTraining {
         val neg = lines.map { l -> others.map { score(it, l) } }
         val r = WakeCalibration.calibrate(pos, neg)
         val chosen = r.thresholds.entries.sortedBy { it.key }.map { (l, t) -> WakeLine(lines[l], t) }
-        val profile = PersonalWake(phrase, standard, chosen, takes.size, r.caught, now)
+        val profile = PersonalWake(phrase, standard, chosen, takes.size, r.caught, now, beam = WakeKeywords.BEAM)
         val keep = worthKeeping(r.caught, takes.size)
         return Outcome(profile.takeIf { keep }, r.caught, takes.size, summary(r.caught, takes.size, profile.spellings))
     }
