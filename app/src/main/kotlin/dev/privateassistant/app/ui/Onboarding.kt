@@ -134,6 +134,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                 HOME_SCREEN -> {
                     StepTitle("Home screen")
                     HomeScreenSetup()
+                    AssistantSetup()
                 }
                 else -> {
                     StepTitle("Ready")

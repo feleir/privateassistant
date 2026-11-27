@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import dev.privateassistant.app.assist.AssistantLink
 import dev.privateassistant.app.voice.VoiceRecovery
 import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.VoiceService
@@ -68,6 +69,60 @@ class VoiceRestartTest {
     fun someoneUsingTheTabletIsNotInterrupted() {
         // Screen on and unlocked: another app may be in front (where a restart for memory is likeliest). A notice instead.
         assertEquals(VoiceRecovery.Step.NOTIFY, VoiceRecovery { 0L }.refused(isHome = true, inUse = true))
+    }
+
+    // --- As the tablet's assistant (docs/SPEECH.md, "The tablet's assistant")
+
+    @Test
+    fun theAssistantWaitsForAndroidsBindingInsteadOfLightingTheScreen() {
+        var now = 100_000L
+        val r = VoiceRecovery { now }
+        // Holding the role, not bound yet (a boot or update broadcast came first): wait for the binding.
+        assertEquals(VoiceRecovery.Step.WAIT_FOR_ASSISTANT, r.refused(isHome = true, assistant = AssistantLink.PENDING))
+        // A second refusal during the wait (the sticky restart, then the process start) joins it, lighting nothing.
+        now += 5_000
+        assertEquals(VoiceRecovery.Step.KEEP_WAITING, r.refused(isHome = true, assistant = AssistantLink.PENDING))
+        // Still refused once the wait is over: the old way (the dashboard, then a notice).
+        now += VoiceRecovery.WAIT_MS
+        assertEquals(VoiceRecovery.Step.OPEN_HOME, r.refused(isHome = true, assistant = AssistantLink.PENDING))
+        // Bound and still refused (a build where the assistant's exemption does not hold): the old way at once.
+        now += VoiceRecovery.REOPEN_MS
+        assertEquals(VoiceRecovery.Step.OPEN_HOME, VoiceRecovery { now }.refused(isHome = true, assistant = AssistantLink.BOUND))
+    }
+
+    @Test
+    fun theBindingTriesAgainEvenRightAfterARefusedTry() {
+        var now = 0L
+        val r = VoiceRecovery { now }
+        assertTrue(r.attempt(wanted = true, running = false))
+        now += 1_000
+        // The binding carries the exemption the earlier try lacked, so it is not "the same ask".
+        assertTrue(r.assistantReady(wanted = true, running = false))
+        assertFalse(r.assistantReady(wanted = true, running = true))
+        assertFalse(r.assistantReady(wanted = false, running = false))
+    }
+
+    @Test
+    fun theBoundAssistantStartsVoiceWithoutTheScreen() {
+        voiceOn()
+        shadowOf(app).clearStartedServices()
+        shadowOf(app).clearNextStartedActivities()
+        val restart = VoiceRestart(app, app.graph.settings, isHome = { true }, inUse = { false }, assistant = { AssistantLink.BOUND })
+        restart.assistantReady()
+        assertTrue(startedVoiceService())
+        assertNull("the dashboard is not brought forward", shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun refusedBeforeTheBindingItWaitsThenFallsBack() {
+        voiceOn()
+        shadowOf(app).clearNextStartedActivities()
+        val restart = VoiceRestart(app, app.graph.settings, isHome = { true }, inUse = { false }, assistant = { AssistantLink.PENDING })
+        restart.refused()
+        assertNull("nothing lights the screen while the binding may come", shadowOf(app).nextStartedActivity)
+        // The binding never came and voice is still not running: the dashboard after all.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(VoiceRestart.ASSISTANT_WAIT_MS + 100))
+        assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
     }
 
     // --- On Android (Robolectric)
