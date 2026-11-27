@@ -1,5 +1,7 @@
 package dev.privateassistant.app.voice
 
+import dev.privateassistant.core.Text
+
 /**
  * Scoring recognised text against what was said, for the speech benchmark (androidTest SpeechBenchmark).
  * Both sides are normalised first, so "10" and "ten", "Disney+" and "disney plus", or a full stop do
@@ -19,9 +21,9 @@ object SpeechScore {
     }
 
     fun words(text: String): List<String> =
-        text.lowercase()
+        Text.fold(text)
             .replace("+", " plus ").replace("%", " percent ")
-            .replace(Regex("[^a-z0-9' ]"), " ")
+            .replace(Regex("[^\\p{L}0-9' ]"), " ")
             .split(' ').map { it.trim('\'') }.filter { it.isNotEmpty() }
             .flatMap { w -> w.toIntOrNull()?.takeIf { it in 0..99 }?.let(::number) ?: listOf(w) }
 

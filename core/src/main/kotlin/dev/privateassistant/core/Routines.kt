@@ -268,13 +268,13 @@ object RoutineDirectory {
 
     /** Lowercase, punctuation removed (apostrophes dropped, so "we're" is "were"), single spaces. */
     fun phraseForm(text: String): String =
-        text.lowercase().replace("'", "").replace("’", "").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        Text.fold(text).replace("'", "").replace("’", "").replace(Regex("[^\\p{L}0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
     private fun words(text: String): Set<String> =
-        text.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() && it !in setOf("the", "my", "our", "routine") }.toSet()
+        Text.fold(text).split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() && it !in setOf("the", "my", "our", "routine") }.toSet()
 
     /** "Good night", "goodnight" and "good-night!" compare equal. */
-    fun key(text: String): String = text.lowercase().replace(Regex("[^a-z0-9]"), "")
+    fun key(text: String): String = Text.fold(text).replace(Regex("[^\\p{L}0-9]"), "")
 }
 
 /** Plain-language descriptions for the routine list and editor. */

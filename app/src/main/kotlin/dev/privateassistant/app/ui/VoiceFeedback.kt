@@ -91,6 +91,7 @@ import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import kotlinx.coroutines.delay
 import kotlin.math.exp
+import dev.privateassistant.core.Text
 
 /**
  * How the screen shows a voice request, chosen in Settings → Display → Voice feedback. All four read the same
@@ -254,7 +255,7 @@ fun noticeIcon(stage: VoiceStage): ImageVector = if (stage == VoiceStage.MISSED)
 
 /** The room a light command named, when it is one of the home's rooms. */
 fun doneIcon(d: VoiceDone, rooms: List<String>, chosen: Map<String, String>): ImageVector = when (d.kind) {
-    VoiceDone.Kind.LIGHTS -> rooms.firstOrNull { it.equals(d.target, ignoreCase = true) }?.let { RoomIcons.forRoom(it, chosen).image }
+    VoiceDone.Kind.LIGHTS -> rooms.firstOrNull { d.target != null && Text.fold(it) == Text.fold(d.target) }?.let { RoomIcons.forRoom(it, chosen).image }
         ?: if (d.on == false) Icons.Outlined.Lightbulb else Icons.Default.Lightbulb
     VoiceDone.Kind.SCENE -> SceneIcons.forScene(d.target ?: "")
     VoiceDone.Kind.TIMER -> Icons.Default.Timer

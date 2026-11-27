@@ -94,6 +94,17 @@ data. Every one of them is English-only, and most of them also drop accented let
 `"sal n"`. A household with Spanish room names is likely to hit this already. The fix (fold accents the same way the
 tokenizer does, then keep `\p{L}`) belongs in phase 0, with tests.
 
+**Done (phase 0.1, 27 November).** One helper, `Text.fold` (`core/.../Text.kt`): lower case with `Locale.ROOT`, NFD,
+non-spacing marks dropped (exactly the tokenizer's steps, so "ñ" is "n" on both sides), then ß, æ, œ, ø and ł spelled
+out. Every place above folds first and then keeps `\p{L}` where it kept `a-z` (each keeps its own `' . : %`), and so do
+`ActionVeto`'s target, `Listening.strip`, `Icons`, `SpeechScore`, the Apps search, `TvRules.namesTheApp` and the done
+icon's room. Nothing folded is stored: routines, lists, aliases and TV apps keep the names as typed and fold both sides
+when comparing, so files saved before match as they are (tested). Tests: `core/.../AccentFoldingTest.kt`,
+`assistant/.../AccentedNamesTest.kt` (through the shipped command model, with a check that `Text.fold` equals the
+tokenizer's output), `app/.../AccentMatchingTest.kt`. Left for later: `WakePhraseTokenizer` still refuses an accented
+wake phrase (the Settings field allows ASCII only), the speech hints keep both spellings on purpose, and the command
+model's text slots (a timer label, a list item, a reminder) arrive without their accents ("café" is stored as "cafe").
+
 ### 1.4 Wake word
 
 | What | Where | English-specific part |
@@ -617,7 +628,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 
 | # | Work | Effort | Who |
 |---|---|---|---|
-| 0.1 | Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
+| 0.1 | **Done** (§1.3), except `WakePhraseTokenizer`. Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
 | 0.2 | `LanguagePack` and `Languages` registry (English only), `HomeConfig.language`, `LanguagePackTest` | 1–2 d | agent |
 | 0.3 | Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
 | 0.4 | The replies catalogue (§2.4): formatter, `Replies` keys, about 125 tool results and 70 assistant sentences into `lang/en/replies.properties`, driver errors and weather words | 3–5 d | agent |

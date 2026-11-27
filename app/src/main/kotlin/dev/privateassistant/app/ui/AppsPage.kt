@@ -1,14 +1,12 @@
 package dev.privateassistant.app.ui
 
 import dev.privateassistant.app.data.LauncherApp
-import java.text.Normalizer
+import dev.privateassistant.core.Text
 
 /** Finding an app by typing part of its name. Pure, so it is unit-tested. */
 object AppSearch {
-    private val marks = Regex("\\p{Mn}+")
-
     /** Lower case without accents, so "cafe" finds "Café". */
-    fun normalise(text: String): String = marks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase().trim()
+    fun normalise(text: String): String = Text.fold(text).trim()
 
     /**
      * The apps whose name holds [query], best first: the name starts with it, then a word of the name does,
