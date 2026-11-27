@@ -79,8 +79,12 @@ data class AppSettings(
      */
     val keepHeardLog: Boolean = false,
     /**
-     * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
-     * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
+     * Word replies with the talker (ModelCatalog.TALKER, Qwen3-0.6B, through ModelReplyWriter in
+     * assistant/ReplyWriter.kt) instead of the tools' own sentences: for several results, failures and lookups only (a
+     * single successful home action, a conversion or a cooking time keeps its tool sentence, and results with outside
+     * text are never given to it), and only when its answer passes ReplyGuard within its budget; otherwise the tools'
+     * sentences are spoken. Without the talker's file it changes nothing. On, it also keeps the talker loaded.
+     * Settings → Tablet & privacy → Advanced → "Word replies with the talker". Off by default (docs/MODEL-PLAN.md, "Reply writer").
      */
     val replyWithSmallModel: Boolean = false,
     /**
