@@ -9,7 +9,9 @@ import dev.privateassistant.app.voice.SpeechRoute
 import dev.privateassistant.app.voice.TabletVoice
 import dev.privateassistant.app.voice.TabletVoices
 import dev.privateassistant.app.voice.VoiceChoice
+import dev.privateassistant.app.voice.LEVEL_PEAK
 import dev.privateassistant.app.voice.englishAccent
+import dev.privateassistant.app.voice.levelled
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.withVoice
@@ -40,7 +42,7 @@ class SpokenVoiceTest {
         assertNull(VoiceChoice.fromKey("natural:"))
     }
 
-    /** Before the list there was one switch: on meant the bundled Lessac voice, off the tablet's own. */
+    /** Before the list there was one switch: on meant the bundled voice, off the tablet's own. */
     @Test
     fun theOldNaturalVoiceSwitchBecomesAChoice() {
         assertEquals(VoiceChoice.Natural(ModelCatalog.TTS.id), AppSettings().voiceChoice)
@@ -50,6 +52,54 @@ class SpokenVoiceTest {
         assertEquals(VoiceChoice.Natural("tts-cori"), AppSettings(neuralVoice = false, spokenVoice = "natural:tts-cori").voiceChoice)
         // An unreadable key falls back to what the switch said.
         assertEquals(VoiceChoice.Tablet(null), AppSettings(neuralVoice = false, spokenVoice = "??").voiceChoice)
+    }
+
+    /**
+     * Lessac (model id "tts") was the bundled voice until 27 November 2026; Cori replaced it. A tablet on the old
+     * default, by the old switch or by choosing Lessac in the list, now speaks with Cori and the list shows Cori
+     * chosen. A voice chosen in the list stays chosen.
+     */
+    @Test
+    fun aTabletOnLessacMovesToCoriAndOtherChoicesStay() {
+        val cori = VoiceChoice.Natural(ModelCatalog.TTS.id)
+        assertEquals("tts-cori", ModelCatalog.TTS.id)
+        assertEquals(cori, VoiceChoice.BUNDLED)
+        assertEquals(cori, AppSettings().voiceChoice)
+        assertEquals(cori, AppSettings(neuralVoice = true, spokenVoice = "natural:tts").voiceChoice)
+        assertEquals(cori, VoiceChoice.fromKey("natural:tts"))
+        assertEquals(VoiceChoice.Natural("tts-norman"), AppSettings(spokenVoice = "natural:tts-norman").voiceChoice)
+        assertEquals(VoiceChoice.Natural("tts-alba"), AppSettings(spokenVoice = "natural:tts-alba").voiceChoice)
+        assertEquals(VoiceChoice.Natural("tts-cori"), AppSettings(spokenVoice = "natural:tts-cori").voiceChoice)
+        assertEquals(VoiceChoice.Tablet("en-gb-x-gba-local"), AppSettings(spokenVoice = "tablet:en-gb-x-gba-local").voiceChoice)
+        assertEquals(VoiceChoice.Tablet(null), AppSettings(neuralVoice = false).voiceChoice)
+        // From a settings file as an older app left it.
+        val f = File(tmp.root, "old.json")
+        f.writeText("""{"neuralVoice": true, "spokenVoice": "natural:tts"}""")
+        assertEquals(cori, SettingsStore(f).value.voiceChoice)
+        assertEquals(
+            SpeechRoute.Natural(ModelCatalog.TTS, path(ModelCatalog.TTS)),
+            speechRoute(SettingsStore(f).value.voiceChoice, { it == ModelCatalog.TTS }, ::path),
+        )
+    }
+
+    /**
+     * Piper voices come out at different levels: Cori peaks around 0.15–0.35 where Lessac reached 0.7, which is
+     * 6 dB or more quieter in a kitchen at the same volume. Natural speech is brought to one peak level before it is
+     * played, never amplified more than four times, and silence stays silence.
+     */
+    @Test
+    fun naturalSpeechIsBroughtToOneLevel() {
+        fun peak(x: FloatArray) = x.maxOf { kotlin.math.abs(it) }
+        val quiet = FloatArray(1000) { i -> 0.2f * kotlin.math.sin(i / 10.0).toFloat() }
+        assertEquals(LEVEL_PEAK, peak(levelled(quiet)), 0.001f)
+        val loud = FloatArray(1000) { i -> 0.95f * kotlin.math.sin(i / 10.0).toFloat() }
+        assertEquals(LEVEL_PEAK, peak(levelled(loud)), 0.001f)
+        val faint = FloatArray(1000) { i -> 0.01f * kotlin.math.sin(i / 10.0).toFloat() }
+        assertEquals(0.04f, peak(levelled(faint)), 0.001f)
+        assertTrue(levelled(FloatArray(1000)).all { it == 0f })
+        // The shape is kept: only the scale changes.
+        val l = levelled(quiet)
+        assertEquals(quiet[17] / quiet[3], l[17] / l[3], 0.0001f)
     }
 
     @Test
@@ -74,21 +124,21 @@ class SpokenVoiceTest {
 
     @Test
     fun aDownloadedNaturalVoiceSpeaks() {
-        val cori = ModelCatalog.naturalVoices.single { it.displayName == "Cori" }.spec
-        val route = speechRoute(VoiceChoice.Natural(cori.id), isReady = { true }, path = ::path)
-        assertEquals(SpeechRoute.Natural(cori, path(cori)), route)
+        val norman = ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.spec
+        val route = speechRoute(VoiceChoice.Natural(norman.id), isReady = { true }, path = ::path)
+        assertEquals(SpeechRoute.Natural(norman, path(norman)), route)
     }
 
     /** A voice that was removed, failed its download or never finished: the bundled voice answers instead. */
     @Test
     fun aMissingNaturalVoiceFallsBackToTheBundledOne() {
-        val cori = ModelCatalog.naturalVoices.single { it.displayName == "Cori" }.spec
-        val route = speechRoute(VoiceChoice.Natural(cori.id), isReady = { it == ModelCatalog.TTS }, path = ::path)
+        val norman = ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.spec
+        val route = speechRoute(VoiceChoice.Natural(norman.id), isReady = { it == ModelCatalog.TTS }, path = ::path)
         assertEquals(SpeechRoute.Natural(ModelCatalog.TTS, path(ModelCatalog.TTS)), route)
         // A voice no longer in the catalog too.
         assertEquals(SpeechRoute.Natural(ModelCatalog.TTS, path(ModelCatalog.TTS)), speechRoute(VoiceChoice.Natural("tts-gone"), { true }, ::path))
         // And without the bundled one, the tablet's own voice.
-        assertEquals(SpeechRoute.Tablet(null), speechRoute(VoiceChoice.Natural(cori.id), isReady = { false }, path = ::path))
+        assertEquals(SpeechRoute.Tablet(null), speechRoute(VoiceChoice.Natural(norman.id), isReady = { false }, path = ::path))
     }
 
     @Test
@@ -104,9 +154,8 @@ class SpokenVoiceTest {
         val titles = ModelCatalog.naturalVoices.map { it.title }
         assertEquals(
             listOf(
-                "Lessac · American English, female",
-                "Norman · American English, male",
                 "Cori · British English, female",
+                "Norman · American English, male",
                 "Alba · Scottish English, female",
                 "Northern English · British English, male",
             ),
@@ -178,11 +227,33 @@ class SpokenVoiceTest {
         assertNull(TabletVoices.of(listOf(voice("en-us-x-net-network", "en-US", network = true)), null).pick(null))
     }
 
+    /** Seven steps from 0.8 to 1.5, Normal in the middle; both voices take the same number (1.0 normal). */
     @Test
-    fun speakingSpeedHasThreeSteps() {
+    fun speakingSpeedHasSevenSteps() {
+        assertEquals(listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.35f, 1.5f), SpeakingSpeed.entries.map { it.rate })
         assertEquals(SpeakingSpeed.NORMAL, SpeakingSpeed.of(1.0f))
-        assertEquals(SpeakingSpeed.SLOWER, SpeakingSpeed.of(SpeakingSpeed.SLOWER.rate))
-        assertEquals(SpeakingSpeed.FASTER, SpeakingSpeed.of(1.3f))
+        assertEquals("Normal", SpeakingSpeed.NORMAL.label)
+        assertEquals("1.35×", SpeakingSpeed.of(1.35f).label)
         assertEquals(1.0f, AppSettings().speechRate)
+        // Each step says in words how it compares with normal.
+        assertEquals(SpeakingSpeed.entries.size, SpeakingSpeed.entries.map { it.words }.toSet().size)
+    }
+
+    /**
+     * The old steps (0.85 Slower, 1.15 Faster) are still saved on tablets: they keep speaking at exactly that rate
+     * until another step is chosen, and the chip nearest to it, on the side of normal, is the one shown chosen.
+     */
+    @Test
+    fun oldSavedSpeedsStillWork() {
+        assertEquals(SpeakingSpeed.SLOWER, SpeakingSpeed.of(0.85f))
+        assertEquals(SpeakingSpeed.FASTER, SpeakingSpeed.of(1.15f))
+        assertEquals(SpeakingSpeed.FASTEST, SpeakingSpeed.of(3f))
+        assertEquals(SpeakingSpeed.SLOWEST, SpeakingSpeed.of(0.1f))
+        // Nothing is rewritten: the rate spoken is the one saved.
+        assertEquals(0.85f, SpeakingSpeed.spoken(0.85f))
+        // A value no build ever wrote (hand-edited, or a corrupt file) is kept inside the range both engines take.
+        assertEquals(1.5f, SpeakingSpeed.spoken(9f))
+        assertEquals(0.8f, SpeakingSpeed.spoken(0f))
+        assertEquals(1.0f, SpeakingSpeed.spoken(Float.NaN))
     }
 }

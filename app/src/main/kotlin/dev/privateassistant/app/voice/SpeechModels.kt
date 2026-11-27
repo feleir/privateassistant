@@ -16,10 +16,11 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeHit
+import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import java.io.File
 
 /** Always-on wake phrase detector. Tiny (3 M parameters) so it can run continuously. */
-class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
+class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeSpotter {
     private val spotter = KeywordSpotter(
         config = KeywordSpotterConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -46,7 +47,7 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
     private var fed = 0L
 
     /** Feeds audio; returns where the wake phrase was when it has just been heard, else null. */
-    fun accept(samples: FloatArray): WakeHit? {
+    override fun accept(samples: FloatArray): WakeHit? {
         stream.acceptWaveform(samples, SAMPLE_RATE)
         fed += samples.size
         while (spotter.isReady(stream)) {
@@ -69,7 +70,7 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
 
     private fun ago(seconds: Float): Int = (fed - (seconds * SAMPLE_RATE).toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
-    fun reset() {
+    override fun reset() {
         stream.release()
         stream = spotter.createStream()
         fed = 0
@@ -81,16 +82,19 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) {
     }
 }
 
-/** Silero voice detection: finds where the user's sentence starts and ends (see ListeningSession). */
-class SileroSegmenter(vadModel: File) : SpeechSegmenter {
+/**
+ * Silero voice detection: finds where the user's sentence starts and ends (see ListeningSession). While the tablet talks
+ * a second one, with a longer [minSpeechSeconds] (BargeInBar.speechMinSeconds), tells someone talking from a noise.
+ */
+class SileroSegmenter(vadModel: File, minSpeechSeconds: Float = 0.15f) : SpeechSegmenter {
     private val vad = Vad(
         config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = vadModel.path,
                 threshold = 0.5f,
                 minSilenceDuration = 0.7f,
-                // Short enough that one-word commands such as "pause" count as speech.
-                minSpeechDuration = 0.15f,
+                // For listening, short enough that one-word commands such as "pause" count as speech.
+                minSpeechDuration = minSpeechSeconds,
                 windowSize = 512,
                 maxSpeechDuration = 15f,
             ),

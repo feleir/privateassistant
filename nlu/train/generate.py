@@ -17,7 +17,7 @@ import random
 
 import names as N
 from grammar import render
-from templates import CHAT, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
+from templates import CHAT, DEVICE_SCENES, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
@@ -468,7 +468,43 @@ def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
         seen.add(key)
         unique.append(d)
     r.shuffle(unique)
+    # Added on top, from their own random stream, so the sentences above stay exactly as they were.
+    dr = random.Random(seed + 7)
+    for d in device_named(dr, gens, scale):
+        key = " ".join(d["words"]).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.insert(dr.randrange(len(unique) + 1), d)
     return unique
+
+
+# Rooms, groups and scenes named after a device in them (names.DEVICE_NAMES; the owner's "TV"): lights requests
+# whose target is "the tv lights", "the tv area" and the like, never the device word alone, and scenes said with
+# "scene" or "mode". The share of each lights intent's sentences, and the number of scene sentences.
+DEVICE_SHARE = 0.07
+DEVICE_SCENE_COUNT = 500
+DEVICE_INTENTS = ["lights_on", "lights_off", "lights_toggle", "lights_set_brightness", "lights_brighter", "lights_dimmer",
+                  "lights_white", "lights_color", "home_status", "followup_target", "correct_target"]
+
+
+def device_named(r, gens, scale):
+    def device_room(rng):
+        return rng.choice(N.DEVICE_NAMES) + rng.choice([" area", " area", " corner", " room", " end", " wall"])
+
+    def device_target(rng):
+        if rng.random() < 0.25:
+            return device_room(rng) + rng.choice(["", "", " lights", " light"])
+        return rng.choice(N.DEVICE_NAMES) + rng.choice([" lights", " lights", " lights", " light", " lamps", " lamp", " lighting", " spots"])
+
+    named = dict(gens, T=device_target, ROOM=device_room, SD=lambda rng: rng.choice(N.DEVICE_NAMES))
+    out = []
+    for intent in DEVICE_INTENTS:
+        templates = [t for t in INTENTS[intent] if "[T]" in t[1] or "[ROOM]" in t[1]]
+        out += sample(intent, templates, int(COUNTS[intent] * DEVICE_SHARE * scale), r, named)
+    out += sample("nothing", [t for t in NOTHING if "[T]" in t[1]], int(NOTHING_GENERATED * DEVICE_SHARE * scale), r, named)
+    out += sample("scene_activate", DEVICE_SCENES, int(DEVICE_SCENE_COUNT * scale), r, named)
+    return out
 
 
 def main():

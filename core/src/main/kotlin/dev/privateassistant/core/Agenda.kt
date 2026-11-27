@@ -208,11 +208,15 @@ class Agenda(
 
     // ---- ringing and notices -------------------------------------------------
 
-    /** Stops everything ringing and dismisses a reminder on screen. Returns false when nothing was. */
+    /**
+     * Stops everything ringing and dismisses a reminder on screen, or with [kind] only what is of that kind. Returns
+     * false when nothing was.
+     */
     @Synchronized
-    fun stopRinging(): Boolean {
-        if (_ringing.value.isEmpty()) return false
-        _ringing.value = emptyList()
+    fun stopRinging(kind: RingKind? = null): Boolean {
+        val stopping = _ringing.value.filter { kind == null || it.kind == kind }
+        if (stopping.isEmpty()) return false
+        _ringing.value = _ringing.value - stopping.toSet()
         save()
         return true
     }
@@ -305,14 +309,26 @@ class Agenda(
 
     fun at(millis: Long): String = ClockWords.hm(ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), zone()))
 
+    /**
+     * Whatever was ringing when the app stopped (Android ended it, or an update was installed) is not rung again. A
+     * reminder stays on screen as a notice; a timer that was cut short within its ring limit gets the notice it
+     * would have had for ringing out unheard. Older records are dropped, and the file is written again at once:
+     * otherwise it keeps saying something rings until the next change, which may be days away.
+     */
     private fun load() {
         val saved = runCatching { store?.read()?.let { json.decodeFromString(Saved.serializer(), it) } }.getOrNull() ?: return
+        val now = clock()
         synchronized(this) {
             nextId = maxOf(nextId, saved.nextId)
             _alarms.value = saved.alarms.sortedBy { it.atMillis }
             _reminders.value = saved.reminders.sortedBy { it.atMillis }
-            // Whatever was ringing when the app stopped is not rung again; a reminder stays on screen as a notice.
-            _notices.value = saved.notices + saved.ringing.filter { it.kind == RingKind.REMINDER }.map { Notice(nextId++, "Reminder from ${at(it.atMillis)}: ${it.detail}.", it.atMillis) }
+            val reminders = saved.ringing.filter { it.kind == RingKind.REMINDER }
+                .map { Notice(nextId++, "Reminder from ${at(it.atMillis)}: ${it.detail}.", it.atMillis) }
+            val cutShort = saved.ringing.filter { it.kind == RingKind.TIMER && now - it.startedAtMillis in 0..ringLimitMillis + graceMillis }
+                .map { Notice(nextId++, "Your ${it.title.lowercase()} finished at ${at(it.atMillis)}.", it.atMillis) }
+            _notices.value = saved.notices + reminders + cutShort
+            _ringing.value = emptyList()
+            if (saved.ringing.isNotEmpty()) save()
         }
     }
 

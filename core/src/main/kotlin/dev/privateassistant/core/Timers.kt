@@ -145,7 +145,8 @@ class TimerManager(
     }
 }
 
-class TimerTool(private val timers: TimerManager) : Tool {
+/** [agenda], when given, lets "cancel the timer" stop a timer that is ringing (timers ring through it). */
+class TimerTool(private val timers: TimerManager, private val agenda: Agenda? = null) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Start, cancel or check countdown timers.",
@@ -157,7 +158,10 @@ class TimerTool(private val timers: TimerManager) : Tool {
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult = when (args.str("action")?.lowercase() ?: "start") {
-        "cancel" -> {
+        "cancel" -> if (agenda?.stopRinging(RingKind.TIMER) == true) {
+            // What is heard is the timer that rang; one still counting down is cancelled by asking again.
+            ToolResult(true, "Timer stopped.")
+        } else {
             val n = timers.cancelAll()
             ToolResult(n > 0, if (n > 0) "Timer cancelled." else "There's no timer running.")
         }

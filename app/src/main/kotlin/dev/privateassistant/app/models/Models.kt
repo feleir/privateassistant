@@ -56,7 +56,8 @@ data class ModelSpec(
  * A Piper voice the answers can be spoken in. Its name and region come from the voice's own Piper name, which
  * sherpa-onnx keeps as the folder (`vits-piper-en_GB-cori-medium`: region en_GB, voice "cori"); [name] and [accent]
  * replace them where those words read badly. [sex] is not in Piper's metadata, so the catalog says it. [licence] is
- * the licence of the voice's recordings, from its model card.
+ * the licence of the voice's recordings, from its model card; [lineage] says what the model was trained from when that
+ * has a licence of its own to know about. Both are shown in Settings → Voice → Speech (docs/SPEECH.md, "Voice licences").
  */
 data class NaturalVoice(
     val spec: ModelSpec,
@@ -64,6 +65,7 @@ data class NaturalVoice(
     val name: String? = null,
     val accent: String? = null,
     val licence: String,
+    val lineage: String? = null,
 ) {
     private val parts = spec.dirName.removePrefix("vits-piper-").split('-')
 
@@ -107,22 +109,26 @@ object ModelCatalog {
         sha256 = "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e", sizeBytes = 250_807_309L,
     )
     /**
-     * The bundled natural voice, Piper "lessac" (medium). Licence: the model card points to the Blizzard 2013 Lessac
-     * data licence (https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html), a research
-     * licence, not an open one; it is the voice the app has always shipped. The other voices are the ones to prefer
-     * where that matters ([naturalVoices]).
+     * The bundled natural voice, Piper "cori" (medium): Bryce Beattie's voice trained from scratch on Cori Samuel's
+     * LibriVox recordings (about 24 hours), British English. Licence: public domain, from the MODEL_CARD in this archive
+     * and on rhasspy/piper-voices at the revision it was converted from (checked 27 November 2026). It replaced
+     * Lessac, whose recordings (Blizzard 2013) are licensed for research only; Lessac is no longer shipped or offered.
+     *
+     * The id is the one Cori had as a download, so a tablet that downloaded it keeps that copy and its choice.
+     * Upstream retrained Cori in November 2026 (Hi-Fi TTS recordings, CC BY 4.0, Piper 1.5 only); this is the earlier,
+     * public-domain model, pinned by hash.
      */
     val TTS = ModelSpec(
-        "tts", "Lessac voice", "Natural voice, American English, female. Comes with the app",
-        "$SHERPA/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_US-lessac-medium", 65, false,
-        sha256 = "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e", sizeBytes = 67_230_653L, bundled = true,
+        "tts-cori", "Cori voice", "Natural voice, British English, female. Public-domain recordings (LibriVox). Comes with the app",
+        "$SHERPA/tts-models/vits-piper-en_GB-cori-medium.tar.bz2",
+        ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", 67, false,
+        sha256 = "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b", sizeBytes = 67_257_412L, bundled = true,
     )
 
     // Optional natural voices: official sherpa-onnx conversions of Piper voices (k2-fsa's tts-models release), each
     // checked against its own MODEL_CARD in the archive (November 2026). Voices whose recordings are licensed for
-    // non-commercial use only (ryan, amy, hfc_female, hfc_male, semaine) are left out, as are those whose card gives
-    // no licence (southern_english_male, alan, jenny_dioco: "see URL").
+    // non-commercial or research use only (lessac, ryan, amy, hfc_female, hfc_male, semaine) are left out, as are those
+    // whose card gives no licence (southern_english_male, alan, jenny_dioco: "see URL").
 
     /** Piper "norman" (medium): trained from scratch on LibriVox recordings. Licence: public domain. */
     val TTS_NORMAN = ModelSpec(
@@ -132,17 +138,11 @@ object ModelCatalog {
         sha256 = "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8", sizeBytes = 67_203_672L,
     )
 
-    /** Piper "cori" (medium): trained from scratch on Cori Samuel's LibriVox recordings. Licence: public domain. */
-    val TTS_CORI = ModelSpec(
-        "tts-cori", "Cori voice", "Natural voice, British English, female. Public-domain recordings (LibriVox)",
-        "$SHERPA/tts-models/vits-piper-en_GB-cori-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", 67, false,
-        sha256 = "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b", sizeBytes = 67_257_412L,
-    )
-
     /**
      * Piper "alba" (medium), a Scottish speaker. Licence: recordings CC BY 4.0 (CSTR, University of Edinburgh,
-     * https://datashare.ed.ac.uk/handle/10283/3270); the model was fine-tuned from the Lessac voice.
+     * https://datashare.ed.ac.uk/handle/10283/3270); the model was fine-tuned from the Lessac voice, whose own
+     * recordings are licensed for research only, so the weights carry that question with them. Kept as a download
+     * with that said beside it (docs/SPEECH.md, "Voice licences").
      */
     val TTS_ALBA = ModelSpec(
         "tts-alba", "Alba voice", "Natural voice, Scottish English, female. Recordings CC BY 4.0, University of Edinburgh",
@@ -154,7 +154,7 @@ object ModelCatalog {
     /**
      * Piper "northern_english_male" (medium). Licence: recordings CC BY-SA 4.0 (Google's crowd-sourced UK and
      * Ireland English dataset, OpenSLR 83, http://www.openslr.org/83/); the model was fine-tuned from the Lessac
-     * voice. The only British male Piper voice with an open licence.
+     * voice, as Alba. The only British male Piper voice with an open licence.
      */
     val TTS_NORTHERN = ModelSpec(
         "tts-northern-male", "Northern English voice", "Natural voice, British English, male. Recordings CC BY-SA 4.0, OpenSLR 83",
@@ -163,18 +163,19 @@ object ModelCatalog {
         sha256 = "2bb2c1e709f58c11f17c693b3b38f500e110e7f54f2651774ec48b8d41f12c55", sizeBytes = 67_210_490L,
     )
 
+    private const val FROM_LESSAC = "built on Lessac, a research-only voice"
+
     /** The voices Settings → Voice → Speech offers, the bundled one first. */
     val naturalVoices = listOf(
-        NaturalVoice(TTS, "female", licence = "Blizzard 2013 Lessac research licence"),
+        NaturalVoice(TTS, "female", licence = "Public domain"),
         NaturalVoice(TTS_NORMAN, "male", licence = "Public domain"),
-        NaturalVoice(TTS_CORI, "female", licence = "Public domain"),
-        NaturalVoice(TTS_ALBA, "female", accent = "Scottish English", licence = "CC BY 4.0"),
-        NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0"),
+        NaturalVoice(TTS_ALBA, "female", accent = "Scottish English", licence = "CC BY 4.0", lineage = FROM_LESSAC),
+        NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0", lineage = FROM_LESSAC),
     )
     /**
      * The talker (docs/TALKER.md): Qwen3-0.6B, Qwen's own Q8_0 GGUF (Apache 2.0), run by llama.cpp (`:llamacpp`). It
      * words the answer to a general question from the looked-up Wikipedia text (ModelLookupAnswerer) and, when
-     * Settings → Advanced → "Word replies with the talker" is on, the spoken reply after the tools ran
+     * Settings → Tablet & privacy → Advanced → "Word replies with the talker" is on, the spoken reply after the tools ran
      * (ModelReplyWriter). Both are checked against what it was given, and the fixed sentences are spoken otherwise.
      * Optional: without it a looked-up answer is the start of the summary. Pinned to Qwen's repository at the commit
      * measured on the tablet; to be replaced by our fine-tune of it (not hosted yet).
@@ -187,11 +188,12 @@ object ModelCatalog {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
-     * round 2 ("v2"), converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
-     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v2-litertlm-mp`). The same weights as the first v2 file, which
-     * had only a 256-token prefill and so padded every request to 256: this one takes 0.37 s a command on the tablet
-     * against 0.95 s, with the same answers (blind set 3: 153 of 197 right and 15 wrong actions, against 152 and 15).
+     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v3"): our own fine-tune of
+     * FunctionGemma 270M (Gemma Terms of Use), round 3 ("v3", training data v3: the kitchen tools, "everything except",
+     * unmute), converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v3-litertlm-mp`). It replaced the v2 file of the same size and
+     * layout (`b38ce0bf…e3f8`), which took 0.37 s a command on the tablet; in the whole stack on blind set 3 v3 gets
+     * 155 of 197 right with 8 wrong actions, against 153 and 14 for v2.
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
@@ -204,7 +206,7 @@ object ModelCatalog {
         sha256 = "069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c", sizeBytes = 300_822_656L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_CORI, TTS_ALBA, TTS_NORTHERN)
+    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN)
 
     /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
     const val NOT_HOSTED = "not-hosted:"
@@ -219,10 +221,17 @@ object ModelCatalog {
 
     /**
      * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]), each with its marker and
-     * any half-finished download of it: Gemma 4 E2B (2.6 GB, dropped on 26 November 2026) and the reply writer's
-     * Gemma 3 270M (304 MB, replaced by the talker the same night).
+     * any half-finished download of it: Gemma 4 E2B (2.6 GB, dropped on 26 November 2026), the reply writer's
+     * Gemma 3 270M (304 MB, replaced by the talker the same night) and the Lessac voice (78 MB unpacked, model id
+     * "tts", the bundled voice until 27 November 2026; research-only recordings, replaced by Cori).
      */
-    val retiredFiles = listOf("llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta", "reply.litertlm", ".reply.ready", "reply.part", "reply.part.meta")
+    val retiredFiles = listOf(
+        "llm.litertlm", ".llm.ready", "llm.part", "llm.part.meta", "reply.litertlm", ".reply.ready", "reply.part", "reply.part.meta",
+        "vits-piper-en_US-lessac-medium", "vits-piper-en_US-lessac-medium.unpacking", ".tts.ready", "tts.part", "tts.part.meta", "tts.import",
+    )
+
+    /** The model id of Lessac, the bundled voice before Cori: a choice of it is read as the bundled voice. */
+    const val RETIRED_BUNDLED_VOICE_ID = "tts"
 
     /** Suggestions only: any English phrase can be typed in Settings. */
     val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
@@ -335,11 +344,11 @@ class ModelManager(
     private fun initialState(spec: ModelSpec): ModelState =
         if (path(spec).exists() && markerValid(spec)) ModelState.Ready else ModelState.Missing
 
-    /** Deletes the files of models no longer in the catalog ([ModelCatalog.retiredFiles]); null when there are none. */
+    /** Deletes the files and folders of models no longer in the catalog ([ModelCatalog.retiredFiles]); null when there are none. */
     fun removeRetired(): Job? {
         val found = ModelCatalog.retiredFiles.map { File(root, it) }.filter { it.exists() }
         if (found.isEmpty()) return null
-        return scope.launch(Dispatchers.IO) { found.forEach { it.delete() } }
+        return scope.launch(Dispatchers.IO) { found.forEach { it.deleteRecursively() } }
     }
 
     /**

@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import dev.privateassistant.app.assist.AssistEntry
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.LauncherState
 import dev.privateassistant.app.ui.LockGate
@@ -42,6 +43,9 @@ class MainActivity : ComponentActivity() {
     private var wakeRequested = false
     private var busy = false
 
+    /** Opened by the assist gesture or the lock screen's assist button ([AssistEntry]): listen once in front. */
+    private var listenRequested = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Unpack the speech models that ship inside the app (first start after install or update only).
@@ -51,6 +55,7 @@ class MainActivity : ComponentActivity() {
         // The dashboard over the lock screen, like an alarm clock or a smart display.
         setShowWhenLocked(true)
         wakeRequested = intent.wantsScreenOn()
+        listenRequested = AssistEntry.wantsListening(intent) && savedInstanceState == null
         // While something rings or the assistant is busy, coming forward also switches the screen on.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
@@ -83,6 +88,7 @@ class MainActivity : ComponentActivity() {
             wakeRequested = true
             applyTurnScreenOn()
         }
+        if (AssistEntry.wantsListening(intent)) listenRequested = true
         if (LauncherState.isHomeIntent(intent)) {
             WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
             launcher.goHome()
@@ -102,6 +108,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lockGate.refresh()
+        // In front now (onStart has started voice): the assist gesture's request is heard as a tap on the microphone.
+        // With voice switched off the dashboard just shows, and its assistant bar says so.
+        if (listenRequested) {
+            listenRequested = false
+            if (graph.settings.value.voiceEnabled) graph.voice.listenNow()
+        }
     }
 
     override fun onStop() {

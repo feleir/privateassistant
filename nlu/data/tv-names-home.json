@@ -1,0 +1,318 @@
+{
+ "_format": "Same format as eval-blind/blind-home.json. The owner's home on 27 November 2026: the near-names home (Casambi groups Bedroom, TV and Other lights, scenes \"beedrom\" and \"TV\") plus the TV itself (a Xiaomi box) with its apps. \"TV\" is a light group (the lights in the TV area), a scene and the TV at once. Not blind: written for the report that \"turn off the TV lights\" turned off the TV.",
+ "config": {
+  "tvApps": [
+   {
+    "packageName": "com.netflix.ninja",
+    "name": "Netflix"
+   },
+   {
+    "packageName": "com.google.android.youtube.tv",
+    "name": "YouTube"
+   },
+   {
+    "packageName": "com.wbd.stream",
+    "name": "HBO Max"
+   },
+   {
+    "packageName": "com.amazon.amazonvideo.livingroom",
+    "name": "Prime Video"
+   }
+  ]
+ },
+ "devices": [
+  {
+   "id": "casambi:unit:1",
+   "name": "Bed light 1",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Bedroom",
+   "state": {
+    "on": true,
+    "level": 0.4,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:2",
+   "name": "Bed light 2",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Bedroom",
+   "state": {
+    "on": true,
+    "level": 0.4,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:3",
+   "name": "TV light 3",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "TV",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:4",
+   "name": "TV light 4",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "TV",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:5",
+   "name": "Light 5",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:6",
+   "name": "Light 6",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:7",
+   "name": "Light 7",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:8",
+   "name": "Light 8",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:9",
+   "name": "Light 9",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:10",
+   "name": "Light 10",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:11",
+   "name": "Light 11",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:12",
+   "name": "Light 12",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:unit:13",
+   "name": "Light 13",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "casambi:group:1",
+   "name": "Bedroom",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Bedroom",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   },
+   "memberIds": [
+    "casambi:unit:1",
+    "casambi:unit:2"
+   ]
+  },
+  {
+   "id": "casambi:group:2",
+   "name": "TV",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "TV",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   },
+   "memberIds": [
+    "casambi:unit:3",
+    "casambi:unit:4"
+   ]
+  },
+  {
+   "id": "casambi:group:3",
+   "name": "Other lights",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Other lights",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   },
+   "memberIds": [
+    "casambi:unit:5",
+    "casambi:unit:6",
+    "casambi:unit:7",
+    "casambi:unit:8",
+    "casambi:unit:9",
+    "casambi:unit:10",
+    "casambi:unit:11",
+    "casambi:unit:12",
+    "casambi:unit:13"
+   ]
+  },
+  {
+   "id": "casambi:scene:1",
+   "name": "beedrom",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ]
+  },
+  {
+   "id": "casambi:scene:2",
+   "name": "TV",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ]
+  },
+  {
+   "id": "androidtv:main",
+   "name": "TV",
+   "kind": "TV",
+   "capabilities": [
+    "ON_OFF",
+    "MEDIA_REMOTE",
+    "VOLUME",
+    "APP_LAUNCH"
+   ],
+   "state": {
+    "on": true,
+    "online": true,
+    "volume": 0.3,
+    "muted": false,
+    "currentApp": "Netflix"
+   }
+  }
+ ]
+}

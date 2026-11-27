@@ -29,10 +29,10 @@ object ClockWords {
 
     /** Lowercase, punctuation to spaces, number words to digits ("twenty five" → "25", "six oh five" → "6 05"). */
     fun normalize(text: String): String {
-        var t = text.lowercase(Locale.ROOT)
+        var t = Text.fold(text)
             .replace(Regex("\\b([ap])\\.? ?m\\b\\.?"), "$1m")
             .replace("o'clock", " ").replace("oclock", " ").replace("o clock", " ")
-            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("[^\\p{L}0-9 ]"), " ")
             .replace(Regex("(\\d)(am|pm)\\b"), "$1 $2")
         val out = ArrayList<String>()
         val tokens = t.split(' ').filter { it.isNotEmpty() }

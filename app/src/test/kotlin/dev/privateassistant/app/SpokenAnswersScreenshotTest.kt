@@ -38,8 +38,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * Settings → Voice → Speech → Spoken answers: the natural voices (one installed and chosen, one downloading, one not
- * downloaded, one whose download stopped) and the tablet's own voices, with those that need the internet left out.
+ * Settings → Voice → Speech → Spoken answers: the natural voices (the bundled one, one downloaded and chosen, one
+ * downloading, one whose download stopped, each with its licence) and the tablet's own voices, with those that need the internet left out.
  * Images: docs/ux/proposed/88-settings-spoken-answers-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -53,7 +53,6 @@ class SpokenAnswersScreenshotTest {
     private val graph get() = app.graph
 
     private val norman = ModelCatalog.naturalVoices.single { it.displayName == "Norman" }
-    private val cori = ModelCatalog.naturalVoices.single { it.displayName == "Cori" }
     private val alba = ModelCatalog.naturalVoices.single { it.displayName == "Alba" }
     private val northern = ModelCatalog.naturalVoices.single { it.displayName == "Northern English" }
 
@@ -123,11 +122,19 @@ class SpokenAnswersScreenshotTest {
             assertNotCut(compose.onNodeWithText(v.title, useUnmergedTree = true).performScrollTo(), v.title)
         }
         // Each state says what it is: on the tablet, downloading, not downloaded, stopped.
-        assertTrue(exists("Comes with the app"))
+        assertTrue(exists("Comes with the app", substring = true))
         assertTrue(exists("Downloading", substring = true))
-        assertTrue(exists("${cori.spec.sizeMb} MB download"))
         assertTrue(exists("The download stopped", substring = true))
+        // Each voice says its licence; the two built on Lessac say so.
+        assertTrue(exists("Comes with the app · Public domain"))
+        assertTrue(exists("Downloaded · ${northern.spec.sizeMb} MB · CC BY-SA 4.0, built on Lessac, a research-only voice"))
+        assertTrue(exists("research use only", substring = true))
         assertTrue("an installed voice can be heard", compose.onAllNodesWithText("Hear it").fetchSemanticsNodes().size >= 2)
+
+        graph.models.showStateForPreview(norman.spec, ModelState.Missing)
+        compose.waitForIdle()
+        assertTrue(exists("${norman.spec.sizeMb} MB download · Public domain"))
+        graph.models.showStateForPreview(norman.spec, ModelState.Downloading(0.4f))
 
         compose.onNodeWithText("Open Android's voice settings").performScrollTo()
         shot("88-settings-spoken-answers-tablet-voices-midnight")
@@ -145,13 +152,14 @@ class SpokenAnswersScreenshotTest {
     fun choosingAVoiceSavesItAndTheSummaryNamesIt() {
         populate("paper")
         show()
-        compose.onNodeWithText(northern.title).performScrollTo()
+        // Down to the licence note under the natural voices.
+        compose.onNodeWithText("Licences are those", substring = true).performScrollTo()
         shot("88-settings-spoken-answers-paper")
         compose.onNodeWithText("British English · GBA").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(VoiceChoice.Tablet("en-gb-x-gba-local"), graph.settings.value.voiceChoice)
 
-        compose.onNodeWithText(cori.title).performScrollTo().performClick()
+        compose.onNodeWithText(norman.title).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("a voice that is not downloaded cannot be chosen", VoiceChoice.Tablet("en-gb-x-gba-local"), graph.settings.value.voiceChoice)
 
@@ -166,7 +174,7 @@ class SpokenAnswersScreenshotTest {
         // On Voice (from the list of groups), the Speech row names the voice.
         compose.onAllNodesWithText("Voice")[0].performClick()
         compose.waitForIdle()
-        assertTrue(exists("Moonshine · Lessac"))
+        assertTrue(exists("Moonshine · Cori"))
     }
 
     /** A chosen voice that was removed: the bundled one speaks, and the list shows that. */
@@ -179,6 +187,6 @@ class SpokenAnswersScreenshotTest {
         compose.onNodeWithText(northern.title).performScrollTo().assertIsNotSelected()
         compose.onAllNodesWithText("Voice")[0].performClick()
         compose.waitForIdle()
-        assertTrue(exists("Moonshine · Lessac"))
+        assertTrue(exists("Moonshine · Cori"))
     }
 }

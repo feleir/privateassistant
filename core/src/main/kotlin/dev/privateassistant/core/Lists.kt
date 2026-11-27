@@ -109,7 +109,7 @@ class ListBook(private val store: TextStore? = null) {
 
         /** "to-do", "todo list", "tasks" → [TODO]; anything else is the shopping list. */
         fun listKey(name: String?): String {
-            val n = name?.lowercase(Locale.ROOT)?.replace(Regex("[^a-z]"), "") ?: return SHOPPING
+            val n = name?.let(Text::fold)?.replace(Regex("[^\\p{L}]"), "") ?: return SHOPPING
             return if (n.startsWith("todo") || n.startsWith("task") || n.startsWith("jobs") || n.startsWith("chores")) TODO else SHOPPING
         }
 
@@ -131,7 +131,7 @@ class ListBook(private val store: TextStore? = null) {
         fun same(a: String, b: String): Boolean = key(a) == key(b)
 
         private fun key(s: String): String =
-            clean(s.lowercase(Locale.ROOT)).replace(Regex("[^a-z0-9 ]"), "").split(' ').filter { it.isNotEmpty() }
+            clean(Text.fold(s)).replace(Regex("[^\\p{L}0-9 ]"), "").split(' ').filter { it.isNotEmpty() }
                 .joinToString(" ") { w ->
                     when {
                         w.length > 4 && w.endsWith("ies") -> w.dropLast(3) + "y"

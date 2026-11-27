@@ -158,7 +158,7 @@ object TvApps {
 
     /** Words of a spoken or written name, lowercase, without filler: "the Disney+ app" → "disney plus". */
     fun words(text: String): List<String> =
-        text.lowercase().replace("+", " plus ").replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.isNotBlank() && it !in FILLER }
+        Text.fold(text).replace("+", " plus ").replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotBlank() && it !in FILLER }
 
     /** A name for comparing: its [words] run together, so "you tube" and "YouTube" are the same. */
     fun key(text: String): String = words(text).joinToString("")

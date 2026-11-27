@@ -17,7 +17,9 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,7 +130,19 @@ class Speaker(
         }
     }
 
+    /** The answer being said while it is written, if any: [stop] stops it too. */
+    @Volatile private var answer: SpeechQueue? = null
+
+    /**
+     * A queue for one spoken answer, said in parts while it is still being written (docs/TALKER.md, "Streaming into
+     * speech"), in the voice chosen now. It runs in [scope] (the request's), holds the speaking lock from its first
+     * part to its last, and makes each part while the one before plays. [onStart] hears of each part as it begins.
+     */
+    fun answerQueue(scope: CoroutineScope, onStart: (String) -> Unit): SpeechQueue =
+        SpeechQueue(scope, QueueVoice(resolve(chosen())), onStart).also { answer = it }
+
     fun stop() {
+        answer?.cancel()
         runCatching { track?.pause(); track?.flush() }
         runCatching { system?.stop() }
         pending.values.forEach { it.complete(Unit) }
@@ -207,7 +221,7 @@ class Speaker(
         if (audio.samples.isEmpty()) return false
         // Lengths and times only, never the text.
         Log.i(TAG, "Made %.1f s of speech in %d ms".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
-        withContext(Dispatchers.IO) { play(audio.samples, audio.sampleRate) }
+        withContext(Dispatchers.IO) { play(levelled(audio.samples), audio.sampleRate) }
         return true
     }
 
@@ -252,39 +266,133 @@ class Speaker(
 
     /** Speaks with Android's engine in [voiceName], or its default voice when null. */
     private suspend fun speakSystem(text: String, voiceName: String?): Boolean {
-        val tts = systemEngine() ?: return false
+        val utterance = startSystem(text, voiceName, TextToSpeech.QUEUE_FLUSH) ?: return false
+        awaitSystem(utterance)
+        return true
+    }
+
+    private class Utterance(val id: String, val done: CompletableDeferred<Unit>)
+
+    private val utterances = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {}
+        override fun onDone(utteranceId: String?) {
+            pending.remove(utteranceId)?.complete(Unit)
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) {
+            pending.remove(utteranceId)?.complete(Unit)
+        }
+    }
+
+    /**
+     * Hands [text] to Android's engine in [voiceName] ([mode]: instead of what it is saying, or after it); null when it
+     * cannot speak.
+     */
+    private suspend fun startSystem(text: String, voiceName: String?, mode: Int): Utterance? {
+        val tts = systemEngine() ?: return null
         if (!applyTabletVoice(tts, voiceName)) {
             Log.w(TAG, "No tablet voice works without the internet; not speaking")
-            return false
+            return null
         }
         tts.setSpeechRate(rate())
         tts.setAudioAttributes(attributes)
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) {
-                pending.remove(utteranceId)?.complete(Unit)
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                pending.remove(utteranceId)?.complete(Unit)
-            }
-        })
+        tts.setOnUtteranceProgressListener(utterances)
         val id = System.nanoTime().toString()
         val done = CompletableDeferred<Unit>()
         pending[id] = done
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+        if (tts.speak(text, mode, null, id) != TextToSpeech.SUCCESS) {
             pending.remove(id)
-            return false
+            return null
         }
-        withTimeoutOrNull(60_000) { done.await() }
-        pending.remove(id)
-        return true
+        return Utterance(id, done)
+    }
+
+    private suspend fun awaitSystem(u: Utterance) {
+        withTimeoutOrNull(60_000) { u.done.await() }
+        pending.remove(u.id)
+    }
+
+    // Parts made ahead and kept for later answers ("Wikipedia says:"), by voice, speed and text. Only under [lock].
+    private val kept = LinkedHashMap<String, Pair<FloatArray, Int>>()
+
+    /** [text] in the natural voice in [voiceDir], or null when it cannot be made; [keep] keeps it for next time. */
+    private suspend fun natural(text: String, voiceDir: File, keep: Boolean): Pair<FloatArray, Int>? {
+        val speed = rate()
+        val key = "${voiceDir.path}|$speed|$text"
+        kept[key]?.let { return it }
+        val tts = neuralTts(voiceDir) ?: return null
+        val genStart = System.nanoTime()
+        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
+        if (audio.samples.isEmpty()) return null
+        // Lengths and times only, never the text.
+        Log.i(TAG, "Made %.1f s of speech in %d ms (part)".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
+        val made = audio.samples to audio.sampleRate
+        if (keep) {
+            kept[key] = made
+            while (kept.size > KEPT_PARTS) kept.remove(kept.keys.first())
+        }
+        return made
+    }
+
+    /**
+     * Speaker's voices for a [SpeechQueue], in [route] (read once per answer). A natural voice makes each part while
+     * the one before plays; a tablet voice hands each part to Android's engine as soon as it is known, after the one it
+     * is saying, so it follows without a pause. A natural voice that fails says the rest in the tablet's voice.
+     */
+    private inner class QueueVoice(route: SpeechRoute) : SpeechQueue.Voice {
+        private var naturalDir: File? = (route as? SpeechRoute.Natural)?.dir
+        private val tabletVoice = (route as? SpeechRoute.Tablet)?.name
+        private val queuesOnEngine = route !is SpeechRoute.Natural
+
+        private inner class Audio(text: String, val samples: FloatArray, val rate: Int) : SpeechQueue.Part(text)
+        private inner class Queued(text: String, val utterance: Utterance) : SpeechQueue.Part(text)
+
+        override suspend fun <T> exclusive(block: suspend () -> T): T = lock.withLock { block() }
+
+        override fun focus(on: Boolean) {
+            runCatching { if (on) audio.requestAudioFocus(speechFocus) else audio.abandonAudioFocusRequest(speechFocus) }
+        }
+
+        override suspend fun prepare(text: String) {
+            val dir = naturalDir ?: return
+            runCatching { natural(text, dir, keep = true) }
+        }
+
+        override suspend fun make(text: String): SpeechQueue.Part {
+            naturalDir?.let { dir ->
+                val made = runCatching { natural(text, dir, keep = false) }
+                    // Only the type: the message could quote the answer.
+                    .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
+                    .getOrNull()
+                if (made != null) return Audio(text, made.first, made.second)
+                naturalDir = null
+            }
+            if (queuesOnEngine) startSystem(text, tabletVoice, TextToSpeech.QUEUE_ADD)?.let { return Queued(text, it) }
+            return SpeechQueue.Part(text)
+        }
+
+        override suspend fun play(part: SpeechQueue.Part) {
+            when (part) {
+                is Audio -> withContext(Dispatchers.IO) { this@Speaker.play(part.samples, part.rate) }
+                is Queued -> try {
+                    awaitSystem(part.utterance)
+                } catch (c: CancellationException) {
+                    // Android's engine would go on with what it was given.
+                    runCatching { system?.stop() }
+                    throw c
+                }
+                else -> if (!speakSystem(part.text, tabletVoice)) chime(false)
+            }
+        }
     }
 
     companion object {
         private const val TAG = "Speaker"
         private const val ALARM_MS = 1500
+
+        /** Parts kept made ahead: "Wikipedia says:" in the voices and speeds used lately. */
+        private const val KEPT_PARTS = 4
 
         /** What "Hear it" says. */
         const val SAMPLE = "Hello. This is how I will sound when I answer you."

@@ -3,6 +3,7 @@ package dev.privateassistant.llmeval
 import dev.privateassistant.assistant.CompactCalls
 import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.core.ClockWords
+import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.str
 import kotlinx.serialization.json.Json
@@ -160,6 +161,51 @@ class TrainingDataTest {
             }
         }
         assertTrue(seen.containsAll(listOf("general", "recipe", "kitchen_missing", "cutoff", "vague", "remark", "kitchen_remark")), seen.toString())
+    }
+
+    /**
+     * Data v5: homes with a light group and room named like the TV (the owner's "TV"). Only "the TV lights", "the
+     * lights in the TV room" and the like are the group; "the TV" alone is the TV; the scene of that name is said with
+     * "scene" or "mode". No other wording says the name bare for a light ("turn off the tv" must never be lights).
+     */
+    @Test
+    fun lightsNamedLikeTheTvAreSaidWithALightWordAndTheTvAloneIsTheTv() {
+        val gen = TrainingData(Random(29))
+        val resolver = dev.privateassistant.core.EntityResolver()
+        // The plainest wordings equal evaluation templates and are dropped from the training file; most must stay.
+        val heldOut = dev.privateassistant.assistant.eval.EvalSuite.loadTemplates().flatMap { listOf(it.say) + it.before }.distinct().map(TrainingData::pattern)
+        var homes = 0
+        var named = 0
+        var kept = 0
+        val seen = HashSet<String>()
+        repeat(300) {
+            val (devices, config) = gen.home()
+            val group = devices.firstOrNull { it.kind == DeviceKind.LIGHT_GROUP && resolver.isTvPhrase(it.name) } ?: return@repeat
+            homes++
+            assertTrue(devices.any { it.kind == DeviceKind.TV })
+            // The lights tool reaches the group by its name.
+            assertEquals(listOf(group.id), resolver.resolveLights(group.name, devices)?.devices?.map { it.id })
+            val name = group.name.lowercase()
+            val withLightWord = Regex("\\b$name (lights?|room|area)\\b|\\blights? (on |off )?in the $name\\b")
+            for (ex in gen.examples(devices, config)) {
+                val said = TrainingData.normalise(ex.say)
+                for (call in ex.calls) when (call.name) {
+                    "control_lights" -> if (call.args.str("target") == group.name && ex.kind !in setOf("lights_except", "other_lights")) {
+                        assertEquals("tv_named_lights", ex.kind, ex.say)
+                        assertTrue(withLightWord.containsMatchIn(said), ex.say)
+                    }
+                    "control_tv" -> assertTrue(!withLightWord.containsMatchIn(said) && "light" !in said, "${ex.say} -> the TV")
+                    "activate_scene" -> if (call.args.str("scene") == group.name) assertTrue(Regex("\\b(scene|mode)\\b").containsMatchIn(said), ex.say)
+                }
+                if (ex.kind != "tv_named_lights") continue
+                seen += ex.calls.firstOrNull()?.name ?: "none"
+                named++
+                if (heldOut.none { it.matches(said) }) kept++
+            }
+        }
+        assertTrue(homes >= 30, "$homes homes with lights named like the TV")
+        assertEquals(setOf("control_lights", "control_tv", "activate_scene", "none"), seen)
+        assertTrue(kept * 2 > named, "$kept of $named left after the evaluation requests are dropped")
     }
 
     @Test

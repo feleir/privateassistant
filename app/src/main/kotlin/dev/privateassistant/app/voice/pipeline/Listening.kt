@@ -3,6 +3,8 @@ package dev.privateassistant.app.voice.pipeline
 // Plain Kotlin with no Android or speech-library types, so the desktop speech check (speechcheck/)
 // compiles and runs exactly this code against the bundled models.
 
+import dev.privateassistant.core.Text
+
 const val SAMPLE_RATE = 16000
 
 /** Speech/silence detection as listening needs it. The app and the desktop check wrap the same Silero model. */
@@ -218,15 +220,15 @@ object WakeSeed {
      * as the recogniser spells it in many ways. Returns "" when the transcript was only the wake phrase.
      */
     fun strip(transcript: String, wakePhrase: String): String {
-        val wake = wakePhrase.lowercase().split(Regex("[^a-z']+")).map { it.filter(Char::isLetter) }.filter { it.isNotEmpty() }
+        val wake = Text.fold(wakePhrase).split(Regex("[^\\p{L}']+")).map { it.filter(Char::isLetter) }.filter { it.isNotEmpty() }
         if (wake.isEmpty()) return transcript.trim()
-        val words = Regex("[A-Za-z']+").findAll(transcript).toList()
+        val words = Regex("[\\p{L}\\p{M}']+").findAll(transcript).toList()
         // The recogniser may also split a word ("compute her"), so up to one word more than the phrase
         // is considered; the closest match wins, so a real first word such as "on" is never eaten.
         var best = 0
         var bestDistance = Int.MAX_VALUE
         for (j in 1..minOf(words.size, wake.size + 1)) {
-            val said = words.take(j).joinToString("") { w -> w.value.lowercase().filter(Char::isLetter) }
+            val said = words.take(j).joinToString("") { w -> Text.fold(w.value).filter(Char::isLetter) }
             // Compare with the whole phrase and with its tail, since the start can be cut off.
             for (m in 1..wake.size) {
                 val expected = wake.takeLast(m).joinToString("")

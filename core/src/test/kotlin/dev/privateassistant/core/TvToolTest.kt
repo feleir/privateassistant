@@ -28,6 +28,8 @@ class TvToolTest {
         playback: Playback? = null,
         app: String? = "Netflix",
         title: String? = null,
+        /** Whether the app offers stop at all (YouTube and Netflix only pause); null when not known. */
+        canStop: Boolean? = null,
         /** Whether the app obeys play, pause and stop. */
         private val obeys: Boolean = true,
     ) : DeviceDriver {
@@ -36,7 +38,7 @@ class TvToolTest {
             listOf(
                 Device(
                     "tv:1", "TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE, Capability.VOLUME),
-                    DeviceState(on = on, muted = muted, currentApp = app, playback = playback, mediaTitle = title, mediaApp = app.takeIf { playback != null }),
+                    DeviceState(on = on, muted = muted, currentApp = app, playback = playback, mediaTitle = title, mediaApp = app.takeIf { playback != null }, mediaCanStop = canStop),
                 ),
             ),
         )
@@ -205,5 +207,19 @@ class TvToolTest {
         assertEquals("The TV is off.", status(TvDriver(on = false, playback = null), "tv"))
         // The whole home ends with the same line.
         assertEquals("No lights are set up. Netflix is paused on the TV.", status(TvDriver(playback = Playback.PAUSED)))
+    }
+
+    @Test
+    fun stopOnAnAppThatCannotStopPausesIt() = runTest {
+        val youtube = TvDriver(playback = Playback.PLAYING, app = "YouTube", canStop = false)
+        assertEquals(ToolResult(true, "Paused. YouTube can only pause, not stop."), run(youtube, "stop"))
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PAUSE)), youtube.sent)
+        val paused = TvDriver(playback = Playback.PAUSED, app = "YouTube", canStop = false)
+        assertEquals(ToolResult(true, "It's already paused."), run(paused, "stop"))
+        assertTrue(paused.sent.isEmpty())
+        // An app that offers stop, or one not known, still gets the stop key.
+        val prime = TvDriver(playback = Playback.PLAYING, app = "Prime Video", canStop = true)
+        assertEquals("Stopped.", run(prime, "stop").message)
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.STOP)), prime.sent)
     }
 }

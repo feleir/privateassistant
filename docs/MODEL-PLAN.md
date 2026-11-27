@@ -34,7 +34,8 @@ summary. Unit conversions and cooking times are built-in tools that data v3 must
 "the other lights", the kitchen tools, unmute, and more do-nothing, unclear and general-question wordings. In the
 whole stack, blind set 3 goes to 155/197 right with 8 wrong actions, against 153 and 14 for fg-v2 under the same
 scorer (baseline 152 and 15). It is better on blind set 2 too. With the model alone it is 13 cases worse on the
-built-in set; in the whole stack it is 2 better. Recommended to ship after a tablet check; not pinned in `ModelCatalog`.
+built-in set; in the whole stack it is 2 better. **Pinned as the command model** in `ModelCatalog.COMMAND`
+(SHA-256 `069e2b9b…405c`, installed from a file like v2); its speed and memory on the tablet are still to be checked.
 
 ## Measured on the tablet
 
@@ -535,8 +536,9 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
   cache, so a model Android swapped out is back in memory while the user is still speaking. A request that arrives
   meanwhile cancels the touch and goes ahead. Not measured on the tablet yet: the first command after a long idle
   spell should drop from ~1.6 s towards ~0.4 s.
-- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 301 MB, Gemma Terms): the v2 weights
-  converted with prefill sizes 32/64/128/256, SHA-256 `b38ce0bf…e3f8`. 0.37 s a command on the tablet against 0.95 s
+- **The file** is `ModelCatalog.COMMAND` ("Fast language model" in Settings, 301 MB, Gemma Terms): since 27 November
+  the v3 weights (SHA-256 `069e2b9b…405c`, "FunctionGemma data v3"); before that, and for the figures here, the v2
+  weights converted with prefill sizes 32/64/128/256, SHA-256 `b38ce0bf…e3f8`. 0.37 s a command on the tablet against 0.95 s
   for the first v2 file, and the same accuracy on blind set 3 (153 of 197 right and 15 wrong actions, against 152 and
   15). It is not hosted anywhere, so its Download fails with a note; it is installed with "From file" or copied with
   adb ([TESTING.md](TESTING.md), "Installing the command tier"), and a copied file is checked once at start and then
@@ -642,9 +644,32 @@ is what the app runs, the command model answers most of those first and fg-v3 is
 
 **Recommendation: ship fg-v3** (it teaches the kitchen tools and unmute, which fg-v2 cannot do, and it roughly
 halves wrong actions on both blind sets) after a tablet check of speed and memory, which should be fg-v2's: same
-architecture and file layout, 301 MB. `ModelCatalog.COMMAND` is unchanged; the owner decides. For data v4: reminders
+architecture and file layout, 301 MB. **Done: fg-v3 is pinned in `ModelCatalog.COMMAND`** (`069e2b9b…405c`, installed
+as in [TESTING.md](TESTING.md), "Installing the command tier"). For data v4: reminders
 and lists (texts with trailing words, which list a bare "list" means), questions that name a routine's word ("sunset",
 "morning") as `chat` or a lookup, and longer "except" lists. Blind set 3 is now spent for tuning, like sets 1 and 2.
+
+### FunctionGemma data v5 (pending): lights named like the TV (27 November 2026)
+
+**Pending for the round after v4** (v4 was being trained from its own data when this was added; nothing here changes
+it). The owner reported that "turn off the TV lights" sometimes turned off the TV. Their home has a Casambi group and
+room "TV" (the lights in the TV area), a scene "TV" and the TV itself. The command model read those sentences as
+`tv_off` (below 0.88, or with "lights" as a slot `tv_off` does not use), so they went to the command tier, and no
+training data of FunctionGemma had a light, group, room or scene named like the TV: every "the tv" it ever saw was
+the TV. The command model is retrained for it (docs/NLU.md, "Lights named like the TV"); FunctionGemma learns it in v5.
+
+**What data v5 adds** (`TrainingData.kt`, `tvNamedLights`): in a quarter of the generated homes with a TV, a room and
+light group "TV" (or "Telly") with one to three lights, and in half of those a scene of the same name. Kind
+`tv_named_lights`, about six requests per such home: "the TV lights" and "the lights in the TV room/area" are
+`control_lights target=TV` (on, off, dimming, levels); "the TV" alone is `control_tv`; "the TV scene" / "TV mode" is
+`activate_scene scene=TV`; "don't turn off the TV lights" is `none`. Every other kind leaves those names out (they
+say rooms and groups bare, "turn the tv off", which is the TV), except "everything except the X", where the TV room
+is one of the other rooms. `TrainingDataTest.lightsNamedLikeTheTvAreSaidWithALightWordAndTheTvAloneIsTheTv` checks
+that only these wordings use the name, that the TV calls never say a light word, and that more than half survive the
+drop of evaluation requests (about 72%: "turn off the tv lights" itself equals a built-in template and is dropped).
+
+To judge v5: `nlu/data/tv-names-test.json` on `nlu/data/tv-names-home.json` (27 cases, the owner's home; not blind)
+with `--rules off` and `--rules on`; pass it as `--held-out` when generating v5's data, as the blind sets are.
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 

@@ -192,7 +192,7 @@ class ReminderTool(private val agenda: Agenda) : Tool {
         const val NAME = "reminder"
         private val stop = setOf("the", "a", "an", "to", "my", "me", "about", "reminder", "for", "of", "your")
 
-        private fun words(s: String) = s.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.isNotEmpty() && it !in stop }.toSet()
+        private fun words(s: String) = Text.fold(s).replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotEmpty() && it !in stop }.toSet()
 
         /** "to call mum." → "call mum". */
         fun cleanText(s: String): String = s.trim().trimEnd('.', '!').replace(Regex("^(?:to|that|about|i need to|i have to|i should)\\s+", RegexOption.IGNORE_CASE), "").trim()

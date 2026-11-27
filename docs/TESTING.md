@@ -2,9 +2,18 @@
 
 ## Install
 
-Every push builds a debug APK. On GitHub open **Actions → Build → latest run → Artifacts → privateassistant-debug-apk**, download and unzip it, then open `app-debug.apk` on the tablet and allow installation from that source.
+Every push to a branch runs the unit tests (`./gradlew test`) and builds a debug and a release APK (`./gradlew :app:assembleDebug :app:assembleRelease`, `.github/workflows/build.yml`). On GitHub open **Actions → Build → latest run → Artifacts**: **privateassistant-debug-apk** holds `app-debug.apk`, and **privateassistant-release-apk** holds `app-release.apk`, signed with the release key when the repository's signing secrets exist and with the debug key otherwise. Download and unzip one, then open the APK on the tablet and allow installation from that source. A pushed `v*` tag instead publishes the release-signed APK and its SHA-256 as a GitHub Release (`release.yml`, [RELEASING.md](RELEASING.md)).
 
-With a laptop: `./gradlew :app:assembleDebug` then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+CI's debug APK is signed with a debug key made on the CI machine, not the laptop's, so Android will not install it over a build from the laptop (or the other way round) without an uninstall, which wipes the pairing, the lights and the models copied in.
+
+With a laptop (JDK 21, the Android SDK at `ANDROID_HOME` or `sdk.dir` in `local.properties`):
+
+```
+./gradlew :app:assembleDebug
+adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
+```
+
+The first build downloads the bundled speech models (wake word, voice detection, Moonshine Tiny, the Cori voice) from sherpa-onnx's releases and checks them by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`). The talker's native library builds only when NDK 29.0.14206865 is installed in the SDK (or with `-Pllamacpp.native=true`); without it the APK builds, but the talker cannot load. `--user 10` is the tablet user that has the app (`adb shell am get-current-user`).
 
 ## Walk-through
 
@@ -14,9 +23,10 @@ The app opens on a setup flow. Each step isolates one part; note what happens at
 2. **Lights.** Allow Bluetooth → the network should be found by itself → enter the network password. Needs internet this once. "N lights found" should follow within about 20 seconds.
 3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
 4. **Voice.** Turn on voice → allow the microphone. Nothing needs downloading: the speech models are inside the app and unpack in a few seconds on first start.
-5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
-6. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home".
-7. **Ready** shows what is set up. Go to the dashboard.
+5. **Look things up online.** On is chosen; Off makes general questions get a decline and sends nothing. It can be changed later in Settings → Tablet & privacy → Privacy.
+6. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong. The Units choice (Metric or US) is here too.
+7. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home". Below it, **Make this the tablet's assistant** → Android's "Digital assistant app" page opens: choose "Home" (see "The tablet's assistant" below).
+8. **Ready** shows what is set up. Go to the dashboard.
 
 Then on Home:
 
@@ -207,21 +217,34 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-It loads only while it has a job: "Look things up online" on, or Settings → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
+It loads only while it has a job: "Look things up online" on (Settings → Tablet & privacy → Privacy), or Settings → Tablet & privacy → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
 
 The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
+
+#### Streaming answers into speech
+
+A spoken Wikipedia answer starts while the talker is still writing it ([TALKER.md](TALKER.md), "Streaming into speech"). With the talker installed, lookups on and a natural voice (Cori, the bundled one) chosen, run `adb logcat -s Voice Speaker` and ask by voice:
+
+1. **`what is a roux`** (answered by the summary). "Wikipedia says:" starts about 1.2 s after the lookup, with the answer's first sentence after a short pause, and the second sentence follows the first with no extra pause. The screen shows "Wikipedia says:" first and grows by one sentence as each one starts. The `Voice` line reads `Answered by MODEL in … ms, first audio after … ms (streamed), …`, both counted from the end of the question. First audio should be about 1–2 s less than "answered": the talker is still writing when "Wikipedia says:" starts. Before streaming, first audio came after "answered" plus the whole answer's synthesis, 1.5–2.5 s more. The model of this in [TALKER.md](TALKER.md) expects "Wikipedia says:" about 1.2 s after the lookup. `Speaker` shows one `Made … s of speech in … ms (part)` per sentence.
+2. **`what does al dente mean`** (Wikipedia's top hit is a film). It must say only "Sorry, I couldn't find an answer to that.", never "Wikipedia says:" first. The `Voice` line has no `first audio … (streamed)`.
+3. **`what is the capital of Peru`**, several times (the talker varies at temperature 0.3). Whatever it says begins "Wikipedia says:" and is either its own sentence or the summary's first line. It must never say "The article doesn't say." after "Wikipedia says:".
+4. **Stop while it talks:** ask `what is umami`, and tap Stop (or say the wake phrase) during "Wikipedia says:" or the first sentence. Speech stops at once, mid-sentence, and no later sentence is said.
+5. **Follow-up and TV:** with "Listen for a follow-up" on and the TV playing, ask `what is umami`. The TV stays turned down from the wake phrase to the end of the follow-up window, as for any other answer, and the follow-up window opens only after the last sentence has been said.
+6. **Tablet voice:** choose one of Android's voices in Settings → Voice → Speech and repeat 1. The sentences follow each other without a pause (each is handed to Android's engine as soon as it is known).
+7. **Typed:** type `what is a roux`. Nothing is spoken and the whole answer appears at once, as before.
 
 ## The answering voice
 
 Settings → Voice → Speech → **Spoken answers** lists every voice the assistant can answer in; nothing needs Android's settings. Unit tests: `SpokenVoiceTest` (choice, migration, fallbacks, the tablet voices offered), `SpeakerTabletVoiceTest` (the voice set on Android's engine, never a network one), `SpokenAnswersScreenshotTest` (the list, `docs/ux/proposed/88-settings-spoken-answers-*.png`).
 
-1. **Natural voices** (made on the tablet). Lessac comes with the app and is chosen on a tablet that had "Natural voice" on; one that had it off starts on Android's default voice. Tap **Hear it** on Lessac: a short sample ("Hello. This is how I will sound when I answer you.") within about a second.
-2. **Download** Cori (British English, female, 67 MB): the row shows "Downloading… N of 67 MB" with a bar and Cancel, then "Downloaded · 67 MB" and Hear it. Tap the row to choose it, then ask "what time is it": the answer is in Cori's voice, without restarting anything. The Speech row on Voice now says "… · Cori".
-3. Try Norman (American, male), Alba (Scottish, female) and Northern English (British, male) the same way. Settings → Tablet & privacy → Downloads lists them too; **Remove** the chosen one there: the next answer is spoken by Lessac, and the list shows Lessac chosen.
-4. **Tablet voices** (Android's own). Only English voices that work offline are listed, best quality first, as "British English · GBA" with their quality. Voices that need the internet are left out, with a line saying how many and why; check that none of the listed ones is a "network" voice in Android's own list. Choose one, Hear it, then ask something: the answer uses it. "Android's default voice" follows whatever Android picks, as long as it works offline.
-5. **Open Android's voice settings** → install another English voice for offline use (Google: Settings → Speech services → Install voice data) → back: the new voice is listed.
-6. **Speaking speed**: Slower / Normal / Faster changes both kinds of voice from the next answer.
-7. Settings → Tablet & privacy → **Share diagnostics**: the Voice line says `answering voice=natural:tts-cori (speaks: Cori, speed 1.0)`.
+1. **Natural voices** (made on the tablet). Cori (British English, female, public domain) comes with the app and is chosen on a tablet that had "Natural voice" on or had Lessac chosen (Lessac, the bundled voice before 27 November 2026, is gone: docs/SPEECH.md, "Voice licences"); one that had "Natural voice" off starts on Android's default voice, and one that had another voice chosen keeps it. Each row shows the voice's licence. Tap **Hear it** on Cori: a short sample ("Hello. This is how I will sound when I answer you.") within about a second, about as loud as Lessac was at the same volume.
+2. **Download** Norman (American English, male, 67 MB): the row shows "Downloading… N of 67 MB" with a bar and Cancel, then "Downloaded · 67 MB · Public domain" and Hear it. Tap the row to choose it, then ask "what time is it": the answer is in Norman's voice, without restarting anything. The Speech row on Voice now says "… · Norman".
+3. Try Alba (Scottish, female) and Northern English (British, male) the same way; their rows say they were built on Lessac, and a note under the list explains. Settings → Tablet & privacy → Downloads lists them too; **Remove** the chosen one there: the next answer is spoken by Cori, and the list shows Cori chosen.
+4. After updating from a build with Lessac: `adb shell run-as dev.privateassistant.app --user 10 ls files/models` no longer lists `vits-piper-en_US-lessac-medium` or `.tts.ready`.
+5. **Tablet voices** (Android's own). Only English voices that work offline are listed, best quality first, as "British English · GBA" with their quality. Voices that need the internet are left out, with a line saying how many and why; check that none of the listed ones is a "network" voice in Android's own list. Choose one, Hear it, then ask something: the answer uses it. "Android's default voice" follows whatever Android picks, as long as it works offline.
+6. **Open Android's voice settings** → install another English voice for offline use (Google: Settings → Speech services → Install voice data) → back: the new voice is listed.
+7. **Speaking speed**: seven steps, 0.8× to 1.5×, with Normal in the middle and a line in words under them. Choose 1.35× and tap **Hear it** next to the steps: the sample is said in the chosen voice at that speed. Ask "what is a roux" (a streamed answer): every sentence is at the new speed, with Cori and with an Android voice. At 1.5× with Cori, listen from across the kitchen and write down whether the answer is still easy to follow. A tablet that had the old Slower or Faster keeps speaking at 0.85 or 1.15 (the 0.9× or 1.1× step shows chosen) until another step is tapped.
+8. Settings → Tablet & privacy → **Share diagnostics**: the Voice line says `answering voice=natural:tts-cori (speaks: Cori, speed 1.0)`.
 
 `adb logcat -s Speaker` shows `Voice vits-piper-en_GB-cori-medium loaded in … ms` when the voice changes, and never the spoken text. Alarms and timers ring as before, whatever the voice.
 
@@ -294,13 +317,185 @@ Before you start: set an alarm for about 10 minutes ahead and a 15-minute timer.
 3. Once user 10 is unlocked (by itself or by hand), the dashboard should appear with no touch. This needs the app to be the default home app for that user: check Settings → Tablet & privacy → Home screen.
 4. `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app` should again list the `TIME_DUE` alarm (alarms, timers and reminders) and, if any routine has a time trigger, `ROUTINE_ALARM`. `BootReceiver` sets them again on `BOOT_COMPLETED`. Android sends that to each user only after the user unlocks.
 5. The alarm rings on time, and so does the timer if it is still running. Anything that came due while the app was not running rings on start-up if it is less than 10 minutes late. Anything later shows as a notice ("Your 07:00 alarm went off while the tablet was not running").
-6. Voice starts once the dashboard is on screen. Lights and TV reconnect by themselves.
+6. Voice starts by itself: the dashboard comes forward with the screen on, and the "Assistant is listening" notification appears without a touch (see "Voice comes back by itself" below). Lights and TV reconnect by themselves.
+7. Something that was **ringing** when the app stopped (a 1-minute timer, then `adb shell am force-stop --user 10 dev.privateassistant.app` while it rings) does not ring again at start. A timer cut short shows the notice "Your timer finished at …" if the app is back within about 15 minutes. `files/time/agenda.json` no longer has a `"ringing"` entry. Unit tests: `TimeAndListsTest` (`aRingingRecordLeftFromDaysAgoIsClearedAtStartWithoutRinging` is the record found on the tablet on 27 November 2026).
 
 Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_COMPLETED`. Between a reboot and the first unlock of user 10, **no alarm rings**. If the step 2 result shows that the tablet waits for an unlock, the options are a lock screen without a PIN for user 10, installing for the profile the tablet boots into, or moving the alarm store to device-protected storage (a larger change). Record the results here:
 
 | Date | Build | Boots into user | Dashboard without touch | Alarm re-set | Alarm rang | Notes |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+## Interrupting the tablet
+
+Settings → Voice → Speech → **Let me interrupt it** (on by default): while the tablet talks, a voice or a tap on the answer stops it and starts listening at once ([SPEECH.md](SPEECH.md), "Interrupting the tablet"). Under the switch, **By speaking** (the default: anyone starting to talk over it, and the wake phrase too) or **Only by the wake phrase**. Unit tests: `BargeInTest` (the stricter bar, the echo check, speech over a silent echo, short bursts and noise, speech at the echo's level or below the floor, where the request starts, the state machine for speech, a wake, a tap and the switch off, the saved choice, and the tablet's voice kept from the recogniser), `VoiceFeedbackScreenshotTest` (`theInterruptSwitchInSettings`, `stopAndListenWhileItTalks`), `A11ySemanticsTest`. Have "Look things up online" on, so long Wikipedia answers can be asked for, and run `adb logcat -s Voice`.
+
+**At start**, the log has `Voice: Echo canceller: available=…, on=… (implementor: name); noise suppressor on=…`. Write it down: `available=false` means the tablet has no echo canceller for our recording, and the echo levels below will show the tablet's voice at full strength.
+
+What the log gives, numbers only:
+
+- `Voice: While speaking: echo rms x1000 E over N chunks; heard H at the stricter bar, too quiet Q (best R of 2.00), too soon S; speech heard V, too quiet VQ (best VR), too soft VS (loudest x1000 L of 10), too short VB, too soon VT; interrupted I` once each answer has been said (or when it was interrupted). **E** is how loud the tablet's own voice came back through the microphone (after the echo canceller); compare it with the levels after the answer in the `Follow-up window` line (the room's quiet). **H** counts wakes at the stricter bar: in a run with nobody speaking every one is a self-wake the detector made of the tablet's voice; **Q** of them were refused because they were no louder than the echo (R is the loudest of those, against the 2.0 needed). **V** counts the times the voice detector heard 0.3 s of speech without a break; each was then judged: **VS** below the floor of 10 (L the loudest of those), **VQ** not twice the echo (VR the best ratio), **VB** loud for only a moment of it (a bang), **VT** in the tablet's first 0.8 s. With nobody speaking and no TV, V should be 0 or close to it.
+- `Voice: Barge-in: interrupted by speech (ms N, rms x1000 phrase P, echo E)` when talking over it worked (N: how long you had been talking when it stopped, from the start the request was given; P: your level); `Voice: Barge-in: interrupted by the wake phrase (rms x1000 phrase P, echo E)`; `Voice: Barge-in: wake phrase heard while speaking, not taken; …` when a wake was refused; `Voice: Barge-in: tapped while speaking` for a tap.
+
+**By speaking** (the default; Settings → Voice → Speech → under Let me interrupt it, **By speaking** ticked):
+
+1. **Talking over it.** Ask "hey computer, what is the Matterhorn" (or any long answer). During its second sentence, say from where you usually stand, at your normal voice, with no wake phrase, "what time is it". Speech stops within about half a second of your starting to talk. The screen goes to listening with the answer still on it, as in a follow-up window, and there is no tone. It answers the time, not the rest of the Matterhorn, and "You said" shows all of "what time is it" (the first word not cut). Do it 10 times, then 5 times each with "actually, set a timer for five minutes" and "turn off the kitchen". Count how many interrupted, how many were heard right, and write down N, P and E from each `interrupted by speech` line.
+2. **Short words.** Five times each, say "stop" alone and "wait" alone over an answer. Expected: mostly not interrupted (SPEECH.md, "By speaking: measured on the Mac": one word is shorter than the 0.3 s the detector needs). Count them anyway; then say "stop talking" five times and count.
+3. **Noise is not a person.** Over 10 long answers, with nobody speaking: cough loudly once, clap twice, drop a spoon on the worktop, put a pan down, run the tap for a few seconds, laugh, switch on the extractor fan. None may cut the answer. Write down V, VB, VS from each `While speaking` line; any `interrupted by speech` line here is a false interruption: send it with what made it.
+4. **Talk that comes to nothing.** Over an answer, hum "mm-hmm" for a second, or say "no, I was talking to someone else". It stops and listens; then it goes back to waiting without a word: no "I didn't hear anything", no tone, and the answer clears as it would have. (What the models do with words not meant for it is theirs: FollowUp.isRequest.)
+5. **The wake phrase as well.** Say "hey computer, what time is it" over an answer: it stops (the line may say `by speech`: your voice started before the phrase was over) and answers the time, the request addressed to it.
+6. **Other people and the TV.** With the TV playing at its usual volume and nobody speaking, ask for 5 long answers with "Listen for a follow-up" on (the TV is turned down through the conversation) and 5 with it off (the TV is not). Then have someone else talk at a normal voice nearby during 5 answers. Count the answers cut in each case. Cuts by the TV or by other people are the known cost of this mode (SPEECH.md, "The cost of By speaking"); the counts say whether it is worth "Only by the wake phrase" in this kitchen.
+
+**Only by the wake phrase** (choose it under the switch):
+
+7. **By the wake phrase.** During an answer's second sentence, say "hey computer, what time is it" in one breath. Speech stops within about a second of the phrase, the screen goes to listening without a tone (you were still talking), and it answers the time. Do it 10 times, then 10 more saying "hey computer", waiting for the tone, then "stop". Count how many interrupted, and write down P and E from each `interrupted` line and R from each `not taken` line. Then say "what time is it" over an answer without the phrase: nothing happens (V stays 0: speech is not listened for).
+
+Both:
+
+8. **By tap.** Ask for a long answer and tap anywhere on the answer (Wash, Edge or Spotlight), or **Stop and listen**: speech stops at once and it listens (the listening screen, the tone). Say "what time is it": it answers. **Stop** next to it only stops, as before. In the bar style (Settings → Display → Voice feedback → Bar) the round button shows a microphone while it talks and does the same; the Stop button beside it only stops.
+9. **Self-interruptions, nobody speaking.** In "By speaking", ask for 20 long answers, in a quiet room, saying nothing while they are read. None may be interrupted. Pick some about computers ("what is a computer", "what is the Commodore 64", "who was Alan Turing", "what is HAL 9000"): the tablet says "computer" in them many times. For each, write down H, Q, R, V and I from the `While speaking` line. Any I > 0 is the tablet interrupting itself: send the line, and the bar must go up (`BargeInBar.DEFAULT`) or the default change.
+10. **Each voice.** Repeat 1 and 9 (five each) with Cori (the bundled voice) and with one of Android's voices (Settings → Voice → Speech). The echo canceller may treat the two differently: compare E and V.
+11. **Wake phrase off.** Settings → Voice → wake phrase off, "By speaking" on: talking over an answer still interrupts (the microphone dot shows while it talks). With "Only by the wake phrase", the microphone stays off while it talks and only a tap interrupts.
+12. **Switch off.** Settings → Voice → Speech → Let me interrupt it off (the choice under it goes). Ask for a long answer and talk over it, then say "hey computer, stop" during it: nothing happens (no `While speaking` line, and the status bar's microphone dot stays off while it talks). A tap on the answer stops it without listening; there is no Stop and listen button.
+13. **Follow-up still works.** With both switches on, ask "what time is it" and say nothing: the follow-up window opens and closes as before (`Follow-up window: …`), and the answer was not interrupted.
+
+| Date | Build | Echo canceller line | Voice | E (typical) | By speaking: interrupted / heard right (of 20) | N / P / E when it worked | "Stop" / "wait" alone (of 10) | Noises that cut (of 10 answers) | Nothing came of it: quiet (yes/no) | Cut by TV (follow-up on / off, of 5) / by a person (of 5) | Wake: one breath (of 10) / then "stop" (of 10) | P / E, R when refused | Self-interruptions in 20 (I) / V | Tap stops and listens |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | Cori | | | | | | | | | | | |
+| | | | Android | | | | | | | | | | | |
+
+**Tuning.** By speaking: if your voice is refused as too soft (VS counts, with L a little under 10, while you were talking), lower `minSpeechLevel`; if it is refused as too quiet with VR just under 2.0 (a TV or the tablet's voice in the room), lower `echoRatio` a little. If noises cut answers (step 3), raise `speechMinSeconds` to 0.4 (SPEECH.md has what that costs: more words needed). If talking over it works but the first word is cut in "You said", look at N: it should be the length of what you had said by then. The wake phrase: if a person speaking normally is refused with R just under 2.0, lower `echoRatio` a little; if the tablet woke itself, look at that line's R: the ratio must stay above it. If H is often above 0 with nobody speaking, raise `thresholdScale`/`minThreshold`. If E is about as high as speech at arm's length (100 or more), the echo canceller is not removing our playback on this tablet: voice barge-in will rarely work, the tap still does, and "Only by the wake phrase" or the switch off is the better default.
+
+## Speech robustness
+
+Four changes for the owner's accent and the follow-up window ([SPEECH.md](SPEECH.md#robustness-for-a-spanish-speaker-speaking-english-27-november-2026)). Unit tests: `HypothesesTest` and `ChooseHypothesisTest` (assistant), `AlternativesTest`, `PreRollTest`, `VoiceRestartTest` and `HeardLogTest` (app). On the tablet, with the app in user 10, the TV on and the speech engine on "Android on-device". Keep a log running throughout:
+
+```sh
+adb logcat -c
+adb logcat -s Voice AndroidSpeech VoiceService Assistant AndroidRuntime
+```
+
+None of these lines contains what was said: only engines, counts, positions, levels and times.
+
+### Before you start: the list of what it heard
+
+1. Settings → Voice. The last group has **Keep a list of what I heard (on this tablet only)**, off. Switch it on. A row **What I heard · Nothing yet** appears under it.
+2. Open it: "Nothing yet. Say the wake phrase and a request."
+3. `adb shell run-as dev.privateassistant.app --user 10 ls no_backup/heard` shows nothing yet, or `heard.json` once a request has been made. `adb shell run-as dev.privateassistant.app --user 10 ls files` must not list a `heard` folder.
+
+### 1. Alternatives ("Blake" for "play")
+
+1. With something playing on the TV, say "hey computer", wait for the tone, then "play" ten times, a few seconds apart, as the owner says it (pause it by touch in between). Then "pause" ten times, then "mute", "next", "open Netflix" five times each.
+2. After each request the log shows `Voice: Recognised by android in N ms, K alternatives`. Write down K: if it is always 1, Android System Intelligence gives no alternatives on this tablet, and nothing else here can change.
+3. Where K > 1, the next line is `Voice: Chose alternative k of K in N ms`. Write down N (the extra time; expected under 100 ms when k is not 1, about 0 when the top was understood).
+4. Settings → Voice → What I heard: each request shows what was acted on, what else was heard (with Android's scores, if it gives them) and what was done. Count how many times something other than the first was chosen ("Chosen over: …"), and whether each of those was right.
+5. **False actions.** Say these after the wake phrase and check that nothing happens beyond the usual answer, and that What I heard shows the first alternative acted on: "she turned off the lights", "he paused it earlier", "I told him to turn off the TV". Then, without the wake phrase, during a follow-up window (after any spoken answer), say "Blake, come here". Nothing must play.
+6. Record the numbers in the table at the end of this section.
+
+### 2. Voice comes back by itself
+
+Repeat each case twice: once with the screen off and the tablet locked, once with the lock screen showing. Before each, check voice is running (`adb shell dumpsys activity services --user 10 dev.privateassistant.app | grep VoiceService` lists it).
+
+1. **App update.** `adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk`. Do not touch the tablet.
+   - Within about 5 s the log shows `VoiceService: Starting voice after an app update`, then either the service starting, or `Could not start in foreground: …` and `Voice refused in the background; bringing the dashboard forward`.
+   - The screen comes on with the dashboard over the lock screen, and the "Assistant is listening" notification is back. Say the wake phrase: it answers. The screen goes off again after the usual timeout.
+2. **Process restart** (as when Android kills the app for memory). With the screen off (or another app open over the dashboard), kill the process the way the system would: `adb shell pidof dev.privateassistant.app`, then `adb shell run-as dev.privateassistant.app --user 10 kill -9 <pid>`. Do not use `am force-stop`: it also cancels the app's alarms and stops Android from restarting it. Android restarts the voice service by itself within a few seconds (it is sticky): the log shows a new process, then `Could not start in foreground` or the service starting, and `Starting voice after process start` about 3 s after the process started. Then the same as in 1.
+3. **Reboot.** As in "Reboot and power cut" above. After user 10 is unlocked, `Starting voice after a reboot`, then the same as in 1.
+4. **In use.** Unlock the tablet and open another app (for example Settings), then repeat 1. The other app stays in front; a notification says "The wake phrase is not being listened for". Tap it: the dashboard opens, voice starts and the notice goes.
+5. **Not the home app.** In Android's Settings → Apps → Default apps → Home app, choose another launcher, then repeat 1 with the tablet locked. Instead of the dashboard, the same notification appears. Choose "Home" again afterwards.
+6. If in any case the service never starts and nothing is shown, send the log lines from `VoiceService`.
+
+### 3. No lost first word in a follow-up window
+
+Settings → Voice → Listen for a follow-up must be on.
+
+1. Say "hey computer, turn on the kitchen". As soon as the answer ends, without waiting, say "pause the TV". Do it ten times, varying how soon you start: right at the end of the answer, a breath after, and a second after.
+2. Each time the log shows `Voice: Follow-up window: N ms of pre-roll; levels after the answer (rms x1000 per 100 ms): a,b,c,…`. Write down N and the levels. N is the audio from before the window opened that it was given (0–800 ms).
+3. What I heard shows each follow-up's text ("follow-up" in its first line). Count how many kept "pause": before this change "A TV" was typical when starting right away.
+4. **The tablet's own voice.** Ask "what time is it" and stay silent after the answer, ten times. The window must close by itself every time (no second answer, nothing new in What I heard). If one is acted on, write down its text: it is the tablet's own last words, and `FollowUp.ECHO_MS` must not be shortened.
+5. The levels: with a silent room, the first value or two may be higher (the end of the tablet's voice and the room's echo, after the echo canceller), then they settle at the room's level (typically under 5). If they settle by the second value every time, the 300 ms margin has room to spare.
+
+### 4. What it heard: privacy
+
+1. After a few requests, Settings → Voice → What I heard lists them, newest first, each with the time, "follow-up" where it was one, the engine ("Android", or "Moonshine (Android: no match, error 7)" when Android failed), what was acted on and what was done.
+2. The log contains none of the words said: `adb logcat -d | grep -i "<a word you said>"` finds nothing from the app.
+3. Settings → Tablet & privacy → Share diagnostics: the report's Voice line says `what-it-heard list on (N kept)` and the report contains none of the requests. On the What I heard page, **Share diagnostics with this list** gives the same report with a last section, "What it heard", listing them.
+4. **Clear the list** asks first, then the page says "Nothing yet" and `run-as … ls no_backup/heard` is empty.
+5. Make one more request, then switch the setting off on the Voice page: the row disappears, and `no_backup/heard/heard.json` is gone.
+
+### Error 7
+
+Over all of the above, for every request that Android failed (What I heard shows "Moonshine (Android: …, error 7)"), the log has `AndroidSpeech: Recognition error 7 after M partial results`. Write down M: 0 means Android heard nothing usable at all (look at the request's audio level on screen); more than 0 means it had text and gave up at the end.
+
+| Date | Build | Alternatives given (K) | Chosen other than first (right / wrong) | Choose time (ms) | False actions | Follow-up first word kept (of 10) | Pre-roll (ms) | Echo levels | Silent windows closed (of 10) | Error 7 (of N, partials) | Voice back after update / restart / reboot (screen off / on) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | |
+
+## The tablet's assistant
+
+The app as Android's digital assistant (ROLE_ASSISTANT): the assist gesture opens it listening, and voice comes back after an update or a reboot without the screen ([SPEECH.md](SPEECH.md#the-tablets-assistant-role_assistant)). Unit tests: `AssistantRoleTest`, `VoiceRestartTest`. Everything in user 10. Keep a log running:
+
+```sh
+adb logcat -c
+adb logcat -s Assistant VoiceService Voice AndroidRuntime
+```
+
+### Before you start
+
+1. `adb shell pm has-feature android.software.voice_recognizers`. If it prints `false`, Android never binds the assistant service on this tablet: the gesture still works through the dashboard's `ACTION_ASSIST`, but steps 3–5 below fall back to the screen coming on. Record it.
+2. `adb shell settings --user 10 get secure assistant` and `… get secure voice_interaction_service`. Today both should be empty (Alexa is disabled in user 10). `adb shell pm list packages --user 10 -d | grep voiceassistant` lists Alexa as disabled.
+3. `adb shell cmd role get-role-holders --user 10 android.app.role.ASSISTANT` prints nothing.
+
+### 1. Making it the assistant
+
+1. Settings → Tablet & privacy → **Assistant** says "None" with **Make this the tablet's assistant**. Settings → Overview shows an Assistant tile "None".
+2. Press it. Android shows nothing for the role itself: it is not requestable on Android. Its "Digital assistant app" page opens instead (or Default apps, if that page is missing). Choose **Home** and confirm Android's warning, then press Back.
+3. The row now says "This app · Press and hold Home to talk". The log shows `Assistant: Bound as the tablet's assistant`.
+4. Check from the laptop: `adb shell cmd role get-role-holders --user 10 android.app.role.ASSISTANT` prints `dev.privateassistant.app`. `adb shell settings --user 10 get secure voice_interaction_service` prints `dev.privateassistant.app/.assist.AssistantService`. `adb shell dumpsys voiceinteraction | grep -i -A3 'mComponent\|mBound'` names the service as bound.
+5. If Android's page does not list "Home", note what it lists and send `adb shell dumpsys package dev.privateassistant.app | grep -A3 VoiceInteractionService`.
+6. Without the app's buttons, from the laptop: `adb shell cmd role add-role-holder --user 10 android.app.role.ASSISTANT dev.privateassistant.app`.
+
+### 2. The assist gesture
+
+1. On the dashboard, press and hold Home (with gesture navigation, swipe up diagonally from a bottom corner). The dashboard shows the assistant listening, as if the microphone had been tapped. Say "what time is it": it answers.
+2. From another app (open one from Apps), do the same: the dashboard comes forward listening. Back or Home afterwards behaves as usual.
+3. Lock the tablet and wake it: on the lock screen, do the same. The dashboard shows listening **over** the lock screen, without unlocking. Apps and Settings still ask for the unlock. If the lock screen has an assist (microphone) shortcut, it does the same.
+4. Switch voice off (Settings → Voice), then use the gesture: the dashboard shows "Voice is off", and nothing listens. Switch voice back on.
+5. The app never receives the other app's screen: the log has no `onHandleAssist` or screenshot lines, and nothing appears on the dashboard about the app that was in front.
+
+### 3. Voice back after an update, without the screen
+
+With the tablet locked and the screen off:
+
+1. `adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk`. Do not touch the tablet.
+2. Within a few seconds the log shows `Assistant: Bound as the tablet's assistant`, then `VoiceService: Starting voice as the tablet's assistant`, and **no** `bringing the dashboard forward`. If the update broadcast came first, `waiting for Android to bind the assistant service` appears before it.
+3. **The screen stays off.** `adb shell dumpsys activity services --user 10 dev.privateassistant.app | grep VoiceService` lists the service, and `adb shell dumpsys audio | grep -A2 'dev.privateassistant\|session'` shows a recording. Say the wake phrase: the screen comes on with the answer.
+4. If instead the log shows `Could not start in foreground` after `Bound as the tablet's assistant`, the exemption does not hold on this build: send those lines. The screen then comes on as before (`Voice comes back by itself` above).
+
+### 4. Voice back after a process restart and a reboot
+
+1. Kill the process as in "Voice comes back by itself" step 2 (`kill -9`, not `force-stop`), with the screen off. Android binds the assistant again within seconds: `Bound as the tablet's assistant`, then the voice service, with the screen off.
+2. Reboot as in "Reboot and power cut". Once user 10 is unlocked: `Bound as the tablet's assistant`, then voice, without the dashboard being brought forward by voice. (The dashboard may still appear because it is the home app.)
+
+### 5. Another assistant, another wake word
+
+1. Enable Alexa for user 10 again only if the owner agrees (`adb shell pm enable --user 10 com.amazon.tablet.voiceassistant`), and make it the assistant in Android's Digital assistant app page.
+2. Within 3 s Settings → Tablet & privacy → Assistant shows "Alexa · Competes for the microphone" with **Make this the tablet's assistant**, and red text: "Alexa is the tablet's assistant. It listens for its own wake word and competes with this app for the microphone…". Settings → Overview shows the Assistant tile with that sentence. Home shows nothing about it.
+3. While Alexa's hands-free listening runs, the second warning may appear: "Another app is listening for its own wake word right now…". `adb shell dumpsys audio | grep -i hotword` shows its capture. If Alexa listens on the DSP only, the warning appears only while it hands audio over: record which.
+4. Make this app the assistant again, and disable Alexa again if it was disabled before.
+
+| Date | Build | voice_recognizers | Role given via | Gesture (unlocked / other app / lock screen) | Update: voice back, screen stayed off | Restart / reboot | Alexa warning | Hotword warning |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+
+## Tablet settings from Apps
+
+Android's own Settings is not in the launcher's list on the Fire tablet, so the Apps page has a **Tablet settings** button beside Edit, and a search for "settings", "wifi", "bluetooth" or "android" offers it first. Unit tests: `AppsPageTest`, `AppsScreenshotTest`.
+
+1. With the tablet unlocked: Apps → **Tablet settings**. Android's Settings opens. Back returns to Apps.
+2. Search "wifi": the first result is "Tablet settings · Android's own settings: Wi-Fi, Bluetooth…". Tap it: Android's Settings opens.
+3. With a screen lock, lock the tablet and wake it. On the dashboard, tap Apps: Android's unlock prompt comes first, as before. Cancel it: neither Apps nor Android's Settings opens. Unlock: Apps, and Tablet settings opens Android's Settings straight away. Lock the tablet with Apps open and wake it: the dashboard shows, never Apps or Android's Settings. (The button also asks for the unlock itself if the tablet locked while Apps was showing; `AppsScreenshotTest` covers that case.)
+4. Android's Settings keeps its own PIN prompts (for example under Security), whatever this app does.
 
 ## Goodnight and Do Not Disturb
 

@@ -144,4 +144,45 @@ class MediaSessionsTest {
         assertTrue(empty.sessions.isEmpty())
         assertNull(empty.nowPlaying("com.netflix.ninja"))
     }
+
+    private val netflix = "com.netflix.ninja"
+    private val youtube = "com.google.android.youtube.tv"
+
+    /** The household's box on 27 November, read on the TV: Netflix and YouTube, each playing and paused. */
+    @Test
+    fun netflixPlayingAndPausedOnTheBox() {
+        val playing = MediaSessions.parse(fixture("android11-netflix-playing"))
+        val now = playing.nowPlaying(currentApp = netflix)!!
+        assertEquals(netflix, now.packageName)
+        assertEquals(MediaPlayback.PLAYING, now.playback)
+        // Netflix publishes no metadata: no title to say.
+        assertNull(now.title)
+        val paused = MediaSessions.parse(fixture("android11-netflix-paused")).nowPlaying(currentApp = netflix)!!
+        assertEquals(MediaPlayback.PAUSED, paused.playback)
+        assertEquals(61327L, paused.positionMs)
+    }
+
+    @Test
+    fun youtubePlayingAndPausedWithNetflixStoppedBehindIt() {
+        val playing = MediaSessions.parse(fixture("android11-youtube-playing"))
+        assertEquals(3, playing.sessions.size)
+        val now = playing.nowPlaying(currentApp = youtube)!!
+        assertEquals(youtube, now.packageName)
+        assertEquals(MediaPlayback.PLAYING, now.playback)
+        // YouTube names the video ("title, channel"); the fixture's are placeholders.
+        assertEquals("A video title", now.title)
+        val paused = MediaSessions.parse(fixture("android11-youtube-paused"))
+        assertEquals(MediaPlayback.PAUSED, paused.nowPlaying(currentApp = youtube)?.playback)
+        // Netflix left stopped (state 1) behind YouTube is not what is on.
+        assertEquals(youtube, paused.nowPlaying(currentApp = youtube)?.packageName)
+    }
+
+    @Test
+    fun whetherTheAppCanStopComesFromItsAdvertisedActions() {
+        // PlaybackState.ACTION_STOP (1): Prime Video offers it; YouTube (382) and Netflix (1049468) do not, and
+        // ignore the stop key on the household's box.
+        assertEquals(true, MediaSessions.parse(fixture("android11-prime-playing")).nowPlaying(prime)?.canStop)
+        assertEquals(false, MediaSessions.parse(fixture("android11-youtube-playing")).nowPlaying(youtube)?.canStop)
+        assertEquals(false, MediaSessions.parse(fixture("android11-netflix-playing")).nowPlaying(netflix)?.canStop)
+    }
 }

@@ -1,14 +1,15 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import dev.privateassistant.app.data.LauncherApp
-import java.text.Normalizer
+import dev.privateassistant.core.Text
 
 /** Finding an app by typing part of its name. Pure, so it is unit-tested. */
 object AppSearch {
-    private val marks = Regex("\\p{Mn}+")
-
     /** Lower case without accents, so "cafe" finds "Café". */
-    fun normalise(text: String): String = marks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase().trim()
+    fun normalise(text: String): String = Text.fold(text).trim()
 
     /**
      * The apps whose name holds [query], best first: the name starts with it, then a word of the name does,
@@ -47,4 +48,35 @@ object AppsPage {
 
     /** As many columns as fit tiles of at least [minTileDp], never fewer than three nor more than [max]. */
     fun columns(widthDp: Float, minTileDp: Float, max: Int = Int.MAX_VALUE): Int = (widthDp / minTileDp).toInt().coerceIn(3, maxOf(3, max))
+}
+
+/**
+ * Android's own Settings, from the Apps page. On the tablet it is not among the launcher's apps, and this app's
+ * Settings (behind its own lock) is not where Wi-Fi or Bluetooth live. Opening it from Apps goes through Android's
+ * unlock like any other app ([Destination.OTHER_APP]); Android's Settings keeps its own PIN prompts.
+ */
+object TabletSettings {
+    const val LABEL = "Tablet settings"
+    const val DESCRIPTION = "Open the tablet's settings"
+
+    /** Words someone may type looking for Android's Settings. */
+    private val WORDS = listOf("tablet", "settings", "tabletsettings", "android", "androidsettings", "system", "wifi", "bluetooth")
+
+    /** Whether a search should offer Tablet settings: three letters or more starting one of [WORDS]. */
+    fun matches(query: String): Boolean {
+        val q = AppSearch.normalise(query).filter { it.isLetterOrDigit() }
+        return q.length >= 3 && WORDS.any { it.startsWith(q) }
+    }
+
+    /** Android's Settings, then the Settings app by name, then its network page: the first that opens is used. */
+    fun intents(): List<Intent> = listOf(
+        Intent(Settings.ACTION_SETTINGS),
+        Intent(Intent.ACTION_MAIN).setClassName("com.android.settings", "com.android.settings.Settings"),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+    )
+
+    /** Starts the first of [intents] that this tablet can open; false if none could be. */
+    fun open(context: Context): Boolean = intents().any { intent ->
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
 }

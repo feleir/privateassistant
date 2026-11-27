@@ -86,9 +86,10 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
 - **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`. It is an optional download from
   `huggingface.co/Qwen/Qwen3-0.6B-GGUF`, pinned to commit `23749fe` and SHA-256 `9465e63a…bb031`. To be replaced by
   our fine-tune, which is not hosted anywhere and will be installed from a file.
-- **Loaded while it has a job:** at start, when the file is installed and either lookups or "Word replies with the
-  talker" is on. Unloaded when neither is on. Both instruction prompts are processed once ever (about 2.3 s) and
-  then restored from files in under 0.1 s after a restart (`files/llama-state`).
+- **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
+  Settings → Tablet & privacy → Privacy) or "Word replies with the talker" is on. Unloaded when neither is on. Both
+  instruction prompts are processed once ever (about 2.3 s) and then restored from files in under 0.1 s after a
+  restart (`files/llama-state`).
 - **Wake word:** an idle talker is swapped out by Android. On the wake word it reads one token, at most every
   2 minutes, so its memory is back before the request arrives.
 - **Wikipedia answers** (`ModelLookupAnswerer`, 3 s budget):
@@ -96,9 +97,11 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   - **"The article doesn't say.":** "Sorry, I couldn't find an answer to that." Wikipedia's top hit is often
     unrelated (a film for "al dente"), and reading its first line would sound like an answer;
   - **fails the check, late, or no talker:** the first sentence of the summary, as before.
-- **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Advanced → "Word replies with the talker" is on.
-  It is **off** until the fine-tune, because untrained only 57% of replies pass the guard, and the rest would cost
-  about a second for nothing.
+  - **spoken requests:** said sentence by sentence while the talker writes, each sentence checked before it is said
+    ("Streaming into speech", below).
+- **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Tablet & privacy → Advanced → Language model →
+  "Word replies with the talker" is on (`replyWithSmallModel`). It is **off** until the fine-tune, because untrained
+  only 57% of replies pass the guard, and the rest would cost about a second for nothing.
 
 ### The checks
 
@@ -120,6 +123,117 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   doesn't say."). Any other wording, such as "The article mentions that…", is checked like an answer; it fails,
   because "article" isn't in the text, and the summary is read instead. Teaching the model the expected wording is
   the fine-tune's job, not a phrase list's.
+
+## Streaming into speech
+
+A spoken Wikipedia answer starts while the talker is still writing it. Before this, the talker wrote the whole
+answer, then Piper made the whole answer's audio, and only then did anything play. Replies, typed requests,
+evaluations and every other answer are unchanged.
+
+### What may be said, and when
+
+The guard still decides everything that is said. Each part is said only once it has passed as much of the guard as
+can be applied at that point. `ModelLookupAnswerer.streamed` follows these rules:
+
+1. **"Wikipedia says:"** is made into audio as soon as the talker starts, and kept for later answers. It is played as
+   soon as the talker's text can no longer turn out to be the decline (`LookupGuard.mayDecline`), usually at its first
+   word. This is safe because every outcome except the decline begins with "Wikipedia says:": a checked answer, and
+   the fallback (the summary) too. The early source applies only when the fallback really does begin that way.
+2. **Each whole sentence** (`SentenceStream`, which splits where `ReplyGuard.sentences` does) is said once **all** the
+   sentences said so far, with it, pass `LookupGuard.checkSentences`. That is the whole guard (shape, length, at most
+   two sentences, numbers, names, at most 15% new words), applied as if the answer ended there. So whatever has been
+   said is, at every moment, an answer the guard would have passed on its own.
+3. **A first sentence that fails** is not said, and the talker goes on: the first two sentences may pass together,
+   as a whole answer would (the 15% share is the only check that can improve with more words).
+4. **Once a sentence has been said, the answer ends at the first failure.** That can be a sentence that fails, the
+   decline, the 3 s budget running out, or an error. What was said is the answer, and the talker is stopped, since
+   nothing it writes after a failure can be used.
+5. **While no sentence has been said, the outcome is exactly the unstreamed one** (the same `judge` on the whole
+   text), and its rest is said after "Wikipedia says:": the checked answer, or the summary. A third sentence
+   with nothing said settles it early, since no answer can have three.
+6. **The decline is never said.** "The article doesn't say." in any position is never an answer sentence, even where
+   the article happens to contain its words. If the talker's whole text is the decline, nothing at all is said, not
+   even "Wikipedia says:" (rule 1), and the voice loop says "Sorry, I couldn't find an answer to that." The decline
+   followed by more text is not a decline (the rule in "The checks"), so it ends as it did before: the summary.
+
+The talker's text is read as `LookupGuard.clean` reads it: no "Answer:" label or quotes, and a line break counts as a
+space. A blank line, or a line starting a further "Question:", ends the answer; the talker is then stopped
+instead of writing on.
+
+| Talker writes | Said |
+|---|---|
+| two sentences from the text | "Wikipedia says:", then each sentence as soon as it is written and checked |
+| a good first sentence, then one with a number not in the text | "Wikipedia says:" and the first sentence; the second is not said, and the talker is stopped |
+| an answer from its own knowledge | "Wikipedia says:" at once, then the summary's first sentence when the talker is done |
+| "The article doesn't say." | nothing, then "Sorry, I couldn't find an answer to that." |
+| a first sentence, then nothing within 3 s | "Wikipedia says:" and that sentence |
+| nothing within 3 s | "Wikipedia says:" (once its first word is in), then the summary |
+
+### How it is wired
+
+- **`AnswerSpeech`** (`:assistant`): the voice loop puts one in the coroutine context of a spoken request.
+  `ModelLookupAnswerer` streams only when it finds one. So nothing else changes, and the `LookupAnswerer`,
+  `QuestionAnswerer` and `ReplyWriter` interfaces stay as they were. The request still returns the whole answer.
+- **`LlmSession.stream`** hands over each piece of text as it is written. Its default (for engines that cannot
+  stream) gives the whole text at once. `LlamaCppEngine` passes on its generation loop's pieces. Stopping the talker
+  is the existing cancellation: llama.cpp's abort callback.
+- **`SpeechQueue`** (app) says the parts in order with no gap between them:
+  - one maker synthesises part N+1 while one player plays part N;
+  - it holds Speaker's lock from its first part to its last, so nothing else speaks in between;
+  - it takes audio focus only while something plays.
+  - With a tablet voice, each part goes to Android's engine (`QUEUE_ADD`) as soon as it is known.
+- **`VoiceController`** finishes the queue with the reply the request returned:
+  - It says whatever of the reply has not yet been said (all of it, when nothing was streamed: then
+    `Speaker.speak`, exactly as before).
+  - If the reply does not begin with what was said (the assistant's own 45 s timeout, say), the queue stops and
+    the reply is said whole.
+  - Stop, barge-in, a new request and cancelling the request all stop the queue at once, mid-sentence.
+  - Follow-up listening opens after the last part has been said.
+  - The TV is turned down for the same phases as before, since streaming only moves the switch from THINKING to
+    SPEAKING earlier.
+- **The answer on screen grows as it is spoken.** It shows "Wikipedia says:", then each sentence as its audio
+  starts. The answer screen already shows the answer while it is being said (the SPEAKING phase), so showing the
+  whole answer before it is heard would put words on screen that the talker might still take back. Holding the screen
+  until the end would leave "One moment…" up while the tablet is already talking. When the sentences fill more than
+  three lines at the large size, the text may step down to the smaller size once as it grows.
+
+### Time to first audio
+
+Measured with `StreamingLatencyTest` (JVM): a fake talker and a fake Piper voice at the tablet's measured speeds.
+- **Talker:** first visible text 1.16 s after the request (the median, reading the summary included), then 20.7
+  tokens a second (docs/MODEL-PLAN.md).
+- **Piper:** synthesis at 0.27× real time (0.2–0.35× measured), about 2.7 words a second.
+- Times start when the talker is asked, that is, after the Wikipedia lookup.
+- **Mac, real time:** real threads; the talker writes from its own thread, as the JNI loop does.
+  `STREAMING_BENCH=1 ./gradlew :app:testDebugUnitTest --tests '*StreamingLatencyTest*'`.
+- **Tablet model:** the same run in virtual time. It is the estimate for the tablet, before CPU sharing (below).
+
+| Case | First audio, before | First audio, after ("Wikipedia says:") | The answer's own first word, after | Speech ends, before / after | Silence between parts, after |
+|---|---|---|---|---|---|
+| roux, 1 sentence | 3.72 s (Mac 3.97) | **1.21 s** (1.25) | 3.52 s (3.74) | 9.84 / 8.90 s | 1.38 s |
+| umami, 1 sentence | 4.41 s (4.59) | **1.16 s** (1.18) | 4.21 s (4.35) | 12.01 / 11.07 s | 2.11 s |
+| continents, 1 sentence | 4.22 s (4.65) | **1.16 s** (1.19) | 4.02 s (4.26) | 11.45 / 10.51 s | 1.92 s |
+| Brazil, 2 sentences | 4.12 s (4.32) | **1.16 s** (1.20) | 2.44 s (2.57) | 10.98 / 8.76 s | 0.34 s |
+| roux, 2 sentences | 5.89 s (6.19) | **1.16 s** (1.17) | 3.67 s (3.83) | 17.19 / 14.43 s | 1.57 s |
+| made up: summary instead | 3.90 s (4.02) | **1.16 s** (1.17) | 3.70 s (3.85) | 8.54 / 7.60 s | 1.60 s |
+| decline | 2.30 s (2.35) | 2.30 s (2.35): not streamed | – | 5.46 / 5.46 s | – |
+
+What this means on the tablet:
+- **Something is heard about 1.2 s after the lookup, instead of 3.7–5.9 s.** The answer's own words come 0.2 s sooner
+  for a one-sentence answer, and 1.7–2.2 s sooner for a two-sentence one: its first sentence plays while the second
+  is written and made. Speech ends 0.9–2.9 s sooner.
+- **The silence is after "Wikipedia says:".** For a one-sentence answer, it lasts while the sentence is finished and
+  made into audio (1.4–2.1 s at 0.27× real time; about 1.0 s at 0.2× up to 2.6 s at 0.35×). Between sentences
+  there is no gap: the next is made while one plays. This is a choice: holding "Wikipedia says:" back until the first
+  sentence has passed would shorten that pause to about 0.4–0.9 s, but first audio would then come about 0.9 s
+  later.
+- **The decline is not faster:** nothing may be said until it is certain the answer is not the decline.
+- **The 3 s budget:** a long two-sentence answer (2.9 s at these speeds) can run out of time. Unstreamed, it then
+  falls back to the summary; streamed, its first sentence has already been said and is kept.
+- **CPU sharing is not modelled.** Piper (2 threads) making the first sentence overlaps the talker (2 threads)
+  writing the second, on the tablet's 2 fast and 6 slow cores. The talker may slow a little while Piper works.
+  The `Voice` log line on the tablet (TESTING.md, "Streaming answers into speech") gives the real numbers.
+- **Next saving:** make a long first sentence's audio in two parts at a comma, so its first half plays sooner.
 
 ## Does it have to be fine-tuned?
 
@@ -158,7 +272,6 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
 - **APK:** +4.8 MB for llama.cpp.
 - **First start after install:** about 2.3 s to process the instructions once; restored in under 0.1 s after that.
 - **Latency:**
-  - a Wikipedia answer is the lookup (up to 3 s) plus about 1.5 s of talker;
-  - a talker reply adds about 1.1 s at the median.
-  - The answer is not yet streamed into speech, so the first sentence can't start while the rest is written. That
-    is the next latency saving.
+  - a Wikipedia answer is the lookup (up to 3 s) plus about 1.5 s of talker. Spoken, it starts about 1.2 s after the
+    lookup ("Streaming into speech");
+  - a talker reply adds about 1.1 s at the median (replies are not streamed).

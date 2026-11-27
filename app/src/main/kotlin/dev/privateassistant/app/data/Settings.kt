@@ -67,8 +67,30 @@ data class AppSettings(
      */
     val followUpEnabled: Boolean = true,
     /**
-     * Word replies with the small reply model (ModelCatalog.REPLY, assistant/ReplyWriter.kt) instead of the tools'
-     * own sentences. Off until the owner decides (docs/MODEL-PLAN.md, "Reply writer").
+     * Settings → Voice → Speech → "Let me interrupt it": while the tablet talks, a voice ([interruptBy]: someone talking
+     * over it, or the wake phrase at a stricter bar, [dev.privateassistant.app.voice.pipeline.BargeInBar]) or a tap on the
+     * answer stops it and starts listening. Off: the microphone stays shut while it talks, and a tap only stops it, as before.
+     */
+    val interruptEnabled: Boolean = true,
+    /**
+     * With [interruptEnabled]: what interrupts it by voice, a [dev.privateassistant.app.voice.pipeline.InterruptBy] key
+     * ("By speaking", the default, or "Only by the wake phrase"). Files saved before the choice existed have only the
+     * switch, and read as by speaking when it is on.
+     */
+    val interruptBy: String = dev.privateassistant.app.voice.pipeline.InterruptBy.DEFAULT.key,
+    /**
+     * Settings → Voice → "Keep a list of what I heard (on this tablet only)": the last 50 spoken requests with the
+     * recogniser's alternatives and what was done ([dev.privateassistant.app.voice.HeardLog]), for seeing how an accent is
+     * heard. Off by default; switching it off deletes the list.
+     */
+    val keepHeardLog: Boolean = false,
+    /**
+     * Word replies with the talker (ModelCatalog.TALKER, Qwen3-0.6B, through ModelReplyWriter in
+     * assistant/ReplyWriter.kt) instead of the tools' own sentences: for several results, failures and lookups only (a
+     * single successful home action, a conversion or a cooking time keeps its tool sentence, and results with outside
+     * text are never given to it), and only when its answer passes ReplyGuard within its budget; otherwise the tools'
+     * sentences are spoken. Without the talker's file it changes nothing. On, it also keeps the talker loaded.
+     * Settings → Tablet & privacy → Advanced → "Word replies with the talker". Off by default (docs/MODEL-PLAN.md, "Reply writer").
      */
     val replyWithSmallModel: Boolean = false,
     /**

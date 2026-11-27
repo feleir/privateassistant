@@ -169,6 +169,12 @@ class LlamaCppEngine(
                 return LlmTurn(g.text)
             }
 
+            // Each piece as the generation loop writes it (on the worker thread), for speech that starts before the end.
+            override suspend fun stream(userText: String, preamble: String?, onText: (String) -> Unit): LlmTurn {
+                val g = generate(systemPrompt, LlmPrompt.firstTurn(userText, preamble, history), onText = onText)
+                return LlmTurn(g.text)
+            }
+
             override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn =
                 throw UnsupportedOperationException("LlamaCppEngine has no tool calling; it only rewrites text")
 
