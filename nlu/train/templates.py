@@ -644,9 +644,14 @@ OTHER = [
     (1, "(i|we) (love|like|hate) the [S] (scene|lighting|mode)"),
     (1, "how (many|much) (lights|bulbs) (do i have|are there|does the [ROOM] have)"),
     (1, "(what does|what is) (dimmer|brightness|a scene|kelvin|daylight white|[COL]) mean"),
-    # Everything except a room, and "the other rooms" after a command: several rooms, one call each, which the language
-    # model works out from the home's rooms (FunctionGemma data v4). Not a command for the named room, and not a
-    # correction ("the other one"): read as one, "switch everything off but leave the bedroom on" switched the bedroom off.
+]
+
+
+# "Other" too, generated on top from their own random stream (generate.py, EXCEPT_COUNT) so that every other sentence
+# stays the same: everything except a room, and "the other rooms" after a command. Several rooms, one call each, which
+# the language model works out from the home's rooms (FunctionGemma data v4). Not a command for the named room, and not
+# a correction ("the other one"): read as one, "switch everything off but leave the bedroom on" switched the bedroom off.
+EXCEPT_OTHER = [
     (3, "<PRE> (turn|switch|put) (off|on) (everything|every light|all the lights|every room|the lights everywhere|all lights) (except|apart from|but|other than|except for|but not) (the |)[ROOM]( and (the |)[ROOM]|) " + PLS),
     (2, "<PRE> (turn|switch) (everything|all the lights|every light|every room) (off|on) (except|apart from|but|other than|except for) (the |)[ROOM]( and (the |)[ROOM]|)"),
     (2, "(everything|all the lights|every light|all|every room|lights) (off|on) (everywhere |)(except|apart from|but|other than|except for|but not) (the |)[ROOM]( and (the |)[ROOM]|)( please|)"),
