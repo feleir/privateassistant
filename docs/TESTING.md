@@ -15,7 +15,7 @@ The app opens on a setup flow. Each step isolates one part; note what happens at
 3. **TV.** The box should be listed within 20 seconds (it must be on); tap it and enter the code shown on the TV. If it is not found, enter its address.
 4. **Voice.** Turn on voice → allow the microphone. Nothing needs downloading: the speech models are inside the app and unpack in a few seconds on first start.
 5. **Weather.** A town guessed from the time zone should already be shown. Type yours if it is wrong.
-6. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home".
+6. **Home screen.** Make this the home screen → Android asks whether to use "Home" as the home app; say yes. Builds without that question open the list of home apps instead: pick "Home". Below it, **Make this the tablet's assistant** → Android's "Digital assistant app" page opens: choose "Home" (see "The tablet's assistant" below).
 7. **Ready** shows what is set up. Go to the dashboard.
 
 Then on Home:
@@ -380,6 +380,72 @@ Over all of the above, for every request that Android failed (What I heard shows
 | Date | Build | Alternatives given (K) | Chosen other than first (right / wrong) | Choose time (ms) | False actions | Follow-up first word kept (of 10) | Pre-roll (ms) | Echo levels | Silent windows closed (of 10) | Error 7 (of N, partials) | Voice back after update / restart / reboot (screen off / on) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | | | |
+
+## The tablet's assistant
+
+The app as Android's digital assistant (ROLE_ASSISTANT): the assist gesture opens it listening, and voice comes back after an update or a reboot without the screen ([SPEECH.md](SPEECH.md#the-tablets-assistant-role_assistant)). Unit tests: `AssistantRoleTest`, `VoiceRestartTest`. Everything in user 10. Keep a log running:
+
+```sh
+adb logcat -c
+adb logcat -s Assistant VoiceService Voice AndroidRuntime
+```
+
+### Before you start
+
+1. `adb shell pm has-feature android.software.voice_recognizers`. If it prints `false`, Android never binds the assistant service on this tablet: the gesture still works through the dashboard's `ACTION_ASSIST`, but steps 3–5 below fall back to the screen coming on. Record it.
+2. `adb shell settings --user 10 get secure assistant` and `… get secure voice_interaction_service`. Today both should be empty (Alexa is disabled in user 10). `adb shell pm list packages --user 10 -d | grep voiceassistant` lists Alexa as disabled.
+3. `adb shell cmd role get-role-holders --user 10 android.app.role.ASSISTANT` prints nothing.
+
+### 1. Making it the assistant
+
+1. Settings → Tablet & privacy → **Assistant** says "None" with **Make this the tablet's assistant**. Settings → Overview shows an Assistant tile "None".
+2. Press it. Android shows nothing for the role itself: it is not requestable on Android. Its "Digital assistant app" page opens instead (or Default apps, if that page is missing). Choose **Home** and confirm Android's warning, then press Back.
+3. The row now says "This app · Press and hold Home to talk". The log shows `Assistant: Bound as the tablet's assistant`.
+4. Check from the laptop: `adb shell cmd role get-role-holders --user 10 android.app.role.ASSISTANT` prints `dev.privateassistant.app`. `adb shell settings --user 10 get secure voice_interaction_service` prints `dev.privateassistant.app/.assist.AssistantService`. `adb shell dumpsys voiceinteraction | grep -i -A3 'mComponent\|mBound'` names the service as bound.
+5. If Android's page does not list "Home", note what it lists and send `adb shell dumpsys package dev.privateassistant.app | grep -A3 VoiceInteractionService`.
+6. Without the app's buttons, from the laptop: `adb shell cmd role add-role-holder --user 10 android.app.role.ASSISTANT dev.privateassistant.app`.
+
+### 2. The assist gesture
+
+1. On the dashboard, press and hold Home (with gesture navigation, swipe up diagonally from a bottom corner). The dashboard shows the assistant listening, as if the microphone had been tapped. Say "what time is it": it answers.
+2. From another app (open one from Apps), do the same: the dashboard comes forward listening. Back or Home afterwards behaves as usual.
+3. Lock the tablet and wake it: on the lock screen, do the same. The dashboard shows listening **over** the lock screen, without unlocking. Apps and Settings still ask for the unlock. If the lock screen has an assist (microphone) shortcut, it does the same.
+4. Switch voice off (Settings → Voice), then use the gesture: the dashboard shows "Voice is off", and nothing listens. Switch voice back on.
+5. The app never receives the other app's screen: the log has no `onHandleAssist` or screenshot lines, and nothing appears on the dashboard about the app that was in front.
+
+### 3. Voice back after an update, without the screen
+
+With the tablet locked and the screen off:
+
+1. `adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk`. Do not touch the tablet.
+2. Within a few seconds the log shows `Assistant: Bound as the tablet's assistant`, then `VoiceService: Starting voice as the tablet's assistant`, and **no** `bringing the dashboard forward`. If the update broadcast came first, `waiting for Android to bind the assistant service` appears before it.
+3. **The screen stays off.** `adb shell dumpsys activity services --user 10 dev.privateassistant.app | grep VoiceService` lists the service, and `adb shell dumpsys audio | grep -A2 'dev.privateassistant\|session'` shows a recording. Say the wake phrase: the screen comes on with the answer.
+4. If instead the log shows `Could not start in foreground` after `Bound as the tablet's assistant`, the exemption does not hold on this build: send those lines. The screen then comes on as before (`Voice comes back by itself` above).
+
+### 4. Voice back after a process restart and a reboot
+
+1. Kill the process as in "Voice comes back by itself" step 2 (`kill -9`, not `force-stop`), with the screen off. Android binds the assistant again within seconds: `Bound as the tablet's assistant`, then the voice service, with the screen off.
+2. Reboot as in "Reboot and power cut". Once user 10 is unlocked: `Bound as the tablet's assistant`, then voice, without the dashboard being brought forward by voice. (The dashboard may still appear because it is the home app.)
+
+### 5. Another assistant, another wake word
+
+1. Enable Alexa for user 10 again only if the owner agrees (`adb shell pm enable --user 10 com.amazon.tablet.voiceassistant`), and make it the assistant in Android's Digital assistant app page.
+2. Within 3 s Settings → Tablet & privacy → Assistant shows "Alexa · Competes for the microphone" with **Make this the tablet's assistant**, and red text: "Alexa is the tablet's assistant. It listens for its own wake word and competes with this app for the microphone…". Settings → Overview shows the Assistant tile with that sentence. Home shows nothing about it.
+3. While Alexa's hands-free listening runs, the second warning may appear: "Another app is listening for its own wake word right now…". `adb shell dumpsys audio | grep -i hotword` shows its capture. If Alexa listens on the DSP only, the warning appears only while it hands audio over: record which.
+4. Make this app the assistant again, and disable Alexa again if it was disabled before.
+
+| Date | Build | voice_recognizers | Role given via | Gesture (unlocked / other app / lock screen) | Update: voice back, screen stayed off | Restart / reboot | Alexa warning | Hotword warning |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+
+## Tablet settings from Apps
+
+Android's own Settings is not in the launcher's list on the Fire tablet, so the Apps page has a **Tablet settings** button beside Edit, and a search for "settings", "wifi", "bluetooth" or "android" offers it first. Unit tests: `AppsPageTest`, `AppsScreenshotTest`.
+
+1. With the tablet unlocked: Apps → **Tablet settings**. Android's Settings opens. Back returns to Apps.
+2. Search "wifi": the first result is "Tablet settings · Android's own settings: Wi-Fi, Bluetooth…". Tap it: Android's Settings opens.
+3. With a screen lock, lock the tablet and wake it. On the dashboard, tap Apps: Android's unlock prompt comes first, as before. Cancel it: neither Apps nor Android's Settings opens. Unlock: Apps, and Tablet settings opens Android's Settings straight away. Lock the tablet with Apps open and wake it: the dashboard shows, never Apps or Android's Settings. (The button also asks for the unlock itself if the tablet locked while Apps was showing; `AppsScreenshotTest` covers that case.)
+4. Android's Settings keeps its own PIN prompts (for example under Security), whatever this app does.
 
 ## Goodnight and Do Not Disturb
 

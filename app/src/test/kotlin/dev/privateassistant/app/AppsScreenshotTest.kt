@@ -2,6 +2,7 @@ package dev.privateassistant.app
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
@@ -9,9 +10,12 @@ import android.content.pm.LauncherApps
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
@@ -27,12 +31,18 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.Favourites
+import dev.privateassistant.app.ui.LockGate
+import dev.privateassistant.app.ui.LockState
+import dev.privateassistant.app.ui.TabletSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
@@ -188,6 +198,67 @@ class AppsScreenshotTest {
     fun paper() {
         open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar", "Kindle", "Maps"), theme = "paper")
         shot("86-apps-paper")
+    }
+
+    // --- Tablet settings: Android's own Settings is not among the launcher's apps on the tablet
+
+    @Test
+    fun tabletSettingsOpensAndroidsSettings() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar"))
+        shadowOf(app).clearNextStartedActivities()
+        compose.onNodeWithText("Tablet settings").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Settings.ACTION_SETTINGS, started?.action)
+        assertTrue(started!!.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    @Test
+    fun androidsSettingsComeFirstThenFallbacks() {
+        val intents = TabletSettings.intents()
+        assertEquals(Settings.ACTION_SETTINGS, intents.first().action)
+        // Then Android's Settings app by name, then its network page: each opens the same app.
+        assertEquals("com.android.settings", intents[1].component?.packageName)
+        assertEquals(Settings.ACTION_WIRELESS_SETTINGS, intents[2].action)
+    }
+
+    /** Searching "settings" finds Android's Settings too, rather than "No app called settings". */
+    @Test
+    fun searchingForSettingsOffersTheTablets() {
+        open(listOf("Netflix", "YouTube", "Spotify", "Photos", "Calendar"))
+        compose.onNode(hasSetTextAction()).performTextInput("settings")
+        compose.waitForIdle()
+        assertEquals(0, count("No app called “settings”"))
+        // The result and the button above, both "Tablet settings".
+        assertEquals(2, count("Tablet settings"))
+        shot("86-apps-search-settings")
+        shadowOf(app).clearNextStartedActivities()
+        compose.onNode(hasText("Wi-Fi, Bluetooth", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity?.action)
+    }
+
+    /** Over the lock screen Android's unlock comes first; cancelled, nothing opens (the lock is never bypassed). */
+    @Test
+    fun aLockedTabletAsksForAndroidsUnlockFirst() {
+        install()
+        app.graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, theme = "midnight") }
+        var locked = false
+        var unlockAsked = 0
+        val gate = LockGate(read = { LockState(keyguardLocked = locked, deviceSecure = true) }) { done ->
+            unlockAsked++
+            done(false)
+        }
+        compose.setContent { AppRoot(app.graph, onVoiceSettingChanged = {}, nightOverride = false, lockGate = gate) }
+        compose.onNodeWithText("Apps").performClick()
+        compose.waitForIdle()
+        // The tablet locks with Apps open, then someone taps Tablet settings.
+        locked = true
+        shadowOf(app).clearNextStartedActivities()
+        compose.onNodeWithText("Tablet settings").performClick()
+        compose.waitForIdle()
+        assertEquals(1, unlockAsked)
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test
