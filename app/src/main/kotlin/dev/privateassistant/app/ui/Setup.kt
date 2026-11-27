@@ -55,6 +55,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.assist.AssistantFacts
+import dev.privateassistant.app.assist.assistantRoleRequests
+import dev.privateassistant.app.assist.holdsAssistantRole
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.voice.OnDeviceSpeech
@@ -726,6 +729,84 @@ fun HomeScreenRow() {
         ValueRow("Home screen", null, "Another app. Voice can't start after a restart.") { BigButton("Make this the home screen", onClick = home.make) }
     }
     if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(HOME_APP_BY_HAND) }
+}
+
+/** Whether this app is the tablet's assistant, re-checked while shown, what competes with it, and the way to make it so. */
+private class AssistantRoleState(val facts: AssistantFacts, val failed: Boolean, val make: () -> Unit)
+
+@Composable
+private fun rememberAssistantRole(): AssistantRoleState {
+    val context = LocalContext.current
+    val facts = rememberAssistantFacts()
+    var failed by remember { mutableStateOf(false) }
+    // AOSP never shows a question for this role: the request comes straight back, and Android's assistant settings follow.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!context.holdsAssistantRole()) failed = !context.startFirst(context.assistantRoleRequests().settings)
+    }
+    return AssistantRoleState(facts, failed) {
+        failed = false
+        val requests = context.assistantRoleRequests()
+        val asked = requests.ask?.let { runCatching { ask.launch(it) }.isSuccess } ?: false
+        if (!asked) failed = !context.startFirst(requests.settings)
+    }
+}
+
+private const val ASSISTANT_BY_HAND = "This tablet did not open its assistant setting. Open the tablet's Settings, then Apps, Default apps, Digital assistant app, and choose “Home”."
+private const val ASSISTANT_WHY = "As the tablet's assistant, pressing and holding Home (or the assist gesture) opens this assistant listening, and after an update or a restart the wake phrase comes back without the screen coming on."
+private const val ASSISTANT_HOW = "Android opens its “Digital assistant app” setting: choose “Home” there. Only one app can be the assistant."
+
+/** The wizard's part of the home-screen step: make this the tablet's assistant (optional). Nothing on a tablet without the role. */
+@Composable
+fun AssistantSetup() {
+    val role = rememberAssistantRole()
+    if (!role.facts.roleAvailable) return
+    SubHeading("The tablet's assistant")
+    if (role.facts.held) {
+        Text("This app is the tablet's assistant.", style = MaterialTheme.typography.bodyLarge)
+        Note("To check, press and hold Home: the assistant should start listening.")
+    } else {
+        Text(ASSISTANT_WHY, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+        Note(ASSISTANT_HOW)
+        BigButton("Make this the tablet's assistant", onClick = role.make)
+        if (role.failed) Problem(ASSISTANT_BY_HAND)
+    }
+    AssistantWarnings(role.facts)
+}
+
+/**
+ * Settings → Tablet & privacy: the same choice as one row (after a divider), with what competes for the microphone
+ * below it. Nothing at all on a tablet without the role.
+ */
+@Composable
+fun AssistantRow() {
+    val role = rememberAssistantRole()
+    val facts = role.facts
+    if (!facts.roleAvailable) return
+    RowGap()
+    when {
+        facts.held -> ValueRow("Assistant", "This app", if (facts.bound) "Press and hold Home to talk." else "Android has not started its assistant service yet.")
+        else -> ValueRow("Assistant", facts.otherHolder, if (facts.otherHolder != null) "Competes for the microphone." else "None. Voice may need the screen after a restart.") {
+            BigButton("Make this the tablet's assistant", onClick = role.make)
+        }
+    }
+    val warnings = facts.otherHolder != null || facts.otherHotword || role.failed
+    if (warnings) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AssistantWarnings(facts)
+            if (role.failed) Problem(ASSISTANT_BY_HAND)
+        }
+    }
+}
+
+/** Another assistant, or another app's wake word, takes turns with this app on the microphone: say so and why. */
+@Composable
+private fun AssistantWarnings(facts: AssistantFacts) {
+    facts.otherHolder?.let {
+        Problem("$it is the tablet's assistant. It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed. Make this the assistant, or turn off $it's hands-free setting.")
+    }
+    if (facts.otherHotword) {
+        Problem("Another app is listening for its own wake word right now, sharing the microphone with this app. Turn off its hands-free setting.")
+    }
 }
 
 /** The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy → Privacy, and the wizard's step. */

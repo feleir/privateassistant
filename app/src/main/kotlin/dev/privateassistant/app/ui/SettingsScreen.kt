@@ -1,7 +1,5 @@
 package dev.privateassistant.app.ui
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -373,6 +371,8 @@ private fun TabletPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
     val secure = LocalDeviceSecure.current
     RowGroup {
         HomeScreenRow()
+        // With its own divider above, so a tablet without the assistant role shows no empty row.
+        AssistantRow()
         RowGap()
         DndAccessValueRow(graph)
         RowGap()
@@ -388,7 +388,7 @@ private fun TabletPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton("Run setup again", onClick = onRunSetup)
         ShareDiagnosticsButton(graph, health)
-        QuietButton("Tablet settings") { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        QuietButton(TabletSettings.LABEL) { TabletSettings.open(context) }
     }
 }
 

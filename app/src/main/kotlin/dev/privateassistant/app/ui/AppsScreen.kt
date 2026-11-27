@@ -8,6 +8,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,9 +42,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -142,6 +145,9 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
         val pinned = settings.favouriteApps.toSet()
         val full = Favourites.present(settings.favouriteApps, list.map { it.key }.toSet()).size >= Favourites.MAX
         val open: (LauncherApp) -> Unit = { app -> onLaunch { context.launch(app) } }
+        // Like another app: Android's unlock first when the tablet has locked meanwhile, and Android's own Settings
+        // keeps asking for the tablet's PIN where it does.
+        val openTabletSettings: () -> Unit = { onLaunch { TabletSettings.open(context) } }
         val toggle: (LauncherApp) -> Unit = { app -> update { Favourites.toggle(Favourites.present(it, list.map { a -> a.key }.toSet()), app.key) } }
         val icon: @Composable (LauncherApp, Dp) -> Unit = { app, size -> AppIcon(app, graph.appIcons, iconsVersion, size) }
 
@@ -153,6 +159,8 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
                 AppSearch.filter(list, query).singleOrNull()?.let(open)
             }
             Spacer(Modifier.weight(1f))
+            // Android's own Settings is not a launcher app on the tablet: always here, through Android's unlock.
+            if (!editing) TabletSettingsButton(openTabletSettings)
             if (list.isNotEmpty()) {
                 if (editing) BigButton("Done") { editing = false } else QuietButton("Edit") { editing = true }
             }
@@ -168,8 +176,10 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
                 LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     val results = layout.results
                     if (results != null) {
+                        val offerSettings = TabletSettings.matches(query)
+                        if (offerSettings) item { TabletSettingsResult(openTabletSettings) }
                         if (results.isEmpty()) {
-                            item { NoMatches(query) }
+                            if (!offerSettings) item { NoMatches(query) }
                         } else {
                             item { SectionLabel(if (results.size == 1) "1 app" else "${results.size} apps") }
                             items(results.chunked(columns), key = { row -> "r:" + row.first().key }) { row -> GridRow(row, columns, cell) }
@@ -398,6 +408,39 @@ private fun AppCell(
         }
         Spacer(Modifier.height(8.dp))
         Text(app.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+/** The page's way to Android's own Settings, beside Edit: a quiet button with the settings mark. */
+@Composable
+private fun TabletSettingsButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) {
+        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(TabletSettings.LABEL)
+    }
+}
+
+/** A search for "settings", "Wi-Fi" or the like: Android's Settings, first, as a card that says what it holds. */
+@Composable
+private fun TabletSettingsResult(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dim.CardRadius))
+            .background(Ink.Card)
+            .cardEdge()
+            .focusRing(Dim.CardRadius)
+            .clickable(role = Role.Button, onClickLabel = TabletSettings.DESCRIPTION, onClick = onClick)
+            .padding(horizontal = 32.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Icon(Icons.Outlined.Settings, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(40.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(TabletSettings.LABEL, style = MaterialTheme.typography.titleLarge)
+            Text("Android's own settings: Wi-Fi, Bluetooth, sound, display and more.", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+        }
     }
 }
 
