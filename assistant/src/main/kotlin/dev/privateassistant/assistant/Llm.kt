@@ -44,6 +44,14 @@ interface LlmSession : AutoCloseable {
      */
     suspend fun send(userText: String, preamble: String? = null): LlmTurn
 
+    /**
+     * [send], handing [onText] each piece of the answer's text as it is written, so it can be spoken before it is
+     * finished (docs/TALKER.md, "Streaming into speech"). [onText] may be called on any thread and must return at
+     * once. The default, for an engine that cannot stream, hands over the whole text once [send] has returned.
+     */
+    suspend fun stream(userText: String, preamble: String? = null, onText: (String) -> Unit): LlmTurn =
+        send(userText, preamble).also { if (it.text.isNotEmpty()) onText(it.text) }
+
     /** Returns the results of the tool calls from the previous turn and gets the model's follow-up. */
     suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn
 }
