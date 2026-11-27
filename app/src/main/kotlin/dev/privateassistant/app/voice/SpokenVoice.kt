@@ -30,12 +30,16 @@ sealed interface VoiceChoice {
         val BUNDLED = Natural(ModelCatalog.TTS.id)
         val TABLET_DEFAULT = Tablet(null)
 
-        /** Null for a key that is missing or not understood. */
+        /**
+         * Null for a key that is missing or not understood. A choice of Lessac, the bundled voice until it was
+         * replaced ([ModelCatalog.RETIRED_BUNDLED_VOICE_ID]), is read as the bundled voice of today.
+         */
         fun fromKey(key: String?): VoiceChoice? = when {
             key == null -> null
             key == TABLET -> TABLET_DEFAULT
             key.startsWith("$TABLET:") -> key.removePrefix("$TABLET:").takeIf { it.isNotBlank() }?.let { Tablet(it) }
-            key.startsWith(NATURAL) -> key.removePrefix(NATURAL).takeIf { it.isNotBlank() }?.let { Natural(it) }
+            key.startsWith(NATURAL) -> key.removePrefix(NATURAL).takeIf { it.isNotBlank() }
+                ?.let { if (it == ModelCatalog.RETIRED_BUNDLED_VOICE_ID) BUNDLED else Natural(it) }
             else -> null
         }
     }
@@ -71,6 +75,25 @@ fun speechRoute(choice: VoiceChoice, isReady: (ModelSpec) -> Boolean, path: (Mod
 fun SpeechRoute.shortLabel(): String = when (this) {
     is SpeechRoute.Natural -> ModelCatalog.naturalVoices.firstOrNull { it.spec == spec }?.displayName ?: spec.title
     is SpeechRoute.Tablet -> if (name == null) "Android's voice" else "Android's ${tabletVoiceShortName(name)} voice"
+}
+
+/** The peak level natural speech is played at ([levelled]): Lessac's own, the bundled voice until November 2026. */
+const val LEVEL_PEAK = 0.7f
+
+/** The most [levelled] amplifies, so a near-silent rendering is not turned into loud noise. */
+private const val LEVEL_MAX_GAIN = 4f
+
+/**
+ * [samples] scaled to peak at [LEVEL_PEAK]. Piper voices come out at different levels (Cori peaks at 0.15–0.35, Lessac
+ * at about 0.7), and a quiet voice is hard to hear over a kitchen at the same volume. Never more than four times louder;
+ * silence stays silent.
+ */
+fun levelled(samples: FloatArray): FloatArray {
+    var peak = 0f
+    for (x in samples) peak = maxOf(peak, kotlin.math.abs(x))
+    if (peak <= 0f) return samples
+    val gain = minOf(LEVEL_PEAK / peak, LEVEL_MAX_GAIN)
+    return FloatArray(samples.size) { samples[it] * gain }
 }
 
 /** Three speeds; sherpa-onnx's `speed` and Android's speech rate both take 1.0 as normal. */

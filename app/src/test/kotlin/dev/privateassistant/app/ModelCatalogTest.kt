@@ -1,6 +1,7 @@
 package dev.privateassistant.app
 
 import dev.privateassistant.app.models.ModelCatalog
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,9 +52,9 @@ class ModelCatalogTest {
     }
 
     /**
-     * The natural voices: the bundled Lessac and a few official sherpa-onnx Piper voices, US and British, male and
+     * The natural voices: the bundled Cori and a few official sherpa-onnx Piper voices, US and British, male and
      * female, each an optional download from k2-fsa's tts-models release, managed like every other model, with its
-     * licence recorded. No voice whose recordings are licensed for non-commercial use only.
+     * licence recorded. No voice whose recordings are licensed for non-commercial or research use only.
      */
     @Test
     fun naturalVoicesAreOfficialPiperVoicesWithFreeLicences() {
@@ -67,9 +68,35 @@ class ModelCatalogTest {
             assertTrue(v.spec.url, v.spec.url.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_"))
             assertTrue(v.spec.url, v.spec.url.endsWith("/${v.spec.dirName}.tar.bz2"))
             assertTrue(v.spec.id, v.licence.isNotBlank())
-            assertFalse(v.spec.id, "NC" in v.licence || "non-commercial" in v.licence.lowercase())
+            assertFalse(v.spec.id, "NC" in v.licence || "non-commercial" in v.licence.lowercase() || "research" in v.licence.lowercase())
         }
         val kinds = voices.map { it.locale to it.sex }.toSet()
-        for (kind in listOf("en_US" to "female", "en_US" to "male", "en_GB" to "female", "en_GB" to "male")) assertTrue("$kind", kind in kinds)
+        for (kind in listOf("en_US" to "male", "en_GB" to "female", "en_GB" to "male")) assertTrue("$kind", kind in kinds)
+    }
+
+    /**
+     * The voice that comes with the app is public domain: Cori (British English, female, LibriVox recordings), in
+     * place of Lessac, whose recordings (Blizzard 2013) are licensed for research only. Lessac is gone from the APK
+     * and the catalog. Alba and Northern English stay as downloads, but they were fine-tuned from Lessac, so they
+     * say so where they are listed.
+     */
+    @Test
+    fun theBundledVoiceIsPublicDomainAndLessacIsGone() {
+        val bundled = ModelCatalog.naturalVoices.single { it.spec.bundled }
+        assertEquals("Cori", bundled.displayName)
+        assertEquals("en_GB", bundled.locale)
+        assertEquals("Public domain", bundled.licence)
+        assertEquals(null, bundled.lineage)
+        assertTrue(ModelCatalog.all.none { "lessac" in it.dirName || "lessac" in it.url })
+        val build = java.io.File("build.gradle.kts").readText()
+        assertFalse("the APK still packs Lessac", "lessac" in build)
+        assertTrue("the APK packs ${bundled.spec.dirName}", "tts-models/${bundled.spec.dirName}.tar.bz2" in build)
+        for (name in listOf("Alba", "Northern English")) {
+            val v = ModelCatalog.naturalVoices.single { it.displayName == name }
+            assertTrue(name, v.lineage.orEmpty().contains("Lessac"))
+        }
+        assertEquals(null, ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.lineage)
+        // A tablet that unpacked Lessac before has its 78 MB deleted at start, marker and any half download with it.
+        for (f in listOf("vits-piper-en_US-lessac-medium", ".tts.ready", "tts.part", "tts.part.meta")) assertTrue(f, f in ModelCatalog.retiredFiles)
     }
 }
