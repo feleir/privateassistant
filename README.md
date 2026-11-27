@@ -245,7 +245,7 @@ Each request writes one log line with what answered and the tool names, never wh
 | Moonshine Base (English, int8) | More accurate speech to text | 240 MB archive | Useful Sensors, MIT | sherpa-onnx | `21870cec…14e5e` | Optional download (GitHub) |
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
 | Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/model.bin`) | Packaged as app assets |
-| FunctionGemma 270M, our fine-tune v3 (data v3) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
+| FunctionGemma 270M, our fine-tune v4 (data v4) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
 | Talker: Qwen3-0.6B Q8_0 GGUF (untrained) | Words lookup answers and, if switched on, replies | 639 MB | Qwen, Apache-2.0; pinned to commit `23749fe` | llama.cpp b12756, CPU, 2 threads | `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031` | Optional download (Hugging Face) or copied by hand |
 | Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
 | Piper Norman (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices; Alba and Northern English were fine-tuned from Lessac (research-only recordings) | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |
@@ -560,7 +560,7 @@ FunctionGemma is our own fine-tune and is not uploaded anywhere, so its Download
 tablet without adb: Settings → Tablet & privacy → Downloads → Fast language model → **From file**):
 
 ```sh
-F=~/.cache/privateassistant-finetune/runs/fg-v3-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 shasum -a 256 $F          # must print the SHA-256 pinned in ModelCatalog.COMMAND
 adb push $F /data/local/tmp/command.litertlm
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"

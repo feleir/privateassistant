@@ -774,8 +774,12 @@ tool and no lookup, and "everything except" lists are exact in 92% of the v4 dev
 (blind set 2: 3 fewer right, 1 fewer wrong action; built-in: 3 more wrong actions on routine words), which the command
 model covers. **It needs this branch:** without the `reply` parser fg-v4's acknowledgements are "unknown tool" and say
 "didn't understand", and without the veto change its "except" answers are blocked. Check speed and memory on the
-tablet (same architecture and layout as fg-v3, 301 MB, so they should match). `ModelCatalog.COMMAND` is unchanged;
-the owner pins it. For data v5: routine words in questions and statements ("what time do I have to get up", "ok I'm
+tablet (same architecture and layout as fg-v3, 301 MB, so they should match). **Done: fg-v4 is pinned in
+`ModelCatalog.COMMAND`** (`bc604ded…0826`, id `functiongemma-home-v4-mp`, installed as in [TESTING.md](TESTING.md),
+"Installing the command tier"), after merging tablet-bringup and retraining the command model on both branches'
+templates (docs/NLU.md, iteration 12: 0 wrong actions on the built-in, hand-written, ask-and-nothing, TV-names and
+near-names sets; the scores above were taken with iteration 12 before the merge, without the TV-names templates).
+For data v5: routine words in questions and statements ("what time do I have to get up", "ok I'm
 up", "a new day"), long except-lists in big homes, invented timer and reminder actions, and a new blind set (sets 2
 and 3 are now used for two decisions each).
 

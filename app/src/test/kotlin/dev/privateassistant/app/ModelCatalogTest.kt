@@ -24,19 +24,20 @@ class ModelCatalogTest {
     }
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v2 weights
-     * converted with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s), listed with the
-     * other models, and not hosted anywhere, so it is installed from a file only.
+     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v4 weights
+     * converted with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s for one size),
+     * listed with the other models, and not hosted anywhere, so it is installed from a file only.
      */
     @Test
-    fun theCommandTierIsTheFourPrefillV3FileAndIsNotHosted() {
+    fun theCommandTierIsTheFourPrefillV4FileAndIsNotHosted() {
         val spec = ModelCatalog.COMMAND
         assertTrue(spec in ModelCatalog.all)
         assertFalse(spec.hosted)
         assertFalse(spec.required)
         assertTrue(spec.dirName.endsWith(".litertlm"))
         assertTrue(spec.sizeBytes == 300_822_656L)
-        assertTrue(spec.sha256 == "069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c")
+        assertTrue(spec.sha256 == "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826")
+        assertTrue(spec.url.endsWith("functiongemma-home-v4-mp"))
         assertTrue(ModelCatalog.all.filter { it !== spec }.all { it.hosted })
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
     }
