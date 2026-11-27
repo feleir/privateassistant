@@ -107,3 +107,22 @@ The app's stack as shipped on 26 November: the command model, then FunctionGemma
 | Refused an actionable request | 0 |
 | Reached FunctionGemma | 92 |
 | Median per case / FunctionGemma's median | 0.02 s / 0.20 s |
+
+## Used once: judging FunctionGemma data v3 (27 November 2026)
+
+Scored once more, for the data v3 decision (docs/MODEL-PLAN.md, "FunctionGemma data v3"), the same way as the
+baseline (`llmeval --rules on --format short`, Mac M2, no chat model). Only the totals were read; no case, failure or
+per-category split was opened, and nothing in the data or the training was changed because of them. fg-v2 was
+re-scored with the same scorer so that both rows match (the scorer had gained state-aware mute and unmute).
+
+| | fg-v2 (four-prefill file) | fg-v3 |
+|---|---|---|
+| Right | 153 of 197 | 155 of 197 |
+| Exact call | 118 | 124 |
+| Wrong actions | 14 | 8 |
+| … on do-nothing cases | 9 of 73 | 5 of 73 |
+| Malformed | 4 | 3 |
+| Refused an actionable request | 0 | 2 |
+
+The set has now been used to judge data v3. Like blind sets 1 and 2 it can still be scored for later decisions, but
+its results must not shape data v4. Data v4 needs a new blind set.

@@ -30,6 +30,12 @@ four-prefill file, 0.37 s a command, blind set 3 153/197 right and 15 wrong acti
 `chat` answer declines without the internet or with lookups off, and otherwise speaks the start of the Wikipedia
 summary. Unit conversions and cooking times are built-in tools that data v3 must teach. The wake word warms the model.
 
+**Update, 27 November 2026: FunctionGemma data v3** ("FunctionGemma data v3"). Trained on "everything except",
+"the other lights", the kitchen tools, unmute, and more do-nothing, unclear and general-question wordings. In the
+whole stack, blind set 3 goes to 155/197 right with 8 wrong actions, against 153 and 14 for fg-v2 under the same
+scorer (baseline 152 and 15). It is better on blind set 2 too. With the model alone it is 13 cases worse on the
+built-in set; in the whole stack it is 2 better. Recommended to ship after a tablet check; not pinned in `ModelCatalog`.
+
 ## Measured on the tablet
 
 The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.4 GB RAM with about 2–3 GB free at idle, Android 16. The app runs in user profile 10.
@@ -544,6 +550,101 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
 **Not measured yet:** the whole stack on the tablet with this file (`DeviceBenchmark#languageModel -e
 skipUnderstanding false`), resident memory over a day, the warm-up's effect after a long idle spell, and a lookup's
 time on the tablet's Wi-Fi.
+
+### FunctionGemma data v3 (27 November 2026, Mac M2)
+
+**What data v3 adds** (`llmeval/.../TrainingData.kt`, from the tools' schemas and the weak spots on the built-in cases
+and the dev splits; the blind sets were only held out, never read):
+- **"Everything except the X"**: one `control_lights` call per other room, never one for X (`except` is not in the
+  schema), for on, off and dimming, with one or two rooms kept. **"The other rooms"** after a room command: the same.
+  **"The rest of the room"** after one light: the room itself when the room is evident (the light is named after it, or
+  the user said it); otherwise `ask(Which room do you mean?)`. The short prompt has no room membership and not the
+  tablet's own room, so "the other lights" with no context, or relative to "here", is `ask(Which lights do you mean?)`.
+- **The kitchen tools**, with their schemas as they are after the Units setting (`to` optional): `convert_units`
+  within volume or weight, between them only for the five table ingredients (`ingredient=flour` etc.), oven
+  temperatures and gas marks, and with no unit named (`to` left out, so the tool answers in the household's units);
+  "how many grams in a cup" asks which ingredient, and the follow-up answers it; an ingredient or food the tables
+  lack gets a spoken `ask(...)` sentence saying what is known, never another food. `cooking_time` with `style` only
+  when the words say one (soft, hard, fresh, brown, roast, baked, rare, well_done...). The sandbox now registers the
+  kitchen tools, as the app does.
+- **Do-nothing and unclear requests:** remarks and chit-chat ("the bins go out on Thursday") and kitchen talk ("I've
+  put the eggs on to boil") are `none`; half-sentences are `none` ("so I was") or a question when the verb says what
+  is missing ("set a timer for" → `ask(How long should the timer be?)`); requests missing their one argument ("set an
+  alarm", "open the app", "make it blue") ask; two lights sharing a first word ("the corner light") ask which.
+- **General questions stay `chat`** (the Wikipedia lookup), including ones that use the tools' words ("how long is a
+  marathon", "what's 20 pounds in euros", "how many calories are in an egg") and recipe questions. Two kitchen
+  questions left the old knowledge list because a tool now answers them.
+- **TV:** `unmute` is its own action (from the state-aware mute on `tablet-bringup`), more play, pause and stop wordings.
+
+**Counts** (24,000 training requests, seed 1; 1,500 dev, seed 2; built-in cases and all three blind sets held out,
+2,247 dropped as evaluation requests):
+
+| | data v2 | data v3 |
+|---|---|---|
+| Calls | 17,468 (72.8%) | 16,600 (69.2%), of which kitchen 1,792 |
+| `none` | 3,940 (16.4%) | 3,914 (16.3%) |
+| `ask(...)` | 1,524 (6.4%) | 2,061 (8.6%) |
+| `chat` | 1,068 (4.5%) | 1,425 (5.9%) |
+
+New kinds, 4,410 in all (18%): convert_units 1,285 (145 with no `to`), cooking_time 507, kitchen asks and follow-ups
+195, lights_except 328, other_lights 355 (110 asks), remark 272, kitchen_remark 286, fragment 128, cutoff 245, vague
+219, general 439, recipe 151; unmute 88. The core kinds shrank by about a fifth each (on/off 2,368 → 1,912, level
+1,400 → 1,133). `compact3-train.counts.txt` beside the data has every kind.
+
+**Training.** The fg-v2 recipe (full fine-tune, embeddings frozen, lr 3e-5 cosine, 32 turns a step, one epoch, 750
+steps, from the base checkpoint) with two memory changes, neither of which changes the loss:
+- **batch 2 × grad-accum 16** instead of 4 × 8. Data v3's six-line answers make the logits of one micro-batch
+  ~0.2 GB per tensor, and 4 × 8 ran out of MPS memory at step ~40;
+- **`train.py --bucket 32`** (new): batch widths padded to a multiple of 32 and the kept positions to a multiple of
+  16 (masked or ignored, so the loss is identical: checked to the last digit on CPU). Without it the MPS allocator's
+  cache grew with every new batch shape despite `empty_cache()` every step: 2 × 16 still ran out at step ~165
+  (watermark 0.7) and at step ~555 (0.8, cache 6.3 GB, 18.9 GB footprint). With it MPS memory stayed at 3.3–4.6 GB.
+  The successful run used watermark 0.8.
+
+9.7 s a step, **2 h 2 min**, peak footprint 10.3 GB, no skipped steps; mean loss over the last 100 steps 0.0074
+(fg-v2 0.0101). Conversion with `--prefill 32,64,128,256`: 1.3 minutes, 8.8 GB peak, 301 MB,
+`runs/fg-v3-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`, SHA-256
+`069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c`.
+
+**Dev** (`dev_eval.py`, now `--max-new-tokens 128`, the app's limit; exact / same outcome):
+
+| | fg-v2 | **fg-v3** |
+|---|---|---|
+| v3 dev split | 83.6% / 86.6% | **97.4% / 98.9%** |
+| v2 dev split | **98.1% / 99.9%** | 97.7% / 99.5% |
+
+On v3 dev, fg-v3 gets every kitchen, half-sentence, vague and remark case's outcome; its weak spot is long
+"everything except" answers (73% exact): it drops a room, repeats one or leaves a two-word name unquoted. On v2 dev
+it loses 6 outcomes (one of them "how long should I boil an egg", now `cooking_time` by design): "sleep time" as a
+snooze, "make it quieter" as a light question, an alias app asked about.
+
+**llmeval**, scored as fg-v2 was (`--format short`; the whole stack is `--rules on`, the command model first), both
+four-prefill files with the same scorer (after `tablet-bringup`'s mute and unmute merged), Mac M2:
+
+| Right / wrong actions / rest (declined, asked or other misses) | fg-v2 (`b38ce0bf…`) | **fg-v3** (`069e2b9b…`) |
+|---|---|---|
+| Built-in 552, model alone | **509 / 1 / 42** | 496 / 2 / 54 |
+| Built-in 552, whole stack | 543 / 1 / 8 | **545 / 1 / 6** |
+| Blind set 2 (154), model alone | 122 / 12 / 20 | **128 / 7 / 19** |
+| Blind set 2 (154), whole stack | 133 / 8 / 13 | **134 / 7 / 13** |
+| **Blind set 3 (197), whole stack** | 153 / 14 / 30 (baseline 26 Nov: 152 / 15 / 30) | **155 / 8 / 34** |
+| … wrong on do-nothing (blind set 3) | 9 of 73 | **5 of 73** |
+| Median per case, blind set 3 | 0.02 s | 0.02 s |
+
+**Blind set 3** was used once, for this decision, totals only. fg-v3 is better than 152 right with no more than 15
+wrong: 155 right with 8 wrong actions, nearly half. It is also better on blind set 2 in both set-ups.
+**The regression is the built-in cases with the model alone:** 13 fewer right (509 → 496) and one more wrong action.
+12 old misses now pass ("make the Hall cosy", "open netflix", "scrap the shopping list"...), and 25 that passed now
+fail. The losses are spread over reminders and lists (a reminder's text or time cut wrong, "what's on my list" read as
+to-do, three list requests asked or declined), "Hall=40" written inside the target, and two new wrong actions on
+questions ("what time is sunset" and "is the morning going to be cold" ran the routines). In the whole stack, which
+is what the app runs, the command model answers most of those first and fg-v3 is 2 better (545 against 543).
+
+**Recommendation: ship fg-v3** (it teaches the kitchen tools and unmute, which fg-v2 cannot do, and it roughly
+halves wrong actions on both blind sets) after a tablet check of speed and memory, which should be fg-v2's: same
+architecture and file layout, 301 MB. `ModelCatalog.COMMAND` is unchanged; the owner decides. For data v4: reminders
+and lists (texts with trailing words, which list a bare "list" means), questions that name a routine's word ("sunset",
+"morning") as `chat` or a lookup, and longer "except" lists. Blind set 3 is now spent for tuning, like sets 1 and 2.
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
