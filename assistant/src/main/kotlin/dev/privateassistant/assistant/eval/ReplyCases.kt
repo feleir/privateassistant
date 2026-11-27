@@ -76,7 +76,7 @@ object ReplyCases {
         val agenda = Agenda(scope, timers, clock = { NOW_MILLIS }, zone = { ZoneId.of("UTC") })
         val tools = ToolRegistry(
             listOf(
-                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(timers),
+                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(timers, agenda),
                 TimeTool { NOW }, AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
             ),
         )
