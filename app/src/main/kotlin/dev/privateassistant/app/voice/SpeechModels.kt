@@ -82,16 +82,19 @@ class WakeDetector(modelDir: File, keywordsFile: File, threshold: Float) : WakeS
     }
 }
 
-/** Silero voice detection: finds where the user's sentence starts and ends (see ListeningSession). */
-class SileroSegmenter(vadModel: File) : SpeechSegmenter {
+/**
+ * Silero voice detection: finds where the user's sentence starts and ends (see ListeningSession). While the tablet talks
+ * a second one, with a longer [minSpeechSeconds] (BargeInBar.speechMinSeconds), tells someone talking from a noise.
+ */
+class SileroSegmenter(vadModel: File, minSpeechSeconds: Float = 0.15f) : SpeechSegmenter {
     private val vad = Vad(
         config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = vadModel.path,
                 threshold = 0.5f,
                 minSilenceDuration = 0.7f,
-                // Short enough that one-word commands such as "pause" count as speech.
-                minSpeechDuration = 0.15f,
+                // For listening, short enough that one-word commands such as "pause" count as speech.
+                minSpeechDuration = minSpeechSeconds,
                 windowSize = 512,
                 maxSpeechDuration = 15f,
             ),
