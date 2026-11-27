@@ -516,7 +516,9 @@ fun VoiceTexts(
         val sub = subline(v, actions.wakePhrase)
         if (sub != null) Text(sub, style = VoiceHintStyle, color = secondary, textAlign = textAlign, maxLines = 2, modifier = Modifier.widthIn(max = 900.dp))
         if (v.stage == VoiceStage.ANSWER && actions.pages.count > 1) {
-            Text("${actions.pages.page + 1} of ${actions.pages.count} · tap for more", style = VoiceHintStyle, color = secondary)
+            // While it talks with "Let me interrupt it" on, a tap interrupts it instead; the pages turn by themselves.
+            val tapTurns = !(v.speaking && actions.interrupts)
+            Text("${actions.pages.page + 1} of ${actions.pages.count}" + if (tapTurns) " · tap for more" else "", style = VoiceHintStyle, color = secondary)
         }
     }
 }

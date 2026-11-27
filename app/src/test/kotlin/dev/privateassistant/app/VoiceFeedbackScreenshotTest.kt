@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Ringing
 import androidx.compose.ui.semantics.SemanticsActions
@@ -416,7 +417,11 @@ class VoiceFeedbackScreenshotTest {
         compose.onNodeWithText("Recognition, the answering voice, interrupting it").assertExists()
         compose.onNodeWithText("Speech").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Let me interrupt it").performScrollTo()
+        compose.onNodeWithText(INTERRUPT_HINT, useUnmergedTree = true).performScrollTo()
+        // To the end of the page, so the switch is clear of the "More below" cue.
+        compose.onNode(androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("While it talks")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        compose.waitForIdle()
         assertNotCut(compose.onNodeWithText(INTERRUPT_HINT, useUnmergedTree = true), "The interrupt hint")
         shot("70-voice-interrupt-setting-paper")
         compose.onNodeWithText("Let me interrupt it").performClick()
@@ -437,6 +442,8 @@ class VoiceFeedbackScreenshotTest {
         voice(talking)
         advance(600)
         assertNotCut(compose.onNodeWithText(STOP_AND_LISTEN, useUnmergedTree = true), STOP_AND_LISTEN)
+        // A tap interrupts now, so the page count no longer offers "tap for more".
+        assertTrue(compose.onAllNodesWithText("tap for more", substring = true).fetchSemanticsNodes().isEmpty())
         assertTrue("Stop is still offered", compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isNotEmpty())
         shot("70-voice-wash-interrupt-paper")
         compose.onNodeWithText(STOP_AND_LISTEN).assert(hasClickAction())
