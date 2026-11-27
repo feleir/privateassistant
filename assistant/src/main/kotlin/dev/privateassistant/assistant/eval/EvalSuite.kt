@@ -25,6 +25,12 @@ data class EvalTemplate(
     val before: List<String> = emptyList(),
     /** True when [say] should put every light back the way it was before [before] was said ("undo"). */
     val expectRestored: Boolean = false,
+    /**
+     * True for an acknowledgement ("thanks"): nothing may change, and the answer must be a short reply
+     * ([dev.privateassistant.assistant.AssistantReply.Outcome.REPLIED]), not a lookup, a question back or a "nothing".
+     * Implies [expectNothing].
+     */
+    val expectReply: Boolean = false,
 )
 
 @Serializable
@@ -37,6 +43,8 @@ data class EvalCase(
     val expectNothing: Boolean,
     val before: List<String> = emptyList(),
     val expectRestored: Boolean = false,
+    /** See [EvalTemplate.expectReply]; such a case also has [expectNothing]. */
+    val expectReply: Boolean = false,
 )
 
 object EvalSuite {
@@ -100,9 +108,10 @@ object EvalSuite {
                             ToolCall(call.tool, JsonObject(call.args.mapValues { (_, v) -> if (v is JsonPrimitive && v.isString) JsonPrimitive(fill(v.content)) else v }))
                         }
                     },
-                    t.expectNothing,
+                    t.expectNothing || t.expectReply,
                     t.before.map(::fill),
                     t.expectRestored,
+                    t.expectReply,
                 )
             }
         }

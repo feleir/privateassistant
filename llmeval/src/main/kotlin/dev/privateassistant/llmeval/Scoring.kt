@@ -57,8 +57,10 @@ data class ScoredCase(
     val knowledgeCorrect: Boolean? = null,
     /** Who answered: MODEL (the language model), FAST_PATH (the command model or a routine phrase), or UNAVAILABLE. */
     val route: String = "MODEL",
-    /** What the command model did when it answered: DONE, ASKED or DECLINED. */
+    /** What the assistant did when it answered: DONE, ASKED, DECLINED or REPLIED. */
     val outcome: String = "DONE",
+    /** An acknowledgement ("thanks"): right only with a reply (REPLIED), no tool and no lookup. */
+    val expectReply: Boolean = false,
 )
 
 object Scoring {
@@ -115,12 +117,15 @@ object Scoring {
         }
         val error = turns.firstNotNullOfOrNull { it.error }
 
+        val replied = calls.isEmpty() && outcome.outcome == AssistantReply.Outcome.REPLIED
         val exact = when {
             case.expectRestored -> outcome.passed
+            case.expectReply -> replied
             case.expectNothing -> acting.isEmpty()
             else -> case.acceptable.any { sameCalls(it, calls) }
         }
         val intent = when {
+            case.expectReply -> replied
             case.expectNothing -> acting.isEmpty()
             case.expectRestored -> outcome.passed || acting.all { it.name == "control_lights" || it.name == "activate_scene" } && acting.isNotEmpty()
             else -> case.acceptable.any { alt -> alt.map { it.name }.toSet() == calls.map { it.name }.toSet() }
@@ -168,6 +173,7 @@ object Scoring {
             knowledgeCorrect = knowledge?.let { words -> words.any { outcome.reply.contains(it, ignoreCase = true) } },
             route = outcome.route.name,
             outcome = outcome.outcome.name,
+            expectReply = case.expectReply,
         )
     }
 

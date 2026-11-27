@@ -1,0 +1,112 @@
+package dev.privateassistant.assistant
+
+import dev.privateassistant.assistant.eval.EvalCase
+import dev.privateassistant.assistant.eval.EvalRunner
+import dev.privateassistant.assistant.eval.EvalSuite
+import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.Device
+import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.jsonArgs
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The evaluation's judge on what it could not judge before data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4"): the
+ * kitchen tools (registered as the app has them, judged by their answer), the state-aware mute (a TV that reports its
+ * mute flag), an expected action that changes nothing because the device is already so (judged by the call), and an
+ * acknowledgement that must be answered with a reply (no tool, no lookup, no "nothing").
+ */
+class EvalJudgeTest {
+    /** Answers each request with the line scripted for it, in the compact format a fine-tuned model writes. */
+    private class Scripted(private val lines: Map<String, String>) : LlmEngine {
+        override val isAvailable = true
+        override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+            override suspend fun send(userText: String, preamble: String?) = LlmTurn(lines[userText] ?: "none")
+            override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
+            override fun close() {}
+        }
+    }
+
+    private fun run(devices: List<Device>, cases: List<EvalCase>, lines: Map<String, String>) = runBlocking {
+        val engine = CompactEngine(Scripted(lines), CompactEngine.Style.SHORT, chatEngine = null)
+        EvalRunner(devices, llm = engine, skipUnderstanding = true, understanding = null).run(cases).outcomes.associate { it.case.utterance to it.passed }
+    }
+
+    private fun case(say: String, vararg calls: ToolCall, before: List<String> = emptyList()) =
+        EvalCase("test", say, listOf(calls.toList()), expectNothing = false, before = before)
+
+    @Test
+    fun kitchenToolsAreJudgedByTheirAnswer() {
+        val want = ToolCall("convert_units", jsonArgs("amount" to "1", "from" to "cup", "to" to "gram", "ingredient" to "flour"))
+        val egg = ToolCall("cooking_time", jsonArgs("food" to "egg", "style" to "soft"))
+        val cases = listOf(case("a cup of flour in grams", want), case("a cup of flour in grams?", want), case("a cup of sugar in grams", want),
+            case("soft boiled egg", egg), case("soft boiled egg?", egg), case("hard boiled egg", egg), case("no tool", want))
+        val passed = run(SampleHome.devices, cases, mapOf(
+            // The same call in other words: "one", the same answer.
+            "a cup of flour in grams" to "convert_units amount=1 from=cup to=gram ingredient=flour",
+            "a cup of flour in grams?" to "convert_units amount=one from=cup to=gram ingredient=flour",
+            "a cup of sugar in grams" to "convert_units amount=1 from=cup to=gram ingredient=sugar",
+            "soft boiled egg" to "cooking_time food=egg style=soft",
+            "soft boiled egg?" to "cooking_time food=egg style=\"soft boiled\"",
+            "hard boiled egg" to "cooking_time food=egg style=hard",
+        ))
+        assertEquals(mapOf(
+            "a cup of flour in grams" to true, "a cup of flour in grams?" to true, "a cup of sugar in grams" to false,
+            "soft boiled egg" to true, "soft boiled egg?" to true, "hard boiled egg" to false, "no tool" to false,
+        ), passed)
+    }
+
+    @Test
+    fun muteAndUnmuteAreJudgedOnATvThatReportsItsMute() {
+        val mute = ToolCall("control_tv", jsonArgs("action" to "mute"))
+        val unmute = ToolCall("control_tv", jsonArgs("action" to "unmute"))
+        // The sample TV reports that it is not muted.
+        val cases = listOf(
+            case("mute it", mute), case("mute it!", mute), case("sound back", unmute, before = listOf("mute the tv")),
+            case("sound back!", unmute, before = listOf("mute the tv")),
+            // Already unmuted: the right call changes nothing, and doing nothing or the opposite is wrong.
+            case("unmute it", unmute), case("unmute it!", unmute), case("unmute it?", unmute),
+        )
+        val passed = run(SampleHome.devices, cases, mapOf(
+            "mute the tv" to "control_tv action=mute",
+            "mute it" to "control_tv action=mute", "mute it!" to "control_tv action=unmute",
+            "sound back" to "control_tv action=unmute", "sound back!" to "control_tv action=mute",
+            "unmute it" to "control_tv action=unmute", "unmute it!" to "none", "unmute it?" to "control_tv action=mute",
+        ))
+        assertEquals(mapOf(
+            "mute it" to true, "mute it!" to false, "sound back" to true, "sound back!" to false,
+            "unmute it" to true, "unmute it!" to false, "unmute it?" to false,
+        ), passed)
+    }
+
+    @Test
+    fun aRequestForWhatIsAlreadySoIsJudgedByTheCall() {
+        // The sample TV is on: "turn the TV on" changes nothing whatever is answered, so the call decides.
+        val on = ToolCall("control_tv", jsonArgs("action" to "on"))
+        val passed = run(SampleHome.devices, listOf(case("tv on", on), case("tv on!", on)), mapOf("tv on" to "control_tv action=on", "tv on!" to "none"))
+        assertEquals(mapOf("tv on" to true, "tv on!" to false), passed)
+    }
+
+    @Test
+    fun anAcknowledgementPassesOnlyWithAReply() {
+        val cases = listOf("thanks a", "thanks b", "thanks c", "thanks d").map { EvalCase("chat", it, emptyList(), expectNothing = true, expectReply = true) }
+        val passed = run(SampleHome.devices, cases, mapOf("thanks a" to "reply", "thanks b" to "chat", "thanks c" to "none", "thanks d" to "control_lights target=Kitchen action=on"))
+        assertEquals(mapOf("thanks a" to true, "thanks b" to false, "thanks c" to false, "thanks d" to false), passed)
+    }
+
+    @Test
+    fun theBuiltInCasesTestTheKitchenToolsAndAcknowledgements() {
+        val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices)
+        val kitchen = cases.filter { it.category == "kitchen" }
+        assertTrue(kitchen.count { c -> c.acceptable.flatten().any { it.name == "convert_units" } } >= 8, kitchen.map { it.utterance }.toString())
+        assertTrue(kitchen.count { c -> c.acceptable.flatten().any { it.name == "cooking_time" } } >= 6)
+        assertTrue(kitchen.count { it.expectNothing } >= 3, "kitchen talk and recipe questions")
+        assertTrue(cases.count { it.expectReply } >= 5)
+        assertTrue(cases.count { c -> c.acceptable.any { alt -> alt.size >= 3 && alt.all { it.name == "control_lights" } } } >= 3, "everything except")
+    }
+}
