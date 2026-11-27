@@ -644,6 +644,21 @@ OTHER = [
     (1, "(i|we) (love|like|hate) the [S] (scene|lighting|mode)"),
     (1, "how (many|much) (lights|bulbs) (do i have|are there|does the [ROOM] have)"),
     (1, "(what does|what is) (dimmer|brightness|a scene|kelvin|daylight white|[COL]) mean"),
+    # Everything except a room, and "the other rooms" after a command: several rooms, one call each, which the language
+    # model works out from the home's rooms (FunctionGemma data v4). Not a command for the named room, and not a
+    # correction ("the other one"): read as one, "switch everything off but leave the bedroom on" switched the bedroom off.
+    (3, "<PRE> (turn|switch|put) (off|on) (everything|every light|all the lights|every room|the lights everywhere|all lights) (except|apart from|but|other than|except for|but not) (the |)[ROOM]( and (the |)[ROOM]|) " + PLS),
+    (2, "<PRE> (turn|switch) (everything|all the lights|every light|every room) (off|on) (except|apart from|but|other than|except for) (the |)[ROOM]( and (the |)[ROOM]|)"),
+    (2, "(everything|all the lights|every light|all|every room|lights) (off|on) (everywhere |)(except|apart from|but|other than|except for|but not) (the |)[ROOM]( and (the |)[ROOM]|)( please|)"),
+    (1, "<PRE> (dim|brighten|lower|turn down|turn up) (everything|all the lights|every room|the lights everywhere) (except|apart from|but|other than) (the |)[ROOM]( and (the |)[ROOM]|)"),
+    (1, "<PRE> set (everything|all the lights|every room) to [L] (except|apart from|but) (the |)[ROOM]"),
+    (1, "<PRE> (switch|turn) everything (off|on) but leave the [ROOM] (on|off)"),
+    (1, "(leave|keep) the [ROOM] (on|off) and (turn|switch|put) (everything|all the rest|the rest) (else |)(off|on)"),
+    (1, "(except for|apart from) the [ROOM](,|) (turn|switch) (all the lights|everything) (off|on)"),
+    (3, "(and |now |)(all |)the (other|remaining) rooms( too| as well| please|)"),
+    (2, "(and |now |)(do |)the rest of the (house|lights|rooms|flat|home)( too| as well| please|)"),
+    (1, "(same for|now do|and do|do) (all |)the other rooms( too| as well|)"),
+    (1, "(and |now |)(everywhere|every other room|all the others|everything) else( too| as well|)"),
 ]
 
 # Openers of a correction: "no, I meant the bedroom".

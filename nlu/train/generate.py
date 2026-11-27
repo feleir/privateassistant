@@ -35,7 +35,8 @@ COUNTS.update({"alarm_set": 2000, "alarm_cancel": 800, "alarm_cancel_all": 400, 
                "run_routine": 900})
 COUNTS["tv_open_app"] = 2200
 COUNTS.update({"correct_target": 1600, "correct_other": 600, "correct_less": 600, "ask": 900})
-OTHER_GENERATED = 9000
+# 10,000 since FunctionGemma data v4 added the "everything except" and "the other rooms" templates (was 9,000).
+OTHER_GENERATED = 10000
 NOTHING_GENERATED = 3200
 
 # Intents whose words are never labelled. "Nothing", "ask" and corrections keep their labels even
