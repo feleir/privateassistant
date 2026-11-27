@@ -260,6 +260,28 @@ Settings → Voice → Teach it your voice ([WAKE-WORD.md](WAKE-WORD.md)). With 
 6. Check the other household members still wake it with the standard phrase.
 7. Reset to standard: the page goes back to "Not yet" and `run-as dev.privateassistant.app --user 10 ls no_backup/wake` shows no recordings.
 
+### The wider search and the catch-up pass (from 28 November)
+
+These builds search 16 ways at once instead of 4, and take a second look at a short stretch of speech the spotter missed ([WAKE-WORD.md](WAKE-WORD.md), "What was changed after the comparison"). Unit tests: `WakeCatchUpTest` (the blind slot with a fake spotter that has it), `PersonalWakeTest` and `TeachFlowTest`. To measure the real model on the Mac, run `voice-lab/kws_dead_zone.py`.
+
+A profile taught by an earlier build was measured at the old search width. It is not listened with, and the Voice row says "Teach it again". **The owner teaches it again once after installing.** With "Keep the recordings" on, the old recordings are used too. A kept clip that is really the phrase (the first session's "Computer" slot) is now left out of the negatives.
+
+Run `adb logcat -s Voice WakeTeach` throughout. The lines are counts only:
+
+- `Wake: caught by the catch-up pass (C of L second looks so far)` each time the second look found the phrase. The wake then comes about 0.7 s after the phrase, with the tone.
+- `WakeTeach: Teaching: a clip for step N sounded like the phrase; asked again` when a "Computer", sentence or talk clip was the phrase.
+- `WakeTeach: Taught: N of M caught, S spellings, T ms` as before.
+
+1. **Before teaching again** (the old profile is ignored, so this is the standard spelling at the wider search), from where the owner usually stands, with the TV off: 10 × "hey computer" a few seconds apart, each after a pause of 2 s or more (tap Stop after each wake). Count wakes, and how many were the catch-up pass's (the C in the log line rises).
+2. **Right after an answer.** Ask something short ("what time is it"), and say "hey computer" again 1–2 s after the answer ends and the follow-up window closes. Do it 10 times. Before this build, this was the most likely moment to land in the blind slot.
+3. **Teach it again**: Settings → Voice → Teach it your voice → Teach it again. On purpose, say "hey computer" once where it asks for "Computer". It must say "That sounded like “Hey computer”. Say just “Computer”." and ask again. Note the result sentence.
+4. **After teaching:** count 10 again from the same place, then 10 with the TV on at normal volume, then 10 from across the kitchen.
+5. **False wakes:** 30 minutes of TV (news or a talk show) with nobody talking to the tablet. Then say 10 ordinary sentences with "computer" in them ("the computer is over there", "my computer is slow", "a new computer"). Count wakes, and how many were the catch-up pass's.
+6. **Interrupting is unchanged:** while it talks, the wake phrase still stops it at the stricter bar (the barge-in detector keeps the old search width, and the catch-up pass never runs while the tablet talks).
+
+| Date | Build | Before teaching (of 10) / by catch-up | Right after an answer (of 10) | Asked again for the misplaced phrase (yes/no) | Taught: caught / spellings | After: near / TV / across the room (of 10) | False wakes: TV 30 min / "computer" sentences (of 10) / by catch-up |
+|---|---|---|---|---|---|---|---|
+
 ## Home key, reboot and power cut
 
 These are the launcher's duties (UX-TIER1-AUDIT §4 #1, #3 and #6). The unit tests in `LauncherDutiesTest` cover the logic, but the tablet still has to be checked by hand, in both OS dark modes. On the test tablet the app lives in **Android user 10**, so every `adb` command takes `--user 10`.

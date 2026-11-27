@@ -157,6 +157,11 @@ def systems(spec_name):
             kws("A5 standard @0.25, beam 32", [(we.STANDARD, TODAY)], paths=32),
             kws("A6 re-taught (LOO), beam 16", fixed, loo, paths=16),
         ],
+        # The profile on the tablet on 28 November (taught at beam 4), run at beam 16: what a stale profile would do.
+        "tablet": [
+            kws("T1 tablet profile at beam 16: standard @0.20 + TAKE @0.37", [(we.STANDARD, 0.20), ("▁TAKE ▁COMP U TER", 0.3717)], paths=16),
+            kws("T2 standard @0.25 + TAKE @0.37, beam 16", [(we.STANDARD, TODAY), ("▁TAKE ▁COMP U TER", 0.3717)], paths=16),
+        ],
         # The proposed fix for the blind slot (kws_dead_zone.py): a second look at short speech segments it missed.
         "catchup": [
             {"name": "A7 standard @0.25 + catch-up pass", "kind": "catchup",

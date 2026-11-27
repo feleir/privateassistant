@@ -93,6 +93,19 @@ class WakeTeacher(
             }
             val f = TeachFlow(phrase).also { flow = it }
             var notice: String? = null
+            // For the clips that must not be the phrase ("Computer", the sentence, talk): the wake model as a recogniser,
+            // loaded at the first of them (about 20 MB) and released before the analysis loads its own.
+            var checker: Pair<SherpaWakeModel, String>? = null
+            suspend fun heardAsPhrase(audio: FloatArray): Boolean = withContext(Dispatchers.Default) {
+                runCatching {
+                    val c = checker ?: run {
+                        val dir = models.path(ModelCatalog.WAKE)
+                        val tokens = WakePhraseTokenizer.load(File(dir, "bpe.model").readBytes()).tokenize(phrase) ?: return@runCatching false
+                        (SherpaWakeModel(dir, File(context.cacheDir, "wake")) to tokens).also { checker = it }
+                    }
+                    WakeTraining.heardAsPhrase(c.first, audio, c.second)
+                }.getOrDefault(false)
+            }
             try {
                 while (!f.done) {
                     publish(f, notice)
@@ -105,13 +118,19 @@ class WakeTeacher(
                     when (action) {
                         Action.REDO -> { f.redoLast(); notice = null }
                         Action.SKIP -> { f.skip(); notice = null }
-                        null -> notice = f.record(audio)
+                        null -> {
+                            val asPhrase = audio != null && f.wantsOtherThanPhrase && heardAsPhrase(audio)
+                            // Counts only: how often a clip meant to be something else was the phrase.
+                            if (asPhrase) Log.i(TAG, "Teaching: a clip for step ${f.steps.indexOf(f.current) + 1} sounded like the phrase; asked again")
+                            notice = f.record(audio, asPhrase)
+                        }
                     }
                     action = null
                 }
             } finally {
                 voice.endTeaching()
                 flow = null
+                checker?.first?.release()
             }
             analyse(phrase, f.takes(), f.others())
         }

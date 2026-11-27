@@ -305,6 +305,22 @@ Keep the zipformer model, and fix how it is run. Do this in three steps, each me
 
 **A zipformer fine-tune (icefall) is not needed now.** Steps 1–2 bring the owner to about 8 in 10 in hard conditions without new training. If the on-tablet test stays below that: k2 has no Apple GPU build, so it means CPU training on the Mac, 50–200 owner takes, GigaSpeech or LibriSpeech negatives against forgetting, and checking the exported ONNX in sherpa-onnx. That is 2–4 days of work for an uncertain gain, and it keeps the blind slot unless sherpa-onnx is fixed.
 
+### What was changed after the comparison (28 November 2026)
+
+Steps 1–3 shipped together.
+
+- **Beam 16.** `WakeKeywords.BEAM` is used by `WakeDetector` for listening and by `SherpaWakeModel` for teaching, so taught bars mean the same as the bars listened with. The barge-in detector, which runs while the tablet talks, keeps beam 4 (`BARGE_IN_BEAM`), the width its stricter bar was measured at.
+- **The catch-up pass.** `WakeCatchUp` (pipeline, plain Kotlin) is fed what the idle loop feeds the spotter, through the idle loop's own Silero. Listening resets that Silero at every turn, so the catch-up pass starts afresh too. When a stretch of 0.4–3 s of speech closes without a wake, `WakeDetector.check` runs it, from 0.3 s before it, through a fresh stream of the same spotter: the same model, keyword lines and bars. A hit starts listening exactly as a wake does, with the seed and the phrase's end, so a command said in the same breath is kept. It never runs while the tablet talks or while teaching. The log says `Wake: caught by the catch-up pass (C of L second looks so far)`, counts only. `WakeCatchUpTest` checks it against a fake spotter that has the real one's blind slot.
+- **Teaching:**
+  - A "Computer", sentence or talk clip that the wake model hears as exactly the phrase is asked for again ("That sounded like “Hey computer”. Say just “Computer”."). One from earlier kept recordings is left out of the negatives.
+  - Every clip is scored after 2 s of silence, as a phrase said in a quiet kitchen is heard. That is also clear of the blind slot.
+  - A personal spelling is kept only if its bar is at least the standard spelling's default of 0.25 (`WakeCalibration.PERSONAL_MIN`). A lower one is dropped, and its takes go to the other spellings or are given up.
+  - Profiles record the beam they were taught at. One from before (the tablet's, with `▁TAKE ▁COMP U TER` at 0.37 and the standard spelling at 0.20, saved without the field) is not listened with, and the Voice page says "Teach it again".
+
+**Does the owner need to teach again after installing? Yes, once.** Until then the tablet listens for the standard spelling at beam 16 with the catch-up pass, which is A8 above: 81 % in the Mac conditions. With "Keep the recordings" on, teaching again uses the old takes too. The misplaced seventh "hey computer" in them is now left out of the negatives, and the old personal spelling is measured again at the new beam.
+
+Ignoring the old profile is measured, not assumed (`wake_compare.py run tablet`). The tablet's profile at beam 16 catches 145 of 196, but fires on 11 of the owner's 56 non-phrase clips, against 3 for the standard spelling alone (A4). Those are mostly "The computer is over there." in the noisy conditions. The profile's own bar of 0.37 was set at beam 4, where that spelling scored lower on those clips. With the standard spelling at 0.25 instead of 0.20 it is the same (142 caught, 11 false). Its 145 is also flattered, because it was taught on these very takes. Teaching again at beam 16 measures the spelling on the owner's "computer" clips at the same beam, and drops it if it cannot be kept above them.
+
 ### How many more takes would settle it
 
 With 7 takes, the intervals above are about ±6 points for the best configurations, and they cover only one session's variation. A8 and openWakeWord differ by 12 points and by 6 of 7 takes. That is suggestive, not settled.
