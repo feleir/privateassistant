@@ -188,12 +188,12 @@ object ModelCatalog {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v3"): our own fine-tune of
-     * FunctionGemma 270M (Gemma Terms of Use), round 3 ("v3", training data v3: the kitchen tools, "everything except",
-     * unmute), converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
-     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v3-litertlm-mp`). It replaced the v2 file of the same size and
-     * layout (`b38ce0bf…e3f8`), which took 0.37 s a command on the tablet; in the whole stack on blind set 3 v3 gets
-     * 155 of 197 right with 8 wrong actions, against 153 and 14 for v2.
+     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v4"): our own fine-tune of
+     * FunctionGemma 270M (Gemma Terms of Use), round 4 ("v4", training data v4: acknowledgements answer `reply`, longer
+     * "everything except" lists, on top of v3's kitchen tools and unmute), converted int8 with a 1,024-token KV cache
+     * and four prefill sizes, 32/64/128/256 (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v4-litertlm-mp`). It
+     * replaced the v3 file of the same size and layout (`069e2b9b…405c`); in the whole stack on blind set 3, under the
+     * data-v4 scorer, v4 gets 162 of 197 right with 5 wrong actions, against 159 and 6 for v3.
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
@@ -201,9 +201,9 @@ object ModelCatalog {
      */
     val COMMAND = ModelSpec(
         "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in under half a second",
-        notHosted("functiongemma-home-v3-mp"),
+        notHosted("functiongemma-home-v4-mp"),
         ModelKind.FILE, "command.litertlm", 301, false,
-        sha256 = "069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c", sizeBytes = 300_822_656L,
+        sha256 = "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826", sizeBytes = 300_822_656L,
     )
 
     val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN)

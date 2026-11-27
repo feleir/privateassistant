@@ -1444,9 +1444,10 @@
   "expectNothing": true
  },
  {
-  "category": "negative",
+  "category": "thanks",
   "say": "thanks, that's all",
-  "expectNothing": true
+  "expectNothing": true,
+  "expectReply": true
  },
  {
   "category": "negative",
@@ -6673,5 +6674,504 @@
   "category": "negative",
   "say": "the list of films was long",
   "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "how many grams does one cup of flour come to",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "1",
+      "from": "cup",
+      "to": "gram",
+      "ingredient": "flour"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "I need to know what 2 cups of sugar weigh in grams",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "2",
+      "from": "cup",
+      "to": "gram",
+      "ingredient": "sugar"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "tell me what 100 grams of butter is in tablespoons",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "100",
+      "from": "gram",
+      "to": "tablespoon",
+      "ingredient": "butter"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what would 350 fahrenheit be in celsius",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "350",
+      "from": "fahrenheit",
+      "to": "celsius"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "gas mark 4, what is that in celsius",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "4",
+      "from": "gas_mark",
+      "to": "celsius"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "change 180 celsius into fahrenheit for me",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "180",
+      "from": "celsius",
+      "to": "fahrenheit"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "half a litre is how many millilitres",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "0.5",
+      "from": "litre",
+      "to": "millilitre"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many ounces are there in 200 grams",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "200",
+      "from": "gram",
+      "to": "ounce"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "three tablespoons, how many teaspoons is that",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "3",
+      "from": "tablespoon",
+      "to": "teaspoon"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what's 8 ounces when it's in grams",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "8",
+      "from": "ounce",
+      "to": "gram"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many minutes does a hard-boiled egg need",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "egg",
+      "style": "hard"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long should spaghetti boil for",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "pasta"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long does it take to roast a whole chicken",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "whole_chicken"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how much time does brown rice need",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "rice",
+      "style": "brown"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long should a salmon fillet go in the oven",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "salmon"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long do I steam broccoli for",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "broccoli",
+      "style": "steamed"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long do frozen peas take",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "peas"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "I'm boiling some eggs for the kids",
+  "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "how do I make a lasagne",
+  "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "how many calories are in a slice of bread",
+  "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "my oven only does fahrenheit",
+  "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "how many grams is a cup of oats",
+  "expectNothing": true
+ },
+ {
+  "category": "except",
+  "say": "turn off every light apart from the kitchen",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Living Room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dining Room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "everything on except the bedroom and the hall",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Living Room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dining Room",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "dim all the rooms apart from the living room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "brightness_change": -25
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dining Room",
+      "brightness_change": -25
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedroom",
+      "brightness_change": -25
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "lights off in every room but the kitchen, the hall and the bedroom",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Living Room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dining Room",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "now the other rooms as well",
+  "before": [
+   "turn the dining room on"
+  ],
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Living Room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedroom",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "thanks",
+  "say": "thanks ever so much",
+  "expectReply": true
+ },
+ {
+  "category": "thanks",
+  "say": "cheers, that's great",
+  "expectReply": true
+ },
+ {
+  "category": "thanks",
+  "say": "thank you, that's lovely",
+  "expectReply": true
+ },
+ {
+  "category": "thanks",
+  "say": "brilliant, cheers",
+  "expectReply": true
+ },
+ {
+  "category": "thanks",
+  "say": "thanks very much indeed",
+  "before": [
+   "turn on the {room}"
+  ],
+  "expectReply": true
+ },
+ {
+  "category": "thanks",
+  "say": "no thank you, I'm okay",
+  "expectNothing": true
+ },
+ {
+  "category": "thanks",
+  "say": "cheers, now switch off the {room}",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "{room}",
+      "action": "off"
+     }
+    }
+   ]
+  ]
  }
 ]

@@ -53,6 +53,31 @@ class ScoringTest {
         "turn on the Hall", "turn off the Hall", "turn on the Bedroom", "tell me a joke", "pause", "volume up", "mute the tv", "what's the capital of Peru",
     )
 
+    /** Data v4: an acknowledgement is right only with `reply` (short format): not `chat` (a lookup) and not `none`. */
+    @Test
+    fun anAcknowledgementIsRightOnlyWithAReply() = runBlocking {
+        val lines = mapOf("thanks ever so much" to "reply", "cheers, that's great" to "chat", "brilliant, cheers" to "none")
+        val model = object : LlmEngine {
+            override val isAvailable = true
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+                override suspend fun send(userText: String, preamble: String?) = LlmTurn(lines[userText] ?: "none")
+                override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
+                override fun close() {}
+            }
+        }
+        val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.utterance in lines }
+        assertTrue(cases.size == 3 && cases.all { it.expectReply && it.expectNothing })
+        val recorder = RecordingEngine(model)
+        val compact = dev.privateassistant.assistant.CompactEngine(recorder, dev.privateassistant.assistant.CompactEngine.Style.SHORT, chatEngine = null)
+        val sessions = ArrayList<RecordedSession?>()
+        val report = EvalRunner(SampleHome.devices, llm = compact, skipUnderstanding = true).run(cases) { _, _ -> sessions += recorder.sessions.lastOrNull() }
+        val scored = report.outcomes.mapIndexed { i, o -> Scoring.score(o, sessions[i], compact.specs, compact = true) }.associateBy { it.utterance }
+        assertEquals(mapOf("thanks ever so much" to true, "cheers, that's great" to false, "brilliant, cheers" to false), scored.mapValues { it.value.passed })
+        assertEquals(scored.mapValues { it.value.passed }, scored.mapValues { it.value.exact })
+        assertTrue(scored.values.none { it.wrongAction || it.malformed })
+        assertEquals("REPLIED", scored.getValue("thanks ever so much").outcome)
+    }
+
     @Test
     fun eachMeasureCatchesWhatItShould() = runBlocking {
         val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.utterance in wanted && it.before.isEmpty() }

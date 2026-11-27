@@ -212,7 +212,40 @@ acted (or answered) itself; everything else went to the language model. A **wron
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
 
-### Lights named like the TV (iteration 11, shipped, 27 November)
+### "Everything except" and "the other rooms" passed on (iteration 12, shipped, 27 November)
+
+Iteration 10 acted on two kinds of request that only the language model can answer (several rooms, one call each,
+docs/MODEL-PLAN.md "FunctionGemma data v4"): "switch everything off but leave the bedroom on" was read as "bedroom
+off", a wrong action, and "now the other rooms as well" after a lights command as a correction ("the other one": the
+last change taken back, then "Which one did you mean?"). Twelve templates (`templates.EXCEPT_OTHER`: "everything off
+except the X (and the Y)", "dim every room apart from the X", "leave the X on and turn everything else off", "the other
+rooms too", "the rest of the house") give 1,900 `other` sentences, **added on top from their own random stream** as
+iteration 11's TV names are, so every sentence of iteration 11 stays the same. A first merge that put them into `OTHER`
+(and `OTHER_GENERATED` 9,000 → 10,000) changed the whole stream and lost "turn on cena romantica", an accented
+question back and "pause the TV" on the TV-names home (all to the language model); it was discarded. Same settings,
+seed 13. Dev 98.4% intent / 97.6% exact, validation 98.8 / 97.6; int8 and float agree on 568 of 568.
+
+Before = iteration 11 (tablet-bringup) with this branch's code; after = iteration 12. Numbers without the language
+model; the blind sets totals only.
+
+| Set | Passed, before → after | Wrong actions in-domain / do-nothing, before → after | Handled in-domain |
+|---|---|---|---|
+| eval/templates.json, now 590 (551 in-domain; 38 new kitchen, except and thanks cases) | 501 of the 552 then → **509** of 590 | 0/0 → **0/0** | 86.2% (the new requests are passed on by design) |
+| hand-written test, 258 | 241 → **241** | 0/0 → **0/0** | 91.9% → 91.0% |
+| ask and nothing, 99 | 94 → **90** | 0/0 → **0/0** | 83.3% → 70.0% |
+| TV names, 27 | 27 → **27** | 0/0 → **0/0** | 100% → 100% |
+| near names, 8 | 8 → **8** | 0 → **0** | 100% → 100% |
+| blind set 1, 302 | 212 → **213** | 9/6 → **10/4** | 66.2% → 66.2% |
+| blind set 2, 154 | 126 → **125** | 0/4 → **0/5** | 75.8% → 75.8% |
+| blind set 3, 197 | 146 → **145** | 2/4 → **3/3** | 63.7% → 62.9% |
+
+The ask-and-nothing losses are questions or declines now passed on to the language model (confidence just under
+0.88), not actions. Tested in `ExceptUnderstandingTest` (phrasings that are not the templates), `AcknowledgementTest`
+("thanks", "cheers", "great, thanks" are passed on, FunctionGemma answers them `reply`), and iteration 11's
+`TvNamedLightsTest` ("turn off the TV lights" is the TV group's lights). Two variants that also added acknowledgement
+templates were trained and discarded: each moved "dim the lamp" below the threshold.
+
+### Lights named like the TV (iteration 11, 27 November)
 
 **Report.** "Turn off the TV lights" sometimes turned off the TV. The owner's home has a Casambi group and
 room "TV" (the lights in the TV area), a scene "TV" and the TV. Reproduced offline on `tv-names-home.json`:

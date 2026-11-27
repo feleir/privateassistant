@@ -629,12 +629,11 @@ class TrainingData(private val random: Random) {
             val (q, a) = KNOWLEDGE.pick()
             out += Example("knowledge", q, emptyList(), a)
             val (say, answer) = (listOf(
-                "how are you today" to "I'm fine, thanks. How can I help?", "thank you" to "You're welcome.",
-                "that's great, thanks" to "Glad to help.",
+                "how are you today" to "I'm fine, thanks. How can I help?",
                 "what's your name" to "I'm your home assistant.", "who made you" to "I'm a private home assistant running on this tablet.",
                 "can you hear me" to "Yes, I can hear you.", "hello" to "Hello! What can I do for you?",
-                "tell me a joke" to "Why did the bulb fail its exam? It wasn't very bright.", "you're brilliant" to "Thank you!", "what can you do" to "I can do the lights, the TV, timers, alarms, reminders and lists.",
-                "I'm bored" to "How about a film or a walk?", "cheers" to "Any time.", "are you listening" to "Yes, I'm here.", "I had a long day" to "Sorry to hear that. Time to relax.",
+                "tell me a joke" to "Why did the bulb fail its exam? It wasn't very bright.", "what can you do" to "I can do the lights, the TV, timers, alarms, reminders and lists.",
+                "I'm bored" to "How about a film or a walk?", "are you listening" to "Yes, I'm here.", "I had a long day" to "Sorry to hear that. Time to relax.",
             ) + if (routines.none { it.equals("Good morning", true) }) listOf("good morning" to "Good morning!") else emptyList()).pick()
             out += Example("chat", say, emptyList(), answer)
             listOf("never mind", "forget it", "I wasn't talking to you", "sorry, not you", "cancel that, nothing", "nothing, sorry", "oh, ignore me", "wrong button, nothing", "don't worry about it", "scratch that").pick().let {
@@ -693,6 +692,8 @@ class TrainingData(private val random: Random) {
         out += tvNamedLights(devices)
         out += kitchen()
         out += generalQuestions()
+        // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
+        out += acknowledgements(lights, rooms, hasTv)
         // Follow-ups, with the earlier exchange as the app passes it.
         if (lights.isNotEmpty()) repeat(2) {
             val light = lights.pick()
@@ -729,10 +730,15 @@ class TrainingData(private val random: Random) {
                 Triple(listOf(ToolCall(WeatherTool.NAME, jsonArgs())), listOf("thanks, how's the weather", "and is it raining outside").pick(), null),
                 Triple(listOf(ToolCall(TimerTool.NAME, jsonArgs("action" to "start", "seconds" to 600))), listOf("now set a ten minute timer", "also a timer for ten minutes").pick(), null),
                 Triple(listOf(ToolCall(ListTool.NAME, jsonArgs("action" to "add", "items" to "milk"))), listOf("and add milk to the list", "also put milk on the list").pick(), null),
-                Triple(emptyList(), listOf("thanks", "lovely, thank you", "perfect").pick(), CompactFormat.CHAT),
+                Triple(emptyList(), listOf("thanks", "lovely, thank you", "perfect").pick(), CompactFormat.REPLY),
                 Triple(emptyList(), KNOWLEDGE.pick().first, CompactFormat.CHAT),
             ).pick()
-            out += Example(if (calls.isEmpty()) "chat" else "followup", say, calls, answer = if (calls.isEmpty()) "Okay." else null, history = listOf(earlier), compact = compact)
+            val kind = when {
+                calls.isNotEmpty() -> "followup"
+                compact == CompactFormat.REPLY -> "thanks"
+                else -> "chat"
+            }
+            out += Example(kind, say, calls, answer = if (calls.isEmpty()) "Okay." else null, history = listOf(earlier), compact = compact)
         }
         if (hasTv && random.nextInt(2) == 0) {
             val (history, call, say) = listOf(
@@ -1228,55 +1234,31 @@ class TrainingData(private val random: Random) {
         val out = ArrayList<Example>()
         if (lights.isEmpty()) return out
         fun each(targets: List<String>, call: Map<String, Any?>) = targets.map { lights(mapOf("target" to it) + call) }
-        // The app runs at most 6 calls a turn (Assistant.MAX_CALLS_PER_ROUND).
-        if (rooms.size >= 2 && allRooms.size <= 7) {
-            val keep = rooms.pick()
-            val others = allRooms - keep
-            val k = lc(keep)
-            val r = random.nextInt(10)
-            val (call, say) = when {
-                r < 6 -> mapOf("action" to "off") to listOf(
-                    "turn off everything except the $k", "all the lights off apart from the $k", "switch off every light but the $k",
-                    "lights off everywhere except the $k", "everything off except the $k lights", "turn off all the lights except in the $k",
-                    "kill every light except the $k", "switch everything off but leave the $k on", "all off apart from the $k",
-                    "every room off except the $k", "turn the lights off in every room but the $k", "lights out everywhere apart from the $k",
-                    "off everywhere except the $k please", "shut off all the lights other than the $k", "everything but the $k off",
-                    "all the lights off except for the $k", "leave the $k on and turn everything else off", "switch off the rest of the house, not the $k",
-                ).pick()
-                r < 9 -> mapOf("action" to "on") to listOf(
-                    "turn on every light except the $k", "all the lights on apart from the $k", "switch on everything but the $k",
-                    "lights on everywhere except the $k", "every room on except the $k", "light up the house except for the $k",
-                    "all lights on but not in the $k", "everything on except the $k please", "put the lights on everywhere but the $k",
-                    "switch on the rest of the house, not the $k", "leave the $k off and put everything else on",
-                ).pick()
-                else -> mapOf("brightness_change" to -25) to listOf(
-                    "dim everything except the $k", "dim all the lights apart from the $k", "turn the lights down everywhere but the $k",
-                    "dim every room except the $k",
-                ).pick()
-            }
-            out += Example("lights_except", say, each(others, call))
-            if (rooms.size >= 4 && random.nextInt(3) == 0) {
-                val (a, b) = rooms.shuffled(random).take(2)
-                val rest = allRooms - setOf(a, b)
-                out += Example("lights_except", listOf(
-                    "turn off everything except the ${lc(a)} and the ${lc(b)}", "all lights off apart from the ${lc(a)} and ${lc(b)}",
-                    "switch off every room but the ${lc(a)} and the ${lc(b)}", "lights off everywhere except the ${lc(a)} and ${lc(b)}",
-                ).pick(), each(rest, mapOf("action" to "off")))
-            }
+        // The app runs at most 6 calls a turn (Assistant.MAX_CALLS_PER_ROUND). Data v4: several per home, more of them in
+        // homes with many rooms, one to three rooms kept, and more kinds of change (v3 dropped or repeated a room in long
+        // answers). The answer is always the other rooms in the order of the prompt's "Rooms:" line.
+        // Rooms named like the TV are never kept (said bare, "the tv" is the TV), but they are among the other rooms.
+        if (rooms.size >= 2) repeat(if (rooms.size <= 3) 2 else rooms.size - 1) {
+            exceptRooms(rooms, allRooms)?.let { out += it }
         }
-        // "The other rooms" after a room command.
-        if (rooms.size >= 2 && allRooms.size <= 7 && random.nextBoolean()) {
-            val a = rooms.pick()
-            val others = allRooms - a
-            val word = if (random.nextInt(3) == 0) "on" else "off"
-            out += Example(
-                "other_lights", listOf(
-                    "now all the other rooms", "and the rest of the house", "the other rooms too", "everywhere else as well", "and all the other lights",
-                    "same for the other rooms", "the rest of the lights too", "now do the other rooms", "and everything else", "all the others as well",
-                    "the other lights too please", "and the rest",
-                ).pick(),
-                each(others, mapOf("action" to word)), history = listOf(LlmExchange("turn the ${lc(a)} $word", "$a $word.")),
-            )
+        // "The other rooms" after a command for one or two rooms.
+        if (rooms.size >= 2 && random.nextInt(4) < 3) {
+            val earlierRooms = if (rooms.size >= 4 && random.nextInt(3) == 0) rooms.shuffled(random).take(2) else listOf(rooms.pick())
+            val others = allRooms - earlierRooms.toSet()
+            if (others.size <= 6) {
+                val word = if (random.nextInt(3) == 0) "on" else "off"
+                val said = spokenRooms(earlierRooms)
+                val reply = earlierRooms.joinToString(" ") { "$it $word." }
+                out += Example(
+                    "other_lights", listOf(
+                        "now all the other rooms", "and the rest of the house", "the other rooms too", "everywhere else as well", "and all the other lights",
+                        "same for the other rooms", "the rest of the lights too", "now do the other rooms", "and everything else", "all the others as well",
+                        "the other lights too please", "and the rest", "do the rest of the house too", "now every other room", "the remaining rooms as well",
+                        "and the other rooms please", "same everywhere else",
+                    ).pick(),
+                    each(others, mapOf("action" to word)), history = listOf(LlmExchange("turn $said $word", reply)),
+                )
+            }
         }
         // "The rest of the room" after one light, when the room is evident.
         val named = lights.filter { l -> l.room != null && l.name.startsWith(l.room!! + " ") }
@@ -1304,6 +1286,64 @@ class TrainingData(private val random: Random) {
             ).pick(), emptyList(), "Which lights do you mean?", compact = CompactFormat.ask("Which lights do you mean?"))
         }
         return out
+    }
+
+    /** Rooms as said in a list: "the kitchen", "the kitchen and the hall", "the kitchen, the hall and the den". */
+    private fun spokenRooms(rooms: List<String>): String {
+        val the = random.nextInt(4) > 0
+        val words = rooms.mapIndexed { i, r -> if (the || i == 0) "the ${lc(r)}" else lc(r) }
+        return if (words.size == 1) words[0] else words.dropLast(1).joinToString(", ") + " and " + words.last()
+    }
+
+    /**
+     * Data v4: "everything except the X (and the Y)": one call per other room, in the prompt's order, never one for a
+     * kept room. Null when the other rooms would be more than the app's six calls a turn.
+     */
+    private fun exceptRooms(rooms: List<String>, allRooms: List<String> = rooms): Example? {
+        val count = when (random.nextInt(10)) {
+            in 0..5 -> 1
+            in 6..8 -> 2
+            else -> 3
+        }.coerceAtMost(minOf(3, rooms.size - 1))
+        // The kept rooms in the order said, which need not be the prompt's.
+        val kept = rooms.shuffled(random).take(count)
+        val others = allRooms.filter { it !in kept }
+        if (others.isEmpty() || others.size > 6) return null
+        val k = spokenRooms(kept)
+        val (n, nText) = pct()
+        val (call, say) = when (random.nextInt(20)) {
+            in 0..8 -> mapOf("action" to "off") to listOf(
+                "turn off everything except $k", "all the lights off apart from $k", "switch off every light but $k",
+                "lights off everywhere except $k", "everything off except $k", "turn off all the lights except in $k",
+                "kill every light except $k", "switch everything off but leave $k on", "all off apart from $k",
+                "every room off except $k", "turn the lights off in every room but $k", "lights out everywhere apart from $k",
+                "off everywhere except $k please", "shut off all the lights other than $k", "everything but $k off",
+                "all the lights off except for $k", "leave $k on and turn everything else off", "switch off the rest of the house, not $k",
+                "can you turn off all the lights apart from $k", "I'd like everything off except $k", "turn off every room except $k please",
+                "except for $k, switch all the lights off", "apart from $k, lights off everywhere", "all off but $k",
+                "please switch off everything other than $k", "everything off, but not $k",
+            ).pick()
+            in 9..13 -> mapOf("action" to "on") to listOf(
+                "turn on every light except $k", "all the lights on apart from $k", "switch on everything but $k",
+                "lights on everywhere except $k", "every room on except $k", "light up the house except for $k",
+                "all lights on but not in $k", "everything on except $k please", "put the lights on everywhere but $k",
+                "switch on the rest of the house, not $k", "leave $k off and put everything else on", "except for $k, turn all the lights on",
+                "can you switch on all the lights apart from $k", "every light on other than $k", "apart from $k, lights on everywhere",
+            ).pick()
+            in 14..15 -> mapOf("brightness_change" to -25) to listOf(
+                "dim everything except $k", "dim all the lights apart from $k", "turn the lights down everywhere but $k",
+                "dim every room except $k", "make everything dimmer except $k", "lower the lights everywhere apart from $k",
+            ).pick()
+            16 -> mapOf("brightness_change" to 25) to listOf(
+                "brighten everything except $k", "turn the lights up everywhere but $k", "make every room brighter apart from $k",
+                "brighter everywhere except $k",
+            ).pick()
+            else -> mapOf("brightness" to n) to listOf(
+                "set everything except $k to $nText", "all the lights to $nText apart from $k", "every room at $nText except $k",
+                "put the lights at $nText everywhere but $k", "except for $k, set all the lights to $nText",
+            ).pick()
+        }
+        return Example("lights_except", say, others.map { lights(mapOf("target" to it) + call) })
     }
 
     // ---- data v5 ---------------------------------------------------------------
@@ -1660,6 +1700,74 @@ class TrainingData(private val random: Random) {
         "how cold is the north pole", "what's the record temperature in London", "how many degrees is a right angle", "who was the first person to cook pasta",
         "how long did the Hundred Years War last", "when were smart speakers invented", "what does a sous chef do", "how many tablespoons of coffee per cup is best",
     )
+
+    // ---- data v4 ---------------------------------------------------------------
+
+    /**
+     * Acknowledgements ("thanks", "cheers", "great, thanks", "perfect"): `reply`, a short spoken reply with no tool and
+     * no lookup (the owner's decision, 27 November 2026). Until v4 they trained to `chat`, which the app now looks up
+     * on Wikipedia ("Sorry, I couldn't find an answer to that."). Alone, and after a command, a question back or a
+     * lookup. Next to them: "no thanks" is `none`, and thanks followed by a request is the request.
+     */
+    private fun acknowledgements(lights: List<Device>, rooms: List<String>, hasTv: Boolean): List<Example> {
+        val out = ArrayList<Example>()
+        fun reply(say: String, history: List<LlmExchange> = emptyList()) =
+            Example("thanks", say, emptyList(), "You're welcome.", history = history, compact = CompactFormat.REPLY)
+        fun thanks(): String {
+            val core = THANKS.pick()
+            return when (random.nextInt(6)) {
+                0 -> "${ACK_OPENERS.pick()}, $core"
+                1 -> "$core, ${ACK_CLOSERS.pick()}"
+                else -> core
+            }
+        }
+        out += reply(thanks())
+        // After something the assistant did or said.
+        val earlier = buildList {
+            lights.randomOrNull(random)?.let { l -> add(LlmExchange("turn on the ${lc(l.name)}", "${l.name} on.")); add(LlmExchange("dim the ${lc(l.name)}", "${l.name} dimmed.")) }
+            rooms.randomOrNull(random)?.let { r -> add(LlmExchange("${lc(r)} lights off", "$r off.")) }
+            if (hasTv) { add(LlmExchange("pause the tv", "Paused.")); add(LlmExchange("turn the volume down", "Volume down.")) }
+            add(LlmExchange("set a timer for ten minutes", "Timer set for 10 minutes."))
+            add(LlmExchange("what time is it", "It's 6:25 PM."))
+            add(LlmExchange("add milk to the shopping list", "Added milk to your shopping list."))
+            add(LlmExchange("how long do I boil an egg", "About 9 minutes for a medium egg."))
+            add(LlmExchange("200 C in fahrenheit", "200 degrees Celsius is about 392 degrees Fahrenheit."))
+            add(LlmExchange("what's the weather like", "It's 12 degrees and cloudy."))
+            add(LlmExchange("wake me at 7", "Alarm set for 7:00 tomorrow."))
+            add(LlmExchange("remind me to call mum at 6", "I'll remind you to call mum at 6:00 PM."))
+        }
+        if (random.nextInt(4) < 3) out += reply(thanks(), listOf(earlier.pick()))
+        // "No thanks" turns something down: nothing to do.
+        if (random.nextInt(4) == 0) out += Example(
+            "dismiss", listOf("no thanks", "no thank you", "no, thanks", "nothing else, thanks", "I'm fine, thanks", "no I'm good thanks", "not right now, thanks", "no thanks, I'm fine").pick(),
+            emptyList(), "Okay.", compact = CompactFormat.NOTHING,
+        )
+        // Thanks, then a request: the request.
+        if (random.nextInt(3) == 0) {
+            val opener = listOf("thanks", "thank you", "cheers", "great, thanks", "lovely", "perfect, thanks", "ta").pick()
+            val (calls, rest) = when (random.nextInt(4)) {
+                0 -> rooms.randomOrNull(random)?.let { r -> listOf(lights(mapOf("target" to r, "action" to "off"))) to listOf("now turn off the ${lc(r)}", "and the ${lc(r)} off too", "can you switch off the ${lc(r)} as well").pick() }
+                1 -> listOf(ToolCall(TimerTool.NAME, jsonArgs("action" to "start", "seconds" to 300))) to listOf("now set a timer for five minutes", "and a five minute timer please").pick()
+                2 -> listOf(ToolCall(WeatherTool.NAME, jsonArgs("day" to "tomorrow"))) to listOf("what's the weather tomorrow", "and is it going to rain tomorrow").pick()
+                else -> listOf(ToolCall(ListTool.NAME, jsonArgs("action" to "add", "items" to "bread"))) to listOf("can you add bread to the list too", "put bread on the shopping list as well").pick()
+            } ?: (listOf(ToolCall(TimeTool.NAME, jsonArgs("what" to "time"))) to "what's the time")
+            out += Example("thanks_request", "$opener, $rest", calls)
+        }
+        return out
+    }
+
+    private val THANKS = listOf(
+        "thanks", "thank you", "cheers", "ta", "thanks a lot", "thank you very much", "thanks very much", "thank you so much", "thanks so much",
+        "many thanks", "much appreciated", "cheers for that", "thanks for that", "thank you for that", "thanks a bunch", "cheers mate", "ta very much",
+        "great, thanks", "great thanks", "lovely, thank you", "lovely, thanks", "perfect, thanks", "perfect, thank you", "brilliant, thanks",
+        "awesome, thanks", "nice one", "nice one, thanks", "that's great, thanks", "that's lovely, thank you", "that's perfect", "that's brilliant",
+        "perfect", "lovely", "great", "brilliant", "excellent", "fantastic, thank you", "super, thanks", "great stuff, thanks", "good stuff",
+        "ok thanks", "okay, thank you", "alright, cheers", "thanks, that's all", "thanks, that's everything", "that's all, thanks",
+        "that'll do, thanks", "that's great", "thanks, that's perfect", "wonderful, thank you", "appreciate it", "I appreciate it, thanks",
+        "thank you kindly", "you're a star", "good job, thanks", "well done", "nicely done", "thanks, you're a star", "spot on, thanks",
+    )
+    private val ACK_OPENERS = listOf("oh", "ok", "okay", "right", "great", "lovely", "ah", "perfect", "brilliant", "yes")
+    private val ACK_CLOSERS = listOf("that's all", "that's great", "that's perfect", "that's everything", "that'll do", "very kind", "much appreciated")
 
     private val MISSING_INGREDIENT = "I only know what a cup weighs for flour, sugar, butter, rice and milk."
     private val MISSING_FOOD = "I don't have a cooking time for that. I know eggs, pasta, rice, potatoes, vegetables, chicken, salmon, steak and grains."

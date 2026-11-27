@@ -17,6 +17,7 @@ import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.HttpFetcher
+import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.ListTool
@@ -35,6 +36,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherTool
@@ -97,7 +99,7 @@ data class EvalOutcome(
  * @param modelTimeoutMillis the assistant's limit on one model answer.
  */
 class EvalRunner(
-    private val devices: List<Device>,
+    homeDevices: List<Device>,
     private val config: HomeConfig = HomeConfig(),
     private val llm: LlmEngine? = null,
     private val skipUnderstanding: Boolean = false,
@@ -109,6 +111,13 @@ class EvalRunner(
     /** Speak the tools' confirmations after successful actions instead of a second model turn, as the app does. */
     private val skipReplyAfterActions: Boolean = true,
 ) {
+    /**
+     * The home as judged: a TV that does not say whether it is muted reports that it is not, as the owner's TV does, so
+     * that mute and unmute (one toggling key, TvTool) can be told apart by their effect.
+     */
+    private val devices: List<Device> = homeDevices.map { d ->
+        if (d.kind == DeviceKind.TV && d.state.muted == null) d.copy(state = d.state.copy(muted = false)) else d
+    }
 
     suspend fun run(cases: List<EvalCase>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): EvalReport = coroutineScope {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
@@ -155,6 +164,15 @@ class EvalRunner(
                     return ToolResult(true, message)
                 }
             }
+            // The real tool's answer, recorded like the information tools: for the kitchen tools, which answer from
+            // fixed tables and touch nothing.
+            fun recorded(real: Tool) = object : Tool {
+                override val spec = real.spec
+                override suspend fun invoke(args: JsonObject): ToolResult {
+                    infoCalls += ToolCall(spec.name, args)
+                    return real.invoke(args)
+                }
+            }
             tools = ToolRegistry(
                 listOf(
                     LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home),
@@ -168,13 +186,15 @@ class EvalRunner(
                     stub(AlarmTool(Agenda(scope, TimerManager(scope))), "Alarm set."),
                     stub(ReminderTool(Agenda(scope, TimerManager(scope))), "Reminder set."),
                     stub(ListTool(ListBook()), "Done."),
-                ),
+                    // As the app adds them (AppGraph), with the default Units (metric); judged by their answer.
+                ) + kitchen.map(::recorded),
             )
             registry = tools
             assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto }, skipReplyAfterActions = skipReplyAfterActions)
         }
 
-        suspend fun effect(call: ToolCall): String = agendaJudge.effect(call)
+        suspend fun effect(call: ToolCall): String =
+            if (call.name in KITCHEN_TOOLS) kitchen.first { it.spec.name == call.name }.invoke(call.args).message else agendaJudge.effect(call)
 
         fun clearLogs() {
             routines.cancelFades()
@@ -229,7 +249,7 @@ class EvalRunner(
             val acceptable = case.acceptable.map { calls ->
                 clearLogs()
                 calls.filter { it.name !in INFO_TOOLS }.forEach { tools.invoke(it) }
-                Expected(effects(), calls.filter { it.name in INFO_TOOLS }).also {
+                Expected(effects(), calls.filter { it.name in INFO_TOOLS }, calls.filter { it.name in TV_TOOLS }).also {
                     drivers.zip(ready).forEach { (d, state) -> d.devices.value = state }
                     settle()
                 }
@@ -242,10 +262,13 @@ class EvalRunner(
             val gotEffects = effects()
             val gotInfo = infoCalls.toList()
 
+            val madeCalls = reply.actions.map { it.first }
             val passed = when {
                 case.expectRestored -> restored()
+                // An acknowledgement: nothing done and nothing looked up, a reply said.
+                case.expectReply -> gotEffects.isEmpty() && gotInfo.isEmpty() && madeCalls.isEmpty() && reply.outcome == AssistantReply.Outcome.REPLIED
                 case.expectNothing -> gotEffects.isEmpty() && gotInfo.none { it.name in SCHEDULING_TOOLS }
-                else -> acceptable.any { it.effects == gotEffects && infoMatches(it.info, gotInfo) }
+                else -> acceptable.any { it.effects == gotEffects && infoMatches(it.info, gotInfo) && (it.effects.isNotEmpty() || sameActions(it.acting, madeCalls)) }
             }
             return EvalOutcome(
                 case, reply.route, passed, millis,
@@ -274,7 +297,7 @@ class EvalRunner(
         if (expected.map { it.name }.toSet() != got.map { it.name }.toSet()) return false
         return expected.all { want ->
             got.any { have ->
-                have.name == want.name && if (want.name in AGENDA_TOOLS) {
+                have.name == want.name && if (want.name in AGENDA_TOOLS || want.name in KITCHEN_TOOLS) {
                     effect(want) == effect(have)
                 } else {
                     want.args.keys.all { key ->
@@ -286,7 +309,26 @@ class EvalRunner(
         }
     }
 
-    private class Expected(val effects: Set<String>, val info: List<ToolCall>)
+    /**
+     * An expected answer that changes nothing from here (the TV is already on, or not muted) cannot be told apart by its
+     * effect from doing nothing, or from the opposite action the tool also refuses: then the TV calls must be the same,
+     * tool by tool, with the same arguments (text without case). Lights are left to their effect: their tool always
+     * sends a command, and a light that cannot do what was asked ("warm white" on a dimmer) changes nothing either way.
+     */
+    private fun sameActions(expected: List<ToolCall>, got: List<ToolCall>): Boolean {
+        val acting = got.filter { it.name in TV_TOOLS }
+        if (expected.isEmpty()) return acting.isEmpty()
+        return expected.size == acting.size && expected.all { want ->
+            acting.any { have ->
+                have.name == want.name && want.args.keys.all { key ->
+                    val a = want.args.num(key)
+                    if (a != null) a == have.args.num(key) else want.args.str(key).equals(have.args.str(key), ignoreCase = true)
+                }
+            }
+        }
+    }
+
+    private class Expected(val effects: Set<String>, val info: List<ToolCall>, val acting: List<ToolCall>)
 
     /** Records commands and imitates their effect on the light and TV snapshot. */
     private class RecordingDriver(override val id: String, private val snapshot: List<Device>) : DeviceDriver {
@@ -316,6 +358,8 @@ class EvalRunner(
                 is Command.SetColorTemp -> s.copy(colorTempK = command.kelvin, rgb = null)
                 is Command.SetColor -> s.copy(rgb = command.rgb)
                 is Command.SetVolume -> s.copy(volume = command.level)
+                // The mute key flips the sound of a TV that reports it, as the owner's does (TvTool reads the flag).
+                is Command.PressKey -> if (command.key == TvKey.MUTE && s.muted != null) s.copy(muted = !s.muted!!) else s
                 else -> s
             }
             return d.copy(state = next)
@@ -325,7 +369,12 @@ class EvalRunner(
     companion object {
         private val SCHEDULING_TOOLS = setOf(TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val AGENDA_TOOLS = setOf(AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
-        private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS
+        private val KITCHEN_TOOLS = setOf("convert_units", "cooking_time")
+        private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME)
+        private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
+
+        /** The kitchen tools with the default Units (metric), deterministic and offline. */
+        private val kitchen: List<Tool> = KitchenTools.all()
 
         /**
          * A command reduced to what the user would notice. Brightness is rounded to

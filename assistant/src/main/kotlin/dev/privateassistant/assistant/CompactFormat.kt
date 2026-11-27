@@ -24,6 +24,12 @@ object CompactFormat {
     const val NOTHING = "none"
     const val CHAT = "chat"
 
+    /**
+     * An acknowledgement ("thanks", "cheers", "great, thanks"): a short spoken reply, no tool and no lookup (the owner's
+     * decision, 27 November 2026; data v4). The words come from the reply writer, else [ACKNOWLEDGEMENT_REPLY].
+     */
+    const val REPLY = "reply"
+
     fun ask(question: String): String = "ask(" + question.replace('\n', ' ').trim() + ")"
 
     /** The lines for [calls], or null when one of them cannot be written so that it parses back the same. */

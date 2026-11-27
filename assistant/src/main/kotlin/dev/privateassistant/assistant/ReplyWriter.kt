@@ -22,9 +22,15 @@ data class ReplyInput(
     val outcome: AssistantReply.Outcome = AssistantReply.Outcome.DONE,
     val names: Collection<String> = emptyList(),
 ) {
-    /** Today's reply: the tools' own sentences, one after the other. */
-    val template: String get() = Assistant.tidy(steps.joinToString(" ") { it.message })
+    /**
+     * Today's reply: the tools' own sentences, one after the other. With no steps (an acknowledgement, "thanks",
+     * [AssistantReply.Outcome.REPLIED]) it is [ACKNOWLEDGEMENT_REPLY].
+     */
+    val template: String get() = if (steps.isEmpty()) ACKNOWLEDGEMENT_REPLY else Assistant.tidy(steps.joinToString(" ") { it.message })
 }
+
+/** Said back to an acknowledgement ("thanks", "cheers") when no reply writer words it. */
+const val ACKNOWLEDGEMENT_REPLY = "You're welcome."
 
 /**
  * Turns what the tools did into the spoken reply (docs/MODEL-PLAN.md, "Reply writer"). It only words
@@ -45,7 +51,9 @@ object TemplateReplyWriter : ReplyWriter {
  * spoken only if [ReplyGuard] finds nothing in it that the input did not say, within [budgetMillis];
  * otherwise, and whenever [engine] is missing or fails, the tools' sentences are spoken as before.
  *
- * The model gets no tools and no home state: only the request and the results, rendered by [render].
+ * The model gets no tools and no home state: only the request and the results, rendered by [render]. An
+ * acknowledgement ("thanks") has no results: the model gets the request alone and writes a short reply ("You're
+ * welcome."), checked by the same guard (no name, number, state or question that the request does not have).
  */
 class ModelReplyWriter(
     private val engine: LlmEngine?,
@@ -86,7 +94,7 @@ class ModelReplyWriter(
         val start = clock()
         val fallback = input.template
         fun done(raw: String?, rejected: String?) = Draft(fallback, false, raw, rejected, clock() - start)
-        if (input.steps.isEmpty()) return done(null, "nothing to word")
+        // No steps: an acknowledgement, worded from the request alone ("Request: thanks", no results).
         val e = engine?.takeIf { it.isAvailable } ?: return done(null, "no engine")
         val raw = try {
             withTimeoutOrNull(budgetMillis) {
@@ -426,6 +434,8 @@ object ReplyGuard {
         "the", "a", "an", "it", "it's", "its", "you", "you're", "you've", "your", "yours", "we", "we've", "they", "there", "there's",
         "that", "that's", "this", "these", "those", "here", "here's", "now", "and", "but", "also", "so", "ok", "okay", "sure", "done",
         "all", "both", "sorry", "unfortunately", "alright", "right", "great", "got", "just", "no", "yes", "nothing", "everything",
+        // Short replies to an acknowledgement ("Glad to help.", "Any time.", "Happy to help!").
+        "glad", "happy", "any", "anytime", "welcome", "pleasure", "thanks", "thank", "cheers", "of",
         "turned", "turning", "switched", "set", "setting", "opening", "opened", "started", "starting", "cancelled", "added", "removed",
         "on", "off", "at", "in", "for", "to", "with", "is", "are", "was", "were", "has", "have", "had", "will", "can", "couldn't",
         "can't", "isn't", "aren't", "don't", "didn't", "my", "our", "let", "let's", "please", "what", "which", "when", "how", "would",

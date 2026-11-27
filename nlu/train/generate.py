@@ -17,7 +17,7 @@ import random
 
 import names as N
 from grammar import render
-from templates import CHAT, DEVICE_SCENES, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
+from templates import CHAT, DEVICE_SCENES, EXCEPT_OTHER, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
@@ -36,6 +36,8 @@ COUNTS.update({"alarm_set": 2000, "alarm_cancel": 800, "alarm_cancel_all": 400, 
 COUNTS["tv_open_app"] = 2200
 COUNTS.update({"correct_target": 1600, "correct_other": 600, "correct_less": 600, "ask": 900})
 OTHER_GENERATED = 9000
+# "Everything except" and "the other rooms" (templates.EXCEPT_OTHER), added on top as `other`.
+EXCEPT_COUNT = 1900
 NOTHING_GENERATED = 3200
 
 # Intents whose words are never labelled. "Nothing", "ask" and corrections keep their labels even
@@ -476,6 +478,13 @@ def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
             continue
         seen.add(key)
         unique.insert(dr.randrange(len(unique) + 1), d)
+    er = random.Random(seed + 11)
+    for d in sample("other", EXCEPT_OTHER, int(EXCEPT_COUNT * scale), er, gens):
+        key = " ".join(d["words"]).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.insert(er.randrange(len(unique) + 1), d)
     return unique
 
 

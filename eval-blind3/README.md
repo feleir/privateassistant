@@ -126,3 +126,18 @@ re-scored with the same scorer so that both rows match (the scorer had gained st
 
 The set has now been used to judge data v3. Like blind sets 1 and 2 it can still be scored for later decisions, but
 its results must not shape data v4. Data v4 needs a new blind set.
+
+## Second use: data v4 (27 November 2026)
+
+Scored a second time, to decide between fg-v3 and fg-v4, both with the data-v4 scorer (kitchen tools registered,
+state-aware mute, no-op TV calls judged by the call, acknowledgements need a reply), the retrained command model and
+the veto that lets "every room but the named ones" through (docs/MODEL-PLAN.md, "FunctionGemma data v4"). Only the
+totals below were read; no case, failure or per-category split was opened, and nothing was changed because of them.
+
+| Right / wrong actions / rest | fg-v3 | fg-v4 |
+|---|---|---|
+| Whole stack (`--rules on --format short`) | 159 / 6 / 32 | 162 / 5 / 30 |
+| … wrong on do-nothing cases | 4 of 73 | 4 of 73 |
+| Model alone (`--format short`) | 149 / 8 / 40 | 151 / 7 / 39 |
+
+The set has now judged two data rounds. Data v5 needs a new blind set.
