@@ -350,6 +350,43 @@ class ModelManagerTest {
         assertNull(manager(s).removeRetired())
     }
 
+    /**
+     * Lessac, the bundled voice until 27 November 2026, is no longer in the catalog or the APK: a tablet that unpacked
+     * it has the whole folder (78 MB, with espeak-ng-data inside) deleted at start, with its marker.
+     */
+    @Test
+    fun theRetiredLessacFolderIsDeletedWithEverythingInIt() = run {
+        val s = spec(id = "command")
+        val dir = File(tmp.root, "models").apply { mkdirs() }
+        val lessac = File(dir, "vits-piper-en_US-lessac-medium")
+        File(lessac, "espeak-ng-data/en_dict").apply { parentFile.mkdirs(); writeText("x") }
+        File(lessac, "en_US-lessac-medium.onnx").writeText("x")
+        val marker = File(dir, ".tts.ready").apply { writeText("bundled:42") }
+        installed("command").writeBytes(content)
+        manager(s).removeRetired()?.join()
+        assertFalse(lessac.exists())
+        assertFalse(marker.exists())
+        assertTrue(installed("command").exists())
+    }
+
+    /**
+     * Cori was a download before it became the bundled voice. A tablet that downloaded it keeps that copy (its marker
+     * holds the same hash): it is Ready at once and not unpacked a second time from the APK.
+     */
+    @Test
+    fun aDownloadedVoiceThatIsNowBundledIsNotUnpackedAgain() = run {
+        val s = ModelSpec("tts-cori", "Cori voice", "", url, ModelKind.ARCHIVE, "cori-voice", 1, false, sha256 = "abc", sizeBytes = 1, bundled = true)
+        val dir = File(tmp.root, "models").apply { mkdirs() }
+        File(dir, "cori-voice/cori.onnx").apply { parentFile.mkdirs(); writeText("downloaded") }
+        File(dir, ".tts-cori.ready").writeText("download:abc")
+        val bundle = FakeBundle(mapOf("models/cori-voice/cori.onnx" to byteArrayOf(1)))
+        val m = manager(s, version = 7, bundle = bundle)
+        assertTrue(m.isReady(s))
+        m.installBundled()!!.join()
+        assertEquals("downloaded", File(dir, "cori-voice/cori.onnx").readText())
+        assertEquals("download:abc", File(dir, ".tts-cori.ready").readText())
+    }
+
     /** A model that is not hosted anywhere yet (our own fine-tune) fails its download at once, saying how to install it. */
     @Test
     fun aModelThatIsNotHostedFailsItsDownloadCleanly() = run {

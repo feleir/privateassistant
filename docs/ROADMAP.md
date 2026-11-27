@@ -82,7 +82,7 @@ In order of expected value:
 
 Fine for a private tablet, but these would have to change:
 
-- The Piper "lessac" voice is licensed for non-commercial research only.
+- The optional Alba and Northern English voices were fine-tuned from Piper's "lessac", whose recordings are licensed for research only (docs/SPEECH.md, "Voice licences"). The bundled voice, Cori, is public domain.
 - The speech library includes eSpeak NG (GPL-3.0).
 - Licence notices are stripped from the APK.
 - From 2027, Google's developer verification makes installing an unregistered APK from the browser harder. Installing with `adb` is exempt.

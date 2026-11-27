@@ -202,7 +202,8 @@ abstract class FetchSpeechModels : DefaultTask() {
             "*/joiner-epoch-12-avg-2-chunk-16-left-64.onnx", "*/tokens.txt", "*/bpe.model",
         )
         unpack("asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2", "*/preprocess.onnx", "*/encode.int8.onnx", "*/uncached_decode.int8.onnx", "*/cached_decode.int8.onnx", "*/tokens.txt")
-        unpack("tts-models/vits-piper-en_US-lessac-medium.tar.bz2", "*/*.onnx", "*/tokens.txt", "*/espeak-ng-data/**")
+        // The answering voice: Cori, public domain (docs/SPEECH.md, "Voice licences"), with its model card.
+        unpack("tts-models/vits-piper-en_GB-cori-medium.tar.bz2", "*/*.onnx", "*/tokens.txt", "*/espeak-ng-data/**", "*/MODEL_CARD")
         download("asr-models/silero_vad.onnx").copyTo(File(models, "silero_vad.onnx"), overwrite = true)
     }
 }
@@ -213,7 +214,7 @@ val fetchSpeechModels = tasks.register<FetchSpeechModels>("fetchSpeechModels") {
         mapOf(
             "kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2" to "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
             "asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2" to "d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2",
-            "tts-models/vits-piper-en_US-lessac-medium.tar.bz2" to "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e",
+            "tts-models/vits-piper-en_GB-cori-medium.tar.bz2" to "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b",
             "asr-models/silero_vad.onnx" to "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
         ),
     )

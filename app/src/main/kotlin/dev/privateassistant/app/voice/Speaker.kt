@@ -221,7 +221,7 @@ class Speaker(
         if (audio.samples.isEmpty()) return false
         // Lengths and times only, never the text.
         Log.i(TAG, "Made %.1f s of speech in %d ms".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
-        withContext(Dispatchers.IO) { play(audio.samples, audio.sampleRate) }
+        withContext(Dispatchers.IO) { play(levelled(audio.samples), audio.sampleRate) }
         return true
     }
 

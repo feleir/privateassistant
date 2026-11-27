@@ -143,6 +143,103 @@ class TimeAndListsTest {
         assertEquals("Your bread timer is done.", rang[0].spoken)
     }
 
+    /**
+     * The record found on the tablet on 27 November 2026: agenda.json still said a timer was ringing, two days after
+     * it started (25 November, 21:46 in Madrid), though nothing was playing. The app had stopped while the timer rang;
+     * every later start dropped the record from memory but never wrote the file again, so it stayed. A start must
+     * clean it up without ringing, speaking or showing anything for it.
+     */
+    @Test
+    fun aRingingRecordLeftFromDaysAgoIsClearedAtStartWithoutRinging() = runTest {
+        val stale = """{"ringing":[{"kind":"TIMER","title":"Timer","atMillis":1795639583590,"startedAtMillis":1795639583624,"sourceId":1}]}"""
+        val w = World(this, zone, ZonedDateTime.of(2026, 11, 27, 15, 0, 0, 0, zone).toInstant().toEpochMilli())
+        w.agendaStore.text = stale
+        val agenda = w.agenda()
+        val rang = ArrayList<Ringing>()
+        backgroundScope.launch { agenda.started.collect { rang += it } }
+        runCurrent()
+        agenda.start()
+        runCurrent()
+        assertTrue(rang.isEmpty())
+        assertTrue(agenda.ringing.value.isEmpty())
+        assertTrue(agenda.notices.value.isEmpty(), "a timer from two days ago is not worth a notice")
+        assertFalse("ringing\":[{" in w.agendaStore.text.orEmpty(), "the stale record is still in the file: ${w.agendaStore.text}")
+        // And the next start finds nothing to clean.
+        val again = w.agenda().also { it.start() }
+        runCurrent()
+        assertTrue(again.ringing.value.isEmpty())
+        assertTrue(again.notices.value.isEmpty())
+    }
+
+    /**
+     * The app stops while a timer rings (Android killed it, or an update was installed) and starts again a minute later:
+     * the timer does not ring again, the file no longer says it is ringing, and a notice says when it finished, as
+     * when a timer rings out its limit with nobody there.
+     */
+    @Test
+    fun aTimerRingingWhenTheAppStoppedIsClearedAndReportedNotRungAgain() = runTest {
+        val w = World(this, zone, start.toInstant().toEpochMilli())
+        val first = w.agenda().also { it.start() }
+        first.timers.start(60, "pasta")
+        advanceTimeBy(61_000)
+        runCurrent()
+        assertEquals(listOf("Pasta timer"), first.ringing.value.map { it.title })
+        assertTrue("Pasta timer" in w.agendaStore.text.orEmpty())
+
+        // The process dies here; a minute later the app starts again.
+        val clock = { w.clock() + 60_000L }
+        val second = Agenda(backgroundScope, TimerManager(backgroundScope, w.timerStore, clock), w.agendaStore, clock, { zone })
+        val rang = ArrayList<Ringing>()
+        backgroundScope.launch { second.started.collect { rang += it } }
+        runCurrent()
+        second.start()
+        runCurrent()
+        assertTrue(rang.isEmpty())
+        assertTrue(second.ringing.value.isEmpty())
+        assertEquals(listOf("Your pasta timer finished at 10:01."), second.notices.value.map { it.text })
+        assertFalse("ringing\":[{" in w.agendaStore.text.orEmpty(), "still ringing in the file: ${w.agendaStore.text}")
+    }
+
+    /** Every way a ringing timer ends also ends it in the file: Stop, its ring limit, and "cancel the timer". */
+    @Test
+    fun aRingingTimerEndsInTheFileHoweverItIsStopped() = runTest {
+        val w = World(this, zone, start.toInstant().toEpochMilli())
+        val agenda = w.agenda().also { it.start() }
+        fun stored() = w.agendaStore.text.orEmpty()
+
+        // Nobody stops it: after the ring limit it is gone from memory and from the file.
+        agenda.timers.start(30, "eggs")
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(1, agenda.ringing.value.size)
+        advanceTimeBy(Agenda.RING_LIMIT_MILLIS + 2_000)
+        runCurrent()
+        assertTrue(agenda.ringing.value.isEmpty())
+        assertFalse("Eggs timer" in stored().substringAfter("\"ringing\"", ""), stored())
+
+        // Stopped on the screen or by "stop".
+        agenda.timers.start(30, "rice")
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertTrue(agenda.stopRinging())
+        assertFalse("\"ringing\"" in stored(), stored())
+
+        // "Cancel the timer" while it rings stops it, rather than saying no timer is running and ringing on.
+        agenda.timers.start(30, "bread")
+        agenda.timers.start(600, "stew")
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(listOf("Bread timer"), agenda.ringing.value.map { it.title })
+        val tool = TimerTool(agenda.timers, agenda)
+        assertEquals("Timer stopped.", tool.invoke(jsonArgs("action" to "cancel")).message)
+        assertTrue(agenda.ringing.value.isEmpty())
+        assertFalse("\"ringing\"" in stored(), stored())
+        // The stew timer still runs; a second "cancel" cancels it as before.
+        assertEquals(listOf("stew"), agenda.timers.timers.value.map { it.label })
+        assertEquals("Timer cancelled.", tool.invoke(jsonArgs("action" to "cancel")).message)
+        assertEquals("There's no timer running.", tool.invoke(jsonArgs("action" to "cancel")).message)
+    }
+
     @Test
     fun timerFiresOnWallClockWhenCheckedAfterSleep() = runTest {
         var wall = start.toInstant().toEpochMilli()

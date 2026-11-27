@@ -151,7 +151,7 @@ class AppGraph(context: Context) {
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
-            TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            TimerTool(timers, timeAndLists.agenda), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
             // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
             // nothing calls them, and the short prompt does not list them.
