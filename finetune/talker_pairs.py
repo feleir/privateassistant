@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Question and text pairs for the talker's lookup data, between the teacher's steps (finetune/talker_teacher.py).
+
+  # 1. from the teacher's questions per article: what the judge must confirm
+  python3 -I finetune/talker_pairs.py pairs QUESTIONS.jsonl PAIRS.jsonl [--random-share 0.35] [--seed 1]
+  #    plus questions to look up as the app does (finetune/talker_wiki.py search)
+  python3 -I finetune/talker_pairs.py to-search QUESTIONS.jsonl SEARCH_IN.jsonl [--count 500]
+  python3 -I finetune/talker_pairs.py searched SEARCHED.jsonl PAIRS_MORE.jsonl
+  # 2. after the judge (talker_teacher.py judge): the lookups to check with llmeval --check-lookups
+  python3 -I finetune/talker_pairs.py assemble JUDGED.jsonl [JUDGED2.jsonl ...] OUT.jsonl
+
+Kinds of pair, each with the label it should get:
+- own:      a question the teacher wrote as answered by this summary, with its answer: "answer" (a third are judged too,
+            and dropped if the judge disagrees; every answer must pass LookupGuard);
+- nearmiss: a question about the same subject the teacher wrote as not answered: "decline" only if the judge agrees;
+- other:    a question paired with another article's summary (another category): "decline", unless judged and the
+            judge finds an answer;
+- search:   a question with the top hit of Wikipedia's search for it, as the app does: whatever the judge says,
+            and when it says "answers", only with an answer LookupGuard then passes.
+A pair the judge disagrees with is dropped, so the labels that matter most (declines of the same subject) rest on two
+independent calls.
+"""
+import json
+import random
+import sys
+
+
+def load(p):
+    return [json.loads(l) for l in open(p) if l.strip()]
+
+
+def cmd_pairs(qfile, out, random_share=0.35, seed=1):
+    rnd = random.Random(seed)
+    arts = load(qfile)
+    rows = []
+    for a in arts:
+        base = {"title": a["title"], "extract": a["extract"], "source": a["title"], "category": a.get("category", "")}
+        for i, qa in enumerate(a.get("answered", [])[:3]):
+            if qa.get("q") and qa.get("a"):
+                rows.append(dict(base, id=f"{a['id']}-a{i}", question=qa["q"], teacher_answer=qa["a"], kind="own"))
+        for i, q in enumerate(a.get("not_answered", [])[:3]):
+            if q:
+                rows.append(dict(base, id=f"{a['id']}-n{i}", question=q, kind="nearmiss"))
+    # Another article's summary for some questions: the unrelated top hit ("Spy Hard" for al dente).
+    qs = [r for r in rows]
+    for r in rnd.sample(qs, int(len(qs) * random_share)):
+        other = rnd.choice([a for a in arts if a.get("category") != r["category"]])
+        rows.append({"id": r["id"] + "-o", "title": other["title"], "extract": other["extract"], "source": r["source"],
+                     "category": r["category"], "question": r["question"], "kind": "other"})
+    with open(out, "w") as w:
+        for r in rows:
+            w.write(json.dumps(r) + "\n")
+    print(f"{len(rows)} pairs from {len(arts)} articles", file=sys.stderr)
+
+
+def cmd_to_search(qfile, out, count=500, seed=2):
+    rnd = random.Random(seed)
+    qs = []
+    for a in load(qfile):
+        for i, qa in enumerate(a.get("answered", [])[:3]):
+            qs.append({"qid": f"{a['id']}-a{i}", "question": qa.get("q", ""), "source": a["title"], "category": a.get("category", "")})
+        for i, q in enumerate(a.get("not_answered", [])[:3]):
+            qs.append({"qid": f"{a['id']}-n{i}", "question": q, "source": a["title"], "category": a.get("category", "")})
+    qs = [q for q in qs if q["question"]]
+    rnd.shuffle(qs)
+    with open(out, "w") as w:
+        for q in qs[:count]:
+            w.write(json.dumps(q) + "\n")
+
+
+def cmd_searched(sfile, out):
+    n = 0
+    with open(out, "w") as w:
+        for s in load(sfile):
+            hit = s.get("hit")
+            if not hit or s.get("hit_is_fixture"):
+                continue
+            w.write(json.dumps({"id": s["qid"] + "-s", "title": hit["title"], "extract": hit["extract"], "source": s["source"],
+                                "category": s["category"], "question": s["question"], "kind": "search", "same_article": hit["title"] == s["source"]}) + "\n")
+            n += 1
+    print(f"{n} searched pairs", file=sys.stderr)
+
+
+def cmd_assemble(files, out):
+    stats = {}
+    rows = []
+    pairs = {}
+    for f in files:  # a judged pair replaces the same pair unjudged
+        for r in load(f):
+            if "judge" in r or r["id"] not in pairs:
+                pairs[r["id"]] = r
+    for r in pairs.values():
+        if True:
+            kind, judge = r["kind"], r.get("judge")
+            if kind == "own":
+                # Unjudged: the teacher wrote the question from this text; LookupGuard still checks the answer.
+                label = None if judge is False else "answer"
+                cands = [r["teacher_answer"], r.get("judge_answer", "")]
+            elif kind == "nearmiss":
+                label = "decline" if judge is False else None
+                cands = []
+            elif kind == "other":
+                # Another category's article: unjudged it declines; a judge that finds an answer drops it.
+                label = None if judge else "decline"
+                cands = []
+            else:  # search: the judge decides
+                label = "answer" if judge else "decline"
+                cands = [r.get("judge_answer", "")]
+            key = f"{kind} -> {label or 'dropped (judge disagrees)'}"
+            stats[key] = stats.get(key, 0) + 1
+            if label is None:
+                continue
+            cands = [c for c in cands if c] if label == "answer" else ["The article doesn't say."]
+            if not cands:
+                continue
+            rows.append({"id": r["id"], "question": r["question"], "title": r["title"], "extract": r["extract"],
+                         "candidates": cands, "meta": {"label": label, "kind": kind, "source": r["source"]}})
+    with open(out, "w") as w:
+        for r in rows:
+            w.write(json.dumps(r) + "\n")
+    print(json.dumps(stats, indent=1, sort_keys=True), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+
+    def opt(name, default):
+        return type(default)(a[a.index(name) + 1]) if name in a else default
+
+    if a[0] == "pairs":
+        cmd_pairs(a[1], a[2], opt("--random-share", 0.35), opt("--seed", 1))
+    elif a[0] == "to-search":
+        cmd_to_search(a[1], a[2], opt("--count", 500))
+    elif a[0] == "searched":
+        cmd_searched(a[1], a[2])
+    elif a[0] == "assemble":
+        cmd_assemble(a[1:-1], a[-1])
+    else:
+        sys.exit(__doc__)

@@ -18,6 +18,10 @@ Examples:
   python finetune/train.py --base google/functiongemma-270m-it --data compact-train.jsonl --out out/fg-home \\
       --full --lr 1e-5 --schedule cosine --batch 8 --grad-accum 4 --epochs 2 --device mps
 
+  # The talker (Qwen3-0.6B, docs/TALKER.md): rows rendered by finetune/talker_data.py, LoRA on MPS
+  python finetune/train.py --base Qwen/Qwen3-0.6B --data talker-train.jsonl --out out/talker --device mps \\
+      --lora-r 32 --lora-alpha 64 --lr 2e-4 --schedule cosine --batch 8 --grad-accum 2 --epochs 2 --bucket 32
+
   # CPU, Qwen3-0.6B (Apache-2.0, not gated), LoRA
   python finetune/train.py --base Qwen/Qwen3-0.6B --data train.jsonl --out out/qwen3-0.6b-home \\
       --litertlm-template Qwen3-0.6B.litertlm --max-steps 300
@@ -137,7 +141,10 @@ def main():
         rows = rows[: args.limit]
     examples = []
     for row in rows:
-        for prompt, target in renderer.training_pairs(row):
+        # Rows already rendered (finetune/talker_data.py: the exact text the app's llama.cpp engine gives the talker)
+        # carry "prompt" and "target"; conversations are rendered with the model's template.
+        pairs = [(row["prompt"], row["target"])] if "prompt" in row else renderer.training_pairs(row)
+        for prompt, target in pairs:
             p = tok(prompt, add_special_tokens=False)["input_ids"]
             t = tok(target, add_special_tokens=False)["input_ids"]
             if renderer.bos_id is not None and not prompt.startswith(tok.bos_token or "\0"):

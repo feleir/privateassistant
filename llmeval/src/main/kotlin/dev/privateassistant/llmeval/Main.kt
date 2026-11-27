@@ -35,6 +35,9 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
   variants: --list-variants
   training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact]
             (compact: short prompt, no tools, the answer is the compact lines or none / ask(...) / chat)
+  talker:   --reply-data COUNT --out FILE.jsonl [--seed 1]   (reply-writer inputs on random homes, ReplyCases held out)
+            --check-replies FILE.jsonl --out FILE.jsonl     (ReplyGuard on each case's "candidates")
+            --check-lookups FILE.jsonl --out FILE.jsonl     (LookupGuard on each lookup's "candidates")
   dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...]
             (the built-in evaluation templates are always held out)
 
@@ -55,6 +58,10 @@ fun main(args: Array<String>) {
         "writer" in opts -> WriterEval.run(opts)
         "rescore-writers" in opts -> opts.getValue("rescore-writers").split(' ').filter { it.isNotBlank() }.forEach { WriterEval.rescore(File(it)) }
         "generate-training" in opts -> generateTraining(opts)
+        "reply-data" in opts -> ReplyData.generate(opts.getValue("reply-data").toInt(), opts["seed"]?.toInt() ?: 1, File(opts.getValue("out")))
+            .toSortedMap().forEach { (k, v) -> println("$k: $v") }
+        "check-replies" in opts -> ReplyData.checkReplies(File(opts.getValue("check-replies")), File(opts.getValue("out")))
+        "check-lookups" in opts -> ReplyData.checkLookups(File(opts.getValue("check-lookups")), File(opts.getValue("out")))
         "generate-dev" in opts -> {
             val n = TrainingData.generateDev(opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts))
             println("Wrote $n cases to ${opts["out"] ?: "build/dev"}")
