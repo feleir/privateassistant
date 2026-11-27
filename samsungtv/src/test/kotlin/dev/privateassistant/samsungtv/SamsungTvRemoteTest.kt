@@ -5,6 +5,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -107,6 +108,31 @@ class SamsungTvRemoteTest {
         tv.answer = FakeSamsungTv.Answer.SILENT
         assertFailsWith<SamsungNotAllowedException> { remote.sendKeys(listOf(SamsungKey.VOLUME_UP)) }
         assertTrue(tv.keys.isEmpty())
+    }
+
+    @Test
+    fun checkingTheTokenOpensAndClosesWithoutSendingAKey() = test {
+        // After the TV moved to a new address: does it still take this tablet's token there?
+        tv.acceptedTokens += "12345678"
+        tokens.save("12345678")
+        assertTrue(remote.check())
+        assertEquals("/api/v2/channels/samsung.remote.control?name=SG9tZSB0YWJsZXQ=&token=12345678", tv.paths.single())
+        // Rejected, or the TV asking on screen instead of answering: false, and the token is kept for Connect.
+        tokens.save("forgotten")
+        tv.answer = FakeSamsungTv.Answer.DENY
+        assertFalse(remote.check())
+        tv.answer = FakeSamsungTv.Answer.SILENT
+        assertFalse(remote.check())
+        assertEquals("forgotten", tokens.load())
+        assertTrue(tv.keys.isEmpty())
+        // Never paired: nothing is opened.
+        tokens.save(null)
+        val opened = tv.paths.size
+        assertFalse(remote.check())
+        assertEquals(opened, tv.paths.size)
+        tv.unplug()
+        tokens.save("12345678")
+        assertFailsWith<SamsungUnreachableException> { remote.check() }
     }
 
     @Test

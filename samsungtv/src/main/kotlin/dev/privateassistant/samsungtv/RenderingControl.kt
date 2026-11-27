@@ -61,10 +61,25 @@ class RenderingControl(
     }
 }
 
-/** What `GET http://<tv>:8001/api/v2/` says about the TV. */
-data class SamsungTvInfo(val name: String, val model: String?, val tokenAuth: Boolean, val powerState: String?) {
+/**
+ * What `GET http://<tv>:8001/api/v2/` says about the TV, without pairing.
+ *
+ * @param id the TV's own uuid (`device.duid`, else `device.id`, else `id`): it stays when the address changes.
+ * @param ids every uuid it gives (`duid`, `id`, and the UPnP `udn`), as [normaliseId] makes them, for [isTv].
+ */
+data class SamsungTvInfo(
+    val name: String,
+    val model: String?,
+    val tokenAuth: Boolean,
+    val powerState: String?,
+    val id: String? = null,
+    val ids: Set<String> = setOfNotNull(id?.let(::normaliseId)),
+) {
     /** "Samsung Q60AA 85" for the TV's "[TV] Samsung Q60AA 85". */
     val displayName: String get() = name.removePrefix("[TV]").trim().ifEmpty { "Samsung TV" }
+
+    /** Whether this is the TV whose id was kept at pairing (any of its uuids, with or without `uuid:`, any case). */
+    fun isTv(id: String?): Boolean = id?.let(::normaliseId)?.takeIf { it.isNotEmpty() }?.let { it in ids } == true
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -78,11 +93,14 @@ data class SamsungTvInfo(val name: String, val model: String?, val tokenAuth: Bo
             if (device.str("type")?.contains("Samsung", ignoreCase = true) != true && root.str("type")?.contains("Samsung", ignoreCase = true) != true) {
                 throw SamsungProtocolException("Not a Samsung TV's answer")
             }
+            val uuids = listOfNotNull(device.str("duid"), device.str("id"), root.str("id"), device.str("udn")).filter { it.isNotBlank() }
             return SamsungTvInfo(
                 name = root.str("name") ?: device.str("name") ?: "Samsung TV",
                 model = device.str("modelName"),
                 tokenAuth = device.str("TokenAuthSupport") == "true",
                 powerState = device.str("PowerState"),
+                id = uuids.firstOrNull(),
+                ids = uuids.map(::normaliseId).filter { it.isNotEmpty() }.toSet(),
             )
         }
 
@@ -93,6 +111,9 @@ data class SamsungTvInfo(val name: String, val model: String?, val tokenAuth: Bo
         }
     }
 }
+
+/** "00000000-…" for "uuid:00000000-…" or "UUID:00000000-…": the form ids are compared in. */
+fun normaliseId(id: String): String = id.trim().lowercase().removePrefix("uuid:").trim()
 
 /** Where the token the TV handed out is kept. Null: never paired; empty: paired with a TV that hands out none. */
 interface TokenStore {

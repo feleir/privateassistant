@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+CACHE-CONTROL: max-age=1800
+DATE: Thu, 27 Nov 2026 19:02:11 GMT
+EXT:
+LOCATION: http://192.168.1.54:7678/nservice/
+SERVER: SHP, UPnP/1.0, Samsung UPnP SDK/1.0
+ST: urn:samsung.com:device:RemoteControlReceiver:1
+USN: uuid:00000000-0000-0000-0000-000000000000::urn:samsung.com:device:RemoteControlReceiver:1
+Content-Length: 0
+BOOTID.UPNP.ORG: 7
+CONFIGID.UPNP.ORG: 1
+

@@ -1,0 +1,10 @@
+HTTP/1.1 200 OK
+CACHE-CONTROL: max-age=1800
+DATE: Thu, 27 Nov 2026 19:02:11 GMT
+EXT:
+LOCATION: http://192.168.1.54:9197/dmr
+SERVER: Linux/9.0 UPnP/1.0 Samsung UPnP SDK/1.0
+ST: urn:schemas-upnp-org:device:MediaRenderer:1
+USN: uuid:00000000-0000-0000-0000-0000000000d1::urn:schemas-upnp-org:device:MediaRenderer:1
+Content-Length: 0
+
