@@ -176,4 +176,13 @@ class MediaSessionsTest {
         // Netflix left stopped (state 1) behind YouTube is not what is on.
         assertEquals(youtube, paused.nowPlaying(currentApp = youtube)?.packageName)
     }
+
+    @Test
+    fun whetherTheAppCanStopComesFromItsAdvertisedActions() {
+        // PlaybackState.ACTION_STOP (1): Prime Video offers it; YouTube (382) and Netflix (1049468) do not, and
+        // ignore the stop key on the household's box.
+        assertEquals(true, MediaSessions.parse(fixture("android11-prime-playing")).nowPlaying(prime)?.canStop)
+        assertEquals(false, MediaSessions.parse(fixture("android11-youtube-playing")).nowPlaying(youtube)?.canStop)
+        assertEquals(false, MediaSessions.parse(fixture("android11-netflix-playing")).nowPlaying(netflix)?.canStop)
+    }
 }

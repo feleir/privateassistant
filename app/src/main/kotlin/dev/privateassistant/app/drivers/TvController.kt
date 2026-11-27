@@ -107,7 +107,7 @@ object TvRules {
     }
 
     /** What the TV's state says plays: [app] is the household's name for the app it is about. */
-    data class Playing(val playback: Playback, val title: String?, val app: String?)
+    data class Playing(val playback: Playback, val title: String?, val app: String?, val canStop: Boolean? = null)
 
     /**
      * The playback link's reading for the TV's state, with [currentApp] the package the remote protocol reports in
@@ -124,7 +124,7 @@ object TvRules {
         val app = currentAppName(now.packageName, apps)
         // A stopped app's title is what played last; and some apps (Prime Video) name only themselves.
         val title = now.title?.trim()?.takeIf { it.isNotEmpty() && playback != Playback.STOPPED && !namesTheApp(it, app) }
-        return Playing(playback, title, app)
+        return Playing(playback, title, app, now.canStop)
     }
 
     /** "PrimeVideo" for "Prime Video": a title that is only the app's name, ignoring case, spaces and punctuation. */
@@ -258,6 +258,7 @@ class TvController(
                             playback = playing?.playback,
                             mediaTitle = playing?.title,
                             mediaApp = playing?.app,
+                            mediaCanStop = playing?.canStop,
                         ),
                     )
                 }.collect { _devices.value = listOf(it) }

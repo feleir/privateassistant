@@ -198,10 +198,12 @@ class TvTool(private val home: Home) : Tool {
      * becomes the key that is needed, and the reply claims the result only once the TV reports it ([CONFIRM_MILLIS]).
      */
     private suspend fun playback(tv: Device, action: String, now: Playback): ToolResult {
+        // An app that offers no stop ignores the key; pausing is the nearest it has.
+        val pauseForStop = action == "stop" && tv.state.mediaCanStop == false
         val want = when (action) {
             "play" -> Playback.PLAYING
             "pause" -> Playback.PAUSED
-            "stop" -> Playback.STOPPED
+            "stop" -> if (pauseForStop) Playback.PAUSED else Playback.STOPPED
             else -> if (now.isPlaying) Playback.PAUSED else Playback.PLAYING
         }
         when {
@@ -211,7 +213,10 @@ class TvTool(private val home: Home) : Tool {
         }
         val (key, word, done) = when (want) {
             Playback.PLAYING -> Triple(TvKey.PLAY, "play", "Playing.")
-            Playback.PAUSED -> Triple(TvKey.PAUSE, "pause", "Paused.")
+            Playback.PAUSED -> Triple(
+                TvKey.PAUSE, "pause",
+                if (pauseForStop) "Paused. ${tv.state.mediaApp ?: "This app"} can only pause, not stop." else "Paused.",
+            )
             else -> Triple(TvKey.STOP, "stop", "Stopped.")
         }
         home.execute(tv.id, Command.PressKey(key))
