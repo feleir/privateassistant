@@ -39,7 +39,7 @@ export ANDROID_HOME=~/Library/Android/sdk
 ./gradlew test
 ```
 
-That runs every module's unit tests, including the app's Robolectric and screenshot tests. The screenshot tests re-render every PNG in `docs/ux/` (`proposed/` and `current/`), so after a run restore the ones a change did not mean to alter (`git checkout -- docs/ux` and keep only the intended ones). `./gradlew :app:compileDebugAndroidTestKotlin` checks that the on-device benchmarks still compile, without a tablet. The language tiers (which model answers, and the order models are loaded and released in) are covered by `LanguageTiersTest`, with fake models.
+That runs every module's unit tests (including `samsungtv`, against a fake Samsung TV on localhost), and the app's Robolectric and screenshot tests. The screenshot tests re-render every PNG in `docs/ux/` (`proposed/` and `current/`), so after a run restore the ones a change did not mean to alter (`git checkout -- docs/ux` and keep only the intended ones). `./gradlew :app:compileDebugAndroidTestKotlin` checks that the on-device benchmarks still compile, without a tablet. The language tiers (which model answers, and the order models are loaded and released in) are covered by `LanguageTiersTest`, with fake models.
 
 ## Measuring the assistant
 
@@ -314,12 +314,26 @@ Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts th
 
 **Check by hand.** Say "good night". The answer is "Goodnight: Do Not Disturb until 7:00, bedroom at 20 percent, other lights fading off over 5 minutes, TV off." The status bar shows the Do Not Disturb icon, and `adb shell dumpsys alarm | grep -A3 DND_END` lists the end alarm. A household alarm still rings, and when it does, Do Not Disturb goes off. If you change Do Not Disturb by hand during the night, the app leaves your setting alone in the morning. After a reboot the end alarm is set again (or Do Not Disturb ends at once if 07:00 has passed).
 
+## TV sound and ducking
+
+While the assistant listens, the box's own volume drops to 60 % of its level and comes back to exactly what it was; "TV volume" and mute go to the Samsung TV once it is paired (Settings → TV → TV sound), and to the box otherwise. Design and the full check with the owner: [TV.md](TV.md), "Ducking", "The Samsung" and "On-device test".
+
+Unit tests, no TV needed: `./gradlew :samsungtv:test` (the WebSocket client, pairing and keys, UPnP and `/api/v2/` against `FakeSamsungTv`, over plain sockets and TLS with a self-signed certificate; what is learnt about whether UPnP follows the keys), `TvSoundTest` in the app (ducking against a fake box: 60 %, exact restore, someone changed it, a crash mid-duck, only the latest call counts, the mute fallback; where volume goes), `DriverRulesTest` (the rules), `AndroidTvRemoteEndToEndTest.setVolumeStopsWhenToldTo`.
+
+**Check by hand,** short version (the steps in TV.md have more):
+
+1. With the box at volume 15 and something playing, say the wake phrase: the sound drops (the box's bar shows 9) and comes back to 15 after the answer.
+2. Settings → TV → TV sound: type the Samsung's address, Connect the Samsung TV, Allow on the TV. It says "Connected — volume and mute go to the TV".
+3. "Turn the TV volume up" moves the soundbar, not the box's bar. "Mute the TV", "unmute the TV" work, and "mute" twice says it is already muted, if the TV's mute state follows its keys.
+4. "Set the TV volume to 20": note whether the soundbar changes (that needs checking on this TV).
+5. `adb shell run-as dev.privateassistant.app --user 10 cat files/settings.json | grep -i "samsung\|tvDuck"` shows what was learnt, and `tvDuck` is null when nothing is ducked.
+
 ## If something fails
 
 The useful things to report:
 
 - Which step, and the exact message on screen.
 - For lights: firmware generation (Evolution or Classic), and the network's sharing setting in the Casambi app.
-- A log, if a laptop is available: `adb logcat -s Casambi TvController Voice Speaker LiteRtLlm VoiceService AndroidRuntime`.
+- A log, if a laptop is available: `adb logcat -s Casambi TvController SamsungSound Voice Speaker LiteRtLlm VoiceService AndroidRuntime`.
 
 Alexa's own hands-free listening should be switched off in the tablet's settings, or two assistants will compete for the microphone.
