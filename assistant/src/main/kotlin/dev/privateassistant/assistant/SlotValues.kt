@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.ClockWords
 import dev.privateassistant.core.Colors
 import dev.privateassistant.core.ListBook
+import dev.privateassistant.core.Text
 
 /**
  * Turns a value the model has already found in a sentence ("forty percent", "an hour and a
@@ -12,7 +13,7 @@ import dev.privateassistant.core.ListBook
  */
 object SlotValues {
     private fun words(text: String): List<String> =
-        Numbers.wordsToDigits(text.lowercase().replace("%", " percent ").replace(Regex("[^a-z0-9.: ]"), " ").replace(Regex("(?<![0-9])\\.|\\.(?![0-9])"), " ")
+        Numbers.wordsToDigits(Text.fold(text).replace("%", " percent ").replace(Regex("[^\\p{L}0-9.: ]"), " ").replace(Regex("(?<![0-9])\\.|\\.(?![0-9])"), " ")
             .replace(Regex("\\s+"), " ").trim()).split(' ').filter { it.isNotEmpty() }
 
     private fun firstNumber(tokens: List<String>): Double? = tokens.firstNotNullOfOrNull { it.toDoubleOrNull() }
@@ -204,7 +205,7 @@ object SlotValues {
 
     /** The list a list tool call names: "shopping", "grocery" → shopping; "to-do", "tasks", "jobs" → todo; any other list → null. */
     fun listName(text: String): String? {
-        val key = text.lowercase().replace(Regex("\\b(the|my|our|list)\\b"), "").replace(Regex("[^a-z]"), "")
+        val key = Text.fold(text).replace(Regex("\\b(the|my|our|list)\\b"), "").replace(Regex("[^\\p{L}]"), "")
         return when {
             key in SHOPPING_LISTS -> ListBook.SHOPPING
             ListBook.listKey(key) == ListBook.TODO -> ListBook.TODO
