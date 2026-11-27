@@ -32,6 +32,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class VoicePhase { OFF, IDLE, LISTENING, THINKING, SPEAKING }
@@ -252,6 +254,7 @@ class VoiceController(
         val idlePhase = if (running) VoicePhase.IDLE else VoicePhase.OFF
         clearJob?.cancel()
         var listeningOn = false
+        var queue: SpeechQueue? = null
         try {
             _state.update { it.copy(heard = text, reply = "", done = null, notice = null, slow = false) }
             setPhase(VoicePhase.THINKING)
@@ -261,8 +264,22 @@ class VoiceController(
             }
             val loadingJob = scope.launch { modelLoading.collect { loading -> _state.update { it.copy(preparing = loading) } } }
             val started = System.nanoTime()
+            // A spoken answer may be said while it is still being written (docs/TALKER.md, "Streaming into speech"): the
+            // queue goes with the request, and the answer on screen grows as each part begins to play.
+            val mine = epoch
+            var firstAudio = 0L
+            queue = if (!speak) null else speaker.answerQueue(CoroutineScope(currentCoroutineContext())) { part ->
+                if (epoch == mine) {
+                    if (firstAudio == 0L) {
+                        firstAudio = System.nanoTime()
+                        slowJob.cancel()
+                        setPhase(VoicePhase.SPEAKING)
+                    }
+                    _state.update { it.copy(reply = if (it.reply.isEmpty()) part else "${it.reply} $part", slow = false) }
+                }
+            }
             val reply = try {
-                handle(text)
+                if (queue != null) withContext(queue) { handle(text) } else handle(text)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -282,17 +299,24 @@ class VoiceController(
             if (conversation.endsQuietly(reply)) {
                 // A follow-up the models found nothing to do for ("thanks", talk not meant for the tablet): the
                 // conversation ends without a word, and nothing is left on screen.
+                queue?.cancel()
                 Log.i(TAG, "Follow-up was not a request (${reply.route}, ${reply.outcome}); conversation ended")
                 _state.update { it.copy(heard = "", reply = "", done = null, slow = false) }
                 return
             }
-            _state.update { it.copy(reply = reply.text, done = VoiceDone.of(reply), slow = false) }
+            // A streamed answer is already on screen as far as it has been said; the rest follows as it plays.
+            val streamed = queue?.saidAnything == true
+            _state.update { it.copy(reply = if (streamed) it.reply else reply.text, done = VoiceDone.of(reply), slow = false) }
             if (speak) {
                 setPhase(VoicePhase.SPEAKING)
-                speaker.speak(reply.text)
+                // The rest of a streamed answer, or (nothing streamed, or a reply other than what was being said) all of it.
+                val said = queue?.finish(reply.text) == true
+                _state.update { it.copy(reply = reply.text) }
+                if (!said) speaker.speak(reply.text)
             }
             // Timings and lengths only: diagnostics must not carry what was said.
             Log.i(TAG, "Answered by ${reply.route} in ${(answered - started) / 1_000_000} ms" +
+                (if (firstAudio != 0L) ", first audio after ${(firstAudio - started) / 1_000_000} ms (streamed)" else "") +
                 if (speak) ", spoke ${reply.text.length} characters in ${(System.nanoTime() - answered) / 1_000_000} ms" else "")
             // Only once the answer has been said (the microphone is never open while the tablet talks), and after
             // a moment for the room's echo of it: listen for a follow-up while the answer is still on screen.
@@ -305,6 +329,8 @@ class VoiceController(
                 }
             }
         } finally {
+            // Whatever ended the request (Stop, a failure, a new request), nothing more of its answer is said.
+            queue?.cancel()
             // A new push-to-talk may already have moved on to listening; don't undo it. A follow-up window
             // takes over from speaking on the microphone thread.
             if (!listeningOn && (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING)) setPhase(idlePhase)
