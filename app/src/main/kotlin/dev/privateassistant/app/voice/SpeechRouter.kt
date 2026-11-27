@@ -1,9 +1,18 @@
 package dev.privateassistant.app.voice
 
 import android.speech.SpeechRecognizer
+import dev.privateassistant.assistant.Hypothesis
 
-/** Recognised text and which engine produced it. */
-data class Transcript(val text: String, val engine: SpeechEngine)
+/**
+ * Recognised text and which engine produced it. [alternatives] are the recogniser's hypotheses, best first, the first
+ * being [text]; [androidError] is Android's error code when Android was tried and failed, so Moonshine answered.
+ */
+data class Transcript(
+    val text: String,
+    val engine: SpeechEngine,
+    val alternatives: List<Hypothesis> = listOf(Hypothesis(text)),
+    val androidError: Int? = null,
+)
 
 /**
  * Sends one utterance to the chosen engine. Android's recogniser is used only when chosen and ready;
@@ -21,13 +30,17 @@ class SpeechRouter(
     private val onAndroidFailed: (error: Int) -> Unit = {},
 ) {
     suspend fun transcribe(audio: FloatArray): Transcript {
+        var failed: Int? = null
         if (SpeechEngine.pick(chosen(), status()) == SpeechEngine.ANDROID) {
             when (val r = android(audio)) {
-                is AndroidSpeechResult.Text -> return Transcript(r.text, SpeechEngine.ANDROID)
-                is AndroidSpeechResult.Failed -> onAndroidFailed(r.error)
+                is AndroidSpeechResult.Text -> return Transcript(r.text, SpeechEngine.ANDROID, r.hypotheses)
+                is AndroidSpeechResult.Failed -> {
+                    failed = r.error
+                    onAndroidFailed(r.error)
+                }
             }
         }
-        return Transcript(moonshine(audio), SpeechEngine.MOONSHINE)
+        return Transcript(moonshine(audio), SpeechEngine.MOONSHINE, androidError = failed)
     }
 
     companion object {

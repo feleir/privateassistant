@@ -94,7 +94,7 @@ class SpeechEngineTest {
         for (error in listOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, AndroidSpeech.ERROR_TIMED_OUT)) {
             val calls = Calls()
             val t = router(SpeechEngine.ANDROID, OnDeviceSpeech.READY, AndroidSpeechResult.Failed(error), calls).transcribe(FloatArray(10))
-            assertEquals(Transcript("moonshine text", SpeechEngine.MOONSHINE), t)
+            assertEquals(Transcript("moonshine text", SpeechEngine.MOONSHINE, androidError = error), t)
             assertEquals(listOf(error), calls.failures)
         }
     }

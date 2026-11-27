@@ -307,7 +307,7 @@ Before you start: set an alarm for about 10 minutes ahead and a 15-minute timer.
 3. Once user 10 is unlocked (by itself or by hand), the dashboard should appear with no touch. This needs the app to be the default home app for that user: check Settings → Tablet & privacy → Home screen.
 4. `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app` should again list the `TIME_DUE` alarm (alarms, timers and reminders) and, if any routine has a time trigger, `ROUTINE_ALARM`. `BootReceiver` sets them again on `BOOT_COMPLETED`. Android sends that to each user only after the user unlocks.
 5. The alarm rings on time, and so does the timer if it is still running. Anything that came due while the app was not running rings on start-up if it is less than 10 minutes late. Anything later shows as a notice ("Your 07:00 alarm went off while the tablet was not running").
-6. Voice starts once the dashboard is on screen. Lights and TV reconnect by themselves.
+6. Voice starts by itself: the dashboard comes forward with the screen on, and the "Assistant is listening" notification appears without a touch (see "Voice comes back by itself" below). Lights and TV reconnect by themselves.
 7. Something that was **ringing** when the app stopped (a 1-minute timer, then `adb shell am force-stop --user 10 dev.privateassistant.app` while it rings) does not ring again at start. A timer cut short shows the notice "Your timer finished at …" if the app is back within about 15 minutes. `files/time/agenda.json` no longer has a `"ringing"` entry. Unit tests: `TimeAndListsTest` (`aRingingRecordLeftFromDaysAgoIsClearedAtStartWithoutRinging` is the record found on the tablet on 27 November 2026).
 
 Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_COMPLETED`. Between a reboot and the first unlock of user 10, **no alarm rings**. If the step 2 result shows that the tablet waits for an unlock, the options are a lock screen without a PIN for user 10, installing for the profile the tablet boots into, or moving the alarm store to device-protected storage (a larger change). Record the results here:
@@ -315,6 +315,71 @@ Known limits: the app is not `directBootAware`, so it does not get `LOCKED_BOOT_
 | Date | Build | Boots into user | Dashboard without touch | Alarm re-set | Alarm rang | Notes |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+## Speech robustness
+
+Four changes for the owner's accent and the follow-up window ([SPEECH.md](SPEECH.md#robustness-for-a-spanish-speaker-speaking-english-27-november-2026)). Unit tests: `HypothesesTest` and `ChooseHypothesisTest` (assistant), `AlternativesTest`, `PreRollTest`, `VoiceRestartTest` and `HeardLogTest` (app). On the tablet, with the app in user 10, the TV on and the speech engine on "Android on-device". Keep a log running throughout:
+
+```sh
+adb logcat -c
+adb logcat -s Voice AndroidSpeech VoiceService Assistant AndroidRuntime
+```
+
+None of these lines contains what was said: only engines, counts, positions, levels and times.
+
+### Before you start: the list of what it heard
+
+1. Settings → Voice. The last group has **Keep a list of what I heard (on this tablet only)**, off. Switch it on. A row **What I heard · Nothing yet** appears under it.
+2. Open it: "Nothing yet. Say the wake phrase and a request."
+3. `adb shell run-as dev.privateassistant.app --user 10 ls no_backup/heard` shows nothing yet, or `heard.json` once a request has been made. `adb shell run-as dev.privateassistant.app --user 10 ls files` must not list a `heard` folder.
+
+### 1. Alternatives ("Blake" for "play")
+
+1. With something playing on the TV, say "hey computer", wait for the tone, then "play" ten times, a few seconds apart, as the owner says it (pause it by touch in between). Then "pause" ten times, then "mute", "next", "open Netflix" five times each.
+2. After each request the log shows `Voice: Recognised by android in N ms, K alternatives`. Write down K: if it is always 1, Android System Intelligence gives no alternatives on this tablet, and nothing else here can change.
+3. Where K > 1, the next line is `Voice: Chose alternative k of K in N ms`. Write down N (the extra time; expected under 100 ms when k is not 1, about 0 when the top was understood).
+4. Settings → Voice → What I heard: each request shows what was acted on, what else was heard (with Android's scores, if it gives them) and what was done. Count how many times something other than the first was chosen ("Chosen over: …"), and whether each of those was right.
+5. **False actions.** Say these after the wake phrase and check that nothing happens beyond the usual answer, and that What I heard shows the first alternative acted on: "she turned off the lights", "he paused it earlier", "I told him to turn off the TV". Then, without the wake phrase, during a follow-up window (after any spoken answer), say "Blake, come here". Nothing must play.
+6. Record the numbers in the table at the end of this section.
+
+### 2. Voice comes back by itself
+
+Repeat each case twice: once with the screen off and the tablet locked, once with the lock screen showing. Before each, check voice is running (`adb shell dumpsys activity services --user 10 dev.privateassistant.app | grep VoiceService` lists it).
+
+1. **App update.** `adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk`. Do not touch the tablet.
+   - Within about 5 s the log shows `VoiceService: Starting voice after an app update`, then either the service starting, or `Could not start in foreground: …` and `Voice refused in the background; bringing the dashboard forward`.
+   - The screen comes on with the dashboard over the lock screen, and the "Assistant is listening" notification is back. Say the wake phrase: it answers. The screen goes off again after the usual timeout.
+2. **Process restart** (as when Android kills the app for memory). With the screen off (or another app open over the dashboard), kill the process the way the system would: `adb shell pidof dev.privateassistant.app`, then `adb shell run-as dev.privateassistant.app --user 10 kill -9 <pid>`. Do not use `am force-stop`: it also cancels the app's alarms and stops Android from restarting it. Android restarts the voice service by itself within a few seconds (it is sticky): the log shows a new process, then `Could not start in foreground` or the service starting, and `Starting voice after process start` about 3 s after the process started. Then the same as in 1.
+3. **Reboot.** As in "Reboot and power cut" above. After user 10 is unlocked, `Starting voice after a reboot`, then the same as in 1.
+4. **In use.** Unlock the tablet and open another app (for example Settings), then repeat 1. The other app stays in front; a notification says "The wake phrase is not being listened for". Tap it: the dashboard opens, voice starts and the notice goes.
+5. **Not the home app.** In Android's Settings → Apps → Default apps → Home app, choose another launcher, then repeat 1 with the tablet locked. Instead of the dashboard, the same notification appears. Choose "Home" again afterwards.
+6. If in any case the service never starts and nothing is shown, send the log lines from `VoiceService`.
+
+### 3. No lost first word in a follow-up window
+
+Settings → Voice → Listen for a follow-up must be on.
+
+1. Say "hey computer, turn on the kitchen". As soon as the answer ends, without waiting, say "pause the TV". Do it ten times, varying how soon you start: right at the end of the answer, a breath after, and a second after.
+2. Each time the log shows `Voice: Follow-up window: N ms of pre-roll; levels after the answer (rms x1000 per 100 ms): a,b,c,…`. Write down N and the levels. N is the audio from before the window opened that it was given (0–800 ms).
+3. What I heard shows each follow-up's text ("follow-up" in its first line). Count how many kept "pause": before this change "A TV" was typical when starting right away.
+4. **The tablet's own voice.** Ask "what time is it" and stay silent after the answer, ten times. The window must close by itself every time (no second answer, nothing new in What I heard). If one is acted on, write down its text: it is the tablet's own last words, and `FollowUp.ECHO_MS` must not be shortened.
+5. The levels: with a silent room, the first value or two may be higher (the end of the tablet's voice and the room's echo, after the echo canceller), then they settle at the room's level (typically under 5). If they settle by the second value every time, the 300 ms margin has room to spare.
+
+### 4. What it heard: privacy
+
+1. After a few requests, Settings → Voice → What I heard lists them, newest first, each with the time, "follow-up" where it was one, the engine ("Android", or "Moonshine (Android: no match, error 7)" when Android failed), what was acted on and what was done.
+2. The log contains none of the words said: `adb logcat -d | grep -i "<a word you said>"` finds nothing from the app.
+3. Settings → Tablet & privacy → Share diagnostics: the report's Voice line says `what-it-heard list on (N kept)` and the report contains none of the requests. On the What I heard page, **Share diagnostics with this list** gives the same report with a last section, "What it heard", listing them.
+4. **Clear the list** asks first, then the page says "Nothing yet" and `run-as … ls no_backup/heard` is empty.
+5. Make one more request, then switch the setting off on the Voice page: the row disappears, and `no_backup/heard/heard.json` is gone.
+
+### Error 7
+
+Over all of the above, for every request that Android failed (What I heard shows "Moonshine (Android: …, error 7)"), the log has `AndroidSpeech: Recognition error 7 after M partial results`. Write down M: 0 means Android heard nothing usable at all (look at the request's audio level on screen); more than 0 means it had text and gave up at the end.
+
+| Date | Build | Alternatives given (K) | Chosen other than first (right / wrong) | Choose time (ms) | False actions | Follow-up first word kept (of 10) | Pre-roll (ms) | Echo levels | Silent windows closed (of 10) | Error 7 (of N, partials) | Voice back after update / restart / reboot (screen off / on) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | |
 
 ## Goodnight and Do Not Disturb
 
