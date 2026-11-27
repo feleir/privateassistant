@@ -253,7 +253,7 @@ Settings → Voice → Speech → **Spoken answers** lists every voice the assis
 Settings → Voice → Teach it your voice ([WAKE-WORD.md](WAKE-WORD.md)). With the person whose voice it misses, the TV off, standing where they usually talk to the tablet:
 
 1. Before teaching, count: say "hey computer" 10 times at normal pace, a few seconds apart, and note how many wake it (tap Stop or wait for "I didn't hear anything" after each).
-2. Settings → Voice → Teach it your voice → Start. Say the phrase 6 times as prompted, then "Computer", then "The computer is over there.", then a sentence. Note the result sentence and how long "Working out how you say it…" took (the log line `WakeTeach: Taught: N of 6 caught, M spellings, T ms`).
+2. Settings → Voice → Teach it your voice → Start. For each prompt tap **Tap, then say …**, wait for "Listening…", and say it; it stops when you pause (or tap again). Say the phrase 6 times as prompted, then "Computer", then "The computer is over there.", then a sentence. Note the result sentence and how long "Working out how you say it…" took (the log line `WakeTeach: Taught: N of 6 caught, M spellings, T ms`).
 3. Go Home and count again, 10 times. Then 10 times with the TV on at normal volume.
 4. False wakes: leave the TV on for 30 minutes (news or a talk show) with nobody talking to the tablet, and count wakes. Then say ordinary sentences with "computer" in them ("my computer is slow", "a new computer").
 5. If it caught fewer than 8 of 10, turn on "Keep the recordings on this tablet", teach it again (it then uses 12 takes) and count again.
@@ -271,6 +271,18 @@ Run `adb logcat -s Voice WakeTeach` throughout. The lines are counts only:
 - `Wake: caught by the catch-up pass (C of L second looks so far)` each time the second look found the phrase. The wake then comes about 0.7 s after the phrase, with the tone.
 - `WakeTeach: Teaching: a clip for step N sounded like the phrase; asked again` when a "Computer", sentence or talk clip was the phrase.
 - `WakeTeach: Taught: N of M caught, S spellings, T ms` as before.
+- `WakeTeach: Taught stages: …` (from the 2-of-12 fix): how many takes were heard as the phrase, fired at all, cleared the standard bar and were caught, and how many negatives fired over the standard bar. A low "caught" with a high "over the standard bar" is a calibration fault, not the voice.
+
+### Tap, then talk, and the 2-of-12 fix (28 November, later)
+
+[WAKE-WORD.md](WAKE-WORD.md), "Tonight's 2 of 12". Unit tests: `TapTakeTest`, `PersonalWakeTest` (`theOwnersTakesAtTheWideBeamAreCaughtThoughTheirOwnSentenceScoresHigh`), `TeachFlowTest`. On the Mac: `voice-lab/teach_check.py before|after`.
+
+1. Teach it again with "Keep the recordings" on. Each prompt waits for the tap: nothing happens until **Tap, then say “Hey computer”**, then "Listening…" and the level bar show. Say it and pause: it moves on by itself.
+2. On one take, tap, keep talking for a while, and tap **Tap when you've finished**: it ends there ("That was longer than …" if it ran past 4 s).
+3. Tap and say nothing: after about 8 s, "I didn't hear anything. Say it again."
+4. Start a take very quickly after the tap: the take is not clipped (0.3 s of pre-roll).
+5. Note the result (expected: 11 or 12 of 12, standard spelling only) and the `Taught stages` line.
+6. If a teaching says "Caught only …", check `run-as dev.privateassistant.app --user 10 ls no_backup/wake/recordings` still lists the takes and a `phrase.txt`.
 
 1. **Before teaching again** (the old profile is ignored, so this is the standard spelling at the wider search), from where the owner usually stands, with the TV off: 10 × "hey computer" a few seconds apart, each after a pause of 2 s or more (tap Stop after each wake). Count wakes, and how many were the catch-up pass's (the C in the log line rises).
 2. **Right after an answer.** Ask something short ("what time is it"), and say "hey computer" again 1–2 s after the answer ends and the follow-up window closes. Do it 10 times. Before this build, this was the most likely moment to land in the blind slot.

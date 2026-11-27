@@ -3,6 +3,7 @@ package dev.privateassistant.app.voice.wake
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import dev.privateassistant.app.data.DurableFiles
+import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -51,6 +52,13 @@ data class PersonalWake(
  * standard spelling ([standardIndex]), which keeps the default bar (null) for the rest of the household. A kept line's
  * bar sits midway between its loudest negative and the weakest take it separates safely, not below [T_MIN] unless that
  * take needs it, and never above [T_MAX].
+ *
+ * The standard spelling is the exception to "loudest negative": it listens at its default bar ([standardBar]) for the
+ * whole household and one person's takes can only lower it (WakeKeywords.file), so a negative louder than that wakes it
+ * whether or not anyone taught it. Its takes are measured against the lower of its loudest negative and a margin below
+ * that bar, which is what the detector listens with; a bar midway that would be at or above the default stays the
+ * default (null). Without this the owner's own "The computer is over there.", which scores 0.53 on the standard spelling
+ * at the wide beam, turned 12 good takes into "Caught 2 of 12" (docs/WAKE-WORD.md).
  */
 object WakeCalibration {
     const val MARGIN = 0.04f
@@ -67,20 +75,23 @@ object WakeCalibration {
 
     class Result(val thresholds: Map<Int, Float?>, val caught: Int, val givenUp: Set<Int>)
 
-    fun calibrate(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int = 0): Result {
+    fun calibrate(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int = 0, standardBar: Float? = null): Result {
         val excluded = HashSet<Int>()
         while (true) {
-            val r = calibrateOnce(pos, neg, standardIndex, excluded)
+            val r = calibrateOnce(pos, neg, standardIndex, excluded, standardBar)
             val low = r.thresholds.filter { (l, t) -> l != standardIndex && t != null && t < PERSONAL_MIN }.keys
             if (low.isEmpty()) return r
             excluded += low
         }
     }
 
-    private fun calibrateOnce(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int, excluded: Set<Int>): Result {
+    private fun calibrateOnce(pos: List<List<Float>>, neg: List<List<Float>>, standardIndex: Int, excluded: Set<Int>, standardBar: Float?): Result {
         val lines = pos.size
         val takes = pos.firstOrNull()?.size ?: 0
-        val loudest = List(lines) { l -> neg.getOrNull(l)?.maxOrNull() ?: 0f }
+        val loudest = List(lines) { l ->
+            val n = neg.getOrNull(l)?.maxOrNull() ?: 0f
+            if (l == standardIndex && standardBar != null) minOf(n, standardBar - MARGIN) else n
+        }
         val candidates = (0 until lines).filter { it !in excluded }
         val owner = HashMap<Int, Int>()
         val givenUp = HashSet<Int>()
@@ -93,8 +104,8 @@ object WakeCalibration {
             // A line is kept when it catches some take best; its bar then comes from every take it separates safely.
             if (l !in owner.values) continue
             val weakest = (0 until takes).map { pos[l][it] }.filter { it - loudest[l] >= 2 * MARGIN }.min()
-            val t = maxOf((loudest[l] + weakest) / 2, minOf(T_MIN, weakest - MARGIN))
-            thresholds[l] = minOf(t, T_MAX)
+            val t = minOf(maxOf((loudest[l] + weakest) / 2, minOf(T_MIN, weakest - MARGIN)), T_MAX)
+            thresholds[l] = if (l == standardIndex && standardBar != null && t >= standardBar) null else t
         }
         if (standardIndex !in thresholds) thresholds[standardIndex] = null
         return Result(thresholds, owner.size, givenUp)
@@ -123,7 +134,8 @@ interface WakeModel {
     /** The spellings the model hears in [audio] (as keyword-file pieces), e.g. by greedy and by beam search. */
     fun heard(audio: FloatArray): List<String>
 
-    fun fires(audio: FloatArray, tokens: String, threshold: Float): Boolean
+    /** Whether [tokens] at [threshold] fires on [audio] fed to a fresh spotter stream after [lead] samples of silence. */
+    fun fires(audio: FloatArray, tokens: String, threshold: Float, lead: Int): Boolean
 }
 
 /** The spellings worth listening for: how the model heard the takes, when it heard them that way more than once. */
@@ -197,6 +209,14 @@ object WakeTraining {
     /** How many times the flow asks for the phrase. */
     const val TAKES = 6
 
+    /**
+     * The starts a negative is scored at, in samples of silence before it: a fresh stream, and half a second and a second
+     * into the spotter's 1.6 s reset cycle. At the wide beam the owner's "computer" sentences never fire on a fresh stream
+     * but score up to 0.6 on the standard spelling 0.4-1.2 s into the cycle, where the always-on stream may well meet
+     * them (docs/WAKE-WORD.md, "Tonight's 2 of 12"); a negative counts at its worst start.
+     */
+    val NEGATIVE_LEADS = listOf(0, SAMPLE_RATE / 2, SAMPLE_RATE)
+
     fun worthKeeping(caught: Int, takes: Int): Boolean = caught * 2 > takes
 
     fun summary(caught: Int, takes: Int, spellings: Int): String = when {
@@ -206,11 +226,38 @@ object WakeTraining {
         else -> "Caught $caught of $takes. It is now tuned to your voice."
     }
 
-    class Outcome(val profile: PersonalWake?, val caught: Int, val takes: Int, val message: String)
+    class Outcome(val profile: PersonalWake?, val caught: Int, val takes: Int, val message: String, val stages: Stages)
+
+    /**
+     * How many takes got through each stage of [analyse], counts only (never audio or what was heard), for the log: a low
+     * "caught" then shows where the takes were lost. [overStandardBar]: takes the standard spelling fires on at the bar it
+     * listens with; [negativesOverStandardBar]: the user's other clips and the carrier sentences it fires on there.
+     */
+    data class Stages(
+        val takes: Int,
+        val heardAsPhrase: Int,
+        val spellingsTried: Int,
+        val fired: Int,
+        val overStandardBar: Int,
+        val caught: Int,
+        val spellingsKept: Int,
+        val negatives: Int,
+        val leftOut: Int,
+        val negativesOverStandardBar: Int,
+    ) {
+        fun summary(): String =
+            "$takes takes: $heardAsPhrase heard as the phrase, $fired fired, $overStandardBar over the standard bar, $caught caught; " +
+                "spellings $spellingsTried tried, $spellingsKept kept; negatives $negatives ($leftOut left out as the phrase), " +
+                "$negativesOverStandardBar over the standard bar"
+    }
+
+    /** The standard spelling's default bar at the middle of the slider, where the calibrated bars are measured. */
+    fun standardBar(standard: String): Float = WakeKeywords.defaultThreshold(0.5f, standard.split(' ').size)
 
     /** True when the model hears [audio] as exactly the [standard] spelling (by greedy or by beam search). */
-    fun heardAsPhrase(model: WakeModel, audio: FloatArray, standard: String): Boolean =
-        model.heard(audio).any { it.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ") == standard }
+    fun heardAsPhrase(model: WakeModel, audio: FloatArray, standard: String): Boolean = model.heard(audio).any { normalise(it) == standard }
+
+    private fun normalise(tokens: String) = tokens.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ")
 
     /**
      * From the user's [takes] of [phrase] and their [others] (ordinary talk, the phrase's last word alone and in a
@@ -235,17 +282,32 @@ object WakeTraining {
         val lines = listOf(standard) + WakeVariants.choose(heard, standard)
         val clips = takes + others
         var done = 0
-        fun score(clip: FloatArray, line: String) = WakeCalibration.highest { model.fires(clip, line, it) }.also {
+        // A take as the catch-up pass hears a phrase the always-on stream missed: a fresh stream, the take as cut (it
+        // starts 0.3 s before the speech), clear of any blind slot. A negative at its worst start (NEGATIVE_LEADS).
+        fun score(clip: FloatArray, line: String, leads: List<Int>) = WakeCalibration.highest { t -> leads.any { model.fires(clip, line, t, it) } }.also {
             done++
             progress(done.toFloat() / (lines.size * clips.size))
         }
-        val pos = lines.map { l -> takes.map { score(it, l) } }
-        val neg = lines.map { l -> others.map { score(it, l) } }
-        val r = WakeCalibration.calibrate(pos, neg)
+        val pos = lines.map { l -> takes.map { score(it, l, listOf(0)) } }
+        val neg = lines.map { l -> others.map { score(it, l, NEGATIVE_LEADS) } }
+        val bar = standardBar(standard)
+        val r = WakeCalibration.calibrate(pos, neg, standardBar = bar)
         val chosen = r.thresholds.entries.sortedBy { it.key }.map { (l, t) -> WakeLine(lines[l], t) }
         val profile = PersonalWake(phrase, standard, chosen, takes.size, r.caught, now, beam = WakeKeywords.BEAM)
         val keep = worthKeeping(r.caught, takes.size)
-        return Outcome(profile.takeIf { keep }, r.caught, takes.size, summary(r.caught, takes.size, profile.spellings))
+        val stages = Stages(
+            takes = takes.size,
+            heardAsPhrase = heard.count { h -> h.any { normalise(it) == standard } },
+            spellingsTried = lines.size - 1,
+            fired = takes.indices.count { p -> lines.indices.any { pos[it][p] > 0f } },
+            overStandardBar = pos[0].count { it >= bar },
+            caught = r.caught,
+            spellingsKept = profile.spellings,
+            negatives = others.size,
+            leftOut = allOthers.size - others.size,
+            negativesOverStandardBar = neg[0].count { it >= bar },
+        )
+        return Outcome(profile.takeIf { keep }, r.caught, takes.size, summary(r.caught, takes.size, profile.spellings), stages)
     }
 }
 
@@ -273,7 +335,12 @@ class PersonalWakeStore(private val dir: File) {
      * changed) is stale and is deleted, recordings and all: they are of the old phrase.
      */
     fun forPhrase(phrase: String, standardTokens: String): PersonalWake? {
-        val p = load() ?: return null
+        val p = load()
+        if (p == null) {
+            // Recordings from a teaching that made no profile, of another phrase: of no use now.
+            if (recordingsPhrase().let { it != null && it != phrase }) deleteRecordings()
+            return null
+        }
         if (p.appliesTo(phrase, standardTokens)) return p
         reset()
         return null
@@ -287,12 +354,23 @@ class PersonalWakeStore(private val dir: File) {
 
     val hasRecordings: Boolean get() = recordingsDir.listFiles { f -> f.extension == "pcm" }?.isNotEmpty() == true
 
-    /** Replaces the kept recordings with these takes of the phrase ([phrase]) and of ordinary talk ([other]). */
-    fun keepRecordings(phrase: List<FloatArray>, other: List<FloatArray>) {
+    /**
+     * Replaces the kept recordings with these takes of [wakePhrase] ([phrase]) and of ordinary talk ([other]). Kept also
+     * when teaching made no profile, so they record which phrase they are of (`phrase.txt`).
+     */
+    fun keepRecordings(wakePhrase: String, phrase: List<FloatArray>, other: List<FloatArray>) {
         deleteRecordings()
         recordingsDir.mkdirs()
         phrase.forEachIndexed { i, a -> File(recordingsDir, "phrase-$i.pcm").writeBytes(pcm16(a)) }
         other.forEachIndexed { i, a -> File(recordingsDir, "other-$i.pcm").writeBytes(pcm16(a)) }
+        File(recordingsDir, PHRASE_FILE).writeText(wakePhrase, Charsets.UTF_8)
+    }
+
+    /** Which wake phrase the kept recordings are of; those kept before they said so are the profile's. Null when none. */
+    fun recordingsPhrase(): String? {
+        if (!hasRecordings) return null
+        return runCatching { File(recordingsDir, PHRASE_FILE).takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull()
+            ?: load()?.phrase
     }
 
     /** The kept recordings: (takes of the phrase, ordinary talk). */
@@ -306,6 +384,10 @@ class PersonalWakeStore(private val dir: File) {
     fun deleteRecordings() {
         recordingsDir.listFiles()?.forEach { it.delete() }
         recordingsDir.delete()
+    }
+
+    private companion object {
+        const val PHRASE_FILE = "phrase.txt"
     }
 
     private fun pcm16(a: FloatArray): ByteArray {

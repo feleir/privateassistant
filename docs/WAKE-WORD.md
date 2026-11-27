@@ -109,7 +109,7 @@ What this says:
 **Settings → Voice → Teach it your voice** (`ui/TeachWake.kt`, `voice/wake/`; screenshots `docs/ux/proposed/86-teach-*.png`).
 
 1. **Intro.** "If it doesn't wake when you say “Hey computer”, teach it how you say it. You say the phrase 6 times, then a few words. It takes about two minutes." It has a Start button and a switch, **Keep the recordings on this tablet**, off by default: "Teaching it again then adds to them. They never leave the tablet."
-2. **Takes.** The screen shows "Take 3 of 6" and "Say “Hey computer”" with a live level bar. "Say the last one again" re-records the previous take, and "Stop" leaves without changing anything.
+2. **Takes.** The screen shows "Take 3 of 6" and "Say “Hey computer”" with a big button, **Tap, then say “Hey computer”**. Nothing is recorded until the tap. Then it shows "Listening…" with a live level bar, and the take ends when the speaker pauses or at a second tap ("Tap when you've finished"). "Say the last one again" re-records the previous take, and "Stop" leaves without changing anything.
    - Nothing heard gives "I didn't hear anything. Say it again."
    - A take over 4 s gives "That was longer than “Hey computer”. Say just the phrase."
    - Then come "Now say just “Computer”", "Now say “The computer is over there.”" and "Now say anything, the way you talk in the kitchen" (this last one can be skipped).
@@ -121,7 +121,7 @@ What this says:
    - "Caught only 2 of 6, so nothing was changed. Try again closer to the tablet, with the TV off." (with a Try again button)
 5. **Once taught.** The Voice page row says "Taught", and the page says, for example, "Taught: it caught 6 of 6, and it also listens for 2 more ways you say it." It offers **Teach it again**, **Reset to standard** (asks first, then deletes the personal spellings and any recordings) and **Delete my recordings** (keeps what was learnt).
 
-**How it fits the voice loop.** Takes are recorded by the voice loop itself (`VoiceController.beginTeaching` / `recordTake` / `endTeaching`). It uses the same `AudioRecord` (VOICE_COMMUNICATION, with the echo canceller and noise suppressor) and the same Silero voice detection that listening uses. So the takes sound exactly like what the detector hears, and the microphone is never opened twice. While teaching, the wake phrase is not listened for, and the detector is reset afterwards.
+**How it fits the voice loop.** Takes are recorded by the voice loop itself (`VoiceController.beginTeaching` / `recordTake` / `finishTake` / `endTeaching`, with `TapTake`). Between takes the microphone audio only fills a 0.3 s ring, so a take starts at the tap with 0.3 s of pre-roll, and a phrase begun just before the tap registers is not clipped. It uses the same `AudioRecord` (VOICE_COMMUNICATION, with the echo canceller and noise suppressor) and the same Silero voice detection that listening uses. So the takes sound exactly like what the detector hears, and the microphone is never opened twice. While teaching, the wake phrase is not listened for, and the detector is reset afterwards.
 
 The analysis runs off the main thread with its own small instances of the wake model (`SherpaWakeModel`, about 20 MB, released afterwards). The voice loop then restarts and writes the keyword file from the standard spelling plus the profile (`WakeKeywords.file`), for example:
 
@@ -137,7 +137,7 @@ The analysis runs off the main thread with its own small instances of the wake m
 **Where audio lives.**
 
 - **Recordings off (the default):** the takes exist only in memory during teaching. Only `personal.json` is saved: the spellings and bars, no audio.
-- **Recordings on:** the user's takes (16-bit PCM, about 32 KB a second) are kept in Android's no-backup folder, `noBackupFilesDir/wake/recordings/`, and are not included in any backup (the app has `allowBackup="false"` as well). "Teach it again" then calibrates on up to 18 takes from all sessions. "Delete my recordings", "Reset to standard", turning the switch off, and changing the wake phrase each delete the files.
+- **Recordings on:** the user's takes (16-bit PCM, about 32 KB a second) are kept in Android's no-backup folder, `noBackupFilesDir/wake/recordings/`, and are not included in any backup (the app has `allowBackup="false"` as well). "Teach it again" then calibrates on up to 18 takes from all sessions. They are kept also when teaching made no profile ("Caught only …"), with a `phrase.txt` saying which phrase they are of, so the next teaching adds to them and a poor result can be looked into. "Delete my recordings", "Reset to standard", turning the switch off, and changing the wake phrase each delete the files.
 
 Nothing is sent anywhere, and the logs carry only counts and times.
 
@@ -313,13 +313,68 @@ Steps 1–3 shipped together.
 - **The catch-up pass.** `WakeCatchUp` (pipeline, plain Kotlin) is fed what the idle loop feeds the spotter, through the idle loop's own Silero. Listening resets that Silero at every turn, so the catch-up pass starts afresh too. When a stretch of 0.4–3 s of speech closes without a wake, `WakeDetector.check` runs it, from 0.3 s before it, through a fresh stream of the same spotter: the same model, keyword lines and bars. A hit starts listening exactly as a wake does, with the seed and the phrase's end, so a command said in the same breath is kept. It never runs while the tablet talks or while teaching. The log says `Wake: caught by the catch-up pass (C of L second looks so far)`, counts only. `WakeCatchUpTest` checks it against a fake spotter that has the real one's blind slot.
 - **Teaching:**
   - A "Computer", sentence or talk clip that the wake model hears as exactly the phrase is asked for again ("That sounded like “Hey computer”. Say just “Computer”."). One from earlier kept recordings is left out of the negatives.
-  - Every clip is scored after 2 s of silence, as a phrase said in a quiet kitchen is heard. That is also clear of the blind slot.
+  - Every clip is scored after 2 s of silence, as a phrase said in a quiet kitchen is heard. That is also clear of the blind slot. (This was wrong, and was replaced the same night: see "Tonight's 2 of 12" below.)
   - A personal spelling is kept only if its bar is at least the standard spelling's default of 0.25 (`WakeCalibration.PERSONAL_MIN`). A lower one is dropped, and its takes go to the other spellings or are given up.
   - Profiles record the beam they were taught at. One from before (the tablet's, with `▁TAKE ▁COMP U TER` at 0.37 and the standard spelling at 0.20, saved without the field) is not listened with, and the Voice page says "Teach it again".
 
 **Does the owner need to teach again after installing? Yes, once.** Until then the tablet listens for the standard spelling at beam 16 with the catch-up pass, which is A8 above: 81 % in the Mac conditions. With "Keep the recordings" on, teaching again uses the old takes too. The misplaced seventh "hey computer" in them is now left out of the negatives, and the old personal spelling is measured again at the new beam.
 
 Ignoring the old profile is measured, not assumed (`wake_compare.py run tablet`). The tablet's profile at beam 16 catches 145 of 196, but fires on 11 of the owner's 56 non-phrase clips, against 3 for the standard spelling alone (A4). Those are mostly "The computer is over there." in the noisy conditions. The profile's own bar of 0.37 was set at beam 4, where that spelling scored lower on those clips. With the standard spelling at 0.25 instead of 0.20 it is the same (142 caught, 11 false). Its 145 is also flattered, because it was taught on these very takes. Teaching again at beam 16 measures the spelling on the owner's "computer" clips at the same beam, and drops it if it cannot be kept above them.
+
+### Tonight's 2 of 12, and the fix (28 November 2026)
+
+The owner taught it again on the tablet with "Keep the recordings" on: the 6 takes kept from the first session plus 6 new ones. The log said `WakeTeach: Taught: 2 of 12 caught, 0 spellings, 78362 ms`, so no profile was saved, and the 6 new takes were lost: recordings were kept only with a profile.
+
+**It was the scoring, not the owner's voice, the recording, or speech-to-text.**
+
+- **Teaching never uses the recogniser.** The wake model's own encoder, decoder and joiner, decoded greedily and by beam search, hear the takes as spellings (`SherpaWakeModel.heard`). Its keyword spotter scores them (`fires`). Moonshine and Android's recogniser are not involved.
+- **The recordings are read back correctly.** They are 16-bit little-endian at 16 kHz, written ×32767 and read ÷32768. The mirror below reads the same files and reproduces the low count from them.
+- **The mirror.** `voice-lab/teach_check.py` mirrors `WakeTraining.analyse` and `SherpaWakeModel` exactly: beam 16, 2 s of silence before each clip, 100 ms pieces, the bars searched by halving, the spellings heard twice, `PERSONAL_MIN`, and the carrier sentences in Cori's voice. On the first session's clips it gives **2 of 6**. On those clips twice, the nearest set to tonight's, it gives **4 of 12**; the tablet's new takes are lost, so 2 of 12 cannot be checked exactly. With the misplaced seventh take relabelled as a take (7 takes), it gives **3 of 7**. The "all 7 takes caught" of the comparison above was measured at beam 4 with no silence before the clips.
+
+**The cause.** Two things combined.
+
+1. **The 2 s lead lands every negative where the spotter fires on it.** At beam 16, a clip's score depends on where it starts in the spotter's 1.6 s reset cycle (`teach_check.py phases`, 0–3.2 s of silence in 0.1 s steps):
+
+   | Clip, standard spelling | Starts at which it fires at or over 0.25 (of 33) | Score at a 2 s lead |
+   |---|---|---|
+   | Each of the 6 takes | 27–29; under 0.25 only at 1.1–1.5 s and 2.7–3.1 s, the blind slot | 0.43–0.70 |
+   | "The computer is over there." (owner) | 8, at 0.4–0.8 s and 2.0–2.4 s | **0.53** |
+   | "Computer. The computer is over there." (owner) | 14, at 0.5–1.2 s and 2.1–2.8 s | 0 |
+   | 9 of the 28 carrier sentences | 2–16 each (up to 0.63), at 0.4–1.2 s and 2.0–2.8 s | up to 0.45 |
+   | Any negative on a fresh stream (0–0.3 s) | never | – |
+
+   On a fresh stream no "computer" sentence fires. 0.4–1.2 s into a cycle, the standard spelling hears "the computer" as "hey computer" at up to 0.6. 2 s of silence is 0.4 s into the second cycle, so every negative was scored at its worst. At beam 4 none of them fires at any start, which is why the first session's 4 of 6 did not show it.
+
+2. **The standard spelling was measured against its loudest negative.** Calibration counted a take only if it beat the loudest negative by 0.08. That meant 0.61 for the standard spelling, whose loudest negative was 0.53, and 0.63 for `▁TAKE ▁COMP U TER` (0.55). Only 2 of the 6 takes reached those. But the standard spelling listens at its default bar (0.25 at the slider's middle) for the whole household, and one person's takes can only lower it (`WakeKeywords.file`). A negative over 0.25 wakes it whether or not anyone taught it. So the live detector catches all six takes, and the calibration said 2 of 6.
+
+The blind slot itself (suspect 1) did not cost a take here: at a 2 s lead every take starts 2.3 s in, clear of it. The unit and format suspect (3) is ruled out above.
+
+**The fix** (`WakeCalibration`, `WakeTraining.analyse`, `SherpaWakeModel.fires`):
+
+- **The standard spelling counts a take against the bar it listens with.** Its takes are measured against the lower of its loudest negative and a margin below its default bar (`WakeTraining.standardBar`). A bar midway at or above the default stays the default. Personal spellings are still measured against their loudest negative, and need at least 0.25 as before.
+- **Takes are scored as the catch-up pass hears them.** That is a fresh stream with the take as cut (0.3 s before the speech) and 0.6 s after it, as `WakeDetector.check`. It is never in the blind slot, and it is a look the live detector gives every short phrase the always-on stream missed. So a take counted as caught is one the tablet catches.
+- **Negatives are scored at their worst of three starts**: a fresh stream, and 0.5 s and 1 s of silence (`WakeTraining.NEGATIVE_LEADS`). The always-on stream meets ordinary talk anywhere in its cycle, so a personal spelling's bar must clear the negative wherever it lands.
+
+**Cost.** A take is now run without the 2 s of silence, about half the audio per run. A negative is run up to three times, but most carrier sentences never fire, so they cost only the floor check at each start. The time on the tablet (78 s tonight) has not been measured since. The `Taught:` log line gives it.
+
+**Numbers on the owner's takes** (`teach_check.py before|after`):
+
+| Set | Before (a4e8aa3) | After |
+|---|---|---|
+| First session: 6 takes, its 3 other clips, 28 carriers | 2 of 6 | **6 of 6**, standard spelling at the default bar |
+| The same twice (12 takes), close to tonight's | 4 of 12 | **12 of 12**, standard spelling at the default bar |
+| 7 takes (the misplaced one relabelled) | 3 of 7 | **7 of 7**, standard spelling at the default bar |
+
+After the fix, `▁TAKE ▁COMP U TER` is not kept. Its loudest negative scores 0.57–0.69 at its worst start, as high as its takes. That is right at beam 16: the standard spelling alone already catches every take (0.47–0.70 on a fresh stream). The comparison above (A4, A8) measured that the wide beam with the standard spelling is most of the gain anyway.
+
+**Now kept, so it can be diagnosed next time:**
+
+- With "Keep the recordings" on, the recordings are kept also when teaching made no profile. The next teaching adds to them.
+- The log has a second line, counts only: `WakeTeach: Taught stages: 12 takes: H heard as the phrase, F fired, B over the standard bar, C caught; spellings T tried, K kept; negatives N (L left out as the phrase), O over the standard bar; P takes and Q other clips from before, R carriers`. A low C with a high B is a calibration problem. A low F or B is the recording or the voice.
+
+**Tap, then talk.** Each take now starts with a tap on **Tap, then say “…”**, for the phrase and for the "Computer", sentence and talk steps alike. The tap starts the recording with 0.3 s of pre-roll (`TapTake`). It ends when the speaker pauses, as before, or at a second tap. "Listening…" and the level bar show while it records. Redo, Skip and Stop work as before. The owner no longer has to start speaking within an 8 s window, and nothing is recorded while the prompt is read.
+
+**What the owner does after installing:** teach it once more (6 takes) with "Keep the recordings" on. The first session's 6 takes are still kept on the tablet, because tonight's teaching saved nothing, so it calibrates on 12. Expect "Caught 11 of 12" or "12 of 12", with the standard spelling only. If it says fewer, the stages line in the log shows where they were lost.
 
 ### How many more takes would settle it
 
@@ -373,6 +428,7 @@ $PY voice-lab/wake_compare.py teach                                # labels, the
 $PY voice-lab/wake_compare.py run baseline 4                       # also: beam, catchup, twostage
 $PY voice-lab/oww_train.py features && $PY voice-lab/oww_train.py train synth && $PY voice-lab/oww_train.py train owner
 $PY voice-lab/wake_compare.py run oww 4 && $PY voice-lab/wake_compare.py report
+$PY voice-lab/teach_check.py before; $PY voice-lab/teach_check.py after; $PY voice-lab/teach_check.py phases   # the app's teaching, mirrored
 $PY voice-lab/kws_dead_zone.py; $PY voice-lab/kws_feed_size.py; $PY voice-lab/kws_blind_cause.py; $PY voice-lab/wake_cost.py HEAD.onnx
 ```
 

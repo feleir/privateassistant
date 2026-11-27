@@ -109,20 +109,33 @@ class TeachWakeScreenshotTest {
         open()
         teachPage()
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true, level = 0.55f))
-        graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "3 of 6", step = 3, steps = 9, canRedo = true))
+        // Waiting for the tap: nothing is recorded yet, and there is no "Listening…".
+        graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "3 of 6", step = 3, steps = 9, canRedo = true, tap = "Tap, then say “Hey computer”"))
         assertNotCut(compose.onAllNodesWithText("Say “Hey computer”")[0], "The prompt")
         compose.onNodeWithText("Take 3 of 6").assertIsDisplayed()
+        assertNotCut(compose.onNodeWithText("Tap, then say “Hey computer”"), "The tap button")
+        compose.onNodeWithText("Say the last one again").assertIsDisplayed()
+        none("Listening…")
+        shot("86-teach-tap")
+        // After the tap: it says it is listening, shows how loud, and a second tap ends the take.
+        graph.wakeTeacher.showForPreview(
+            TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "3 of 6", step = 3, steps = 9, canRedo = true, tap = "Tap, then say “Hey computer”", listening = true),
+        )
+        compose.onNodeWithText("Listening…").assertIsDisplayed()
+        compose.onNodeWithText("Tap when you've finished").assertIsDisplayed()
+        none("Tap, then say “Hey computer”")
         compose.onNodeWithText("Say the last one again").assertIsDisplayed()
         shot("86-teach-take")
         graph.wakeTeacher.showForPreview(
-            TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "4 of 6", step = 4, steps = 9, canRedo = true, notice = "That was longer than “Hey computer”. Say just the phrase."),
+            TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "4 of 6", step = 4, steps = 9, canRedo = true, tap = "Tap, then say “Hey computer”", notice = "That was longer than “Hey computer”. Say just the phrase."),
         )
         assertNotCut(compose.onNodeWithText("That was longer than “Hey computer”. Say just the phrase."), "The reason")
         shot("86-teach-take-again")
         graph.wakeTeacher.showForPreview(
-            TeachUi(TeachUi.Stage.RECORDING, prompt = "Now say anything, the way you talk in the kitchen", progress = "Almost done", step = 9, steps = 9, canRedo = true, skippable = true),
+            TeachUi(TeachUi.Stage.RECORDING, prompt = "Now say anything, the way you talk in the kitchen", progress = "Almost done", step = 9, steps = 9, canRedo = true, skippable = true, tap = "Tap, then say anything"),
         )
         assertNotCut(compose.onNodeWithText("Now say anything, the way you talk in the kitchen"), "The last prompt")
+        compose.onNodeWithText("Tap, then say anything").assertIsDisplayed()
         compose.onNodeWithText("Skip").assertIsDisplayed()
         shot("86-teach-talk")
     }
@@ -131,8 +144,9 @@ class TeachWakeScreenshotTest {
     fun largeTextKeepsThePromptWhole() {
         open(fontScale = 1.5f)
         teachPage()
-        graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RECORDING, prompt = "Now say “The computer is over there.”", progress = "Almost done", step = 8, steps = 9, canRedo = true))
+        graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RECORDING, prompt = "Now say “The computer is over there.”", progress = "Almost done", step = 8, steps = 9, canRedo = true, tap = "Tap, then say “The computer is over there.”"))
         assertNotCut(compose.onNodeWithText("Now say “The computer is over there.”"), "The prompt at 150 %")
+        assertNotCut(compose.onNodeWithText("Tap, then say “The computer is over there.”"), "The tap button at 150 %")
         shot("86-teach-large-text")
     }
 

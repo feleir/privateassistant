@@ -11,6 +11,7 @@ import dev.privateassistant.core.WakePhraseTokenizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,10 @@ data class TeachUi(
     val notice: String? = null,
     val canRedo: Boolean = false,
     val skippable: Boolean = false,
+    /** The big button that starts the take ("Tap, then say “Hey computer”"). */
+    val tap: String = "",
+    /** A take is being recorded: from the tap until the pause or a second tap. */
+    val listening: Boolean = false,
     /** 0–1 while working out how the takes sound. */
     val working: Float = 0f,
     val result: String? = null,
@@ -74,7 +79,10 @@ class WakeTeacher(
 
     private var job: Job? = null
     private var flow: TeachFlow? = null
-    private var action: Action? = null
+    @Volatile private var action: Action? = null
+
+    // Wakes the flow waiting for a tap: a tap on the big button, or Redo or Skip before any take was started.
+    private val taps = Channel<Unit>(Channel.CONFLATED)
 
     private enum class Action { REDO, SKIP }
 
@@ -108,8 +116,17 @@ class WakeTeacher(
             }
             try {
                 while (!f.done) {
+                    // Each take starts with a tap (TapTake): nothing is recorded while the owner reads the prompt.
+                    // A tap left over from Redo or Skip during the last take is not a tap for this one.
+                    taps.tryReceive()
                     publish(f, notice)
-                    val audio = voice.recordTake()
+                    taps.receive()
+                    val audio = if (action == null) {
+                        publish(f, null, listening = true)
+                        voice.recordTake()
+                    } else {
+                        null
+                    }
                     if (audio == null && action == null && !voice.recordingTakes) {
                         // The voice loop stopped (switched off, or the microphone failed): nothing more can be recorded.
                         _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice stopped, so nothing was changed.")
@@ -136,7 +153,7 @@ class WakeTeacher(
         }
     }
 
-    private fun publish(f: TeachFlow, notice: String?) {
+    private fun publish(f: TeachFlow, notice: String?, listening: Boolean = false) {
         val step = f.current ?: return
         _ui.value = TeachUi(
             stage = TeachUi.Stage.RECORDING,
@@ -147,18 +164,27 @@ class WakeTeacher(
             notice = notice,
             canRedo = f.canRedo,
             skippable = step.skippable,
+            tap = step.tap,
+            listening = listening,
         )
+    }
+
+    /** The big button: the first tap starts the take, a second one while it records ends it with what was said. */
+    fun tap() {
+        if (_ui.value.listening) voice.finishTake() else taps.trySend(Unit)
     }
 
     /** Says the previous recording again. */
     fun redo() {
         action = Action.REDO
         voice.cancelTake()
+        taps.trySend(Unit)
     }
 
     fun skip() {
         action = Action.SKIP
         voice.cancelTake()
+        taps.trySend(Unit)
     }
 
     /** Stops teaching without changing anything. */
@@ -177,8 +203,9 @@ class WakeTeacher(
     private suspend fun analyse(phrase: String, newTakes: List<FloatArray>, newOthers: List<FloatArray>) {
         _ui.value = TeachUi(stage = TeachUi.Stage.WORKING)
         val keep = settings.value.keepWakeRecordings
-        // With recordings kept, earlier sessions count too: teaching it again adds to what it knows.
-        val earlier = keep && store.load()?.phrase == phrase
+        // With recordings kept, earlier sessions count too (also one that made no profile): teaching it again adds to
+        // what it knows.
+        val earlier = keep && withContext(Dispatchers.IO) { store.recordingsPhrase() } == phrase
         val (oldTakes, oldOthers) = if (earlier) withContext(Dispatchers.IO) { store.recordings() } else emptyList<FloatArray>() to emptyList()
         val takes = (oldTakes + newTakes).takeLast(MAX_TAKES)
         val others = (oldOthers + newOthers).takeLast(MAX_OTHERS)
@@ -198,6 +225,8 @@ class WakeTeacher(
                 }.also {
                     // Counts and time only, never audio or what was said.
                     Log.i(TAG, "Taught: ${it.caught} of ${it.takes} caught, ${it.profile?.spellings ?: 0} spellings, ${(System.nanoTime() - started) / 1_000_000} ms")
+                    // Stage by stage, so a low count shows where the takes were lost; and how many were kept from before.
+                    Log.i(TAG, "Taught stages: ${it.stages.summary()}; ${oldTakes.size} takes and ${oldOthers.size} other clips from before, ${carriers.size} carriers")
                 }
             } finally {
                 model.release()
@@ -209,7 +238,8 @@ class WakeTeacher(
         }
         withContext(Dispatchers.IO) {
             outcome.profile?.let { store.save(it) }
-            if (keep && outcome.profile != null) store.keepRecordings(takes, others) else if (!keep) store.deleteRecordings()
+            // Kept whether or not a profile came of it: a poor result can then be added to, and looked into.
+            if (keep) store.keepRecordings(phrase, takes, others) else store.deleteRecordings()
         }
         refresh()
         if (outcome.profile != null) voice.restart()

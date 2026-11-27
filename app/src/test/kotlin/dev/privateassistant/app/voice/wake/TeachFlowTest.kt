@@ -22,6 +22,16 @@ class TeachFlowTest {
         assertEquals("1 of 6", flow.progress)
     }
 
+    /** Each take starts with a tap (TapTake): the big button says what to say once it is tapped, for every step alike. */
+    @Test
+    fun everyStepIsStartedByATapThatSaysWhatToSay() {
+        val flow = TeachFlow("hey computer")
+        assertEquals("Tap, then say “Hey computer”", flow.steps[0].tap)
+        assertEquals("Tap, then say “Computer”", flow.steps[6].tap)
+        assertEquals("Tap, then say “The computer is over there.”", flow.steps[7].tap)
+        assertEquals("Tap, then say anything", flow.steps[8].tap)
+    }
+
     @Test
     fun eachRecordingMovesOnAndTheLastCanBeSaidAgain() {
         val flow = TeachFlow("hey computer")

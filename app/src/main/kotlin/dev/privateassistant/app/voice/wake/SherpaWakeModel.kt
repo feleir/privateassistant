@@ -65,13 +65,13 @@ class SherpaWakeModel(private val modelDir: File, scratch: File) : WakeModel {
         }
     }
 
-    override fun fires(audio: FloatArray, tokens: String, threshold: Float): Boolean {
+    override fun fires(audio: FloatArray, tokens: String, threshold: Float, lead: Int): Boolean {
         val s = spotter.createStream("$tokens #${String.format(Locale.ROOT, "%.4f", threshold)} @wake")
         try {
-            // In the microphone's 100 ms pieces, as the detector is fed, after 2 s of silence, as the detector hears a phrase
-            // said in a quiet kitchen. The speech then starts 2.0-2.5 s into the stream, clear of the spotter's blind slots
-            // (1.4-1.6 s and 3.0-3.2 s after silence, docs/WAKE-WORD.md).
-            val padded = FloatArray(LEAD) + audio + FloatArray(TAIL)
+            // In the microphone's 100 ms pieces, as the detector is fed, after [lead] samples of silence (WakeTraining
+            // chooses: none for a take, as the catch-up pass hears it; several starts for a negative), and 0.6 s of silence
+            // after it to flush the encoder, as WakeDetector.check.
+            val padded = FloatArray(lead) + audio + FloatArray(TAIL)
             var i = 0
             while (i < padded.size) {
                 s.acceptWaveform(padded.copyOfRange(i, minOf(i + SAMPLE_RATE / 10, padded.size)), SAMPLE_RATE)
@@ -95,6 +95,5 @@ class SherpaWakeModel(private val modelDir: File, scratch: File) : WakeModel {
 
     private companion object {
         const val TAIL = SAMPLE_RATE * 6 / 10
-        const val LEAD = SAMPLE_RATE * 2
     }
 }
