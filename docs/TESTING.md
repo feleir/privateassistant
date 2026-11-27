@@ -213,7 +213,7 @@ The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is del
 
 #### Streaming answers into speech
 
-A spoken Wikipedia answer starts while the talker is still writing it ([TALKER.md](TALKER.md), "Streaming into speech"). With the talker installed, lookups on and a natural voice (Lessac) chosen, run `adb logcat -s Voice Speaker` and ask by voice:
+A spoken Wikipedia answer starts while the talker is still writing it ([TALKER.md](TALKER.md), "Streaming into speech"). With the talker installed, lookups on and a natural voice (Cori, the bundled one) chosen, run `adb logcat -s Voice Speaker` and ask by voice:
 
 1. **`what is a roux`** (answered by the summary). "Wikipedia says:" starts about 1.2 s after the lookup, with the answer's first sentence after a short pause, and the second sentence follows the first with no extra pause. The screen shows "Wikipedia says:" first and grows by one sentence as each one starts. The `Voice` line reads `Answered by MODEL in … ms, first audio after … ms (streamed), …`, both counted from the end of the question. First audio should be about 1–2 s less than "answered": the talker is still writing when "Wikipedia says:" starts. Before streaming, first audio came after "answered" plus the whole answer's synthesis, 1.5–2.5 s more. The model of this in [TALKER.md](TALKER.md) expects "Wikipedia says:" about 1.2 s after the lookup. `Speaker` shows one `Made … s of speech in … ms (part)` per sentence.
 2. **`what does al dente mean`** (Wikipedia's top hit is a film). It must say only "Sorry, I couldn't find an answer to that.", never "Wikipedia says:" first. The `Voice` line has no `first audio … (streamed)`.
