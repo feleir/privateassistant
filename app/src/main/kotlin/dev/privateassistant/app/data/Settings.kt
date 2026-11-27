@@ -67,11 +67,17 @@ data class AppSettings(
      */
     val followUpEnabled: Boolean = true,
     /**
-     * Settings → Voice → Speech → "Let me interrupt it": while the tablet talks, the wake phrase (at a stricter bar,
-     * [dev.privateassistant.app.voice.pipeline.BargeInBar]) or a tap on the answer stops it and starts listening.
-     * Off: the microphone stays shut while it talks, and a tap only stops it, as before.
+     * Settings → Voice → Speech → "Let me interrupt it": while the tablet talks, a voice ([interruptBy]: someone talking
+     * over it, or the wake phrase at a stricter bar, [dev.privateassistant.app.voice.pipeline.BargeInBar]) or a tap on the
+     * answer stops it and starts listening. Off: the microphone stays shut while it talks, and a tap only stops it, as before.
      */
     val interruptEnabled: Boolean = true,
+    /**
+     * With [interruptEnabled]: what interrupts it by voice, a [dev.privateassistant.app.voice.pipeline.InterruptBy] key
+     * ("By speaking", the default, or "Only by the wake phrase"). Files saved before the choice existed have only the
+     * switch, and read as by speaking when it is on.
+     */
+    val interruptBy: String = dev.privateassistant.app.voice.pipeline.InterruptBy.DEFAULT.key,
     /**
      * Settings → Voice → "Keep a list of what I heard (on this tablet only)": the last 50 spoken requests with the
      * recogniser's alternatives and what was done ([dev.privateassistant.app.voice.HeardLog]), for seeing how an accent is

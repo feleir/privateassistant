@@ -41,6 +41,11 @@ import dev.privateassistant.app.ui.FOLLOW_UP_CUE
 import dev.privateassistant.app.ui.FOLLOW_UP_HINT
 import dev.privateassistant.app.ui.INTERRUPT_HINT
 import dev.privateassistant.app.ui.STOP_AND_LISTEN
+import dev.privateassistant.app.ui.label
+import dev.privateassistant.app.ui.words
+import dev.privateassistant.app.voice.pipeline.InterruptBy
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -405,7 +410,7 @@ class VoiceFeedbackScreenshotTest {
 
     /**
      * Settings → Voice → Speech, under the speaking speed: "Let me interrupt it", on by default, its explanation in full,
-     * and it can be switched off. (The Voice page itself is full: Settings' group pages fit without scrolling.)
+     * "By speaking" chosen under it (or "Only by the wake phrase"), and it can be switched off. (The Voice page itself is full: Settings' group pages fit without scrolling.)
      */
     @Test
     fun theInterruptSwitchInSettings() {
@@ -423,10 +428,20 @@ class VoiceFeedbackScreenshotTest {
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
         compose.waitForIdle()
         assertNotCut(compose.onNodeWithText(INTERRUPT_HINT, useUnmergedTree = true), "The interrupt hint")
+        // Under it, what interrupts it by voice: "By speaking" chosen, and what that means, TV included.
+        compose.onNodeWithText(InterruptBy.SPEAKING.label()).assertIsSelected()
+        compose.onNodeWithText(InterruptBy.WAKE_PHRASE.label()).assertIsNotSelected()
+        assertNotCut(compose.onNodeWithText(InterruptBy.SPEAKING.words(wakeOn = true), useUnmergedTree = true), "What interrupting by speaking means")
         shot("70-voice-interrupt-setting-paper")
+        compose.onNodeWithText(InterruptBy.WAKE_PHRASE.label()).performClick()
+        compose.waitForIdle()
+        assertEquals(InterruptBy.WAKE_PHRASE.key, graph.settings.value.interruptBy)
+        compose.onNodeWithText(InterruptBy.WAKE_PHRASE.words(wakeOn = true), useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Let me interrupt it").performClick()
         compose.waitForIdle()
         assertFalse(graph.settings.value.interruptEnabled)
+        // Off: there is nothing to choose.
+        assertTrue(compose.onAllNodesWithText(InterruptBy.SPEAKING.label()).fetchSemanticsNodes().isEmpty())
     }
 
     /**

@@ -44,6 +44,7 @@ import dev.privateassistant.app.voice.VoiceChoice
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.withVoice
+import dev.privateassistant.app.voice.pipeline.InterruptBy
 import kotlinx.coroutines.launch
 
 // Settings → Voice → Speech → Spoken answers: the voice that speaks answers, chosen here rather than in Android's
@@ -52,7 +53,20 @@ import kotlinx.coroutines.launch
 // the tablet. The choice is saved at once and speaks the next answer.
 
 /** Settings → Voice → Speech → "Let me interrupt it": what it does, in one line. */
-const val INTERRUPT_HINT = "While it talks, say the wake phrase or tap the screen to stop it and ask something else."
+const val INTERRUPT_HINT = "Stop it mid-answer to ask something else: by voice, or by tapping the screen."
+
+/** Under "Let me interrupt it": the choice of what interrupts it by voice, as the chips say it. */
+fun InterruptBy.label(): String = when (this) {
+    InterruptBy.SPEAKING -> "By speaking"
+    InterruptBy.WAKE_PHRASE -> "Only by the wake phrase"
+}
+
+/** What the chosen way does, under the chips; [wakeOn]: the wake phrase is listened for at all. */
+fun InterruptBy.words(wakeOn: Boolean): String = when (this) {
+    InterruptBy.SPEAKING -> "Start talking and it stops at once; what you say is your next request. " +
+        "The TV or someone else talking nearby can stop it too."
+    InterruptBy.WAKE_PHRASE -> if (wakeOn) "It stops when you say the wake phrase over it, or tap the screen." else "The wake phrase is off, so only a tap on the screen stops it."
+}
 
 /** Android's text-to-speech settings: the only place more of its voices can be installed. */
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
@@ -160,6 +174,13 @@ fun SpokenAnswersOptions(graph: AppGraph) {
         SwitchRow("Let me interrupt it", settings.interruptEnabled, INTERRUPT_HINT) { on ->
             graph.settings.update { it.copy(interruptEnabled = on) }
         }
+    }
+    if (settings.interruptEnabled) {
+        val by = InterruptBy.fromKey(settings.interruptBy)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (b in InterruptBy.entries) ChoiceChip(b.label(), by == b, { graph.settings.update { it.copy(interruptBy = b.key) } })
+        }
+        Note(by.words(settings.wakeWordEnabled))
     }
 }
 
