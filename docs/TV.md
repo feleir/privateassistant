@@ -29,6 +29,18 @@ Nothing else is ever sent: no key events, installs, file copies, settings or oth
 - **Stop on apps that can't stop**: each session advertises its actions (`actions=` in the dump, PlaybackState.ACTION_*). YouTube (382) and Netflix (1049468) don't offer stop and ignore the key; Prime Video does. When the app in front offers no stop, "stop the TV" pauses it instead: "Paused. YouTube can only pause, not stop." This is read from the TV, not a list of apps. Fixtures: `androidtv/src/test/resources/media_session/android11-{netflix,youtube}-{playing,paused}.txt` (27 November, the household's box; YouTube's title replaced).
 - **The session that matters** (`MediaSessions.nowPlaying`): the TV's current app's session (an active one with a state first); else the most recently updated playing one (music behind the home screen). State 0 on the app in front reads as stopped: after Stop, Prime Video stays in front with state 0 (seen on the box). Titles that only name the app ("PrimeVideo") are dropped.
 
+## Switching the TV off with the box (HDMI-CEC)
+
+"Turn off the TV" sends the box's power key over the remote protocol, so only the box sleeps unless the box is set to switch the TV off with it. On the household's Xiaomi box (Android 11) that setting was off (`hdmi_control_auto_device_off_enabled=0`): the physical remote switches the Samsung off (by IR) and the TV then puts the box to sleep over CEC, which is why the remote turned both off and the app only the box. Turning on works without it: the box wakes the TV with `<Text View On>` (one-touch play is on).
+
+The box ignores `KEYCODE_TV_POWER` (tried 27 November: no CEC message, box stayed awake), so the fix is the box's own setting, turned on 27 November from the laptop:
+
+```
+adb -s <box>:5555 shell settings put global hdmi_control_auto_device_off_enabled 1
+```
+
+(or on the box: Settings → Device preferences → Inputs → HDMI-CEC → "Device auto power off", wording varies). After it, "turn off the TV" from the tablet sent the box to sleep and the box sent `<Standby>` to the TV: both went off. Side effect: whenever the box sleeps on its own (its idle timer), the TV goes off too. Set it back to 0 to undo. A reset box needs this again; the app cannot set it (its link to the box is read-only, `dumpsys media_session` only).
+
 ## Polling
 
 Only while the remote protocol is connected and says the TV is on; stopped as soon as it is off. Every 2.5 s while the app is in front or the assistant is listening, every 15 s otherwise, every 0.5 s for 4 s after a play, pause, stop, next or previous key. One connection is kept open between reads.
