@@ -115,6 +115,22 @@ step whose loss or gradient is not finite and stops if the weights are no longer
 Started from the base rather than the v1 checkpoint: v2's data covers every kind of v1's, so this is a clean A/B of
 the data and one reproducible command, without stacking a second epoch of round 1's phrasings.
 
+**Round 3 (v3, 27 November):** the same recipe on data v3 (`compact3-train.jsonl`), with two memory changes that
+leave the loss unchanged. Data v3's answers run to six lines, so 4 × 8 ran out of MPS memory, and the allocator's
+cache grew with every new batch shape:
+
+```
+PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 ~/.cache/privateassistant-finetune-venv/bin/python \
+    finetune/train.py --base google/functiongemma-270m-it --data ~/.cache/privateassistant-finetune/compact3-train.jsonl \
+    --out ~/.cache/privateassistant-finetune/runs/fg-v3 --full --freeze-embeddings --lr 3e-5 --schedule cosine \
+    --batch 2 --grad-accum 16 --epochs 1 --attn eager --device mps --save-every 100 --bucket 32
+~/.cache/privateassistant-convert-venv/bin/python finetune/convert_functiongemma.py --model ~/.cache/privateassistant-finetune/runs/fg-v3 \
+    --out ~/.cache/privateassistant-finetune/runs/fg-v3-litertlm-mp --prefill 32,64,128,256
+```
+
+9.7 s a step, 2 h 2 min, 3.3–4.6 GB of MPS memory, 10.3 GB peak footprint. Use `--bucket 32` for any long MPS run.
+Results: docs/MODEL-PLAN.md, "FunctionGemma data v3".
+
 ## Commands
 
 ```

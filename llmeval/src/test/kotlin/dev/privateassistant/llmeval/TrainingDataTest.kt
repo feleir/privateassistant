@@ -103,6 +103,66 @@ class TrainingDataTest {
     }
 
     @Test
+    fun kitchenCallsAreOnesTheToolsAnswer() {
+        val gen = TrainingData(Random(17))
+        val tools = dev.privateassistant.core.ToolRegistry(dev.privateassistant.core.KitchenTools.all())
+        var checked = 0
+        repeat(80) {
+            val (devices, config) = gen.home()
+            for (ex in gen.examples(devices, config)) for (call in ex.calls) {
+                if (call.name != "convert_units" && call.name != "cooking_time") continue
+                val result = kotlinx.coroutines.runBlocking { tools.invoke(call) }
+                assertTrue(result.ok, "${ex.say} -> $call: ${result.message}")
+                checked++
+            }
+        }
+        assertTrue(checked > 200, "checked $checked")
+    }
+
+    @Test
+    fun everythingExceptIsTheOtherRoomsOneByOne() {
+        val gen = TrainingData(Random(19))
+        var checked = 0
+        repeat(80) {
+            val (devices, config) = gen.home()
+            val rooms = devices.mapNotNull { it.room }.distinct()
+            for (ex in gen.examples(devices, config)) {
+                if (ex.kind != "lights_except" && !(ex.kind == "other_lights" && ex.calls.size > 1)) continue
+                val targets = ex.calls.map { it.args.str("target")!! }
+                assertTrue(ex.calls.size <= 6, "at most 6 calls a turn: ${ex.say}")
+                assertEquals(targets.distinct(), targets)
+                assertTrue(targets.all { it in rooms }, "$targets not rooms of $rooms")
+                // The kept room is named in the request (or the earlier one) and gets no call.
+                val kept = rooms - targets.toSet()
+                assertTrue(kept.isNotEmpty() && kept.all { k -> (ex.history.map { it.user } + ex.say).any { k.lowercase() in it.lowercase() } }, "${ex.say}: kept $kept")
+                checked++
+            }
+        }
+        assertTrue(checked > 40, "checked $checked")
+    }
+
+    @Test
+    fun generalQuestionsAndRecipesGoToChatAndMissingKitchenThingsAreSaid() {
+        val gen = TrainingData(Random(23))
+        val seen = HashSet<String>()
+        repeat(60) {
+            val (devices, config) = gen.home()
+            for (ex in gen.examples(devices, config)) {
+                if (ex.kind !in setOf("general", "recipe", "knowledge", "kitchen_missing", "kitchen_ask", "cutoff", "vague", "remark", "kitchen_remark", "fragment")) continue
+                assertTrue(ex.calls.isEmpty(), "${ex.kind}: ${ex.say}")
+                val target = gen.compactNoCall(ex)
+                when (ex.kind) {
+                    "general", "recipe", "knowledge" -> assertEquals(CompactFormat.CHAT, target, ex.say)
+                    "remark", "kitchen_remark", "fragment" -> assertEquals(CompactFormat.NOTHING, target, ex.say)
+                    else -> assertTrue(target.startsWith("ask(") && (target.endsWith("?)") || target.endsWith(".)")), target)
+                }
+                seen += ex.kind
+            }
+        }
+        assertTrue(seen.containsAll(listOf("general", "recipe", "kitchen_missing", "cutoff", "vague", "remark", "kitchen_remark")), seen.toString())
+    }
+
+    @Test
     fun theNativeFormatStillRendersEveryKind() {
         val gen = TrainingData(Random(13))
         repeat(10) {

@@ -14,6 +14,10 @@ import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmPrompt
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
+import dev.privateassistant.core.ConvertUnitsTool
+import dev.privateassistant.core.CookingTimeTool
+import dev.privateassistant.core.Ingredients
+import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
@@ -500,6 +504,16 @@ class TrainingData(private val random: Random) {
                     Triple("left", "move left on the tv", null), Triple("right", "one to the right", null), Triple("menu", "show the menu on the tv", null),
                     Triple("channel_up", "next channel", null), Triple("channel_up", "change the channel", null), Triple("channel_down", "previous channel", null),
                     Triple("set_volume", "put the volume on 30", 30), Triple("set_volume", "tv volume at 15", 15), Triple("set_volume", "set the tv volume to 50 percent", 50),
+                    // Data v3: unmute is its own action (mute on a muted TV no longer toggles), and more playback words.
+                    Triple("unmute", "unmute the tv", null), Triple("unmute", "unmute", null), Triple("unmute", "unmute it", null), Triple("unmute", "turn the sound back on", null),
+                    Triple("unmute", "sound back on", null), Triple("unmute", "take it off mute", null), Triple("unmute", "take the telly off mute", null),
+                    Triple("unmute", "unmute the television", null), Triple("unmute", "bring the sound back", null), Triple("unmute", "sound on please", null),
+                    Triple("unmute", "can I have the sound back", null), Triple("unmute", "unmute the telly please", null), Triple("unmute", "put the sound back on the tv", null),
+                    Triple("mute", "mute", null), Triple("mute", "mute the telly please", null), Triple("mute", "put the tv on mute", null),
+                    Triple("play", "continue", null), Triple("play", "carry on watching", null), Triple("play", "continue watching", null), Triple("play", "resume playing", null),
+                    Triple("play", "unpause the tv", null), Triple("play", "play the film again", null),
+                    Triple("pause", "hold it", null), Triple("pause", "hold it there", null), Triple("pause", "pause the tv", null), Triple("pause", "pause the show please", null),
+                    Triple("stop", "stop the tv", null), Triple("stop", "stop the programme", null), Triple("stop", "stop playing", null),
                 ).pick()
                 out += Example("tv", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action, "amount" to amount))))
             }
@@ -587,6 +601,7 @@ class TrainingData(private val random: Random) {
             out += Example("status", listOf(
                 "is the $l on", "did I leave the $l on", "is the $l still on", "is the $l switched on", "have I left the $l on", "check the $l for me",
                 "what's the $l doing", "is the $l lit", "tell me if the $l is on",
+                "why is the $l on", "who left the $l on", "how long has the $l been on", "is the $l on or off", "is the $l still lit",
             ).pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to light))))
         }
         // Nothing to do: questions, chat, things the home does not have, and "leave it".
@@ -621,6 +636,7 @@ class TrainingData(private val random: Random) {
             out += Example("no_context", listOf(
                 "switch that off", "make it warmer", "set it to 20 percent", "turn that one up", "do the same again", "and that one too", "a bit brighter",
                 "dimmer please", "make it brighter", "bit darker", "that one off", "now make it red", "a bit more", "less, please", "switch them on",
+                "the other one", "turn the other one off", "and them too", "do them as well", "switch it back on", "turn them down", "that one, brighter",
             ).pick(), emptyList(), "Which light do you mean?")
             // "Undo" with nothing done before: the app has nothing to put back.
             if (random.nextInt(3) == 0) out += Example(
@@ -650,6 +666,11 @@ class TrainingData(private val random: Random) {
         out += lists()
         out += routineRequests(routines, scenes)
         out += corrections(lights, rooms)
+        // Data v3 (docs/MODEL-PLAN.md, "FunctionGemma data v3").
+        out += otherLights(lights, rooms)
+        out += doNothingV3(lights, groups, scenes, hasTv)
+        out += kitchen()
+        out += generalQuestions()
         // Follow-ups, with the earlier exchange as the app passes it.
         if (lights.isNotEmpty()) repeat(2) {
             val light = lights.pick()
@@ -697,6 +718,8 @@ class TrainingData(private val random: Random) {
                 Triple(LlmExchange("pause the tv", "Paused."), "play", listOf("ok carry on", "play it again", "resume it", "unpause").pick()),
                 Triple(LlmExchange("tv volume up", "Volume up."), "volume_up", listOf("more", "louder still", "a bit more").pick()),
                 Triple(LlmExchange("turn the tv down", "Volume down."), "volume_down", listOf("more", "still too loud", "quieter still").pick()),
+                Triple(LlmExchange("mute the tv", "Muted."), "unmute", listOf("unmute it", "ok, sound back on", "unmute again", "turn the sound back on", "take it off mute now").pick()),
+                Triple(LlmExchange("pause the tv", "Paused."), "play", listOf("continue", "carry on", "keep going", "ok play").pick()),
             ).pick()
             out += Example("followup", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to call))), history = listOf(history))
         }
@@ -773,7 +796,7 @@ class TrainingData(private val random: Random) {
             out += none("negation", listOf("don't start the $sc scene", "not $sc yet, wait a bit", "we used the $sc scene last night", "no $sc tonight thanks").pick())
         }
         if (hasTv && random.nextBoolean()) {
-            out += none("negation", listOf("don't turn the tv off, I'm still watching", "leave the telly on", "the kids watched tv all afternoon", "Sam, turn the tv down please", "no, don't pause it").pick())
+            out += none("negation", listOf("don't turn the tv off, I'm still watching", "leave the telly on", "the kids watched tv all afternoon", "Sam, turn the tv down please", "no, don't pause it", "don't mute it, I'm listening", "leave the sound off for now", "don't unmute it yet").pick())
         }
         if (random.nextBoolean()) {
             out += none("negation", listOf("don't set an alarm tomorrow, it's Saturday", "no need for a timer", "don't put milk on the list, we have some", "I don't need a reminder for that").pick())
@@ -1168,6 +1191,393 @@ class TrainingData(private val random: Random) {
         return out
     }
 
+    // ---- data v3 ---------------------------------------------------------------
+
+    /**
+     * "Everything except the X" and "the other lights". The prompt lists rooms and lights but not which light is in
+     * which room, and not the tablet's own room, so:
+     * - everything except a room is the other rooms, one call each (`except` is not in the tool's schema);
+     * - "the other rooms" after a room command is the same;
+     * - "the rest of the room" after a light is the whole room when the room is evident (the light is named after it,
+     *   or the user said it), which also sends the first light its state again;
+     * - otherwise, or relative to "here", the model cannot know the lights meant, so it asks.
+     */
+    private fun otherLights(lights: List<Device>, rooms: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        if (lights.isEmpty()) return out
+        fun each(targets: List<String>, call: Map<String, Any?>) = targets.map { lights(mapOf("target" to it) + call) }
+        // The app runs at most 6 calls a turn (Assistant.MAX_CALLS_PER_ROUND).
+        if (rooms.size >= 2 && rooms.size <= 7) {
+            val keep = rooms.pick()
+            val others = rooms - keep
+            val k = lc(keep)
+            val r = random.nextInt(10)
+            val (call, say) = when {
+                r < 6 -> mapOf("action" to "off") to listOf(
+                    "turn off everything except the $k", "all the lights off apart from the $k", "switch off every light but the $k",
+                    "lights off everywhere except the $k", "everything off except the $k lights", "turn off all the lights except in the $k",
+                    "kill every light except the $k", "switch everything off but leave the $k on", "all off apart from the $k",
+                    "every room off except the $k", "turn the lights off in every room but the $k", "lights out everywhere apart from the $k",
+                    "off everywhere except the $k please", "shut off all the lights other than the $k", "everything but the $k off",
+                    "all the lights off except for the $k", "leave the $k on and turn everything else off", "switch off the rest of the house, not the $k",
+                ).pick()
+                r < 9 -> mapOf("action" to "on") to listOf(
+                    "turn on every light except the $k", "all the lights on apart from the $k", "switch on everything but the $k",
+                    "lights on everywhere except the $k", "every room on except the $k", "light up the house except for the $k",
+                    "all lights on but not in the $k", "everything on except the $k please", "put the lights on everywhere but the $k",
+                    "switch on the rest of the house, not the $k", "leave the $k off and put everything else on",
+                ).pick()
+                else -> mapOf("brightness_change" to -25) to listOf(
+                    "dim everything except the $k", "dim all the lights apart from the $k", "turn the lights down everywhere but the $k",
+                    "dim every room except the $k",
+                ).pick()
+            }
+            out += Example("lights_except", say, each(others, call))
+            if (rooms.size >= 4 && random.nextInt(3) == 0) {
+                val (a, b) = rooms.shuffled(random).take(2)
+                val rest = rooms - setOf(a, b)
+                out += Example("lights_except", listOf(
+                    "turn off everything except the ${lc(a)} and the ${lc(b)}", "all lights off apart from the ${lc(a)} and ${lc(b)}",
+                    "switch off every room but the ${lc(a)} and the ${lc(b)}", "lights off everywhere except the ${lc(a)} and ${lc(b)}",
+                ).pick(), each(rest, mapOf("action" to "off")))
+            }
+        }
+        // "The other rooms" after a room command.
+        if (rooms.size >= 2 && rooms.size <= 7 && random.nextBoolean()) {
+            val a = rooms.pick()
+            val others = rooms - a
+            val word = if (random.nextInt(3) == 0) "on" else "off"
+            out += Example(
+                "other_lights", listOf(
+                    "now all the other rooms", "and the rest of the house", "the other rooms too", "everywhere else as well", "and all the other lights",
+                    "same for the other rooms", "the rest of the lights too", "now do the other rooms", "and everything else", "all the others as well",
+                    "the other lights too please", "and the rest",
+                ).pick(),
+                each(others, mapOf("action" to word)), history = listOf(LlmExchange("turn the ${lc(a)} $word", "$a $word.")),
+            )
+        }
+        // "The rest of the room" after one light, when the room is evident.
+        val named = lights.filter { l -> l.room != null && l.name.startsWith(l.room!! + " ") }
+        if (random.nextBoolean()) {
+            val light = (if (named.isNotEmpty() && random.nextBoolean()) named.pick() else lights.pick())
+            val room = light.room!!
+            val roomSaid = random.nextBoolean()
+            val evident = roomSaid || light.name.startsWith("$room ")
+            val word = if (random.nextBoolean()) "on" else "off"
+            val earlier = if (roomSaid) LlmExchange("turn the ${lc(light.name)} in the ${lc(room)} $word", "${light.name} $word.")
+            else LlmExchange("turn the ${lc(light.name)} $word", "${light.name} $word.")
+            val say = if (evident && random.nextBoolean()) listOf(
+                "and the rest of the ${lc(room)}", "the other ${lc(room)} lights too", "now the rest of the ${lc(room)}", "all the other lights in the ${lc(room)}",
+                "the rest of the ${lc(room)} as well please",
+            ).pick() else listOf("and the other ones in there", "the rest of the room too", "the others in there as well", "now the rest of that room", "and the other lights in that room").pick()
+            out += if (evident) Example("other_lights", say, listOf(lights(mapOf("target" to room, "action" to word))), history = listOf(earlier))
+            else Example("other_lights", say, emptyList(), "Which room do you mean?", history = listOf(earlier), compact = CompactFormat.ask("Which room do you mean?"))
+        }
+        // Relative to the tablet's room, or to nothing: the model cannot tell which lights are meant.
+        if (random.nextInt(3) == 0) {
+            out += Example("other_lights", listOf(
+                "turn off the other lights", "switch off the lights in the other rooms", "everything off except in here", "all the other lights off",
+                "turn on the other lights", "lights off everywhere but here", "the other rooms off please", "switch off all the lights except this room",
+                "the rest of the lights off", "turn the other lights on too",
+            ).pick(), emptyList(), "Which lights do you mean?", compact = CompactFormat.ask("Which lights do you mean?"))
+        }
+        return out
+    }
+
+    /**
+     * Do-nothing and unclear requests, in a share closer to real use: remarks and chit-chat that ask for nothing,
+     * kitchen talk, half-sentences, and requests missing the one thing the tool needs (ask).
+     */
+    private fun doNothingV3(lights: List<Device>, groups: List<Device>, scenes: List<Device>, hasTv: Boolean): List<Example> {
+        val out = ArrayList<Example>()
+        fun none(kind: String, say: String) = Example(kind, say, emptyList(), "Okay.", compact = CompactFormat.NOTHING)
+        fun ask(kind: String, say: String, question: String) = Example(kind, say, emptyList(), question, compact = CompactFormat.ask(question))
+        out += none("remark", listOf(
+            "what a day it's been", "I'm so tired tonight", "the kids are finally asleep", "it's raining again", "the dog needs a walk later",
+            "I think the post has come", "we've got people coming round on Saturday", "the neighbours are having a party", "I can't find my keys anywhere",
+            "the heating's been funny all week", "my phone's nearly dead", "this song is great", "that film was brilliant", "I've got a dentist appointment tomorrow",
+            "the car needs washing", "the cat's sitting on the windowsill again", "it's freezing out there today", "Sam's working late tonight",
+            "I need a holiday", "the garden looks lovely", "we should paint the hallway", "the bins go out on Thursday", "I've just got back from work",
+            "the light bulbs we bought were the wrong size", "the TV remote is down the side of the sofa", "the clocks go back this weekend",
+            "I love the lights at this time of year", "it gets dark so early now", "the timer on my phone went off", "my alarm didn't go off this morning",
+            "I'm watching the football later", "the wifi's slow today", "we're out tonight", "the house is so quiet", "just talking to myself",
+            "oh, that's interesting", "right then", "well that's that", "I was miles away", "that's a good idea",
+        ).pick())
+        out += none("kitchen_remark", listOf(
+            "I've put the eggs on to boil", "the pasta's nearly done", "this recipe is all in cups", "I always overcook the rice", "the chicken smells amazing",
+            "I'm making a cake for the party", "we're having steak tonight", "the oven takes ages to heat up", "my gran's recipe uses gas marks",
+            "I'll weigh the flour myself", "I hate measuring in cups", "the scales need a new battery", "the soup needs more salt", "I burnt the toast again",
+            "dinner's ready", "the kettle's just boiled", "the bread didn't rise", "the potatoes are on", "I've made too much rice",
+            "the salmon was lovely last night", "the recipe says two hundred degrees", "the cookbook is in grams", "I'm trying a new curry recipe",
+            "the fridge is nearly empty", "something smells good", "the oven's already on", "I've done the washing up",
+        ).pick())
+        if (random.nextBoolean()) out += none("fragment", listOf(
+            "so I was", "and then the", "wait what", "hang on", "oh no", "where was I", "hmm let me think", "okay so um", "what was I going to say",
+            "erm", "right so", "no that's not", "and the", "I think maybe", "let me see", "oh",
+        ).pick())
+        // Cut off before the one thing the tool needs.
+        out += when (random.nextInt(8)) {
+            0, 1 -> ask("cutoff", listOf("turn on the", "can you switch off the", "dim the", "turn the", "switch on the uh", "make the", "set the brightness to",
+                "could you turn off the um", "brighten the", "lights in the").pick(), "Which light do you mean?")
+            2 -> ask("cutoff", listOf("set a timer for", "start a timer for um", "timer for", "can you set a timer for the").pick(), "How long should the timer be?")
+            3 -> ask("cutoff", listOf("set an alarm for", "wake me up at", "alarm for um", "can you set an alarm at").pick(), "What time should the alarm be for?")
+            4 -> ask("cutoff", listOf("remind me to", "set a reminder to", "remind me at", "can you remind me").pick(), "What should I remind you about?")
+            5 -> ask("cutoff", listOf("add to the shopping list", "put on the list", "add to my list", "can you add").pick(), "What should I add?")
+            6 -> if (hasTv) ask("cutoff", listOf("set the volume to", "turn the volume to", "tv volume to um", "put the volume on").pick(), "What volume would you like?")
+            else ask("cutoff", listOf("turn on the", "switch off the").pick(), "Which light do you mean?")
+            else -> if (scenes.isNotEmpty()) ask("cutoff", listOf("start the scene", "switch to the", "put on the scene", "activate the").pick(), "Which scene do you mean?")
+            else ask("cutoff", listOf("dim the", "turn off the").pick(), "Which light do you mean?")
+        }
+        // A request missing its one argument.
+        out += when (random.nextInt(7)) {
+            0 -> ask("vague", listOf("set a timer", "start a timer please", "can you set a timer", "I need a timer", "timer please", "put a timer on").pick(), "How long should the timer be?")
+            1 -> ask("vague", listOf("set an alarm", "I need an alarm", "can you set an alarm please", "set me an alarm", "make an alarm").pick(), "What time should the alarm be for?")
+            2 -> ask("vague", listOf("remind me later", "remind me about something", "set a reminder", "I need a reminder", "can you remind me later on", "remind me in a bit").pick(), "What should I remind you about?")
+            3 -> if (hasTv) ask("vague", listOf("open the app", "put an app on", "open something on the tv", "start an app on the telly", "launch the app").pick(), "Which app do you mean?")
+            else ask("vague", listOf("set a timer", "I need a timer").pick(), "How long should the timer be?")
+            4 -> ask("vague", listOf("make it red", "change the colour", "set a colour", "make it blue please", "a different colour please").pick(), "Which light do you mean?")
+            5 -> ask("vague", listOf("set the brightness", "put it at 40 percent", "brightness to half", "change the brightness", "make it 30 percent").pick(), "Which light do you mean?")
+            else -> if (scenes.isNotEmpty()) ask("vague", listOf("put a scene on", "change the scene", "start a scene", "switch scenes", "can I have a scene").pick(), "Which scene do you mean?")
+            else ask("vague", listOf("set an alarm", "set me an alarm").pick(), "What time should the alarm be for?")
+        }
+        // Two lights that begin with the same word, said by that word: ask, never pick one.
+        // Not a room's or a group's first word: "the kitchen light" is the Kitchen.
+        val taken = (lights.mapNotNull { it.room } + groups.map { it.name }).map { it.substringBefore(' ').lowercase() }.toSet()
+        val prefixes = lights.groupBy { it.name.substringBefore(' ').lowercase() }
+            .filter { (p, same) -> same.size >= 2 && same.all { ' ' in it.name } && lights.none { it.name.equals(p, true) } && p !in GENERIC_HEADS && p !in taken }
+        prefixes.entries.randomOrNull(random)?.takeIf { random.nextBoolean() }?.let { (p, same) ->
+            val question = "Which one: " + same.joinToString(" or ") { "the ${it.name}" } + "?"
+            out += ask("ambiguous", listOf(
+                "turn on the $p light", "switch off the $p one", "dim the $p light", "the $p light off please", "brighten the $p lamp", "can you turn the $p one on",
+            ).pick(), question)
+        }
+        return out
+    }
+
+    private class SaidUnit(val key: String, val one: String, val many: List<String>)
+
+    private val volume = listOf(
+        SaidUnit("teaspoon", "teaspoon", listOf("teaspoons", "tsp")), SaidUnit("tablespoon", "tablespoon", listOf("tablespoons", "tbsp")),
+        SaidUnit("cup", "cup", listOf("cups")), SaidUnit("fluid_ounce", "fluid ounce", listOf("fluid ounces", "fl oz")),
+        SaidUnit("millilitre", "millilitre", listOf("millilitres", "milliliters", "ml")), SaidUnit("litre", "litre", listOf("litres", "liters")),
+    )
+    private val weight = listOf(
+        SaidUnit("gram", "gram", listOf("grams", "g")), SaidUnit("kilogram", "kilo", listOf("kilograms", "kilos", "kg")),
+        SaidUnit("ounce", "ounce", listOf("ounces", "oz")), SaidUnit("pound", "pound", listOf("pounds", "lb")),
+    )
+    private val amounts = mapOf(
+        "teaspoon" to listOf("1", "2", "3", "1/2", "1/4", "1.5"), "tablespoon" to listOf("1", "2", "3", "4", "1/2", "1.5"),
+        "cup" to listOf("1", "2", "3", "1/2", "1/4", "3/4", "1.5", "4"), "fluid_ounce" to listOf("1", "4", "8", "12"),
+        "millilitre" to listOf("50", "100", "200", "250", "300", "500", "750"), "litre" to listOf("1", "2", "1/2", "1.5"),
+        "gram" to listOf("25", "50", "100", "125", "200", "250", "300", "450", "500"), "kilogram" to listOf("1", "2", "1/2", "1.5"),
+        "ounce" to listOf("1", "2", "4", "8", "12", "16"), "pound" to listOf("1", "2", "3", "1/2", "1.5"),
+    )
+
+    /** An amount of a unit as people say it ("a cup", "half a cup", "2 tbsp", "one and a half pounds"), for a call's `amount`. */
+    private fun spokenAmount(amount: String, unit: SaidUnit): String = when (amount) {
+        "1" -> listOf("a ${unit.one}", "one ${unit.one}", "1 ${unit.one}").pick().replace("a ounce", "an ounce")
+        "1/2" -> listOf("half a ${unit.one}", "a half ${unit.one}").pick()
+        "1/4" -> listOf("a quarter of a ${unit.one}", "a quarter ${unit.one}").pick()
+        "3/4" -> "three quarters of a ${unit.one}"
+        "1.5" -> listOf("one and a half ${unit.many.first()}", "1.5 ${unit.many.pick()}", "a ${unit.one} and a half").pick().replace("a ounce", "an ounce")
+        "2.5" -> "two and a half ${unit.many.first()}"
+        else -> "${if (amount.length == 1 && random.nextBoolean()) numberWord(amount.toInt()) else amount} ${unit.many.pick()}"
+    }
+
+    private fun numberWord(n: Int) = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[n]
+
+    private val ingredientWords = mapOf(
+        "flour" to listOf("flour", "plain flour", "all-purpose flour"), "sugar" to listOf("sugar", "caster sugar", "granulated sugar"),
+        "butter" to listOf("butter", "unsalted butter"), "rice" to listOf("rice", "white rice", "uncooked rice"), "milk" to listOf("milk", "whole milk"),
+    )
+    private val unknownIngredients = listOf("oats", "honey", "cocoa", "almonds", "brown sugar", "icing sugar", "cornflour", "porridge oats", "raisins", "yoghurt", "peanut butter", "lentils")
+
+    /** The two kitchen tools ([dev.privateassistant.core.ConvertUnitsTool], [dev.privateassistant.core.CookingTimeTool]), and what they cannot do. */
+    private fun kitchen(): List<Example> {
+        val out = ArrayList<Example>()
+        fun conv(amount: String, from: String, to: String, ingredient: String? = null) =
+            listOf(ToolCall(ConvertUnitsTool.NAME, jsonArgs("amount" to amount, "from" to from, "to" to to, "ingredient" to ingredient)))
+        fun phrase(a: String, t: String) = listOf(
+            "how many $t in $a", "how many $t is $a", "convert $a to $t", "what's $a in $t", "$a in $t", "$a is how many $t",
+            "how much is $a in $t", "can you convert $a into $t", "what is $a in $t please", "I need $a, how many $t is that",
+            "my recipe says $a, what's that in $t", "$a to $t", "turn $a into $t", "how many $t make $a",
+        ).pick()
+        // Volume and weight, the same kind: no ingredient.
+        repeat(2) {
+            val group = if (random.nextBoolean()) volume else weight
+            val (from, to) = group.shuffled(random).take(2)
+            val amount = amounts.getValue(from.key).pick()
+            out += Example("convert_units", phrase(spokenAmount(amount, from), to.many.first()), conv(amount, from.key, to.key))
+        }
+        // Between weight and volume: only for the tool's ingredients.
+        run {
+            val ing = Ingredients.keys.pick()
+            val said = ingredientWords.getValue(ing).pick()
+            val toWeight = random.nextBoolean()
+            val from = if (toWeight) volume.filter { it.key in setOf("cup", "tablespoon", "millilitre", "teaspoon") }.pick() else weight.filter { it.key != "kilogram" }.pick()
+            val to = if (toWeight) weight.filter { it.key in setOf("gram", "ounce") }.pick() else volume.filter { it.key in setOf("cup", "tablespoon") }.pick()
+            val amount = amounts.getValue(from.key).pick()
+            val a = spokenAmount(amount, from)
+            val weigh = toWeight && amount == "1" && random.nextInt(4) == 0
+            val unitTo = if (weigh) weight.first() else to
+            val say = if (weigh) listOf("how much does a ${from.one} of $said weigh", "what does a ${from.one} of $said weigh in grams").pick()
+            else phrase("$a of $said", to.many.first())
+            out += Example("convert_units", say, conv(amount, from.key, unitTo.key, ing))
+        }
+        // Oven temperatures and gas marks.
+        run {
+            val r = random.nextInt(6)
+            val c = listOf("140", "150", "160", "170", "180", "190", "200", "210", "220", "230", "240").pick()
+            val f = listOf("275", "300", "325", "350", "375", "400", "425", "450", "475").pick()
+            val g = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9").pick()
+            val cWord = listOf("C", "celsius", "degrees C", "degrees celsius", "centigrade", "degrees").pick()
+            val fWord = listOf("F", "fahrenheit", "degrees F", "degrees fahrenheit").pick()
+            val (call, say) = when (r) {
+                0 -> conv(c, "celsius", "fahrenheit") to listOf("$c $cWord in fahrenheit", "what's $c $cWord in fahrenheit", "convert $c $cWord to F", "$c $cWord is what in fahrenheit", "what is $c celsius in fahrenheit", "the recipe says $c $cWord, what's that in fahrenheit", "what's $c in fahrenheit").pick()
+                1 -> conv(f, "fahrenheit", "celsius") to listOf("$f $fWord in celsius", "what's $f $fWord in celsius", "convert $f $fWord to C", "$f $fWord is what in celsius", "my recipe says $f $fWord, what's that in C", "what's $f in celsius", "how hot is $f fahrenheit in celsius").pick()
+                2 -> conv(g, "gas_mark", "celsius") to listOf("gas mark $g in celsius", "what's gas mark $g in C", "how hot is gas mark $g", "gas mark $g in degrees", "convert gas mark $g to celsius", "what temperature is gas mark $g").pick()
+                3 -> conv(g, "gas_mark", "fahrenheit") to listOf("gas mark $g in fahrenheit", "what's gas mark $g in F", "convert gas mark $g to fahrenheit").pick()
+                4 -> conv(c, "celsius", "gas_mark") to listOf("what gas mark is $c $cWord", "$c $cWord in gas mark", "convert $c celsius to gas mark", "which gas mark is $c degrees C").pick()
+                else -> conv(f, "fahrenheit", "gas_mark") to listOf("what gas mark is $f $fWord", "$f fahrenheit in gas mark", "convert $f F to a gas mark").pick()
+            }
+            out += Example("convert_units", say, call)
+        }
+        // No unit asked for: leave `to` out, and the tool answers in the household's own units (its Units setting).
+        if (random.nextBoolean()) {
+            val (amount, from, say) = when (random.nextInt(4)) {
+                0 -> listOf("325", "350", "375", "400", "425").pick().let { f -> Triple(f, "fahrenheit", listOf("convert $f fahrenheit", "what's $f F", "$f degrees fahrenheit is what", "my recipe says $f F, what's that", "what is $f fahrenheit for my oven").pick()) }
+                1 -> listOf("160", "180", "200", "220").pick().let { c -> Triple(c, "celsius", listOf("convert $c celsius", "what's $c C", "my recipe says $c degrees C, what's that", "$c celsius is what").pick()) }
+                2 -> listOf("3", "4", "5", "6", "7").pick().let { g -> Triple(g, "gas_mark", listOf("what's gas mark $g", "convert gas mark $g", "gas mark $g is what", "my recipe says gas mark $g, what's that").pick()) }
+                else -> (volume + weight).filter { it.key != "millilitre" && it.key != "gram" }.pick().let { u ->
+                    val amt = amounts.getValue(u.key).pick()
+                    val a = spokenAmount(amt, u)
+                    Triple(amt, u.key, listOf("convert $a", "what's $a", "how much is $a", "my recipe says $a, what's that", "can you convert $a for me", "$a, what's that").pick())
+                }
+            }
+            out += Example("convert_units", say, listOf(ToolCall(ConvertUnitsTool.NAME, jsonArgs("amount" to amount, "from" to from))))
+        }
+        // Weight to volume with no ingredient said: ask which, then the follow-up answers it.
+        if (random.nextInt(4) == 0) {
+            val question = "Which ingredient: flour, sugar, butter, rice or milk?"
+            val say = listOf("how many grams in a cup", "how many cups is 200 grams", "what's a cup in grams", "how much does a cup weigh", "convert 100 grams to cups").pick()
+            val call = when (say) {
+                "how many grams in a cup", "what's a cup in grams", "how much does a cup weigh" -> Triple("1", "cup", "gram")
+                "how many cups is 200 grams" -> Triple("200", "gram", "cup")
+                else -> Triple("100", "gram", "cup")
+            }
+            if (random.nextBoolean()) out += Example("kitchen_ask", say, emptyList(), question, compact = CompactFormat.ask(question))
+            else {
+                val ing = Ingredients.keys.pick()
+                val said = ingredientWords.getValue(ing).pick()
+                out += Example("kitchen_followup", listOf(said, "$said please", "it's $said", "for $said", "$said, sorry").pick(), conv(call.first, call.second, call.third, ing), history = listOf(LlmExchange(say, question)))
+            }
+        }
+        // An ingredient the table lacks: the tool cannot answer, so say so (spoken as written).
+        if (random.nextInt(4) == 0) {
+            val ing = unknownIngredients.pick()
+            out += Example("kitchen_missing", listOf("how many grams in a cup of $ing", "convert 100 grams of $ing to cups", "what does a cup of $ing weigh", "how many cups is 200 grams of $ing").pick(), emptyList(),
+                MISSING_INGREDIENT, compact = CompactFormat.ask(MISSING_INGREDIENT))
+        }
+        // Cooking times.
+        repeat(if (random.nextBoolean()) 2 else 1) {
+            val (food, style, said) = cookingFoods.pick()
+            val say = listOf(
+                "how long do I cook $said", "how long does $said take", "how long to cook $said", "cooking time for $said", "how long should I cook $said for",
+                "how many minutes for $said", "how long for $said", "what's the cooking time for $said", "how long do you cook $said for", "how long does it take to cook $said",
+                "time for $said?", "how long do I need for $said", "how long will $said take",
+            ).pick()
+            out += Example("cooking_time", say, listOf(ToolCall(CookingTimeTool.NAME, jsonArgs("food" to food, "style" to style))))
+        }
+        if (random.nextInt(3) == 0) {
+            val (food, style, say) = listOf(
+                Triple("egg", null, "how long to boil an egg"), Triple("egg", "soft", "how long for a soft-boiled egg"), Triple("egg", "hard", "how long do I boil eggs for hard boiled"),
+                Triple("egg", "soft", "I want a runny egg, how long"), Triple("egg", "medium", "how long for a jammy egg"), Triple("pasta", null, "how long do I boil spaghetti"),
+                Triple("rice", "brown", "how long does brown rice take to cook"), Triple("potatoes", "roast", "how long do roast potatoes take"), Triple("potatoes", "baked", "how long to bake a potato"),
+                Triple("steak", "medium", "how long do I cook a medium rare steak"), Triple("steak", "rare", "how long for a rare steak"), Triple("steak", "well_done", "how long for a well done steak"),
+                Triple("broccoli", "steamed", "how long do I steam broccoli"), Triple("salmon", null, "how long does salmon take in the oven"), Triple("whole_chicken", null, "how long to roast a whole chicken"),
+                Triple("chicken_breast", null, "how long do chicken breasts take in the oven"), Triple("pasta", "fresh", "how long does fresh pasta take"), Triple("corn", null, "how long do I boil corn on the cob"),
+                Triple("poached_egg", null, "how long to poach an egg"), Triple("couscous", null, "how long does couscous need"),
+            ).pick()
+            out += Example("cooking_time", say, listOf(ToolCall(CookingTimeTool.NAME, jsonArgs("food" to food, "style" to style))))
+        }
+        // A food the table lacks: say so (spoken as written), never pick another food.
+        if (random.nextInt(4) == 0) {
+            val food = listOf("a turkey", "lasagne", "a pork chop", "lamb", "sausages", "a joint of beef", "duck", "meatballs", "a pizza", "prawns", "tofu", "a cheesecake", "bacon", "a ham").pick()
+            out += Example("kitchen_missing", listOf("how long do I cook $food", "how long does $food take", "cooking time for $food", "how long to cook $food").pick(), emptyList(),
+                MISSING_FOOD, compact = CompactFormat.ask(MISSING_FOOD))
+        }
+        return out
+    }
+
+    /** Foods for [CookingTimeTool]: the table's key, a style when the words say one, and how people say it. */
+    private val cookingFoods: List<Triple<String, String?, String>> = listOf(
+        Triple("egg", null, "an egg"), Triple("egg", null, "boiled eggs"), Triple("egg", "soft", "a soft-boiled egg"), Triple("egg", "soft", "a soft boiled egg"),
+        Triple("egg", "hard", "a hard-boiled egg"), Triple("egg", "hard", "hard boiled eggs"), Triple("egg", "medium", "a medium boiled egg"), Triple("egg", "soft", "a runny egg"),
+        Triple("poached_egg", null, "a poached egg"), Triple("poached_egg", null, "poached eggs"),
+        Triple("pasta", null, "pasta"), Triple("pasta", null, "spaghetti"), Triple("pasta", null, "penne"), Triple("pasta", null, "fusilli"), Triple("pasta", null, "macaroni"),
+        Triple("pasta", "fresh", "fresh pasta"), Triple("pasta", "dried", "dried pasta"), Triple("pasta", "dried", "dry pasta"),
+        Triple("rice", null, "rice"), Triple("rice", "white", "white rice"), Triple("rice", "brown", "brown rice"), Triple("rice", null, "basmati rice"),
+        Triple("potatoes", null, "potatoes"), Triple("potatoes", "boiled", "boiled potatoes"), Triple("potatoes", "roast", "roast potatoes"), Triple("potatoes", "baked", "a baked potato"),
+        Triple("potatoes", "baked", "a jacket potato"), Triple("potatoes", null, "new potatoes"),
+        Triple("broccoli", null, "broccoli"), Triple("broccoli", "steamed", "steamed broccoli"), Triple("carrots", null, "carrots"), Triple("carrots", null, "sliced carrots"),
+        Triple("green_beans", null, "green beans"), Triple("green_beans", null, "runner beans"), Triple("peas", null, "frozen peas"), Triple("peas", null, "peas"),
+        Triple("corn", null, "corn on the cob"), Triple("corn", null, "sweetcorn"),
+        Triple("chicken_breast", null, "a chicken breast"), Triple("chicken_breast", null, "chicken breasts"), Triple("whole_chicken", null, "a whole chicken"), Triple("whole_chicken", null, "a roast chicken"),
+        Triple("salmon", null, "salmon"), Triple("salmon", null, "a salmon fillet"), Triple("steak", null, "a steak"), Triple("steak", "rare", "a rare steak"), Triple("steak", "medium", "a medium steak"),
+        Triple("steak", "well_done", "a well done steak"), Triple("quinoa", null, "quinoa"), Triple("couscous", null, "couscous"), Triple("porridge", null, "porridge"), Triple("porridge", null, "oats"),
+        Triple("lentils", null, "red lentils"), Triple("lentils", null, "lentils"),
+    )
+
+    /**
+     * General questions go to `chat` (in the app, the Wikipedia lookup), including ones that use a tool's words
+     * ("how long is a marathon", "what's 20 pounds in euros", "how do LED bulbs work") and recipes.
+     */
+    private fun generalQuestions(): List<Example> {
+        val out = ArrayList<Example>()
+        out += Example("general", GENERAL.pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
+        if (random.nextBoolean()) out += Example("general", GENERAL_TOOL_WORDS.pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
+        if (random.nextBoolean()) out += Example("recipe", listOf(
+            "how do I make pancakes", "what can I make with chicken and rice", "how do you make a white sauce", "give me a recipe for banana bread",
+            "what goes well with salmon", "can I freeze cooked rice", "how do I make gravy", "what's in a carbonara", "how do you make scrambled eggs fluffy",
+            "what's a good vegetarian dinner", "how do I make a sponge cake", "what spices go in a curry", "how do I make pizza dough", "is it safe to reheat rice",
+            "what can I use instead of eggs in baking", "how do I stop pasta sticking", "what's the difference between baking soda and baking powder",
+            "how do you make shortbread", "what wine goes with steak", "how do I know when chicken is cooked",
+        ).pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
+        return out
+    }
+
+    private val GENERAL = listOf(
+        "who invented the telephone", "what's the capital of Australia", "how deep is the Pacific Ocean", "what causes thunder", "why is the sky blue",
+        "how many bones are in the human body", "who discovered penicillin", "what's the largest animal in the world", "how do bees make honey",
+        "who wrote Pride and Prejudice", "what year did the Titanic sink", "how far is Mars from Earth", "who was Cleopatra", "what is the Pythagorean theorem",
+        "how many countries are in Europe", "when was the Eiffel Tower built", "how tall is Mount Kilimanjaro", "what's the population of Japan",
+        "who painted the Mona Lisa", "what is a black hole", "how do vaccines work", "when did the Second World War end", "what's the smallest country in the world",
+        "how many strings does a violin have", "who was the first woman to win a Nobel prize", "what language is spoken in Argentina", "what is the speed of sound",
+        "how old is the universe", "who built Stonehenge", "what is DNA", "where do penguins live", "what's the longest river in the world", "why do cats purr",
+        "what is the hottest planet", "how many hearts does an octopus have", "who composed the Moonlight Sonata", "what is inflation", "how does a rainbow form",
+        "what's the biggest desert", "who invented the bicycle", "what is the tallest building in the world", "why do leaves change colour", "what is a leap year",
+        "how many teeth does an adult have", "who was Albert Einstein", "what is the currency of Japan", "how do airplanes fly", "what's a haiku",
+    )
+
+    /** General questions that use words of the home's tools; still `chat`, never a tool. */
+    private val GENERAL_TOOL_WORDS = listOf(
+        "who invented the light bulb", "how do LED bulbs work", "how does a dimmer switch work", "what's the difference between LED and halogen bulbs",
+        "how many lumens is a sixty watt bulb", "when was television invented", "who invented the alarm clock", "how long is a marathon", "how long do cats live",
+        "how long does it take to fly to New York", "how long is the Great Wall of China", "what's 20 pounds in euros", "how much is 50 pounds in dollars",
+        "how many miles is ten kilometres", "how many feet in a metre", "what's the weather like on Mars", "why does it rain so much in Scotland",
+        "how many calories are in an egg", "how much protein is in chicken", "is rice gluten free", "where does pasta come from", "how many cups of coffee a day is too many",
+        "how many grams of sugar a day is healthy", "how heavy is an elephant", "what time zone is Tokyo in", "how many time zones are there",
+        "what is a scene in a play", "who owns YouTube", "what is Netflix", "how do I set an alarm on an iphone", "how do I turn off the timer on my oven",
+        "what's a good reminder app", "how do I make a to do list app", "what is a light year", "how hot is the sun", "what temperature does water boil at",
+        "how cold is the north pole", "what's the record temperature in London", "how many degrees is a right angle", "who was the first person to cook pasta",
+        "how long did the Hundred Years War last", "when were smart speakers invented", "what does a sous chef do", "how many tablespoons of coffee per cup is best",
+    )
+
+    private val MISSING_INGREDIENT = "I only know what a cup weighs for flour, sugar, butter, rice and milk."
+    private val MISSING_FOOD = "I don't have a cooking time for that. I know eggs, pasta, rice, potatoes, vegetables, chicken, salmon, steak and grains."
+
+    // ---- end of data v3 --------------------------------------------------------
+
     /** "The lights" means the room or every light, never a choice between two lights whose names end in "Lights". */
     private val GENERIC_HEADS = setOf("lights", "light")
 
@@ -1186,9 +1596,7 @@ class TrainingData(private val random: Random) {
         "what's the chemical symbol for gold" to "The chemical symbol for gold is Au.",
         "who was the first person on the moon" to "Neil Armstrong was the first person on the moon, in 1969.",
         "what's the longest river in Africa" to "The Nile is the longest river in Africa.",
-        "how many teaspoons in a tablespoon" to "There are three teaspoons in a tablespoon.",
         "what temperature should I cook chicken to" to "Chicken should reach 75 degrees Celsius inside.",
-        "how long should I boil an egg" to "About seven minutes for a firm yolk, or five or six for a soft one.",
         "give me a fun fact" to "Octopuses have three hearts.",
         "what's a good name for a cat" to "How about Pepper or Miso?",
         "how many players are on a football team" to "A football team has eleven players on the pitch.",
@@ -1218,7 +1626,8 @@ class TrainingData(private val random: Random) {
         private val routineEngine = RoutineEngine(scope) { call -> registry?.invoke(call) ?: ToolResult(false, "Not ready.") }
         private val agenda = Agenda(scope, TimerManager(scope))
 
-        // The same tools, in the same order, as the evaluation's (assistant/.../eval/EvalRunner.kt).
+        // The same tools, in the same order, as the evaluation's (assistant/.../eval/EvalRunner.kt), then the kitchen
+        // tools as the app adds them (AppGraph); the evaluation has none of those, and none of its cases needs them.
         val tools = ToolRegistry(
             listOf(
                 LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope)),
@@ -1226,7 +1635,7 @@ class TrainingData(private val random: Random) {
                 WeatherTool(home, WeatherProvider(HttpFetcher { "" })), NewsTool(home, NewsProvider(HttpFetcher { "" })),
                 RunRoutineTool(routineEngine) { routines.map { Routine(id = it.lowercase().replace(' ', '-'), name = it) } },
                 AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
-            ),
+            ) + KitchenTools.all(),
         ).also { registry = it }
 
         init {
