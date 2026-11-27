@@ -86,9 +86,10 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
 - **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`. It is an optional download from
   `huggingface.co/Qwen/Qwen3-0.6B-GGUF`, pinned to commit `23749fe` and SHA-256 `9465e63a…bb031`. To be replaced by
   our fine-tune, which is not hosted anywhere and will be installed from a file.
-- **Loaded while it has a job:** at start, when the file is installed and either lookups or "Word replies with the
-  talker" is on. Unloaded when neither is on. Both instruction prompts are processed once ever (about 2.3 s) and
-  then restored from files in under 0.1 s after a restart (`files/llama-state`).
+- **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
+  Settings → Tablet & privacy → Privacy) or "Word replies with the talker" is on. Unloaded when neither is on. Both
+  instruction prompts are processed once ever (about 2.3 s) and then restored from files in under 0.1 s after a
+  restart (`files/llama-state`).
 - **Wake word:** an idle talker is swapped out by Android. On the wake word it reads one token, at most every
   2 minutes, so its memory is back before the request arrives.
 - **Wikipedia answers** (`ModelLookupAnswerer`, 3 s budget):
@@ -98,9 +99,9 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   - **fails the check, late, or no talker:** the first sentence of the summary, as before.
   - **spoken requests:** said sentence by sentence while the talker writes, each sentence checked before it is said
     ("Streaming into speech", below).
-- **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Advanced → "Word replies with the talker" is on.
-  It is **off** until the fine-tune, because untrained only 57% of replies pass the guard, and the rest would cost
-  about a second for nothing.
+- **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Tablet & privacy → Advanced → Language model →
+  "Word replies with the talker" is on (`replyWithSmallModel`). It is **off** until the fine-tune, because untrained
+  only 57% of replies pass the guard, and the rest would cost about a second for nothing.
 
 ### The checks
 

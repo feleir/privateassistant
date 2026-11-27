@@ -154,7 +154,7 @@ sequenceDiagram
 | Recognition | Android's on-device recogniser (`createOnDeviceSpeechRecognizer`, fed our audio through a pipe; it never opens the microphone), else Moonshine Tiny (bundled) or Base (if downloaded) | `voice/AndroidSpeech.kt`, `voice/SpeechRouter.kt`, `Transcriber` | Android gets 6 s to answer; any failure sends the same audio to Moonshine. [docs/SPEECH.md](docs/SPEECH.md) |
 | Understanding | Command model, then FunctionGemma, then tools | `assistant/`, `app/.../llm/` | next section |
 | Reply | The tools' own sentences, or the talker's wording when switched on | `Assistant.word`, `ModelReplyWriter` | next section |
-| Speech | Piper voices through sherpa-onnx (Lessac bundled; four optional downloads) or an offline Android voice | `voice/Speaker.kt`, `voice/SpokenVoice.kt` | |
+| Speech | Piper voices through sherpa-onnx (Cori bundled; three optional downloads) or an offline Android voice | `voice/Speaker.kt`, `voice/SpokenVoice.kt` | |
 | Barge-in | The wake phrase (stricter bar, louder than the tablet's own echo) or a tap stops the answer and listens | `voice/pipeline/BargeIn.kt` | Settings → Voice → Speech → Let me interrupt it, on by default. [docs/SPEECH.md](docs/SPEECH.md), "Interrupting the tablet" |
 | Follow-up | The microphone reopens after a spoken answer | `voice/FollowUp.kt` | 7 s window, 0.3 s echo pause, at most 4 follow-ups; "thanks" or anything the models decline ends the conversation quietly |
 
@@ -247,17 +247,17 @@ Each request writes one log line with what answered and the tool names, never wh
 | Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/model.bin`) | Packaged as app assets |
 | FunctionGemma 270M, our fine-tune v3 (data v3) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
 | Talker: Qwen3-0.6B Q8_0 GGUF (untrained) | Words lookup answers and, if switched on, replies | 639 MB | Qwen, Apache-2.0; pinned to commit `23749fe` | llama.cpp b12756, CPU, 2 threads | `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031` | Optional download (Hugging Face) or copied by hand |
-| Piper Lessac (en_US, medium) | Spoken answers | 65 MB archive | Blizzard 2013 Lessac research licence (not an open licence) | sherpa-onnx | `9e3febfa…de334e` | Bundled |
-| Piper Norman, Cori (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |
+| Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
+| Piper Norman (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices; Alba and Northern English were fine-tuned from Lessac (research-only recordings) | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |
 
 Every file is checked against its size and SHA-256 when downloaded or copied in (`ModelManager`). Downloads are only
-allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatalog.isDownloadHost`). Gemma 4 E2B and
-the earlier Gemma 3 270M reply model are no longer used; their files are deleted at start
+allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatalog.isDownloadHost`). Gemma 4 E2B,
+the earlier Gemma 3 270M reply model and the Lessac voice are no longer used; their files are deleted at start
 (`ModelCatalog.retiredFiles`).
 
 Licence notes for a private install that would matter if the app were ever distributed: sherpa-onnx 1.13.8 includes
-eSpeak NG (GPL-3.0), and the bundled Lessac voice has a research licence. The default voice is being changed to a
-public-domain Piper voice in parallel; when that lands, update this table and `ModelCatalog.naturalVoices`.
+eSpeak NG (GPL-3.0). The bundled voice, Cori, is public domain; it replaced Lessac (research licence) on 27 November
+2026. Alba and Northern English were fine-tuned from Lessac, which Settings says beside them.
 
 ## Fine-tuning
 
@@ -528,7 +528,7 @@ export ANDROID_HOME=~/Library/Android/sdk     # or set sdk.dir in local.properti
 ./gradlew test :app:assembleDebug
 ```
 
-- The bundled speech models (wake word, VAD, Moonshine Tiny, Lessac) are downloaded at build time from sherpa-onnx's
+- The bundled speech models (wake word, VAD, Moonshine Tiny, Cori) are downloaded at build time from sherpa-onnx's
   releases and checked by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`), then packaged as assets.
 - The talker needs llama.cpp's native library, which builds only when NDK 29.0.14206865 is installed in the SDK (or
   with `-Pllamacpp.native=true`, which lets the Android plugin install it). Without it the APK builds, but the talker

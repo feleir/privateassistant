@@ -1,5 +1,8 @@
 # What to do next
 
+> **Historical.** This is the 24 November 2026 to-do list, kept for the reasoning behind early decisions; much of it has since been
+> built, changed or dropped. For the app as it is now, see [README.md](../README.md) and [STATUS.md](STATUS.md).
+
 Written 24 November 2026 from five parallel investigations of the code, the target tablet and how smart displays are used:
 
 - **Device readiness:** what will break on the Alexa Tablet 11.

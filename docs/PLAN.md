@@ -1,5 +1,8 @@
 # Private on-device home assistant — investigation and plan
 
+> **Historical.** This is the first investigation and plan (November 2026), kept for the reasoning behind early decisions; much of it has since been
+> built, changed or dropped. For the app as it is now, see [README.md](../README.md) and [STATUS.md](STATUS.md).
+
 Status: first implementation written, November 2026. It builds and its unit tests pass, but **nothing has been run on a tablet or against real lights or a real TV yet**. See [STATUS.md](STATUS.md) for what exists and [TESTING.md](TESTING.md) for how to try it.
 
 Decisions since the first draft: Alexa Tablet 11 (8 GB), English, Casambi Evolution **and** Classic, Xiaomi TV Box S 2nd gen, allowlisted internet for weather and news.

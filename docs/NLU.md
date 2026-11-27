@@ -75,7 +75,7 @@ first word) are part of the training data instead.
 `lights_on`, `lights_off`, `lights_toggle`, `lights_set_brightness`, `lights_brighter`,
 `lights_dimmer`, `lights_white`, `lights_color`, `scene_activate`, `tv_on`, `tv_off`, `tv_play`,
 `tv_pause`, `tv_stop`, `tv_next`, `tv_previous`, `tv_rewind`, `tv_fast_forward`, `tv_mute`,
-`tv_home`, `tv_back`, `tv_up`/`down`/`left`/`right`, `tv_select`, `tv_menu`, `tv_settings`,
+`tv_unmute`, `tv_home`, `tv_back`, `tv_up`/`down`/`left`/`right`, `tv_select`, `tv_menu`, `tv_settings`,
 `tv_channel_up`/`down`, `tv_volume_up`/`down`, `tv_set_volume`, `tv_open_app`, `timer_start`,
 `timer_cancel`, `timer_status`, `time_time`, `time_date`, `weather`, `news`, `home_status`,
 `followup_target`, `undo`, `run_routine`, `nothing`, `ask`, `correct_target`, `correct_other`,
@@ -170,10 +170,11 @@ The other information tools are still compared by their arguments.
 Data sets:
 
 - **Generated** (train 75k including 12k CLINC150 sentences as "other", validation 9k): validation uses held-out name lists and a different seed.
-- **Dev** (`nlu/data/dev.txt`, 206 hand-written sentences, intent and slots marked; the last 32,
-  for alarms, reminders and lists, were added with them): used to choose model and settings. Its
+- **Dev** (`nlu/data/dev.txt`, 254 hand-written sentences, intent and slots marked: the original 206, of which
+  the last 32, for alarms, reminders and lists, were added with those intents, then 48 for `nothing`, `ask`, the
+  corrections and TV apps): used to choose model and settings. Its
   failures were looked at to fix data problems, so it is not a test.
-- **Hand-written test** (`nlu/data/handwritten-test.json`, 120 templates → 258 cases): written before
+- **Hand-written test** (`nlu/data/handwritten-test.json`, 137 templates, filled from the sample home): written before
   the generator, never trained on. Its failures were not used for tuning, except the wrong actions,
   which were looked at once (all three are "no, go back" after a lights command, read as the TV's Back
   key). When the alarm, reminder and list intents were added, three of its "negative" cases ("set an
@@ -182,7 +183,7 @@ Data sets:
 - **eval/templates.json** (552 cases, 158 of them alarms, reminders and timers and 93 lists): its
   phrasings were folded into the generator's phrase lists by hand, so it is not held out; it shows the
   model does what the old rules did and covers the tools' phrasings.
-- **Ask and nothing** (`nlu/data/ask-nothing-test.json`, 60 templates → 99 cases): sentences that
+- **Ask and nothing** (`nlu/data/ask-nothing-test.json`, 55 templates → 99 cases): sentences that
   ask for nothing (58), vague and ambiguous ones (10), corrections with the turn before (10),
   look-alike requests (13) and TV apps (8), on the sample home. Written before the generator's new
   templates and never trained on, but by the same author, so it is not independent; blind set 2
@@ -197,8 +198,11 @@ Data sets:
   where "TV" is a light group and room (the lights in the TV area), a scene and the TV. "The TV lights" must be
   the group, "the TV" the TV, "the TV scene" the scene. Not blind (written with the fix); `TvNamedLightsTest`
   runs it, or `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/tv-names-test.json -Phome=$PWD/nlu/data/tv-names-home.json`.
-- **Blind** (302 cases, a home with unusual names, written by someone who never saw the generator):
-  scored once at the end; not committed.
+- **Blind sets** (not under `nlu/`, and none of them trained on): `eval-blind/` (set 1, 302 cases on a home with
+  unusual names, written by someone who never saw the generator), `eval-blind2/` (set 2, 154 cases, 55 of them
+  do-nothing or ambiguous) and `eval-blind3/` (set 3, 197 cases, 73 do-nothing or ambiguous), each a
+  `*-eval.json` with its `*-home.json` and a README on how it was written and may be used. Totals only; run with
+  `./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind2/blind2-eval.json -Phome=$PWD/eval-blind2/blind2-home.json`.
 
 ## Results
 
