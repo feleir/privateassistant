@@ -48,9 +48,9 @@ REPLY_SHOTS = [
 QUESTION_SYSTEM = """You help build test questions for the voice assistant on a kitchen tablet. It looks questions up on Wikipedia and answers only from the article's summary.
 
 Given an article summary, write:
-- "answered": 3 questions a person might ask out loud that THIS summary clearly answers, each with a short spoken answer (one or two sentences, at most 30 words) that uses only facts stated in the summary, mostly in its own words. Start the answer with the fact itself; never mention "the article", "the text" or "the summary". Keep names and numbers exactly as the summary writes them.
+- "answered": 3 questions a person might ask out loud that THIS summary clearly answers, each with a short spoken answer (one or two sentences, at most 30 words) that uses only facts stated in the summary, mostly in its own words. Start the answer with the fact itself; never mention "the article", "the text" or "the summary". Write answers as proper sentences: a capital letter at the start, and names and numbers exactly as the summary writes them (with their capitals).
 - "not_answered": 3 questions a person might ask about the same subject that the summary does NOT answer at all (for food: cooking times, temperatures, amounts, substitutes, storage, how to make it; otherwise: numbers, dates, places or reasons the summary does not give). The summary must not contain the answer, not even partly.
-Questions are casual and spoken, often in lower case, about THIS article's subject, and name the subject (never "it" or "this"). Vary how they start (what, how, who, when, where, which, is, does, can). Do not copy the summary's first words into the question, and do not reuse wording from these instructions.
+Questions are casual and spoken (lower case is fine in questions), about THIS article's subject, and name the subject (never "it" or "this"). Vary how they start (what, how, who, when, where, which, is, does, can). Do not copy the summary's first words into the question, and do not reuse wording from these instructions.
 
 Answer with JSON: {"answered": [{"q": "...", "a": "..."}, ...], "not_answered": ["...", ...]}"""
 

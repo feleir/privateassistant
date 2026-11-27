@@ -22,7 +22,43 @@ independent calls.
 """
 import json
 import random
+import re
 import sys
+from collections import Counter
+
+
+def recase(answer, title, extract):
+    """The teacher often answers in the lower case of the spoken question ("manavi is in kakheti"): each word takes
+    the case the summary writes it in (counted away from sentence starts), and the sentence starts with a capital."""
+    seen = {}
+    for w in re.findall(r"[\w'’&-]+", title):  # a title's words are names, not sentence starts
+        if w[:1].isupper():
+            seen.setdefault(w.lower(), Counter())[w] += 1
+    for m in re.finditer(r"[\w'’&.-]+", f"{title}. {extract}"):
+        w = m.group().strip(".-")
+        if not w:
+            continue
+        start = m.start() == 0 or re.search(r"[.!?]\s*$", f"{title}. {extract}"[: m.start()]) is not None
+        if not start:
+            seen.setdefault(w.lower(), Counter())[w] += 1
+    def fix(m):
+        w = m.group()
+        base, tail = re.match(r"(.*?)((?:['’]s)?)$", w).groups()
+        forms = seen.get(base.lower())
+        if not forms or base.lower() in forms:  # unknown, or the summary also writes it in lower case
+            return w
+        return forms.most_common(1)[0][0] + tail
+    out = re.sub(r"[\w'’&-]+(?:\.[\w]+)*", fix, answer.strip())
+    out = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
+    if out and out[-1] not in ".!?":
+        out += "."
+    return out
+
+
+def vague(answer):
+    """An answer that starts with a pronoun ("It is located in…") would be spoken after "Wikipedia says:" without
+    saying what it is about."""
+    return re.match(r"(?i)(it|its|it's|they|he|she|this|these)\b", answer.strip()) is not None
 
 
 def load(p):
@@ -110,7 +146,7 @@ def cmd_assemble(files, out):
             stats[key] = stats.get(key, 0) + 1
             if label is None:
                 continue
-            cands = [c for c in cands if c] if label == "answer" else ["The article doesn't say."]
+            cands = [recase(c, r["title"], r["extract"]) for c in cands if c and not vague(c)] if label == "answer" else ["The article doesn't say."]
             if not cands:
                 continue
             rows.append({"id": r["id"], "question": r["question"], "title": r["title"], "extract": r["extract"],

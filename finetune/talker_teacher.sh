@@ -17,11 +17,13 @@ PORT=${PORT:-8199}
 until mkdir "$LOCK" 2>/dev/null; do sleep 60; done
 echo talker > "$LOCK/owner"
 server=
-cleanup() { [ -n "$server" ] && kill "$server" 2>/dev/null; wait 2>/dev/null; rm -rf "$LOCK"; }
+caf=
+cleanup() { for p in $server $caf; do kill "$p" 2>/dev/null; done; [ -n "$server" ] && wait "$server" 2>/dev/null; rm -rf "$LOCK"; }
 trap cleanup EXIT INT TERM
 echo "$(date) lock taken"
 caffeinate -dims -t 21600 &
-"$LLAMA_BIN/llama-server" -m "$TEACHER" -ngl 99 -c 16384 -np 4 --port "$PORT" --host 127.0.0.1 --jinja --no-webui > "$T/teacher-server.log" 2>&1 &
+caf=$!
+"$LLAMA_BIN/llama-server" -m "$TEACHER" -ngl 99 -c "${CTX:-16384}" -np 4 --port "$PORT" --host 127.0.0.1 --jinja --no-webui > "$T/teacher-server.log" 2>&1 &
 server=$!
 until curl -s -m 2 "http://127.0.0.1:$PORT/health" | grep -q ok; do
     kill -0 "$server" 2>/dev/null || { echo "server died"; exit 1; }
