@@ -211,6 +211,18 @@ It loads only while it has a job: "Look things up online" on, or Settings → Ad
 
 The reply model it replaces (Gemma 3 270M, `files/models/reply.litertlm`) is deleted at the next start.
 
+#### Streaming answers into speech
+
+A spoken Wikipedia answer starts while the talker is still writing it ([TALKER.md](TALKER.md), "Streaming into speech"). With the talker installed, lookups on and a natural voice (Lessac) chosen, run `adb logcat -s Voice Speaker` and ask by voice:
+
+1. **`what is a roux`** (answered by the summary). "Wikipedia says:" starts about 1.2 s after the lookup, with the answer's first sentence after a short pause, and the second sentence follows the first with no extra pause. The screen shows "Wikipedia says:" first and grows by one sentence as each one starts. The `Voice` line reads `Answered by MODEL in … ms, first audio after … ms (streamed), …`, both counted from the end of the question. First audio should be about 1–2 s less than "answered": the talker is still writing when "Wikipedia says:" starts. Before streaming, first audio came after "answered" plus the whole answer's synthesis, 1.5–2.5 s more. The model of this in [TALKER.md](TALKER.md) expects "Wikipedia says:" about 1.2 s after the lookup. `Speaker` shows one `Made … s of speech in … ms (part)` per sentence.
+2. **`what does al dente mean`** (Wikipedia's top hit is a film). It must say only "Sorry, I couldn't find an answer to that.", never "Wikipedia says:" first. The `Voice` line has no `first audio … (streamed)`.
+3. **`what is the capital of Peru`**, several times (the talker varies at temperature 0.3). Whatever it says begins "Wikipedia says:" and is either its own sentence or the summary's first line. It must never say "The article doesn't say." after "Wikipedia says:".
+4. **Stop while it talks:** ask `what is umami`, and tap Stop (or say the wake phrase) during "Wikipedia says:" or the first sentence. Speech stops at once, mid-sentence, and no later sentence is said.
+5. **Follow-up and TV:** with "Listen for a follow-up" on and the TV playing, ask `what is umami`. The TV stays turned down from the wake phrase to the end of the follow-up window, as for any other answer, and the follow-up window opens only after the last sentence has been said.
+6. **Tablet voice:** choose one of Android's voices in Settings → Voice → Speech and repeat 1. The sentences follow each other without a pause (each is handed to Android's engine as soon as it is known).
+7. **Typed:** type `what is a roux`. Nothing is spoken and the whole answer appears at once, as before.
+
 ## The answering voice
 
 Settings → Voice → Speech → **Spoken answers** lists every voice the assistant can answer in; nothing needs Android's settings. Unit tests: `SpokenVoiceTest` (choice, migration, fallbacks, the tablet voices offered), `SpeakerTabletVoiceTest` (the voice set on Android's engine, never a network one), `SpokenAnswersScreenshotTest` (the list, `docs/ux/proposed/88-settings-spoken-answers-*.png`).
