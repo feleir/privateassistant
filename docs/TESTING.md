@@ -519,6 +519,15 @@ Android's own Settings is not in the launcher's list on the Fire tablet, so the 
 3. With a screen lock, lock the tablet and wake it. On the dashboard, tap Apps: Android's unlock prompt comes first, as before. Cancel it: neither Apps nor Android's Settings opens. Unlock: Apps, and Tablet settings opens Android's Settings straight away. Lock the tablet with Apps open and wake it: the dashboard shows, never Apps or Android's Settings. (The button also asks for the unlock itself if the tablet locked while Apps was showing; `AppsScreenshotTest` covers that case.)
 4. Android's Settings keeps its own PIN prompts (for example under Security), whatever this app does.
 
+## Home layout and Voice feedback, chosen by eye
+
+Settings → Display → Home layout and Voice feedback show each choice as a card with a small picture of the screen, like Theme. Unit tests: `DisplayChoicesScreenshotTest` (one radio card per choice, each at least 48 dp, naming itself and what it does, only the chosen one selected; a tap changes the setting; the cards wrap on a narrow page; `docs/ux/proposed/87-settings-*.png`), `HomeLayoutsScreenshotTest.theChoiceInSettings`, `VoiceFeedbackScreenshotTest.theChoiceInSettings`.
+
+1. Settings → Display → Home layout: three pictures (Rooms first, Clock first, Bands) in the current theme, the chosen one ringed and ticked. Tap another, go Home: Home is arranged as its picture showed.
+2. Settings → Display → Voice feedback: four pictures over the household's own layout. Tap Spotlight and say the wake phrase: the screen looks as its picture showed. Choose Full screen again.
+3. Switch Theme to Paper and back to Midnight: the pictures follow the theme.
+4. With TalkBack on, each card says its name, what it does, and "selected" on the chosen one.
+
 ## Goodnight and Do Not Disturb
 
 Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts the bedroom at 20 % warm, fades every other light that is on from its own level to off over 5 minutes, and switches the TV off. Unit tests: `GoodnightTest` (core), `RoutineStoreTest` (the upgrade of an untouched old Goodnight).
