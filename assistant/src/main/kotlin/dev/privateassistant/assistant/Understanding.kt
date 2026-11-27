@@ -45,6 +45,26 @@ class LazyUnderstanding(load: () -> Understanding) : Understanding {
 }
 
 /**
+ * Remembers the last [capacity] readings, so a sentence read while choosing among the recogniser's alternatives
+ * ([Assistant.choose]) is not read again when it is handled. Readings depend only on the words, so this changes no
+ * answer. Thread-safe.
+ */
+class RecentReadings(private val delegate: Understanding, private val capacity: Int = 8) : Understanding {
+    private val recent = object : LinkedHashMap<String, Reading?>(capacity, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Reading?>?) = size > capacity
+    }
+
+    override val table: IntentTable get() = delegate.table
+
+    override fun read(utterance: String): Reading? {
+        synchronized(recent) { if (recent.containsKey(utterance)) return recent[utterance] }
+        val reading = delegate.read(utterance)
+        synchronized(recent) { recent[utterance] = reading }
+        return reading
+    }
+}
+
+/**
  * The trained intent and slot model (nlu module) plus its intent → tool table, loaded from the
  * files `nlu/train/export.py` writes: model.bin, vocab.txt and intents.json.
  */
