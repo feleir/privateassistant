@@ -270,6 +270,72 @@ class TwoStage(Detector):
         return 1000 * self.check_s / max(1, self.checks)
 
 
+def speech_segments(x, model=f"{APP_MODELS}/silero_vad.onnx"):
+    """Silero voice detection as the app configures it (SileroSegmenter): [(start s, end s)]."""
+    import sherpa_onnx
+    cfg = sherpa_onnx.VadModelConfig()
+    cfg.silero_vad.model = model
+    cfg.silero_vad.threshold = 0.5
+    cfg.silero_vad.min_silence_duration = 0.7
+    cfg.silero_vad.min_speech_duration = 0.15
+    cfg.silero_vad.window_size = 512
+    cfg.silero_vad.max_speech_duration = 15
+    cfg.sample_rate = SR
+    cfg.num_threads = 1
+    vad = sherpa_onnx.VoiceActivityDetector(cfg, buffer_size_in_seconds=60)
+    out = []
+
+    def drain():
+        while not vad.empty():
+            s = vad.front
+            out.append((s.start / SR, (s.start + len(s.samples)) / SR))
+            vad.pop()
+    for i in range(0, len(x), 512):
+        vad.accept_waveform(x[i:i + 512])
+        drain()
+    vad.flush()
+    drain()
+    return out
+
+
+class CatchUp(Detector):
+    """The proposed fix for the spotter's blind slot: the always-on spotter as today, plus a second look. When voice
+    detection closes a short speech segment (at most `longest` s, the length of a wake phrase with some slack) and
+    the spotter did not wake during it, the segment, from 0.3 s before it, is run through a fresh spotter stream.
+    A stream that starts 0.3 s before the speech is never in the blind slot (kws_dead_zone.py). A wake found this
+    way comes when voice detection closes the segment: 0.7 s of silence after the phrase."""
+
+    def __init__(self, main, second, name, longest=3.0):
+        self.main, self.second, self.name, self.longest = main, second, name, longest
+        self.checks, self.check_s, self.recovered = 0, 0.0, 0
+
+    def run(self, x):
+        fires = list(self.main.run(x))
+        self.last_first = list(fires)
+        for start, end in speech_segments(x):
+            if end - start > self.longest or any(start <= f <= end + 0.8 for f in fires):
+                continue
+            seg = x[max(0, int((start - 0.3) * SR)):int((end + 0.3) * SR)]
+            t0 = time.perf_counter()
+            hit = bool(self.second.run(seg))
+            self.check_s += time.perf_counter() - t0
+            self.checks += 1
+            if hit:
+                self.recovered += 1
+                fires.append(end + 0.7)
+        fires.sort()
+        out, last = [], -1e9
+        for f in fires:
+            if f - last >= REFRACTORY:
+                out.append(f)
+                last = f
+        return out
+
+    @property
+    def cost_ms(self):
+        return 1000 * self.check_s / max(1, self.checks)
+
+
 class Oww(Detector):
     """An openWakeWord model: the shared melspectrogram and speech-embedding models, then a small classifier on the
     last 16 embeddings (1.28 s). Scores every 80 ms; a wake when the score reaches the bar."""

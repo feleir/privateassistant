@@ -8,16 +8,17 @@ train.py does (Adam, warm-up then cosine decay, a negative weight that grows dur
 Positives: every training take with random augmentation: a training room (seed 2; the test rooms are seed 1), noise
 from LibriSpeech dev-clean (test-clean is the test set), Spanish synthetic talk or fan noise at 0-20 dB, 0.9-1.1x
 speed, a random microphone response, and 0-0.25 s of whatever follows; the window ends at the phrase's end.
-Negatives: the first 500 000 rows of openWakeWord's ACAV100M features (~180 h, multilingual speech, music, noise),
+Negatives: the first 1 000 000 rows of openWakeWord's ACAV100M features (~360 h, multilingual speech, music, noise; the first heads used 500 000),
 every window of LibriSpeech dev-clean, and every window of the training confusers (make_synth.py), augmented alike.
 
 Models:  synth      synthetic takes only (no owner audio at all)
+         synth-mined, owner-mined   the same with a second round on the negatives the first head still fires on
          owner      synthetic takes + the owner's takes x OWNER_AUG augmentations, weighted up; one model per
                     held-out take (loo-<n>.onnx, never trained on that take) plus all.onnx on every take (the one
                     the tablet would run; used for the negative sets)
 
 Run:  ~/.cache/privateassistant-wake/venv-oww/bin/python -I voice-lab/oww_train.py features
-      ~/.cache/privateassistant-wake/venv-oww/bin/python -I voice-lab/oww_train.py train synth|owner
+      ~/.cache/privateassistant-wake/venv-oww/bin/python -I voice-lab/oww_train.py train synth|owner|synth-mined|owner-mined
 Writes ~/.cache/privateassistant-wake/oww/<model>/{all.onnx, loo-*.onnx, meta.json}; features in .../oww/feat/.
 """
 import glob
@@ -36,11 +37,11 @@ OUT = f"{we.WAKE}/oww"
 FEAT = f"{OUT}/feat"
 SYNTH = f"{we.WAKE}/synth/train"
 ACAV = f"{we.DL}/oww-features/openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
-ACAV_ROWS = 500_000
+ACAV_ROWS = int(os.environ.get("ACAV_ROWS", "1000000"))
 POS_AUG = 4
 OWNER_AUG = int(os.environ.get("OWNER_AUG", "300"))
 STEPS = int(os.environ.get("STEPS", "30000"))
-THRESHOLDS = [0.3, 0.5, 0.7]
+THRESHOLDS = [0.5, 0.9, 0.99, 0.999]
 
 
 class Aug:
@@ -146,8 +147,9 @@ def acav():
     return np.memmap(ACAV, dtype="<f2", mode="r", offset=128, shape=(rows, 16, 96))
 
 
-def train_head(pos, neg_sets, pos_weight=None, steps=STEPS, seed=0):
-    """openWakeWord's DNN head trained on (pos, negatives). neg_sets: list of arrays sampled in proportion."""
+def train_head(pos, neg_sets, pos_weight=None, steps=STEPS, seed=0, net=None, lr_max=1e-3, max_w=1000.0, share=None):
+    """openWakeWord's DNN head trained on (pos, negatives). neg_sets: list of arrays sampled in proportion `share`.
+    net: continue training this one (the second, hard-negative round)."""
     import torch
     from torch import nn
     torch.manual_seed(seed)
@@ -176,12 +178,13 @@ def train_head(pos, neg_sets, pos_weight=None, steps=STEPS, seed=0):
                 x = b(x)
             return self.last_act(self.last_layer(x))
 
-    net = Net()
+    net = net or Net()
+    net.train()
     opt = torch.optim.Adam(net.parameters(), lr=1e-4)
-    warm, hold, lr_max = steps // 5, steps // 3, 1e-3
-    neg_w = np.linspace(1, 1000, steps)
+    warm, hold = steps // 5, steps // 3
+    neg_w = np.linspace(1, max_w, steps)
     sizes = [len(n) for n in neg_sets]
-    share = np.array([0.6, 0.2, 0.2][:len(neg_sets)])
+    share = np.array(share or [0.6, 0.2, 0.2][:len(neg_sets)])
     share = share / share.sum()
     pw = None if pos_weight is None else torch.tensor(pos_weight, dtype=torch.float32)
     for step in range(steps):
@@ -212,6 +215,30 @@ def train_head(pos, neg_sets, pos_weight=None, steps=STEPS, seed=0):
     return net
 
 
+def hard_negatives(net, neg_sets, bar=0.1, cap=60000):
+    """Every negative window the head still scores above `bar` (false-wake candidates), at most `cap`."""
+    import torch
+    net.eval()
+    out = []
+    with torch.no_grad():
+        for n in neg_sets:
+            for i in range(0, len(n), 20000):
+                x = torch.from_numpy(np.asarray(n[i:i + 20000], dtype=np.float32))
+                p = net(x).squeeze(1).numpy()
+                out.append(np.asarray(n[i:i + 20000])[p > bar].astype(np.float16))
+    h = np.concatenate(out)
+    return h[np.random.default_rng(0).permutation(len(h))[:cap]]
+
+
+def train_mined(pos, negs, seed=0):
+    """Two rounds, as openWakeWord's auto_train does in spirit: a first head, then the negatives it still fires on
+    are mined and it trains on, with them as a quarter of each batch and the negative weight growing to 3000."""
+    net = train_head(pos, negs, seed=seed)
+    hard = hard_negatives(net, negs)
+    net = train_head(pos, negs + [hard], seed=seed + 1, net=net, lr_max=3e-4, max_w=3000.0, share=[0.45, 0.15, 0.15, 0.25])
+    return net, len(hard)
+
+
 def export(net, path):
     import torch
     net.eval()
@@ -226,8 +253,10 @@ def cmd_train(kind):
     meta = {"name": kind, "thresholds": THRESHOLDS, "steps": STEPS, "synth_pos": len(pos),
             "neg": {"acav": len(negs[0]), "libri_dev": len(negs[1]), "confusers": len(negs[2])}, "loo": {}}
     t0 = time.time()
-    if kind == "synth":
-        export(train_head(pos, negs), f"{OUT}/{kind}/all.onnx")
+    mined = kind.endswith("-mined")
+    fit = (lambda P: train_mined(P, negs)[0]) if mined else (lambda P: train_head(P, negs, seed=0))
+    if kind.startswith("synth"):
+        export(fit(pos), f"{OUT}/{kind}/all.onnx")
     else:
         feats, aug = we.OwwFeatures(threads=2), Aug(seed=3)
         info = json.load(open(f"{we.WAKE}/compare/teach.json"))
@@ -240,7 +269,7 @@ def cmd_train(kind):
             own = np.concatenate(tr)
             # Repeated so that the owner's windows are about a quarter of the positives, whatever their count.
             rep = max(1, int(0.33 * len(pos) / len(own)))
-            net = train_head(np.concatenate([pos] + [own] * rep), negs, seed=0)
+            net = fit(np.concatenate([pos] + [own] * rep))
             name = "all.onnx" if held is None else f"loo-{held.replace('/', '_')}.onnx"
             export(net, f"{OUT}/{kind}/{name}")
             if held is not None:

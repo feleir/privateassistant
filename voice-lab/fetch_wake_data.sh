@@ -4,7 +4,7 @@
 #
 #   openWakeWord v0.5.1 feature models (Apache-2.0)     github.com/dscripka/openWakeWord/releases
 #   openWakeWord negative features (CC BY-NC-SA 4.0)    huggingface.co/datasets/davidscripka/openwakeword_features
-#     ACAV100M: only the first 500 000 rows (~180 h) are fetched with an HTTP range request; the 11 h
+#     ACAV100M: only the first 1 000 000 rows (~360 h) are fetched with an HTTP range request; the 11 h
 #     false-positive validation set (DiPCo, Santa Barbara corpus, MUSDB) whole.
 #   Piper voices (each voice's MODEL_CARD gives its licence)   huggingface.co/rhasspy/piper-voices
 #   LibriSpeech test-clean (evaluation) and dev-clean (training noise only) (CC BY 4.0)   openslr.org/12
@@ -31,8 +31,8 @@ get oww-models $OWW/embedding_model.tflite
 
 F=https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main
 get oww-features $F/validation_set_features.npy
-# 128-byte .npy header + 500 000 rows of 16 x 96 int16.
-get oww-features $F/openwakeword_features_ACAV100M_2000_hrs_16bit.npy 0-1536000127
+# 128-byte .npy header + 1 000 000 rows of 16 x 96 float16.
+get oww-features $F/openwakeword_features_ACAV100M_2000_hrs_16bit.npy 0-3072000127
 
 P=https://huggingface.co/rhasspy/piper-voices/resolve/main
 for v in en/en_US/l2arctic/medium/en_US-l2arctic-medium en/en_US/libritts_r/medium/en_US-libritts_r-medium \

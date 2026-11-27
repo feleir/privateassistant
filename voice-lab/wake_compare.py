@@ -32,6 +32,7 @@ CARRIERS = ["{w}", "the {w}", "my {w} is here", "is your {w} there", "do you hav
             "we need a {w}", "and the {w} too", "a new {w}", "this {w} is old", "that {w}", "our {w}", "her {w}",
             "his big {w}"]  # WakeCarriers in the app
 TODAY = 0.25
+OWW_THRESHOLDS = [float(t) for t in os.environ.get("OWW_THRESHOLDS", "0.5,0.9,0.99,0.999").split(",")]
 SYNTH_STEP = int(os.environ.get("SYNTH_STEP", "3"))
 
 
@@ -156,6 +157,15 @@ def systems(spec_name):
             kws("A5 standard @0.25, beam 32", [(we.STANDARD, TODAY)], paths=32),
             kws("A6 re-taught (LOO), beam 16", fixed, loo, paths=16),
         ],
+        # The proposed fix for the blind slot (kws_dead_zone.py): a second look at short speech segments it missed.
+        "catchup": [
+            {"name": "A7 standard @0.25 + catch-up pass", "kind": "catchup",
+             "all": {"lines": [(we.STANDARD, TODAY)], "paths": 4}, "per_take": {}},
+            {"name": "A8 standard @0.25, beam 16 + catch-up pass", "kind": "catchup",
+             "all": {"lines": [(we.STANDARD, TODAY)], "paths": 16}, "per_take": {}},
+            {"name": "A9 standard @0.25, beam 32 + catch-up pass", "kind": "catchup",
+             "all": {"lines": [(we.STANDARD, TODAY)], "paths": 32}, "per_take": {}},
+        ],
         "twostage": [
             {"name": "B1 standard @0.10 beam 16 + Moonshine check", "kind": "two",
              "all": {"lines": [(we.STANDARD, 0.10)], "paths": 16}, "per_take": {}},
@@ -166,11 +176,13 @@ def systems(spec_name):
     for d in sorted(glob.glob(f"{OWW_DIR}/*/meta.json")):
         meta = json.load(open(d))
         base = os.path.dirname(d)
-        for th in meta.get("thresholds", [0.5]):
+        # The heads are very sure of themselves (the owner's takes score 1.000, "Computer. The computer is over
+        # there." 0.995 with the synthetic-only head), so the bars that matter are high ones.
+        for th in OWW_THRESHOLDS:
             per = {k: {"head": f"{base}/{v}", "threshold": th} for k, v in meta.get("loo", {}).items()}
             out["oww"].append({"name": f"C {meta['name']} @{th}", "kind": "oww", "all": {"head": f"{base}/all.onnx", "threshold": th},
                                "per_take": per})
-    return out[spec_name] if spec_name in out else [s for v in out.values() for s in v if s["name"] in spec_name.split(",")]
+    return out[spec_name] if spec_name in out else [s for v in out.values() for s in v if s["name"] in spec_name.split("|")]
 
 
 G = {}
@@ -185,6 +197,10 @@ def build(kind, spec):
             if "ms" not in G:
                 G["ms"] = we.Moonshine(threads=1)
             G[key] = we.TwoStage(we.Kws([tuple(l) for l in spec["lines"]], "kws", paths=spec.get("paths", 4)), G["ms"], "two")
+        elif kind == "catchup":
+            lines = [tuple(l) for l in spec["lines"]]
+            G[key] = we.CatchUp(we.Kws(lines, "main", paths=spec.get("paths", 4)),
+                                we.Kws(lines, "second", paths=spec.get("paths", 4)), "catchup")
         elif kind == "oww":
             if "feats" not in G:
                 G["feats"] = we.OwwFeatures()
@@ -217,14 +233,14 @@ def detect(kind, spec, x):
         win = np.lib.stride_tricks.sliding_window_view(e, (16, 96))[:, 0].astype(np.float32)
         p = d.head.run(None, {d.inp: win})[0].reshape(-1)
         return we.fires_from_scores(p, d.threshold, 0.68), None, 0.0
-    if kind == "two":
+    if kind in ("two", "catchup"):
         fires = d.run(x)
         return fires, d.last_first, d.cost_ms
     return d.run(x), None, 0.0
 
 
-def in_window(fires, t):
-    return [f for f in (fires or []) if t["start"] <= f <= t["end"] + wt.POST]
+def in_window(fires, t, late=0.0):
+    return [f for f in (fires or []) if t["start"] <= f <= t["end"] + wt.POST + late]
 
 
 # ---------------------------------------------------------------- work items
@@ -271,7 +287,8 @@ def task_positive(args):
         t = trials[i]
         spec = sys_spec["per_take"].get(t["take"], sys_spec["all"])
         fires, first, cost = detect(sys_spec["kind"], spec, t["audio"])
-        hit, hit1 = in_window(fires, t), in_window(first, t)
+        # A catch-up wake comes when voice detection closes the segment, up to about 0.8 s later.
+        hit, hit1 = in_window(fires, t, 0.8 if sys_spec["kind"] == "catchup" else 0.0), in_window(first, t)
         out.append({"take": t["take"], "cond": t["cond"], "v": t["v"], "hit": bool(hit),
                     "latency": (hit[0] - t["end"]) if hit else None, "cost_ms": cost,
                     "hit_first": bool(hit1), "latency_first": (hit1[0] - t["end"]) if hit1 else None})
@@ -440,7 +457,7 @@ def cmd_report():
     rows = []
     for f in sorted(glob.glob(f"{OUT}/runs/*.json")):
         r = json.load(open(f))
-        if r["kind"] == "two":
+        if r["kind"] in ("two", "catchup"):
             rows.append(summarize(r, first=True))
         rows.append(summarize(r))
     pct = lambda k_n: f"{k_n[0]}/{k_n[1]} ({100 * k_n[0] / max(1, k_n[1]):.0f} %)"
