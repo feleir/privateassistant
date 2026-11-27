@@ -28,14 +28,14 @@ class ModelCatalogTest {
      * other models, and not hosted anywhere, so it is installed from a file only.
      */
     @Test
-    fun theCommandTierIsTheFourPrefillV2FileAndIsNotHosted() {
+    fun theCommandTierIsTheFourPrefillV3FileAndIsNotHosted() {
         val spec = ModelCatalog.COMMAND
         assertTrue(spec in ModelCatalog.all)
         assertFalse(spec.hosted)
         assertFalse(spec.required)
         assertTrue(spec.dirName.endsWith(".litertlm"))
         assertTrue(spec.sizeBytes == 300_822_656L)
-        assertTrue(spec.sha256 == "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8")
+        assertTrue(spec.sha256 == "069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c")
         assertTrue(ModelCatalog.all.filter { it !== spec }.all { it.hosted })
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
     }

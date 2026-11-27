@@ -164,12 +164,12 @@ adb shell run-as dev.privateassistant.app --user 10 cat files/bench/languageMode
 
 Gemma 4 E2B is no longer used by the app. A tablet that still holds its file (`files/models/llm.litertlm`, 2.6 GB) has it deleted at the next start.
 
-### Installing the command tier (FunctionGemma v2, four prefill sizes)
+### Installing the command tier (FunctionGemma v3, four prefill sizes)
 
-The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-2 weights converted with four prefill sizes (32/64/128/256), `functiongemma-home_q8_ekv1024.litertlm` (300,822,656 bytes, SHA-256 `b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/`. It answers in 0.37 s a command on the tablet against 0.95 s for the first v2 file (256-token prefill only), with the same accuracy on blind set 3.
+The command tier ([MODEL-PLAN.md](MODEL-PLAN.md), "In the app") is our own fine-tune and is not hosted anywhere, so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop. It is the round-3 weights (training data v3: kitchen tools, "everything except", unmute; [MODEL-PLAN.md](MODEL-PLAN.md), "FunctionGemma data v3") converted with four prefill sizes (32/64/128/256), `functiongemma-home_q8_ekv1024.litertlm` (300,822,656 bytes, SHA-256 `069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c`, pinned in `ModelCatalog.COMMAND`); on the owner's Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v3-litertlm-mp/`. It is the same size as the v2 file (`b38ce0bf…e3f8`, in `runs/fg-v2-litertlm-mp/`), which a tablet still holding it reports as a different checksum until the new file is copied over it.
 
 ```
-F=~/.cache/privateassistant-finetune/runs/fg-v2-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v3-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 shasum -a 256 $F
 adb push $F /data/local/tmp/command.litertlm
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
@@ -178,7 +178,7 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place; that is what a tablet still holding the first v2 file (284,117,632 bytes) shows after this update, until the new file is copied over it. Writing the marker by hand (`echo download:b38ce0bf…e3f8 > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Tablet & privacy → Downloads → Fast language model → **From file** does the same from a copy on the tablet.
+No marker is needed: at start the app finds a file of the pinned size without one, checks its SHA-256 once in the background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place; that is what a tablet still holding an earlier file (v2, or the first v2 file of 284,117,632 bytes) shows after this update, until the new file is copied over it. Writing the marker by hand (`echo download:069e2b9b…405c > files/models/.command.ready`) skips the check. On a tablet without adb, Settings → Tablet & privacy → Downloads → Fast language model → **From file** does the same from a copy on the tablet.
 
 If the runtime refuses a file whose checksum is right (a bad conversion), the log says `Loading the command tier failed` and the assistant carries on with the command model alone: what it cannot place gets "Sorry, I didn't understand that." Reinstalling the file tries it again.
 

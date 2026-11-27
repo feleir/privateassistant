@@ -199,9 +199,9 @@ object ModelCatalog {
      */
     val COMMAND = ModelSpec(
         "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in under half a second",
-        notHosted("functiongemma-home-v2-mp"),
+        notHosted("functiongemma-home-v3-mp"),
         ModelKind.FILE, "command.litertlm", 301, false,
-        sha256 = "b38ce0bf6d4d9e013ec6fba2a77b396a77454ec700f6b6979d63a7f533e7d3f8", sizeBytes = 300_822_656L,
+        sha256 = "069e2b9b4bfa7538684ab19e770b9013729f999bdf4d2431d83e9b9768ab405c", sizeBytes = 300_822_656L,
     )
 
     val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_CORI, TTS_ALBA, TTS_NORTHERN)
