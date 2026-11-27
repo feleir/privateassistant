@@ -74,7 +74,8 @@ internal fun PrivacyPage(graph: AppGraph) {
     Note(
         "The TV remote talks to the TV over Wi-Fi. “What's playing” (Settings → TV, ${if (settings.tvPlaybackLink) "on" else "off"}) " +
             "uses the TV's debugging connection to run one command, which lists what is playing or paused; it cannot send keys or change " +
-            "anything on the TV, and what it reads stays on this tablet.",
+            "anything on the TV, and what it reads stays on this tablet." +
+            (if (settings.samsungPaired) " TV sound (Settings → TV) sends volume and mute to the Samsung TV and reads its volume, over Wi-Fi." else ""),
     )
     SubHeading("The tablet itself")
     Note("The tablet's own software, from Amazon and including Alexa, sends its own data independently of this app, and this app cannot stop it. Turn off Alexa hands-free in the tablet's settings so it is not also listening.")

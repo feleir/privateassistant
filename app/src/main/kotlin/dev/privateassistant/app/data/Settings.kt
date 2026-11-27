@@ -32,6 +32,24 @@ data class AppSettings(
     val tvPlaybackLink: Boolean = false,
     /** True once the TV has allowed this tablet's debugging key; until then the link opens only when Connect is pressed. */
     val tvPlaybackLinkApproved: Boolean = false,
+    /**
+     * Where listening left the box's volume until it is put back ([dev.privateassistant.app.drivers.TvDuck]), so a
+     * crash or restart mid-duck restores it on the next connect. Null when nothing is ducked.
+     */
+    val tvDuck: dev.privateassistant.app.drivers.TvDuckMemory? = null,
+    /**
+     * The Samsung TV behind the box (Settings → TV → TV sound, docs/TV.md): volume and mute go to it while it is
+     * paired and answering. Its token is kept beside the box's certificate, in `files/drivers/samsung/token`.
+     */
+    val samsungHost: String? = null,
+    val samsungName: String? = null,
+    val samsungPaired: Boolean = false,
+    /**
+     * Learnt from the TV: whether its UPnP volume and mute follow its remote's keys. With a soundbar on ARC they may
+     * report the TV's unused speaker instead; then they are not shown or used. Null until seen.
+     */
+    val samsungVolumeFollowsKeys: Boolean? = null,
+    val samsungMuteFollowsKeys: Boolean? = null,
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
     /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */

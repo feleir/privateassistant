@@ -336,6 +336,8 @@ class AppGraph(context: Context) {
         home.addDriver(tv)
         casambi.start()
         tv.start()
+        // The Samsung TV behind the box, for volume and mute (docs/TV.md); nothing until it is paired.
+        tv.sound.start()
         // First run: wait until the Weather step, so nothing is sent before the welcome screen is read.
         if (settings.value.onboardingDone) detectLocation()
 

@@ -6,6 +6,10 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
 import dev.privateassistant.app.ui.WHATS_PLAYING_STEPS
+import dev.privateassistant.app.ui.CONNECT_SAMSUNG
+import dev.privateassistant.app.ui.TV_SOUND_HINT
+import dev.privateassistant.app.ui.tvSoundStatus
+import dev.privateassistant.app.drivers.SamsungLinkStatus
 import dev.privateassistant.app.ui.whatsPlayingStatus
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -158,6 +163,28 @@ class TvAppsScreenshotTest {
         compose.onAllNodesWithText("Your home")[0].performClick()
         compose.onNodeWithText("TV").performClick()
         compose.waitForIdle()
+    }
+
+    /** Settings → TV → TV sound: the address and Connect until paired, then the TV's name and Forget. No TV is reached. */
+    @Test
+    fun settingsTvSound() {
+        populate(learned())
+        openTvSettings()
+        compose.onNodeWithText(TV_SOUND_HINT).performScrollTo()
+        assertNotCut(compose.onNodeWithText(TV_SOUND_HINT), "The hint")
+        assertNotCut(compose.onNodeWithText(tvSoundStatus(SamsungLinkStatus.NOT_SET_UP)), "The status")
+        // Nothing to connect to until an address is typed.
+        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().assertIsNotEnabled()
+
+        graph.settings.update { it.copy(samsungHost = "192.168.1.54", samsungName = "Samsung Q60AA 85", samsungPaired = true) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Forget the Samsung TV").performScrollTo()
+        assertNotCut(compose.onNodeWithText("Samsung Q60AA 85"), "The TV's name")
+        assertTrue(compose.onAllNodesWithText(CONNECT_SAMSUNG).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Forget the Samsung TV").performClick()
+        compose.waitForIdle()
+        assertFalse(graph.settings.value.samsungPaired)
+        assertEquals("192.168.1.54", graph.settings.value.samsungHost)
     }
 
     /** Settings → TV → What's playing: off until set up; then the steps on the TV, the status, Connect and Disconnect. */

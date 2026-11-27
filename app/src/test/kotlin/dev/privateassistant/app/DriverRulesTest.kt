@@ -5,7 +5,14 @@ import dev.privateassistant.app.drivers.FoundTv
 import dev.privateassistant.app.drivers.ScanStartLimiter
 import dev.privateassistant.app.drivers.SeenNode
 import dev.privateassistant.app.drivers.SwitchPress
+import dev.privateassistant.app.drivers.SamsungLinkStatus
+import dev.privateassistant.app.drivers.SoundOp
+import dev.privateassistant.app.drivers.TvDuckMemory
 import dev.privateassistant.app.drivers.TvRules
+import dev.privateassistant.androidtv.VolumeInfo
+import dev.privateassistant.core.Command
+import dev.privateassistant.core.TvKey
+import dev.privateassistant.samsungtv.SoundShown
 import dev.privateassistant.androidtv.playback.MediaPlayback
 import dev.privateassistant.androidtv.playback.MediaSessionInfo
 import dev.privateassistant.androidtv.playback.MediaSessions
@@ -101,6 +108,83 @@ class DriverRulesTest {
         assertTrue(TvRules.shouldUnmuteAfterDuck(mutedByUs = true, muted = true))
         assertFalse(TvRules.shouldUnmuteAfterDuck(mutedByUs = true, muted = false)) // someone unmuted it meanwhile
         assertFalse(TvRules.shouldUnmuteAfterDuck(mutedByUs = false, muted = true))
+    }
+
+    /** 15 → 9 is the owner's test on the box (26 November 2026): clearly quieter, still there. */
+    @Test
+    fun duckingLowersToSixtyPercentAndAtLeastTwoSteps() {
+        assertEquals(9, TvRules.duckLevel(15))
+        assertEquals(6, TvRules.duckLevel(10))
+        assertEquals(3, TvRules.duckLevel(5))
+        assertEquals(1, TvRules.duckLevel(3)) // 60 % would be one step: two instead
+        assertEquals(0, TvRules.duckLevel(2))
+        assertEquals(0, TvRules.duckLevel(1))
+    }
+
+    @Test
+    fun theDuckPlanLowersAKnownLevelAndMutesOnlyWhenTheLevelIsNotUsable() {
+        assertEquals(TvRules.DuckPlan.Lower(15, 9), TvRules.duckPlan(isOn = true, VolumeInfo(15, 15, muted = false)))
+        assertEquals(TvRules.DuckPlan.Mute, TvRules.duckPlan(isOn = true, VolumeInfo(0, 0, muted = false)))
+        assertEquals(TvRules.DuckPlan.Leave, TvRules.duckPlan(isOn = true, VolumeInfo(15, 15, muted = true)))
+        assertEquals(TvRules.DuckPlan.Leave, TvRules.duckPlan(isOn = true, VolumeInfo(0, 15, muted = false)))
+        assertEquals(TvRules.DuckPlan.Leave, TvRules.duckPlan(isOn = true, volume = null))
+        assertEquals(TvRules.DuckPlan.Leave, TvRules.duckPlan(isOn = false, VolumeInfo(15, 15, muted = false)))
+        assertEquals(TvRules.DuckPlan.Leave, TvRules.duckPlan(isOn = null, VolumeInfo(15, 15, muted = false)))
+    }
+
+    @Test
+    fun theLevelIsRestoredOnlyWhereDuckingLeftIt() {
+        val settled = TvDuckMemory(before = 15, loweredTo = 9, settled = true)
+        assertTrue(TvRules.shouldRestore(9, settled))
+        assertFalse(TvRules.shouldRestore(10, settled)) // someone turned it up
+        assertFalse(TvRules.shouldRestore(5, settled))
+        assertFalse(TvRules.shouldRestore(15, settled))
+        // Stopped part-way down (a crash): anywhere on the way down is ours.
+        val stepping = settled.copy(settled = false)
+        assertTrue(TvRules.shouldRestore(12, stepping))
+        assertTrue(TvRules.shouldRestore(9, stepping))
+        assertFalse(TvRules.shouldRestore(15, stepping)) // never moved
+        assertFalse(TvRules.shouldRestore(8, stepping))
+        assertFalse(TvRules.shouldRestore(9, TvDuckMemory(muted = true)))
+    }
+
+    @Test
+    fun soundCommandsAreTheVolumeAndMuteOnes() {
+        assertEquals(SoundOp.Adjust(3), TvRules.soundOp(Command.AdjustVolume(3)))
+        assertEquals(SoundOp.Adjust(-20), TvRules.soundOp(Command.AdjustVolume(-50)))
+        assertEquals(SoundOp.SetLevel(0.2f), TvRules.soundOp(Command.SetVolume(0.2f)))
+        assertEquals(SoundOp.Adjust(1), TvRules.soundOp(Command.PressKey(TvKey.VOLUME_UP)))
+        assertEquals(SoundOp.Adjust(-1), TvRules.soundOp(Command.PressKey(TvKey.VOLUME_DOWN)))
+        assertEquals(SoundOp.Mute, TvRules.soundOp(Command.PressKey(TvKey.MUTE)))
+        assertNull(TvRules.soundOp(Command.PressKey(TvKey.PAUSE)))
+        assertNull(TvRules.soundOp(Command.PressKey(TvKey.POWER)))
+        assertNull(TvRules.soundOp(Command.SetPower(false)))
+    }
+
+    @Test
+    fun theTvsSoundStateIsTheSamsungsWhenItIsTheRoute() {
+        val box = VolumeInfo(9, 15, muted = false)
+        assertEquals(TvRules.Sound(0.6f, false), TvRules.sound(box, samsung = null))
+        assertEquals(TvRules.Sound(0.32f, true), TvRules.sound(box, SoundShown(0.32f, true)))
+        // A Samsung whose reading does not follow its keys: unknown, not the box's.
+        assertEquals(TvRules.Sound(null, null), TvRules.sound(box, SoundShown(null, null)))
+        assertEquals(TvRules.Sound(null, null), TvRules.sound(null, null))
+        assertEquals(TvRules.Sound(null, true), TvRules.sound(VolumeInfo(0, 0, muted = true), null))
+    }
+
+    @Test
+    fun theSamsungsStatusSaysWhereTheVolumeGoes() {
+        assertEquals(SamsungLinkStatus.NOT_SET_UP, TvRules.samsungStatus(paired = false, attempt = null, reachable = null, allowed = true))
+        assertEquals(SamsungLinkStatus.WAITING_FOR_APPROVAL, TvRules.samsungStatus(false, SamsungLinkStatus.WAITING_FOR_APPROVAL, null, true))
+        assertEquals(SamsungLinkStatus.CHECKING, TvRules.samsungStatus(paired = true, attempt = null, reachable = null, allowed = true))
+        assertEquals(SamsungLinkStatus.CONNECTED, TvRules.samsungStatus(true, null, reachable = true, allowed = true))
+        assertEquals(SamsungLinkStatus.NOT_ANSWERING, TvRules.samsungStatus(true, null, reachable = false, allowed = true))
+        assertEquals(SamsungLinkStatus.ASKS_AGAIN, TvRules.samsungStatus(true, null, reachable = true, allowed = false))
+        assertEquals(SamsungLinkStatus.REFUSED, TvRules.samsungStatus(true, SamsungLinkStatus.REFUSED, true, true))
+        assertTrue(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = true))
+        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = false, allowed = true))
+        assertFalse(TvRules.samsungIsTheRoute(paired = true, reachable = true, allowed = false))
+        assertFalse(TvRules.samsungIsTheRoute(paired = false, reachable = true, allowed = true))
     }
 
     @Test

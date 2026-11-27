@@ -531,16 +531,19 @@ class AndroidTvRemote(
      * TV to have reported its volume, and gives up when a key press doesn't change the level
      * within [stepTimeoutMillis] (e.g. volume handled by a CEC amplifier).
      *
+     * [keepGoing] is asked before each key press; when it says false this stops where the volume is.
+     *
      * @return true if the target level was reached.
      * @throws ConnectionClosedException if not connected.
      */
-    suspend fun setVolume(level: Int, stepTimeoutMillis: Long = 1_000): Boolean {
+    suspend fun setVolume(level: Int, stepTimeoutMillis: Long = 1_000, keepGoing: () -> Boolean = { true }): Boolean {
         val start = _volumeInfo.value ?: return false
         val target = level.coerceIn(0, start.max)
         // Bounded so a TV with odd step sizes can't make this oscillate forever.
         repeat(start.max + 2) {
             val now = _volumeInfo.value ?: return false
             if (now.level == target) return true
+            if (!keepGoing()) return false
             sendKey(if (now.level < target) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
             val changed = withTimeoutOrNull(stepTimeoutMillis) { _volumeInfo.first { it != null && it.level != now.level } }
             if (changed == null) return false

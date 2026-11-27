@@ -104,6 +104,7 @@ object DiagnosticsReport {
             put("lights (casambi)", "${graph.casambi.status.value}, ${lights.size} lights, ${lights.count { !it.state.online }} without signal" + (graph.casambi.error.value?.let { ", error: $it" } ?: ""))
             put("tv (androidtv)", "${graph.tv.status.value}, paired=${settings.tvPaired}")
             put("tv playback link", "${graph.tv.linkStatus.value}, on=${settings.tvPlaybackLink}, allowed=${settings.tvPlaybackLinkApproved}")
+            put("tv sound (samsung)", "${graph.tv.sound.status.value}, paired=${settings.samsungPaired}, upnp follows keys: volume=${settings.samsungVolumeFollowsKeys}, mute=${settings.samsungMuteFollowsKeys}, ducked=${settings.tvDuck != null}")
         }
         val states = graph.models.states.value
         val models = ModelCatalog.all.associate { spec ->
@@ -136,7 +137,7 @@ object DiagnosticsReport {
             voice = voice,
             log = readOwnLog(),
             keepPhrases = listOf(settings.wakePhrase),
-            secrets = listOfNotNull(settings.casambiName, settings.casambiAddress, settings.tvName, settings.tvHost, settings.home.locationName),
+            secrets = listOfNotNull(settings.casambiName, settings.casambiAddress, settings.tvName, settings.tvHost, settings.samsungName, settings.samsungHost, settings.home.locationName),
             createdAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
             heard = if (includeHeard) graph.heardLog.entries.value.map { HeardLog.line(it) } else emptyList(),
         )
