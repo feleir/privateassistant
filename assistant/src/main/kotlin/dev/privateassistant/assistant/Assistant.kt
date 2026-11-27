@@ -34,6 +34,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -207,6 +209,40 @@ class Assistant(
         engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).close()
     }
 
+    /**
+     * Which of the recogniser's [hypotheses] (best first) to act on ([Hypotheses]). Each is read by the command model
+     * and planned against the home and the conversation exactly as [handle] would, but nothing is carried out and no
+     * context changes. [addressed] is false for words heard in a follow-up window, without the wake phrase. Only the top
+     * is read when it is understood; otherwise the others are read side by side.
+     */
+    suspend fun choose(hypotheses: List<Hypothesis>, addressed: Boolean): Hypotheses.Choice {
+        val list = hypotheses.take(Hypotheses.MAX)
+        val reader = understanding
+        if (list.size <= 1 || !useUnderstanding || reader == null) return Hypotheses.Choice(0, Hypotheses.Reason.ONLY_ONE)
+        val top = classify(reader, list[0].text)
+        Hypotheses.topStands(list, top, addressed)?.let { return Hypotheses.Choice(0, it) }
+        val others = coroutineScope { list.drop(1).map { h -> async { classify(reader, h.text) } }.awaitAll() }
+        return Hypotheses.choose(list, listOf(top) + others, addressed)
+    }
+
+    private suspend fun classify(reader: Understanding, text: String): Hypotheses.Read {
+        val t = text.trim()
+        if (t.isEmpty()) return Hypotheses.Read(Hypotheses.Kind.MODEL, 0f)
+        // An owner's routine phrase is carried out like a command (see answer()).
+        if (tools.has(RunRoutineTool.NAME) && RoutineDirectory.callForPhrase(t) != null) return Hypotheses.Read(Hypotheses.Kind.ACT, 1f)
+        val reading = withContext(computeDispatcher) { reader.read(t) } ?: return Hypotheses.Read(Hypotheses.Kind.MODEL, 0f)
+        val plan = CommandPlanner(reader.table, home.config.value, tools::has).plan(reading, home.devices.value, freshAction()?.call, freshPending()?.call, talking())
+        val kind = when (plan) {
+            is CommandPlanner.Plan.Call, CommandPlanner.Plan.Undo -> Hypotheses.Kind.ACT
+            is CommandPlanner.Plan.Ask -> Hypotheses.Kind.ASK
+            is CommandPlanner.Plan.Decline -> Hypotheses.Kind.DECLINE
+            is CommandPlanner.Plan.Model -> Hypotheses.Kind.MODEL
+        }
+        return Hypotheses.Read(kind, reading.confidence)
+    }
+
+    private fun talking(): Boolean = lastModelTurn?.let { clock() - it <= contextMillis } == true
+
     suspend fun handle(utterance: String): AssistantReply {
         val text = utterance.trim()
         if (text.isEmpty()) return AssistantReply("I didn't catch that.", AssistantReply.Route.FAST_PATH)
@@ -230,7 +266,7 @@ class Assistant(
         // A question asked in the previous request waits for this one to answer it; only this one.
         val waiting = freshPending()?.call
         pending = null
-        val talking = lastModelTurn?.let { clock() - it <= contextMillis } == true
+        val talking = talking()
         if (useUnderstanding && reader != null) {
             val last = freshAction()
             val reading = withContext(computeDispatcher) { reader.read(text) }

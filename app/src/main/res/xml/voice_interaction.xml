@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app as the tablet's digital assistant (AssistantService; docs/SPEECH.md, "The tablet's assistant").
+     Android's assistant role needs a session service, a recognition service and supportsAssist (AssistantRoleBehavior).
+     The settings activity is the dashboard; supportsLaunchVoiceAssistFromKeyguard lets the lock screen's assist button open it. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="dev.privateassistant.app.assist.AssistSessionService"
+    android:recognitionService="dev.privateassistant.app.assist.AssistRecognitionService"
+    android:settingsActivity="dev.privateassistant.app.MainActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true"
+    android:supportsLocalInteraction="false" />

@@ -83,6 +83,9 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
                 return Plan.Call(ToolCall(LightsTool.NAME, JsonObject(lastLights.args + ("brightness_change" to JsonPrimitive(-step / 2)))))
             }
         }
+        // The model marked words as naming the TV inside a lights request ("set the TV lights to 30 percent" read as
+        // device "tv", target "lights"): its target is then not the whole name, so it must not become every light.
+        if (row.target == "lights" && reading.slots.keys.any { it in MARKERS }) return Plan.Model("the TV marked in a lights request")
         val slots = reading.slots.filterKeys { it !in MARKERS }
         val used = row.slots.keys + if (row.target != null) setOf("target") else emptySet()
         slots.keys.firstOrNull { it !in used }?.let { return Plan.Model("unused slot $it") }
@@ -152,10 +155,11 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
      * The lights the model's target words name in this home. A name that fits several lights, or
      * none, becomes a question with [pending] waiting for the answer; a scene's name said like a
      * light ([orScene]) activates the scene, unless a light's own name is closer; the TV goes to the
-     * language model.
+     * language model, unless a light, group or room of the home has exactly that name (a light group
+     * "TV"): the model said lights, so the lights of that name are meant.
      */
     private fun lightsTarget(target: String, devices: List<Device>, orScene: Boolean, pending: ToolCall): Target {
-        if (resolver.isTvPhrase(target)) return Target.Instead(Plan.Model("the TV is not a light"))
+        if (namesTvNotLight(target, devices)) return Target.Instead(Plan.Model("the TV is not a light"))
         val ref = resolver.lookupLights(target, devices)
         // Names are compared exactly before closely: a light, group or room called this beats a scene,
         // and a scene called this ("beedrom") beats a room whose name is only close to it ("Bedroom").
@@ -180,8 +184,12 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
 
     private fun withTarget(call: ToolCall, target: String) = ToolCall(call.name, JsonObject(call.args + ("target" to JsonPrimitive(target))))
 
+    /** [target] is the TV's name ("the tv", "telly") and no light, group or room of this home is called that. */
+    private fun namesTvNotLight(target: String, devices: List<Device>) =
+        resolver.isTvPhrase(target) && !resolver.namesLightExactly(target, devices)
+
     private fun lightTarget(text: String, devices: List<Device>): String? {
-        if (resolver.isTvPhrase(text)) return null
+        if (namesTvNotLight(text, devices)) return null
         return text.takeIf { resolver.resolveLights(it, devices) != null }
     }
 

@@ -95,7 +95,7 @@ class Template:
 # Generator name -> slot label. Several generators can fill one slot type.
 SLOT_OF = {
     "T": "target", "T2": "target", "LIGHTS": "target", "ST": "target", "ROOM": "target", "LIGHT": "target",
-    "S": "scene", "A": "app", "P": "place", "D": "day",
+    "S": "scene", "SD": "scene", "A": "app", "P": "place", "D": "day",
     "L": "level", "V": "level", "M": "amount", "VM": "amount",
     "DUR": "duration", "DURA": "duration", "LAB": "label", "TONE": "tone", "COL": "color", "TV": "device",
     "TIME": "time", "TASK": "task", "ITEM": "item", "LIST": "list", "R": "routine", "RN": "routine", "CROOM": "target", "ALLT": "target",

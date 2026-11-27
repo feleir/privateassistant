@@ -32,10 +32,22 @@ data class MediaSessionInfo(
     val updatedAt: Long? = null,
     /** The metadata's title. Some apps put their own name here (Prime Video says "PrimeVideo"). */
     val title: String? = null,
-)
+    /** The `actions=` bit set the app advertises (PlaybackState.ACTION_*); null when the dump has none. */
+    val actions: Long? = null,
+) {
+    /** [actions] has PlaybackState.ACTION_STOP (1). */
+    val canStop: Boolean? get() = actions?.let { it and 1L != 0L }
+}
 
 /** What the TV is doing, from the session that matters ([MediaSessions.nowPlaying]). Never [MediaPlayback.NONE]. */
-data class NowPlaying(val packageName: String, val playback: MediaPlayback, val title: String?, val positionMs: Long?)
+data class NowPlaying(
+    val packageName: String,
+    val playback: MediaPlayback,
+    val title: String?,
+    val positionMs: Long?,
+    /** Whether the app offers stop (PlaybackState.ACTION_STOP); null when not known. YouTube and Netflix don't. */
+    val canStop: Boolean? = null,
+)
 
 /**
  * The parsed output of `dumpsys media_session`, for Android 8 to 14. The format is a debugging dump, not an API, so the
@@ -61,10 +73,10 @@ data class MediaSessions(
             .maxWithOrNull(compareBy<MediaSessionInfo>({ it.active }, { it.playback != MediaPlayback.NONE }, { it.updatedAt ?: Long.MIN_VALUE }))
         if (own != null) {
             val playback = if (own.playback == MediaPlayback.NONE) MediaPlayback.STOPPED else own.playback
-            return NowPlaying(own.packageName, playback, own.title, own.positionMs)
+            return NowPlaying(own.packageName, playback, own.title, own.positionMs, own.canStop)
         }
         val playing = sessions.filter { it.playback == MediaPlayback.PLAYING }.maxByOrNull { it.updatedAt ?: Long.MIN_VALUE } ?: return null
-        return NowPlaying(playing.packageName, playing.playback, playing.title, playing.positionMs)
+        return NowPlaying(playing.packageName, playing.playback, playing.title, playing.positionMs, playing.canStop)
     }
 
     companion object {
@@ -81,6 +93,7 @@ data class MediaSessions(
         // ", position=" and not "buffered position=".
         private val POSITION = Regex("""[{,]\s*position=(-?\d+)""")
         private val SPEED = Regex("""[{,]\s*speed=(-?[\d.]+)""")
+        private val ACTIONS = Regex("""[{,]\s*actions=(-?\d+)""")
         private val UPDATED = Regex("""[{,]\s*updated=(-?\d+)""")
         private val MEDIA_BUTTON = Regex("""Media button session is (\S+?)/""")
 
@@ -135,6 +148,7 @@ data class MediaSessions(
             var position: Long? = null
             var speed: Float? = null
             var updated: Long? = null
+            var actions: Long? = null
             if (state != null && state.startsWith("PlaybackState")) {
                 STATE.find(state)?.groupValues?.let { g ->
                     code = g[2].toIntOrNull() ?: g[3].toIntOrNull() ?: stateCode(g[1].ifEmpty { g[4] })
@@ -142,9 +156,10 @@ data class MediaSessions(
                 position = POSITION.find(state)?.groupValues?.get(1)?.toLongOrNull()
                 speed = SPEED.find(state)?.groupValues?.get(1)?.toFloatOrNull()
                 updated = UPDATED.find(state)?.groupValues?.get(1)?.toLongOrNull()
+                actions = ACTIONS.find(state)?.groupValues?.get(1)?.toLongOrNull()
             }
             val title = field("metadata:")?.let(::title)
-            return MediaSessionInfo(pkg, active, code?.let(MediaPlayback::of) ?: MediaPlayback.NONE, code, position, speed, updated, title)
+            return MediaSessionInfo(pkg, active, code?.let(MediaPlayback::of) ?: MediaPlayback.NONE, code, position, speed, updated, title, actions)
         }
 
         /**

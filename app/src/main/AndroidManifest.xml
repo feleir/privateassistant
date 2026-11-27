@@ -37,6 +37,13 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Other assistants (Alexa, say), so Settings can name the one holding the assistant role. -->
+        <intent>
+            <action android:name="android.service.voice.VoiceInteractionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
     </queries>
 
     <application
@@ -70,7 +77,33 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- The assist gesture opens the dashboard listening where Android does not bind AssistantService
+                 (and this alone qualifies the app for the assistant role on such builds). -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- The tablet's digital assistant (docs/SPEECH.md, "The tablet's assistant"). Only the system may bind these.
+             The assistant service never opens the microphone; VoiceService stays its only owner. -->
+        <service
+            android:name=".assist.AssistantService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/voice_interaction" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".assist.AssistSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- Required by name in the assistant's metadata; ignored by Android 12+, so never offered to other apps. -->
+        <service
+            android:name=".assist.AssistRecognitionService"
+            android:exported="false" />
 
         <!-- The screen saver: the idle clock, started by Android after the screen timeout while charging.
              Chosen in Android's Settings → Display → Screen saver; only the system may bind it. -->

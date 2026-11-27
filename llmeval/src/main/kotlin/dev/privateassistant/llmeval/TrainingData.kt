@@ -21,6 +21,7 @@ import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.EntityResolver
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.HttpFetcher
@@ -181,8 +182,24 @@ class TrainingData(private val random: Random) {
         homeApps = if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(3) > 0) {
             (catalogApps.shuffled(random).take(random.nextInt(2, 10)) + otherApps.shuffled(random).take(random.nextInt(0, 4))).shuffled(random)
         } else emptyList()
+        // Data v5: lights named like the TV, as in the owner's home (a Casambi group and room "TV", the lights in
+        // the TV area, and a scene "TV"). Only [tvNamedLights] speaks of them, so no other example says "the tv" for a light.
+        if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(4) == 0) {
+            val name = listOf("TV", "TV", "TV", "Telly").pick()
+            val caps = setOf(Capability.ON_OFF, Capability.DIM)
+            val units = (1..random.nextInt(1, 4)).map { i ->
+                val on = random.nextBoolean()
+                Device("gen:tvlight:$i", "$name Light $i", DeviceKind.LIGHT, caps, DeviceState(on = on, level = if (on) 0.5f else 0f), room = name)
+            }
+            devices += units
+            devices += Device("gen:group:tv", name, DeviceKind.LIGHT_GROUP, caps, room = name, memberIds = units.map { it.id })
+            if (random.nextBoolean()) devices += Device("gen:scene:tv", name, DeviceKind.SCENE, setOf(Capability.ACTIVATE))
+        }
         return devices to config
     }
+
+    /** A light, group, room or scene named like the TV ("TV", "Telly"): data v5's [tvNamedLights] examples are the only ones about it. */
+    private fun tvNamed(name: String?) = name != null && EntityResolver().isTvPhrase(name)
 
     private val catalogApps = TvAppCatalog.entries.map { it.name }
     private val otherApps = apps.filter { TvAppCatalog.byName(it) == null }
@@ -239,10 +256,13 @@ class TrainingData(private val random: Random) {
     private fun lights(call: Map<String, Any?>) = ToolCall(LightsTool.NAME, jsonArgs(*call.toList().toTypedArray()))
 
     fun examples(devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, tvApps: List<String> = homeApps): List<Example> {
-        val lights = devices.filter { it.kind == DeviceKind.LIGHT }
+        // Lights, rooms, groups and scenes named like the TV are left to tvNamedLights: the wordings below say a
+        // room or group bare ("the tv"), which is the TV. Every room still counts where all of them are meant.
+        val lights = devices.filter { it.kind == DeviceKind.LIGHT && !tvNamed(it.room) }
         val rooms = lights.mapNotNull { it.room }.distinct()
-        val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }
-        val scenes = devices.filter { it.kind == DeviceKind.SCENE }
+        val allRooms = devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }.distinct()
+        val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP && !tvNamed(it.name) }
+        val scenes = devices.filter { it.kind == DeviceKind.SCENE && !tvNamed(it.name) }
         val hasTv = devices.any { it.kind == DeviceKind.TV }
         val out = ArrayList<Example>()
 
@@ -666,8 +686,10 @@ class TrainingData(private val random: Random) {
         out += routineRequests(routines, scenes)
         out += corrections(lights, rooms)
         // Data v3 (docs/MODEL-PLAN.md, "FunctionGemma data v3").
-        out += otherLights(lights, rooms)
+        out += otherLights(lights, rooms, allRooms)
         out += doNothingV3(lights, groups, scenes, hasTv)
+        // Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
+        out += tvNamedLights(devices)
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -1208,20 +1230,21 @@ class TrainingData(private val random: Random) {
      *   or the user said it), which also sends the first light its state again;
      * - otherwise, or relative to "here", the model cannot know the lights meant, so it asks.
      */
-    private fun otherLights(lights: List<Device>, rooms: List<String>): List<Example> {
+    private fun otherLights(lights: List<Device>, rooms: List<String>, allRooms: List<String> = rooms): List<Example> {
         val out = ArrayList<Example>()
         if (lights.isEmpty()) return out
         fun each(targets: List<String>, call: Map<String, Any?>) = targets.map { lights(mapOf("target" to it) + call) }
         // The app runs at most 6 calls a turn (Assistant.MAX_CALLS_PER_ROUND). Data v4: several per home, more of them in
         // homes with many rooms, one to three rooms kept, and more kinds of change (v3 dropped or repeated a room in long
         // answers). The answer is always the other rooms in the order of the prompt's "Rooms:" line.
+        // Rooms named like the TV are never kept (said bare, "the tv" is the TV), but they are among the other rooms.
         if (rooms.size >= 2) repeat(if (rooms.size <= 3) 2 else rooms.size - 1) {
-            exceptRooms(rooms)?.let { out += it }
+            exceptRooms(rooms, allRooms)?.let { out += it }
         }
         // "The other rooms" after a command for one or two rooms.
         if (rooms.size >= 2 && random.nextInt(4) < 3) {
             val earlierRooms = if (rooms.size >= 4 && random.nextInt(3) == 0) rooms.shuffled(random).take(2) else listOf(rooms.pick())
-            val others = rooms - earlierRooms.toSet()
+            val others = allRooms - earlierRooms.toSet()
             if (others.size <= 6) {
                 val word = if (random.nextInt(3) == 0) "on" else "off"
                 val said = spokenRooms(earlierRooms)
@@ -1276,7 +1299,7 @@ class TrainingData(private val random: Random) {
      * Data v4: "everything except the X (and the Y)": one call per other room, in the prompt's order, never one for a
      * kept room. Null when the other rooms would be more than the app's six calls a turn.
      */
-    private fun exceptRooms(rooms: List<String>): Example? {
+    private fun exceptRooms(rooms: List<String>, allRooms: List<String> = rooms): Example? {
         val count = when (random.nextInt(10)) {
             in 0..5 -> 1
             in 6..8 -> 2
@@ -1284,7 +1307,7 @@ class TrainingData(private val random: Random) {
         }.coerceAtMost(minOf(3, rooms.size - 1))
         // The kept rooms in the order said, which need not be the prompt's.
         val kept = rooms.shuffled(random).take(count)
-        val others = rooms.filter { it !in kept }
+        val others = allRooms.filter { it !in kept }
         if (others.isEmpty() || others.size > 6) return null
         val k = spokenRooms(kept)
         val (n, nText) = pct()
@@ -1321,6 +1344,72 @@ class TrainingData(private val random: Random) {
             ).pick()
         }
         return Example("lights_except", say, others.map { lights(mapOf("target" to it) + call) })
+    }
+
+    // ---- data v5 ---------------------------------------------------------------
+
+    /**
+     * A light group and room named like the TV, with the TV in the same home (the owner's: "TV" is the lights in
+     * the TV area, a scene and the TV). Said with a light or room word ("the TV lights", "the lights in the TV room")
+     * it is the group; "the TV" alone is the TV; with "scene" it is the scene of that name. Reported: "turn off the TV
+     * lights" turned off the TV.
+     */
+    private fun tvNamedLights(devices: List<Device>): List<Example> {
+        val group = devices.firstOrNull { it.kind == DeviceKind.LIGHT_GROUP && tvNamed(it.name) } ?: return emptyList()
+        if (devices.none { it.kind == DeviceKind.TV }) return emptyList()
+        val g = group.name
+        val scene = devices.firstOrNull { it.kind == DeviceKind.SCENE && tvNamed(it.name) }
+        val out = ArrayList<Example>()
+        fun w() = if (random.nextInt(4) == 0) g else g.lowercase()
+        repeat(3) {
+            val on = random.nextBoolean()
+            val n = w()
+            val say = if (on) listOf(
+                "turn on the $n lights", "switch the $n lights on", "$n lights on please", "the $n lights on", "put the $n lights on", "lights on in the $n room",
+                "switch on the lights in the $n area", "can you turn the $n lights on", "$n light on", "light up the $n area",
+                "could you switch on the $n lights for me", "turn the $n room lights on",
+            ).pick() else listOf(
+                "turn off the $n lights", "turn the $n lights off", "$n lights off", "switch off the lights in the $n room", "kill the $n lights",
+                "switch the $n lights off please", "the $n lights off", "lights off in the $n area", "can you turn off the $n lights", "$n light off",
+                "turn the lights off in the $n room", "shut the $n lights off", "power down the $n lights", "the $n room lights off please",
+            ).pick()
+            out += Example("tv_named_lights", say, listOf(lights(mapOf("target" to g, "action" to if (on) "on" else "off"))))
+        }
+        run {
+            val n = w()
+            val (call, say) = listOf(
+                mapOf("brightness_change" to -25) to "dim the $n lights", mapOf("brightness_change" to -25) to "turn the $n lights down",
+                mapOf("brightness_change" to -25) to "the $n lights are too bright", mapOf("brightness_change" to 25) to "brighten the $n lights",
+                mapOf("brightness_change" to 25) to "turn the $n lights up", mapOf("brightness_change" to 10) to "the $n lights a little brighter",
+                mapOf("brightness" to 30) to "set the $n lights to 30 percent", mapOf("brightness" to 50) to "$n lights to half",
+                mapOf("brightness" to 20) to "dim the lights in the $n room to 20 percent", mapOf("brightness" to 100) to "the $n lights to full",
+            ).pick()
+            out += Example("tv_named_lights", say, listOf(lights(mapOf("target" to g) + call)))
+        }
+        // The TV itself, in the same home.
+        run {
+            val (action, say) = listOf(
+                "off" to "turn off the tv", "off" to "switch the tv off", "off" to "tv off please", "off" to "turn the telly off", "off" to "power off the television",
+                "on" to "turn on the tv", "on" to "switch the tv on", "on" to "tv on please", "on" to "put the telly on", "pause" to "pause the tv",
+                "volume_down" to "turn the tv down",
+            ).pick()
+            out += Example("tv_named_lights", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action))))
+        }
+        scene?.let { s ->
+            val n = if (random.nextInt(4) == 0) s.name else s.name.lowercase()
+            val say = listOf(
+                "$n scene", "put on the $n scene", "activate the $n scene", "switch to the $n scene", "$n scene please", "the $n scene on",
+                "start the $n scene", "$n mode", "set the lights to the $n scene", "can we have the $n scene",
+            ).pick()
+            out += Example("tv_named_lights", say, listOf(ToolCall(SceneTool.NAME, jsonArgs("scene" to s.name))))
+        }
+        if (random.nextInt(3) == 0) {
+            val n = w()
+            out += Example("tv_named_lights", listOf(
+                "don't turn off the $n lights", "leave the $n lights as they are", "the $n lights are fine", "my son turned the $n lights off",
+            ).pick(), emptyList(), "Okay, I'll leave them.", compact = CompactFormat.NOTHING)
+        }
+        return out
     }
 
     /**

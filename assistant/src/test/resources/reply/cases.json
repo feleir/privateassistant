@@ -525,7 +525,7 @@
                     "action": "on"
                 },
                 "ok": true,
-                "message": "Sofa Spots on."
+                "message": "Sofa Spots is already on."
             }
         ]
     },
@@ -799,7 +799,7 @@
                     "action": "off"
                 },
                 "ok": true,
-                "message": "Wardrobe off."
+                "message": "Wardrobe is already off."
             }
         ]
     },
@@ -1090,7 +1090,7 @@
                     "action": "off"
                 },
                 "ok": true,
-                "message": "Hallway off."
+                "message": "Hallway is already off."
             },
             {
                 "tool": "control_lights",
@@ -1099,7 +1099,7 @@
                     "action": "on"
                 },
                 "ok": true,
-                "message": "Sofa Spots on."
+                "message": "Sofa Spots is already on."
             },
             {
                 "tool": "control_tv",
@@ -1562,7 +1562,7 @@
                     "action": "off"
                 },
                 "ok": true,
-                "message": "Bedroom off."
+                "message": "The Bedroom lights are already off."
             },
             {
                 "tool": "control_lights",

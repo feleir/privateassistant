@@ -95,6 +95,8 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     val working = phase == VoicePhase.THINKING
     val speaking = phase == VoicePhase.SPEAKING
     val busy = listening || working || speaking || followUp
+    // Settings → Voice → Speech → "Let me interrupt it": while it talks, the round button stops it and listens at once.
+    val interrupts = speaking && settings.interruptEnabled
     val hasResult = voice.reply.isNotEmpty() || voice.notice != null
     val wakeArmed = phase == VoicePhase.IDLE && settings.wakeWordEnabled && voice.micActive
     val now = System.currentTimeMillis()
@@ -142,17 +144,18 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     .clip(CircleShape)
                     .background(if (listening || working) Ink.Assistant else Ink.Raised)
                     .focusRing(28.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (busy) "Stop" else "Talk") {
-                        if (busy) graph.voice.cancel() else if (phase == VoicePhase.OFF && !settings.voiceEnabled) onTurnOnVoice() else graph.voice.listenNow()
+                    .clickable(role = Role.Button, onClickLabel = if (interrupts) STOP_AND_LISTEN else if (busy) "Stop" else "Talk") {
+                        if (interrupts) graph.voice.interrupt()
+                        else if (busy) graph.voice.cancel() else if (phase == VoicePhase.OFF && !settings.voiceEnabled) onTurnOnVoice() else graph.voice.listenNow()
                     }
                     // Its name says what a tap does now (WCAG 1.1.1, 4.1.2); the glyph alone is not a name.
-                    .semantics { contentDescription = micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled) },
+                    .semantics { contentDescription = micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled, interrupts) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     when {
                         working -> Icons.Default.Stop
-                        followUp -> Icons.Default.Mic
+                        followUp || interrupts -> Icons.Default.Mic
                         speaking || (hasResult && voice.notice == null) -> Icons.AutoMirrored.Filled.VolumeUp
                         phase == VoicePhase.OFF -> Icons.Default.MicOff
                         else -> Icons.Default.Mic
@@ -265,7 +268,8 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
 }
 
 /** The round button's name for TalkBack: what a tap does now. */
-fun micButtonName(busy: Boolean, voiceOff: Boolean): String = when {
+fun micButtonName(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): String = when {
+    interrupts -> "Stop the assistant and listen"
     busy -> "Stop the assistant"
     voiceOff -> "Turn on voice"
     else -> "Talk to the assistant"

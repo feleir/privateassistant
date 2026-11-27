@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.Text
 import dev.privateassistant.core.ToolCall
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -21,7 +22,7 @@ object ActionVeto {
     private val ALL = setOf("all", "every", "everything", "everywhere", "whole", "house", "home")
     private val HERE = setOf("", "here", "this", "this room")
 
-    private fun tokens(s: String) = s.lowercase().split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
+    private fun tokens(s: String) = Text.fold(s).split(Regex("[^\\p{L}0-9']+")).filter { it.isNotEmpty() }
     private fun words(s: String) = tokens(s).filter { it.length >= 3 && it !in FILLER }
 
     /** True when [call] may run, given what the user [said]. Calls other than lights and scenes always may. */
@@ -31,7 +32,7 @@ object ActionVeto {
             SceneTool.NAME -> "scene"
             else -> return true
         }
-        val target = (call.args[key] as? JsonPrimitive)?.content?.lowercase()?.trim() ?: return true
+        val target = (call.args[key] as? JsonPrimitive)?.content?.let(Text::fold)?.trim() ?: return true
         if (target in HERE) return true
         if (target.split(' ').any { it in ALL }) return tokens(said).any { it in ALL }
         val wanted = words(target)

@@ -6,9 +6,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.assist.AssistantFacts
+import dev.privateassistant.app.assist.assistantHealth
+import dev.privateassistant.app.assist.readAssistantFacts
+import kotlinx.coroutines.delay
 import dev.privateassistant.app.data.Forecast
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
@@ -109,7 +114,22 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
     )
     val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open", glance = "This app")
     else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change", glance = "Another app")
-    return listOf(lightsItem, tvItem, voiceItem, weatherItem, homeItem)
+    // Null where the tablet has no assistant role to offer.
+    val assistantItem = assistantHealth(rememberAssistantFacts())
+    return listOfNotNull(lightsItem, tvItem, voiceItem, weatherItem, homeItem, assistantItem)
+}
+
+/** The assistant role and the microphone's other listeners, read again every few seconds while shown (e.g. after Android's settings). */
+@Composable
+fun rememberAssistantFacts(): AssistantFacts {
+    val context = LocalContext.current
+    val facts by produceState(context.readAssistantFacts()) {
+        while (true) {
+            delay(3_000)
+            value = context.readAssistantFacts()
+        }
+    }
+    return facts
 }
 
 /**

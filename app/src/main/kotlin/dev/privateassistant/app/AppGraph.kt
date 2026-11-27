@@ -25,7 +25,10 @@ import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.AndroidSpeech
+import dev.privateassistant.app.voice.HeardLog
+import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.SpeakingSpeed
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.SpeechHints
@@ -39,6 +42,7 @@ import dev.privateassistant.assistant.LazyUnderstanding
 import dev.privateassistant.assistant.ModelLookupAnswerer
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
+import dev.privateassistant.assistant.RecentReadings
 import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.Command
@@ -151,18 +155,19 @@ class AppGraph(context: Context) {
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
-            TimerTool(timers), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            TimerTool(timers, timeAndLists.agenda), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-            // Unit conversions and cooking times (core/Kitchen.kt). FunctionGemma learns them in data v3; until then
-            // nothing calls them, and the short prompt does not list them.
+            // Unit conversions and cooking times (core/Kitchen.kt). The command model does not call them; FunctionGemma
+            // v3 (ModelCatalog.COMMAND) learned them in data v3, so the short prompt, which names no tools, does not list them.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M fine-tuned on the compact format, for
-     * what the command model passes on, the app's only language model. Loaded at start and kept loaded, never released
-     * for idleness: 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file was
-     * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M v3 ([ModelCatalog.COMMAND]) fine-tuned on
+     * the compact format, for what the command model passes on. It is the only language model that picks tools; the
+     * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness: with the v2 file
+     * of the same layout, 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file
+     * was converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
@@ -179,11 +184,6 @@ class AppGraph(context: Context) {
     )
 
     /**
-     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
-     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
-     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
-     */
-    /**
      * The talker (docs/TALKER.md): Qwen3-0.6B under llama.cpp, beside FunctionGemma. It only rewrites what it is given:
      * a looked-up Wikipedia summary into a short answer, and (when switched on) the tools' sentences into a reply.
      * Loaded at start while either job is on and kept loaded (0.94 GB); its two sets of instructions are processed
@@ -197,6 +197,11 @@ class AppGraph(context: Context) {
     /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
     val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
 
+    /**
+     * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
+     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
+     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
+     */
     val generalQuestions = GeneralQuestions(
         online = ::hasValidatedNetwork,
         lookupsOn = { settings.value.lookUpOnline },
@@ -215,8 +220,8 @@ class AppGraph(context: Context) {
 
     /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): the talker words the tools' results, used only when
-     * Settings → Advanced → "Word replies with the talker" is on and its file is installed. It never overlaps a
-     * lookup answer: the engine runs one request at a time.
+     * Settings → Tablet & privacy → Advanced → "Word replies with the talker" is on and its file is installed. It
+     * never overlaps a lookup answer: the engine runs one request at a time.
      */
     val replyWriter = ModelReplyWriter(talker, budgetMillis = 2_000)
 
@@ -225,7 +230,8 @@ class AppGraph(context: Context) {
     val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
 
     val assistant = Assistant(
-        home, tools, llm, understanding = understanding,
+        // Readings made while choosing among the recogniser's alternatives are reused for the request itself.
+        home, tools, llm, understanding = RecentReadings(understanding),
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
         replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The target only, never the sentence: diagnostics must not carry transcripts.
@@ -237,7 +243,7 @@ class AppGraph(context: Context) {
         // Read for every answer: a voice chosen in Settings speaks the next one.
         chosen = { settings.value.voiceChoice },
         resolve = { choice -> speechRoute(choice, models::isReady, models::path) },
-        rate = { settings.value.speechRate },
+        rate = { SpeakingSpeed.spoken(settings.value.speechRate) },
     )
 
     /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */
@@ -246,9 +252,15 @@ class AppGraph(context: Context) {
     /** The wake phrase as the household says it (Settings → Voice → Teach it your voice); in the no-backup folder, never copied off the tablet. */
     private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))
 
+    /** Settings → Voice → "Keep a list of what I heard": off by default; in the no-backup folder, never copied off the tablet. */
+    val heardLog = HeardLog(File(context.noBackupFilesDir, "heard/heard.json"), enabled = { settings.value.keepHeardLog })
+
     val voice = VoiceController(
         context, settings, models, speaker, scope,
         wakeStore = wakeStore,
+        // The recogniser's alternatives, read by the command model: "Blake" gives way to "play" (docs/SPEECH.md).
+        choose = { hypotheses, addressed -> assistant.choose(hypotheses, addressed).index },
+        heardLog = heardLog,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
         // From the screen saver, the screen saver itself hands over (ClockDream).
@@ -283,6 +295,9 @@ class AppGraph(context: Context) {
 
     val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore)
 
+    /** Voice back by itself after an update, a reboot or a restart of the process (docs/SPEECH.md). */
+    val voiceRestart = VoiceRestart(context, settings)
+
     private val weatherCache = WeatherCache(File(context.filesDir, "weather.json"))
 
     private val _weather = MutableStateFlow<WeatherReport?>(null)
@@ -312,7 +327,8 @@ class AppGraph(context: Context) {
         scope.launch(Dispatchers.Default) { understanding.preload() }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
         models.adoptCopied()
-        // Gemma 4 E2B is no longer used: its 2.6 GB file, if a tablet still has it, is deleted.
+        // Models no longer used (Gemma 4 E2B, the old reply writer's Gemma 3 270M and the Lessac voice): their files,
+        // if a tablet still has them, are deleted (ModelCatalog.retiredFiles).
         models.removeRetired()
         keepCommandTierLoaded()
         keepTalkerLoaded()
@@ -324,6 +340,8 @@ class AppGraph(context: Context) {
         if (settings.value.onboardingDone) detectLocation()
 
         scope.launch { settings.settings.map { it.home }.distinctUntilChanged().collect { cfg -> home.updateConfig { cfg } } }
+        // "Keep a list of what I heard" switched off (or never on): nothing of it stays on the tablet.
+        scope.launch { settings.settings.map { it.keepHeardLog }.distinctUntilChanged().collect { on -> if (!on) heardLog.clear() } }
 
         keepForecastUpdated()
 

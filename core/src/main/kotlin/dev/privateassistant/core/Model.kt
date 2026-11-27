@@ -38,6 +38,8 @@ data class DeviceState(
     val mediaTitle: String? = null,
     /** The app [playback] is about, by its household name: usually [currentApp], or music playing behind the home screen. */
     val mediaApp: String? = null,
+    /** Whether that app offers stop at all; null when not known. Some (YouTube, Netflix) only pause. */
+    val mediaCanStop: Boolean? = null,
 )
 
 /** A TV's playback state. Unknown is a null [DeviceState.playback], never one of these. */

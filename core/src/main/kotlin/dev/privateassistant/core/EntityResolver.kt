@@ -84,7 +84,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
 
     /** "light" or "lamp" when [target] is one of them in the singular ("the lamp"), else null. */
     private fun singularGeneric(target: String): String? {
-        val words = target.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val words = Text.fold(target).split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() }
         if (words.any { it in PLURAL_WORDS || it in ALL_WORDS }) return null
         return words.lastOrNull { it == "light" || it == "lamp" }
     }
@@ -211,7 +211,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         private val TV_WORDS = setOf("tv", "the tv", "television", "the television", "telly", "the telly", "mi box", "the mi box", "box", "tv box", "the tv box")
 
         fun normalize(text: String, filler: Set<String> = FILLER): String {
-            val cleaned = text.lowercase().replace(Regex("[^a-z0-9 ]"), " ")
+            val cleaned = Text.fold(text).replace(Regex("[^\\p{L}0-9 ]"), " ")
             val tokens = cleaned.split(' ').filter { it.isNotBlank() }
             return tokens.filterNot { it in filler }.joinToString(" ")
         }

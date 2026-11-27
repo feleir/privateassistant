@@ -4,7 +4,9 @@ import dev.privateassistant.app.data.LauncherApp
 import dev.privateassistant.app.ui.AppSearch
 import dev.privateassistant.app.ui.AppsPage
 import dev.privateassistant.app.ui.Favourites
+import dev.privateassistant.app.ui.TabletSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,5 +73,16 @@ class AppsPageTest {
         val full = (1..Favourites.MAX).map { "p$it/A" }
         assertEquals(full, Favourites.toggle(full, "x/A"))
         assertEquals(full - "p3/A", Favourites.toggle(full, "p3/A"))
+    }
+
+    /** Android's own Settings is not a launcher app on the tablet; searching for it still finds "Tablet settings". */
+    @Test
+    fun searchingForSettingsFindsTheTabletsSettings() {
+        for (q in listOf("settings", "Sett", "tablet", "tablet settings", "android", "wifi", "Wi-Fi", "bluetooth", "system")) {
+            assertTrue(q, TabletSettings.matches(q))
+        }
+        for (q in listOf("", " ", "net", "spotify", "zzz", "s")) {
+            assertFalse(q, TabletSettings.matches(q))
+        }
     }
 }

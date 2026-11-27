@@ -51,7 +51,10 @@ A 4000-conversation epoch (~7000 turns) would take about a day at that speed.
 The model the owner chose for requests the command model passes on (docs/MODEL-PLAN.md). It answers in the compact
 format `CompactCalls.parse` reads (`tool key=value`, one per line, or `none`, `ask(question)`, `chat`), from a short
 prompt of the home's names (`CompactFormat.shortPrompt`, ~150 tokens, no tool declarations): the same parser,
-validation and veto as Gemma 4 with `--format compact`, and `chat` hands over to Gemma 4.
+validation and veto as the full-prompt compact format (`--format compact`, last used with Gemma 4, which the app no
+longer has). A `chat` answer goes to general questions (`GeneralQuestions`): declined without the internet or with
+lookups off, else looked up on Wikipedia and worded by the talker, Qwen3-0.6B (docs/TALKER.md), not by a model of its
+own. FunctionGemma 270M (v3, data v3) and the talker are the app's only language models.
 
 ```
 # data v2: 24,000 training and 1,500 dev requests on random homes; built-in cases and both blind sets held out

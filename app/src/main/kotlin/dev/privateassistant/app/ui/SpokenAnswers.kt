@@ -51,19 +51,25 @@ import kotlinx.coroutines.launch
 // own, and only those that work without the internet are offered, since a network voice would send every answer off
 // the tablet. The choice is saved at once and speaks the next answer.
 
+/** Settings → Voice → Speech → "Let me interrupt it": what it does, in one line. */
+const val INTERRUPT_HINT = "While it talks, say the wake phrase or tap the screen to stop it and ask something else."
+
 /** Android's text-to-speech settings: the only place more of its voices can be installed. */
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
 
-/** What the row of a natural voice says about it, and what can be done with it. */
+/** "Public domain", "CC BY 4.0, built on Lessac, a research-only voice". */
+private val NaturalVoice.licenceWords: String get() = licence + (lineage?.let { ", $it" } ?: "")
+
+/** What the row of a natural voice says about it (with its licence while nothing is happening), and what can be done with it. */
 private fun NaturalVoice.hint(state: ModelState): String = when (state) {
-    ModelState.Ready -> if (spec.bundled) "Comes with the app" else "Downloaded · ${spec.sizeMb} MB"
+    ModelState.Ready -> (if (spec.bundled) "Comes with the app" else "Downloaded · ${spec.sizeMb} MB") + " · $licenceWords"
     is ModelState.Downloading -> when {
         state.verifying -> "Checking the download…"
         state.unpacking -> "Unpacking…"
         else -> "Downloading… ${((state.fraction ?: 0f) * spec.sizeMb).toInt()} of ${spec.sizeMb} MB"
     }
     is ModelState.Failed -> "The download stopped: ${state.reason}"
-    ModelState.Missing -> "${spec.sizeMb} MB download"
+    ModelState.Missing -> "${spec.sizeMb} MB download · $licenceWords"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,6 +119,14 @@ fun SpokenAnswersOptions(graph: AppGraph) {
         }
     }
 
+    val builtOnLessac = ModelCatalog.naturalVoices.filter { it.lineage != null }.map { it.displayName }
+    if (builtOnLessac.isNotEmpty()) {
+        Note(
+            "Licences are those of each voice's recordings. ${builtOnLessac.joinToString(" and ")} were trained from Lessac, " +
+                "whose recordings are licensed for research use only: fine on this tablet, not to be passed on.",
+        )
+    }
+
     SectionLabel("Tablet voices")
     Note("Android's own voices. Only those that work without the internet are offered, so what the assistant says stays on this tablet.")
     TabletVoiceRows(tablet, route, ::choose, ::hear)
@@ -132,9 +146,20 @@ fun SpokenAnswersOptions(graph: AppGraph) {
     }
 
     SubHeading("Speaking speed")
+    // Seven steps, slowest on the left; the voice that answers says the sample at the chosen speed.
     val speed = SpeakingSpeed.of(settings.speechRate)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (s in SpeakingSpeed.entries) ChoiceChip(s.label, speed == s, { graph.settings.update { it.copy(speechRate = s.rate) } })
+        QuietButton("Hear it") { hear(settings.voiceChoice) }
+    }
+    Note("${speed.words}. Slower is easier to follow from across the room; it applies to every voice, and to long answers as they are read.")
+
+    // Next to how it talks: whether it can be stopped mid-answer by voice or a tap (docs/SPEECH.md, "Interrupting the tablet").
+    SubHeading("While it talks")
+    RowGroup {
+        SwitchRow("Let me interrupt it", settings.interruptEnabled, INTERRUPT_HINT) { on ->
+            graph.settings.update { it.copy(interruptEnabled = on) }
+        }
     }
 }
 

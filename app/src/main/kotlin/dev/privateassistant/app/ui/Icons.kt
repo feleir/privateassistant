@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Umbrella
 import androidx.compose.material.icons.outlined.WbCloudy
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.privateassistant.core.Text
 
 /** An icon a room can have, with the words in a room's name that suggest it. */
 class RoomIcon(val key: String, val label: String, val image: ImageVector, vararg val hints: String)
@@ -67,7 +68,7 @@ object RoomIcons {
     fun forRoom(name: String, chosen: Map<String, String>): RoomIcon {
         byKey(chosen[name])?.let { return it }
         // Hints match the start of a word, not any run of letters: "Garden" must not match "den".
-        val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+        val words = Text.fold(name).split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
         return all.firstOrNull { icon -> icon.hints.any { hint -> words.any { it.startsWith(hint) } } } ?: all.first()
     }
 }
@@ -86,7 +87,7 @@ object SceneIcons {
     )
 
     fun forScene(name: String): ImageVector {
-        val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+        val words = Text.fold(name).split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
         return byHint.firstOrNull { (hints, _) -> hints.any { hint -> words.any { it.startsWith(hint) } } }?.second ?: Icons.Default.AutoAwesome
     }
 }

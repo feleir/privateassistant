@@ -60,7 +60,8 @@ class AssistantTest {
         runCurrent()
         val reply = Assistant(rig.home, rig.tools, null, understanding = commandModel).handle("turn off the living room")
         assertEquals(AssistantReply.Route.FAST_PATH, reply.route)
-        assertEquals("Living Room off.", reply.text)
+        // The rig's living-room lights are off already: the reply says so, and the command still reaches both.
+        assertEquals("The Living Room lights are already off.", reply.text)
         assertEquals<List<Pair<String, Command>>>(
             listOf("casambi:unit:3" to Command.SetPower(false), "casambi:unit:4" to Command.SetPower(false)),
             rig.lights.log,
