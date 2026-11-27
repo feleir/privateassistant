@@ -11,3 +11,6 @@ local.properties
 .claude/
 *.jks
 .cxx/
+# Python bytecode
+__pycache__/
+*.pyc
