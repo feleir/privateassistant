@@ -33,7 +33,10 @@ import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvAppCatalog
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
+import dev.privateassistant.samsungtv.Lan
+import dev.privateassistant.samsungtv.SamsungTvInfo
 import dev.privateassistant.samsungtv.SoundShown
+import dev.privateassistant.samsungtv.Whereabouts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -125,21 +128,39 @@ object TvRules {
         if (samsung != null) Sound(samsung.volume, samsung.muted)
         else Sound(box?.takeIf { it.max > 0 }?.let { it.level.toFloat() / it.max }, box?.muted)
 
-    /** Volume and mute go to the Samsung only while it is paired, answering and still allows this tablet. */
-    fun samsungIsTheRoute(paired: Boolean, reachable: Boolean, allowed: Boolean): Boolean = paired && reachable && allowed
+    /**
+     * Volume and mute go to the Samsung only while it is paired, answering and still allows this tablet, and the
+     * device at its address was confirmed to be it ([where]: its id from `/api/v2/`), so no keys go to a device that
+     * took its old address.
+     */
+    fun samsungIsTheRoute(paired: Boolean, reachable: Boolean, allowed: Boolean, where: Whereabouts?): Boolean =
+        paired && reachable && allowed && where?.identified == true && !where.tokenRejected
 
     /**
      * What Settings → TV → "TV sound" says. [attempt] is a Connect under way or how the last one ended, until the
-     * next; [reachable] is null before the first reading.
+     * next; [reachable] is null before the first reading; [where] is where the paired TV was found.
      */
-    fun samsungStatus(paired: Boolean, attempt: SamsungLinkStatus?, reachable: Boolean?, allowed: Boolean): SamsungLinkStatus = when {
+    fun samsungStatus(paired: Boolean, attempt: SamsungLinkStatus?, reachable: Boolean?, allowed: Boolean, where: Whereabouts?): SamsungLinkStatus = when {
         attempt != null -> attempt
         !paired -> SamsungLinkStatus.NOT_SET_UP
-        !allowed -> SamsungLinkStatus.ASKS_AGAIN
+        !allowed || where?.tokenRejected == true -> SamsungLinkStatus.ASKS_AGAIN
+        where == null || where.identified == null || where.searching -> SamsungLinkStatus.CHECKING
+        where.identified == false -> SamsungLinkStatus.NOT_ANSWERING
         reachable == null -> SamsungLinkStatus.CHECKING
         !reachable -> SamsungLinkStatus.NOT_ANSWERING
         else -> SamsungLinkStatus.CONNECTED
     }
+
+    /**
+     * Whether Connect keeps the token: the same TV ([savedId], at any address) keeps it; another TV does not, since a
+     * token belongs to one TV. A pairing from before ids were kept goes by address, as it did.
+     */
+    fun samsungKeepsToken(savedId: String?, savedHost: String?, host: String, info: SamsungTvInfo): Boolean =
+        if (savedId != null) info.isTv(savedId) else savedHost == host
+
+    /** Why a typed address is not used, or null: only an address on the home network is contacted. */
+    fun samsungAddressProblem(address: String): String? =
+        if (Lan.isLocal(address.trim())) null else "Type the TV's address on the home network, such as 192.168.1.54."
 
     /**
      * The address of the paired TV among [found]: matched by its saved service name, else by its
@@ -261,7 +282,7 @@ class TvController(
     /** Read every few seconds while someone may be looking at the TV controls or talking to the tablet. */
     private val lookedAt = MutableStateFlow(false)
     /** The Samsung TV behind the box: "TV volume" and mute go to it while it is paired and answering (docs/TV.md). */
-    val sound = SamsungSoundController(File(context.filesDir, "drivers/samsung").apply { mkdirs() }, settings, scope, lookedAt)
+    val sound = SamsungSoundController(File(context.filesDir, "drivers/samsung").apply { mkdirs() }, settings, scope, lookedAt, AndroidSamsungNetwork(context))
 
     private val router = TvSoundRouter(
         samsung = { sound.target() },

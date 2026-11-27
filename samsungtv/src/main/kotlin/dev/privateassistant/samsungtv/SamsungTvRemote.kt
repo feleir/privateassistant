@@ -116,6 +116,26 @@ class SamsungTvRemote(
         }
     }
 
+    /**
+     * Whether the TV still takes the saved token: connects with it, waits for the answer and closes, sending nothing.
+     * Used after the TV was found at a new address. False when never paired, or when the TV refuses or starts asking
+     * on screen (it may then show its Allow prompt until it times out); the token is kept either way.
+     *
+     * @throws SamsungUnreachableException if the TV's remote does not answer.
+     */
+    suspend fun check(): Boolean {
+        val token = tokens.load() ?: return false
+        return mutex.withLock {
+            val plain = Socket()
+            try {
+                blockingOn(plain, io) { open(plain, token).also { awaitConnect(plain, it) }.close() }
+                true
+            } catch (e: SamsungNotAllowedException) {
+                false
+            }
+        }
+    }
+
     /** Blocking: the TV's first answer on a connection with a token. */
     private fun awaitConnect(plain: Socket, ws: WebSocket) {
         try {

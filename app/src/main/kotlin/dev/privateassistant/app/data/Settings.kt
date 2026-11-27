@@ -45,6 +45,13 @@ data class AppSettings(
     val samsungName: String? = null,
     val samsungPaired: Boolean = false,
     /**
+     * The paired TV's own uuid from `/api/v2/` (its `duid`), which stays when its address changes: the TV is found
+     * again by it ([dev.privateassistant.samsungtv.SamsungTvFollower]). Null for a pairing made before it was kept,
+     * until the TV next answers.
+     */
+    val samsungId: String? = null,
+    val samsungModel: String? = null,
+    /**
      * Learnt from the TV: whether its UPnP volume and mute follow its remote's keys. With a soundbar on ARC they may
      * report the TV's unused speaker instead; then they are not shown or used. Null until seen.
      */
