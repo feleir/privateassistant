@@ -16,9 +16,9 @@ trap 'rm -rf "$LOCK"; echo "lock released $(date)"' EXIT INT TERM
 echo "lock taken $(date)"
 caffeinate -dims -t 14400 &
 caf=$!
-PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 "$PY" -u "$here/train.py" --base Qwen/Qwen3-0.6B \
+PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 "$PY" -u "$here/train.py" --base Qwen/Qwen3-0.6B \
     --data "$data" --out "$run" --device mps --lora-r 32 --lora-alpha 64 --lr 2e-4 --schedule cosine \
-    --batch 8 --grad-accum 2 --epochs 2 --bucket 32 "$@"
+    --batch 4 --grad-accum 4 --epochs 2 --bucket 32 --attn eager --save-every 100 "$@"
 status=$?
 kill $caf 2>/dev/null
 rm -rf "$LOCK"

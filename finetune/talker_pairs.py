@@ -6,6 +6,7 @@
   #    plus questions to look up as the app does (finetune/talker_wiki.py search)
   python3 -I finetune/talker_pairs.py to-search QUESTIONS.jsonl SEARCH_IN.jsonl [--count 500]
   python3 -I finetune/talker_pairs.py searched SEARCHED.jsonl PAIRS_MORE.jsonl
+  python3 -I finetune/talker_pairs.py judge-in PAIRS.jsonl PAIRS_MORE.jsonl JUDGE_IN.jsonl
   # 2. after the judge (talker_teacher.py judge): the lookups to check with llmeval --check-lookups
   python3 -I finetune/talker_pairs.py assemble JUDGED.jsonl [JUDGED2.jsonl ...] OUT.jsonl
 
@@ -117,6 +118,19 @@ def cmd_searched(sfile, out):
     print(f"{n} searched pairs", file=sys.stderr)
 
 
+def cmd_judge_in(files, out, own_every=6):
+    """What the judge must see: every nearmiss and search pair, and one own pair in own_every (a check on the teacher)."""
+    import zlib
+    n = 0
+    with open(out, "w") as w:
+        for f in files:
+            for r in load(f):
+                if r["kind"] in ("nearmiss", "search") or (r["kind"] == "own" and zlib.crc32(r["id"].encode()) % own_every == 0):
+                    w.write(json.dumps(r) + "\n")
+                    n += 1
+    print(f"{n} pairs for the judge", file=sys.stderr)
+
+
 def cmd_assemble(files, out):
     stats = {}
     rows = []
@@ -169,6 +183,8 @@ if __name__ == "__main__":
         cmd_to_search(a[1], a[2], opt("--count", 500))
     elif a[0] == "searched":
         cmd_searched(a[1], a[2])
+    elif a[0] == "judge-in":
+        cmd_judge_in(a[1:-1], a[-1])
     elif a[0] == "assemble":
         cmd_assemble(a[1:-1], a[-1])
     else:

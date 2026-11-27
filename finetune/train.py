@@ -20,7 +20,7 @@ Examples:
 
   # The talker (Qwen3-0.6B, docs/TALKER.md): rows rendered by finetune/talker_data.py, LoRA on MPS
   python finetune/train.py --base Qwen/Qwen3-0.6B --data talker-train.jsonl --out out/talker --device mps \\
-      --lora-r 32 --lora-alpha 64 --lr 2e-4 --schedule cosine --batch 8 --grad-accum 2 --epochs 2 --bucket 32
+      --lora-r 32 --lora-alpha 64 --lr 2e-4 --schedule cosine --batch 4 --grad-accum 4 --epochs 2 --bucket 32
 
   # CPU, Qwen3-0.6B (Apache-2.0, not gated), LoRA
   python finetune/train.py --base Qwen/Qwen3-0.6B --data train.jsonl --out out/qwen3-0.6b-home \\
@@ -245,7 +245,7 @@ def main():
             mem = f", MPS {torch.mps.driver_allocated_memory() / 1e9:.1f} GB" if device == "mps" else ""
             print(f"step {step + 1}/{total} loss {loss_sum / args.grad_accum:.4f} lr {sched.get_last_lr()[0]:.2e} "
                   f"{el / 60:.1f} min, {el / (step + 1):.2f} s/step (eta {el / (step + 1) * (total - step - 1) / 60:.0f} min){mem}", flush=True)
-        if args.save_every and (step + 1) % args.save_every == 0 and step + 1 < total and args.full:
+        if args.save_every and (step + 1) % args.save_every == 0 and step + 1 < total:  # LoRA: the adapter only
             save(os.path.join(args.out, f"step-{step + 1}"))
             model.to(dtype)
 
