@@ -5,7 +5,9 @@ can interrupt it, and the voices it speaks with. The wake word has its own page,
 short:
 
 - **Recognition:** Android's on-device recogniser by default, fed our own audio; Moonshine (bundled Tiny, optional
-  Base) when Android's is missing or fails. No audio leaves the tablet either way.
+  Base) when Android's is missing or fails. Whisper, Parakeet and a zipformer with the home's names as hotwords can be
+  chosen instead of Moonshine ([More recognisers, measured](#more-recognisers-measured)). No audio leaves the tablet
+  either way.
 - **Robustness:** the command model chooses among Android's alternatives, the first word of a follow-up is kept, the
   voice restarts by itself, and the app can be the tablet's digital assistant.
 - **Interrupting:** while it talks, a voice, the wake phrase or a tap stops it and starts listening (on by default).
@@ -97,6 +99,118 @@ automatically, and Settings → Voice → Speech says which applies.
 **Next steps:** record a few household voices across the room and repeat the comparison (the measurement that
 matters); stream audio to Android while the person is still speaking, which would cut the wait after speech from
 about 300 ms to under 100 ms but needs the wake-phrase removal reworked for a stream.
+
+### More recognisers, measured
+
+The owner asked to try Whisper and the other models (28 November 2026). Six more offline recognisers can now be
+chosen in **Settings → Voice → Speech → Other recognisers (advanced)**, each an optional download from k2-fsa's
+`asr-models` release, pinned by SHA-256 in `ModelCatalog`, with only its int8 graphs unpacked (`ModelSpec.keep`). The
+one chosen recognises when "open source" is chosen above it, and whenever Android's recogniser fails; **Automatic**
+(Moonshine Base once downloaded, else Tiny) stays the default, and Android on-device stays the default engine.
+
+| Recogniser | Download / unpacked | Licence |
+|---|---|---|
+| Whisper tiny.en, base.en, small.en | 118 / 104, 209 / 161, 636 / 375 MB | MIT (OpenAI) |
+| Whisper distil-small.en | 454 / 299 MB | MIT (Hugging Face distil-whisper) |
+| Parakeet TDT 0.6B v2 | 482 / 661 MB | CC BY 4.0, attribution to NVIDIA |
+| Zipformer, GigaSpeech (icefall 2023-12-12), with hotwords | 310 / 74 MB | Apache-2.0 |
+
+Parakeet TDT 0.6B **v3** (25 languages, Spanish among them; `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2`,
+487,211,443 bytes, SHA-256 `1495e91b…14b0f9` per GitHub) is the same size and layout, for a Spanish pack later; it was
+not downloaded.
+
+**How each runs** (`Transcriber`, `RecogniserFamily`):
+
+- **Whisper.** sherpa-onnx drops Whisper's 30 s window and gives the encoder the request plus `tail_paddings`
+  frames of silence (Kotlin default 1,000, i.e. 10 s; sherpa-onnx recommends 50 for English). On short commands that
+  matters more than anything else: tiny.en and base.en repeated the command ("Open Netflix Open Netflix Open …")
+  unless given the full window. Each model now has its own (`OfflineRecogniser.whisperTail`): tiny.en and base.en
+  3,000 (the full 30 s), small.en 50, distil-small.en 1,000. Whisper's tags for what is not speech ("[ Silence ]",
+  "(static)", "* * *", a lone "[") are removed (`WhisperText`), so they become "nothing heard".
+- **Zipformer.** Modified beam search (4 paths) with the home's names as hotwords (`Hotwords`: rooms, groups,
+  scenes, routines, TV apps, lists and lights from `SpeechHints`, without its command words; upper case; at most 100;
+  score 1.5), passed per request so a renamed room counts at once. The archive has no `bpe.vocab`, which hotwords
+  need; the app writes it from `bpe.model` on first use (the same tokens as the wake model). It gets 150 ms of silence
+  either side instead of 500: with 500 it filled the silence with podcast words ("I will turn off the hallway",
+  "Good night said").
+- **Parakeet** (NeMo transducer) and Moonshine as they come.
+
+**Measured** on the Fire tablet (MT8189, 8 cores, 7.4 GB), 28 November 2026, with `SpeechBenchmark` as above: the same
+42 commands in the same two voices, the talker unloaded in the test process, one engine per run in a fresh process,
+4 threads. Latency: median (p90) over both voices. Memory: the app's RSS after loading, over the settled process
+before it, and the peak while decoding. CPU: the real-time factor (decoding time ÷ speech) and the process's CPU
+time ÷ wall time (onnxruntime's threads spin while they wait, so this counts more than 4 cores). Non-speech: seven
+clips with no speech (digital silence, room noise at −60 to −35 dBFS, a clatter, a 100 Hz hum), counted as made up
+when any word came back.
+
+| Engine | WER, Piper | Exact | WER, Google TTS | Exact | Latency, median (p90) | Load | Memory: after load / peak | RTF, cores | Non-speech made up |
+|---|---|---|---|---|---|---|---|---|---|
+| **Android on-device (default)** | **2.2 %** | **38/42** | **3.3 %** | **37/42** | 304–313 ms (338–351) | — | in Android's process | — | — |
+| Moonshine Tiny (bundled) | 5.5 % | 36/42 | 6.0 % | 36/42 | 137–139 ms (162–181) | 1.7 s | +127 / +143 MB | 0.09, 6.8 | 0 of 7 |
+| Moonshine Base | 3.3 % | 38/42 | 3.8 % | 37/42 | 184–185 ms (239–252) | 2.1 s | +257 / +274 MB | 0.13, 6.0 | 0 of 7 |
+| **Parakeet TDT 0.6B v2** | **1.1 %** | **40/42** | **2.7 %** | **39/42** | 362–386 ms (466–484) | **6.1 s** | **+682 / +723 MB** | 0.26, 5.1 | 0 of 7 |
+| Zipformer + hotwords (150 ms) | 3.3 % | 37/42 | **0.5 %** | **41/42** | **119–136 ms** (174–189) | 2.3 s | +123 / +158 MB | 0.09, 6.7 | **7 of 7** ("Um", "Oh", "You know") |
+| Zipformer, no hotwords (150 ms) | 3.8 % | 36/42 | 2.7 % | 39/42 | 138–153 ms (175–227) | 2.4 s (once 7.3) | +121 / +167 MB | 0.11, 6.2 | 7 of 7 |
+| Whisper tiny.en (30 s window) | 1.1 % | 40/42 | 3.3 % | 37/42 | 760–766 ms (846–852) | 1.2 s | +127 / +438 MB | 0.53, 4.3 | 0 of 7 |
+| Whisper base.en (30 s window) | 1.1 % | 40/42 | 4.9 % | 36/42 | 1,512–1,516 ms (1,613) | 1.8 s | +171 / +642 MB | 1.05, 4.2 | 0 of 7 |
+| Whisper small.en (tail 50) | 3.3 % | 38/42 | 2.2 % | 39/42 | 761–769 ms (1,010–1,048) | 4.1 s | +390 / +641 MB | 0.56, 4.3 | 0 of 7 |
+| Whisper distil-small.en (tail 1,000) | 3.8 % | 38/42 | 3.3 % | 38/42 | 1,366–1,394 ms (1,533–1,570) | 2.4 s | +298 / +517 MB | 0.96, 4.2 | 2 of 7 ("you") |
+
+The settings that lost, for the record:
+
+| Engine, setting | WER, Piper / Google TTS | Exact | Latency, median | Why not |
+|---|---|---|---|---|
+| Whisper tiny.en, tail 50 / 1,000 | 110.9 / 148.6 %; 20.2 / 34.4 % | 11 + 10; 32 + 30 | 316–344 ms | repeats the command |
+| Whisper base.en, tail 50 / 1,000 | 10.4 / 5.5 %; 7.7 / 3.8 % | 36 + 37; 38 + 37 | 305–315; 597–607 ms | repeats now and then ("Set Set Set …") |
+| Whisper small.en, tail 1,000 | 3.3 / 2.2 % | 38 + 39 | 1,907–1,927 ms (p90 up to 2,973, max 4,297) | as accurate as tail 50, 2.5 times slower, peak +1.26 GB |
+| Whisper distil-small.en, tail 50 | 54.6 / 56.3 % | 17 + 21 | 517–530 ms | repeats the command |
+| Zipformer + hotwords, 500 ms / 0 ms | 17.5 / 8.7 %; 6.0 / 1.6 % | 22 + 29; 35 + 40 | 119–163 ms | made-up words in the silence / clipped words |
+| Zipformer, no hotwords, 500 ms / 0 ms | 19.1 / 10.4 %; 4.4 / 2.2 % | 21 + 27; 36 + 40 | 150–287 ms | the same |
+
+What the numbers say:
+
+- **Parakeet is the most accurate engine measured**, better than Android on both voices (1.1 % and 2.7 % against
+  2.2 % and 3.3 %; 79 of 84 exact against 75), and it makes nothing up from silence or noise. Its misses are
+  "crunchy roll", "mom" and "Foot on Disney Plus". The price is memory and loading: about 700 MB in the app's process
+  and 6 s to load, at about the same per-request time as Android (60–80 ms more). It is not too heavy for the tablet
+  on its own: thermal status stayed 0 (headroom 0.18–0.19) and the run was not killed. The tablet already had about
+  0.8 GB in compressed swap from the rest of the system, so beside the talker it would not fit.
+- **The zipformer is the fastest and the smallest of the accurate ones** (about 120–140 ms, 74 MB on disk, +120 MB
+  loaded, 2.3 s to load) and matches Android on the synthetic voices. But it makes words out of non-speech: "Um",
+  "Oh", "You know" for every one of the seven clips. Voice detection stops most silence reaching it; noise that gets
+  through would come back as a filler, which the command model would mostly decline, but that is a guess until real
+  kitchens are recorded. The hotwords helped a little (−0.5 and −2.2 points of WER) and fixed "Open HBO Max"; they did
+  not fix "Crunchyroll".
+- **Whisper is accurate only in its own 30 s window, and then slow.** tiny.en at 760 ms matches Parakeet on Piper
+  but not on Google's voice; base.en takes 1.5 s; small.en is the best Whisper on both voices at about 770 ms (p90
+  about 1 s), with a 4 s load and +640 MB at its peak. distil-small.en needs 1.4 s and wrote "you" for silence. None
+  is better than Parakeet on any count, and Whisper's repetition on short audio is a failure that only one setting
+  per model hides: the owner's real voice, with pauses and accent, is where it would show again.
+- **Nothing was too heavy.** The slowest configuration kept (base.en, 1.5 s) is under 3 s a request; Whisper small.en
+  at tail 1,000 reached 4.3 s once and 1.26 GB at its peak, which is why it runs at tail 50.
+
+### Recommendation (pending the owner's voice)
+
+1. **The Moonshine fallback: replace it with the zipformer, if the owner's recordings agree.** As a fallback it is
+   loaded only when Android fails, so load time and memory matter most: the zipformer loads as fast as Moonshine
+   Base (2.3 s against 2.1 s), takes less than half its memory and disk, is faster per request, and on synthetic
+   voices is as good as Android. Its made-up fillers on non-speech are the thing to check on real recordings first;
+   Moonshine stays Automatic until then.
+2. **The default engine: keep Android on-device, and try Parakeet against it on the owner's voice.** Parakeet is the
+   only engine that beat Android here, but it is a 482 MB download and about 700 MB resident. If it is chosen it
+   should stay loaded (6 s to load is too long to wait for at the wake word), which is affordable only without the
+   talker beside it. If the owner's recordings show Android mishearing a Spanish speaker's English more than Parakeet
+   (the "Blake" for "play" case), Parakeet as the default with Android as fallback is worth it; otherwise not.
+3. **Whisper: not recommended** for this tablet. small.en is the only one worth choosing, and Parakeet is better and
+   faster.
+
+**Pending: the owner's own voice.** Synthetic speech flatters every engine. Settings → Tablet & privacy → Advanced →
+**Record a speech test** (TESTING.md, "Recording the owner's speech test") records about 30 kitchen commands with the
+home's names, and `SpeechBenchmark -e voices owner` runs every engine on them. Until those numbers exist the
+recommendation above is provisional, and no default changes.
+
+**Not measured yet** (the tablet was needed back): Whisper distil-small.en and small.en at the full 30 s window
+(both would be about 3 s or more a request: base.en already takes 1.5 s there), and the owner's recordings.
 
 ---
 

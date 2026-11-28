@@ -118,6 +118,29 @@ time with a new file, `FILE` after a restart (the processed instructions are sav
 the file's size and date). A general question with lookups on is answered "Wikipedia says: …" in the talker's words,
 or "Sorry, I couldn't find an answer to that."
 
+### Installing the other recognisers by hand
+
+Whisper, Parakeet and the zipformer (Settings → Voice → Speech → Other recognisers) download from k2-fsa's releases
+with the Download button, as Moonshine Base does. For the benchmark, or a tablet without the bandwidth, copy them in
+instead: fetch the archive on the laptop, check it against the SHA-256 in `ModelCatalog`, unpack only the files the
+model keeps (`ModelSpec.keep`), copy the folder into `files/models/` and write the marker the app writes after a
+verified download. Whisper base.en, for example:
+
+```sh
+N=sherpa-onnx-whisper-base.en
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$N.tar.bz2
+shasum -a 256 $N.tar.bz2      # 475bc705…f581542 (ModelCatalog.STT_WHISPER_BASE)
+tar -xjf $N.tar.bz2 $N/base.en-encoder.int8.onnx $N/base.en-decoder.int8.onnx $N/base.en-tokens.txt
+adb push $N /data/local/tmp/
+adb shell chmod -R a+rX /data/local/tmp/$N
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'cp -r /data/local/tmp/$N files/models/ && echo -n download:<sha256 of the archive> > files/models/.stt-whisper-base.ready'"
+adb shell rm -r /data/local/tmp/$N
+```
+
+The ids, folders and files are in `ModelCatalog` (`stt-whisper-tiny`, `-base`, `-small`, `-distil-small`,
+`stt-parakeet`, `stt-zipformer`). The app reads the marker at start, so restart it afterwards. A copied recogniser is
+only used once chosen in Settings, or by the benchmark.
+
 ## First-run walk-through
 
 The app opens on a setup flow. Each step isolates one part; note what happens at the first step that fails. Any step
@@ -175,7 +198,7 @@ adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBen
 | `DeviceBenchmark#languageModel` | The built-in cases through FunctionGemma by the app's own route: first request (load plus instructions), reading and writing speed, peak memory, heat, the full report. The prompt-token count shows whether `clone()` works (a few dozen tokens a request if it does) | `-e limit 60`; `-e skipUnderstanding false` puts the command model in front (the whole stack); `-e skipReply off` keeps the second model turn after actions |
 | `DeviceBenchmark#heatLoop` | One command every 20 s: latency, thermal status, headroom | `-e minutes 30` |
 | `SmallModelBenchmark#shortPrompt` | A FunctionGemma file outside the app's engines, on the sample home's `CompactFormat.shortPrompt`; each answer printed parsed, to compare with `llmeval --format short` | `-e model fg.litertlm -e prompt short -e limit 40 -e out 64` |
-| `SpeechBenchmark#availability`, `#recognition` | Android's on-device recogniser against Moonshine on the same synthesised recordings ([SPEECH.md](SPEECH.md)); never passes text to the assistant | `-e engines tiny,base,android,android-nohints,android-stream -e voices piper,system`, `-e limit N`, `-e pad MS`, `-e language en-US` |
+| `SpeechBenchmark#availability`, `#recognition` | Every recogniser on the same recordings ([SPEECH.md](SPEECH.md)): WER, exact matches, latency, load time, memory, CPU, heat, and what the offline ones make of silence and noise; never passes text to the assistant | `-e engines tiny,base,whisper-tiny,whisper-base,whisper-small,whisper-distil,parakeet,zipformer,zipformer-nohot,android,android-nohints,android-stream`, `-e voices piper,system` or `owner` ([the owner's recordings](#recording-the-owners-speech-test)), `-e limit N`, `-e pad MS`, `-e language en-US`, `-e threads N`, `-e silence false`, `-e cooldown S` |
 | `LlamaEngineBenchmark#load`, `#replies`, `#lookup`, `#restore` | The talker under the app's llama.cpp engine: load, memory, replies through `ModelReplyWriter` over the 125 `ReplyCases`, lookups over the Wikipedia fixture, the saved instructions restored after a restart ([TALKER.md](TALKER.md)) | `-e model ../../talker.gguf -e libs apk`, `threads` (2), `ctx` (1536), `ubatch` (64), `limit`, `fresh true` |
 | `ReplyWriterBenchmark#replies` | A `.litertlm` reply-writer candidate under LiteRT-LM (the retired Gemma 3 path) | `-e model NAME.litertlm`, `budget`, `limit`, `prompting` |
 
@@ -374,6 +397,48 @@ With the person whose voice it misses, the TV off, standing where they usually t
 | Date | Build | Before teaching (of 10) / by catch-up | Right after an answer (of 10) | Asked again for the misplaced phrase | Taught: caught / spellings | After: near / TV / across the room (of 10) | False wakes: TV 30 min / "computer" sentences (of 10) / by catch-up |
 |---|---|---|---|---|---|---|---|
 | | | | | | | | |
+
+## Recording the owner's speech test
+
+The recogniser comparison in [SPEECH.md](SPEECH.md) uses synthetic voices, which are clean and evenly paced. What
+counts is the household's own voices across the kitchen. **Settings → Tablet & privacy → Advanced → Record a speech
+test** records them on the tablet: about 30 kitchen commands with the home's own rooms, lights, groups, scenes, TV
+apps and lists (`SpeechTestPrompts`), shown one at a time.
+
+**For the owner (a few minutes):**
+
+1. Stand where you usually talk to the tablet, with the kitchen as it usually is (extractor fan, TV, as they come).
+2. Open Settings → Tablet & privacy → Advanced → Record a speech test → **Start**. Voice must be on and the microphone
+   allowed; the wake phrase is not listened for meanwhile.
+3. For each command: read it, tap **Tap, then say it**, and say it the way you would say it to the tablet. It stops by
+   itself when you pause (or tap **Tap when you've finished**). **Say the last one again** if you stumbled; **Skip** what you would
+   never say. Stopping halfway keeps what was said.
+4. Once is enough; another household member can record afterwards with **Record again** (it replaces the takes of the
+   same commands, so copy the first set off first, below, to keep both).
+
+The takes are 16 kHz mono WAV files with their prompt beside them, `no_backup/speech-test/NN.wav` and `NN.txt`, in the
+app's own storage: never backed up, never uploaded. **Delete the recordings** removes them all.
+
+**Then, with adb**, every recogniser on those takes (one engine per run gives clean memory figures):
+
+```sh
+R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
+for e in android tiny base whisper-tiny whisper-base whisper-distil whisper-small parakeet zipformer zipformer-nohot; do
+  adb shell am instrument --user 10 -w -e class dev.privateassistant.app.SpeechBenchmark#recognition -e voices owner -e engines $e $R
+done
+```
+
+Run it when nobody is using the tablet: every `am instrument` stops the app and starts it again in the test, and the
+recognisers take up to 1.3 GB beside the app's own models. One
+engine per run, as above, loads one model at a time and frees it with the process. With `-e voices owner` the
+biasing phrases and hotwords are the household's own (as the voice loop builds them). An
+engine whose model is not installed is skipped ([above](#installing-the-other-recognisers-by-hand)). To copy the takes
+off, for listening or another tool: `adb exec-out run-as dev.privateassistant.app --user 10 tar -c no_backup/speech-test > speech-test.tar`.
+Keep that file private: it is the household's voices.
+
+| Date | Build | Speaker, place | Takes | Best engine (WER, exact) | Android (WER, exact) | Notes |
+|---|---|---|---|---|---|---|
+| | | | | | | pending: not recorded yet |
 
 ## Interrupting the tablet
 

@@ -303,6 +303,10 @@ Each request writes one log line with what answered and the tool names, never wh
 | Silero VAD | Start and end of speech | 0.6 MB | Silero, MIT | sherpa-onnx | `9e2449e1…b1fd6` | Bundled |
 | Moonshine Tiny (English, int8) | Speech to text, fallback engine | 105 MB archive | Useful Sensors, MIT; sherpa-onnx conversion | sherpa-onnx | `d5fe6ec4…086f2` | Bundled |
 | Moonshine Base (English, int8) | More accurate speech to text | 240 MB archive | Useful Sensors, MIT | sherpa-onnx | `21870cec…14e5e` | Optional download (GitHub) |
+| Whisper tiny.en, base.en, small.en (int8) | Speech to text, advanced choice | 118 / 209 / 636 MB archives; 104 / 161 / 375 MB unpacked (int8 graphs only) | OpenAI, MIT; sherpa-onnx conversion | sherpa-onnx | in `ModelCatalog` (`2bd6cf96…`, `475bc705…`, `0cdba2b8…`) | Optional download (GitHub), used only when chosen |
+| Whisper distil-small.en (int8) | Speech to text, advanced choice | 454 MB archive; 299 MB unpacked | Hugging Face (distil-whisper), MIT; sherpa-onnx conversion | sherpa-onnx | `1483a4dd…faa9a` | Optional download (GitHub), used only when chosen |
+| NVIDIA Parakeet TDT 0.6B v2 (English, int8) | Speech to text, advanced choice | 482 MB archive; 661 MB unpacked | NVIDIA, **CC BY 4.0** (attribution: NVIDIA, `nvidia/parakeet-tdt-0.6b-v2`); sherpa-onnx conversion | sherpa-onnx | `6fc4426b…f714` | Optional download (GitHub), used only when chosen |
+| Zipformer transducer GigaSpeech (icefall, 2023-12-12) | Speech to text with the home's names as hotwords, advanced choice | 310 MB archive; 74 MB unpacked | k2-fsa icefall, Apache-2.0; trained on GigaSpeech, like the wake model | sherpa-onnx | `a1e475bc…9758e` | Optional download (GitHub), used only when chosen |
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
 | Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets |
 | FunctionGemma 270M, our fine-tune v4 (data v4) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
@@ -317,7 +321,10 @@ the earlier Gemma 3 270M reply model and the Lessac voice are no longer used; th
 
 Licence notes for distributing the app: sherpa-onnx 1.13.8 includes eSpeak NG (GPL-3.0); see [Licence](#licence).
 The bundled voice, Cori, is public domain. Alba and Northern English were fine-tuned from Lessac, whose recordings
-are licensed for research only, and Settings says so beside them.
+are licensed for research only, and Settings says so beside them. The advanced recognisers are MIT (Whisper),
+Apache-2.0 (the zipformer) and CC BY 4.0 (Parakeet, which asks for attribution to NVIDIA: Settings → Voice → Speech
+and this table give it); none ships in the APK, and each is used only when chosen
+([SPEECH.md](docs/SPEECH.md#more-recognisers-measured)).
 
 ## Training the models
 
