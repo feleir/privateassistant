@@ -69,6 +69,24 @@ class SettingsStoreTest {
     }
 
     /**
+     * The household's language (docs/I18N-PLAN.md, phase 0.2): settings saved before it existed load as English with
+     * nothing else lost, and the next save writes it.
+     */
+    @Test
+    fun settingsSavedBeforeTheLanguageSettingLoadAsEnglish() {
+        val f = file()
+        f.writeText("""{"tvName": "Living room", "home": {"defaultRoom": "Kitchen", "useFahrenheit": true}}""")
+        val store = SettingsStore(f)
+        assertNull(store.loadProblem)
+        assertEquals("en", store.value.home.language)
+        assertEquals("Kitchen", store.value.home.defaultRoom)
+        assertEquals(MeasurementSystem.US, store.value.home.measurement)
+        store.update { it.copy(tvName = "Den") }
+        assertTrue("\"language\": \"en\"" in f.readText())
+        assertEquals("en", SettingsStore(f).value.home.language)
+    }
+
+    /**
      * "Look things up online" tells "never chosen" from Off. A tablet set up before the wizard asked has
      * `"lookUpOnline": false` saved as a default, not as a choice, so it is asked once; one that had switched lookups
      * on in Settings chose already.

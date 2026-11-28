@@ -1,0 +1,162 @@
+package dev.privateassistant.core.i18n
+
+import java.io.InputStream
+import java.util.Locale
+import java.util.Properties
+
+/**
+ * The files a language pack may hold, all under `lang/<tag>/` in `core`'s resources (docs/I18N-PLAN.md §2.1). Only
+ * [PACK] exists after phase 0.2; each other file is added for English by the step named, and then every pack needs it
+ * (`LanguagePackTest` checks that). Read them with [LanguagePack.text] and
+ * [LanguagePack.properties]; everything is UTF-8.
+ */
+enum class PackFile(val fileName: String) {
+    /** The pack's identity and where its models are: [LanguagePack.KEYS]. */
+    PACK("pack.properties"),
+
+    /**
+     * Phase 0.4: every sentence the tools and the assistant say, `key=text` with `{name}`, `{n, plural, …}` and
+     * `{x, select, …}` placeholders (§2.4), read by `core/.../i18n/Replies.kt` through [LanguagePack.properties].
+     */
+    REPLIES("replies.properties"),
+
+    /**
+     * Phase 0.6: words that turn a value the model already picked out into data (§2.5): number and clock words,
+     * relative days, repeats, amount words, list names, name fillers, unit and ingredient aliases. One JSON object;
+     * each top-level key is one table, read with [LanguagePack.text] by the code that owns it.
+     */
+    VALUES("values.json"),
+
+    /** Phase 0.6: the guards' words (`ReplyGuard`, `LookupGuard`): negations, stop words, kind words, number words. */
+    GUARDS("guards.json"),
+
+    /** Phase 0.6: the talker's reply and lookup instructions and examples, the decline sentence, the source prefix. */
+    PROMPTS("prompts.properties"),
+
+    /** Phase 0.6: lookups: the Wikipedia host, abbreviations, the "may refer to" pattern, geocoding's `language=`. */
+    LOOKUP("lookup.json"),
+}
+
+/**
+ * The models a pack names in [PackFile.PACK] as `models.<key>=<id>[, <id>…]`: ids from the app's `ModelCatalog`, the
+ * default first (phase 0.7, §2.6). The voice-detection model is the same for every language, so it has no role.
+ */
+enum class ModelRole(val key: String) {
+    /** The wake-word model. */
+    WAKE("wake"),
+
+    /** The offline recogniser (Moonshine for English); the bundled one first, then optional ones. */
+    SPEECH("speech"),
+
+    /** Piper voices; the bundled one first. */
+    VOICE("voice"),
+
+    /** The command tier (FunctionGemma). */
+    COMMAND("command"),
+
+    /** The talker. */
+    TALKER("talker"),
+}
+
+/**
+ * One language: its identity here, its data in `lang/<tag>/` ([PackFile]). There is one pack per language and one model
+ * set per pack, and a tablet uses one pack at a time, the one [dev.privateassistant.core.HomeConfig.language] names
+ * ([Languages.of]). Packs are made by [Languages] from [PackFile.PACK]; see docs/I18N-PLAN.md §2.
+ *
+ * What later steps read from here:
+ * - **0.3** (screens): nothing; Android picks `values-<lang>/strings.xml` from the app locale, set from [locale] in 1.2.
+ * - **0.4** (replies): `properties(PackFile.REPLIES)`.
+ * - **0.5** (dates, numbers): [locale]. English's is [Locale.ENGLISH], what the app formats with today.
+ * - **0.6** (words, prompts, lookups): `text(PackFile.VALUES)` and the other files.
+ * - **0.7** (models, speech): [models], [nluAssets] and [recognizerTag].
+ */
+class LanguagePack private constructor(
+    /** The BCP 47 tag, canonical (`en`, `es-ES`); also the pack's folder name. */
+    val tag: String,
+    /** The language's name in itself ("English", "Español"), as the language choice shows it. */
+    val name: String,
+    /** The recogniser's tag when the tablet's own region does not apply ([recognizerTag]). */
+    private val recognizer: String,
+    /** The models per role, as `ModelCatalog` ids, the default first. Empty until phase 0.7. */
+    val models: Map<ModelRole, List<String>>,
+    /**
+     * The command model's folder in the app's assets (today `nlu`; `nlu/<tag>` from phase 0.7, §2.6). Null until a
+     * pack names it.
+     */
+    val nluAssets: String?,
+    private val open: (String) -> InputStream?,
+) {
+    /** For formatting dates and numbers (phase 0.5) and, from phase 1.2, the screens' language. */
+    val locale: Locale = Locale.forLanguageTag(tag)
+
+    /** Where the pack's files are on the class path. */
+    val folder: String get() = "$ROOT/$tag"
+
+    /**
+     * The tag the speech recogniser is asked for: the tablet's own region when the tablet is set to this language
+     * ("en-GB" on a British tablet), otherwise the pack's (`recognizer` in [PackFile.PACK]: "en-US" for English).
+     */
+    fun recognizerTag(tablet: Locale = Locale.getDefault()): String =
+        if (tablet.language == locale.language && tablet.country.isNotEmpty()) "${tablet.language}-${tablet.country}" else recognizer
+
+    /** The text of one of the pack's files, or null when the pack does not have it. */
+    fun text(file: PackFile): String? = open("$folder/${file.fileName}")?.use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /** A `.properties` file of the pack read as UTF-8 (not Java's default Latin-1), or null when the pack does not have it. */
+    fun properties(file: PackFile): Map<String, String>? {
+        require(file.fileName.endsWith(".properties")) { "${file.fileName} is not a properties file" }
+        return text(file)?.let(::readProperties)
+    }
+
+    override fun toString(): String = "LanguagePack($tag)"
+
+    companion object {
+        /** The folder of all packs on the class path (`core/src/main/resources/lang`). */
+        const val ROOT = "lang"
+
+        private const val MODELS = "models."
+
+        /**
+         * The keys [PackFile.PACK] may have. Later steps add theirs here (0.6 or 0.7: the default wake phrase, the
+         * recogniser's fallback tags) and to every pack.
+         */
+        val KEYS = setOf("tag", "name", "recognizer", "nlu") + ModelRole.entries.map { MODELS + it.key }
+
+        /** Reads the pack in `lang/<tag>/` from `core`'s resources. */
+        fun load(tag: String): LanguagePack {
+            val file = "$ROOT/$tag/${PackFile.PACK.fileName}"
+            val text = classPath(file) ?: throw IllegalArgumentException("No language pack at $file")
+            return parse(tag, text.use { readProperties(it.readBytes().toString(Charsets.UTF_8)) }, ::classPath)
+        }
+
+        /** A pack from its [PackFile.PACK] entries; [open] reads its other files by class-path name. Throws if malformed. */
+        fun parse(tag: String, entries: Map<String, String>, open: (String) -> InputStream?): LanguagePack {
+            require(Locale.forLanguageTag(tag).toLanguageTag() == tag && Locale.forLanguageTag(tag).language.isNotEmpty()) {
+                "\"$tag\" is not a canonical BCP 47 tag"
+            }
+            val unknown = entries.keys - KEYS
+            require(unknown.isEmpty()) { "$tag: unknown keys $unknown" }
+            fun value(key: String) = entries[key]?.trim()?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("$tag: no $key")
+            require(value("tag") == tag) { "$tag: the file says tag=${entries["tag"]}" }
+            val recognizer = value("recognizer")
+            require(Locale.forLanguageTag(recognizer).language == Locale.forLanguageTag(tag).language) {
+                "$tag: the recogniser's tag $recognizer is another language"
+            }
+            val models = ModelRole.entries.mapNotNull { role ->
+                val raw = entries[MODELS + role.key] ?: return@mapNotNull null
+                val ids = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                require(ids.isNotEmpty()) { "$tag: ${MODELS + role.key} lists no model" }
+                role to ids
+            }.toMap()
+            return LanguagePack(tag, value("name"), recognizer, models, entries["nlu"]?.trim()?.takeIf { it.isNotEmpty() }, open)
+        }
+
+        private fun classPath(name: String): InputStream? = LanguagePack::class.java.classLoader?.getResourceAsStream(name)
+
+        private fun readProperties(text: String): Map<String, String> {
+            val p = Properties()
+            p.load(text.reader())
+            return p.stringPropertyNames().associateWith { p.getProperty(it) }
+        }
+    }
+}

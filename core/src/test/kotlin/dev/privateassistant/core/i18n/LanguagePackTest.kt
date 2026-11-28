@@ -1,0 +1,135 @@
+package dev.privateassistant.core.i18n
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * The completeness test of docs/I18N-PLAN.md §2.1: every registered pack has what the default pack (English) has,
+ * so a new language is checked here before it reaches the tablet.
+ *
+ * What exists after phase 0.2 is each pack's identity (`lang/<tag>/pack.properties`). The checks for the files later
+ * steps add are already here and run as soon as English has the file; each is marked with the step that fills it:
+ *
+ * - **0.4** `replies.properties`: [everyPackHasTheDefaultPacksReplies] (keys now; placeholders when the formatter exists);
+ * - **0.6** `values.json`, `guards.json`, `lookup.json`, `prompts.properties`: [everyPackHasTheDefaultPacksWordsAndPrompts];
+ * - **0.7** model specs (`models.<role>` in `pack.properties`): [everyPackNamesAModelForEachRoleTheDefaultPackHas];
+ *   that the ids are pinned in `ModelCatalog` can only be checked in `:app` (see that test's note).
+ *
+ * Android's `strings.xml` (0.3) is checked by lint's `MissingTranslation`, not here.
+ */
+class LanguagePackTest {
+    private val packs = Languages.all
+    private val default = Languages.DEFAULT
+
+    @Test
+    fun theRegistryIsWellFormed() {
+        assertTrue(packs.isNotEmpty())
+        assertEquals(packs.size, packs.map { it.tag.lowercase(Locale.ROOT) }.toSet().size, "tags are unique")
+        assertEquals(packs.size, packs.map { it.locale.language }.toSet().size, "one pack per language (one model set per language)")
+        assertTrue(default in packs, "the default pack is registered")
+    }
+
+    @Test
+    fun everyPackHasAWellFormedIdentity() {
+        for (pack in packs) {
+            assertEquals(pack.tag, Locale.forLanguageTag(pack.tag).toLanguageTag(), "${pack.tag} is a canonical BCP 47 tag")
+            assertTrue(pack.locale.language.isNotEmpty(), "${pack.tag} names a language")
+            assertTrue(pack.name.isNotBlank(), "${pack.tag} has its name in its own language")
+            val recognizer = Locale.forLanguageTag(pack.recognizerTag(Locale.ROOT))
+            assertEquals(pack.locale.language, recognizer.language, "${pack.tag}'s recogniser speaks the pack's language")
+            assertNotNull(pack.text(PackFile.PACK), "${pack.tag} has ${pack.folder}/${PackFile.PACK.fileName}")
+        }
+    }
+
+    /** Each folder under `lang/` is a registered pack holding only files a pack is known to have (no typos, no strays). */
+    @Test
+    fun thePackFoldersMatchTheRegistry() {
+        val root = langFolder() ?: return
+        val folders = root.listFiles { f -> f.isDirectory }!!.map { it.name }.sorted()
+        assertEquals(packs.map { it.tag }.sorted(), folders, "every pack folder is in Languages.TAGS, and every tag has a folder")
+        val known = PackFile.entries.map { it.fileName }.toSet()
+        for (folder in folders) {
+            val strays = File(root, folder).list()!!.filterNot { it in known }
+            assertTrue(strays.isEmpty(), "lang/$folder holds files no PackFile names: $strays")
+        }
+    }
+
+    // --- Hook for phase 0.4: the replies catalogue.
+
+    @Test
+    fun everyPackHasTheDefaultPacksReplies() {
+        val expected = default.properties(PackFile.REPLIES) ?: return // Until 0.4 adds lang/en/replies.properties.
+        for (pack in packs) {
+            val replies = pack.properties(PackFile.REPLIES) ?: fail("${pack.tag} has no ${PackFile.REPLIES.fileName}")
+            assertEquals(expected.keys.sorted(), replies.keys.sorted(), "${pack.tag}'s reply keys")
+            for ((key, text) in replies) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
+            // TODO(0.4): with the formatter, check that each reply parses and has the same placeholders (names and
+            //  kinds: plain, plural, select) as the default pack's, using the formatter's own parser so the test and
+            //  the app agree; and that each pack's plural categories are the CLDR ones for its language.
+        }
+    }
+
+    // --- Hooks for phase 0.6: value words, guard words, lookups and the talker's prompts.
+
+    @Test
+    fun everyPackHasTheDefaultPacksWordsAndPrompts() {
+        for (file in listOf(PackFile.VALUES, PackFile.GUARDS, PackFile.LOOKUP)) {
+            val expected = default.text(file)?.let { tables(file, default, it) } ?: continue // Until 0.6 adds it.
+            for (pack in packs) {
+                val text = pack.text(file) ?: fail("${pack.tag} has no ${file.fileName}")
+                assertEquals(expected.keys.sorted(), tables(file, pack, text).keys.sorted(), "${pack.tag}'s tables in ${file.fileName}")
+            }
+        }
+        val prompts = default.properties(PackFile.PROMPTS) ?: return // Until 0.6 adds lang/en/prompts.properties.
+        for (pack in packs) {
+            val own = pack.properties(PackFile.PROMPTS) ?: fail("${pack.tag} has no ${PackFile.PROMPTS.fileName}")
+            assertEquals(prompts.keys.sorted(), own.keys.sorted(), "${pack.tag}'s prompts")
+            for ((key, text) in own) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
+        }
+        // TODO(0.6): once the readers exist, load each pack through them (ClockWords, Numbers, SlotValues, the guards)
+        //  so a table of the wrong shape fails here and not on the tablet.
+    }
+
+    /** The top-level tables of a pack's JSON file; every one must hold something. */
+    private fun tables(file: PackFile, pack: LanguagePack, text: String): JsonObject {
+        val root = Json.parseToJsonElement(text) as? JsonObject ?: fail("${pack.tag}'s ${file.fileName} is not a JSON object")
+        for ((key, value) in root) assertTrue(!value.isEmpty(), "${pack.tag}'s ${file.fileName}: $key is empty")
+        return root
+    }
+
+    private fun JsonElement.isEmpty(): Boolean = when (this) {
+        is JsonArray -> isEmpty()
+        is JsonObject -> isEmpty()
+        is JsonPrimitive -> isString && content.isBlank()
+    }
+
+    // --- Hook for phase 0.7: models per language.
+
+    @Test
+    fun everyPackNamesAModelForEachRoleTheDefaultPackHas() {
+        for (pack in packs) {
+            assertEquals(default.models.keys, pack.models.keys, "${pack.tag} names a model for the same roles as ${default.tag}")
+            for ((role, ids) in pack.models) assertEquals(ids.distinct(), ids, "${pack.tag}: ${role.key} lists an id twice")
+            assertEquals(default.nluAssets != null, pack.nluAssets != null, "${pack.tag} names its command model's folder")
+        }
+        // TODO(0.7): English lists its ids here once ModelCatalog is keyed by language; that every id is in
+        //  ModelCatalog.all with a SHA-256 is checked in :app, next to ModelCatalogTest.
+    }
+
+    /** `lang/` on the test class path as a folder (it is one in this module's tests); null when it is packed in a jar. */
+    private fun langFolder(): File? {
+        val url = javaClass.getResource("/${LanguagePack.ROOT}/${default.tag}/${PackFile.PACK.fileName}") ?: fail("no English pack on the class path")
+        if (url.protocol != "file") return null
+        return File(url.toURI()).parentFile.parentFile
+    }
+}

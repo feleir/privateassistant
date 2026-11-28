@@ -278,10 +278,63 @@ A completeness test (`LanguagePackTest`) loads every registered pack and checks 
 - every model spec is pinned;
 - `strings.xml` has every key (Android lint's `MissingTranslation` already does that last one).
 
+**Done (phase 0.2, 28 November).** English is the only registered pack; nothing reads more than its identity yet, so
+behaviour is unchanged. The code is in `core/.../i18n/`:
+
+- **`Languages`** is the registry. `TAGS = listOf("en")` is the one line per language, and `DEFAULT_TAG = "en"`.
+  `find(tag)` matches the exact tag first, then the language ("en-GB" and "en_US" find English). `of(tag)` falls back
+  to English, so a tag with no pack never fails.
+- **`LanguagePack`** holds:
+  - `tag`, a canonical BCP 47 tag that is also the folder name;
+  - `name`, the endonym;
+  - `locale`, which is `Locale.ENGLISH` for English, the locale the app formats with today;
+  - `recognizerTag(tablet)`, the tablet's own region if the tablet is set to that language, else the pack's `recognizer`;
+  - `models` and `nluAssets`, both empty until 0.7;
+  - `text(file)` and `properties(file)`, which read the pack's files as UTF-8.
+
+**The layout.** Each pack is one folder, `core/src/main/resources/lang/<tag>/`, on the class path of every module
+and inside the APK. A Spanish pack would be `lang/es-ES/`. The folder holds only the files `PackFile` names:
+
+| File | Step | What reads it |
+|---|---|---|
+| `pack.properties` | 0.2 (exists) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; and, from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first) and `nlu=<asset folder>`. Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
+| `replies.properties` | 0.4 | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)` |
+| `values.json`, `guards.json`, `lookup.json` | 0.6 | one JSON object each, a table per top-level key, through `pack.text(…)` |
+| `prompts.properties` | 0.6 | the talker and lookup prompts, through `pack.properties(PackFile.PROMPTS)` |
+
+**The setting.** `HomeConfig.language: String = "en"` is the first field of `HomeConfig`. A file saved before it
+existed loads as English. A tag this version has no pack for is kept as saved and read as English (tested in
+`LanguagesTest` and `SettingsStoreTest`).
+
+**`LanguagePackTest`** checks:
+
+- tags are unique, with one pack per language;
+- each identity is well formed;
+- every folder under `lang/` is registered, and holds no stray files.
+
+Its hooks already run once English has the file:
+
+- 0.4: the same reply keys in every pack;
+- 0.6: the same JSON tables, none of them empty, and the same prompt keys;
+- 0.7: the same model roles.
+
+`TODO(0.4)`, `TODO(0.6)` and `TODO(0.7)` in the test mark what each step adds:
+
+- 0.4: placeholders checked with the formatter's own parser;
+- 0.6: loading each pack through its readers;
+- 0.7: the model ids checked against `ModelCatalog` in `:app`.
+
+**Speech.** `SpeechEngine.language(locale, pack)` and `AndroidSpeech(context, pack)` take the tag from the pack.
+`AppGraph` passes `Languages.of(settings.home.language)`, read at start. English gives exactly the tags it gave before.
+
+**No language row in Settings yet.** With English as the only choice, it would only change screenshots. It comes with
+phase 1.2.
+
 ### 2.2 The language setting
 
-- **One setting per household:** `HomeConfig.language: String? = null` (in `core/.../Model.kt`, so tools and the
-  assistant see it). Null means "follow the tablet". It is shown as Settings → Tablet & privacy → **Language**, with
+- **One setting per household:** `HomeConfig.language` (in `core/.../Model.kt`, so tools and the assistant see it).
+  As built in 0.2 it is `String = "en"`, not a nullable "follow the tablet", because the owner chose one language
+  per tablet. If "Same as the tablet" is kept, it can be a value of its own. It is shown as Settings → Tablet & privacy → **Language**, with
   "Same as the tablet", "English" and "Español" as choices, and as a first step of the first-run wizard
   (`ui/Onboarding.kt`). The step shows the endonyms, so anyone can read them.
 - **Screens follow it** through Android's per-app language API, `LocaleManager.setApplicationLocales`. That API needs
@@ -679,7 +732,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 | # | Work | Effort | Who |
 |---|---|---|---|
 | 0.1 | **Done** (§1.3), except `WakePhraseTokenizer`. Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
-| 0.2 | `LanguagePack` and `Languages` registry (English only), `HomeConfig.language`, `LanguagePackTest` | 1–2 d | agent |
+| 0.2 | **Done** (§2.1, "Done"). `LanguagePack` and `Languages` registry (English only), `HomeConfig.language` (`"en"`; old settings load), `LanguagePackTest`; `lang/en/pack.properties`; the recogniser's tag from the pack. Interfaces for later steps: `PackFile` and `pack.properties`/`pack.text` (0.4, 0.6), `pack.locale` (0.5), `pack.models`/`nluAssets`/`recognizerTag` (0.7) | 1–2 d | agent |
 | 0.3 | Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
 | 0.4 | The replies catalogue (§2.4): formatter, `Replies` keys, about 125 tool results and 70 assistant sentences into `lang/en/replies.properties`, driver errors and weather words | 3–5 d | agent |
 | 0.5 | Locale-aware dates and numbers (§2.5); `Info.kt`'s 12-hour time made 24-hour (a visible fix, ask the owner) | 1 d | agent |
