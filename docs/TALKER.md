@@ -29,7 +29,7 @@ late, wrong or broken, the fallback is always true: the tools' own sentences, or
 
 ## The decision
 
-**Qwen3-0.6B, Qwen's own Q8_0 GGUF (639 MB, Apache 2.0), run in the app by llama.cpp b12756 through JNI
+**Qwen3-0.6B, Qwen's own Q8_0 GGUF (639 MB, Apache 2.0), run in the app by llama.cpp v1.1.0 through JNI
 (`:llamacpp`), loaded at start and kept loaded beside FunctionGemma.** LFM2.5-1.2B is the fallback choice.
 
 ### Why Qwen3-0.6B
@@ -78,11 +78,31 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
 
 ## How it runs in the app
 
-- **Engine:** `LlamaCppEngine` in `:llamacpp`. It runs llama.cpp b12756 built from the pinned release by the NDK
-  (29.0.14206865): CPU only, arm64, about 4.8 MB in the APK. Its settings are:
+- **Engine:** `LlamaCppEngine` in `:llamacpp`. It runs llama.cpp v1.1.0 built from the pinned release by the NDK
+  (29.0.14206865, as llama.cpp's own Android release build uses): CPU only, arm64, about 4.8 MB in the APK. Its
+  settings are:
   - context 1,536 tokens, ubatch 64, 2 threads;
   - no mmap (weights in anonymous memory, repacked);
   - sampling: temperature 0.3, top-k 40, top-p 0.95.
+- **llama.cpp v1.1.0 against b12756** (28 November 2026). v1.1.0 is 18 commits after b12756, the same commit as
+  build b12774 (which carries the release's binaries). `llama.h` and the ggml headers are unchanged, so the JNI
+  bridge is too, and so is the saved-state format. The changes are new models, other backends and the web UI;
+  the CPU backend this tablet loads (`libggml-cpu-android_armv8.2_2.so`) is byte for byte the same file.
+  Measured with the official Android builds in `/data/local/tmp` (`WHERE=tmp tablet-llama.sh bench NAME -ub 64`:
+  CPU, 2 threads, ubatch 64, the app running), tokens a second, two rounds each, run alternately:
+
+  | tokens a second | b12756 | v1.1.0 |
+  |---|---|---|
+  | Qwen3-0.6B Q8_0 (the app's file): reading 35 tokens | 88.3, 91.6 | 89.4, 88.9 |
+  | … reading 128 tokens | 97.0, 101.8 | 99.6, 105.6 |
+  | … writing 16 tokens | 23.1, 26.0 | 24.3, 25.5 |
+  | `talker-v1.gguf`: reading 35 tokens | 77.3, 89.4 | 91.6, 96.6 |
+  | … reading 128 tokens | 103.7, 105.7 | 103.0, 105.4 |
+  | … writing 16 tokens | 23.3, 23.9 | 23.4, 24.9 |
+
+  The same speed within the noise (±1–9 between repetitions). v1.1.0 loads `talker-v1.gguf` and answers from the
+  text ("Lima is the capital and largest city of Peru."). The saved instruction states are keyed by the llama.cpp
+  tag, so after the update they are computed once more (about 2.3 s) instead of being read from a b12756 file.
 - **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`. It is an optional download from
   `huggingface.co/Qwen/Qwen3-0.6B-GGUF`, pinned to commit `23749fe` and SHA-256 `9465e63a…bb031`. To be replaced by
   our fine-tune (`talker-v1.gguf`, "The fine-tune, round 1" below), which is not hosted anywhere and will be installed
