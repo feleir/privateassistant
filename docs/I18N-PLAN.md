@@ -4,7 +4,7 @@ The owner asked (27 November 2026): "What if we need to add support for Spanish 
 involve having internationalization on the app, so it's easier to add new languages, retraining models, etc. Take into
 account that if we open-source the repo everything has to be properly documented too."
 
-This is a plan, not a record of work done. No app code has changed. It covers:
+This is a plan, not a record of work done. The owner answered its questions on 28 November ("The owner's decisions", next). It covers:
 
 1. where English is built in today, with file paths and counts;
 2. how to make a language a pluggable pack, so that a third language is mostly data and training;
@@ -27,6 +27,51 @@ Contents:
 [5. Phases](#5-phases-effort-and-who-does-what) ·
 [6. Open-source docs](#6-open-source-documentation) ·
 [7. Risks, questions, first step](#7-risks-open-questions-and-the-first-step)
+
+---
+
+## The owner's decisions (28 November 2026)
+
+The main point: **make the app ready for any language**, with Spanish as the first example. The owner keeps using it in
+English; Spanish follows only when it is ready. The answers to §7's questions:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | One language or both at once? | **One language per tablet, chosen in Settings** (§4, design 1). Bilingual mode (design 2) is not planned. |
+| 2 | Which Spanish? | **es-ES** as the first example. Each language is expected to need its own trained models. |
+| 3 | Spanish wake phrase | **"Holi"** by default; the owner also likes **"Topo"**. Caveat: one short two-syllable word tends to give more false wakes than a longer phrase, and "holi" is close to English "holy". Measure both on the Mac (voice-lab, the English KWS plus Teach, §3.1), together with a longer variant such as "oye Topo", before fixing the default. |
+| 4 | Release order | **Release Spanish only when everything works.** |
+| 5 | Translations | **Claude writes them** (string resources and the replies catalogue). The owner checks them on the tablet. |
+| 6 | Spanish blind set | **Translate the English blind sets** (owner's suggestion, adopted). The translation is written and frozen *before* any Spanish training data, and the data generator never reads it. A translation keeps English word order and phrasing ("enciende las luces del salón, por favor") more than people in Spain do ("dale a la luz", "apaga la tele"), so the owner adds about 30 sentences in their own words. Those sentences count as the native check. |
+| 7 | News feed | **A list of feeds to pick from** in Settings, by language (English and Spanish feeds), plus a custom URL. Built 28 November. |
+| 8 | 12-hour spoken time | **Configurable:** "Like the tablet" (default), 24-hour, 12-hour. One formatter for the screens and the spoken time. Built 28 November. |
+| 9 | Licence | **Fully open source.** Recommended: Apache-2.0 for the code, which matches sherpa-onnx, LiteRT-LM and the Android libraries, and is compatible with llama.cpp (MIT). Model files keep their own licences: Gemma Terms for FunctionGemma and its fine-tunes, Apache-2.0 for Qwen. The owner still has to confirm Apache-2.0. |
+| 10 | One bilingual model, or a model per language? | **One model set per language, installed when the language is chosen** (below). |
+
+**A model set per language.** §3.4 and §3.5 recommended one bilingual model. That was for switching languages
+between requests (§4, design 2). With one language per tablet that need is gone, and separate packs are better:
+
+- **English is never touched.** The English command model, FunctionGemma v4 and talker-v1 stay exactly as they are.
+  A Spanish round can't regress English, so English needs no new gates or blind sets.
+- **Each language is trained, gated and released on its own** (decision 4), with its own blind sets.
+- **No extra memory or swapping.** The tablet loads one language's files, as it does today.
+- **Download size only when chosen.** A Spanish pack is about 1 GB: command model 11 MB, FunctionGemma about
+  301 MB, talker about 639 MB, voice about 65 MB, offline recogniser about 107 MB if used. Android's own recogniser
+  is used where it offers es-ES.
+- **Cost:** two training runs per FunctionGemma or talker round instead of one, and a not-hosted model per language
+  until hosting is decided. Fine-tuned models are not uploaded today, and the owner decides whether and where packs
+  are hosted for the open-source release.
+- **The plan changes:**
+  - §2.6: a pack lists its own model specs.
+  - §3.4: the command model uses a Spanish base (or a multilingual base trained on Spanish only) instead of one
+    bilingual model.
+  - §3.5: a Spanish-only FunctionGemma v5-es.
+  - §3.6: a Spanish talker LoRA from the same base.
+  - Phase 4.4 (bilingual mode) is dropped.
+
+**What happens first.** Phase 0 (below) makes the app pluggable with English as its only pack and no change in
+behaviour: string resources, the replies catalogue, per-language value words, and models keyed by language. Spanish
+work starts after that.
 
 ---
 
@@ -796,7 +841,7 @@ Docs stay in English. A translated README is not worth its upkeep.
 | APK and download size | a second language's speech models add 170+ MB | Downloads per pack; only the default language bundled |
 | Licences | Moonshine's community licence, NC-licensed wake models, voices derived from NC or research data | Listed per model in §3, chosen only from clean ones |
 
-### Open questions for the owner
+### Open questions for the owner (answered 28 November: see "The owner's decisions" at the top)
 
 1. **Who speaks what at home?** Would one language per tablet do, or should Spanish and English both work at once
    (bilingual mode, §4 design 2)?
