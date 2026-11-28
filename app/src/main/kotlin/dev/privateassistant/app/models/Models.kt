@@ -131,7 +131,10 @@ enum class RecogniserFamily {
  * An offline recogniser the app can transcribe with ([dev.privateassistant.app.voice.Transcriber]): its download,
  * how it is run, its product name ("Whisper base.en", the same in every language) and its licence, which Settings →
  * Voice → Speech shows beside it. [prefix] is Whisper's file-name prefix; [hotwords] says it is biased with the home's
- * names.
+ * names. [whisperTail] is how many 10 ms frames of silence sherpa-onnx gives Whisper's encoder after the request: 3,000
+ * is Whisper's own 30 s window, the only setting at which tiny.en and base.en stopped repeating a short command
+ * ("Open Netflix Open Netflix …") on the tablet; small.en was as accurate at 50, sherpa-onnx's recommendation, and
+ * 2.5 times faster (docs/SPEECH.md, "More recognisers, measured").
  */
 data class OfflineRecogniser(
     val spec: ModelSpec,
@@ -140,6 +143,7 @@ data class OfflineRecogniser(
     @StringRes val licenceRes: Int,
     val prefix: String = "",
     val hotwords: Boolean = false,
+    val whisperTail: Int = 0,
 )
 
 /** Whether a voice is a woman's or a man's, as its row says it. */
@@ -236,10 +240,10 @@ object ModelCatalog {
         listOf(
             OfflineRecogniser(STT, RecogniserFamily.MOONSHINE, "Moonshine Tiny", R.string.models_licence_mit),
             OfflineRecogniser(STT_BETTER, RecogniserFamily.MOONSHINE, "Moonshine Base", R.string.models_licence_mit),
-            OfflineRecogniser(STT_WHISPER_TINY, RecogniserFamily.WHISPER, "Whisper tiny.en", R.string.models_licence_mit, prefix = "tiny.en"),
-            OfflineRecogniser(STT_WHISPER_BASE, RecogniserFamily.WHISPER, "Whisper base.en", R.string.models_licence_mit, prefix = "base.en"),
-            OfflineRecogniser(STT_WHISPER_SMALL, RecogniserFamily.WHISPER, "Whisper small.en", R.string.models_licence_mit, prefix = "small.en"),
-            OfflineRecogniser(STT_WHISPER_DISTIL, RecogniserFamily.WHISPER, "Whisper distil-small.en", R.string.models_licence_mit, prefix = "distil-small.en"),
+            OfflineRecogniser(STT_WHISPER_TINY, RecogniserFamily.WHISPER, "Whisper tiny.en", R.string.models_licence_mit, prefix = "tiny.en", whisperTail = 3000),
+            OfflineRecogniser(STT_WHISPER_BASE, RecogniserFamily.WHISPER, "Whisper base.en", R.string.models_licence_mit, prefix = "base.en", whisperTail = 3000),
+            OfflineRecogniser(STT_WHISPER_SMALL, RecogniserFamily.WHISPER, "Whisper small.en", R.string.models_licence_mit, prefix = "small.en", whisperTail = 50),
+            OfflineRecogniser(STT_WHISPER_DISTIL, RecogniserFamily.WHISPER, "Whisper distil-small.en", R.string.models_licence_mit, prefix = "distil-small.en", whisperTail = 1000),
             OfflineRecogniser(STT_PARAKEET, RecogniserFamily.NEMO_TRANSDUCER, "Parakeet TDT 0.6B v2", R.string.models_licence_cc_by_nvidia),
             OfflineRecogniser(STT_ZIPFORMER, RecogniserFamily.ZIPFORMER_TRANSDUCER, "Zipformer GigaSpeech", R.string.models_licence_apache, hotwords = true),
         )

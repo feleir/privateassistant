@@ -101,6 +101,9 @@ class SpeechBenchmark {
     /** `-e offlinepad MS`: silence either side of each recording for the offline engines (each family's own otherwise). */
     private val offlinePad = args.getString("offlinepad")?.toIntOrNull()
 
+    /** `-e whispertail N`: frames of silence sherpa-onnx gives Whisper's encoder after the request (the app's otherwise). */
+    private val whisperTail = args.getString("whispertail")?.toIntOrNull()
+
     /** `-e silence false` skips the non-speech clips (what each offline engine makes of silence and noise). */
     private val silence = args.getString("silence") != "false"
 
@@ -239,11 +242,12 @@ class SpeechBenchmark {
                 val load = SystemClock.elapsedRealtimeNanos()
                 val names = if (useHotwords) Hotwords.names(hints, SpeechHints.COMMAND_WORDS) else emptyList()
                 val padMs = offlinePad ?: Transcriber.padMs(recogniser.family)
-                val t = Transcriber(recogniser, graph.models.path(spec), threads = threads, hotwords = { names }, padMs = padMs)
+                val t = Transcriber(recogniser, graph.models.path(spec), threads = threads, hotwords = { names }, padMs = padMs, whisperTail = whisperTail ?: recogniser.whisperTail)
                 val loadMs = ms(load)
                 val loaded = Memory.now()
                 report("$engine: %s, load %.0f ms, %d threads, %d ms padding%s; memory after load: RSS +%d MB, PSS +%d MB (RSS %d MB, PSS %d MB)".format(
-                    recogniser.name, loadMs, threads, padMs, if (useHotwords) ", ${Hotwords.lines(names).size} hotwords" else "",
+                    recogniser.name + if (recogniser.family == dev.privateassistant.app.models.RecogniserFamily.WHISPER) " (tail ${whisperTail ?: recogniser.whisperTail} frames)" else "",
+                    loadMs, threads, padMs, if (useHotwords) ", ${Hotwords.lines(names).size} hotwords" else "",
                     loaded.rssMb - before.rssMb, loaded.pssMb - before.pssMb, loaded.rssMb, loaded.pssMb,
                 ))
                 report("$engine: before: ${thermal()}")

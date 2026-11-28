@@ -211,7 +211,11 @@ class ModelCatalogTest {
         for (r in all.filter { it.family == dev.privateassistant.app.models.RecogniserFamily.WHISPER }) {
             assertEquals(r.spec.id, listOf("${r.prefix}-encoder.int8.onnx", "${r.prefix}-decoder.int8.onnx", "${r.prefix}-tokens.txt"), r.spec.keep)
             assertEquals("MIT", context.getString(r.licenceRes))
+            // Whisper's encoder gets some silence after the request, at most its 30 s window (3,000 frames).
+            assertTrue(r.spec.id, r.whisperTail in 50..3000)
         }
+        // tiny.en and base.en repeat short commands unless given their full window (docs/SPEECH.md).
+        for (spec in listOf(ModelCatalog.STT_WHISPER_TINY, ModelCatalog.STT_WHISPER_BASE)) assertEquals(3000, all.single { it.spec === spec }.whisperTail)
         assertEquals(listOf(ModelCatalog.STT_ZIPFORMER), all.filter { it.hotwords }.map { it.spec })
         assertTrue("bpe.model" in ModelCatalog.STT_ZIPFORMER.keep)
         assertTrue("NVIDIA" in context.getString(all.single { it.spec === ModelCatalog.STT_PARAKEET }.licenceRes))

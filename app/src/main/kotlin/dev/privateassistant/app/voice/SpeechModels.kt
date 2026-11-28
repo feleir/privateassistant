@@ -177,15 +177,17 @@ class Transcriber(
     private val hotwords: () -> List<String> = { emptyList() },
     /** Silence added either side of the request, in ms ([padMs] of the family unless a benchmark sets it). */
     private val padMs: Int = padMs(recogniser.family),
+    /** Whisper only: frames of silence after the request for its encoder (the model's own, [OfflineRecogniser.whisperTail], unless a benchmark sets it). */
+    whisperTail: Int = recogniser.whisperTail,
 ) {
-    private val recognizer = OfflineRecognizer(config = config(recogniser, modelDir, threads))
+    private val recognizer = OfflineRecognizer(config = config(recogniser, modelDir, threads, whisperTail))
 
     fun transcribe(samples: FloatArray): String {
         val words = if (recogniser.hotwords) Hotwords.stream(hotwords()) else ""
         val stream = if (words.isEmpty()) recognizer.createStream() else recognizer.createStream(words)
         try {
             // Voice detection trims tightly, and the recogniser mishears words that start or end abruptly
-            // ("What's" became "Quots" in testing). Half a second of silence either side fixes that.
+            // ("What's" became "Quots" in testing). A little silence either side fixes that ([padMs]).
             val pad = SAMPLE_RATE * padMs / 1000
             val padded = FloatArray(samples.size + 2 * pad)
             samples.copyInto(padded, pad)
@@ -205,13 +207,15 @@ class Transcriber(
     fun release() = recognizer.release()
 
     companion object {
-        /** Silence either side of a request, in ms: half a second, measured with Moonshine (docs/SPEECH.md). */
+        /**
+         * Silence either side of a request, in ms: half a second, measured with Moonshine (docs/SPEECH.md). The
+         * GigaSpeech zipformer fills that much silence with words a podcast would have there ("I will turn off the
+         * hallway", "Good night said"): 150 ms gave it the fewest errors on the tablet, against 0 and 500.
+         */
         fun padMs(family: RecogniserFamily): Int = when (family) {
+            RecogniserFamily.ZIPFORMER_TRANSDUCER -> 150
             else -> 500
         }
-
-        /** Frames (10 ms each) of silence after the request for Whisper's encoder; see [config]. */
-        const val WHISPER_TAIL_PADDINGS = 50
 
         /** Beam width for hotwords (modified beam search); sherpa-onnx's default. */
         private const val BEAM = 4
@@ -219,7 +223,7 @@ class Transcriber(
         /** The boost per token of a hotword. sherpa-onnx's examples use 1.5 to 2; measured in docs/SPEECH.md. */
         const val HOTWORDS_SCORE = 1.5f
 
-        fun config(r: OfflineRecogniser, dir: File, threads: Int): OfflineRecognizerConfig {
+        fun config(r: OfflineRecogniser, dir: File, threads: Int, whisperTail: Int = r.whisperTail): OfflineRecognizerConfig {
             fun f(name: String) = File(dir, name).path
             val feat = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80)
             return when (r.family) {
@@ -244,11 +248,9 @@ class Transcriber(
                             decoder = f("${r.prefix}-decoder.int8.onnx"),
                             language = "en",
                             task = "transcribe",
-                            // sherpa-onnx feeds the encoder the request plus this many frames of silence, not Whisper's
-                            // full 30 s. The Kotlin default, 1,000 (10 s), made Whisper say a short command over and
-                            // over ("Open Netflix Open Netflix …") on the tablet; 50 is sherpa-onnx's own recommendation
-                            // for English models (offline-whisper-model-config.h).
-                            tailPaddings = WHISPER_TAIL_PADDINGS,
+                            // sherpa-onnx feeds the encoder the request plus this many frames of silence (at most 30 s
+                            // in all), not always Whisper's full window; each model's own, measured on the tablet.
+                            tailPaddings = whisperTail,
                         ),
                         tokens = f("${r.prefix}-tokens.txt"),
                         numThreads = threads,
