@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,24 +46,22 @@ data class PlayPause(val label: String, val key: TvKey, val look: Look, val afte
     enum class Look { PLAY, PAUSE, BOTH }
 }
 
-// i18n 0.3: TODO(0.3-B) the labels in playPause, muteLabel and playbackWord stay literal until HomeLayouts.kt (batch B)
-// is merged: it reads them outside composition, as HomeLayoutsTest does as a plain JVM test.
-fun playPause(playback: Playback?): PlayPause = when {
-    playback == null -> PlayPause("Play/pause", TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null)
-    playback.isPlaying -> PlayPause("Pause", TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED)
-    else -> PlayPause("Play", TvKey.PLAY, PlayPause.Look.PLAY, after = Playback.PLAYING)
+fun playPause(context: Context, playback: Playback?): PlayPause = when {
+    playback == null -> PlayPause(context.getString(R.string.tvcontrols_play_pause), TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null)
+    playback.isPlaying -> PlayPause(context.getString(R.string.tvcontrols_pause), TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED)
+    else -> PlayPause(context.getString(R.string.tvcontrols_play), TvKey.PLAY, PlayPause.Look.PLAY, after = Playback.PLAYING)
 }
 
 /** The mute key flips the sound, so the button says what it will do. */
-fun muteLabel(muted: Boolean?): String = if (muted == true) "Unmute" else "Mute"
+fun muteLabel(context: Context, muted: Boolean?): String = context.getString(if (muted == true) R.string.tvcontrols_unmute else R.string.tvcontrols_mute)
 
 fun muteIcon(muted: Boolean?): ImageVector = if (muted == true) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff
 
 /** "playing", "paused", "loading"; null when stopped or not known (the app's name says enough). */
-fun playbackWord(playback: Playback?): String? = when (playback) {
-    Playback.PLAYING -> "playing"
-    Playback.PAUSED -> "paused"
-    Playback.BUFFERING -> "loading"
+fun playbackWord(context: Context, playback: Playback?): String? = when (playback) {
+    Playback.PLAYING -> context.getString(R.string.tvcontrols_playing)
+    Playback.PAUSED -> context.getString(R.string.tvcontrols_paused)
+    Playback.BUFFERING -> context.getString(R.string.tvcontrols_loading)
     Playback.STOPPED, null -> null
 }
 

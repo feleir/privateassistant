@@ -18,7 +18,7 @@ class PaletteTest {
         for (p in Palettes.all) {
             fun check(what: String, a: Long, b: Long, min: Double) {
                 val ratio = Palettes.contrast(a, b)
-                assertTrue("${p.name}: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
+                assertTrue("${p.key}: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
             }
             for ((surface, on) in listOf("background" to p.background, "card" to p.card, "raised" to p.raised)) {
                 check("text on $surface", p.text, on, 7.0)
@@ -59,14 +59,14 @@ class PaletteTest {
         for (p in Palettes.all + Palettes.Night) {
             fun check(what: String, a: Long, b: Long, min: Double) {
                 val ratio = Palettes.contrast(a, b)
-                assertTrue("${p.name}: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
+                assertTrue("${p.key}: $what is %.2f:1, needs $min:1".format(ratio), ratio >= min)
             }
             val bar = Palettes.levelBar(p)
             check("bar fill against its track", bar.fill, bar.track, 3.0)
             check("the level written on the fill", bar.onFill, bar.fill, 4.5)
             check("the level written on the track", bar.onTrack, bar.track, 4.5)
             // The track is the dark part in every theme, so "more fill" always reads as "brighter".
-            assertTrue("${p.name}: the fill must be lighter than the track", Palettes.contrast(bar.fill, 0xFF000000) > Palettes.contrast(bar.track, 0xFF000000))
+            assertTrue("${p.key}: the fill must be lighter than the track", Palettes.contrast(bar.fill, 0xFF000000) > Palettes.contrast(bar.track, 0xFF000000))
         }
     }
 

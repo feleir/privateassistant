@@ -159,7 +159,7 @@ class Speaker(
     suspend fun refreshTabletVoices() {
         if (tabletVoicesPreview) return
         val tts = systemEngine()
-        val list = if (tts == null) TabletVoices.NONE else runCatching { tabletVoicesOf(tts) }.getOrDefault(TabletVoices.NONE)
+        val list = if (tts == null) TabletVoices.NONE else runCatching { tabletVoicesOf(context, tts) }.getOrDefault(TabletVoices.NONE)
         if (!tabletVoicesPreview) _tabletVoices.value = list
     }
 
@@ -291,7 +291,7 @@ class Speaker(
      */
     private suspend fun startSystem(text: String, voiceName: String?, mode: Int): Utterance? {
         val tts = systemEngine() ?: return null
-        if (!applyTabletVoice(tts, voiceName)) {
+        if (!applyTabletVoice(context, tts, voiceName)) {
             Log.w(TAG, "No tablet voice works without the internet; not speaking")
             return null
         }
@@ -398,7 +398,8 @@ class Speaker(
         val SAMPLE: String get() = dev.privateassistant.core.i18n.Say.Voice.sample()
 
         /** The engine's voices as the voice list sees them. */
-        fun tabletVoicesOf(tts: TextToSpeech, voices: Set<Voice>? = runCatching { tts.voices }.getOrNull()): TabletVoices = TabletVoices.of(
+        fun tabletVoicesOf(context: Context, tts: TextToSpeech, voices: Set<Voice>? = runCatching { tts.voices }.getOrNull()): TabletVoices = TabletVoices.of(
+            context,
             voices.orEmpty().map { v ->
                 TabletVoice(
                     v.name, v.locale, v.quality,
@@ -415,13 +416,13 @@ class Speaker(
          * answer off the tablet and is never set; false when no voice stays on the tablet. An engine that lists no
          * voices is only asked for American English, as before the voice list.
          */
-        fun applyTabletVoice(tts: TextToSpeech, wanted: String?): Boolean {
+        fun applyTabletVoice(context: Context, tts: TextToSpeech, wanted: String?): Boolean {
             val voices = runCatching { tts.voices }.getOrNull().orEmpty()
             if (voices.isEmpty()) {
                 tts.language = Locale.US
                 return true
             }
-            val pick = tabletVoicesOf(tts, voices).pick(wanted) ?: return false
+            val pick = tabletVoicesOf(context, tts, voices).pick(wanted) ?: return false
             val voice = voices.first { it.name == pick.name }
             return tts.setVoice(voice) == TextToSpeech.SUCCESS
         }

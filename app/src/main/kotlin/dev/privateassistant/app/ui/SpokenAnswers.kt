@@ -76,7 +76,12 @@ fun InterruptBy.wordsRes(wakeOn: Boolean): Int = when (this) {
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
 
 /** "Public domain", "CC BY 4.0, built on Lessac, a research-only voice": the voice catalogue's own words. */
-private val NaturalVoice.licenceWords: String get() = licence + (lineage?.let { ", $it" } ?: "")
+private val NaturalVoice.licenceWords: String
+    @Composable get() {
+        val context = LocalContext.current
+        val licence = licence(context)
+        return lineage(context)?.let { stringResource(R.string.spokenanswers_licence_and_lineage, licence, it) } ?: licence
+    }
 
 /** What the row of a natural voice says about it (with its licence while nothing is happening), and what can be done with it. */
 @Composable
@@ -124,7 +129,7 @@ fun SpokenAnswersOptions(graph: AppGraph) {
             val state = models[voice.spec.id] ?: ModelState.Missing
             val choice = VoiceChoice.Natural(voice.spec.id)
             VoiceRow(
-                voice.title, voice.hint(state),
+                voice.title(context), voice.hint(state),
                 selected = route is SpeechRoute.Natural && route.spec == voice.spec,
                 enabled = state == ModelState.Ready,
                 onSelect = { choose(choice) },
@@ -141,7 +146,7 @@ fun SpokenAnswersOptions(graph: AppGraph) {
         }
     }
 
-    val builtOnLessac = ModelCatalog.naturalVoices.filter { it.lineage != null }.map { it.displayName }
+    val builtOnLessac = ModelCatalog.naturalVoices.filter { it.lineageRes != null }.map { it.displayName }
     if (builtOnLessac.isNotEmpty()) {
         // The voices' names, joined by spokenanswers_and.
         Note(stringResource(R.string.spokenanswers_lessac_note, builtOnLessac.joinToString(stringResource(R.string.spokenanswers_and))))
@@ -196,6 +201,7 @@ private fun TabletVoiceRows(list: TabletVoices?, route: SpeechRoute, choose: (Vo
         Note(stringResource(R.string.spokenanswers_looking))
         return
     }
+    val context = LocalContext.current
     val chosenName = (route as? SpeechRoute.Tablet)?.name?.takeIf { name -> list.offered.any { it.name == name } }
     // An engine that lists no voices at all still has its default voice.
     val noneOffline = list.offered.isEmpty() && (list.online > 0 || list.notInstalled > 0)
@@ -205,7 +211,7 @@ private fun TabletVoiceRows(list: TabletVoices?, route: SpeechRoute, choose: (Vo
             stringResource(R.string.spokenanswers_default_voice),
             when {
                 noneOffline -> stringResource(R.string.spokenanswers_none_offline)
-                now != null -> stringResource(R.string.spokenanswers_default_now, now.title)
+                now != null -> stringResource(R.string.spokenanswers_default_now, now.title(context))
                 else -> stringResource(R.string.spokenanswers_default_whichever)
             },
             selected = route is SpeechRoute.Tablet && chosenName == null,
@@ -216,7 +222,7 @@ private fun TabletVoiceRows(list: TabletVoices?, route: SpeechRoute, choose: (Vo
             RowGap()
             val choice = VoiceChoice.Tablet(voice.name)
             VoiceRow(
-                voice.title, voice.qualityWords,
+                voice.title(context), voice.qualityWords(context),
                 selected = chosenName == voice.name,
                 enabled = true,
                 onSelect = { choose(choice) },

@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -582,10 +583,12 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     val onControl = if (on) Ink.LitControlInk else Ink.Text
     // Lights that don't report are listed in Settings, not flagged here: a room where every light is
     // silent says "No signal" in plain words (it can't be switched), one with a silent light says nothing.
+    val context = LocalContext.current
+    val title = room.title
     val status = when {
         unavailable -> stringResource(if (connecting) R.string.homescreen_connecting else R.string.homescreen_unavailable)
-        silent -> room.summary
-        else -> lightStatus(room.summary, activity)
+        silent -> room.summary(context)
+        else -> lightStatus(context, room.summary(context), activity)
     }
     val shape = RoundedCornerShape(Dim.CardRadius)
     val edge = if (on) Ink.LitEdge else null
@@ -593,7 +596,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     // The fill fades between off and on instead of flipping in one frame.
     val fill by animateColorAsState(container, Motion.spec(motion), label = "card fill")
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), voiceTurn && motion)
-    val openRoom = stringResource(R.string.homescreen_open, room.name)
+    val openRoom = stringResource(R.string.homescreen_open, title)
     Column(
         modifier
             .clip(shape)
@@ -623,7 +626,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                 room.send(graph, Command.SetPower(!on))
             }
             .semantics {
-                stateDescription = lightStateDescription(status, failed != null)
+                stateDescription = lightStateDescription(context, status, failed != null)
                 if (!silent && !unavailable) toggleableState = ToggleableState(on)
                 // Announced once, politely, when a command the user just sent didn't take.
                 if (failed != null) liveRegion = LiveRegionMode.Polite
@@ -635,7 +638,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
             Icon(RoomIcons.forRoom(room.name, settings.home.roomIcons).image, contentDescription = null, tint = content, modifier = Modifier.padding(top = 8.dp).size(44.dp))
             Column(Modifier.weight(1f).padding(top = 4.dp)) {
                 // Larger text wraps a long name rather than cutting it; only a third line is elided.
-                Text(room.name, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -672,7 +675,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
         if (failed != null) {
             // On the card it was meant for, under the room's name and in words, with the one action that helps.
             // Lit, the card stays in its own ink (amber means "on" and nothing else); off, the glyph is the alert colour.
-            DidntRespond(room.name, content, control, onControl, alertGlyph = !on) { graph.lightRequests.retry(failed.failures) }
+            DidntRespond(title, content, control, onControl, alertGlyph = !on) { graph.lightRequests.retry(failed.failures) }
         }
         Spacer(Modifier.weight(1f))
         if (on && room.canDim) {
@@ -685,17 +688,17 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Brightness goes only to the lit lights, so dimming "1 of 2 on" never lights the other (L6).
-                StepButton("−", stringResource(R.string.homescreen_dim, room.name), { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
+                StepButton("−", stringResource(R.string.homescreen_dim, title), { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
                 LevelBar(
                     value = room.level,
                     onCommit = { room.sendLevel(graph, it) },
-                    label = stringResource(R.string.homescreen_brightness, room.name),
+                    label = stringResource(R.string.homescreen_brightness, title),
                     modifier = Modifier.weight(1f),
                     held = held,
                     // "On 80%" is already written above; a partly lit room's bar still says its level.
                     showValue = !room.statusShowsLevel,
                 )
-                StepButton("+", stringResource(R.string.homescreen_brighten, room.name), { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
+                StepButton("+", stringResource(R.string.homescreen_brighten, title), { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
             }
         }
     }
@@ -797,7 +800,7 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
     val current = RoomIcons.forRoom(room.name, settings.home.roomIcons)
     var choosing by remember { mutableStateOf(false) }
     SidePanel(
-        room.name,
+        room.title,
         onClose,
         // The room's picture in the header is the button that changes it.
         leading = {
@@ -874,12 +877,13 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
         dims -> stringResource(R.string.homescreen_percent, (held.value * 100).roundToInt())
         else -> stringResource(R.string.homescreen_on)
     }
-    val status = if (online) lightStatus(word, activity) else word
+    val context = LocalContext.current
+    val status = if (online) lightStatus(context, word, activity) else word
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
         ListItem(
             modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(value = on, enabled = online, role = Role.Switch) { send(Command.SetPower(it)) }
                 .semantics {
-                    if (failed != null || activity is LightActivity.Pending) stateDescription = lightStateDescription(status, failed != null)
+                    if (failed != null || activity is LightActivity.Pending) stateDescription = lightStateDescription(context, status, failed != null)
                     if (failed != null) liveRegion = LiveRegionMode.Polite
                 },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = Ink.TextSecondary),
@@ -963,12 +967,13 @@ private fun TvNotPaired(onPair: () -> Unit) {
 @Composable
 internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier: Modifier = Modifier, onRemote: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
+    val context = LocalContext.current
     val connected = status == DriverStatus.CONNECTED
     val isOn = tv.state.on == true
     val ready = connected && isOn
     var more by remember { mutableStateOf(false) }
     val shown = shownPlayback(graph, tv.state.playback)
-    val button = playPause(shown)
+    val button = playPause(context, shown)
     Row(
         modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -982,7 +987,7 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             else -> listOfNotNull(
                 tv.state.currentApp ?: stringResource(R.string.homescreen_on),
                 tv.state.mediaTitle?.takeIf { shown == Playback.PLAYING || shown == Playback.PAUSED },
-                playbackWord(shown),
+                playbackWord(context, shown),
                 stringResource(R.string.homescreen_muted).takeIf { tv.state.muted == true },
             ).joinToString(" · ")
         }
@@ -1020,7 +1025,7 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             LabeledButton(Icons.Default.MoreHoriz, stringResource(R.string.homescreen_more), { more = true }, enabled = connected)
             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 for ((icon, label, action) in listOf(
-                    Triple(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }),
+                    Triple(muteIcon(tv.state.muted), muteLabel(context, tv.state.muted), { key(TvKey.MUTE) }),
                     Triple(Icons.Default.SettingsRemote, stringResource(R.string.homescreen_remote), onRemote),
                     Triple(Icons.Default.PowerSettingsNew, stringResource(R.string.homescreen_turn_tv_off), { graph.act(tv.id, Command.SetPower(false)) }),
                 )) {

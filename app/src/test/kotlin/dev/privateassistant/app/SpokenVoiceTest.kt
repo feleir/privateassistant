@@ -1,5 +1,7 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
@@ -22,11 +24,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Locale
 
 /** Choosing the voice that speaks answers (Settings → Voice → Speech → Spoken answers). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SpokenVoiceTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     @get:Rule val tmp = TemporaryFolder()
 
     // ---- The choice, and the old "Natural voice" switch ----
@@ -151,7 +161,7 @@ class SpokenVoiceTest {
 
     @Test
     fun naturalVoicesHavePlainNamesFromTheirOwnPiperNames() {
-        val titles = ModelCatalog.naturalVoices.map { it.title }
+        val titles = ModelCatalog.naturalVoices.map { it.title(context) }
         assertEquals(
             listOf(
                 "Cori · British English, female",
@@ -168,12 +178,12 @@ class SpokenVoiceTest {
 
     @Test
     fun englishRegionsInPlainWords() {
-        assertEquals("American English", englishAccent(Locale.US))
-        assertEquals("British English", englishAccent(Locale.UK))
-        assertEquals("Australian English", englishAccent(Locale.forLanguageTag("en-AU")))
-        assertEquals("Indian English", englishAccent(Locale.forLanguageTag("en-IN")))
-        assertEquals("English", englishAccent(Locale.ENGLISH))
-        assertEquals("English (Jamaica)", englishAccent(Locale.forLanguageTag("en-JM")))
+        assertEquals("American English", englishAccent(context, Locale.US))
+        assertEquals("British English", englishAccent(context, Locale.UK))
+        assertEquals("Australian English", englishAccent(context, Locale.forLanguageTag("en-AU")))
+        assertEquals("Indian English", englishAccent(context, Locale.forLanguageTag("en-IN")))
+        assertEquals("English", englishAccent(context, Locale.ENGLISH))
+        assertEquals("English (Jamaica)", englishAccent(context, Locale.forLanguageTag("en-JM")))
     }
 
     // ---- Android's own voices ----
@@ -185,6 +195,7 @@ class SpokenVoiceTest {
     @Test
     fun onlyEnglishVoicesThatStayOnTheTabletAreOffered() {
         val list = TabletVoices.of(
+            context,
             listOf(
                 voice("en-us-x-iol-network", "en-US", 500, network = true),
                 voice("en-gb-x-gba-local", "en-GB", 400),
@@ -202,13 +213,13 @@ class SpokenVoiceTest {
 
     @Test
     fun tabletVoicesAreNamedReadably() {
-        assertEquals("British English · GBA", voice("en-gb-x-gba-local", "en-GB").title)
-        assertEquals("American English · standard", voice("en-US-language", "en-US").title)
-        assertEquals("British English · Daniel", voice("Daniel", "en-GB").title)
-        assertEquals("Very high quality", voice("a", "en-US", 500).qualityWords)
-        assertEquals("High quality", voice("a", "en-US", 400).qualityWords)
-        assertEquals("Normal quality", voice("a", "en-US", 300).qualityWords)
-        assertEquals("Low quality", voice("a", "en-US", 100).qualityWords)
+        assertEquals("British English · GBA", voice("en-gb-x-gba-local", "en-GB").title(context))
+        assertEquals("American English · standard", voice("en-US-language", "en-US").title(context))
+        assertEquals("British English · Daniel", voice("Daniel", "en-GB").title(context))
+        assertEquals("Very high quality", voice("a", "en-US", 500).qualityWords(context))
+        assertEquals("High quality", voice("a", "en-US", 400).qualityWords(context))
+        assertEquals("Normal quality", voice("a", "en-US", 300).qualityWords(context))
+        assertEquals("Low quality", voice("a", "en-US", 100).qualityWords(context))
     }
 
     /** The voice is kept by name; when it disappears (engine updated or uninstalled), the engine's default speaks. */
@@ -216,15 +227,15 @@ class SpokenVoiceTest {
     fun aChosenTabletVoiceThatDisappearedFallsBackToTheDefault() {
         val gba = voice("en-gb-x-gba-local", "en-GB", 400)
         val sfg = voice("en-us-x-sfg-local", "en-US", 500)
-        val list = TabletVoices.of(listOf(gba, sfg), defaultName = "en-gb-x-gba-local")
+        val list = TabletVoices.of(context, listOf(gba, sfg), defaultName = "en-gb-x-gba-local")
         assertEquals(sfg, list.pick("en-us-x-sfg-local"))
         assertEquals(gba, list.pick("en-gb-x-old-local"))
         assertEquals(gba, list.pick(null))
         // A default that needs the internet is not used either: the best voice on the tablet is.
-        val online = TabletVoices.of(listOf(gba, sfg, voice("en-us-x-net-network", "en-US", 500, network = true)), defaultName = "en-us-x-net-network")
+        val online = TabletVoices.of(context, listOf(gba, sfg, voice("en-us-x-net-network", "en-US", 500, network = true)), defaultName = "en-us-x-net-network")
         assertEquals(sfg, online.pick(null))
         assertEquals(sfg, online.pick("en-us-x-net-network"))
-        assertNull(TabletVoices.of(listOf(voice("en-us-x-net-network", "en-US", network = true)), null).pick(null))
+        assertNull(TabletVoices.of(context, listOf(voice("en-us-x-net-network", "en-US", network = true)), null).pick(null))
     }
 
     /** Seven steps from 0.8 to 1.5, Normal in the middle; both voices take the same number (1.0 normal). */
@@ -232,11 +243,11 @@ class SpokenVoiceTest {
     fun speakingSpeedHasSevenSteps() {
         assertEquals(listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.35f, 1.5f), SpeakingSpeed.entries.map { it.rate })
         assertEquals(SpeakingSpeed.NORMAL, SpeakingSpeed.of(1.0f))
-        assertEquals("Normal", SpeakingSpeed.NORMAL.label)
-        assertEquals("1.35×", SpeakingSpeed.of(1.35f).label)
+        assertEquals("Normal", context.getString(SpeakingSpeed.NORMAL.labelRes))
+        assertEquals("1.35×", context.getString(SpeakingSpeed.of(1.35f).labelRes))
         assertEquals(1.0f, AppSettings().speechRate)
         // Each step says in words how it compares with normal.
-        assertEquals(SpeakingSpeed.entries.size, SpeakingSpeed.entries.map { it.words }.toSet().size)
+        assertEquals(SpeakingSpeed.entries.size, SpeakingSpeed.entries.map { context.getString(it.wordsRes) }.toSet().size)
     }
 
     /**

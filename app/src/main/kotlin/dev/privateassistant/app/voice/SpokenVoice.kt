@@ -1,6 +1,9 @@
 package dev.privateassistant.app.voice
 
 import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.models.ModelCatalog
@@ -76,7 +79,7 @@ fun speechRoute(choice: VoiceChoice, isReady: (ModelSpec) -> Boolean, path: (Mod
 /** The answering voice in a few words, for Settings → Voice: "Cori", "Android's voice", "Android's GBA voice". */
 fun SpeechRoute.shortLabel(context: Context): String = when (this) {
     is SpeechRoute.Natural -> ModelCatalog.naturalVoices.firstOrNull { it.spec == spec }?.displayName ?: context.getString(spec.titleRes)
-    is SpeechRoute.Tablet -> if (name == null) context.getString(R.string.spokenvoice_android) else context.getString(R.string.spokenvoice_android_named, tabletVoiceShortName(name))
+    is SpeechRoute.Tablet -> if (name == null) context.getString(R.string.spokenvoice_android) else context.getString(R.string.spokenvoice_android_named, tabletVoiceShortName(context, name))
 }
 
 /** The peak level natural speech is played at ([levelled]): Lessac's own, the bundled voice until November 2026. */
@@ -104,18 +107,18 @@ fun levelled(samples: FloatArray): FloatArray {
  * voice, for every part of a streamed answer too. Measured with Cori (docs/SPEECH.md, "Speaking speed"): recognised
  * about as well as at normal up to 1.5; at 1.7 the errors doubled, so the steps stop at 1.5.
  */
-// i18n 0.3: TODO(0.3-B) the speeds' labels and words, [englishAccent], [tabletVoiceShortName] and [TabletVoice]'s title and
-// quality words stay literal until SpokenAnswers.kt (batch B) is merged: it reads them as plain strings, as SpokenVoiceTest
-// does as a plain JVM test.
-enum class SpeakingSpeed(val rate: Float, val label: String, val words: String) {
-    SLOWEST(0.8f, "0.8×", "Much slower than normal"),
-    SLOWER(0.9f, "0.9×", "A little slower than normal"),
-    NORMAL(1.0f, "Normal", "Normal speed"),
-    FASTER(1.1f, "1.1×", "A little faster than normal"),
-    QUICK(1.2f, "1.2×", "Faster than normal"),
-    QUICKER(1.35f, "1.35×", "Much faster than normal"),
-    FASTEST(1.5f, "1.5×", "The fastest it goes"),
+enum class SpeakingSpeed(val rate: Float, /** Its chip: "0.8×", "Normal". */ @StringRes val labelRes: Int, /** How it compares with normal. */ @StringRes val wordsRes: Int) {
+    SLOWEST(0.8f, R.string.spokenvoice_speed_slowest, R.string.spokenvoice_speed_slowest_words),
+    SLOWER(0.9f, R.string.spokenvoice_speed_slower, R.string.spokenvoice_speed_slower_words),
+    NORMAL(1.0f, R.string.spokenvoice_speed_normal, R.string.spokenvoice_speed_normal_words),
+    FASTER(1.1f, R.string.spokenvoice_speed_faster, R.string.spokenvoice_speed_faster_words),
+    QUICK(1.2f, R.string.spokenvoice_speed_quick, R.string.spokenvoice_speed_quick_words),
+    QUICKER(1.35f, R.string.spokenvoice_speed_quicker, R.string.spokenvoice_speed_quicker_words),
+    FASTEST(1.5f, R.string.spokenvoice_speed_fastest, R.string.spokenvoice_speed_fastest_words),
     ;
+
+    val label: String @Composable get() = stringResource(labelRes)
+    val words: String @Composable get() = stringResource(wordsRes)
 
     companion object {
         /**
@@ -133,28 +136,28 @@ enum class SpeakingSpeed(val rate: Float, val label: String, val words: String) 
 }
 
 /** "British English", "American English"; "English (Jamaica)" for a region without a common adjective here. */
-fun englishAccent(locale: Locale): String {
-    val adjective = when (locale.country.uppercase()) {
-        "" -> return "English"
-        "US" -> "American"
-        "GB" -> "British"
-        "AU" -> "Australian"
-        "CA" -> "Canadian"
-        "IE" -> "Irish"
-        "IN" -> "Indian"
-        "NZ" -> "New Zealand"
-        "ZA" -> "South African"
-        "NG" -> "Nigerian"
-        "SG" -> "Singaporean"
-        else -> return "English (${locale.getDisplayCountry(Locale.UK)})"
+fun englishAccent(context: Context, locale: Locale): String {
+    val words = when (locale.country.uppercase()) {
+        "" -> R.string.spokenvoice_accent_none
+        "US" -> R.string.spokenvoice_accent_us
+        "GB" -> R.string.spokenvoice_accent_gb
+        "AU" -> R.string.spokenvoice_accent_au
+        "CA" -> R.string.spokenvoice_accent_ca
+        "IE" -> R.string.spokenvoice_accent_ie
+        "IN" -> R.string.spokenvoice_accent_in
+        "NZ" -> R.string.spokenvoice_accent_nz
+        "ZA" -> R.string.spokenvoice_accent_za
+        "NG" -> R.string.spokenvoice_accent_ng
+        "SG" -> R.string.spokenvoice_accent_sg
+        else -> return context.getString(R.string.spokenvoice_accent_other, locale.getDisplayCountry(Locale.UK))
     }
-    return "$adjective English"
+    return context.getString(words)
 }
 
 /** "en-gb-x-gba-local" → "GBA", "en-US-language" → "standard"; any other name as it is. */
-fun tabletVoiceShortName(name: String): String {
+fun tabletVoiceShortName(context: Context, name: String): String {
     Regex("^[a-z]{2,3}-[a-z]{2,3}-x-([a-z0-9]+)-(local|network)$", RegexOption.IGNORE_CASE).find(name)?.let { return it.groupValues[1].uppercase() }
-    if (name.endsWith("-language", ignoreCase = true)) return "standard"
+    if (name.endsWith("-language", ignoreCase = true)) return context.getString(R.string.spokenvoice_standard)
     return name
 }
 
@@ -172,15 +175,16 @@ data class TabletVoice(
     val installed: Boolean = true,
 ) {
     /** "British English · GBA". */
-    val title: String get() = "${englishAccent(locale)} · ${tabletVoiceShortName(name)}"
+    fun title(context: Context): String = context.getString(R.string.spokenvoice_tablet_voice_title, englishAccent(context, locale), tabletVoiceShortName(context, name))
 
-    val qualityWords: String
-        get() = when {
-            quality >= 500 -> "Very high quality"
-            quality >= 400 -> "High quality"
-            quality >= 300 -> "Normal quality"
-            else -> "Low quality"
-        }
+    fun qualityWords(context: Context): String = context.getString(
+        when {
+            quality >= 500 -> R.string.spokenvoice_quality_very_high
+            quality >= 400 -> R.string.spokenvoice_quality_high
+            quality >= 300 -> R.string.spokenvoice_quality_normal
+            else -> R.string.spokenvoice_quality_low
+        },
+    )
 
     val usable: Boolean get() = !needsNetwork && installed
 }
@@ -200,10 +204,11 @@ data class TabletVoices(val offered: List<TabletVoice>, val online: Int, val not
     companion object {
         val NONE = TabletVoices(emptyList(), 0, 0, null)
 
-        fun of(all: List<TabletVoice>, defaultName: String?): TabletVoices {
+        /** Best first; voices as good as each other by their accent's name ([englishAccent], in [context]'s words), then by name. */
+        fun of(context: Context, all: List<TabletVoice>, defaultName: String?): TabletVoices {
             val english = all.filter { it.locale.language == "en" }.distinctBy { it.name }
             val offered = english.filter { it.usable }
-                .sortedWith(compareByDescending<TabletVoice> { it.quality }.thenBy { englishAccent(it.locale) }.thenBy { it.name })
+                .sortedWith(compareByDescending<TabletVoice> { it.quality }.thenBy { englishAccent(context, it.locale) }.thenBy { it.name })
             return TabletVoices(offered, english.count { it.needsNetwork }, english.count { !it.needsNetwork && !it.installed }, defaultName)
         }
     }

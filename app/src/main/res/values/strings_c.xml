@@ -81,6 +81,43 @@
     <string name="spokenvoice_android">Android\'s voice</string>
     <!-- %1$s: the voice's short name, e.g. "GBA". -->
     <string name="spokenvoice_android_named">Android\'s %1$s voice</string>
+    <!-- The short name of one of Android's voices whose own name says no more than its language. -->
+    <string name="spokenvoice_standard">standard</string>
+    <!-- One of Android's voices in the list. %1$s: its accent (spokenvoice_accent_*); %2$s: its short name, e.g. "GBA". -->
+    <string name="spokenvoice_tablet_voice_title">%1$s · %2$s</string>
+    <string name="spokenvoice_quality_very_high">Very high quality</string>
+    <string name="spokenvoice_quality_high">High quality</string>
+    <string name="spokenvoice_quality_normal">Normal quality</string>
+    <string name="spokenvoice_quality_low">Low quality</string>
+    <!-- A voice's accent, by the region of its language. -->
+    <string name="spokenvoice_accent_none">English</string>
+    <string name="spokenvoice_accent_us">American English</string>
+    <string name="spokenvoice_accent_gb">British English</string>
+    <string name="spokenvoice_accent_au">Australian English</string>
+    <string name="spokenvoice_accent_ca">Canadian English</string>
+    <string name="spokenvoice_accent_ie">Irish English</string>
+    <string name="spokenvoice_accent_in">Indian English</string>
+    <string name="spokenvoice_accent_nz">New Zealand English</string>
+    <string name="spokenvoice_accent_za">South African English</string>
+    <string name="spokenvoice_accent_ng">Nigerian English</string>
+    <string name="spokenvoice_accent_sg">Singaporean English</string>
+    <!-- Any other region. %1$s: the region's name, e.g. "Jamaica". -->
+    <string name="spokenvoice_accent_other">English (%1$s)</string>
+    <!-- Settings → Voice → Speech → Speaking speed: each step's chip, and how it compares with normal. -->
+    <string name="spokenvoice_speed_slowest">0.8×</string>
+    <string name="spokenvoice_speed_slowest_words">Much slower than normal</string>
+    <string name="spokenvoice_speed_slower">0.9×</string>
+    <string name="spokenvoice_speed_slower_words">A little slower than normal</string>
+    <string name="spokenvoice_speed_normal">Normal</string>
+    <string name="spokenvoice_speed_normal_words">Normal speed</string>
+    <string name="spokenvoice_speed_faster">1.1×</string>
+    <string name="spokenvoice_speed_faster_words">A little faster than normal</string>
+    <string name="spokenvoice_speed_quick">1.2×</string>
+    <string name="spokenvoice_speed_quick_words">Faster than normal</string>
+    <string name="spokenvoice_speed_quicker">1.35×</string>
+    <string name="spokenvoice_speed_quicker_words">Much faster than normal</string>
+    <string name="spokenvoice_speed_fastest">1.5×</string>
+    <string name="spokenvoice_speed_fastest_words">The fastest it goes</string>
 
     <!-- voice/VoiceController.kt: why voice cannot listen, and a request that did not work; shown in the assistant bar
          and in setup. The problems that stop a tap are also said aloud (i18n 0.4 moves the spoken copy). -->
@@ -260,6 +297,17 @@
     <!-- ui/TvControls.kt -->
     <!-- What TalkBack says the combined play/pause button does. -->
     <string name="tvcontrols_play_or_pause">Play or pause</string>
+    <!-- The play/pause button's label: which it does depends on what the TV reports. -->
+    <string name="tvcontrols_play_pause">Play/pause</string>
+    <string name="tvcontrols_play">Play</string>
+    <string name="tvcontrols_pause">Pause</string>
+    <!-- The mute key flips the sound, so the button says what it will do. -->
+    <string name="tvcontrols_mute">Mute</string>
+    <string name="tvcontrols_unmute">Unmute</string>
+    <!-- What the TV is doing, after the app's name: "Netflix · paused". -->
+    <string name="tvcontrols_playing">playing</string>
+    <string name="tvcontrols_paused">paused</string>
+    <string name="tvcontrols_loading">loading</string>
 
     <!-- ui/LockGate.kt: setup over the lock screen -->
     <string name="lockgate_unlock_to_continue_setup">Unlock the tablet to continue setting up</string>
@@ -286,4 +334,50 @@
     <string name="ambient_weather_unavailable">Weather unavailable</string>
     <!-- For TalkBack. %1$s: the problem's name, e.g. "Lights". -->
     <string name="ambient_problem">Problem: %1$s</string>
+
+    <!-- models/Models.kt: the natural voices in Settings → Voice → Speech -->
+    <!-- %1$s: the voice's name, e.g. "Cori"; %2$s: its accent; %3$s: models_voice_female or models_voice_male. -->
+    <string name="models_voice_title">%1$s · %2$s, %3$s</string>
+    <string name="models_voice_female">female</string>
+    <string name="models_voice_male">male</string>
+    <string name="models_accent_scottish">Scottish English</string>
+    <!-- The licence of a voice's recordings. Licence names stay as they are. -->
+    <string name="models_licence_public_domain">Public domain</string>
+    <string name="models_licence_cc_by" translatable="false">CC BY 4.0</string>
+    <string name="models_licence_cc_by_sa" translatable="false">CC BY-SA 4.0</string>
+    <!-- After the licence of a voice fine-tuned from Lessac. -->
+    <string name="models_voice_from_lessac">built on Lessac, a research-only voice</string>
+
+    <!-- ui/Rooms.kt: lights in no room, and a room's or a light's state in words -->
+    <!-- The card of the lights in no room. -->
+    <string name="rooms_other_lights">Other lights</string>
+    <string name="rooms_no_signal">No signal</string>
+    <string name="rooms_off">Off</string>
+    <string name="rooms_on">On</string>
+    <!-- %1$d: the brightness, in percent. -->
+    <string name="rooms_on_percent">On %1$d%%</string>
+    <!-- %1$d: the lights that are on; %2$d: the lights that answer. -->
+    <string name="rooms_some_on">%1$d of %2$d on</string>
+    <string name="rooms_turning_on">Turning on…</string>
+    <string name="rooms_turning_off">Turning off…</string>
+    <!-- What TalkBack reads after a command did not take. %1$s: the state, from its first letter in lowercase, e.g. "off". -->
+    <string name="rooms_didnt_respond_still">Didn\'t respond. Still %1$s</string>
+    <!-- The message when no card shows the failure. %1$s: the room or the light. -->
+    <string name="rooms_didnt_respond">%1$s didn\'t respond</string>
+
+    <!-- ui/Palette.kt: the themes, in Settings → Display -->
+    <string name="palette_midnight">Midnight</string>
+    <string name="palette_midnight_description">Blue-black. Calm in a dim room.</string>
+    <string name="palette_dusk">Dusk</string>
+    <string name="palette_dusk_description">Warm brown. Sits well with wood and warm lighting.</string>
+    <string name="palette_paper">Paper</string>
+    <string name="palette_paper_description">Light. Easiest to read in a bright kitchen.</string>
+    <!-- Used by Home from 22:00 to 07:00 whatever theme was chosen; not offered in Settings. -->
+    <string name="palette_night">Night</string>
+    <string name="palette_night_description">Dim and warm, for late evening.</string>
+
+    <!-- ui/AppsPage.kt: Android's own Settings, from the Apps page and Settings → Tablet & privacy -->
+    <string name="appspage_tablet_settings">Tablet settings</string>
+    <!-- What TalkBack says its button does. -->
+    <string name="appspage_tablet_settings_description">Open the tablet\'s settings</string>
 </resources>

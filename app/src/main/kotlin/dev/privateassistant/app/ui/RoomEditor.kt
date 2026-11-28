@@ -75,7 +75,7 @@ fun RoomsPage(graph: AppGraph) {
 
     Note(stringResource(R.string.roomeditor_intro))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (name in names) ChoiceChip(name, selected == name, { selected = name })
+        for (name in names) ChoiceChip(roomTitle(name), selected == name, { selected = name })
         ChoiceChip(stringResource(R.string.roomeditor_hidden_from_home), selected == HIDDEN, { selected = HIDDEN }, icon = Icons.Default.VisibilityOff)
         ChoiceChip(stringResource(R.string.roomeditor_add_room), selected == ADD, { selected = ADD }, icon = Icons.Default.Add)
     }
@@ -90,7 +90,7 @@ fun RoomsPage(graph: AppGraph) {
             Text(stringResource(R.string.roomeditor_hidden_from_home), style = MaterialTheme.typography.headlineSmall)
             Note(stringResource(R.string.roomeditor_hidden_note))
             for (light in ticksFirst(HIDDEN, lights) { it.id in cfg.hiddenOnHome }) {
-                CheckRow(light.name, stringResource(R.string.roomeditor_in_room, RoomEdits.roomName(cfg, light)), light.id in cfg.hiddenOnHome) { hide ->
+                CheckRow(light.name, stringResource(R.string.roomeditor_in_room, roomTitle(RoomEdits.roomName(cfg, light))), light.id in cfg.hiddenOnHome) { hide ->
                     edit { RoomEdits.setHidden(it, listOf(light.id), hide) }
                 }
             }
@@ -122,10 +122,12 @@ private fun RoomDetail(
     val members = lights.filter { RoomEdits.roomName(cfg, it) == room }
     val hiddenCount = members.count { it.id in cfg.hiddenOnHome }
     val own = RoomEdits.isOwnRoom(cfg, lights, room)
+    // The name as shown: Other lights in words ([roomTitle]); [room] stays the key it is edited by.
+    val title = roomTitle(room)
     var renaming by remember(room) { mutableStateOf(false) }
-    var newName by remember(room) { mutableStateOf(room) }
+    var newName by remember(room, title) { mutableStateOf(title) }
 
-    Text(room, style = MaterialTheme.typography.headlineSmall)
+    Text(title, style = MaterialTheme.typography.headlineSmall)
     Note(
         when {
             members.isEmpty() -> stringResource(R.string.roomeditor_room_empty)
@@ -134,17 +136,18 @@ private fun RoomDetail(
             else -> pluralStringResource(R.plurals.roomeditor_lights_shown, members.size, members.size)
         },
     )
-    BackHandler(enabled = renaming) { renaming = false; newName = room }
+    BackHandler(enabled = renaming) { renaming = false; newName = title }
     if (renaming) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text(stringResource(R.string.roomeditor_room_name)) }, singleLine = true, modifier = Modifier.weight(1f))
             BigButton(stringResource(R.string.roomeditor_save), enabled = newName.isNotBlank()) {
-                val to = newName.trim()
+                // Saved as shown is no rename, also for Other lights.
+                val to = newName.trim().let { if (it == title) room else it }
                 onEdit { RoomEdits.rename(it, lights, room, to) }
                 renaming = false
                 onRenamed(room, to)
             }
-            QuietButton(stringResource(R.string.roomeditor_cancel)) { renaming = false; newName = room }
+            QuietButton(stringResource(R.string.roomeditor_cancel)) { renaming = false; newName = title }
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,17 +157,17 @@ private fun RoomDetail(
                 QuietButton(stringResource(if (hidden) R.string.roomeditor_show_on_home else R.string.roomeditor_hide_from_home)) { onEdit { RoomEdits.setHidden(it, members.map { m -> m.id }, !hidden) } }
             }
             if (own || members.isEmpty()) {
-                ConfirmButton(stringResource(R.string.roomeditor_delete_room), stringResource(R.string.roomeditor_delete_question, room), stringResource(R.string.roomeditor_delete)) {
+                ConfirmButton(stringResource(R.string.roomeditor_delete_room), stringResource(R.string.roomeditor_delete_question, title), stringResource(R.string.roomeditor_delete)) {
                     onEdit { RoomEdits.delete(it, room) }
                     onDeleted(room)
                 }
             }
         }
     }
-    SubHeading(stringResource(R.string.roomeditor_lights_in, room))
+    SubHeading(stringResource(R.string.roomeditor_lights_in, title))
     for (light in ticksFirst(room, lights) { RoomEdits.roomName(cfg, it) == room }) {
         val inRoom = RoomEdits.roomName(cfg, light) == room
-        val name = RoomEdits.roomName(cfg, light)
+        val name = roomTitle(RoomEdits.roomName(cfg, light))
         val where = if (light.id in cfg.hiddenOnHome) stringResource(R.string.roomeditor_in_room_hidden, name) else stringResource(R.string.roomeditor_in_room, name)
         val canLeave = !inRoom || RoomEdits.canTakeOut(cfg, light, room)
         CheckRow(light.name, if (canLeave) where else stringResource(R.string.roomeditor_no_group, where), inRoom, enabled = canLeave) { tick ->

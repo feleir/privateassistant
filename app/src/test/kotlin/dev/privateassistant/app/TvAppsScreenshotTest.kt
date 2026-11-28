@@ -99,7 +99,7 @@ class TvAppsScreenshotTest {
     }
 
     private fun learned(): List<TvApp> {
-        val now = System.currentTimeMillis()
+        val now = AppClock.millis()
         return listOf(
             TvApp("com.netflix.ninja", "Netflix", now - 2 * day),
             TvApp("com.wbd.stream", "HBO Max", now - 60_000),

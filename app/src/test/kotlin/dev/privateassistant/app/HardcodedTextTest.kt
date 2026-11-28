@@ -81,15 +81,8 @@ class HardcodedTextTest {
         /** Literals that stay as they are in every language: brand and product names. */
         val ALLOWED_LITERALS = setOf("Moonshine", "Casambi", "Android TV", "Wikipedia", "GitHub", "FunctionGemma", "Qwen3-0.6B")
 
-        /**
-         * Files whose screen text is still being moved.
-         *
-         * TODO(0.3-B): batch B moves these files' text in parallel; remove them from here once it is merged.
-         */
-        val ALLOWED_FILES = setOf(
-            "Health.kt", "VoiceFeedback.kt", "TimeAndListsUi.kt", "SettingsScreen.kt", "AssistantBar.kt", "HomeLayouts.kt",
-            "SettingsNav.kt", "SpokenAnswers.kt", "WhatsPlaying.kt", "TvAppsPage.kt", "AppsScreen.kt", "TvSoundSection.kt",
-        )
+        /** Files whose screen text is still being moved: none since step 0.3 was finished. */
+        val ALLOWED_FILES = emptySet<String>()
 
         private val ANIMATION = Regex("""animate\w*|\w*Transition|Crossfade|AnimatedContent""")
 

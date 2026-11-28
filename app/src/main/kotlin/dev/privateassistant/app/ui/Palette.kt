@@ -1,5 +1,7 @@
 package dev.privateassistant.app.ui
 
+import androidx.annotation.StringRes
+import dev.privateassistant.app.R
 import kotlin.math.pow
 
 /**
@@ -10,11 +12,13 @@ import kotlin.math.pow
  * Whatever the theme, each colour keeps its single meaning: [lightOn] is a
  * light that is on, [assistant] the assistant, [timer] a timer, [alert]
  * something that needs attention.
+ *
+ * [nameRes] and [descriptionRes] are string resources, so the rules stay checkable without Android.
  */
 data class Palette(
     val key: String,
-    val name: String,
-    val description: String,
+    @StringRes val nameRes: Int,
+    @StringRes val descriptionRes: Int,
     val isLight: Boolean,
     val background: Long,
     val card: Long,
@@ -38,22 +42,20 @@ data class Palette(
 )
 
 object Palettes {
-    // i18n 0.3: TODO(0.3-B) the themes' names and descriptions stay literal until SettingsScreen.kt (batch B) is merged:
-    // it reads them from these plain values, and PaletteTest and the night logic use them outside composition.
     val Midnight = Palette(
-        "midnight", "Midnight", "Blue-black. Calm in a dim room.", false,
+        "midnight", R.string.palette_midnight, R.string.palette_midnight_description, false,
         background = 0xFF0B0F14, card = 0xFF151C26, raised = 0xFF1F2A37, outline = 0xFF7F8FA3, hairline = 0xFF2E3A4A,
         text = 0xFFE8ECF1, textSecondary = 0xFF9AA7B6, lightOn = 0xFFF2B950, onLight = 0xFF2A1E00,
         assistant = 0xFF6FB1E8, listeningFill = 0xFF12304A, timer = 0xFF5FCF9A, alert = 0xFFFF8A75,
     )
     val Dusk = Palette(
-        "dusk", "Dusk", "Warm brown. Sits well with wood and warm lighting.", false,
+        "dusk", R.string.palette_dusk, R.string.palette_dusk_description, false,
         background = 0xFF1A1310, card = 0xFF2A1F1A, raised = 0xFF3B2D26, outline = 0xFFB09A8C, hairline = 0xFF4D3C33,
         text = 0xFFF2EAE5, textSecondary = 0xFFC2AE9F, lightOn = 0xFFF2B950, onLight = 0xFF2A1E00,
         assistant = 0xFF8FBCE4, listeningFill = 0xFF1C3044, timer = 0xFF7FD3A4, alert = 0xFFFF8F7A,
     )
     val Paper = Palette(
-        "paper", "Paper", "Light. Easiest to read in a bright kitchen.", true,
+        "paper", R.string.palette_paper, R.string.palette_paper_description, true,
         background = 0xFFF3EFE7, card = 0xFFFFFFFF, raised = 0xFFE6E0D4, outline = 0xFF5B6470, hairline = 0xFFCFC7B8,
         text = 0xFF171B21, textSecondary = 0xFF4A5360,
         // A deeper amber than the dark themes use: it has to stand out from a pale page, and lit rooms
@@ -67,7 +69,7 @@ object Palettes {
      * lit rooms as muted warm cards rather than amber slabs. Not offered in Settings.
      */
     val Night = Palette(
-        "night", "Night", "Dim and warm, for late evening.", false,
+        "night", R.string.palette_night, R.string.palette_night_description, false,
         background = 0xFF050709, card = 0xFF0E1218, raised = 0xFF19202A, outline = 0xFF6F7A88, hairline = 0xFF222A35,
         text = 0xFFC9CFD6, textSecondary = 0xFF8F9AA7,
         // A lit room: warm text on a dark warm fill, edged in the idle clock's night amber.

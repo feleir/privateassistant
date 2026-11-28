@@ -367,6 +367,54 @@ phase 1.2.
   the results to `docs/ux/es/`. Check a few long Spanish strings for overflow; Spanish runs about 20–30% longer than
   English.
 
+**Done (phase 0.3, 28 November).** The words on screen are Android string resources in `app/src/main/res/values/`,
+English only. Keys start with the name of the Kotlin file that uses them (`rooms_off`, `spokenanswers_title`). Three
+batches did the work in parallel, one file each:
+
+| File | What it holds | Strings | Plurals |
+|---|---|---|---|
+| `strings_a.xml` | Setup and onboarding, Settings' technical pages, Home, Routines, the room editor, teaching the wake phrase, the PIN pad, What I heard | 489 | 13 |
+| `strings_b.xml` | Settings' groups and pages and the status rows (`Health`), the Home layouts and connection strip, the assistant bar and voice feedback, alarms, lists and the ringing screen, Spoken answers, Apps, TV apps, What's playing, TV sound | 400 | 16 |
+| `strings_c.xml` | Downloads, the voice, lights, TV and Bluetooth controllers' messages, notifications, the assistant role, the update check; the rooms' and lights' state words, the TV controls, the themes, the voices and speaking speeds; the smaller screens and shared parts | 256 | 2 |
+| `strings.xml` | The app's name | 2 | 0 |
+| **Total** | | **1,147** | **31** |
+
+Two of the strings are licence names (`CC BY 4.0`, `CC BY-SA 4.0`), marked `translatable="false"`.
+
+- **The guard.** `HardcodedTextTest` reads every Kotlin file under `app/src/main` and fails on a string literal with a
+  letter in it that is passed to `Text(`, to one of the app's text composables or to a text parameter
+  (`contentDescription = "…"`, `onClickLabel = "…"`). No file is exempt. Brand and product names are in
+  `ALLOWED_LITERALS`.
+- **Words outside composition.** Plain functions that word something take a `Context` (`Room.summary(context)`,
+  `lightStatus`, `playPause`, `muteLabel`, `englishAccent`, `TabletVoice.title`), and their tests run under Robolectric
+  so they still check the English words. Data that a JVM test checks without Android holds `@StringRes` ids
+  (`Palette.nameRes`, `SpeakingSpeed.labelRes`, `NaturalVoice.licenceRes`).
+- **Keys that are not shown.** `OTHER_LIGHTS` ("Other lights") stays the key that lights in no room are grouped and
+  their room icon saved under, so icons saved before 0.3 still match. It is shown as `rooms_other_lights` through
+  `roomTitle`.
+- **Screenshots.** `AppClock` is the app's "now" for every time shown or scheduled: the clocks, the weather's age,
+  timers, alarms and reminders, routines' next run, when a TV app was last opened, a wall switch's presses and what it
+  heard. The JVM tests stop it at one moment (`TestApp`), so the screenshots are the same on every run. Timing code
+  reads the system clock: latency, timeouts, the PIN pause, a notice's few seconds, the first week's example.
+
+**Literal on purpose:**
+
+- Brand and product names (`ALLOWED_LITERALS`), the voices' own names (Cori, Norman, Alba, Northern English), licence
+  names, and symbols and digits ("−", "+", "✕", "·").
+- Spoken sentences, marked `// i18n 0.4: spoken`. They go to the replies catalogue in step 0.4, as do the notices
+  that `VoiceFeedback.isMishear` recognises, the Samsung TV sound messages (shown and also said) and the weather
+  words.
+- Dates and numbers formatted with `Locale.ENGLISH`: Home's "Thursday 26 November", the weather's "as of" and the
+  percent in `Components`. These move in step 0.5.
+- Text made by plain JVM code that has no Android context, each marked `i18n 0.3: left literal` with its reason:
+  `weatherLine`, `forecastTime` and `weatherAsOf` (`HomeScreen`), `onLine` (`AmbientScreen`), `taughtSummary` and the
+  `TeachFlow` prompts (also step 0.6), `WakeTraining.summary`, `RoutineStore.problem`,
+  `TvRules.samsungAddressProblem` and a switch's stand-in name "Switch 3".
+- Words stored with the data and shown as they were written: `HeardLog`'s engine and outcome words, and the saved
+  place name meaning "measured here".
+- Technical details in exceptions (an HTTP status, a Bluetooth address) and the shared diagnostics report, which stays
+  in English like a log.
+
 ### 2.4 Replies: a catalogue the JVM modules can use
 
 The tool sentences are needed in four places:
@@ -784,7 +832,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 |---|---|---|---|
 | 0.1 | **Done** (§1.3), except `WakePhraseTokenizer`. Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
 | 0.2 | **Done** (§2.1, "Done"). `LanguagePack` and `Languages` registry (English only), `HomeConfig.language` (`"en"`; old settings load), `LanguagePackTest`; `lang/en/pack.properties`; the recogniser's tag from the pack. Interfaces for later steps: `PackFile` and `pack.properties`/`pack.text` (0.4, 0.6), `pack.locale` (0.5), `pack.models`/`nluAssets`/`recognizerTag` (0.7) | 1–2 d | agent |
-| 0.3 | Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
+| 0.3 | **Done** (§2.3, "Done"): 1,147 strings and 31 plurals in `strings_a.xml` (489 and 13), `strings_b.xml` (400 and 16), `strings_c.xml` (256 and 2) and `strings.xml` (2); `HardcodedTextTest` with no file exempt; `AppClock` for every time shown or scheduled, fixed in the tests, so the screenshots repeat. Literal on purpose: brand, voice and licence names, symbols, spoken sentences (0.4), dates and numbers (0.5), and the text plain JVM code makes, each marked `i18n 0.3: left literal`. Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
 | 0.4 | **Done** (§2.4, "Done"). The replies catalogue: `ReplyFormat` (`{name}`, plural with CLDR categories, select), typed keys in `Say`, 495 English replies in `lang/en/replies.properties` (444 from `core`, kitchen tables and weather words included; 29 from `assistant`; 22 from `app`: voice notices and driver errors); `intents.json` replies by key; `LanguagePackTest`'s keys and placeholders checked with the formatter. Training data and eval byte-identical | 3–5 d | agent |
 | 0.5 | Locale-aware dates and numbers (§2.5); `Info.kt`'s 12-hour time made 24-hour (a visible fix, ask the owner) | 1 d | agent |
 | 0.6 | English value words, guard words, prompts and lookup data into `lang/en/*` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `WakeCarriers`, `TeachFlow`, `SpeechHints`) | 3–4 d | agent |

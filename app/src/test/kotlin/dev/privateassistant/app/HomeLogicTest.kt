@@ -100,12 +100,12 @@ class HomeLogicTest {
                 light(6, "Shed", false, online = false),
             ),
         ).associateBy { it.name }
-        assertEquals("On 80%", rooms["Kitchen"]!!.summary)
+        assertEquals("On 80%", rooms["Kitchen"]!!.summary(context))
         assertTrue(rooms["Kitchen"]!!.statusShowsLevel)
-        assertEquals("1 of 2 on", rooms["Living"]!!.summary)
+        assertEquals("1 of 2 on", rooms["Living"]!!.summary(context))
         assertFalse(rooms["Living"]!!.statusShowsLevel)
-        assertEquals("Off", rooms["Hall"]!!.summary)
-        assertEquals("No signal", rooms["Shed"]!!.summary)
+        assertEquals("Off", rooms["Hall"]!!.summary(context))
+        assertEquals("No signal", rooms["Shed"]!!.summary(context))
     }
 
     @Test
@@ -148,9 +148,9 @@ class HomeLogicTest {
                 light(3, "Study", false), light(4, "Study", false, online = false),
             ),
         ).associateBy { it.name }
-        assertEquals("On 60%", rooms["Bedroom"]!!.summary)
+        assertEquals("On 60%", rooms["Bedroom"]!!.summary(context))
         assertTrue(rooms["Bedroom"]!!.statusShowsLevel)
-        assertEquals("Off", rooms["Study"]!!.summary)
+        assertEquals("Off", rooms["Study"]!!.summary(context))
     }
 
     @Test

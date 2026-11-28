@@ -327,7 +327,7 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
         NavRow(SettingsSection.SPEECH.title, speechSummary(graph), hint = stringResource(R.string.settingsscreen_speech_hint)) { onSection(SettingsSection.SPEECH) }
     }
     RowGroup {
-        SwitchRow(HEARD_LOG_TITLE, settings.keepHeardLog, HEARD_LOG_HINT) { on ->
+        SwitchRow(heardLogTitle(), settings.keepHeardLog, heardLogHint()) { on ->
             // Off deletes the list (AppGraph).
             graph.settings.update { it.copy(keepHeardLog = on) }
         }
@@ -352,7 +352,7 @@ private fun DisplayPage(graph: AppGraph, onSection: (SettingsSection) -> Unit) {
                 graph.settings.update { it.copy(theme = Palettes.AUTO) }
             }
         } else {
-            ThemeSwatch(palette.name, palette, null, settings.theme == palette.key, modifier) {
+            ThemeSwatch(stringResource(palette.nameRes), palette, null, settings.theme == palette.key, modifier) {
                 // Automatic uses whichever dark theme the household picked last.
                 graph.settings.update { it.copy(theme = palette.key, nightTheme = if (palette.isLight) it.nightTheme else palette.key) }
             }
@@ -401,7 +401,7 @@ private fun TabletPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton(stringResource(R.string.settingsscreen_run_setup), onClick = onRunSetup)
         ShareDiagnosticsButton(graph, health)
-        QuietButton(TabletSettings.LABEL) { TabletSettings.open(context) }
+        QuietButton(stringResource(TabletSettings.LABEL)) { TabletSettings.open(context) }
     }
 }
 

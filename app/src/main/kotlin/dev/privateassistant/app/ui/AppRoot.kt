@@ -133,11 +133,12 @@ fun AppRoot(
         // A light command that didn't take is shown on its card. Only where no card shows it (another
         // screen, or a light hidden from Home) does it need a message: naming the light, with Retry.
         val retry = stringResource(R.string.approot_retry)
+        val context = LocalContext.current
         LaunchedEffect(Unit) {
             graph.lightRequests.failed.collect { failure ->
                 val homeShown = nav.screen == Screen.HOME && graph.settings.value.onboardingDone && !nav.rerunSetup
                 if (!needsMessage(failure, homeShown, graph.settings.value.home.hiddenOnHome)) return@collect
-                val text = failureMessage(failure)
+                val text = failureMessage(context, failure)
                 if (snackbar.isShowing(text)) return@collect
                 launch {
                     val result = snackbar.showSnackbar(text, actionLabel = retry, duration = SnackbarDuration.Long)
@@ -153,7 +154,6 @@ fun AppRoot(
 
         // The dashboard's brightness, recomputed as night begins and ends (night is re-read every minute).
         // The screen saver dims itself (ClockDream).
-        val context = LocalContext.current
         LaunchedEffect(night) { onScreenBrightness(ScreenBrightness.dashboard(night, ScreenBrightness.system(context.contentResolver))) }
         // Otherwise Android's screen timeout applies, and after it the screen saver.
         val keepOn = ScreenWake.keepOn(ringing.isNotEmpty(), voice)
