@@ -7,13 +7,18 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import dev.privateassistant.app.models.OfflineRecogniser
+import dev.privateassistant.app.models.RecogniserFamily
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
+import dev.privateassistant.core.WakePhraseTokenizer
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeHit
 import dev.privateassistant.app.voice.pipeline.WakeSpotter
@@ -160,38 +165,138 @@ class SileroSegmenter(vadModel: File, minSpeechSeconds: Float = 0.15f) : SpeechS
     fun release() = vad.release()
 }
 
-class Transcriber(modelDir: File, threads: Int = 4) {
-    private val recognizer = OfflineRecognizer(
-        config = OfflineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-            modelConfig = OfflineModelConfig(
-                moonshine = OfflineMoonshineModelConfig(
-                    preprocessor = File(modelDir, "preprocess.onnx").path,
-                    encoder = File(modelDir, "encode.int8.onnx").path,
-                    uncachedDecoder = File(modelDir, "uncached_decode.int8.onnx").path,
-                    cachedDecoder = File(modelDir, "cached_decode.int8.onnx").path,
-                ),
-                tokens = File(modelDir, "tokens.txt").path,
-                numThreads = threads,
-            ),
-        ),
-    )
+/**
+ * One offline recogniser loaded through sherpa-onnx ([OfflineRecogniser]: Moonshine by default; Whisper, Parakeet or the
+ * zipformer when chosen in Settings → Voice → Speech). [hotwords] gives the home's names for a recogniser that takes
+ * them (the zipformer), read again for every request so a renamed room counts at once; the others ignore it.
+ */
+class Transcriber(
+    val recogniser: OfflineRecogniser,
+    modelDir: File,
+    threads: Int = 4,
+    private val hotwords: () -> List<String> = { emptyList() },
+    /** Silence added either side of the request, in ms ([padMs] of the family unless a benchmark sets it). */
+    private val padMs: Int = padMs(recogniser.family),
+) {
+    private val recognizer = OfflineRecognizer(config = config(recogniser, modelDir, threads))
 
     fun transcribe(samples: FloatArray): String {
-        val stream = recognizer.createStream()
+        val words = if (recogniser.hotwords) Hotwords.stream(hotwords()) else ""
+        val stream = if (words.isEmpty()) recognizer.createStream() else recognizer.createStream(words)
         try {
             // Voice detection trims tightly, and the recogniser mishears words that start or end abruptly
             // ("What's" became "Quots" in testing). Half a second of silence either side fixes that.
-            val pad = SAMPLE_RATE / 2
+            val pad = SAMPLE_RATE * padMs / 1000
             val padded = FloatArray(samples.size + 2 * pad)
             samples.copyInto(padded, pad)
             stream.acceptWaveform(padded, SAMPLE_RATE)
             recognizer.decode(stream)
-            return recognizer.getResult(stream).text.trim()
+            val text = recognizer.getResult(stream).text.trim()
+            return when (recogniser.family) {
+                RecogniserFamily.ZIPFORMER_TRANSDUCER -> Hotwords.sentence(text)
+                RecogniserFamily.WHISPER -> WhisperText.clean(text)
+                else -> text
+            }
         } finally {
             stream.release()
         }
     }
 
     fun release() = recognizer.release()
+
+    companion object {
+        /** Silence either side of a request, in ms: half a second, measured with Moonshine (docs/SPEECH.md). */
+        fun padMs(family: RecogniserFamily): Int = when (family) {
+            else -> 500
+        }
+
+        /** Frames (10 ms each) of silence after the request for Whisper's encoder; see [config]. */
+        const val WHISPER_TAIL_PADDINGS = 50
+
+        /** Beam width for hotwords (modified beam search); sherpa-onnx's default. */
+        private const val BEAM = 4
+
+        /** The boost per token of a hotword. sherpa-onnx's examples use 1.5 to 2; measured in docs/SPEECH.md. */
+        const val HOTWORDS_SCORE = 1.5f
+
+        fun config(r: OfflineRecogniser, dir: File, threads: Int): OfflineRecognizerConfig {
+            fun f(name: String) = File(dir, name).path
+            val feat = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80)
+            return when (r.family) {
+                RecogniserFamily.MOONSHINE -> OfflineRecognizerConfig(
+                    featConfig = feat,
+                    modelConfig = OfflineModelConfig(
+                        moonshine = OfflineMoonshineModelConfig(
+                            preprocessor = f("preprocess.onnx"),
+                            encoder = f("encode.int8.onnx"),
+                            uncachedDecoder = f("uncached_decode.int8.onnx"),
+                            cachedDecoder = f("cached_decode.int8.onnx"),
+                        ),
+                        tokens = f("tokens.txt"),
+                        numThreads = threads,
+                    ),
+                )
+                RecogniserFamily.WHISPER -> OfflineRecognizerConfig(
+                    featConfig = feat,
+                    modelConfig = OfflineModelConfig(
+                        whisper = OfflineWhisperModelConfig(
+                            encoder = f("${r.prefix}-encoder.int8.onnx"),
+                            decoder = f("${r.prefix}-decoder.int8.onnx"),
+                            language = "en",
+                            task = "transcribe",
+                            // sherpa-onnx feeds the encoder the request plus this many frames of silence, not Whisper's
+                            // full 30 s. The Kotlin default, 1,000 (10 s), made Whisper say a short command over and
+                            // over ("Open Netflix Open Netflix …") on the tablet; 50 is sherpa-onnx's own recommendation
+                            // for English models (offline-whisper-model-config.h).
+                            tailPaddings = WHISPER_TAIL_PADDINGS,
+                        ),
+                        tokens = f("${r.prefix}-tokens.txt"),
+                        numThreads = threads,
+                    ),
+                )
+                RecogniserFamily.NEMO_TRANSDUCER -> OfflineRecognizerConfig(
+                    featConfig = feat,
+                    modelConfig = OfflineModelConfig(
+                        transducer = OfflineTransducerModelConfig(encoder = f("encoder.int8.onnx"), decoder = f("decoder.int8.onnx"), joiner = f("joiner.int8.onnx")),
+                        tokens = f("tokens.txt"),
+                        modelType = "nemo_transducer",
+                        numThreads = threads,
+                    ),
+                )
+                RecogniserFamily.ZIPFORMER_TRANSDUCER -> OfflineRecognizerConfig(
+                    featConfig = feat,
+                    modelConfig = OfflineModelConfig(
+                        transducer = OfflineTransducerModelConfig(
+                            encoder = f("encoder-epoch-30-avg-1.int8.onnx"),
+                            decoder = f("decoder-epoch-30-avg-1.onnx"),
+                            joiner = f("joiner-epoch-30-avg-1.int8.onnx"),
+                        ),
+                        tokens = f("tokens.txt"),
+                        modelType = "transducer",
+                        // Hotwords are spelled in the model's sub-word pieces, from bpe.vocab (written from bpe.model).
+                        modelingUnit = "bpe",
+                        bpeVocab = bpeVocab(dir).path,
+                        numThreads = threads,
+                    ),
+                    decodingMethod = "modified_beam_search",
+                    maxActivePaths = BEAM,
+                    hotwordsScore = HOTWORDS_SCORE,
+                )
+            }
+        }
+
+        /**
+         * sherpa-onnx reads the vocabulary for hotwords from `bpe.vocab`, which the archive does not have: it is written
+         * once from `bpe.model` beside it, as sherpa-onnx's `export_bpe_vocab.py` would ([WakePhraseTokenizer.vocabFile]).
+         */
+        fun bpeVocab(dir: File): File {
+            val vocab = File(dir, "bpe.vocab")
+            if (vocab.length() > 0) return vocab
+            val text = WakePhraseTokenizer.vocabFile(File(dir, "bpe.model").readBytes())
+            val tmp = File(dir, "bpe.vocab.tmp")
+            tmp.writeText(text, Charsets.UTF_8)
+            if (!tmp.renameTo(vocab)) tmp.copyTo(vocab, overwrite = true).also { tmp.delete() }
+            return vocab
+        }
+    }
 }

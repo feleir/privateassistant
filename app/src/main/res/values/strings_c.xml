@@ -15,6 +15,15 @@
     <string name="models_stt_purpose">Moonshine Tiny, English. Fast</string>
     <string name="models_stt_better_title">More accurate speech recognition</string>
     <string name="models_stt_better_purpose">Moonshine Base, English. Optional: mishears less, answers a little slower</string>
+    <string name="models_stt_whisper_tiny_title">Speech recognition: Whisper tiny.en</string>
+    <string name="models_stt_whisper_base_title">Speech recognition: Whisper base.en</string>
+    <string name="models_stt_whisper_small_title">Speech recognition: Whisper small.en</string>
+    <string name="models_stt_whisper_distil_title">Speech recognition: Whisper distil-small.en</string>
+    <string name="models_stt_whisper_purpose">OpenAI\'s Whisper, English, MIT licence. Advanced: used only when chosen in Voice → Speech</string>
+    <string name="models_stt_parakeet_title">Speech recognition: Parakeet</string>
+    <string name="models_stt_parakeet_purpose">NVIDIA Parakeet TDT 0.6B v2, English, CC BY 4.0. Advanced: large, used only when chosen in Voice → Speech</string>
+    <string name="models_stt_zipformer_title">Speech recognition: Zipformer</string>
+    <string name="models_stt_zipformer_purpose">Zipformer (GigaSpeech), English, Apache 2.0, listening for your home\'s names. Advanced: used only when chosen in Voice → Speech</string>
     <string name="models_tts_cori_title">Cori voice</string>
     <string name="models_tts_cori_purpose">Natural voice, British English, female. Public-domain recordings (LibriVox). Comes with the app</string>
     <string name="models_tts_norman_title">Norman voice</string>
@@ -345,6 +354,9 @@
     <string name="models_licence_public_domain">Public domain</string>
     <string name="models_licence_cc_by" translatable="false">CC BY 4.0</string>
     <string name="models_licence_cc_by_sa" translatable="false">CC BY-SA 4.0</string>
+    <string name="models_licence_mit" translatable="false">MIT</string>
+    <string name="models_licence_apache" translatable="false">Apache 2.0</string>
+    <string name="models_licence_cc_by_nvidia">CC BY 4.0, by NVIDIA</string>
     <!-- After the licence of a voice fine-tuned from Lessac. -->
     <string name="models_voice_from_lessac">built on Lessac, a research-only voice</string>
 
@@ -380,4 +392,31 @@
     <string name="appspage_tablet_settings">Tablet settings</string>
     <!-- What TalkBack says its button does. -->
     <string name="appspage_tablet_settings_description">Open the tablet\'s settings</string>
+
+    <!-- ui/SpeechTestPage.kt: Settings → Tablet & privacy → Advanced → Record a speech test (docs/TESTING.md). -->
+    <string name="settingstech_speech_test_hint">Read about 30 kitchen commands aloud, to compare the speech recognisers on your own voice</string>
+    <string name="speechtest_intro">Read kitchen commands aloud, one at a time, with your home\'s own names: about 30, a few minutes. They are recorded so the speech recognisers can be compared on your voice rather than a synthetic one. Say each the way you would to the tablet, from where you usually stand.</string>
+    <string name="speechtest_start">Start</string>
+    <string name="speechtest_again">Record again</string>
+    <string name="speechtest_delete">Delete the recordings</string>
+    <string name="speechtest_delete_question">Delete every recording of the speech test?</string>
+    <string name="speechtest_delete_confirm">Delete</string>
+    <string name="speechtest_privacy">The recordings stay on this tablet, in a folder that is never backed up, and are never uploaded. Only someone with the tablet and adb can copy them off.</string>
+    <!-- %1$d: this command's number; %2$d: how many. -->
+    <string name="speechtest_progress">%1$d of %2$d</string>
+    <!-- %1$s: the command, e.g. Turn on the Kitchen. -->
+    <string name="speechtest_say">Say “%1$s”</string>
+    <string name="speechtest_tap">Tap, then say it</string>
+    <string name="speechtest_speak_note">It stops by itself when you pause. Recording again replaces a take.</string>
+    <string name="speechtest_nothing_heard">I didn\'t hear anything. Tap and say it again.</string>
+    <string name="speechtest_redo">Say the last one again</string>
+    <plurals name="speechtest_takes_kept">
+        <item quantity="one">%1$d recording kept</item>
+        <item quantity="other">%1$d recordings kept</item>
+    </plurals>
+    <plurals name="speechtest_done">
+        <item quantity="one">Done: %1$d recording kept on this tablet.</item>
+        <item quantity="other">Done: %1$d recordings kept on this tablet.</item>
+    </plurals>
+    <string name="speechtest_done_note">Thank you. They are compared with the speech benchmark (docs/TESTING.md).</string>
 </resources>

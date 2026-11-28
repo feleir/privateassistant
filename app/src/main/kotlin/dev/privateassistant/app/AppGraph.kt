@@ -34,6 +34,9 @@ import dev.privateassistant.app.voice.SpeakingSpeed
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
 import dev.privateassistant.app.voice.SpeechHints
+import dev.privateassistant.app.voice.SpeechTestPrompts
+import dev.privateassistant.app.voice.SpeechTestRecorder
+import dev.privateassistant.app.voice.SpeechTestStore
 import dev.privateassistant.app.voice.VoiceController
 import dev.privateassistant.app.voice.wake.PersonalWakeStore
 import dev.privateassistant.app.voice.wake.WakeTeacher
@@ -343,6 +346,19 @@ class AppGraph(context: Context) {
     }
 
     val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore, languageModels)
+
+    /**
+     * Settings → Tablet & privacy → Advanced → Record a speech test: the owner's own voice reading kitchen commands with
+     * this home's names, for SpeechBenchmark (docs/TESTING.md). In the no-backup folder, never copied off the tablet.
+     */
+    val speechTestStore = SpeechTestStore(File(context.noBackupFilesDir, "speech-test"))
+    val speechTest = SpeechTestRecorder(voice, speechTestStore, scope) {
+        SpeechTestPrompts.build(
+            home.devices.value, home.config.value,
+            routines = routines.store.routines.value.map { it.name },
+            lists = listOf(ListBook.SHOPPING, ListBook.TODO).map { ListBook.spokenName(it) },
+        )
+    }
 
     /** Voice back by itself after an update, a reboot or a restart of the process (docs/SPEECH.md). */
     val voiceRestart = VoiceRestart(context, settings)

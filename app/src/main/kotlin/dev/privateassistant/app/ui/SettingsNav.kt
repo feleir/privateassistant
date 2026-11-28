@@ -31,7 +31,13 @@ enum class SettingsGroup(@StringRes val titleRes: Int, /** What the group holds,
  * [TV]; the assistant bar opens [VOICE]; a health row opens its own page). Each is either a group's own
  * page or a page inside a group, reached from a row there; [back] steps out one level.
  */
-enum class SettingsSection(@StringRes val titleRes: Int, val group: SettingsGroup, val isGroupPage: Boolean = false) {
+enum class SettingsSection(
+    @StringRes val titleRes: Int,
+    val group: SettingsGroup,
+    val isGroupPage: Boolean = false,
+    /** The page whose row opens this one, when it is not the group's own page (Advanced's speech test). */
+    val parentName: String? = null,
+) {
     STATUS(R.string.settingsnav_overview, SettingsGroup.OVERVIEW, isGroupPage = true),
 
     HOME(R.string.settingsnav_your_home, SettingsGroup.HOME, isGroupPage = true),
@@ -60,16 +66,25 @@ enum class SettingsSection(@StringRes val titleRes: Int, val group: SettingsGrou
     PRIVACY(R.string.settingsnav_section_privacy, SettingsGroup.TABLET),
     DOWNLOADS(R.string.settingsnav_section_downloads, SettingsGroup.TABLET),
     ADVANCED(R.string.settingsnav_section_advanced, SettingsGroup.TABLET),
+    SPEECH_TEST(R.string.settingsnav_section_speech_test, SettingsGroup.TABLET, parentName = "ADVANCED"),
     ;
 
     val title: String @Composable get() = stringResource(titleRes)
 
-    /** Where Back goes: a page to its group, a group to Overview, Overview out of Settings (null). */
+    /** The page with the row that opens this one: the group's page, or [parentName]'s. Null for a group's own page. */
+    val parent: SettingsSection?
+        get() = when {
+            isGroupPage -> null
+            parentName != null -> valueOf(parentName)
+            else -> group.page
+        }
+
+    /** Where Back goes: a page to the page that opened it, a group to Overview, Overview out of Settings (null). */
     val back: SettingsSection?
         get() = when {
             this == STATUS -> null
             isGroupPage -> STATUS
-            else -> group.page
+            else -> parent
         }
 }
 

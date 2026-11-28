@@ -19,7 +19,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,8 +93,10 @@ internal fun PrivacyPage(graph: AppGraph) {
 }
 
 @Composable
-internal fun AdvancedPage(graph: AppGraph) {
+internal fun AdvancedPage(graph: AppGraph, onSection: (SettingsSection) -> Unit = {}) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val takes by graph.speechTest.saved.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { graph.speechTest.refresh() }
     SubHeading(stringResource(R.string.settingstech_language_model))
     RowGroup {
         SwitchRow(stringResource(R.string.settingstech_veto), settings.vetoUnnamedTargets, stringResource(R.string.settingstech_veto_hint)) { on ->
@@ -105,6 +109,15 @@ internal fun AdvancedPage(graph: AppGraph) {
     }
 
     Evaluation(graph)
+
+    // The owner's own voice, to compare the recognisers (docs/TESTING.md).
+    RowGroup {
+        NavRow(
+            SettingsSection.SPEECH_TEST.title,
+            if (takes > 0) pluralStringResource(R.plurals.speechtest_takes_kept, takes, takes) else null,
+            hint = stringResource(R.string.settingstech_speech_test_hint),
+        ) { onSection(SettingsSection.SPEECH_TEST) }
+    }
 
     NewsFeedSection(graph)
 
@@ -190,7 +203,7 @@ private fun UpdateCheckSection(graph: AppGraph) {
 }
 
 @Composable
-private fun ModelSpec.size(): String = if (sizeMb >= 1000) stringResource(R.string.settingstech_size_gb, sizeMb / 1000f) else stringResource(R.string.settingstech_size_mb, sizeMb)
+internal fun ModelSpec.size(): String = if (sizeMb >= 1000) stringResource(R.string.settingstech_size_gb, sizeMb / 1000f) else stringResource(R.string.settingstech_size_mb, sizeMb)
 
 /** "4 of 6 installed", for the Downloads row. */
 @Composable

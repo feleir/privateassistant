@@ -454,6 +454,45 @@ class ModelManagerTest {
         assertEquals(ModelState.Ready, m.states.value[s.id])
     }
 
+    /**
+     * Whisper's archives hold the full-precision graphs beside the int8 ones the app uses: only the files a model
+     * names ([ModelSpec.keep]) are unpacked, so a 636 MB download takes 375 MB on the tablet, not twice that.
+     */
+    @Test
+    fun anArchiveKeepsOnlyTheFilesTheModelNames() = run {
+        val buffer = java.io.ByteArrayOutputStream()
+        org.apache.commons.compress.archivers.tar.TarArchiveOutputStream(
+            org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream(buffer),
+        ).use { tar ->
+            fun dir(name: String) {
+                tar.putArchiveEntry(org.apache.commons.compress.archivers.tar.TarArchiveEntry(name))
+                tar.closeArchiveEntry()
+            }
+            fun file(name: String, bytes: ByteArray) {
+                tar.putArchiveEntry(org.apache.commons.compress.archivers.tar.TarArchiveEntry(name).apply { size = bytes.size.toLong() })
+                tar.write(bytes)
+                tar.closeArchiveEntry()
+            }
+            dir("asr/")
+            file("asr/model.int8.onnx", byteArrayOf(1, 2))
+            file("asr/model.onnx", ByteArray(1000))
+            file("asr/tokens.txt", "a 0\n".toByteArray())
+            dir("asr/test_wavs/")
+            file("asr/test_wavs/0.wav", ByteArray(100))
+        }
+        val archive = buffer.toByteArray()
+        val s = ModelSpec(
+            "asr", R.string.models_stt_title, R.string.models_stt_purpose, url, ModelKind.ARCHIVE, "asr", 1, false,
+            sha256 = sha(archive), sizeBytes = archive.size.toLong(), keep = listOf("model.int8.onnx", "tokens.txt"),
+        )
+        val m = manager(s)
+        m.import(s) { ByteArrayInputStream(archive) }
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        val folder = File(tmp.root, "models/asr")
+        assertEquals(setOf("model.int8.onnx", "tokens.txt"), folder.list()!!.toSet())
+        assertArrayEquals(byteArrayOf(1, 2), File(folder, "model.int8.onnx").readBytes())
+    }
+
     @Test
     fun stateWaitsAreBounded() = run {
         val s = spec()

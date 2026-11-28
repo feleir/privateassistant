@@ -77,6 +77,9 @@ class SettingsNavTest {
         assertEquals(SettingsSection.STATUS, SettingsSection.HOME.back)
         assertEquals(SettingsSection.STATUS, SettingsSection.TABLET.back)
         assertNull(SettingsSection.STATUS.back)
+        // The speech test is opened from Advanced, and goes back there.
+        assertEquals(SettingsSection.ADVANCED, SettingsSection.SPEECH_TEST.back)
+        assertEquals(SettingsGroup.TABLET, SettingsSection.SPEECH_TEST.group)
     }
 
     @Test

@@ -363,7 +363,7 @@ class VoiceController(
     private fun remember(spoken: Spoken?, reply: AssistantReply?, endedQuietly: Boolean = false) {
         val log = heardLog ?: return
         val s = spoken ?: return
-        log.add(HeardLog.entry(log.now, s.candidates, s.chosen, s.transcript.engine, s.transcript.androidError, s.followUp, reply, endedQuietly))
+        log.add(HeardLog.entry(log.now, s.candidates, s.chosen, s.transcript.engine, s.transcript.androidError, s.followUp, reply, endedQuietly, model = s.transcript.model))
     }
 
     /**
@@ -645,9 +645,14 @@ class VoiceController(
             val tapTake = TapTake(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
             var taking: CompletableDeferred<FloatArray?>? = null
             var wasTeaching = false
-            // The larger Moonshine model is used when the owner has chosen to download it (the pack's optional recogniser).
-            val recogniser = languageModels.recogniser(models::isReady)
-            fun moonshine(): Transcriber = transcriber ?: Transcriber(models.path(recogniser)).also { transcriber = it }
+            // The larger Moonshine model is used when the owner has chosen to download it (the pack's optional recogniser),
+            // or another recogniser when chosen in Settings → Voice → Speech and installed (docs/SPEECH.md).
+            val recogniser = languageModels.recogniser(s.offlineSpeech, models::isReady)
+            Log.i(TAG, "Offline recogniser: ${recogniser.name}")
+            fun moonshine(): Transcriber = transcriber ?: Transcriber(
+                recogniser, models.path(recogniser.spec),
+                hotwords = { Hotwords.names(speechHints(), SpeechHints.COMMAND_WORDS) },
+            ).also { transcriber = it }
             // With Android's recogniser chosen and usable, Moonshine (100-250 MB in memory) is loaded only when it is
             // first needed as the fallback (1.4 s for Tiny, 2.3 s for Base, measured on the tablet).
             val android = androidSpeech?.takeIf { it.isAvailable() }
@@ -663,6 +668,7 @@ class VoiceController(
                     Log.i(TAG, "Android recognition failed (error $code); Moonshine recognises this request")
                     if (SpeechRouter.languageProblem(code)) refreshAndroidSpeech()
                 },
+                offlineName = { recogniser.name },
             )
             if (!r.current) return
 
@@ -936,7 +942,7 @@ class VoiceController(
                                     // Android's recogniser answers on the main thread; this thread waits for it.
                                     runBlocking { router.transcribe(result.audio) }.also { t ->
                                         // Engine, counts and time only: diagnostics must not carry what was said.
-                                        Log.i(TAG, "Recognised by ${t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms, ${t.alternatives.size} alternatives")
+                                        Log.i(TAG, "Recognised by ${t.model ?: t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms, ${t.alternatives.size} alternatives")
                                     }
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Transcription failed: ${e.javaClass.name}")
@@ -1000,7 +1006,7 @@ class VoiceController(
                                     if (text.isBlank()) {
                                         // Shown, with the error tone; then the microphone reopens once by itself.
                                         Log.i(TAG, "Turn: ended without speaking (empty transcript; notice shown)")
-                                        heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false)) }
+                                        heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false, model = t.model)) }
                                         fail(Say.Voice.mishear(), listenAgain = true)
                                     } else {
                                         val i = pick(candidates, addressed = true)

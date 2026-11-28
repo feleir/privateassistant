@@ -537,9 +537,47 @@ object Say {
         val tv = key<String>("tv", "action")
     }
 
+    /**
+     * "Record a speech test" (app/.../voice/SpeechTestPrompts.kt): the kitchen commands the owner reads aloud, one at a
+     * time, filled with the home's own names, and recorded on the tablet to compare the recognisers on a real voice
+     * (docs/TESTING.md). Shown, never said. [room], [light], [group], [scene], [routine], [app] and [list] are names as
+     * the home has them ("Kitchen", "Floor lamp", "Downstairs", "Movie night", "Good morning", "Netflix",
+     * "shopping list").
+     */
+    object SpeechTest : ReplyGroup("speech_test") {
+        val roomOn = key<String>("room_on", "room")
+        val roomOff = key<String>("room_off", "room")
+        val roomDim = key<String>("room_dim", "room")
+        val roomBrighter = key<String>("room_brighter", "room")
+        val lightOn = key<String>("light_on", "light")
+        val lightOff = key<String>("light_off", "light")
+        val lightWarmer = key<String>("light_warmer", "light")
+        val lightColour = key<String>("light_colour", "light")
+        val groupOn = key<String>("group_on", "group")
+        val groupOff = key<String>("group_off", "group")
+        val scene = key<String>("scene", "scene")
+        val sceneSet = key<String>("scene_set", "scene")
+        val routine = key<String>("routine", "routine")
+        val appOpen = key<String>("app_open", "app")
+        val appPutOn = key<String>("app_put_on", "app")
+        val appOpening = key<String>("app_opening", "app")
+        val listAdd = key<String>("list_add", "list")
+        val listRead = key<String>("list_read", "list")
+        /** The list when the home has none named: the commands still make sense. */
+        val defaultList = key("default_list")
+
+        /** Commands without a name in them, in the order they are asked for. */
+        val fixed = listOf(
+            key("timer"), key("named_timer"), key("timer_left"), key("timer_cancel"), key("alarm"), key("time"),
+            key("weather"), key("pause"), key("play"), key("volume"), key("mute"), key("all_off"), key("lights_on"),
+            key("brighter"), key("good_night"), key("convert"),
+        )
+    }
+
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
         Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
         Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver, Teach, RoutineScreen,
+        SpeechTest,
     )
 }

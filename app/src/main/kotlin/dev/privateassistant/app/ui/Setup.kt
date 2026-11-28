@@ -505,7 +505,12 @@ fun SpeechOptions(graph: AppGraph) {
 fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
-    val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) stringResource(R.string.setup_speech_android_short) else MOONSHINE
+    val offline = offlineRecogniserInUse(graph)
+    val engine = when {
+        SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID -> stringResource(R.string.setup_speech_android_short)
+        offline.family == dev.privateassistant.app.models.RecogniserFamily.MOONSHINE -> MOONSHINE
+        else -> offline.name
+    }
     val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.languageModels).shortLabel(LocalContext.current)
     return "$engine · $voice"
 }
@@ -569,19 +574,23 @@ fun LookupSetup(graph: AppGraph) {
 @Composable
 private fun SpeechEngineOptions(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val status by graph.androidSpeech.status.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { graph.androidSpeech.refresh() } }
     val chosen = SpeechEngine.fromKey(settings.speechEngine)
     SubHeading(stringResource(R.string.setup_speech_recognition))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChoiceChip(stringResource(R.string.setup_speech_android), chosen == SpeechEngine.ANDROID, { graph.settings.update { it.copy(speechEngine = SpeechEngine.ANDROID.key) } })
-        ChoiceChip(stringResource(R.string.setup_speech_moonshine), chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
+        ChoiceChip(openSourceLabel(offlineRecogniserInUse(graph)), chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
     }
-    if (chosen != SpeechEngine.ANDROID) {
-        Note(stringResource(R.string.setup_speech_both_local))
-        return
-    }
+    if (chosen != SpeechEngine.ANDROID) Note(stringResource(R.string.setup_speech_both_local)) else AndroidSpeechStatus(graph)
+    // Advanced: which open-source recogniser, folded away until asked for.
+    OtherRecognisers(graph)
+}
+
+/** Whether Android's recogniser is ready, and its language pack's Download button when it is not. */
+@Composable
+private fun AndroidSpeechStatus(graph: AppGraph) {
+    val status by graph.androidSpeech.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     when (status) {
         OnDeviceSpeech.READY -> Note(stringResource(R.string.setup_speech_ready))
         OnDeviceSpeech.CHECKING -> Note(stringResource(R.string.setup_speech_checking))
