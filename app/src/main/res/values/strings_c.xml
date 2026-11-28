@@ -190,4 +190,112 @@
 
     <!-- time/TimeAndLists.kt: the notification channel for what rings -->
     <string name="timeandlists_channel">Timers, alarms and reminders</string>
+
+    <!-- ui/Icons.kt: the room icons' names, in a room's icon chooser -->
+    <string name="icons_light">Light</string>
+    <string name="icons_kitchen">Kitchen</string>
+    <string name="icons_bathroom">Bathroom</string>
+    <string name="icons_laundry">Laundry</string>
+    <string name="icons_living_room">Living room</string>
+    <string name="icons_dining">Dining</string>
+    <string name="icons_children">Children</string>
+    <string name="icons_bedroom">Bedroom</string>
+    <string name="icons_stairs">Stairs</string>
+    <string name="icons_hall">Hall</string>
+    <string name="icons_office">Office</string>
+    <string name="icons_garage">Garage</string>
+    <string name="icons_terrace">Terrace</string>
+    <string name="icons_garden">Garden</string>
+
+    <!-- ui/ScreenSaver.kt: Settings → Display → Screen saver (its title is dream_name) -->
+    <string name="screensaver_on">On</string>
+    <string name="screensaver_off">Off</string>
+    <string name="screensaver_another_one">Another one</string>
+    <string name="screensaver_cant_tell">Can\'t tell</string>
+    <string name="screensaver_another_chosen">Another is chosen</string>
+    <string name="screensaver_docked_only">Android starts it only while docked.</string>
+    <string name="screensaver_what_it_shows">The time, weather and what is on, when idle.</string>
+    <string name="screensaver_check">Check in Android\'s screen saver settings.</string>
+    <string name="screensaver_choose">Choose it in Android\'s screen saver settings.</string>
+    <string name="screensaver_open_settings">Open screen saver settings</string>
+    <string name="screensaver_about">After Android\'s screen timeout the tablet shows the time, the weather, what is on and the next alarm, dimmer at night. A touch brings the dashboard back; so do the wake phrase and a ringing alarm. From 22:00 to 07:00 the dashboard is dimmer too. For a tablet that is always plugged in, choose “While charging” in Android\'s setting.</string>
+
+    <!-- ui/RemotePanel.kt: the TV remote panel -->
+    <string name="remote_up">Up</string>
+    <string name="remote_left">Left</string>
+    <!-- What TalkBack says the OK button does. -->
+    <string name="remote_select">Select</string>
+    <!-- The remote's OK key. -->
+    <string name="remote_ok">OK</string>
+    <string name="remote_right">Right</string>
+    <string name="remote_down">Down</string>
+    <string name="remote_back">Back</string>
+    <string name="remote_tv_home">TV home</string>
+    <string name="remote_quieter">Quieter</string>
+    <string name="remote_louder">Louder</string>
+    <string name="remote_previous">Previous</string>
+    <string name="remote_rewind">Rewind</string>
+    <string name="remote_forward">Forward</string>
+    <string name="remote_next">Next</string>
+    <!-- What TalkBack says a TV app's button does. %1$s: the app's name. -->
+    <string name="remote_open_app">Open %1$s on the TV</string>
+
+    <!-- ui/Components.kt: side panels, confirmations and scroll cues -->
+    <string name="components_close">Close</string>
+    <string name="components_done">Done</string>
+    <string name="components_cancel">Cancel</string>
+    <string name="components_more_below">More below</string>
+    <string name="components_more_scenes">More scenes to the right</string>
+
+    <!-- ui/SettingsParts.kt -->
+    <!-- What TalkBack says the link back does. %1$s: the group's name. -->
+    <string name="settingsparts_back_to">Back to %1$s</string>
+    <string name="settingsparts_about_this">About this</string>
+    <!-- Whether the "About this" text is open, for TalkBack. -->
+    <string name="settingsparts_shown">Shown</string>
+    <string name="settingsparts_hidden">Hidden</string>
+    <!-- The count badge beside a Settings group, for TalkBack. -->
+    <plurals name="settingsparts_things_need_you">
+        <item quantity="one">%1$d thing needs you</item>
+        <item quantity="other">%1$d things need you</item>
+    </plurals>
+
+    <!-- ui/Clocks.kt: Settings → Your home → Units and clock -->
+    <!-- %1$s: clocks_24_hour or clocks_12_hour, whichever the tablet uses now. -->
+    <string name="clocks_like_the_tablet">Like the tablet (%1$s)</string>
+    <string name="clocks_24_hour">24-hour</string>
+    <string name="clocks_12_hour">12-hour</string>
+    <string name="clocks_units_hint">Cups, temperatures, weights, the clock</string>
+    <!-- %1$s: half past seven in the evening in the chosen form, "19:30" or "7:30 PM". -->
+    <string name="clocks_example">Half past seven in the evening shows and is said as %1$s. “Like the tablet” follows the 24-hour switch in the tablet\'s own settings.</string>
+
+    <!-- ui/TvControls.kt -->
+    <!-- What TalkBack says the combined play/pause button does. -->
+    <string name="tvcontrols_play_or_pause">Play or pause</string>
+
+    <!-- ui/LockGate.kt: setup over the lock screen -->
+    <string name="lockgate_unlock_to_continue_setup">Unlock the tablet to continue setting up</string>
+    <string name="lockgate_unlock_to_set_up">Unlock the tablet to set it up</string>
+    <string name="lockgate_why">The tablet\'s screen lock keeps setup, Settings and other apps private. The dashboard, voice and alarms work without it.</string>
+    <string name="lockgate_unlock">Unlock</string>
+
+    <!-- ui/Launcher.kt: the rail's three destinations; also the name in "Enter the PIN to open Apps" -->
+    <string name="launcher_home">Home</string>
+    <string name="launcher_apps">Apps</string>
+    <string name="launcher_settings">Settings</string>
+
+    <!-- ui/DisplayChoices.kt: Settings → Display → Voice feedback -->
+    <string name="displaychoices_recommended">Recommended</string>
+
+    <!-- ui/AppRoot.kt -->
+    <!-- The snackbar's action after a light did not respond. -->
+    <string name="approot_retry">Retry</string>
+    <!-- A rail destination that needs the tablet unlocked, for TalkBack. -->
+    <string name="approot_locked">Locked</string>
+
+    <!-- ui/AmbientScreen.kt: the screen saver's clock -->
+    <string name="ambient_show_dashboard">Show the dashboard</string>
+    <string name="ambient_weather_unavailable">Weather unavailable</string>
+    <!-- For TalkBack. %1$s: the problem's name, e.g. "Lights". -->
+    <string name="ambient_problem">Problem: %1$s</string>
 </resources>

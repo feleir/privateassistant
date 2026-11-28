@@ -25,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -44,7 +46,10 @@ import kotlin.math.roundToInt
 /** Night is 22:00–07:00: the idle screen is dimmer and warmer so it does not light a dark room. */
 fun isNight(time: LocalDateTime = AppClock.now()): Boolean = time.hour >= 22 || time.hour < 7
 
-/** "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is. */
+/**
+ * "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is.
+ * i18n 0.3: left literal: HomeLogicTest calls it as a plain JVM test.
+ */
 fun onLine(devices: List<Device>, hiddenOnHome: Set<String> = emptySet()): String? {
     val names = roomsOf(devices, hiddenOnHome).filter { it.anyOn && !it.allSilent }.map { it.name } +
         devices.filter { it.kind == DeviceKind.TV && it.state.on == true }.map { "TV" }
@@ -99,16 +104,18 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
     // A slow 4-step drift: enough to protect the panel, too little to notice.
     val drift = listOf(0 to 0, 14 to 8, 0 to 16, -14 to 8)[now.minute % 4]
 
+    val showDashboard = stringResource(R.string.ambient_show_dashboard)
     Box(
         Modifier.fillMaxSize().background(Color.Black).then(
             if (onWake == null) Modifier
-            else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show the dashboard", onClick = onWake),
+            else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = showDashboard, onClick = onWake),
         ),
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.offset(drift.first.dp, drift.second.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ClockText(now, IdleClockStyle, ink)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                // i18n 0.5: the date's words and order follow the locale then.
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
                 val shown = weather
                 if (shown != null) {
@@ -117,7 +124,7 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
                         ?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = soft) }
                 } else {
                     // Quietly, never a warning: Wi-Fi is often not back yet just after a wake.
-                    Text("Weather unavailable", style = MaterialTheme.typography.titleLarge, color = soft)
+                    Text(stringResource(R.string.ambient_weather_unavailable), style = MaterialTheme.typography.titleLarge, color = soft)
                 }
             }
             // What is still on, so nobody walks over to check before bed. Nothing when nothing is.
@@ -143,8 +150,9 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
         // and never for lights that merely don't answer: those are for Settings only.
         val problems = outsideSettings(rememberHealth(graph))
         if (problems.isNotEmpty()) {
+            val problemWords = stringResource(R.string.ambient_problem, problems.first().name)
             Row(
-                Modifier.align(Alignment.TopCenter).padding(24.dp).semantics(mergeDescendants = true) { contentDescription = "Problem: ${problems.first().name}" },
+                Modifier.align(Alignment.TopCenter).padding(24.dp).semantics(mergeDescendants = true) { contentDescription = problemWords },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {

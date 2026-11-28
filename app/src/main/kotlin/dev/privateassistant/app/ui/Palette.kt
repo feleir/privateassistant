@@ -38,6 +38,8 @@ data class Palette(
 )
 
 object Palettes {
+    // i18n 0.3: TODO(0.3-B) the themes' names and descriptions stay literal until SettingsScreen.kt (batch B) is merged:
+    // it reads them from these plain values, and PaletteTest and the night logic use them outside composition.
     val Midnight = Palette(
         "midnight", "Midnight", "Blue-black. Calm in a dim room.", false,
         background = 0xFF0B0F14, card = 0xFF151C26, raised = 0xFF1F2A37, outline = 0xFF7F8FA3, hairline = 0xFF2E3A4A,

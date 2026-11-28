@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Playback
 import dev.privateassistant.core.TvKey
 
@@ -43,6 +45,8 @@ data class PlayPause(val label: String, val key: TvKey, val look: Look, val afte
     enum class Look { PLAY, PAUSE, BOTH }
 }
 
+// i18n 0.3: TODO(0.3-B) the labels in playPause, muteLabel and playbackWord stay literal until HomeLayouts.kt (batch B)
+// is merged: it reads them outside composition, as HomeLayoutsTest does as a plain JVM test.
 fun playPause(playback: Playback?): PlayPause = when {
     playback == null -> PlayPause("Play/pause", TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null)
     playback.isPlaying -> PlayPause("Pause", TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED)
@@ -82,7 +86,7 @@ fun PlayPauseButton(button: PlayPause, modifier: Modifier = Modifier, onClick: (
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = if (button.look == PlayPause.Look.BOTH) "Play or pause" else button.label, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = if (button.look == PlayPause.Look.BOTH) stringResource(R.string.tvcontrols_play_or_pause) else button.label, onClick = onClick)
             .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

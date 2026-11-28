@@ -3,14 +3,16 @@ package dev.privateassistant.app.ui
 import android.content.ContentResolver
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.PinSession
 
-enum class Screen(val label: String) { HOME("Home"), APPS("Apps"), SETTINGS("Settings") }
+enum class Screen(@StringRes val label: Int) { HOME(R.string.launcher_home), APPS(R.string.launcher_apps), SETTINGS(R.string.launcher_settings) }
 
 /**
  * Where the launcher is: the rail destination, the Settings page, and whether a setup run was asked for.

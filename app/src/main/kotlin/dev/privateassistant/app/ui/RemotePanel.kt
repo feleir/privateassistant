@@ -40,11 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.TvApp
@@ -59,41 +61,41 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
     SidePanel(tv.name, onClose) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabeledButton(Icons.Default.KeyboardArrowUp, "Up", { key(TvKey.UP) })
+                LabeledButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.remote_up), { key(TvKey.UP) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LabeledButton(Icons.Default.KeyboardArrowLeft, "Left", { key(TvKey.LEFT) })
+                    LabeledButton(Icons.Default.KeyboardArrowLeft, stringResource(R.string.remote_left), { key(TvKey.LEFT) })
                     Box(
                         Modifier.size(88.dp).clip(CircleShape).background(Ink.Raised).border(2.dp, Ink.Outline, CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Select") { key(TvKey.OK) },
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.remote_select)) { key(TvKey.OK) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("OK", style = MaterialTheme.typography.headlineSmall) }
-                    LabeledButton(Icons.Default.KeyboardArrowRight, "Right", { key(TvKey.RIGHT) })
+                    ) { Text(stringResource(R.string.remote_ok), style = MaterialTheme.typography.headlineSmall) }
+                    LabeledButton(Icons.Default.KeyboardArrowRight, stringResource(R.string.remote_right), { key(TvKey.RIGHT) })
                 }
-                LabeledButton(Icons.Default.KeyboardArrowDown, "Down", { key(TvKey.DOWN) })
+                LabeledButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.remote_down), { key(TvKey.DOWN) })
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", { key(TvKey.BACK) }, Modifier.weight(1f))
-                    LabeledButton(Icons.Default.Home, "TV home", { key(TvKey.HOME) }, Modifier.weight(1f))
+                    LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.remote_back), { key(TvKey.BACK) }, Modifier.weight(1f))
+                    LabeledButton(Icons.Default.Home, stringResource(R.string.remote_tv_home), { key(TvKey.HOME) }, Modifier.weight(1f))
                 }
                 // The panel covers the TV bar, so volume is repeated here.
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Quieter", { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
-                    LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Louder", { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
+                    LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_quieter), { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
+                    LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_louder), { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
                 }
                 LabeledButton(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
             }
         }
         val button = playPause(shownPlayback(graph, tv.state.playback))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledButton(Icons.Default.SkipPrevious, "Previous", { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
-            LabeledButton(Icons.Default.FastRewind, "Rewind", { key(TvKey.REWIND) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.SkipPrevious, stringResource(R.string.remote_previous), { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.FastRewind, stringResource(R.string.remote_rewind), { key(TvKey.REWIND) }, Modifier.weight(1f))
             PlayPauseButton(button, Modifier.weight(1f)) {
                 key(button.key)
                 graph.tvGuess.expect(button.after)
             }
-            LabeledButton(Icons.Default.FastForward, "Forward", { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
-            LabeledButton(Icons.Default.SkipNext, "Next", { key(TvKey.NEXT) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.FastForward, stringResource(R.string.remote_forward), { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
+            LabeledButton(Icons.Default.SkipNext, stringResource(R.string.remote_next), { key(TvKey.NEXT) }, Modifier.weight(1f))
         }
         TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
     }
@@ -118,7 +120,7 @@ private fun TvAppButtons(graph: AppGraph, onOpen: (TvApp) -> Unit) {
                     .widthIn(min = 96.dp, max = 260.dp)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(Ink.Raised)
-                    .clickable(role = Role.Button, onClickLabel = "Open ${app.name} on the TV") { onOpen(app) }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.remote_open_app, app.name)) { onOpen(app) }
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(app.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }

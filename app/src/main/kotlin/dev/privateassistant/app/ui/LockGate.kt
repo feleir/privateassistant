@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.PinSession
 
 /**
@@ -146,21 +148,21 @@ class LockGate(private val read: () -> LockState, private val dismiss: (onResult
 /** True when Android's screen lock guards the tablet, so the app's PIN steps aside ([PinConfirmButton], [PinSettings]). */
 val LocalDeviceSecure = staticCompositionLocalOf { false }
 
-/** Instead of setup over the lock screen: setup shows network passwords, so it waits for the unlock. */
+/** Instead of setup over the lock screen: setup shows network passwords, so it waits for the unlock. [title] says why, as a sentence. */
 @Composable
-fun UnlockToContinue(what: String, onUnlock: () -> Unit) {
+fun UnlockToContinue(title: String, onUnlock: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(Dim.Pad),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dim.Gap, Alignment.CenterVertically),
     ) {
-        Text("Unlock the tablet to $what", style = MaterialTheme.typography.headlineSmall)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
         Text(
-            "The tablet's screen lock keeps setup, Settings and other apps private. The dashboard, voice and alarms work without it.",
+            stringResource(R.string.lockgate_why),
             style = MaterialTheme.typography.bodyLarge,
             color = Ink.TextSecondary,
             modifier = Modifier.widthIn(max = Dim.Measure),
         )
-        BigButton("Unlock", onClick = onUnlock)
+        BigButton(stringResource(R.string.lockgate_unlock), onClick = onUnlock)
     }
 }

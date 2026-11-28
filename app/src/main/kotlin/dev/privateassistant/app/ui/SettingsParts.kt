@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.privateassistant.app.R
 
 // The few pieces every Settings page is built from: rows in a group, each one line of name, at most one
 // line of help, and its value on the right. A whole row is the touch target; there is no "Open ›" label.
@@ -132,7 +135,7 @@ fun BackLink(to: String, onClick: () -> Unit) {
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = "Back to $to", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.settingsparts_back_to, to), onClick = onClick)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -144,8 +147,9 @@ fun BackLink(to: String, onClick: () -> Unit) {
 
 /** A longer explanation, folded away behind a small "About this" until it is asked for. */
 @Composable
-fun MoreInfo(text: String, label: String = "About this") {
+fun MoreInfo(text: String, label: String = stringResource(R.string.settingsparts_about_this)) {
     var open by rememberSaveable(text) { mutableStateOf(false) }
+    val shownWord = stringResource(if (open) R.string.settingsparts_shown else R.string.settingsparts_hidden)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier
@@ -153,7 +157,7 @@ fun MoreInfo(text: String, label: String = "About this") {
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .focusRing()
                 .clickable(role = Role.Button) { open = !open }
-                .semantics { stateDescription = if (open) "Shown" else "Hidden" }
+                .semantics { stateDescription = shownWord }
                 .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -168,9 +172,10 @@ fun MoreInfo(text: String, label: String = "About this") {
 /** A small count beside a group's name, in the text colour: noticeable without the alarm of red. */
 @Composable
 fun CountBadge(count: Int) {
+    val needs = pluralStringResource(R.plurals.settingsparts_things_need_you, count, count)
     Box(
         Modifier.heightIn(min = 28.dp).widthIn(min = 28.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Text).padding(horizontal = 8.dp)
-            .semantics { contentDescription = if (count == 1) "1 thing needs you" else "$count things need you" },
+            .semantics { contentDescription = needs },
         contentAlignment = Alignment.Center,
     ) {
         Text("$count", style = MaterialTheme.typography.labelMedium, color = Ink.Background)

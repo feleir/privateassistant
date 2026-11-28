@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import kotlin.math.sin
 
 /*
@@ -81,7 +83,7 @@ fun VoiceFeedbackOptions(graph: AppGraph) {
     PictureChoices(VoiceFeedbackStyle.entries) { style, modifier ->
         PictureChoice(
             style.label, feedback == style, modifier,
-            detail = "Recommended".takeIf { style == VoiceFeedbackStyle.DEFAULT },
+            detail = stringResource(R.string.displaychoices_recommended).takeIf { style == VoiceFeedbackStyle.DEFAULT },
             description = style.description,
             onClick = { graph.settings.update { it.copy(voiceFeedback = style.key) } },
         ) { VoiceFeedbackPicture(style, home) }

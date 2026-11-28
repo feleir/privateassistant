@@ -10,7 +10,14 @@ import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.HomeConfig
 import kotlin.math.roundToInt
 
-/** The card for lights that are in no room. */
+/**
+ * The card for lights that are in no room.
+ *
+ * i18n 0.3: TODO(0.3-B) this name and the words below ([Room.summary], [lightStatus], [lightStateDescription],
+ * [failureMessage]) stay literal until HomeLayouts.kt (batch B) is merged: it reads them outside composition, and
+ * HomeLogicTest, LightRequestsTest and RoomEditsTest call them as plain JVM tests. [OTHER_LIGHTS] is also kept as a
+ * room's name in the household's rooms.
+ */
 const val OTHER_LIGHTS = "Other lights"
 
 /** The lowest brightness Home sends: below it a light looks off, and "off" is the switch's job. */

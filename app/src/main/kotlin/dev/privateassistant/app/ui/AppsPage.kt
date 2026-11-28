@@ -56,6 +56,8 @@ object AppsPage {
  * unlock like any other app ([Destination.OTHER_APP]); Android's Settings keeps its own PIN prompts.
  */
 object TabletSettings {
+    // i18n 0.3: TODO(0.3-B) LABEL and DESCRIPTION stay constants until AppsScreen.kt and SettingsScreen.kt (batch B) are
+    // merged, which read them, as AppsPageTest and TvAppsScreenshotTest do.
     const val LABEL = "Tablet settings"
     const val DESCRIPTION = "Open the tablet's settings"
 

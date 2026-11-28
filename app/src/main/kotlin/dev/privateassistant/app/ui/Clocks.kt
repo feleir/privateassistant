@@ -12,12 +12,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ClockStyle
 import java.time.temporal.TemporalAccessor
@@ -55,17 +57,20 @@ fun ClockText(at: TemporalAccessor, style: TextStyle, color: Color = Color.Unspe
 }
 
 /** Settings → Your home → Units and clock, in the words of its choices. "Like the tablet" says which the tablet uses now. */
+@Composable
 fun ClockStyle.label(tabletUses24Hour: Boolean): String = when (this) {
-    ClockStyle.TABLET -> "Like the tablet (${if (tabletUses24Hour) H24_WORD else H12_WORD})"
-    ClockStyle.H24 -> H24_WORD
-    ClockStyle.H12 -> H12_WORD
+    ClockStyle.TABLET -> stringResource(R.string.clocks_like_the_tablet, hourWord(tabletUses24Hour))
+    ClockStyle.H24 -> hourWord(true)
+    ClockStyle.H12 -> hourWord(false)
 }
 
-private const val H24_WORD = "24-hour"
-private const val H12_WORD = "12-hour"
+/** "24-hour" or "12-hour". */
+@Composable
+private fun hourWord(uses24Hour: Boolean): String = stringResource(if (uses24Hour) R.string.clocks_24_hour else R.string.clocks_12_hour)
 
 /** What the "Units and clock" row on Your home says under its name. */
-const val UNITS_HINT = "Cups, temperatures, weights, the clock"
+val UNITS_HINT: String
+    @Composable get() = stringResource(R.string.clocks_units_hint)
 
 /** Whether the tablet's own clock is 24-hour right now (Android's setting, else its language's habit). */
 @Composable
@@ -77,7 +82,7 @@ fun clockSummary(key: String, short: Boolean = false): String {
     val style = ClockStyle.fromKey(key)
     val tablet24 = tabletUses24Hour()
     if (!short) return style.label(tablet24)
-    return if (ClockFormat(style, tabletUses24Hour = { tablet24 }).uses24Hour) H24_WORD else H12_WORD
+    return hourWord(ClockFormat(style, tabletUses24Hour = { tablet24 }).uses24Hour)
 }
 
 /**
@@ -97,7 +102,7 @@ fun ClockOptions(graph: AppGraph) {
     }
     // An example in the chosen form, so the choice is seen as well as named.
     val example = ClockFormat(chosen, tabletUses24Hour = { tablet24 })
-    Note("Half past seven in the evening shows and is said as ${example.time(EXAMPLE_TIME)}. “Like the tablet” follows the 24-hour switch in the tablet's own settings.")
+    Note(stringResource(R.string.clocks_example, example.time(EXAMPLE_TIME)))
 }
 
 /** Half past seven in the evening: 19:30 or 7:30 PM, plainly different. */

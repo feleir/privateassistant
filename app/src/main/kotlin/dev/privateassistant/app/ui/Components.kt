@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -90,6 +91,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.privateassistant.app.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -167,6 +169,7 @@ fun LevelBar(
     enabled: Boolean = true,
     height: Dp = Dim.Touch,
     held: HeldLevel = rememberHeldLevel(value),
+    // i18n 0.3: left literal, a number and a percent sign; the locale's own percent format is step 0.5.
     valueText: (Float) -> String = { "${(it * 100).roundToInt()}%" },
     /** False when the same value is already written beside the bar (e.g. a room's "On 80%"); it still shows while dragging. */
     showValue: Boolean = true,
@@ -334,7 +337,7 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
     val veil = if (Ink.palette.isLight) Color(0x59000000) else Color(0x99000000)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(shown, enter = fadeIn(Motion.spec(motion)), exit = fadeOut(Motion.spec(motion))) {
-            Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = "Close", onClick = close))
+            Box(Modifier.fillMaxSize().background(veil).clickable(onClickLabel = stringResource(R.string.components_close), onClick = close))
         }
         AnimatedVisibility(
             shown,
@@ -358,7 +361,7 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 leading?.invoke()
                 Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                OutlinedButton(onClick = close, modifier = Modifier.height(Dim.Touch)) { Text("Done") }
+                OutlinedButton(onClick = close, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.components_done)) }
             }
             content()
         }
@@ -379,7 +382,7 @@ fun ConfirmButton(label: String, question: String, confirmLabel: String, quiet: 
             onDismissRequest = { asking = false },
             title = { Text(question) },
             confirmButton = { Button(onClick = { asking = false; onConfirm() }) { Text(confirmLabel) } },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.components_cancel)) } },
         )
     }
 }
@@ -485,7 +488,7 @@ fun ScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modifier
         verticalAlignment = Alignment.Bottom,
     ) {
         Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
-        Text("More below", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+        Text(stringResource(R.string.components_more_below), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
 }
 
@@ -502,7 +505,7 @@ fun SideScrollCue(state: androidx.compose.foundation.ScrollState, modifier: Modi
     ) {
         Icon(
             androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = "More scenes to the right",
+            contentDescription = stringResource(R.string.components_more_scenes),
             tint = Ink.TextSecondary,
             modifier = Modifier.size(28.dp),
         )
