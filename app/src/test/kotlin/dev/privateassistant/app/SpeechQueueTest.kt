@@ -21,7 +21,13 @@ import org.junit.Test
  */
 class SpeechQueueTest {
     /** Makes a part in [makeMillis] and plays it in [playMillis]; records what happened when, in virtual time. */
-    private class FakeVoice(val scope: TestScope, val makeMillis: Long = 100, val playMillis: Long = 300, val failMaking: String? = null) : SpeechQueue.Voice {
+    private class FakeVoice(
+        val scope: TestScope,
+        val makeMillis: Long = 100,
+        val playMillis: Long = 300,
+        val failMaking: String? = null,
+        val failPlaying: String? = null,
+    ) : SpeechQueue.Voice {
         val events = ArrayList<String>()
         val played = ArrayList<String>()
         var holding = 0
@@ -61,6 +67,7 @@ class SpeechQueueTest {
 
         override suspend fun play(part: SpeechQueue.Part) {
             at("play ${part.text}${if (part is Made) "" else " (unmade)"}")
+            if (part is Made && part.text == failPlaying) throw IllegalStateException("audio track broke")
             try {
                 delay(playMillis)
             } catch (c: CancellationException) {
@@ -188,6 +195,23 @@ class SpeechQueueTest {
         assertTrue(queue.finish("Wikipedia says: Lima is the capital of Peru."))
         assertEquals(listOf("Wikipedia says:", "Lima is the capital of Peru."), voice.played)
         assertTrue(voice.events.any { it.endsWith("play Lima is the capital of Peru. (unmade)") })
+    }
+
+    /**
+     * A part made but not played (the audio track failed) is said again as a plain part, as the voice says what it
+     * could not make, instead of being skipped in silence; the failure is told, by its type only.
+     */
+    @Test
+    fun aPartThatFailsToPlayIsSaidPlainlyNotSkipped() = runTest {
+        val voice = FakeVoice(this, failPlaying = "Lima is the capital of Peru.")
+        val problems = ArrayList<String>()
+        val queue = SpeechQueue(this, voice, log = { problems += it })
+        queue.say("Wikipedia says:")
+        queue.say("Lima is the capital of Peru.")
+        assertTrue(queue.finish("Wikipedia says: Lima is the capital of Peru."))
+        assertEquals(listOf("Wikipedia says:", "Lima is the capital of Peru."), voice.played)
+        assertTrue(voice.events.any { it.endsWith("play Lima is the capital of Peru. (unmade)") })
+        assertEquals(listOf("A part failed to play (java.lang.IllegalStateException); saying it plainly"), problems)
     }
 
     @Test

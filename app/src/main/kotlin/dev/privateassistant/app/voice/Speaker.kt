@@ -123,7 +123,10 @@ class Speaker(
                 // A natural voice that failed is answered by the tablet's default voice.
                 val tabletVoice = (route as? SpeechRoute.Tablet)?.name
                 // Neither voice available: a tone at least tells the listener that something was answered on screen.
-                if (!spoken && !speakSystem(text, tabletVoice)) chime(false)
+                if (!spoken && !speakSystem(text, tabletVoice)) {
+                    Log.w(TAG, "No voice could say an answer; the error tone instead")
+                    chime(false)
+                }
             } finally {
                 runCatching { audio.abandonAudioFocusRequest(speechFocus) }
             }
@@ -139,7 +142,7 @@ class Speaker(
      * part to its last, and makes each part while the one before plays. [onStart] hears of each part as it begins.
      */
     fun answerQueue(scope: CoroutineScope, onStart: (String) -> Unit): SpeechQueue =
-        SpeechQueue(scope, QueueVoice(resolve(chosen())), onStart).also { answer = it }
+        SpeechQueue(scope, QueueVoice(resolve(chosen())), log = { Log.w(TAG, it) }, onStart = onStart).also { answer = it }
 
     fun stop() {
         answer?.cancel()
@@ -281,6 +284,13 @@ class Speaker(
 
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
+            // Nothing was heard of it: say so in the log (never the text), as the answer would otherwise end in silence.
+            Log.w(TAG, "Tablet voice failed on an utterance")
+            pending.remove(utteranceId)?.complete(Unit)
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+            Log.w(TAG, "Tablet voice failed on an utterance (error $errorCode)")
             pending.remove(utteranceId)?.complete(Unit)
         }
     }
@@ -382,7 +392,10 @@ class Speaker(
                     runCatching { system?.stop() }
                     throw c
                 }
-                else -> if (!speakSystem(part.text, tabletVoice)) chime(false)
+                else -> if (!speakSystem(part.text, tabletVoice)) {
+                    Log.w(TAG, "No voice could say a part; the error tone instead")
+                    chime(false)
+                }
             }
         }
     }
