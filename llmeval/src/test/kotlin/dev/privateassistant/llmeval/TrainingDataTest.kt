@@ -105,6 +105,17 @@ class TrainingDataTest {
     }
 
     @Test
+    fun heldOutSentencesAreDroppedAsEarlierTurnsToo() {
+        val out = File.createTempFile("compact", ".jsonl").apply { deleteOnExit() }
+        // Every earlier turn matches: no example with one is written.
+        val kinds = TrainingData.generate(300, 3, out, emptyList(), compact = true, heldOutEarlier = listOf(Regex(".+")))
+        val users = out.readLines().map { ((Json.parseToJsonElement(it).jsonObject["messages"] as JsonArray)[0] as JsonObject)["content"]!!.jsonPrimitive.content }
+        assertEquals(300, users.size)
+        assertTrue(users.none { u -> u.lines().any { it.startsWith("User: ") } })
+        assertTrue((kinds["(dropped: an earlier turn is a held-out sentence)"] ?: 0) > 0, kinds.toString())
+    }
+
+    @Test
     fun kitchenCallsAreOnesTheToolsAnswer() {
         val gen = TrainingData(Random(17))
         val tools = dev.privateassistant.core.ToolRegistry(dev.privateassistant.core.KitchenTools.all())
@@ -334,6 +345,58 @@ class TrainingDataTest {
         assertEquals(setOf("none", "alarm", "chat"), answers.getValue("routine_words").toSet())
         assertTrue(answers["schema_only"]!!.containsAll(listOf("timer", "timer,timer", "reminder", "alarm", "ask")), "${answers["schema_only"]}")
         assertTrue(calls > 5000, "$calls calls")
+    }
+
+    @Test
+    fun dataV6GreetingsRunTheRoutineTheTvAloneIsTheTvAndComparisonsDoNothing() {
+        val gen = TrainingData(Random(37))
+        val phrases = PhrasesEn(Draw(Random(0)))
+        val kinds = HashMap<String, Int>()
+        var wordSceneHomes = 0
+        var greetingsBesideAWordScene = 0
+        repeat(200) {
+            val (devices, config) = gen.home()
+            val routines = gen.homeRoutines
+            val scenes = devices.filter { it.kind == DeviceKind.SCENE }.map { it.name }
+            val wordScene = scenes.any { s -> phrases.greetingWordScenes.any { it.equals(s, true) } }
+            if (wordScene) wordSceneHomes++
+            for (ex in gen.examples(devices, config, routines)) {
+                kinds.merge(ex.kind, 1, Int::plus)
+                when (ex.kind) {
+                    "routine_greeting" -> {
+                        val night = ex.say in phrases.bedtime || ex.say in phrases.bedtimeMore
+                        val routine = routines.firstOrNull { it.equals(if (night) "Goodnight" else "Good morning", true) }
+                        val call = ex.calls.singleOrNull()
+                        when {
+                            routine != null -> assertEquals(ToolCall("run_routine", dev.privateassistant.core.jsonArgs("name" to routine)), call, ex.say)
+                            call != null -> {
+                                // Only the home's own bedtime or morning scene, never a scene that merely shares a word.
+                                assertEquals("activate_scene", call.name, ex.say)
+                                val scene = call.args.str("scene")!!
+                                assertTrue(scene in scenes, "$scene is in the prompt")
+                                assertTrue(scene.lowercase() in (if (night) phrases.nightScenes else phrases.morningScenes), "${ex.say} -> $scene")
+                            }
+                            else -> assertEquals(CompactFormat.CHAT, ex.compact, ex.say)
+                        }
+                        if (wordScene) greetingsBesideAWordScene++
+                    }
+                    "tv_alone" -> {
+                        assertEquals(listOf("control_tv"), ex.calls.map { it.name }, ex.say)
+                        assertTrue("light" !in ex.say && " room" !in ex.say && "area" !in ex.say, ex.say)
+                    }
+                    "comparison" -> {
+                        assertEquals(CompactFormat.NOTHING, ex.compact, ex.say)
+                        assertTrue(Regex("\\b(than|as bright as|since we)\\b").containsMatchIn(ex.say), ex.say)
+                    }
+                    "routine_words" -> assertTrue(ex.calls.none { it.name == "run_routine" }, ex.say)
+                }
+            }
+        }
+        assertTrue(wordSceneHomes in 70..130, "$wordSceneHomes of 200 homes with a scene that shares a greeting's words")
+        assertTrue(greetingsBesideAWordScene >= 120, "$greetingsBesideAWordScene greetings beside such a scene")
+        for (k in listOf("routine_greeting", "tv_alone", "comparison")) assertTrue((kinds[k] ?: 0) >= 100, "$k: ${kinds[k]}")
+        // Rebalanced: the greetings that run a routine now outnumber the routine words that run none.
+        assertTrue(kinds.getValue("routine_greeting") > kinds.getValue("routine_words"), "$kinds")
     }
 
     @Test

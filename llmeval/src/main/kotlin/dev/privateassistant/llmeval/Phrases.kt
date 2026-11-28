@@ -389,6 +389,25 @@ abstract class Phrases(protected val draw: Draw) {
     abstract fun tvScene(n: String): List<String>
     abstract fun tvLightsLeave(n: String): List<String>
 
+    // ---- data v6 ----------------------------------------------------------------------------------------
+
+    /**
+     * Scene names that share a word with the bedtime and morning greetings ("Film Night", "Morning Coffee"), none of them
+     * in [nightScenes] or [morningScenes]: a greeting never activates them.
+     */
+    abstract val greetingWordScenes: List<String>
+    /** More bedtime and morning greetings, beside [bedtime] and [morningGreetings]: the routine's, never a scene's. */
+    abstract val bedtimeMore: List<String>
+    abstract val morningMore: List<String>
+    /** "The TV" alone, in a home with a light group named like the TV: a `control_tv` action and the request. */
+    abstract val tvAlone: List<Pair<String, String>>
+    /**
+     * A light ([light], [other]) or room ([room], [room2]) compared with another or with how it used to be: a remark, so
+     * nothing. [other] and [room2] may be null (a home with one light or one room).
+     */
+    abstract fun comparisons(light: String, other: String?, room: String?, room2: String?): List<String>
+    abstract val tvComparisons: List<String>
+
     // ---- data v3: do nothing, cut off, vague ----------------------------------------------------------
 
     abstract val remarks: List<String>

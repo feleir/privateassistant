@@ -143,6 +143,13 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         ph.sceneNames.filter { it.lowercase() !in ph.reserved }.shuffled(random).take(random.nextInt(0, 5)).forEachIndexed { i, s ->
             devices += Device("gen:scene:$i", s, DeviceKind.SCENE, setOf(Capability.ACTIVATE))
         }
+        // Data v6: in half the homes, a scene that shares a word with the bedtime and morning greetings ("Film Night",
+        // "Morning Coffee"), so [dataV6]'s greetings are said where such a scene is in the prompt and still run the routine.
+        if (random.nextBoolean()) {
+            ph.greetingWordScenes.filter { s -> s.lowercase() !in ph.reserved && devices.none { it.name.equals(s, true) } }.randomOrNull(random)?.let { s ->
+                devices += Device("gen:scene:word", s, DeviceKind.SCENE, setOf(Capability.ACTIVATE))
+            }
+        }
         if (random.nextInt(10) < 7) {
             devices += Device(
                 "tv:main", "TV", DeviceKind.TV, setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH),
@@ -158,7 +165,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         } else emptyList()
         // Data v5: lights named like the TV, as in the owner's home (a Casambi group and room "TV", the lights in
         // the TV area, and a scene "TV"). Only [tvNamedLights] speaks of them, so no other example says "the tv" for a light.
-        if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(4) == 0) {
+        // A quarter of the homes with a TV in data v5; a third from data v6, with more requests for the TV alone ([dataV6]).
+        if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(3) == 0) {
             val name = ph.tvGroupNames.pick()
             val caps = setOf(Capability.ON_OFF, Capability.DIM)
             val units = (1..random.nextInt(1, 4)).map { i ->
@@ -434,6 +442,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         out += tvNamedLights(devices)
         out += foodSafety()
         out += dataV5(lights, rooms, allRooms, routines, hasTv)
+        // Data v6 (docs/MODEL-PLAN.md, "FunctionGemma data v6").
+        out += dataV6(devices, lights, rooms, scenes, routines)
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -900,8 +910,9 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         fun ask(kind: String, say: String, question: String) = Example(kind, say, emptyList(), question, compact = CompactFormat.ask(question))
         fun alarm(action: String) = listOf(ToolCall(AlarmTool.NAME, jsonArgs("action" to action)))
 
-        // Routine words that ask for no routine.
-        repeat(if (random.nextBoolean()) 2 else 1) {
+        // Routine words that ask for no routine: one or two a home in data v5, which pushed the bedtime and morning
+        // greetings off their routine; one from data v6, beside [dataV6]'s greetings that do run it.
+        run {
             out += when (random.nextInt(20)) {
                 in 0..9 -> none("routine_words", ph.routineRemarks.pick())
                 in 10..13 -> Example("routine_words", ph.wakeQuestions.pick(), alarm("list"))
@@ -957,6 +968,59 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
             if (hasTv) things += ph.tvRemarks(who)
             things += ph.deviceRemarks(who)
             out += none("remark_v5", things.pick())
+        }
+        return out
+    }
+
+    // ---- data v6 ---------------------------------------------------------------
+
+    /**
+     * Data v6 (docs/MODEL-PLAN.md, "FunctionGemma data v6"): what fg-v5 got newly wrong, in other wordings than the
+     * evaluation cases (which stay held out), each part its own kind so the dev split scores it on its own:
+     * - `routine_greeting`: bedtime and morning greetings ("night night", "put the house to bed", "morning, house"), two
+     *   a home where a scene shares their words ([Phrases.greetingWordScenes], "Film Night"), one elsewhere: the Goodnight
+     *   or Good morning routine when the home has it, else its bedtime or morning scene ([Phrases.nightScenes]), else
+     *   chat. Never another scene, and never a scene the prompt does not list. fg-v5 ran "night night" as Movie Night;
+     * - `tv_alone`: "the TV" alone, six a home with a light group named like the TV: always the TV (fg-v5 switched the
+     *   group off for "switch the TV off"). [tvNamedLights] keeps the group with a light word;
+     * - `comparison`: a light or room compared with another or with how it used to be ("brighter than the old one"):
+     *   nothing (fg-v5 dimmed it). A complaint about now with "too" stays a request (`lights_indirect`).
+     */
+    private fun dataV6(devices: List<Device>, lights: List<Device>, rooms: List<String>, scenes: List<Device>, routines: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        fun run(name: String) = listOf(ToolCall(RunRoutineTool.NAME, jsonArgs("name" to name)))
+
+        // Greetings, the routine's even where a scene shares their words.
+        val night = routines.firstOrNull { it.equals(ph.nightRoutine, true) }
+        val morning = routines.firstOrNull { it.equals(ph.morningRoutine, true) }
+        val nightScene = scenes.firstOrNull { it.name.lowercase() in ph.nightScenes }?.name
+        val morningScene = scenes.firstOrNull { it.name.lowercase() in ph.morningScenes }?.name
+        val wordScene = scenes.any { s -> ph.greetingWordScenes.any { it.equals(s.name, true) } }
+        repeat(if (wordScene) 2 else 1) {
+            val bed = random.nextInt(5) < 3
+            val say = if (bed) (ph.bedtime + ph.bedtimeMore).pick() else (ph.morningGreetings + ph.morningMore).pick()
+            val routine = if (bed) night else morning
+            val scene = if (bed) nightScene else morningScene
+            out += when {
+                routine != null -> Example("routine_greeting", say, run(routine))
+                scene != null -> Example("routine_greeting", say, listOf(ToolCall(SceneTool.NAME, jsonArgs("scene" to scene))))
+                else -> Example("routine_greeting", say, emptyList(), if (bed) ph.goodNight else ph.goodMorning, compact = CompactFormat.CHAT)
+            }
+        }
+
+        // The TV alone, where a light group is named like it.
+        if (devices.any { it.kind == DeviceKind.LIGHT_GROUP && tvNamed(it.name) } && devices.any { it.kind == DeviceKind.TV }) repeat(6) {
+            val (action, say) = ph.tvAlone.pick()
+            out += Example("tv_alone", say, listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action))))
+        }
+
+        // Comparisons: remarks, nothing to do.
+        if (lights.isNotEmpty()) repeat(if (random.nextBoolean()) 2 else 1) {
+            val (a, b) = lights.shuffled(random).let { it[0] to it.getOrNull(1) }
+            val (r1, r2) = rooms.shuffled(random).let { it.getOrNull(0) to it.getOrNull(1) }
+            val say = if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(8) == 0) ph.tvComparisons.pick()
+            else ph.comparisons(lc(a.name), b?.name?.let(::lc), r1?.let(::lc), r2?.let(::lc)).pick()
+            out += Example("comparison", say, emptyList(), ph.okay, compact = CompactFormat.NOTHING)
         }
         return out
     }
@@ -1462,13 +1526,20 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         /**
          * Writes [count] conversations to [out], dropping any request that matches a [heldOut] evaluation
          * pattern (see [pattern]), so no evaluation request is trained on even with other names filled in.
+         * [heldOutEarlier] (from data v6: the blind sets' sentences) also drops an example whose earlier turns match
+         * one, so no blind sentence is in the file at all; the built-in templates are not applied to earlier turns,
+         * since their patterns ("turn on the {room} lights") would drop most follow-ups.
          * [phrases] is the language's phrase set ([PhrasesEn] by default).
          */
-        fun generate(count: Int, seed: Int, out: File, heldOut: List<Regex>, compact: Boolean = false, phrases: (Draw) -> Phrases = ::PhrasesEn): Map<String, Int> {
+        fun generate(
+            count: Int, seed: Int, out: File, heldOut: List<Regex>, compact: Boolean = false, phrases: (Draw) -> Phrases = ::PhrasesEn,
+            heldOutEarlier: List<Regex> = emptyList(),
+        ): Map<String, Int> {
             val random = Random(seed)
             val gen = TrainingData(random, phrases)
             val kinds = HashMap<String, Int>()
             var dropped = 0
+            var droppedEarlier = 0
             var unwritable = 0
             out.parentFile?.mkdirs()
             out.bufferedWriter().use { w ->
@@ -1485,6 +1556,10 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
                                 dropped++
                                 continue
                             }
+                            if (heldOutEarlier.isNotEmpty() && ex.history.any { h -> normalise(h.user).let { u -> heldOutEarlier.any { it.matches(u) } } }) {
+                                droppedEarlier++
+                                continue
+                            }
                             val row = if (compact) gen.renderCompact(ex, devices, config, routines, box, tvApps) else gen.render(ex, devices, config, box, routines)
                             if (row == null) {
                                 unwritable++
@@ -1499,6 +1574,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
                 }
             }
             kinds["(dropped as evaluation requests)"] = dropped
+            if (heldOutEarlier.isNotEmpty()) kinds["(dropped: an earlier turn is a held-out sentence)"] = droppedEarlier
             if (compact) kinds["(dropped: no compact line parses back)"] = unwritable
             return kinds
         }
