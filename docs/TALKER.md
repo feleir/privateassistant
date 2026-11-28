@@ -652,10 +652,26 @@ GPU lock, thinking off, JSON schema output. It took:
 - **The pin:** `ModelCatalog.TALKER` is `notHosted("talker-v2.gguf")` with the hash above (`ModelCatalogTest`).
 - **Installing it:** copy the file onto the tablet by hand ("From file", or adb: TESTING.md). It is never uploaded.
 - **Nothing else:** no new prompt, and the same engine settings.
-- **Still to do on the tablet:**
-  - run `LlamaEngineBenchmark#replies` and `#lookup` with `-e model talker-v2.gguf`. It has v1's architecture and size,
-    so the reading and writing speeds are v1's;
-  - switch "Word replies with the talker" on by default if the reply 90th percentile is under 2 s.
+- **Measured on the tablet (28 November, 17:30, the app's own copy in `files/models/talker.gguf`, llama.cpp v1.1.0,
+  2 threads):**
+
+  | | Median | 90th percentile | Slowest | Other |
+  |---|---|---|---|---|
+  | Replies (`LlamaEngineBenchmark#replies`, the 125 `ReplyCases`) | **1.11 s** | **1.82 s** | 3.75 s | first word 0.50 / 0.69 s; 118 of 125 pass `ReplyGuard`, 94 reworded, 109 spoken under 2 s |
+  | Lookups (`#lookup`, the 40 fixture questions with their saved summaries) | 1.49 s whole answer | 2.27 s | | first word **1.14** / 1.90 s |
+
+  Further figures:
+  - Reading 71 tokens/s and writing 19.2 tokens/s (medians), with the instructions kept in memory.
+  - Memory with the talker loaded: RssAnon 2.28 GB, PSS 2.50 GB, VmSwap 26 MB.
+  - The reply bar (90th percentile under 2 s) and the lookup bar (first word no slower than 1.2 s) are both met
+    on the tablet.
+  - Run: `adb shell run-as dev.privateassistant.app --user 10 mkdir -p files/models/bench/llama` (the
+    benchmark finds `-e model ../../talker.gguf` through that folder; the lookup test also needs
+    `llmeval/tools/general-questions-wikipedia.json` copied into it), then `am instrument … -e model ../../talker.gguf
+    -e libs apk`.
+- **"Word replies with the talker" stays off by default: the owner's choice.** It qualifies now, but it adds about
+  1.1 s (median) to every spoken reply, including commands the command model answers in about 0.1 s today. Switch it on
+  in Settings → Tablet & privacy → Advanced to try it.
 
 **Reproduce:** finetune/README.md, "The talker", round 2. The run's files are under
 `~/.cache/privateassistant-finetune/talker/`:
