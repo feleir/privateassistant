@@ -155,6 +155,11 @@ tokenizer's output), `app/.../AccentMatchingTest.kt`. Left for later: `WakePhras
 wake phrase (the Settings field allows ASCII only), the speech hints keep both spellings on purpose, and the command
 model's text slots (a timer label, a list item, a reminder) arrive without their accents ("café" is stored as "cafe").
 
+**Since phase 0.6a** the English words of `ClockWords`, `Numbers`, `SlotValues`, the kitchen aliases, `EntityResolver`
+and `ActionVeto` are the English pack's data (`lang/en/values.json` and `guards.json`), and the day and month names
+and decimals come from the pack's locale (0.5): §2.5, "Done". `Lists.kt`, `Routines.kt`, `TvApps.kt`, `Colors` and the
+room icons still hold theirs.
+
 ### 1.4 Wake word
 
 | What | Where | English-specific part |
@@ -220,6 +225,10 @@ model's text slots (a timer label, a list item, a reminder) arrive without their
 | Summary trimming | `SpokenSummary` (`GeneralQuestions.kt:133-204`): `ABBREVIATIONS` (`mr`, `dr`, `st`, `etc`…), `"may (also) refer to"` | English |
 | Wikipedia | `WikipediaSearch.HOST = "en.wikipedia.org"` (`GeneralQuestions.kt:120`), the allowlist in `AppGraph.kt:204-206`, the privacy page | English edition |
 | Fixtures | `llmeval/tools/general-questions.json` (40), `general-questions-wikipedia.json`; `assistant/src/test/resources/reply/cases.json` and `assistant/.../eval/ReplyCases.kt` (125) | English |
+
+**Since phase 0.6a** the guards' words (`ReplyGuard`, `LookupGuard`), the summary's abbreviations and "may refer to",
+and the ranking's function words and endings (`LookupLanguage`) are the English pack's data (`lang/en/guards.json`,
+`lookup.json`; §2.5, "Done"). The prompts, the labels and the Wikipedia host are still in code; the prompts move in 0.6b.
 
 ### 1.10 Tests, docs and screenshots
 
@@ -299,8 +308,8 @@ and inside the APK. A Spanish pack would be `lang/es-ES/`. The folder holds only
 |---|---|---|
 | `pack.properties` | 0.2 (exists) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; and, from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first) and `nlu=<asset folder>`. Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
 | `replies.properties` | 0.4 (exists) | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)`; the format and keys: §2.4, "Done" |
-| `values.json`, `guards.json`, `lookup.json` | 0.6 | one JSON object each, a table per top-level key, through `pack.text(…)` |
-| `prompts.properties` | 0.6 | the talker and lookup prompts, through `pack.properties(PackFile.PROMPTS)` |
+| `values.json`, `guards.json`, `lookup.json`, `speech.json` | 0.6a (exist) | `Words` (`core/.../i18n/Words.kt`): one JSON object each, a table per top-level key, decoded into the shapes `Words.kt` declares; the format and every key: §2.5, "Done (phase 0.6a)" |
+| `prompts.properties` | 0.6b | the talker's and FunctionGemma's prompts, through `pack.properties(PackFile.PROMPTS)`; not written yet (`TODO(0.6b)` beside each prompt) |
 
 **The setting.** `HomeConfig.language: String = "en"` is the first field of `HomeConfig`. A file saved before it
 existed loads as English. A tag this version has no pack for is kept as saved and read as English (tested in
@@ -315,12 +324,14 @@ existed loads as English. A tag this version has no pack for is kept as saved an
 Its hooks already run once English has the file:
 
 - 0.4 (done): the same reply keys in every pack, each parsed by `ReplyFormat` with the same placeholders;
-- 0.6: the same JSON tables, none of them empty, and the same prompt keys;
+- 0.6a (done): the same JSON tables with the same entries, none of them empty, and each pack loaded through its
+  readers (§2.5, "Done (phase 0.6a)");
+- 0.6b: the same prompt keys, once English has `prompts.properties`;
 - 0.7: the same model roles.
 
-`TODO(0.6)` and `TODO(0.7)` in the test mark what each step adds (0.4's is done):
+`TODO(0.6b)` and `TODO(0.7)` in the test mark what is left (0.4's and 0.6a's are done):
 
-- 0.6: loading each pack through its readers;
+- 0.6b: the prompts;
 - 0.7: the model ids checked against `ModelCatalog` in `:app`.
 
 **Speech.** `SpeechEngine.language(locale, pack)` and `AndroidSpeech(context, pack)` take the tag from the pack.
@@ -452,9 +463,10 @@ what it was. The code is in `core/.../i18n/`:
   catalogue already).
 - **Word lists and grammar in code** (0.6): `EntityResolver`'s labels ("all lights", "X except Y"), which
   `LightsTool` also reads to pick a sentence; `ReminderTool.spoken` ("my" → "your"); `RoutineEngine.clause`
-  (lower-casing a sentence's first word); the guards' words; the built-in routines' names and phrases.
+  (lower-casing a sentence's first word); the guards' words; the built-in routines' names and phrases. Since 0.6a
+  the labels, the swap and the guards' words are in the pack (§2.5); the clause and the routines are not.
 - **Dates and numbers** (0.5): weekday and month names (`Locale.ENGLISH`), "MMMM d", decimal points
-  (`Amounts.number`); they are passed into the replies as values.
+  (`Amounts.number`); they are passed into the replies as values. Since 0.5 they come from `ClockFormat` (§2.5).
 - **Screens** (0.3): app text that is shown but not spoken (driver status lines such as "Bluetooth is turned off.",
   model download errors, the teach flow) belongs to the string resources.
 
@@ -491,6 +503,138 @@ what it was. The code is in `core/.../i18n/`:
   The model makes the decision; the tool's existing `Prefer` logic still resolves an unclear hour. This keeps the
   Spanish parsing surface to the command model's spans only. English data keeps "as said" until a later round chooses
   to move it too.
+
+**Done (phase 0.5, 28 November).** Dates, weekday and month names and decimals are written in one place,
+`ClockFormat` (`core/.../ClockFormat.kt`), which already wrote every time of day. English writes exactly what it wrote
+before; the screenshots did not change.
+
+- **The pack.** `ClockFormat(style, tabletUses24Hour, pack = Languages.current)`; its `locale` is `pack.locale`
+  (`Locale.forLanguageTag("en")` for English, the same locale as `Locale.ENGLISH`). `AppGraph` passes the household's
+  pack, chosen once at start by `Languages.use(pack)`, which also calls `Replies.use(pack)` and sets
+  `Languages.current`, read by `Words.current` and by a `ClockFormat` made without a pack (Clocks.kt's example).
+- **Date patterns** come from the pack's `values.json` table `dates` (`DateTimeFormatter.ofPattern` letters, applied
+  in the pack's locale):
+
+  | Key | English | `ClockFormat` | Where |
+  |---|---|---|---|
+  | `long` | `EEEE d MMMM` | `longDate(at)` | Home's three layouts, the ambient screen |
+  | `short` | `d MMM` | `shortDate(at)` | the forecast's "as of 20 Nov 08:00" (`forecastTime`) |
+  | `month_day` | `MMMM d` | `monthDay(at)` | "It's Saturday, November 28." (`TimeTool`, after `weekday`) |
+  | `weekday_short` | `EEE` | `dayAndClock(at)` | "Next: Mon 07:00" (Settings, Routines) |
+  | `weekday_date` | `EEE d MMM` | `dateAndClock(at)` | "Mon 23 Nov, 07:00" (the list of what it heard) |
+
+- **Names** come from the locale: `weekday(day)` ("Monday"), `weekday(day, short = true)` ("Mon") and `month(m)`
+  ("December"), Java's `TextStyle.FULL` and `SHORT`. They are used for the spoken days (`ClockWords.dayPhrase`,
+  `describeDays`), the date "what's the date" says, the forecast's day names and the alarm's day chips.
+- **Decimals.** `decimal("1.5")` puts the locale's decimal separator in place of the point ("1,5" for Spanish; English
+  keeps the point). It writes the kitchen's amounts (`Amounts.number`), a fraction in a reply's `{n}` or `#`
+  (`ReplyFormat.number`) and the recogniser's confidences in the list of what it heard. Digit grouping is unchanged:
+  nothing spoken is grouped, and the model sizes on screen stay `%,d` in `Locale.ROOT`.
+- **The prompt's date** (`Assistant.timePreamble`, "Now: Saturday 28 November 2026, 18:25") keeps its pattern, which is
+  model input, and takes its names from `ClockFormat.current.locale`; the pattern moves with the prompts (0.6b).
+- **`Info.kt`'s 12-hour time** had already gone: "what time is it" follows the clock setting (decision 8).
+- **Still English and not dates:** "yesterday", "as of" and "Rain" in `weatherLine`/`forecastTime` (they wait for
+  string resources the JVM tests can call), technical logs (the heard-log export, wake thresholds), the voice names'
+  accents (`SpokenVoice`, step 1.6).
+
+A language needs nothing more here than its `dates` table: the names and the separator come from its locale.
+
+**Done (phase 0.6a, 28 November).** The English value words, guard words, lookup words and speech words are data in
+`core/src/main/resources/lang/en/`, read through `Words` (`core/.../i18n/Words.kt`); the code that owns each table
+keeps its algorithm and reads the words from `Words.current`. Generated training data and `:assistant:eval` are
+byte-identical (below). The prompts are still in the Kotlin sources (0.6b).
+
+**How the files are read.** Each file is one JSON object; each top-level key is a table; each table is an object
+whose keys are fixed. `Words.load(pack)` decodes the four files into the classes `Words.kt` declares (`ValueWords`,
+`GuardWords`, `LookupWords`, `SpeechWords`), with kotlinx.serialization and snake_case keys (`every_day` for
+`everyDay`): a key missing, a key unknown or a value of the wrong kind refuses the pack, naming the file. Every class
+and key has a KDoc saying what it holds. The conventions:
+
+- text is compared after the owner's own cleaning: mostly lower case with accents folded (`Text.fold`), number words
+  already turned into digits where the owner does that first;
+- a list of words matches whole words, each as written, and a phrase may have spaces; where the code builds a regular
+  expression from a list, each entry is quoted, in the order given;
+- a key ending in `_pattern` and the `rewrites` are Java regular expressions, used as they are;
+- a map's keys are words or phrases and its values what they stand for: a number, or a key the code knows (a unit, a
+  food, a day, a style, a question);
+- no entry is empty; an entry with nothing to say is left out (`kitchen.cooking` has no `quinoa`);
+- order matters only where said: `rewrites` and `clock_rewrites` apply in order, `ranking.endings` are tried in order,
+  and `kitchen.units`'s order is the code's (a word two units share is the first's: "c" is a cup).
+
+**`values.json`** (`ValueWords`):
+
+| Table | Keys | Read by |
+|---|---|---|
+| `numbers` | `units` (word → 0–19), `tens` (word → 20–90), `hundred`, `one` ("a", "an": one, before "hundred" or a unit of time), `and` (whole and fraction: "one and a half") | `Numbers.wordsToDigits`; `ClockWords.normalize` (tens up to fifty only, as before); `Amounts` (units up to twelve, as before); `ReplyGuard.numbers`; `SlotValues.seconds` |
+| `clock` | `oclock`, `markers` (am, pm split from digits: "7am"), `zero` ("oh": "six oh five"), `am`, `pm`, `fillers` ("at", "around"), `noon`, `midnight`, `half`, `quarter`, `minute`, `past`, `to` | `ClockWords.normalize`, `parseTime` |
+| `durations` | `units` (word → seconds: "hrs" 3600), `rewrites` (`[pattern, replacement]` pairs, applied in order to the cleaned text with a space at each end: "half an hour" → "0.5 hour") | `ClockWords.parseDurationSeconds`, `SlotValues.seconds` |
+| `days` | `names` (`monday` … `sunday` → their words: "mondays", "mon", "weds"), `none` ("once", "never"), `every_day`, `weekdays_pattern`, `weekends`, `morning` and `evening` (a day word that settles an unclear hour), `today`, `tomorrow`, `said_today` (for "That time has already passed today.") | `ClockWords.parseDays`, `resolve`, `saysToday`; `SlotValues.day`, `isSpokenDay` |
+| `dates` | `long`, `short`, `month_day`, `weekday_short`, `weekday_date` (phase 0.5, above) | `ClockFormat` |
+| `slots` | `full`, `full_phrases`, `low`, `small`, `large`, `half`, `quarter`, `quarters`, `thirds`, `counts` ("couple" 2, "few" 3), `count_article`, `weather_today`, `clock_rewrites` (literal replacements in order: "a.m." → " am "), `clock_pm`, `clock_am`, `clock_fillers`, `clock_past`, `clock_to`, `white_fillers`, `comparatives` ("warmer" → warm), `color_fillers`, `list_fillers`, `shopping_lists` ("list" alone is the shopping list, in code), `repeating`, `repeating_prefixes` ("week") | `SlotValues` |
+| `names` | `filler`, `scene_filler`, `all`, `here`, `plural`, `tv`, `light` ("light", "lamp"), `determiners` ("the", "my", "our"), `plural_endings` (a label ending so takes "are": "All lights are already on.") | `EntityResolver`; `LightsTool`'s "already" sentence |
+| `kitchen` | `units` (unit key → other names), `ingredients` (ingredient key → names), `fractions` ("half" 0.5, "three quarters" 0.75), `cooking` (food key → names), `cooking_styles` (food key → word → style key), `safety` (food key → names), `safety_questions` (word → `temperature`, `fridge`, `freezer` or `left_out`) | `KitchenUnits`, `Ingredients`, `Amounts`, `CookingTimes`, `FoodSafety` |
+| `reminders` | `swap` ("my" → "your", "me" → "you"), `stop` (words that don't pick a reminder to cancel), `lead_ins` ("to", "i need to": dropped before what to remember) | `ReminderTool` |
+
+**`guards.json`** (`GuardWords`):
+
+| Table | Keys | Read by |
+|---|---|---|
+| `reply` | `numbers` (number words beyond `values.json`'s: "twice" 2, "dozen" 12), `time_numbers` ("noon" 12), `negative` and `negative_endings` ("n't"), `kinds` (word → the input words that allow it: "lamps" → light, lamp), `questions` (question words a question back must keep), `on_followers`, `common` (sentence starters that are not names), `stop`, `on` and `off` (the state words of the tools' confirmations), `self` ("i": also "I'll"), `joins` ("and", "but") | `ReplyGuard` |
+| `lookup` | `capitalised` ("I"), `min_letters` (4), `same_prefix` (5) | `LookupGuard` |
+| `veto` | `filler`, `all`, `here` (an empty target is here too, in code) | `ActionVeto` |
+
+**`lookup.json`** (`LookupWords`): `ranking` (`function_words`, `endings`, `min_stem` 3, `same_prefix` 5;
+`LookupLanguage.of(pack)`, `ENGLISH` and `current`, which `LookupRanking` and `WikipediaSearch` default to) and
+`summary` (`abbreviations`, whose stop ends no sentence, and `meanings`, the phrases of a page that only lists
+meanings: "may refer to"; `SpokenSummary`).
+
+**`speech.json`** (`SpeechWords`): `hints` (the recogniser's command words after the home's names;
+`SpeechHints.COMMAND_WORDS`) and `wake_carriers` (sentences with `{w}` for the wake phrase's last word;
+`WakeCarriers`).
+
+**In `replies.properties`**, because they are sentences: `lights.label_all` ("all lights") and `lights.label_except`
+("{label} except {names}", the names joined by `list.and`), which `EntityResolver` builds; `EntityResolver.Match`
+now says `except` itself, so `LightsTool` no longer looks for " except " in the label. And the 19 `teach.*` replies,
+"Teach it your voice"'s prompts, progress and retry notices (`Say.Teach`): shown, not spoken, but `TeachFlow` runs as a
+plain JVM test, where string resources can't reach; `teach.sentence` ("The {word} is over there.") is also what the
+user says for the recording.
+
+**What stayed in code, and why:**
+
+- **The algorithms**: how a number word joins a ten, how "quarter to" counts back, the order of the checks, the edit
+  distance, the guards' rules. Only their words moved.
+- **Structure that is not words**: punctuation and digit patterns (`(\d)\.(\d)`, `[^\p{L}0-9 ]`), "a.m." → "am" and
+  the reply guard's "a.m." in sentence splitting, the `[metric|US]` measures, `:00`, the `%` → " percent " spacing in
+  `SlotValues`.
+- **Keys the code and the models share**: units, foods, styles, questions, list names (`shopping`, `todo`), day keys,
+  the tools' enums. A pack maps its words onto them.
+- **Facts**: sizes, temperatures, gas marks, rounding.
+- **`Colors`** (colour names and white tones, which `SlotValues.whiteTone` matches with "white"): not on 0.6's list;
+  a language needs its colour words there next.
+- **Lists, routines and TV apps** (`Lists.kt`, `Routines.kt`, `TvApps.kt` fillers, the built-in routines' names and
+  phrases, `RoutineEngine.clause`), the Wikipedia host and geocoding's `language=en`, the room icons' words: not on
+  0.6's list either, and left for the step that needs them.
+- **Prompts** (0.6b): `Assistant.systemPrompt` and `timePreamble`'s label, `CompactFormat`'s short prompt,
+  `ModelReplyWriter.SYSTEM_PROMPT` with `plain()` and `render()`, and `ModelLookupAnswerer.INSTRUCTIONS` with
+  `request()` and `LookupGuard.clean`'s "Answer:". `finetune/talker_data.py` reads the talker's prompts from the Kotlin
+  sources, and a talker training round was running; each has a `TODO(0.6b)`.
+
+**Checks.** `LanguagePackTest`: every pack has English's tables in each file, with the same entries, and no list, map
+or string empty at any depth (`everyPackHasTheDefaultPacksWordsAndPrompts`); every pack loads through `Words.load`,
+the keys its maps name exist in the code (`KitchenUnits.keys`, `CookingTimes.keys` and each food's styles,
+`FoodSafety.keys` and `QUESTIONS`), `days.names` covers the week, the patterns and rewrites compile, the date patterns
+format, and every wake carrier has `{w}` (`everyPackLoadsThroughItsReaders`). `RepliesTest` covers the new replies.
+
+**Proof of no change.** Before and after, with seed 7: `--generate-training 1500` native and compact, `--generate-dev
+300` and `--reply-data 1500` wrote byte-identical files (the same as `finetune/generate_data.sh 1500 … 7`), and
+`:assistant:eval -Pfailures` printed the same report apart from its latency lines. All tests passed unchanged, and no
+screenshot changed.
+
+**Adding a language** means writing these four files with every table and key English has (`LanguagePackTest` names
+what is missing or malformed). The tables hold words; where a language's grammar differs, the code needs a change
+first, with tests. For Spanish: "veinticinco" can be one more entry in `numbers.units`, but "treinta y cinco" joins a
+ten and a unit with a word, which `Numbers` and `ClockWords` don't read yet; "de la tarde" after the hour fits
+`clock.pm` as a phrase.
 
 ### 2.6 Models and downloads per language
 
@@ -786,8 +930,9 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 | 0.2 | **Done** (§2.1, "Done"). `LanguagePack` and `Languages` registry (English only), `HomeConfig.language` (`"en"`; old settings load), `LanguagePackTest`; `lang/en/pack.properties`; the recogniser's tag from the pack. Interfaces for later steps: `PackFile` and `pack.properties`/`pack.text` (0.4, 0.6), `pack.locale` (0.5), `pack.models`/`nluAssets`/`recognizerTag` (0.7) | 1–2 d | agent |
 | 0.3 | Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
 | 0.4 | **Done** (§2.4, "Done"). The replies catalogue: `ReplyFormat` (`{name}`, plural with CLDR categories, select), typed keys in `Say`, 495 English replies in `lang/en/replies.properties` (444 from `core`, kitchen tables and weather words included; 29 from `assistant`; 22 from `app`: voice notices and driver errors); `intents.json` replies by key; `LanguagePackTest`'s keys and placeholders checked with the formatter. Training data and eval byte-identical | 3–5 d | agent |
-| 0.5 | Locale-aware dates and numbers (§2.5); `Info.kt`'s 12-hour time made 24-hour (a visible fix, ask the owner) | 1 d | agent |
-| 0.6 | English value words, guard words, prompts and lookup data into `lang/en/*` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `WakeCarriers`, `TeachFlow`, `SpeechHints`) | 3–4 d | agent |
+| 0.5 | **Done** (§2.5, "Done (phase 0.5)"). Locale-aware dates and numbers: `ClockFormat` writes dates (patterns from `values.json` `dates`), weekday and month names and decimals in the pack's locale, on screen and spoken; English byte-identical, no screenshot changed. `Info.kt`'s 12-hour time had already gone with the clock setting (decision 8) | 1 d | agent |
+| 0.6a | **Done** (§2.5, "Done (phase 0.6a)"). English value words, guard words, lookup and speech words into `lang/en/values.json`, `guards.json`, `lookup.json`, `speech.json`, read through `Words` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` and `food_safety` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `LookupLanguage`, `WakeCarriers`, `SpeechHints`, the reminders' "my" → "your"); `EntityResolver`'s labels and `TeachFlow`'s texts into `replies.properties`; `LanguagePackTest` loads each pack through its readers. Training data and eval byte-identical | 3–4 d | agent |
+| 0.6b | The prompts into `lang/en/prompts.properties`: `Assistant.systemPrompt` (and the time preamble's label), `CompactFormat`'s short prompt, `ModelReplyWriter.SYSTEM_PROMPT`, `ModelLookupAnswerer.INSTRUCTIONS` (`TODO(0.6b)` at each). After the talker training round: `finetune/talker_data.py` reads them from the Kotlin sources and must read the pack instead | 0.5 d | agent |
 | 0.7 | Models keyed by language in `ModelCatalog`; `nlu/assets/nlu/en/`; `SpeechEngine.language()` from the pack; `TrainingData.kt` split into a generator and `PhrasesEn` (the generated data must be byte-identical for the same seed) | 2–3 d | agent |
 | 0.8 | Docs: `docs/ADDING-A-LANGUAGE.md` (§6) written against the real code | 1 d | agent |
 | | **Total** | **16–23 agent-days** (about 2–3 weeks with parallel agents) | owner: 1 h (design and the 0.5 change) |
