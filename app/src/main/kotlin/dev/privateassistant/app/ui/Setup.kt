@@ -348,8 +348,6 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
     Problem(pairError)
 }
 
-private val SPEECH_MODELS = listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)
-
 /**
  * Turning voice on is three explicit choices — use it, allow the microphone, download the models — never a side effect of one switch.
  * [compact] is Settings → Voice: the switch carries the state in one line and nothing is explained twice.
@@ -359,6 +357,8 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
+    // The language's wake word, voice detection and bundled recogniser (docs/I18N-PLAN.md §2.6).
+    val speechModels = graph.languageModels.voiceModels
     val mic = rememberPermissionRequest(Manifest.permission.RECORD_AUDIO) {
         graph.settings.update { it.copy(voiceEnabled = true) }
         onVoiceSettingChanged()
@@ -372,8 +372,8 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
         } else mic.ask()
     }
 
-    val states = SPEECH_MODELS.map { models[it.id] ?: ModelState.Missing }
-    val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
+    val states = speechModels.map { models[it.id] ?: ModelState.Missing }
+    val totalMb = speechModels.sumOf { it.sizeMb }
     val ready = states.all { it == ModelState.Ready }
 
     if (!compact) Note(stringResource(R.string.setup_voice_intro))
@@ -429,7 +429,7 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
             LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
         }
         states.any { it is ModelState.Downloading } -> {
-            val done = SPEECH_MODELS.zip(states).sumOf { (spec, state) ->
+            val done = speechModels.zip(states).sumOf { (spec, state) ->
                 when (state) {
                     ModelState.Ready -> spec.sizeMb.toDouble()
                     is ModelState.Downloading -> spec.sizeMb * (state.fraction ?: 0f).toDouble()
@@ -506,7 +506,7 @@ fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) stringResource(R.string.setup_speech_android_short) else MOONSHINE
-    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel(LocalContext.current)
+    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.languageModels).shortLabel(LocalContext.current)
     return "$engine · $voice"
 }
 

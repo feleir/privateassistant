@@ -22,7 +22,8 @@ class ParityTest {
         val slot_logits_first: List<Float>,
     )
 
-    private val dir = File(System.getProperty("nlu.model") ?: "assets/nlu")
+    // The English pack's folder (nlu= in core's lang/en/pack.properties); Gradle passes it as nlu.model.
+    private val dir = File(System.getProperty("nlu.model") ?: "assets/nlu/en")
     private val fixtures: List<Fixture> = Json.decodeFromString(
         checkNotNull(javaClass.getResourceAsStream("/parity/parity.json")).use { it.readBytes().decodeToString() },
     )

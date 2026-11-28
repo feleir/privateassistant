@@ -19,6 +19,7 @@ import dev.privateassistant.app.drivers.PlaybackGuess
 import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.LiteRtLlmEngine
+import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
@@ -115,6 +116,12 @@ class AppGraph(context: Context) {
      */
     private val language = Languages.of(settings.value.home.language).also { Languages.use(it) }
 
+    /**
+     * The household language's models (docs/I18N-PLAN.md §2.6): the ids its pack.properties lists, from [ModelCatalog],
+     * with voice detection. Every model the app downloads, checks or loads is chosen through this.
+     */
+    val languageModels = LanguageModels.of(language)
+
     private fun clockFormatFor(key: String) =
         ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) }, pack = language)
 
@@ -134,6 +141,7 @@ class AppGraph(context: Context) {
         File(context.filesDir, "models"), scope, context.assets,
         appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
         text = ModelText.of(context.resources),
+        specs = languageModels.all,
     )
 
     val home = Home(scope, settings.value.home)
@@ -192,14 +200,14 @@ class AppGraph(context: Context) {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M v3 ([ModelCatalog.COMMAND]) fine-tuned on
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([LanguageModels.command], [ModelCatalog.COMMAND] for English) fine-tuned on
      * the compact format, for what the command model passes on. It is the only language model that picks tools; the
      * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness: with the v2 file
      * of the same layout, 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file
      * was converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      */
     private val commandEngine = LiteRtLlmEngine(
-        modelFile = { models.path(ModelCatalog.COMMAND).takeIf { models.isReady(ModelCatalog.COMMAND) } },
+        modelFile = { models.path(languageModels.command).takeIf { models.isReady(languageModels.command) } },
         cacheDir = context.cacheDir,
         // Measured on the CPU only.
         useGpu = { false },
@@ -219,7 +227,7 @@ class AppGraph(context: Context) {
      * once ever and restored from files in under 0.1 s after a restart.
      */
     val talker = LlamaCppEngine(
-        modelFile = { models.path(ModelCatalog.TALKER).takeIf { models.isReady(ModelCatalog.TALKER) } },
+        modelFile = { models.path(languageModels.talker).takeIf { models.isReady(languageModels.talker) } },
         stateDir = File(context.filesDir, "llama-state"),
     )
 
@@ -256,8 +264,12 @@ class AppGraph(context: Context) {
     val replyWriter = ModelReplyWriter(talker, budgetMillis = 2_000)
 
 
-    /** The small command model shipped in assets/nlu (docs/NLU.md); loaded in the background at startup. */
-    val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("nlu/$name") } }
+    /**
+     * The small command model shipped in the assets (docs/NLU.md), in the language pack's folder (`nlu` in its
+     * pack.properties: `nlu/en` for English); loaded in the background at startup.
+     */
+    private val nluAssets = checkNotNull(language.nluAssets) { "${language.tag} names no command model folder (nlu in pack.properties)" }
+    val understanding = LazyUnderstanding { ModelUnderstanding.load { name -> context.assets.open("$nluAssets/$name") } }
 
     val assistant = Assistant(
         // Readings made while choosing among the recogniser's alternatives are reused for the request itself.
@@ -272,7 +284,7 @@ class AppGraph(context: Context) {
         context,
         // Read for every answer: a voice chosen in Settings speaks the next one.
         chosen = { settings.value.voiceChoice },
-        resolve = { choice -> speechRoute(choice, models::isReady, models::path) },
+        resolve = { choice -> speechRoute(choice, models::isReady, models::path, languageModels) },
         rate = { SpeakingSpeed.spoken(settings.value.speechRate) },
     )
 
@@ -290,6 +302,7 @@ class AppGraph(context: Context) {
 
     val voice = VoiceController(
         context, settings, models, speaker, scope,
+        languageModels = languageModels,
         wakeStore = wakeStore,
         // The recogniser's alternatives, read by the command model: "Blake" gives way to "play" (docs/SPEECH.md).
         choose = { hypotheses, addressed -> assistant.choose(hypotheses, addressed).index },
@@ -326,7 +339,7 @@ class AppGraph(context: Context) {
         reply
     }
 
-    val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore)
+    val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore, languageModels)
 
     /** Voice back by itself after an update, a reboot or a restart of the process (docs/SPEECH.md). */
     val voiceRestart = VoiceRestart(context, settings)
@@ -405,7 +418,7 @@ class AppGraph(context: Context) {
 
         // Voice starts working as soon as its last model finishes downloading.
         scope.launch {
-            models.states.map { s -> listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).all { s[it.id] == ModelState.Ready } }
+            models.states.map { s -> languageModels.voiceModels.all { s[it.id] == ModelState.Ready } }
                 .distinctUntilChanged()
                 .collect { ready -> if (ready && settings.value.voiceEnabled) voice.restart() }
         }
@@ -420,7 +433,7 @@ class AppGraph(context: Context) {
     private fun keepCommandTierLoaded() {
         scope.launch {
             combine(
-                models.states.map { it[ModelCatalog.COMMAND.id] == ModelState.Ready }.distinctUntilChanged(),
+                models.states.map { it[languageModels.command.id] == ModelState.Ready }.distinctUntilChanged(),
                 // The assistant's own instructions for this home, as each request builds them: the names of the
                 // lights, rooms, scenes and TV apps, and the routines (in the routines tool's description).
                 combine(home.devices, home.config, routines.store.routines) { devices, config, _ -> Assistant.systemPrompt(devices, TvApps.promptNames(config.tvApps)) },
@@ -448,7 +461,7 @@ class AppGraph(context: Context) {
     private fun keepTalkerLoaded() {
         scope.launch {
             combine(
-                models.states.map { it[ModelCatalog.TALKER.id] == ModelState.Ready },
+                models.states.map { it[languageModels.talker.id] == ModelState.Ready },
                 settings.settings.map { it.lookUpOnline || it.replyWithSmallModel },
             ) { ready, used -> ready && used }
                 .distinctUntilChanged()

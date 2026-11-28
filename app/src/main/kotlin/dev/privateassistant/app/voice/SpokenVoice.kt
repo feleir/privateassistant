@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.AppSettings
+import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelSpec
 import java.io.File
@@ -65,13 +66,16 @@ sealed interface SpeechRoute {
 
 /**
  * Where [choice] is spoken. A natural voice that is not installed (removed, its download failed or not finished, or
- * no longer in the catalog) falls back to the bundled one, and without that to the tablet's default voice.
+ * no longer in the catalog) or not one of the language's ([LanguageModels.voices]) falls back to the language's
+ * bundled one, and without that to the tablet's default voice.
  */
-fun speechRoute(choice: VoiceChoice, isReady: (ModelSpec) -> Boolean, path: (ModelSpec) -> File): SpeechRoute = when (choice) {
+fun speechRoute(
+    choice: VoiceChoice, isReady: (ModelSpec) -> Boolean, path: (ModelSpec) -> File, models: LanguageModels = LanguageModels.current,
+): SpeechRoute = when (choice) {
     is VoiceChoice.Tablet -> SpeechRoute.Tablet(choice.name)
     is VoiceChoice.Natural -> {
-        val wanted = ModelCatalog.naturalVoices.firstOrNull { it.spec.id == choice.modelId }?.spec
-        val spec = wanted?.takeIf(isReady) ?: ModelCatalog.TTS.takeIf(isReady)
+        val wanted = models.voices.firstOrNull { it.spec.id == choice.modelId }?.spec
+        val spec = wanted?.takeIf(isReady) ?: models.defaultVoice.spec.takeIf(isReady)
         if (spec != null) SpeechRoute.Natural(spec, path(spec)) else SpeechRoute.Tablet(null)
     }
 }

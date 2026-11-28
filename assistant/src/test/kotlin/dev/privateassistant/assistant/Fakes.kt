@@ -46,7 +46,7 @@ val commandModel: ModelUnderstanding by lazy { checkNotNull(ModelUnderstanding.s
 
 /** The intent table shipped next to the model. */
 val shippedTable: IntentTable by lazy {
-    IntentTable.parse(java.io.File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu not found" }, "intents.json").readText())
+    IntentTable.parse(java.io.File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }, "intents.json").readText())
 }
 
 /** An [Understanding] that returns scripted readings, with the shipped intent table. */

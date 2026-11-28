@@ -21,7 +21,7 @@ sentence ──► WordPiece tokenizer ──► BERT encoder (4 layers, 256 wid
 2. **Reading** (`assistant/Understanding.kt`): intent, slots (`target`, `level`, `amount`, `duration`,
    `label`, `tone`, `color`, `scene`, `app`, `place`, `day`, `device`) and a confidence: the lower of
    the intent probability and the least certain token's tag probability.
-3. **Planning** (`assistant/CommandPlanner.kt`) uses only data: the row of `nlu/assets/nlu/intents.json`
+3. **Planning** (`assistant/CommandPlanner.kt`) uses only data: the row of `nlu/assets/nlu/en/intents.json`
    for the intent, the slot values the model extracted, the home's real names through `EntityResolver`,
    and the previous command. Slot values are converted by small tested functions (`SlotValues`:
    "forty percent" → 40, "an hour and a half" → 5400 s, "warmer" → warm, "seven thirty" → 07:30).
@@ -116,8 +116,14 @@ nlu/train.sh                                   # about 10 minutes on 4 idle CPU 
 `train.sh` makes a virtualenv with the pinned packages (`nlu/requirements.txt`), downloads CLINC150
 at a pinned revision (checked by SHA-256), generates the data (`train/generate.py`, seed 13),
 fine-tunes `google/bert_uncased_L-4_H-256_A-4` (`train/train.py`, deterministic kernels) and writes
-`nlu/assets/nlu/model.bin`, `vocab.txt` and the Kotlin parity fixtures (`train/export.py`). The app
+`nlu/assets/nlu/en/model.bin`, `vocab.txt` and the Kotlin parity fixtures (`train/export.py`). The app
 packages `nlu/assets` as assets; JVM tests and the evaluation read the same files.
+
+The folder is the English language pack's: each pack names its command model's folder as `nlu=<folder>` in
+`core/src/main/resources/lang/<tag>/pack.properties` (`nlu=nlu/en`), and the app, the Gradle test and evaluation
+tasks (through the root `build.gradle.kts`) and `ModelUnderstanding.findModelDir` read it from there
+(docs/I18N-PLAN.md, phase 0.7). A model for another language goes in `nlu/assets/nlu/<tag>/`; train it with
+`NLU_ASSETS=$PWD/nlu/assets/nlu/<tag> nlu/train.sh` and that language's templates.
 
 The pins need Python 3.11-3.14. `train.sh` uses `NLU_PYTHON` if set, else uv's managed 3.12, else
 `python3.12`/`3.13`/`3.11`/`python3`, and stops if the interpreter is too old or, on Apple silicon,
@@ -141,7 +147,7 @@ NLU_WORK=/tmp/nlu NLU_SCALE=0.05 NLU_EPOCHS=1 NLU_ASSETS=/tmp/nlu/assets NLU_FIX
    add one in `generate.py` (and its slot name in `grammar.py`'s `SLOT_OF`). Remove matching
    sentences from `OTHER`, and the matching CLINC150 intents from `CLINC_EXCLUDE_IDS`'s complement
    (they are "other" otherwise). Give it a count in `COUNTS`.
-2. Add its row to `nlu/assets/nlu/intents.json`, e.g.
+2. Add its row to `nlu/assets/nlu/en/intents.json`, e.g.
    `"alarm_set": {"tool": "alarm", "args": {"action": "set"}, "slots": {"time": {"arg": "time", "as": "clock_said", "required": true}}}`
    (converters: `text`, `percent`, `step`, `count`, `seconds`, `minutes`, `clock_time`, `clock_said`,
    `day_said`, `repeat_said`, `duration_said`, `list_name`, `white_tone`, `color`, `day`, `scene`,

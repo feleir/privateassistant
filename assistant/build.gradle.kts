@@ -21,7 +21,8 @@ dependencies {
     testImplementation(libs.coroutines.test)
 }
 
-val nluModel = rootProject.layout.projectDirectory.dir("nlu/assets/nlu").asFile.path
+// The default pack's command model (nlu/assets/nlu/en; the root build reads the folder from lang/en/pack.properties).
+val nluModel = rootProject.extra["defaultNluModel"] as String
 
 tasks.test {
     systemProperty("nlu.model", nluModel)

@@ -31,7 +31,7 @@ import kotlin.test.assertIs
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TvNamedLightsTest {
-    private val dataDir = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu not found" }, "../../data")
+    private val dataDir = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }, "../../../data")
     private val owner: Pair<List<Device>, HomeConfig> by lazy { HomeFile.load(File(dataDir, "tv-names-home.json")) }
 
     private class Rig(scope: TestScope, devices: List<Device>, config: HomeConfig) {
