@@ -102,4 +102,22 @@ Language model through llmeval. The task's working directory is `llmeval/`.
 
 ## Uses
 
-Not scored yet. Record each use here with the date, the decision it served and only the totals read, as for blind set 3.
+Record each use here with the date, the decision it served and only the totals read, as for blind set 3.
+
+**Use 1: 28 November 2026.** Decided whether to ship command model iteration 13 and FunctionGemma v5. Only totals and
+per-category counts were read; no failures. Ten of the 208 sentences, all short (three acknowledgements), also occur in
+data v5's training file, which was generated before this set existed. "Clean" leaves those ten out.
+
+| Right / wrong actions | All 208 | Clean 198 |
+|---|---|---|
+| Command model alone, iteration 12 | 138 passed; 2 in-domain / 5 do-nothing | – |
+| Command model alone, iteration 13 | 140 passed; 1 in-domain / 6 do-nothing | – |
+| Whole stack, iteration 12 + fg-v4 | 159 / 12 | 150 / 12 |
+| Whole stack, iteration 13 + fg-v4 | 161 / 12 | 152 / 12 |
+| Whole stack, iteration 13 + fg-v5 | 169 / 13 | 160 / 13 |
+
+**Decisions:**
+- Iteration 13 is shipped: it is equal or better here.
+- fg-v5 is not shipped: it is one wrong action worse here, and also on blind sets 2 and 3 combined and on the built-in
+  set (docs/MODEL-PLAN.md, data v5).
+

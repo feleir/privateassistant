@@ -305,6 +305,12 @@ the freezer" is now `other` too, so FunctionGemma answers it. Blind set 1 has 4 
 and blind set 3 5 fewer passes. These are totals only: no blind sentence or failure was read, and nothing was tuned on
 them. Across the three blind sets the wrong actions go from 25 to 26 and the passes from 483 to 481.
 
+
+**Blind set 4 (28 November, the round's judge):** whole stack with fg-v4, iteration 12 → 13: 159 / 12 → 161 / 12 right
+/ wrong actions (clean 198: 150 / 12 → 152 / 12). Command model alone: 138 → 140 passed, wrong actions 7 → 7. With
+blind sets 1–3 slightly worse and set 4 slightly better, **iteration 13 is shipped**: the readable sets and the remarks
+dev list (12 → 2 wrong actions) decide (eval-blind4/README.md, "Uses").
+
 ### "Everything except" and "the other rooms" passed on (iteration 12, shipped, 27 November)
 
 Iteration 10 acted on two kinds of request that only the language model can answer (several rooms, one call each,

@@ -981,6 +981,12 @@ What it gets newly wrong, on the built-in and non-blind sets:
 Reports are in `~/.cache/privateassistant-finetune/runs/llmeval5-fg-v{4,5}-*`, and the dev answers in
 `runs/fg-v5-dev{4,5}.txt` and `runs/fg-v4-dev5.txt`.
 
+
+**Blind set 4 (28 November):** whole stack with iteration 13: fg-v4 161 / 12, fg-v5 169 / 13 right / wrong
+actions (clean 198: 152 / 12 against 160 / 13). v5 answers more but acts wrongly once more, as on blind sets 2 + 3
+and the built-in set, so **fg-v4 stays pinned**. The new mistakes listed above are the data v6 list
+(eval-blind4/README.md, "Uses").
+
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
 The owner's target pipeline is: command model, then FunctionGemma 270M (fine-tuned, kept loaded) for the tool calls,
