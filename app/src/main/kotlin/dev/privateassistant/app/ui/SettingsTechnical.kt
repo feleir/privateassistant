@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +41,7 @@ import dev.privateassistant.assistant.eval.EvalReport
 import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
 import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.core.NewsFeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -57,7 +62,7 @@ internal fun PrivacyPage(graph: AppGraph) {
     val hosts = remember(settings) { graph.allowedHosts.sorted() }
     for ((what, where) in listOf(
         "Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”" to "api.open-meteo.com, geocoding-api.open-meteo.com",
-        "News headlines: BBC News unless you change the feed under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
+        "News headlines: ${NewsFeeds.byUrl(settings.home.newsFeeds.firstOrNull())?.name ?: "the feed you entered"}, chosen under Advanced. Fetched only when you ask for the news" to hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { "none" },
         "General questions, only with “$LOOK_UP_ONLINE_TITLE” on (${if (settings.lookUpOnline) "on" else "off"}): the words of the question, nothing about you or your home" to "en.wikipedia.org",
         "Lights: once, when a Casambi network is added, to fetch its keys" to "api.casambi.com",
         "Downloads you start: speech models, voice, the reply model" to "github.com, huggingface.co and the download servers they hand over to",
@@ -98,14 +103,44 @@ internal fun AdvancedPage(graph: AppGraph) {
 
     Evaluation(graph)
 
-    SubHeading("News feed")
-    var feed by remember(settings.home.newsFeeds) { mutableStateOf(settings.home.newsFeeds.firstOrNull().orEmpty()) }
-    OutlinedTextField(value = feed, onValueChange = { feed = it.trim() }, label = { Text("Feed address (RSS or Atom, https)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    if (feed != settings.home.newsFeeds.firstOrNull().orEmpty() && feed.startsWith("https://")) {
-        QuietButton("Save feed") { graph.settings.update { it.copy(home = it.home.copy(newsFeeds = listOf(feed))) } }
-    }
+    NewsFeedSection(graph)
 
     UpdateCheckSection(graph)
+}
+
+/** Language tag → the name the list is headed with, in that language. */
+private val FEED_LANGUAGES = mapOf("en" to "English", "es-ES" to "Español (España)")
+
+/**
+ * The news feed: a publisher from [NewsFeeds], grouped by language, or a custom address checked as before. A stored
+ * address that is one of the list shows as that entry; any other shows as Custom, with its address in the field.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NewsFeedSection(graph: AppGraph) {
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val stored = settings.home.newsFeeds.firstOrNull().orEmpty()
+    val listed = NewsFeeds.byUrl(stored)
+    // Custom stays open once chosen, even before an address is saved.
+    var custom by remember(stored) { mutableStateOf(listed == null) }
+    fun use(url: String) = graph.settings.update { it.copy(home = it.home.copy(newsFeeds = listOf(url))) }
+
+    SubHeading("News feed")
+    for ((language, feeds) in NewsFeeds.byLanguage) {
+        Text(FEED_LANGUAGES[language] ?: language, style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary, modifier = Modifier.semantics { heading() })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (feed in feeds) ChoiceChip(feed.name, !custom && listed == feed, { custom = false; use(feed.url) })
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChoiceChip("Custom address…", custom, { custom = true })
+    }
+    if (custom) {
+        var feed by remember(stored) { mutableStateOf(if (listed == null) stored else "") }
+        OutlinedTextField(value = feed, onValueChange = { feed = it.trim() }, label = { Text("Feed address (RSS or Atom, https)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (feed != stored && NewsFeeds.isValidCustom(feed)) QuietButton("Save feed") { use(feed) }
+    }
+    Note("Headlines are fetched from the feed only when you ask for the news.")
 }
 
 /** Asks api.github.com for the latest release, only when the button is pressed. Never in the background. */

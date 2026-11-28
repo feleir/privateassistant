@@ -130,7 +130,8 @@ data class HomeConfig(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("useFahrenheit")
     val usMeasures: Boolean = false,
-    val newsFeeds: List<String> = listOf("https://feeds.bbci.co.uk/news/rss.xml"),
+    /** Feed addresses for "the news": one picked from [NewsFeeds] or typed in Settings → Advanced → News feed. */
+    val newsFeeds: List<String> = listOf(NewsFeeds.DEFAULT.url),
     /** The TV's apps as the household knows them, see [TvApps]. Their names are what voice and the remote use. */
     val tvApps: List<TvApp> = emptyList(),
 ) {

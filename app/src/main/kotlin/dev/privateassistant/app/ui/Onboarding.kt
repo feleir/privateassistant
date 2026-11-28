@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.core.NewsFeeds
 
 private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Looking things up", "Weather", "Home screen", "Ready")
 
@@ -101,7 +102,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
                     Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
                         "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
-                        "News headlines when you ask for them (BBC unless you change it)",
+                        "News headlines when you ask for them (${NewsFeeds.DEFAULT.name} unless you pick another in Settings)",
                         "Casambi, once, to fetch your lights' keys",
                         "General questions, looked up on Wikipedia, only while “$LOOK_UP_ONLINE_TITLE” is on (a later step asks)",
                         "Downloads you start yourself, such as a more accurate speech model",
