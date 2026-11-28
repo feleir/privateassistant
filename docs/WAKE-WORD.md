@@ -120,6 +120,53 @@ notice.
 
 ---
 
+## Other wake-word engines (compared 28 November 2026)
+
+The owner reported about 50 % of wakes caught in real use. The Mac harness (`voice-lab/wake_compare.py`) agrees once
+only its hard conditions are counted: the owner's takes, far away, with the TV 5 dB below or another voice, are caught
+65 % of the time (48 % far plus a voice), against 82 % over all ten conditions. Measured on the owner's 7 takes × 10
+conditions (196 trials) and on negatives: the owner's other clips (56), 300 confuser sentences, 1.8 h LibriSpeech
+(English) and 0.7 h FLEURS (Spanish).
+
+| Detector (beam 16 + catch-up unless stated) | Owner caught | Hard conditions | Confusers, false | False wakes/h, English / Spanish |
+|---|---|---|---|---|
+| Shipped model, bar 0.20 (today) | 161 (82 %) | 55/84 (65 %) | 4/300 | 0 / 1.45 |
+| Same, bar 0.15 / 0.10 | 161 / 162 | 55 / 56 | 4 | 0 / 1.45 |
+| **Shipped model, beam 32** | **173 (88 %)** | **67/84 (80 %)** | 8/300 | 0 / 2.9 |
+| Kroko English (sherpa-onnx, CC-BY-SA) | 172 (88 %) | 67/84 (80 %) | 9/300 | 0 / 0 |
+| sherpa-onnx zh-en 3M phone model | 185 (94 %) | 76/84 (90 %) | 8/300; **20/56 of the owner's other talk** | 0 / 0 |
+| Community openWakeWord "computer_v2" | about 70 % | 37–41/84 | 27–47/300 | 0.55 / 0 |
+| openWakeWord head trained with the owner's takes (on non-commercial data) | 182 (93 %) | 71/84 (85 %) | 4/300 | 0.55 / 0 |
+| Either fires: shipped model or that openWakeWord head | 189 (96 %) | 77/84 (92 %) | 8/300 | about 0.55 / 1.45 |
+
+- **The sensitivity slider barely matters:** bars 0.10–0.25 move 4 of 196 trials, because the phrase leaves the
+  search before the bar is reached.
+- **Beam 32** costs no measurable CPU, doubles Spanish false wakes (about 3 an hour of continuous read speech), and
+  needs the owner to teach again (profiles are tied to the beam).
+- **Licences:**
+  - **Ruled out:**
+    - DaVoice: closed engine; models "non-commercial proof-of-concept", not redistributable; an expiring licence
+      key.
+    - Picovoice Porcupine: its free tier ended on 30 June 2026; the AccessKey is checked online at every start;
+      the terms forbid third-party use.
+    - Sensory, Nyumaya: commercial.
+    - Snowboy, Mycroft Precise, Howl: dead.
+  - **openWakeWord:** code Apache-2.0; its pretrained models are CC BY-NC-SA, and the feature models' licence is
+    unconfirmed.
+  - **microWakeWord:** its training notebook says trained models are for non-commercial personal use.
+  - **The shipped GigaSpeech model:** tagged Apache-2.0, but GigaSpeech's terms say "non-commercial research".
+- **Spanish** (32 clips from macOS Spanish voices): "Oye Topo" is caught 29/32 on a community Spanish 3.3M
+  keyword-spotter (`jguerrisi/sherpa-onnx-kws-zipformer-es-3M-2026-08-08`, tagged Apache-2.0, MLS + Piper), with 0
+  false wakes on FLEURS. "Topo" alone is caught 12/32, and "Holi" 0/32. "Holi" is dropped.
+- **Plan, cheapest first:**
+  1. Kitchen-distance takes from the owner (with the TV on).
+  2. Beam 32.
+  3. A licence-clean openWakeWord "hey computer" head: CC BY / CC0 audio only, never ACAV100M. It runs on LiteRT
+     alongside sherpa-onnx, and either detector can wake the tablet; shadow mode first.
+  4. "Oye Topo" on the Spanish model when Spanish starts.
+  5. Later, a keyword-spotter retrained on CC BY / CC0 data, including Spanish-accented speakers. That also settles
+     the GigaSpeech terms question.
+
 ## Is a real fine-tune worth it?
 
 Not now. Beam 16 and the catch-up pass bring the owner to about 8 in 10 in hard conditions without new training. Do
