@@ -357,7 +357,7 @@ class LlamaCppEngine(
 
     companion object {
         /** The llama.cpp release this module is built and measured with (also in build.gradle.kts). */
-        const val LLAMA_CPP_TAG = "b12756"
+        const val LLAMA_CPP_TAG = "v1.1.0"
         private const val STATE_VERSION = 1
         private const val STATE_PREFIX = "llama-prefix-"
         private val MAGIC = "PALLAMA1".toByteArray()

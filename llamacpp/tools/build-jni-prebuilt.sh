@@ -6,9 +6,10 @@
 #
 #   llamacpp/tools/build-jni-prebuilt.sh LLAMA_SRC PREBUILT_DIR LIBC_SO OUT_DIR
 #
-#   LLAMA_SRC     llama.cpp source at the pinned tag (b12756), for llama.h and ggml-backend.h
-#   PREBUILT_DIR  llama-b12756-bin-android-arm64 (gh release download b12756 --repo ggml-org/llama.cpp
-#                 -p 'llama-b12756-bin-android-arm64.tar.gz'), for libllama.so, libggml.so, libggml-base.so
+#   LLAMA_SRC     llama.cpp source at the pinned tag (v1.1.0), for llama.h and ggml-backend.h
+#   PREBUILT_DIR  llama-b12774-bin-android-arm64 (gh release download b12774 --repo ggml-org/llama.cpp
+#                 -p 'llama-b12774-bin-android-arm64.tar.gz'), for libllama.so, libggml.so, libggml-base.so;
+#                 release v1.1.0 has no binaries of its own, they are on build b12774, the same commit
 #   LIBC_SO       the tablet's libc.so to link against (adb pull /apex/com.android.runtime/lib64/bionic/libc.so)
 #   OUT_DIR       where libpa_llama.so goes
 #
