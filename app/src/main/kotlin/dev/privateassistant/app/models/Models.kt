@@ -173,24 +173,25 @@ object ModelCatalog {
         NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0", lineage = FROM_LESSAC),
     )
     /**
-     * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 1 (`talker-v1.gguf`, "The
-     * fine-tune, round 1"), Q8_0, run by llama.cpp (`:llamacpp`). It words the answer to a general question from the
+     * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 2 (`talker-v2.gguf`, "The
+     * fine-tune, round 2": lookups on the intro's first paragraph, declines on related but wrong pages), Q8_0, run by llama.cpp (`:llamacpp`). It words the answer to a general question from the
      * looked-up Wikipedia text (ModelLookupAnswerer) and, when Settings → Tablet & privacy → Advanced → "Word replies
      * with the talker" is on, the spoken reply after the tools ran or to an acknowledgement (ModelReplyWriter). Both
      * are checked against what it was given, and the fixed sentences are spoken otherwise. Optional: without it a
      * looked-up answer is the start of the summary. It was trained on the app's prompts as they are (ReplyWriter.kt,
      * LookupAnswers.kt): change them and it needs retraining.
      *
-     * It replaced Qwen's untrained Q8_0 file (`Qwen3-0.6B-Q8_0.gguf`, 639,446,688 bytes, `9465e63a…bb031`), which a
-     * tablet still holding it reports as an earlier version until the new file is installed over it. The file is not
+     * It replaced round 1 (`talker-v1.gguf`, the same 639,446,976 bytes, `deec01cc…a2cd`), which replaced Qwen's untrained
+     * Q8_0 file (`Qwen3-0.6B-Q8_0.gguf`, 639,446,688 bytes, `9465e63a…bb031`). A tablet still holding either reports it as
+     * an earlier version (its marker holds the other hash) until the new file is installed over it. The file is not
      * hosted anywhere (and must not be uploaded), so Download fails with a note, and it is installed with "From file"
      * or by copying it to `files/models/talker.gguf` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val TALKER = ModelSpec(
         "talker", "Talker model", "Qwen3-0.6B, fine-tuned for this assistant. Optional: words Wikipedia answers, and replies if you switch that on",
-        notHosted("talker-v1.gguf"),
+        notHosted("talker-v2.gguf"),
         ModelKind.FILE, "talker.gguf", 639, false,
-        sha256 = "deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", sizeBytes = 639_446_976L,
+        sha256 = "6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b", sizeBytes = 639_446_976L,
     )
 
     /**

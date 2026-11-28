@@ -212,12 +212,12 @@ To remove it, Settings → Remove, or delete `files/models/command.litertlm` and
 
 `DeviceBenchmark#languageModel` runs the app's own route, so with this file installed it measures FunctionGemma as the command tier (its first report line says whether the tier is installed); use `-e skipUnderstanding false` for the whole stack.
 
-### Installing the talker (talker-v1, our Qwen3-0.6B fine-tune)
+### Installing the talker (talker-v2, our Qwen3-0.6B fine-tune)
 
-The talker ([TALKER.md](TALKER.md), "The fine-tune, round 1") is our own fine-tune of Qwen3-0.6B and is not hosted anywhere (never upload it), so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop, the way the command tier is installed above. It is `talker-v1.gguf` (639,446,976 bytes, SHA-256 `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd`, pinned in `ModelCatalog.TALKER`); on the owner's Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v1.gguf`. It replaced Qwen's untrained `Qwen3-0.6B-Q8_0.gguf` (639,446,688 bytes, `9465e63a…bb031`).
+The talker ([TALKER.md](TALKER.md), "The fine-tune, round 2") is our own fine-tune of Qwen3-0.6B and is not hosted anywhere (never upload it), so its Download button in Settings fails with "This file is not available for download yet". Install it from the laptop, the way the command tier is installed above. It is `talker-v2.gguf` (639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b`, pinned in `ModelCatalog.TALKER`); on the owner's Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`. It replaced round 1's `talker-v1.gguf` (the same size, `deec01cc…a2cd`), which replaced Qwen's untrained `Qwen3-0.6B-Q8_0.gguf` (639,446,688 bytes, `9465e63a…bb031`).
 
 ```
-F=~/.cache/privateassistant-finetune/talker/runs/talker-v1.gguf
+F=~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf
 shasum -a 256 $F
 adb push $F /data/local/tmp/talker.gguf
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
@@ -226,7 +226,7 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-As for the command tier, no marker is needed: at start the app checks a file of the pinned size once (a few seconds), writes the marker and treats it as installed. A tablet that still holds Qwen's file, downloaded by an earlier build, shows "The talker model in models/talker.gguf is an earlier version, so it is not used." under Settings → Tablet & privacy → Downloads → Talker model, and the talker does nothing (lookups read the start of the summary) until the new file is copied over it. Any other file shows "…is not the expected talker model…" and is left in place. On a tablet without adb, Downloads → Talker model → **From file** does the same from a copy on the tablet. The saved instruction states in `files/llama-state` were made with Qwen's file and are not reused: the first start with the new file shows `COMPUTED` in the `Talker` log line below, `FILE` after that.
+As for the command tier, no marker is needed: at start the app checks a file of the pinned size once (a few seconds), writes the marker and treats it as installed. A tablet that still holds talker-v1 or Qwen's file, installed by an earlier build, shows "The talker model in models/talker.gguf is an earlier version, so it is not used." under Settings → Tablet & privacy → Downloads → Talker model, and the talker does nothing (lookups read the start of the summary) until the new file is copied over it. Any other file shows "…is not the expected talker model…" and is left in place. On a tablet without adb, Downloads → Talker model → **From file** does the same from a copy on the tablet. The saved instruction states in `files/llama-state` were made with the earlier file (keyed by its size and date) and are not reused: the first start with the new file shows `COMPUTED` in the `Talker` log line below, `FILE` after that.
 
 It loads only while it has a job: "Look things up online" on (Settings → Tablet & privacy → Privacy), or Settings → Tablet & privacy → Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …` (`COMPUTED` the first time, `FILE` after a restart). A general question with lookups on is then answered "Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that." when the article doesn't answer it.
 
