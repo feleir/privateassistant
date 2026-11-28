@@ -64,11 +64,38 @@ object CompactFormat {
         return parts.joinToString(" ")
     }
 
-    // TODO(0.6b): the short prompt (SHORT_PROMPT_START, shortPrompt's first line, the name labels) moves to
-    //  lang/<tag>/prompts.properties with the other prompts, after the running talker training round.
-
     /** How [shortPrompt] begins, so a recorded session can be told apart from a chat one. */
     const val SHORT_PROMPT_START = "Home commands:"
+
+    /**
+     * The short prompt's first line. Like [Labels], it is the same in every language and not in the language pack
+     * (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)"): FunctionGemma learned it as a trigger; it names the answer format,
+     * whose words (`none`, `ask(…)`, `chat`, the tools and their values) are the same in every language; and
+     * [CompactEngine.isCommandPrompt] reads it back. A new language's FunctionGemma is trained on the same frame, with the
+     * household's names, requests and time line in its own language.
+     */
+    const val SHORT_PROMPT_FIRST_LINE = "$SHORT_PROMPT_START answer with command lines (tool key=value), or none, ask(question) or chat."
+
+    /**
+     * The labels of the home's names, which [Assistant.systemPrompt] writes and [shortPrompt] and [CompactEngine] take
+     * the lines back by ([NAME_LINES]). The same in every language, like [SHORT_PROMPT_FIRST_LINE].
+     */
+    object Labels {
+        const val LIGHTS = "Lights:"
+        const val GROUPS = "Light groups:"
+        const val ROOMS = "Rooms:"
+        const val SCENES = "Scenes:"
+        const val ONE_TV = "There is one TV."
+        const val NO_TV = "There is no TV."
+        const val TV_APPS = "TV apps:"
+        const val ROUTINES = "Routines:"
+
+        /** How [ONE_TV] and [NO_TV] begin. */
+        const val TV = "There is"
+    }
+
+    /** How the lines of [Assistant.systemPrompt] that name the home begin. */
+    val NAME_LINES = listOf(Labels.LIGHTS, Labels.GROUPS, Labels.ROOMS, Labels.SCENES, Labels.TV, Labels.TV_APPS)
 
     /**
      * About 150 tokens for a fine-tuned model: one line naming the four kinds of answer, then the home's own
@@ -76,9 +103,9 @@ object CompactFormat {
      * declarations and no examples: the fine-tune teaches the tools and the format.
      */
     fun shortPrompt(systemPrompt: String, specs: List<ToolSpec>): String = buildString {
-        append(SHORT_PROMPT_START).append(" answer with command lines (tool key=value), or none, ask(question) or chat.\n")
+        append(SHORT_PROMPT_FIRST_LINE).append('\n')
         for (line in systemPrompt.lines()) if (NAME_LINES.any { line.startsWith(it) }) append(line.trim()).append('\n')
-        routines(specs).takeIf { it.isNotEmpty() }?.let { append("Routines: ").append(it.joinToString(", ")).append('\n') }
+        routines(specs).takeIf { it.isNotEmpty() }?.let { append(Labels.ROUTINES).append(' ').append(it.joinToString(", ")).append('\n') }
     }
 
     /** The household's routine names, as the routines tool lists them in its description (owner's data, not parsing a request). */
@@ -87,8 +114,6 @@ object CompactFormat {
         if ("Routines: " !in description) return emptyList()
         return description.substringAfter("Routines: ").trim().removeSuffix(".").split(", ").map { it.trim() }.filter { it.isNotEmpty() }
     }
-
-    private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 
     /** A value holding ` word=` would be split there by the parser. */
     private val KEY_INSIDE = Regex("""(?<![\S])[a-z_]+=""")

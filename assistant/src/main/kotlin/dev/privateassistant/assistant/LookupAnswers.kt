@@ -1,5 +1,6 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.i18n.Prompts
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
@@ -220,14 +221,20 @@ class ModelLookupAnswerer(
          */
         val DECLINE: String get() = Say.Lookup.decline()
 
-        // TODO(0.6b): these instructions and request()'s labels move to lang/<tag>/prompts.properties once the talker
-        //  training round is done (finetune/talker_data.py reads them from this file).
         /**
          * Fixed, so an engine processes it once and reuses it. The prompt measured on the tablet (docs/MODEL-PLAN.md,
-         * "The talker chosen, and the llama.cpp engine"); the fine-tune is trained on it.
+         * "The talker chosen, and the llama.cpp engine"); the fine-tune is trained on it. It is the language pack's
+         * `lookup.system`, with [DECLINE] in it: one sentence, in one place, for the prompt and the guard.
          */
-        val INSTRUCTIONS: String get() = "You are the voice assistant on a kitchen tablet. Answer the question in at most two short spoken sentences, " +
-            "using only the text given. If the text does not answer the question, say \"$DECLINE\" No lists, no markdown."
+        val INSTRUCTIONS: String get() = Prompts.current.lookupSystem(DECLINE)
+
+        /**
+         * The labels of a request ([request]). The same in every language and not in the language pack (docs/I18N-PLAN.md
+         * §2.5, "Done (phase 0.6b)"): the talker learned them as structure, [LookupGuard.clean] reads them back, and the
+         * training scripts (`finetune/talker_*.py`) write them.
+         */
+        const val QUESTION = "Question:"
+        const val TEXT = "Text:"
 
 
         /** How every looked-up answer begins, so the listener knows where it is from. */
@@ -251,7 +258,7 @@ class ModelLookupAnswerer(
         /** The most of a summary the model reads: about 200 words, the start of the article. */
         const val MAX_TEXT_CHARS = 1_200
 
-        fun request(question: String, article: Article): String = "Question: ${question.trim()}\nText: ${shorten(article.extract)}"
+        fun request(question: String, article: Article): String = "$QUESTION ${question.trim()}\n$TEXT ${shorten(article.extract)}"
 
         /** The summary up to [MAX_TEXT_CHARS], cut after a sentence when there is one to cut after. */
         fun shorten(extract: String): String {

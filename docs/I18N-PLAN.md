@@ -228,7 +228,9 @@ room icons still hold theirs.
 
 **Since phase 0.6a** the guards' words (`ReplyGuard`, `LookupGuard`), the summary's abbreviations and "may refer to",
 and the ranking's function words and endings (`LookupLanguage`) are the English pack's data (`lang/en/guards.json`,
-`lookup.json`; §2.5, "Done"). The prompts, the labels and the Wikipedia host are still in code; the prompts move in 0.6b.
+`lookup.json`; §2.5, "Done"). **Since phase 0.6b** the prompts' instructions are the pack's (`lang/en/prompts.properties`)
+and the labels stay in code, the same for every language (§2.5, "Done (phase 0.6b)"). The Wikipedia host is still in
+code.
 
 ### 1.10 Tests, docs and screenshots
 
@@ -309,7 +311,7 @@ and inside the APK. A Spanish pack would be `lang/es-ES/`. The folder holds only
 | `pack.properties` | 0.2 (exists; models 0.7) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first; the app's `LanguageModels`) and `nlu=<asset folder>` (`nlu/en`). Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
 | `replies.properties` | 0.4 (exists) | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)`; the format and keys: §2.4, "Done" |
 | `values.json`, `guards.json`, `lookup.json`, `speech.json` | 0.6a (exist) | `Words` (`core/.../i18n/Words.kt`): one JSON object each, a table per top-level key, decoded into the shapes `Words.kt` declares; the format and every key: §2.5, "Done (phase 0.6a)" |
-| `prompts.properties` | 0.6b | the talker's and FunctionGemma's prompts, through `pack.properties(PackFile.PROMPTS)`; not written yet (`TODO(0.6b)` beside each prompt) |
+| `prompts.properties` | 0.6b (exists) | `Prompts` (`core/.../i18n/Prompts.kt`) through `pack.properties(PackFile.PROMPTS)`: the parts of the models' prompts a language translates; the keys and what stays in code: §2.5, "Done (phase 0.6b)" |
 
 **The setting.** `HomeConfig.language: String = "en"` is the first field of `HomeConfig`. A file saved before it
 existed loads as English. A tag this version has no pack for is kept as saved and read as English (tested in
@@ -326,11 +328,12 @@ Its hooks already run once English has the file:
 - 0.4 (done): the same reply keys in every pack, each parsed by `ReplyFormat` with the same placeholders;
 - 0.6a (done): the same JSON tables with the same entries, none of them empty, and each pack loaded through its
   readers (§2.5, "Done (phase 0.6a)");
-- 0.6b: the same prompt keys, once English has `prompts.properties`;
+- 0.6b (done): the same prompt keys in every pack, none blank, each parsed by `ReplyFormat` with English's
+  placeholders, all plain values (§2.5, "Done (phase 0.6b)");
 - 0.7 (done): every role named, the same roles in every pack, and each pack's `nlu` folder holding its three files;
   the ids checked against `ModelCatalog`, with the pack's language, in `:app` (§2.6, "Done (phase 0.7)").
 
-`TODO(0.6b)` in the test marks what is left (0.4's, 0.6a's and 0.7's are done): the prompts.
+Every hook is now filled; no `TODO(0.6b)` is left in the code.
 
 **Speech.** `SpeechEngine.language(locale, pack)` and `AndroidSpeech(context, pack)` take the tag from the pack.
 `AppGraph` passes `Languages.of(settings.home.language)`, read at start. English gives exactly the tags it gave before.
@@ -577,7 +580,8 @@ before; the screenshots did not change.
   (`ReplyFormat.number`) and the recogniser's confidences in the list of what it heard. Digit grouping is unchanged:
   nothing spoken is grouped, and the model sizes on screen stay `%,d` in `Locale.ROOT`.
 - **The prompt's date** (`Assistant.timePreamble`, "Now: Saturday 28 November 2026, 18:25") keeps its pattern, which is
-  model input, and takes its names from `ClockFormat.current.locale`; the pattern moves with the prompts (0.6b).
+  model input, and takes its names from `ClockFormat.current.locale`; the pattern moved with the prompts (0.6b:
+  `command.time_pattern`).
 - **`Info.kt`'s 12-hour time** had already gone: "what time is it" follows the clock setting (decision 8).
 - **Still English and not dates:** "yesterday", "as of" and "Rain" in `weatherLine`/`forecastTime` (they wait for
   string resources the JVM tests can call), technical logs (the heard-log export, wake thresholds), the voice names'
@@ -660,10 +664,9 @@ user says for the recording.
 - **Lists, routines and TV apps** (`Lists.kt`, `Routines.kt`, `TvApps.kt` fillers, the built-in routines' names and
   phrases, `RoutineEngine.clause`), the Wikipedia host and geocoding's `language=en`, the room icons' words: not on
   0.6's list either, and left for the step that needs them.
-- **Prompts** (0.6b): `Assistant.systemPrompt` and `timePreamble`'s label, `CompactFormat`'s short prompt,
+- **Prompts** (0.6b, done below): `Assistant.systemPrompt` and `timePreamble`'s label, `CompactFormat`'s short prompt,
   `ModelReplyWriter.SYSTEM_PROMPT` with `plain()` and `render()`, and `ModelLookupAnswerer.INSTRUCTIONS` with
-  `request()` and `LookupGuard.clean`'s "Answer:". `finetune/talker_data.py` reads the talker's prompts from the Kotlin
-  sources, and a talker training round was running; each has a `TODO(0.6b)`.
+  `request()` and `LookupGuard.clean`'s "Answer:".
 
 **Checks.** `LanguagePackTest`: every pack has English's tables in each file, with the same entries, and no list, map
 or string empty at any depth (`everyPackHasTheDefaultPacksWordsAndPrompts`); every pack loads through `Words.load`,
@@ -681,6 +684,90 @@ what is missing or malformed). The tables hold words; where a language's grammar
 first, with tests. For Spanish: "veinticinco" can be one more entry in `numbers.units`, but "treinta y cinco" joins a
 ten and a unit with a word, which `Numbers` and `ClockWords` don't read yet; "de la tarde" after the hour fits
 `clock.pm` as a phrase.
+
+**Done (phase 0.6b, 28 November).** The prompts are in the pack, in the parts a language translates; the labels the
+code writes and reads back stay in code, the same for every language. Every prompt the models are given renders byte for
+byte as before (below).
+
+**The file.** `lang/en/prompts.properties`, read by `Prompts` (`core/.../i18n/Prompts.kt`) through
+`pack.properties(PackFile.PROMPTS)`. The syntax is `replies.properties`'s: `key=text`, `{name}` placeholders formatted
+by `ReplyFormat`, an apostrophe plain, `\n` a new line, a line ending in `\` continued on the next (whose leading spaces
+are dropped). Values are put in as they are, so braces in what the user said are never read as placeholders.
+`Prompts.current` follows `Languages.current`, as `Words.current` does; a key a pack lacks is written in English, as a
+reply is. Each key has a typed function (`Prompts.current.replySystem()`, `lookupSystem(decline)`), and
+`Prompts.KEYS` lists every key with its placeholders.
+
+| Key | Placeholders | Read by | Model |
+|---|---|---|---|
+| `command.system` | | `Assistant.systemPrompt`: the instructions before the home's names (measured on Gemma 4, variant v4) | a general model, the native training data; FunctionGemma is given only the name lines |
+| `command.time`, `command.time_pattern` | `{time}` | `Assistant.timePreamble`: "Now: Saturday 28 November 2026, 18:25" (the names from the locale, 0.5) | FunctionGemma v4 |
+| `command.earlier`, `command.user`, `command.you`, `command.request` | `{text}` | `LlmPrompt.firstTurn`: "Earlier in this conversation:", "User: …", "You: …", "Request: …" | FunctionGemma v4 |
+| `command.read_out_result`, `command.read_out_lookup` | `{tools}` | `Assistant.readOutNote`: "(I read out the result of get_news.)", "(I read out an answer looked up online.)", in the history in place of outside text | FunctionGemma |
+| `chat.system` | | `CompactEngine.CHAT_PROMPT`, a `chat` hand-over to a chat model (llmeval's `--chat-model`) | a general model |
+| `reply.system` | | `ModelReplyWriter.SYSTEM_PROMPT`: instructions and two examples | talker-v1 |
+| `reply.plain` | `{request}`, `{report}` | `ModelReplyWriter.plain` (`--prompting plain`) | the talker, when measured that way |
+| `lookup.system` | `{decline}` | `ModelLookupAnswerer.INSTRUCTIONS` | talker-v1 |
+
+**What a new language translates:** everything in the file. Its FunctionGemma and talker are trained on its own pack's
+texts (decision 10), and the generators render through the same code in the pack `--language` chooses. The decline has
+one source: `lookup.system`'s `{decline}` is `replies.properties`' `lookup.decline`, which `LookupGuard.declines` also
+compares with. `command.time_pattern` is the language's date order ("EEEE d 'de' MMMM 'de' yyyy" in Spanish, say).
+
+**What stays fixed, in code, for every language**, because a model learned it as structure and the code writes it,
+reads it back or both:
+
+| Fixed | Where | Why |
+|---|---|---|
+| The short prompt's first line, "Home commands: answer with command lines (tool key=value), or none, ask(question) or chat." | `CompactFormat.SHORT_PROMPT_FIRST_LINE` | The plan's learned trigger: FunctionGemma 270M is fine-tuned on it, not instructed by it. It names the answer format, whose words (`none`, `ask(…)`, `chat`, the tools, their keys and enum values) are the same in every language. `CompactEngine.isCommandPrompt` reads it back. A new language's FunctionGemma can start from English's with the same frame |
+| The name labels "Lights:", "Light groups:", "Rooms:", "Scenes:", "There is one TV.", "There is no TV.", "TV apps:", and the short prompt's "Routines:" | `CompactFormat.Labels`, `NAME_LINES` | Part of the same trigger. `Assistant.systemPrompt` writes them, and `shortPrompt` and `CompactEngine` take the lines back by them; `TrainingData.systemPrompt` inserts the apps line after "There is one TV.". The names after them are the household's, in its language |
+| The talker's "Request:", "Results:", "done:", "failed:", "Reply:", "Example:" and "(Failed)" | `ModelReplyWriter.Labels` | talker-v1 learned them as structure; `ModelReplyWriter.clean` reads them back; `--reply-data` writes them into the training rows. A translated `reply.system` shows its examples with these labels (`PromptsGoldenTest.everyPacksReplyExamplesUseTheFixedLabels`) |
+| The lookup's "Question:", "Text:" | `ModelLookupAnswerer.QUESTION`, `TEXT` | The same, and `LookupGuard.clean` reads them back; `finetune/talker_*.py` write them too. "Answer:", which `LookupGuard.clean` drops, is never given to the model |
+
+Also unchanged, and outside the file: `CompactCalls.instructions` and its examples (the `--format compact` style for a
+model not trained on the format, Gemma 4, which is dropped) and the tools' descriptions (`ToolSpec`), which only a
+native or that style's model reads: they are the tool schema and move with the tools if a language needs them. llmeval's
+prompt variants (`Variants`) are a past experiment's fixed texts.
+
+**How training scripts get the prompts.** `llmeval --print-prompts DIR [--language en]` writes
+`reply.system.txt`, `lookup.system.txt` and `chat.system.txt`, the exact text (UTF-8, no new line added), rendered by the
+app's own code (`PromptFiles`; `PromptFilesTest` compares them with the golden copies). `finetune/README.md`, "The
+prompts", has the two lines `talker_data.py` switches to after the talker round merges; it still reads the Kotlin
+sources, and its lookup reader has been broken since 0.4. `talker_eval.py` and `llmeval/tools/lookup_top3.py` import
+from it. FunctionGemma's data never read the sources: `TrainingData` and `ReplyData` call `Assistant.systemPrompt`,
+`CompactFormat.shortPrompt`, `Assistant.timePreamble`, `LlmPrompt.firstTurn`, `ModelReplyWriter.render` and
+`ModelLookupAnswerer.request`. `--language` also chooses the pack (`Languages.use`).
+
+**Checks.**
+- `PromptsGoldenTest` (assistant) renders 21 prompts for fixed inputs and compares them byte for byte with
+  `assistant/src/test/resources/prompts/`, saved from the code before the move (commit e27c49b). They are: the
+  instructions with and without a TV, and empty; the short prompt with routines, without a TV, and empty; the time line;
+  the user turn with history, with the time only, and bare; the chat prompt; the reply prompt, a request, an
+  acknowledgement and `plain`; what the writer sends in each of its three promptings; the lookup instructions, a
+  shortened request, and what the answerer sends. The history notes are asserted exactly in `ContextTest` and
+  `ModelOutcomeTest`.
+- `PromptsTest` (core): English has exactly `Prompts.KEYS` with their placeholders, the time pattern formats in each
+  pack's locale, and the lookup prompt quotes the catalogue's decline.
+- `LanguagePackTest`'s 0.6b hook: every pack has English's prompt keys, none blank, each parsing with English's
+  placeholders, all plain.
+
+**Proof of no change.** The goldens pass unchanged after the move, and the `--print-prompts` files equal them (the reply
+prompt is also byte for byte what `talker_data.py`'s `kotlin_reply_prompt` read). With seed 7, `--generate-training 1500
+--format compact` is `eb2e50da…433b` before and after, as at 0.7; `--generate-dev 300` is unchanged
+(`67ec38b1…4190`, `817a5875…ab3f`); `:assistant:eval -Pfailures` prints the same report apart from latency. All tests
+pass, and no screenshot changed.
+
+**The generator's clock (fixed with 0.6b).** The training-data sandbox read the wall clock: `TrainingData.Sandbox`'s
+timers and agenda used `System.currentTimeMillis` and the Mac's time zone, and `TimerTool`'s "time left" read
+`System.currentTimeMillis` whatever its `TimerManager`'s clock was (so `ReplyData`'s fixed clock gave "0 seconds left").
+Now `TimerTool` asks its manager (`TimerManager.secondsLeft`, on the app's `AppClock` as before), and the sandbox runs on
+its time tool's moment, 14 March 2026 18:25 UTC (`Sandbox.SANDBOX_NOW`). Two runs with the same seed are byte-identical,
+also a minute apart. The native and reply data changed once, only in those values:
+- `--generate-training 1500` (native), seed 7: `0f012287…cbad4` → `e093bec3…e007`; 14 of 1,500 rows ("29 minutes 59
+  seconds left" → "30 minutes left"; "feed the cat at 13:51", the Mac's time, → "at 19:05"; "at 15:00" → "tomorrow at
+  3:00", the tool's next 3 o'clock after 18:25);
+- `--reply-data 1500`, seed 7: `fc50835a…aea30` → `0c50aea3…e6d5`; 4 of 1,500 cases ("0 seconds left" → "7 minutes
+  left");
+- also identical twice, a minute apart: native 5,000 and reply 3,000 rows on seed 3.
 
 ### 2.6 Models and downloads per language
 
@@ -763,8 +850,9 @@ training-data generator takes a phrase set. English is still the only pack; noth
     other seeds.
 
   The native and talker data were compared with the timers' time left and the listed reminders' clock times masked:
-  the generator's sandbox runs them on the wall clock, so even two runs of the old code differ there. Everything else
-  was compared byte for byte.
+  the generator's sandbox ran them on the wall clock, so even two runs of the old code differed there. Everything else
+  was compared byte for byte. (Fixed with 0.6b: the sandbox has a fixed clock, and the same seed gives the same bytes;
+  §2.5, "Done (phase 0.6b)".)
 - **How a new language plugs in its phrases.**
   - FunctionGemma and talker data: write `PhrasesXx : Phrases` (the compiler lists every member it still needs), add
     `"xx" to ::PhrasesXx` to `TrainingData.PHRASES`, and run the generator with `--language xx` (or
@@ -775,7 +863,7 @@ training-data generator takes a phrase set. English is still the only pack; noth
     `generate.py`. The command model is trained per language (§3.4), so its split is best made against the first
     real second language's templates module rather than guessed now. Its generated data was checked unchanged
     (`NLU_SCALE=0.05` and 1: the same `train.jsonl` and `val.jsonl`).
-  - Prompts stay in the Kotlin sources until 0.6b.
+  - Prompts: the generator renders them through the app's code in the chosen pack (0.6b, §2.5).
 
 ---
 
@@ -1061,7 +1149,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 | 0.4 | **Done** (§2.4, "Done"). The replies catalogue: `ReplyFormat` (`{name}`, plural with CLDR categories, select), typed keys in `Say`, 495 English replies in `lang/en/replies.properties` (444 from `core`, kitchen tables and weather words included; 29 from `assistant`; 22 from `app`: voice notices and driver errors); `intents.json` replies by key; `LanguagePackTest`'s keys and placeholders checked with the formatter. Training data and eval byte-identical | 3–5 d | agent |
 | 0.5 | **Done** (§2.5, "Done (phase 0.5)"). Locale-aware dates and numbers: `ClockFormat` writes dates (patterns from `values.json` `dates`), weekday and month names and decimals in the pack's locale, on screen and spoken; English byte-identical, no screenshot changed. `Info.kt`'s 12-hour time had already gone with the clock setting (decision 8) | 1 d | agent |
 | 0.6a | **Done** (§2.5, "Done (phase 0.6a)"). English value words, guard words, lookup and speech words into `lang/en/values.json`, `guards.json`, `lookup.json`, `speech.json`, read through `Words` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` and `food_safety` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `LookupLanguage`, `WakeCarriers`, `SpeechHints`, the reminders' "my" → "your"); `EntityResolver`'s labels and `TeachFlow`'s texts into `replies.properties`; `LanguagePackTest` loads each pack through its readers. Training data and eval byte-identical | 3–4 d | agent |
-| 0.6b | The prompts into `lang/en/prompts.properties`: `Assistant.systemPrompt` (and the time preamble's label), `CompactFormat`'s short prompt, `ModelReplyWriter.SYSTEM_PROMPT`, `ModelLookupAnswerer.INSTRUCTIONS` (`TODO(0.6b)` at each). After the talker training round: `finetune/talker_data.py` reads them from the Kotlin sources and must read the pack instead | 0.5 d | agent |
+| 0.6b | **Done** (§2.5, "Done (phase 0.6b)"). The prompts into `lang/en/prompts.properties` (13 keys, read through `Prompts`): `Assistant.systemPrompt`'s instructions, the time line and its pattern, `LlmPrompt.firstTurn`'s labels, the history notes, the chat prompt, `ModelReplyWriter.SYSTEM_PROMPT` and `plain()`, `ModelLookupAnswerer.INSTRUCTIONS` (the decline from `lookup.decline`). Fixed in code for every language: the short prompt's first line and name labels, the talker's request labels. `llmeval --print-prompts` for the training scripts (`talker_data.py` switches after the talker round: `finetune/README.md`). Rendered prompts byte-identical (`PromptsGoldenTest`). With it, the generator's sandbox got a fixed clock | 0.5 d | agent |
 | 0.7 | **Done** (§2.6, "Done (phase 0.7)"). `ModelSpec.language` (`any` for voice detection), English's models per role in `pack.properties`, chosen through `LanguageModels` (Downloads page, voices, wake word, recogniser, command tier, talker); `nlu/assets/nlu/en/`, read from the pack's `nlu`; `TrainingData.kt` split into the generator, `Phrases` and `PhrasesEn`, the data byte-identical for the same seed. `SpeechEngine.language()` from the pack was already 0.2's | 2–3 d | agent |
 | 0.8 | Docs: `docs/ADDING-A-LANGUAGE.md` (§6) written against the real code | 1 d | agent |
 | | **Total** | **16–23 agent-days** (about 2–3 weeks with parallel agents) | owner: 1 h (design and the 0.5 change) |

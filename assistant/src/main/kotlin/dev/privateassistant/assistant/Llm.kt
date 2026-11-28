@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.i18n.Prompts
 
 /**
  * What the model produced in one turn: text for the user, tool calls, or both. [outcome] marks a turn with no
@@ -83,19 +84,23 @@ interface LlmEngine {
  */
 class LlmUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** How the first user turn is written when an engine cannot keep history as separate messages. */
+/**
+ * How the first user turn is written when an engine cannot keep history as separate messages. The labels are the
+ * language pack's (`command.earlier`, `command.user`, `command.you`, `command.request`), which FunctionGemma was trained
+ * on in English.
+ */
 object LlmPrompt {
     fun firstTurn(userText: String, preamble: String?, history: List<LlmExchange>): String = buildString {
+        val prompts = Prompts.current
         if (history.isNotEmpty()) {
-            append("Earlier in this conversation:\n")
+            append(prompts.commandEarlier()).append('\n')
             for (h in history) {
-                append("User: ").append(h.user).append('\n')
-                append("You: ").append(h.assistant).append('\n')
+                append(prompts.commandUser(h.user)).append('\n')
+                append(prompts.commandYou(h.assistant)).append('\n')
             }
             append('\n')
         }
         if (!preamble.isNullOrBlank()) append(preamble.trim()).append('\n')
-        if (history.isNotEmpty() || !preamble.isNullOrBlank()) append("Request: ")
-        append(userText)
+        append(if (history.isNotEmpty() || !preamble.isNullOrBlank()) prompts.commandRequest(userText) else userText)
     }
 }

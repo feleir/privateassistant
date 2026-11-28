@@ -254,6 +254,8 @@ class ContextTest {
         // Nor does it come back as history in the next request.
         rig.say("tell me more")
         assertFalse(llm.histories.last().any { headline in it.assistant })
+        // What the model reads instead (model input: phase 0.6b's golden prompts).
+        assertEquals("(I read out the result of get_news.)", llm.histories.last().single().assistant)
     }
 
     @Test

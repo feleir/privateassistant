@@ -1,0 +1,2 @@
+Home commands: answer with command lines (tool key=value), or none, ask(question) or chat.
+There is no TV.

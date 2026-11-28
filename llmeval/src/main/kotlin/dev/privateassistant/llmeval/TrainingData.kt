@@ -64,6 +64,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import kotlin.random.Random
 
 /**
@@ -183,12 +184,14 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
 
     /**
      * The app's instructions for [devices], with the home's "TV apps:" line after the TV line, as the app
-     * gives the models the TV's installed apps. TODO(0.6b): the prompt's words are still English in the Kotlin sources.
+     * gives the models the TV's installed apps. The instructions are the language pack's (`command.system`), the labels
+     * [CompactFormat.Labels], the same in every language.
      */
     fun systemPrompt(devices: List<Device>, tvApps: List<String>): String {
         val base = Assistant.systemPrompt(devices)
-        if (tvApps.isEmpty() || "TV apps:" in base) return base
-        return base.replace("There is one TV.\n", "There is one TV.\nTV apps: ${tvApps.joinToString(", ")}\n")
+        val labels = CompactFormat.Labels
+        if (tvApps.isEmpty() || labels.TV_APPS in base) return base
+        return base.replace("${labels.ONE_TV}\n", "${labels.ONE_TV}\n${labels.TV_APPS} ${tvApps.joinToString(", ")}\n")
     }
 
     /** Routines of the home made by the last [home] call (routines live outside [Device]s). */
@@ -1263,15 +1266,19 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         val home = Home(scope, config).also { h -> drivers.forEach(h::addDriver) }
         private var registry: ToolRegistry? = null
         private val routineEngine = RoutineEngine(scope) { call -> registry?.invoke(call) ?: ToolResult(false, "Not ready.") }
-        private val agenda = Agenda(scope, TimerManager(scope))
+
+        // Timers, alarms and reminders run on the sandbox's fixed clock (SANDBOX_NOW, in UTC), the moment its time tool
+        // says, so a timer's time left and a reminder's clock time are the same on every run (they read the wall clock
+        // and the Mac's time zone until 28 November 2026).
+        private val agenda = Agenda(scope, TimerManager(scope, clock = { SANDBOX_MILLIS }), clock = { SANDBOX_MILLIS }, zone = { ZoneOffset.UTC })
 
         // The same tools, in the same order, as the evaluation's (assistant/.../eval/EvalRunner.kt), then the kitchen
         // tools as the app adds them (AppGraph); the evaluation has none of those, and none of its cases needs them.
         val tools = ToolRegistry(
             listOf(
-                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope)),
+                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope, clock = { SANDBOX_MILLIS })),
                 // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt); the tablet says what Settings chose.
-                TimeTool({ ClockFormat(ClockStyle.H12) }) { LocalDateTime.of(2026, 3, 14, 18, 25) },
+                TimeTool({ ClockFormat(ClockStyle.H12) }) { SANDBOX_NOW },
                 WeatherTool(home, WeatherProvider(HttpFetcher { "" })), NewsTool(home, NewsProvider(HttpFetcher { "" })),
                 RunRoutineTool(routineEngine) { routines.map { Routine(id = it.lowercase().replace(' ', '-'), name = it) } },
                 AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
@@ -1288,6 +1295,12 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
             override val devices = MutableStateFlow(list)
             override val status = MutableStateFlow(DriverStatus.CONNECTED)
             override suspend fun execute(deviceId: String, command: Command) {}
+        }
+
+        companion object {
+            /** The sandbox's moment: what its time tool says, and its timers', alarms' and reminders' clock (UTC). */
+            val SANDBOX_NOW: LocalDateTime = LocalDateTime.of(2026, 3, 14, 18, 25)
+            val SANDBOX_MILLIS: Long = SANDBOX_NOW.toInstant(ZoneOffset.UTC).toEpochMilli()
         }
     }
 

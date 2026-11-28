@@ -31,8 +31,9 @@ enum class PackFile(val fileName: String) {
     GUARDS("guards.json"),
 
     /**
-     * Phase 0.6b: the talker's reply and lookup instructions and examples, and FunctionGemma's prompt. Not written yet:
-     * the prompts are still in the Kotlin sources, which `finetune/talker_data.py` reads.
+     * Phase 0.6b: the parts of the models' prompts a language translates (the talker's reply and lookup instructions and
+     * examples, FunctionGemma's time line and request, a general model's instructions), `key=text` with `{name}`
+     * placeholders, read through [Prompts]. The labels the code reads back stay in code, the same for every language.
      */
     PROMPTS("prompts.properties"),
 
@@ -74,7 +75,7 @@ enum class ModelRole(val key: String) {
  * - **0.4** (replies): `properties(PackFile.REPLIES)`.
  * - **0.5** (dates, numbers): [locale], through `ClockFormat`. English's is [Locale.ENGLISH], as before.
  * - **0.6** (words, lookups, speech): [Words.of] reads `values.json`, `guards.json`, `lookup.json` and `speech.json`;
- *   0.6b adds `prompts.properties`.
+ *   0.6b: [Prompts.of] reads `prompts.properties`.
  * - **0.7** (models, speech): [models] (the app's `LanguageModels`), [nluAssets] (AppGraph's command model) and
  *   [recognizerTag].
  */

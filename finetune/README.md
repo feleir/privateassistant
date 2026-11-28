@@ -184,7 +184,7 @@ The talker (docs/TALKER.md) is fine-tuned on its two jobs in the exact text the 
 | `talker_wiki.py` | Article leads from Wikimedia's dump (`wikimedia/wikipedia` 20231101.en on Hugging Face, CC BY-SA), with a kitchen / general / other topic; the fixture's articles are never used. A local BM25 search over the leads stands in for the app's Wikipedia search. (The API returned HTTP 429 to anonymous clients even at one request per 1.5 s, and the tablet shares the address.) |
 | `talker_teacher.py`, `talker_teacher.sh` | A local teacher, Qwen's own Qwen3-4B GGUF (Apache 2.0; `TEACHER=` another GGUF, e.g. Qwen3-8B, which wrote the first 14 articles' questions) in llama-server on Metal under the GPU lock: 3 reply candidates per case; 3 answered and 3 unanswered questions per article; a judge ("does this text answer this question?"). |
 | `talker_pairs.py` | Question + text pairs and their labels: own (answer), nearmiss (same subject, decline only when the judge agrees), other (another category's article, decline), search (the local search's top hit, labelled by the judge); recases the teacher's lower-case answers from the summary. |
-| `talker_data.py` | The training rows (`prompt`, `target` ending in `<|im_end|>`) read by `train.py`; the instruction texts are read from the Kotlin sources. Acknowledgements ("thanks") get "You're welcome." with no results. |
+| `talker_data.py` | The training rows (`prompt`, `target` ending in `<|im_end|>`) read by `train.py`; the instruction texts are read from the Kotlin sources, until it switches to `llmeval --print-prompts` (below). Acknowledgements ("thanks") get "You're welcome." with no results. |
 | `talker_train.sh` | `train.py` LoRA under the GPU lock, then `talker_convert.sh`. |
 | `talker_convert.sh` | Merged checkpoint → GGUF Q8_0 with llama.cpp b12756's `convert_hf_to_gguf.py`; leaves out the tied `lm_head.weight`, so the file has Qwen's 310 tensors and size. |
 | `talker_eval.py`, `talker_score.py`, `talker_evaluate.sh` | The app's prompts and sampler through llama-server's raw `/completion`; the fixture (3 runs), `ReplyCases` (`llmeval --writer --llama-url`), and the dev splits, scored by the app's guards. |
@@ -260,6 +260,41 @@ finetune/talker_convert.sh $T/runs/talker-v1/step-300/merged $T/runs/talker-v1/s
 - **Training:** 3,871 rows, 484 steps, 21.3 s a step, 2 h 52 min, 4.0–5.5 GB of MPS memory.
 - **Conversion:** under a minute; 639,446,976 bytes.
 - **Results:** docs/TALKER.md, "The fine-tune, round 1".
+
+### The prompts: `llmeval --print-prompts`
+
+Since i18n phase 0.6b (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)") the instructions are not Kotlin literals any more:
+the parts a language translates are in `core/src/main/resources/lang/<tag>/prompts.properties`, and the app's code
+puts them together. **Don't read them from the Kotlin sources** (`talker_data.py`'s `kotlin_reply_prompt` and
+`kotlin_lookup_prompt` do; the second has failed since 0.4 turned `INSTRUCTIONS` into a getter). Ask the app instead:
+
+```
+./gradlew -q :llmeval:installDist
+llmeval/build/install/llmeval/bin/llmeval --print-prompts build/prompts [--language en]
+# build/prompts/reply.system.txt   ModelReplyWriter.SYSTEM_PROMPT
+# build/prompts/lookup.system.txt  ModelLookupAnswerer.INSTRUCTIONS, with replies.properties' lookup.decline in it
+# build/prompts/chat.system.txt    CompactEngine.CHAT_PROMPT (llmeval's --chat-model)
+```
+
+Each file is the exact text, UTF-8, with no new line added (`PromptFilesTest` checks them against the golden copies
+the app's tests hold; the reply prompt is byte for byte what `kotlin_reply_prompt` read). **The switch in
+`talker_data.py`**, once the talker round's copy is merged: replace the two `kotlin_*_prompt()` functions and calls with
+
+```python
+PROMPTS = os.environ.get("TALKER_PROMPTS", os.path.join(ROOT, "build/prompts"))  # llmeval --print-prompts DIR
+REPLY_SYSTEM, LOOKUP_SYSTEM = (open(os.path.join(PROMPTS, f), encoding="utf-8").read() for f in ("reply.system.txt", "lookup.system.txt"))
+```
+
+`talker_eval.py` and `llmeval/tools/lookup_top3.py` import both from `talker_data`, so they follow. `DECLINE` in
+`talker_data.py` (the lookup target) can stay: it is the same sentence, `lookup.decline` in `replies.properties`.
+
+**What stays as it is.** The requests' labels are the same in every language, not part of the pack: `Question:` and
+`Text:` (`ModelLookupAnswerer.QUESTION`, `TEXT`), which `talker_data.py`, `talker_eval.py` and `talker_teacher.py`
+write themselves; `Request:`, `Results:`, `done:`, `failed:`, `Reply:` (`ModelReplyWriter.Labels`), which
+`--reply-data` writes into each case's `prompt`. FunctionGemma's data (`--generate-training`, `--generate-dev`) never
+read the sources: `TrainingData` renders every prompt through the app's code (`Assistant.systemPrompt`,
+`CompactFormat.shortPrompt`, `Assistant.timePreamble`, `LlmPrompt.firstTurn`), in the pack `--language` chooses. No
+other script under `finetune/` reads a prompt from the sources (`talker_teacher.py`'s prompts are the teacher's own).
 
 ## Commands
 

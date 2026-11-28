@@ -1,0 +1,8 @@
+Earlier in this conversation:
+User: turn off the kitchen
+You: Kitchen off.
+User: what's the time
+You: It's 18:20.
+
+Now: Saturday 28 November 2026, 18:25
+Request: and the bedroom

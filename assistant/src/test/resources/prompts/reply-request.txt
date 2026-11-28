@@ -1,0 +1,6 @@
+Request: turn on the TV and the floor lamp and a timer for ten minutes
+Results:
+failed: The TV isn't reachable.
+done: Floor Lamp on.
+done: Timer set for 10 minutes.
+Reply:

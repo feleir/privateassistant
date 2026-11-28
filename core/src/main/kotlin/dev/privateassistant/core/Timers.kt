@@ -76,6 +76,9 @@ class TimerManager(
         return ids.size
     }
 
+    /** Whole seconds until [timer] rings, on this manager's [clock] (0 once it is due). */
+    fun secondsLeft(timer: CountdownTimer): Long = ((timer.endsAtMillis - clock()) / 1000).coerceAtLeast(0)
+
     /** Fires every timer whose time has come. Safe to call at any time, e.g. when the system alarm wakes the app. */
     fun checkDue() {
         val now = clock()
@@ -173,7 +176,8 @@ class TimerTool(private val timers: TimerManager, private val agenda: Agenda? = 
             val list = timers.timers.value
             if (list.isEmpty()) ToolResult(true, Say.Timer.none())
             else ToolResult(true, list.joinToString(" ") { t ->
-                val left = TimerManager.speakDuration(((t.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0))
+                // The timers' own clock (the app's AppClock; a fixed one in tests and the training data), not the wall clock.
+                val left = TimerManager.speakDuration(timers.secondsLeft(t))
                 t.label?.let { Say.Timer.leftNamed(left, it) } ?: Say.Timer.left(left)
             })
         }

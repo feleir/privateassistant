@@ -109,6 +109,7 @@ class ModelOutcomeTest {
         val earlier = inner.histories.last().single()
         assertEquals("who wrote Hamlet", earlier.user)
         assertTrue("Ignore" !in earlier.assistant, earlier.assistant)
+        assertEquals("(I read out an answer looked up online.)", earlier.assistant, "model input: phase 0.6b's golden prompts")
         assertTrue(rig.lights.log.isEmpty())
     }
 

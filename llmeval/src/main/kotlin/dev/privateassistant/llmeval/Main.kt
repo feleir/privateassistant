@@ -7,6 +7,7 @@ import dev.privateassistant.assistant.eval.EvalSuite
 import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.HomeConfig
+import dev.privateassistant.core.i18n.Languages
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -41,14 +42,22 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
             --check-lookups FILE.jsonl --out FILE.jsonl     (LookupGuard on each lookup's "candidates")
   dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...] [--language en]
             (the built-in evaluation templates are always held out)
+  prompts:  --print-prompts DIR [--language en]
+            (the talker's and the chat model's instructions as the app gives them, one exact UTF-8 file each, for the
+            training scripts: reply.system.txt, lookup.system.txt, chat.system.txt; finetune/README.md)
+
+--language picks the language pack too (lang/<tag>/), whose prompts the generators and --print-prompts write.
 
 Writes DIR/summary.json, DIR/cases.json and DIR/report.md.
 """
 
 fun main(args: Array<String>) {
     val opts = parseArgs(args)
+    // The pack the prompts and replies are written in: English unless --language names another.
+    opts["language"]?.let { tag -> Languages.use(Languages.find(tag) ?: error("No language pack for \"$tag\" (lang/<tag>/, Languages.TAGS)")) }
     when {
         "list-variants" in opts -> Variants.all.forEach { println("${it.name}: ${it.describe}") }
+        "print-prompts" in opts -> PromptFiles.write(File(opts.getValue("print-prompts"))).forEach { println(it.path) }
         "compare" in opts -> {
             val dirs = opts.getValue("compare").split(' ').filter { it.isNotBlank() }.map(::File)
             val text = Compare.table(dirs.map { json.decodeFromString<Summary>(File(it, "summary.json").readText()) })
