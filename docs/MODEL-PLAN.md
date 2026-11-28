@@ -783,6 +783,25 @@ For data v5: routine words in questions and statements ("what time do I have to 
 up", "a new day"), long except-lists in big homes, invented timer and reminder actions, and a new blind set (sets 2
 and 3 are now used for two decisions each).
 
+**Re-scored with the shipped command model (28 November).** The table above was taken with the command model as it was
+before the merge (iteration 12 without iteration 11's TV-names templates). The same fg-v4 file, scored the same way
+with tablet-bringup's command model (iteration 12 on the merged templates), whole stack, right / wrong actions:
+built-in 581 / 0 (was 580 / 0), blind set 2 135 / 7 (136 / 6), blind set 3 160 / 8 (162 / 5). The model-alone rows
+also move by up to 3 cases, with the same file, so some of this is run-to-run noise. Of the changed cases, the new wrong
+actions are mostly the command model acting on statements that ask for nothing:
+- "the porch is really dark tonight" was answered as brighter;
+- "the galley gets so bright in the afternoon" was answered as dimmer;
+- "the kids want the canoe light purple but I said no" turned the canoe light purple.
+
+fg-v4 itself adds two:
+- "turn the heat up to sixty eight" was answered as TV volume 608;
+- one "except" answer also switched off the kept room.
+
+One old wrong action is gone: "turn on the lamp" in a home without a lamp. For the next command-model round, add
+templates for remarks and refused wishes about lights ("it's dark in the X", "the X is so bright", "someone wants the X
+red but I said no" → nothing). Don't copy the blind sentences. A new blind set is needed to judge that round, since
+sets 2 and 3 have now been used three times. Report: `~/.cache/privateassistant-finetune/runs/llmeval4-fg-v4m-*`.
+
 ### FunctionGemma data v5 (pending): lights named like the TV (27 November 2026)
 
 **Pending for the round after v4** (v4 was being trained from its own data when this was added; nothing here changes
