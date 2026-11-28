@@ -496,7 +496,7 @@ llmeval/build/install/llmeval/bin/llmeval --generate-training 1500 --seed 2 --fo
 The built-in evaluation templates are always held out. The held-out matcher only keeps ASCII letters today, so fix
 that first (§5) or Spanish held-out sentences will not be matched.
 
-**Training, checking and conversion.** The round 3 command in finetune/README.md, unchanged apart from the paths
+**Training, checking and conversion.** The recipe in finetune/README.md, "FunctionGemma: a training round", unchanged apart from the paths
 (full fine-tune of `google/functiongemma-270m-it` with frozen embeddings, lr 3e-5 cosine, batch 2 × 16, `--bucket 32`,
 about 2–3 hours on the M2), then:
 
