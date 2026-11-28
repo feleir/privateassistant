@@ -534,8 +534,9 @@ after an update or a reboot without the screen ([SPEECH.md](SPEECH.md), "The tab
    `Assistant: Bound as the tablet's assistant`. From the laptop, `get-role-holders` prints
    `dev.privateassistant.app`. Without the app's buttons:
    `adb shell cmd role add-role-holder --user 10 android.app.role.ASSISTANT dev.privateassistant.app`.
-2. **The assist gesture.** Press and hold Home (or swipe up diagonally from a bottom corner) on the dashboard, from
-   another app, and on the lock screen: the dashboard shows listening, over the lock screen without unlocking. With
+2. **The assist gesture.** Press and hold Home (or swipe up diagonally from a bottom corner), or **press and hold the
+   power button** (`settings get global power_button_long_press` is `5`, the assistant; works locked with the screen
+   off, tried 28 November), on the dashboard, from another app, and on the lock screen: the dashboard shows listening, over the lock screen without unlocking. With
    voice off, it shows "Voice is off". The app never receives the other app's screen (no `onHandleAssist` lines).
 3. **Voice back after an update, without the screen.** Locked, screen off, install as above. The log shows
    `Bound as the tablet's assistant`, then `VoiceService: Starting voice as the tablet's assistant`, and **no**

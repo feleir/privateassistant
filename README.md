@@ -34,6 +34,7 @@ alarms, lists, routines, voice, FunctionGemma and the talker. Measured or tried 
 | Speech recognition | Android's on-device recogniser misheard 2.2–3.3 % of words, Moonshine Tiny 5.5–6.0 %, at about 290 ms a request | [SPEECH.md](docs/SPEECH.md) |
 | Command model, FunctionGemma | 38 ms a sentence for the command model; 0.5 s median a request for FunctionGemma v4 | [MODEL-PLAN.md](docs/MODEL-PLAN.md) |
 | The talker (talker-v2) | Replies: median 1.11 s, 90th percentile 1.82 s, 118 of 125 pass `ReplyGuard`. Lookups: first word after 1.14 s | [TALKER.md](docs/TALKER.md) |
+| Starting it without the wake phrase | The mic button on Home; press and hold Home (or swipe up from a bottom corner); **press and hold the power button, even locked with the screen off** (tried 28 November; Android's long-press-power is set to the assistant). Double-tapping the dark screen does nothing on this tablet: the touchscreen has a wake-gesture channel, but Fire OS never turns it on | [TESTING.md](docs/TESTING.md), "The tablet's assistant" |
 | Echo while it talks | The tablet's echo canceller removes its own voice almost completely; the wake phrase over an answer works | [SPEECH.md](docs/SPEECH.md) |
 | TV apps | The Xiaomi box opens Netflix and YouTube by link, not by `market://launch` | [TV.md](docs/TV.md) |
 | Samsung TV sound | Pairing, volume and mute keys work; its UPnP volume is the TV speakers', so an exact level is refused | [TV.md](docs/TV.md) |
