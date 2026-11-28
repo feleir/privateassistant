@@ -233,7 +233,7 @@ class AccentedNamesTest {
     /** [Text.fold] is the command model's own accent stripping, so a name and the model's words for it are the same key. */
     @Test
     fun foldAgreesWithTheCommandModelsTokenizer() {
-        val dir = checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu not found" }
+        val dir = checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }
         val tokenizer = File(dir, "vocab.txt").useLines { WordPieceTokenizer.load(it) }
         val names = listOf(
             "Salón", "Lámpara del salón", "Baño", "Habitación de Lucía", "Ñandú", "Cocina Fácil", "Cena romántica", "café",

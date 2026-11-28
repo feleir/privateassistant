@@ -21,6 +21,7 @@ dependencies {
 }
 
 tasks.test {
-    // The shipped model files, read from where the app packages them.
-    systemProperty("nlu.model", layout.projectDirectory.dir("assets/nlu").asFile.path)
+    // The shipped model files, read from where the app packages them: the default pack's folder, nlu/assets/nlu/en
+    // (the root build reads it from lang/en/pack.properties).
+    systemProperty("nlu.model", rootProject.extra["defaultNluModel"] as String)
 }

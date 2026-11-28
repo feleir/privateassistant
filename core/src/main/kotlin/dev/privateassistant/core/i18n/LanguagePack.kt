@@ -75,7 +75,8 @@ enum class ModelRole(val key: String) {
  * - **0.5** (dates, numbers): [locale], through `ClockFormat`. English's is [Locale.ENGLISH], as before.
  * - **0.6** (words, lookups, speech): [Words.of] reads `values.json`, `guards.json`, `lookup.json` and `speech.json`;
  *   0.6b adds `prompts.properties`.
- * - **0.7** (models, speech): [models], [nluAssets] and [recognizerTag].
+ * - **0.7** (models, speech): [models] (the app's `LanguageModels`), [nluAssets] (AppGraph's command model) and
+ *   [recognizerTag].
  */
 class LanguagePack private constructor(
     /** The BCP 47 tag, canonical (`en`, `es-ES`); also the pack's folder name. */
@@ -84,11 +85,14 @@ class LanguagePack private constructor(
     val name: String,
     /** The recogniser's tag when the tablet's own region does not apply ([recognizerTag]). */
     private val recognizer: String,
-    /** The models per role, as `ModelCatalog` ids, the default first. Empty until phase 0.7. */
+    /**
+     * The models per role, as ids in the app's `ModelCatalog`, the default first (phase 0.7, §2.6), resolved there by
+     * `LanguageModels`. English's: `wake`; `stt`, `stt-better`; the four Piper voices; `command`; `talker`.
+     */
     val models: Map<ModelRole, List<String>>,
     /**
-     * The command model's folder in the app's assets (today `nlu`; `nlu/<tag>` from phase 0.7, §2.6). Null until a
-     * pack names it.
+     * The command model's folder in the app's assets, `nlu/<tag>` (phase 0.7, §2.6): `nlu/en` for English, which is
+     * `nlu/assets/nlu/en` in the repository. Null only for a pack that names none, which LanguagePackTest refuses.
      */
     val nluAssets: String?,
     private val open: (String) -> InputStream?,

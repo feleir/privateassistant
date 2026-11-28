@@ -2,10 +2,15 @@ package dev.privateassistant.app
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.VoiceSex
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.ModelRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +77,47 @@ class ModelCatalogTest {
         assertEquals("deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", spec.sha256)
         assertFalse(spec.sha256 == "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031")
         assertEquals(R.string.models_talker_purpose, spec.purposeRes)
+    }
+
+    /**
+     * Phase 0.7 (docs/I18N-PLAN.md §2.6; decision 10, one model set per language): every id a language pack names
+     * (`models.<role>` in its pack.properties) is in the catalog and marked with that pack's language; every model in
+     * the catalog is a pack's or shared by every language (voice detection only); and English's set is exactly the
+     * models the app chose before the catalog was keyed by language, in the same order.
+     */
+    @Test
+    fun everyModelAPackNamesIsInTheCatalogInThePacksLanguage() {
+        val tags = Languages.all.map { it.tag }.toSet()
+        for (pack in Languages.all) {
+            assertEquals(pack.tag, ModelRole.entries.toSet(), pack.models.keys)
+            for ((role, ids) in pack.models) for (id in ids) {
+                val spec = ModelCatalog.byId(id)
+                assertNotNull("${pack.tag}: models.${role.key} names $id, which ModelCatalog does not have", spec)
+                assertEquals("${pack.tag}: $id's language", pack.tag, spec!!.language)
+            }
+            LanguageModels.of(pack) // resolves every role, and each voice to a natural voice
+        }
+        val named = Languages.all.flatMap { it.models.values.flatten() }.toSet()
+        for (spec in ModelCatalog.all) {
+            assertTrue("${spec.id}: \"${spec.language}\" is not a language pack", spec.language == ModelCatalog.ANY_LANGUAGE || spec.language in tags)
+            if (spec.language != ModelCatalog.ANY_LANGUAGE) assertTrue("${spec.id} (${spec.language}) is in no pack's models", spec.id in named)
+        }
+        assertEquals(listOf(ModelCatalog.VAD), ModelCatalog.all.filter { it.language == ModelCatalog.ANY_LANGUAGE })
+
+        val en = LanguageModels.of(Languages.DEFAULT)
+        assertEquals(ModelCatalog.all, en.all)
+        assertEquals(listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT), en.voiceModels)
+        assertEquals(listOf(ModelCatalog.STT, ModelCatalog.STT_BETTER), en.speech)
+        assertEquals(ModelCatalog.naturalVoices, en.voices)
+        assertSame(ModelCatalog.TTS, en.defaultVoice.spec)
+        assertSame(ModelCatalog.COMMAND, en.command)
+        assertSame(ModelCatalog.TALKER, en.talker)
+        // The larger recogniser once it is installed, as before.
+        assertSame(ModelCatalog.STT, en.recogniser { false })
+        assertSame(ModelCatalog.STT_BETTER, en.recogniser { it === ModelCatalog.STT_BETTER })
+        // Only the default language's speech models come with the app.
+        assertTrue(en.voiceModels.all { it.bundled } && en.defaultVoice.spec.bundled)
+        assertEquals("nlu/en", Languages.DEFAULT.nluAssets)
     }
 
     @Test

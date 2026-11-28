@@ -109,7 +109,7 @@ class OwnerHomeTest {
     /** nlu/data/near-names-test.json on nlu/data/near-names-home.json (the same kind of home): every case right. */
     @Test
     fun theNearNamesSetIsAllRight() = runBlocking {
-        val data = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu not found" }, "../../data")
+        val data = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }, "../../../data")
         val (devices, config) = HomeFile.load(File(data, "near-names-home.json"))
         val templates = EvalSuite.parseTemplates(File(data, "near-names-test.json").readText())
         val cases = EvalSuite.build(templates, devices)

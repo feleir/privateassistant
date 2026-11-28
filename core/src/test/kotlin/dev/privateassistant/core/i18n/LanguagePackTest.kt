@@ -31,8 +31,9 @@ import kotlin.test.fail
  * - **0.6** `values.json`, `guards.json`, `lookup.json`, `speech.json`: [everyPackHasTheDefaultPacksWordsAndPrompts]
  *   (the same tables, none empty) and [everyPackLoadsThroughItsReaders] (the shapes [Words] reads, and the keys they
  *   name); **0.6b** `prompts.properties`, in the first test once English has it;
- * - **0.7** model specs (`models.<role>` in `pack.properties`): [everyPackNamesAModelForEachRoleTheDefaultPackHas];
- *   that the ids are pinned in `ModelCatalog` can only be checked in `:app` (see that test's note).
+ * - **0.7** model specs (`models.<role>` in `pack.properties`) and the command model's folder (`nlu`):
+ *   [everyPackNamesAModelForEachRoleTheDefaultPackHas]; that the ids are in `ModelCatalog` with the pack's language
+ *   is checked in `:app` (ModelCatalogTest.everyModelAPackNamesIsInTheCatalogInThePacksLanguage).
  *
  * Android's `strings.xml` (0.3) is checked by lint's `MissingTranslation`, not here.
  */
@@ -185,17 +186,24 @@ class LanguagePackTest {
         is JsonPrimitive -> isString && (if (top) content.isBlank() else content.isEmpty())
     }
 
-    // --- Hook for phase 0.7: models per language.
+    // --- Phase 0.7: models per language.
 
+    /**
+     * Every pack names a model for every role and its command model's folder, which holds the three files
+     * `nlu/train/export.py` writes there (and intents.json). That each id is in the app's `ModelCatalog`, pinned and
+     * marked with the pack's language, is checked in `:app`, where the catalog is (ModelCatalogTest).
+     */
     @Test
     fun everyPackNamesAModelForEachRoleTheDefaultPackHas() {
+        assertEquals(ModelRole.entries.toSet(), default.models.keys, "${default.tag} names a model for every role")
         for (pack in packs) {
             assertEquals(default.models.keys, pack.models.keys, "${pack.tag} names a model for the same roles as ${default.tag}")
             for ((role, ids) in pack.models) assertEquals(ids.distinct(), ids, "${pack.tag}: ${role.key} lists an id twice")
-            assertEquals(default.nluAssets != null, pack.nluAssets != null, "${pack.tag} names its command model's folder")
+            val nlu = assertNotNull(pack.nluAssets, "${pack.tag} names its command model's folder (nlu)")
+            // The repository's nlu/assets is the app's asset folder (app/build.gradle.kts); this test runs in core/.
+            val dir = File("../nlu/assets/$nlu")
+            for (file in listOf("model.bin", "vocab.txt", "intents.json")) assertTrue(File(dir, file).isFile, "${pack.tag}: no $file in $dir")
         }
-        // TODO(0.7): English lists its ids here once ModelCatalog is keyed by language; that every id is in
-        //  ModelCatalog.all with a SHA-256 is checked in :app, next to ModelCatalogTest.
     }
 
     /** `lang/` on the test class path as a folder (it is one in this module's tests); null when it is packed in a jar. */

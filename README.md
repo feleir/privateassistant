@@ -74,7 +74,7 @@ is tested off the tablet.
 | Module | What it is |
 |---|---|
 | `core` | The device model (`Device`, `Capability`, `DeviceState`, `Command`), `Home` (merges drivers, applies the owner's rooms), name matching (`EntityResolver`), every tool (lights, scenes, TV, timers, alarms, reminders, lists, time, weather, news, routines, kitchen), allowlisted HTTP, the wake-phrase tokenizer |
-| `nlu` | The command model at run time: WordPiece tokenizer and a 4-layer BERT encoder (intent + slots + confidence) in plain Kotlin. Its files are in `nlu/assets/nlu`; its training code is in `nlu/train` |
+| `nlu` | The command model at run time: WordPiece tokenizer and a 4-layer BERT encoder (intent + slots + confidence) in plain Kotlin. Its files are in `nlu/assets/nlu/en` (the English pack's folder, `nlu=nlu/en` in `lang/en/pack.properties`); its training code is in `nlu/train` |
 | `assistant` | Turns a sentence into actions and an answer: the command model's reading → `CommandPlanner` → tool call, follow-ups and undo; the language-model loop (`CompactEngine`, `ActionVeto`); general questions (`GeneralQuestions`, `ModelLookupAnswerer`); reply wording (`ModelReplyWriter`, `ReplyGuard`); the evaluation harness (`eval/`) |
 | `casambi` | The Casambi Bluetooth protocol, Evolution and Classic, a Kotlin port of `casambi-bt` (Apache-2.0, see `casambi/NOTICE`) |
 | `androidtv` | Android TV Remote protocol v2 (pairing, keys, apps, state) and the read-only playback link over ADB (see `androidtv/NOTICE`) |
@@ -221,7 +221,7 @@ Where each number and branch lives:
 
 | What | Value | Code |
 |---|---|---|
-| Command model confidence threshold | 0.88 (one number, in the table shipped with the model) | `nlu/assets/nlu/intents.json` `threshold`; `CommandPlanner.plan` |
+| Command model confidence threshold | 0.88 (one number, in the table shipped with the model) | `nlu/assets/nlu/en/intents.json` `threshold`; `CommandPlanner.plan` |
 | Other reasons the command model hands over | no row for the intent, intent `other`, a slot the row doesn't use, a value that doesn't convert, a missing required slot, a follow-up after the TV or a scene, a home without the needed device | `assistant/.../CommandPlanner.kt` (`Plan.Model`) |
 | Questions the code asks itself | a light reference that fits several lights or none, a follow-up with nothing to follow; it never picks one of several | `CommandPlanner.lightsTarget` |
 | Routine phrases | exact match against an enabled routine's phrases, after the command model's actions but before its questions | `Assistant.answer`, `core/.../Routines.kt` `callForPhrase` |
@@ -236,7 +236,7 @@ Where each number and branch lives:
 | Talker on lookups | 3 s; at most 1,200 characters of the summary; spoken only if `LookupGuard` passes | `AppGraph` (`ModelLookupAnswerer(talker, budgetMillis = 3_000)`), `assistant/.../LookupAnswers.kt` |
 | Talker on replies | 2 s; off by default; spoken only if `ReplyGuard` passes | `AppGraph` (`ModelReplyWriter(talker, budgetMillis = 2_000)`), `assistant/.../ReplyWriter.kt`, setting `replyWithSmallModel` |
 | Talker loading | loaded while a job is on and its file is installed; its instructions are processed once and restored from `files/llama-state`; warmed on the wake word at most every 2 minutes | `AppGraph.keepTalkerLoaded`, `warmTalker` |
-| Kitchen conversions | FunctionGemma calls `convert_units` and `cooking_time` (and `food_safety` from data v5); the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/intents.json` |
+| Kitchen conversions | FunctionGemma calls `convert_units` and `cooking_time` (and `food_safety` from data v5); the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/en/intents.json` |
 
 Each request writes one log line with what answered and the tool names, never what was said
 (`Request: language model (FunctionGemma), done, tools control_lights, 370 ms`).
@@ -250,7 +250,7 @@ Each request writes one log line with what answered and the tool names, never wh
 | Moonshine Tiny (English, int8) | Speech to text, fallback engine | 105 MB archive | Useful Sensors, MIT; sherpa-onnx conversion | sherpa-onnx | `d5fe6ec4…086f2` | Bundled |
 | Moonshine Base (English, int8) | More accurate speech to text | 240 MB archive | Useful Sensors, MIT | sherpa-onnx | `21870cec…14e5e` | Optional download (GitHub) |
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
-| Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/model.bin`) | Packaged as app assets |
+| Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets |
 | FunctionGemma 270M, our fine-tune v4 (data v4) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
 | Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 1 (`talker-v1.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads (reads ~90–105, writes ~24 tokens a second on the tablet) | `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd` | **Not hosted.** Optional, copied by hand ([below](#installing-the-models-that-are-not-hosted)) |
 | Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
@@ -280,7 +280,7 @@ current torch wheels:
 
 What it is: `google/bert_uncased_L-4_H-256_A-4` (11.1 M parameters) with an intent head on `[CLS]` and a BIO slot head
 on every token, fine-tuned on generated sentences plus 12k CLINC150 sentences as "not a home command". Exported int8
-with one scale per row. 66 intents (`nlu/assets/nlu/intents.json`); the full design is in [docs/NLU.md](docs/NLU.md).
+with one scale per row. 66 intents (`nlu/assets/nlu/en/intents.json`); the full design is in [docs/NLU.md](docs/NLU.md).
 
 **The data is generated from templates**, not collected:
 
@@ -291,7 +291,7 @@ with one scale per row. 66 intents (`nlu/assets/nlu/intents.json`); the full des
 | `nlu/train/names.py` | Name pools for lights, rooms, scenes, apps; held-out pools for validation |
 | `nlu/train/generate.py` | Sentences per intent (`COUNTS`), noise that imitates the recogniser's mistakes, CLINC150 "other" (`CLINC_EXCLUDE_IDS` keeps out the intents that are ours) |
 | `nlu/train/train.py`, `export.py` | Fine-tuning (deterministic kernels) and export to `model.bin`, `vocab.txt` and the Kotlin parity fixtures |
-| `nlu/assets/nlu/intents.json` | The intent → tool table, data not code: per intent the tool, fixed arguments, and how each slot fills an argument (`as`: `percent`, `clock_said`, `light_target`, …) |
+| `nlu/assets/nlu/en/intents.json` | The intent → tool table, data not code: per intent the tool, fixed arguments, and how each slot fills an argument (`as`: `percent`, `clock_said`, `light_target`, …) |
 
 **Retrain:**
 
@@ -302,7 +302,7 @@ nlu/train.sh                                   # about 5 minutes on an M2, 10 on
 
 `train.sh` makes a virtualenv with the pinned packages (`nlu/requirements.txt`), downloads CLINC150 at a pinned
 revision checked by SHA-256, generates the data (seed 13), trains 3 epochs at lr 1.5e-4 with the word embeddings
-frozen, and writes `nlu/assets/nlu/model.bin`, `vocab.txt` and the parity fixtures. It runs with macOS's bash 3.2. A
+frozen, and writes `nlu/assets/nlu/en/model.bin`, `vocab.txt` and the parity fixtures. It runs with macOS's bash 3.2. A
 smoke run that leaves the shipped files alone:
 
 ```sh

@@ -36,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.UpdateCheck
-import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.assistant.eval.EvalReport
@@ -197,11 +196,16 @@ private fun ModelSpec.size(): String = if (sizeMb >= 1000) stringResource(R.stri
 @Composable
 internal fun downloadsSummary(graph: AppGraph): String {
     val states by graph.models.states.collectAsStateWithLifecycle()
-    val ready = ModelCatalog.all.count { states[it.id] == ModelState.Ready }
-    return if (ready == ModelCatalog.all.size) stringResource(R.string.settingstech_all_installed) else stringResource(R.string.settingstech_some_installed, ready, ModelCatalog.all.size)
+    val all = graph.languageModels.all
+    val ready = all.count { states[it.id] == ModelState.Ready }
+    return if (ready == all.size) stringResource(R.string.settingstech_all_installed) else stringResource(R.string.settingstech_some_installed, ready, all.size)
 }
 
-/** Settings → Tablet & privacy → Downloads: each file, its size and state, and one action. Removing is not a warning. */
+/**
+ * Settings → Tablet & privacy → Downloads: each file, its size and state, and one action. Removing is not a warning.
+ * The files are the household language's ([AppGraph.languageModels], docs/I18N-PLAN.md §2.6): a tablet has one
+ * language's set, so the page has no grouping by language.
+ */
 @Composable
 internal fun DownloadsPage(graph: AppGraph) {
     val states by graph.models.states.collectAsStateWithLifecycle()
@@ -216,7 +220,7 @@ internal fun DownloadsPage(graph: AppGraph) {
     }
     Note(stringResource(R.string.settingstech_downloads_note))
     RowGroup {
-        ModelCatalog.all.forEachIndexed { i, spec ->
+        graph.languageModels.all.forEachIndexed { i, spec ->
             if (i > 0) RowGap()
             val state = states[spec.id] ?: ModelState.Missing
             val value = when (state) {
@@ -268,7 +272,7 @@ private fun Evaluation(graph: AppGraph) {
     var note by remember { mutableStateOf<String?>(null) }
     var skipUnderstanding by remember { mutableStateOf(false) }
     val sampleHome = stringResource(R.string.settingstech_sample_home)
-    val modelReady = models[ModelCatalog.COMMAND.id] == ModelState.Ready && graph.llm.isAvailable
+    val modelReady = models[graph.languageModels.command.id] == ModelState.Ready && graph.llm.isAvailable
 
     fun run(withModel: Boolean) {
         report = null

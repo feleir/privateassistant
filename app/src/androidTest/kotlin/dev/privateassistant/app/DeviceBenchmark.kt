@@ -71,7 +71,7 @@ class DeviceBenchmark {
         report("device: ${android.os.Build.MODEL} ${android.os.Build.SOC_MODEL}, Android ${android.os.Build.VERSION.RELEASE}; ${thermal()}")
         report("memory before: ${memory()}")
         val loadStart = SystemClock.elapsedRealtimeNanos()
-        val model = checkNotNull(ModelUnderstanding.load { name -> context.assets.open("nlu/$name") }) { "command model missing from assets" }
+        val model = checkNotNull(ModelUnderstanding.load { name -> context.assets.open("${dev.privateassistant.core.i18n.Languages.DEFAULT.nluAssets}/$name") }) { "command model missing from assets" }
         report("load: %.0f ms".format(ms(loadStart)))
 
         val sentences = cases().map { it.utterance }.distinct()

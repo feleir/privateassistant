@@ -1,5 +1,6 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.i18n.Languages
 import dev.privateassistant.nlu.JointNlu
 import java.io.File
 import java.io.InputStream
@@ -89,13 +90,15 @@ class ModelUnderstanding(private val nlu: JointNlu, override val table: IntentTa
 
         /**
          * The model files on a development machine: the `nlu.model` system property (set by the
-         * Gradle test and evaluation tasks), else `nlu/assets/nlu` above the working directory.
+         * Gradle test and evaluation tasks), else the default language pack's folder above the working directory:
+         * `nlu/assets/<nlu>`, with `<nlu>` from its pack.properties (`nlu/en`, so `nlu/assets/nlu/en`).
          */
         fun findModelDir(): File? {
             System.getProperty("nlu.model")?.let { File(it) }?.takeIf { File(it, "model.bin").exists() }?.let { return it }
+            val folder = "nlu/assets/" + (Languages.DEFAULT.nluAssets ?: return null)
             var dir: File? = File(System.getProperty("user.dir") ?: return null).absoluteFile
             while (dir != null) {
-                val candidate = File(dir, "nlu/assets/nlu")
+                val candidate = File(dir, folder)
                 if (File(candidate, "model.bin").exists()) return candidate
                 dir = dir.parentFile
             }

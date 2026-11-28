@@ -8,6 +8,9 @@ import androidx.annotation.StringRes
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.app.voice.englishAccent
+import dev.privateassistant.core.i18n.LanguagePack
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.ModelRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -54,6 +57,13 @@ data class ModelSpec(
     val sizeBytes: Long,
     /** Shipped inside the app and unpacked on first start, so no download is needed. */
     val bundled: Boolean = false,
+    /**
+     * The language the model is for (docs/I18N-PLAN.md §2.6; the owner's decision 10, one model set per language): a
+     * language pack's BCP 47 tag, or [ModelCatalog.ANY_LANGUAGE] for a model every language uses (voice detection).
+     * The default pack's (English) unless given: a pack lists its own ids (`models.<role>` in its pack.properties),
+     * and ModelCatalogTest checks that each has that pack's language and that no other model lacks one.
+     */
+    val language: String = Languages.DEFAULT_TAG,
 ) {
     /** False for a file that is not hosted anywhere yet ([ModelCatalog.notHosted]): it is installed from a file only. */
     val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
@@ -116,6 +126,7 @@ object ModelCatalog {
         "vad", R.string.models_vad_title, R.string.models_vad_purpose,
         "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true,
         sha256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", sizeBytes = 643_854L, bundled = true,
+        language = ANY_LANGUAGE,
     )
     val STT = ModelSpec(
         "stt", R.string.models_stt_title, R.string.models_stt_purpose,
@@ -242,6 +253,12 @@ object ModelCatalog {
 
     val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN)
 
+    /** [ModelSpec.language] of a model every language uses. */
+    const val ANY_LANGUAGE = "any"
+
+    /** The model with [id], or null when the catalog has none. */
+    fun byId(id: String): ModelSpec? = all.firstOrNull { it.id == id }
+
     /** How the address of a model that is not hosted anywhere begins; see [notHosted]. */
     const val NOT_HOSTED = "not-hosted:"
 
@@ -278,6 +295,65 @@ object ModelCatalog {
     fun isDownloadHost(host: String?): Boolean {
         val h = host?.lowercase() ?: return false
         return downloadDomains.any { h == it || h.endsWith(".$it") }
+    }
+}
+
+/**
+ * One language pack's models (docs/I18N-PLAN.md §2.6; the owner's decision 10: one model set per language, installed
+ * when the language is chosen): the [ModelCatalog] ids its pack.properties lists per role (`models.<role>`, the default
+ * first), with the models every language shares. The app picks and checks its models through this: the Downloads
+ * page, the voice, the wake word, the recogniser, the command tier and the talker. [of] the household's pack
+ * (AppGraph.languageModels); [current] where no graph is at hand.
+ */
+class LanguageModels private constructor(val pack: LanguagePack) {
+    private fun role(role: ModelRole): List<ModelSpec> {
+        val ids = pack.models[role] ?: throw IllegalArgumentException("${pack.tag} names no ${role.key} model (models.${role.key} in pack.properties)")
+        return ids.map { id -> ModelCatalog.byId(id) ?: throw IllegalArgumentException("${pack.tag}: no model \"$id\" in ModelCatalog") }
+    }
+
+    /** The wake-word model. */
+    val wake: ModelSpec = role(ModelRole.WAKE).first()
+
+    /** Voice detection, the same for every language. */
+    val vad: ModelSpec = ModelCatalog.VAD
+
+    /** The offline recognisers: the bundled one first, then optional ones, the preferred first. */
+    val speech: List<ModelSpec> = role(ModelRole.SPEECH)
+
+    /** What the voice needs before it can listen: the wake word, voice detection and the bundled recogniser. */
+    val voiceModels: List<ModelSpec> = listOf(wake, vad, speech.first())
+
+    /** The natural voices Settings → Voice → Speech offers, in the pack's order; the bundled one first. */
+    val voices: List<NaturalVoice> = role(ModelRole.VOICE).map { spec ->
+        ModelCatalog.naturalVoices.firstOrNull { it.spec == spec } ?: throw IllegalArgumentException("${pack.tag}: ${spec.id} is not a natural voice")
+    }
+
+    /** The voice answers fall back to when the chosen one is not installed. */
+    val defaultVoice: NaturalVoice get() = voices.first()
+
+    /** The command tier (FunctionGemma). */
+    val command: ModelSpec = role(ModelRole.COMMAND).first()
+
+    /** The talker. */
+    val talker: ModelSpec = role(ModelRole.TALKER).first()
+
+    /** Every model this language uses, the shared ones included, in the catalog's order: the Downloads page and setup. */
+    val all: List<ModelSpec> = ModelRole.entries.flatMap { pack.models[it].orEmpty() }.toSet()
+        .let { ids -> ModelCatalog.all.filter { it.language == ModelCatalog.ANY_LANGUAGE || it.id in ids } }
+
+    /** The recogniser to transcribe with: the preferred optional one once it is installed, else the bundled one. */
+    fun recogniser(isReady: (ModelSpec) -> Boolean): ModelSpec = speech.drop(1).firstOrNull(isReady) ?: speech.first()
+
+    override fun toString(): String = "LanguageModels(${pack.tag})"
+
+    companion object {
+        private val made = java.util.concurrent.ConcurrentHashMap<String, LanguageModels>()
+
+        /** [pack]'s models; throws when the pack names a role's model that is not in the catalog. */
+        fun of(pack: LanguagePack): LanguageModels = made.getOrPut(pack.tag) { LanguageModels(pack) }
+
+        /** The models of the pack in use ([Languages.current]: the household's, once AppGraph has read it). */
+        val current: LanguageModels get() = of(Languages.current)
     }
 }
 

@@ -17,7 +17,7 @@ import android.speech.SpeechRecognizer
 import android.util.Log
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.core.i18n.Say
@@ -108,6 +108,8 @@ class VoiceController(
     private val models: ModelManager,
     private val speaker: Speaker,
     private val scope: CoroutineScope,
+    /** The language's wake-word, voice-detection and recogniser models (docs/I18N-PLAN.md §2.6). */
+    private val languageModels: LanguageModels = LanguageModels.current,
     private val onListeningChanged: (Boolean) -> Unit = {},
     /** True while the language model loads; shown as "Getting ready…" while a request waits for it. */
     private val modelLoading: StateFlow<Boolean> = MutableStateFlow(false),
@@ -221,7 +223,7 @@ class VoiceController(
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun missingModel(): ModelSpec? =
-        listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).firstOrNull { !models.isReady(it) }
+        languageModels.voiceModels.firstOrNull { !models.isReady(it) }
 
     /** Starts the microphone loop. Safe to call repeatedly; never blocks. */
     @Synchronized
@@ -542,7 +544,7 @@ class VoiceController(
             val s = settings.value
             val keywords = File(context.filesDir, "keywords.txt")
             // The wake model is open-vocabulary: the phrase only has to be split into its sub-word pieces.
-            val tokenizer = WakePhraseTokenizer.load(File(models.path(ModelCatalog.WAKE), "bpe.model").readBytes())
+            val tokenizer = WakePhraseTokenizer.load(File(models.path(languageModels.wake), "bpe.model").readBytes())
             var wakePhrase = s.wakePhrase
             val tokens = tokenizer.tokenize(s.wakePhrase) ?: tokenizer.tokenize(DEFAULT_WAKE_PHRASE)!!.also {
                 wakePhrase = DEFAULT_WAKE_PHRASE
@@ -556,7 +558,7 @@ class VoiceController(
             keywords.writeText(keywordLines)
             if (personal != null) Log.i(TAG, "Wake phrase taught: ${personal.spellings} own spellings")
             val threshold = WakeKeywords.defaultThreshold(s.wakeSensitivity, tokens.split(' ').size)
-            val spotter = WakeDetector(models.path(ModelCatalog.WAKE), keywords, threshold)
+            val spotter = WakeDetector(models.path(languageModels.wake), keywords, threshold)
             wake = spotter
             // While the tablet talks: the same phrase and spellings at a stricter bar (BargeInBar), made the first time it
             // is needed (a second small spotter, about 10 MB) and fed only while the tablet talks.
@@ -566,17 +568,17 @@ class VoiceController(
                 val file = File(context.filesDir, "keywords-barge-in.txt")
                 file.writeText(BargeInKeywords.stricter(keywordLines, bar))
                 // At the beam its bar was measured at; the wider listening beam is for the wake phrase in a quiet room.
-                strict = WakeDetector(models.path(ModelCatalog.WAKE), file, bar.threshold(threshold), beam = WakeKeywords.BARGE_IN_BEAM)
+                strict = WakeDetector(models.path(languageModels.wake), file, bar.threshold(threshold), beam = WakeKeywords.BARGE_IN_BEAM)
                     .also { strictWake.detector = it }
             }
             // While the tablet talks, interrupting by speaking: a second Silero (about 2 MB) that needs a longer stretch of
             // speech before it counts (BargeInBar.speechMinSeconds), so a cough or a clatter does not; made when first needed.
             fun speechDetector() {
                 if (overVad != null) return
-                overVad = SileroSegmenter(models.path(ModelCatalog.VAD), minSpeechSeconds = BargeInBar.DEFAULT.speechMinSeconds)
+                overVad = SileroSegmenter(models.path(languageModels.vad), minSpeechSeconds = BargeInBar.DEFAULT.speechMinSeconds)
                     .also { speechOver.detector = it }
             }
-            val idleVad = SileroSegmenter(models.path(ModelCatalog.VAD))
+            val idleVad = SileroSegmenter(models.path(languageModels.vad))
             vad = idleVad
             // The second look for a wake phrase the spotter missed in its blind slot (WakeCatchUp, docs/WAKE-WORD.md), with
             // the same voice detection: idle while waiting for the wake phrase, and reset by every listening turn.
@@ -590,8 +592,8 @@ class VoiceController(
             val tapTake = TapTake(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
             var taking: CompletableDeferred<FloatArray?>? = null
             var wasTeaching = false
-            // The larger Moonshine model is used when the owner has chosen to download it.
-            val recogniser = if (models.isReady(ModelCatalog.STT_BETTER)) ModelCatalog.STT_BETTER else ModelCatalog.STT
+            // The larger Moonshine model is used when the owner has chosen to download it (the pack's optional recogniser).
+            val recogniser = languageModels.recogniser(models::isReady)
             fun moonshine(): Transcriber = transcriber ?: Transcriber(models.path(recogniser)).also { transcriber = it }
             // With Android's recogniser chosen and usable, Moonshine (100-250 MB in memory) is loaded only when it is
             // first needed as the fallback (1.4 s for Tiny, 2.3 s for Base, measured on the tablet).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the command model from scratch: data, training, export. See docs/NLU.md.
 #
-#   nlu/train.sh                 # writes nlu/assets/nlu/model.bin, vocab.txt and the parity fixtures
+#   nlu/train.sh                 # writes nlu/assets/nlu/en/model.bin, vocab.txt and the parity fixtures
 #   NLU_VENV=/tmp/venv nlu/train.sh
 #   NLU_PYTHON=/path/to/python3.12 nlu/train.sh      # interpreter for the virtualenv (3.11-3.14)
 #
@@ -21,7 +21,8 @@ EPOCHS="${NLU_EPOCHS:-3}"
 LR="${NLU_LR:-1.5e-4}"
 SEED="${NLU_SEED:-13}"
 SCALE="${NLU_SCALE:-1}"
-ASSETS="${NLU_ASSETS:-$HERE/assets/nlu}"
+# The English pack's folder: nlu=nlu/en in core/src/main/resources/lang/en/pack.properties (docs/I18N-PLAN.md, 0.7).
+ASSETS="${NLU_ASSETS:-$HERE/assets/nlu/en}"
 FIXTURES="${NLU_FIXTURES:-$HERE/src/test/resources/parity}"
 export HF_HUB_DISABLE_XET=1
 

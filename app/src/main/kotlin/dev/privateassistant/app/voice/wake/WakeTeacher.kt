@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.voice.Speaker
 import dev.privateassistant.app.voice.VoiceController
@@ -62,6 +62,8 @@ class WakeTeacher(
     private val scope: CoroutineScope,
     /** In Android's no-backup folder (AppGraph), shared with the voice loop that listens with it. */
     private val store: PersonalWakeStore,
+    /** The language's wake-word model, whose tokens the taught phrase is spelled in. */
+    private val languageModels: LanguageModels = LanguageModels.current,
 ) {
     private val _ui = MutableStateFlow(TeachUi())
     val ui: StateFlow<TeachUi> = _ui.asStateFlow()
@@ -108,7 +110,7 @@ class WakeTeacher(
             suspend fun heardAsPhrase(audio: FloatArray): Boolean = withContext(Dispatchers.Default) {
                 runCatching {
                     val c = checker ?: run {
-                        val dir = models.path(ModelCatalog.WAKE)
+                        val dir = models.path(languageModels.wake)
                         val tokens = WakePhraseTokenizer.load(File(dir, "bpe.model").readBytes()).tokenize(phrase) ?: return@runCatching false
                         (SherpaWakeModel(dir, File(context.cacheDir, "wake")) to tokens).also { checker = it }
                     }
@@ -215,7 +217,7 @@ class WakeTeacher(
             listOf(0.9f, 1.1f).mapNotNull { speed -> speaker.synthesize(text, speed)?.let { (audio, rate) -> WakeCarriers.resample(audio, rate) } }
         }
         val outcome = withContext(Dispatchers.Default) {
-            val dir = models.path(ModelCatalog.WAKE)
+            val dir = models.path(languageModels.wake)
             val tokens = WakePhraseTokenizer.load(File(dir, "bpe.model").readBytes()).tokenize(phrase)
                 ?: return@withContext null
             val model = SherpaWakeModel(dir, File(context.cacheDir, "wake"))

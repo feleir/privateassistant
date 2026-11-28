@@ -6,7 +6,7 @@ assistant fills the target from its conversation context, or hands the sentence 
 model when there is none.
 
 To add an intent: add its templates here (or as eval templates, see generate.py), add its row to
-nlu/assets/nlu/intents.json, and run nlu/train.sh.
+nlu/assets/nlu/en/intents.json, and run nlu/train.sh.
 """
 
 ON = "(turn|switch|put|power|flip|click|get) on"

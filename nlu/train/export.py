@@ -1,6 +1,8 @@
 """Writes the trained model in the format the Kotlin encoder reads, plus parity fixtures.
 
-    python export.py --run runs/l4h256 --assets ../assets/nlu --fixtures ../src/test/resources/parity
+    python export.py --run runs/l4h256 --assets ../assets/nlu/en --fixtures ../src/test/resources/parity
+
+--assets is the language pack's folder, nlu/assets/<nlu> with <nlu> from its pack.properties (nlu/en for English).
 
 model.bin: 8 bytes "PANLU\\1\\0\\0", a little-endian uint32 header length, a UTF-8 JSON header,
 then the tensors, each 4-byte aligned. Matrices are int8 with one float32 scale per row
