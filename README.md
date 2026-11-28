@@ -195,7 +195,7 @@ flowchart TD
     N -- no --> D4["'I need the internet to look that up.'<br/>nothing sent"]
     N -- yes --> L{"Look things up online on?"}
     L -- no --> D5["Decline that says where to switch it on<br/>nothing sent"]
-    L -- yes --> W["Wikipedia: search, then the top hit's summary<br/>2.5 s per request, 3 s in all"]
+    L -- yes --> W["Wikipedia: one search, top 3 intros ranked on the tablet<br/>a shorter second search if none fits<br/>2.5 s per request, 3 s in all"]
     W -- "failed or late" --> D6["'Couldn't reach Wikipedia just now.'"]
     W -- "no article, or a list of meanings" --> D7["'Couldn't find an answer to that.'"]
     W -- article --> K{"Talker installed<br/>and loaded?"}
