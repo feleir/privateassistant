@@ -1,5 +1,6 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -216,15 +217,18 @@ class ModelLookupAnswerer(
          * Fixed, so an engine processes it once and reuses it. The prompt measured on the tablet (docs/MODEL-PLAN.md,
          * "The talker chosen, and the llama.cpp engine"); the fine-tune is trained on it.
          */
-        /** What [INSTRUCTIONS] tell the model to say when the text does not answer: the one sentence taken as a decline. */
-        const val DECLINE = "The article doesn't say."
+        /**
+         * What [INSTRUCTIONS] tell the model to say when the text does not answer: the one sentence taken as a decline
+         * ([LookupGuard.declines]). It is the catalogue's `lookup.decline`, so the prompt and the guard say the same.
+         */
+        val DECLINE: String get() = Say.Lookup.decline()
 
-        const val INSTRUCTIONS = "You are the voice assistant on a kitchen tablet. Answer the question in at most two short spoken sentences, " +
+        val INSTRUCTIONS: String get() = "You are the voice assistant on a kitchen tablet. Answer the question in at most two short spoken sentences, " +
             "using only the text given. If the text does not answer the question, say \"$DECLINE\" No lists, no markdown."
 
 
         /** How every looked-up answer begins, so the listener knows where it is from. */
-        const val SOURCE = "Wikipedia says:"
+        val SOURCE: String get() = Say.Lookup.source()
 
         /** The talker's slowest measured reading speed on the tablet, in tokens a second (docs/TALKER.md: 89–106). */
         const val READ_TOKENS_PER_SECOND = 90.0

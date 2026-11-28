@@ -31,6 +31,7 @@ import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.jsonArgs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -126,7 +127,7 @@ object ReplyCases {
     private fun scene(name: String) = c(SceneTool.NAME, "scene" to name)
     private fun status(target: String? = null) = if (target == null) c(StatusTool.NAME) else c(StatusTool.NAME, "target" to target)
 
-    private val TV_DOWN: (World) -> Unit = { it.tv.failing["androidtv:main"] = "The TV isn't reachable." }
+    private val TV_DOWN: (World) -> Unit = { it.tv.failing["androidtv:main"] = Say.Driver.tvUnreachable() }
     private val TV_OFF: (World) -> Unit = { it.tv.set("TV", on = false) }
     private val HALL_DOWN: (World) -> Unit = { it.lights.failing["casambi:unit:8"] = "The Hallway light isn't responding." }
 
@@ -273,7 +274,7 @@ object ReplyCases {
     }
 
     /** The veto's message replaces the tool's result for a call it blocked (Assistant.runModel). */
-    private const val VETOED = "I'm not sure which lights or scene you mean. Please say the name."
+    private val VETOED: String get() = Say.Assistant.whichTarget()
 
     private val WEATHER_TODAY = WeatherReport(
         "home", "celsius", WeatherNow(7.4, 5.0, 3, 12.0),
@@ -282,7 +283,7 @@ object ReplyCases {
     private val WEATHER_LISBON = WEATHER_TODAY.copy(place = "Lisbon", now = WeatherNow(16.0, 16.0, 1, 8.0), days = listOf(WeatherDay(LocalDate.of(2026, 11, 25), 12.0, 18.0, 1, 0)))
 
     private fun weather(call: ToolCall, failing: Boolean): ToolResult = when {
-        failing -> ToolResult(false, "I can't reach the weather service.")
+        failing -> ToolResult(false, Say.Weather.unreachable())
         call.args["location"] != null -> ToolResult(true, WeatherTool.speak(WEATHER_LISBON, tomorrow = false))
         else -> ToolResult(true, WeatherTool.speak(WEATHER_TODAY, tomorrow = (call.args["day"]?.toString()?.contains("tomorrow") == true)))
     }

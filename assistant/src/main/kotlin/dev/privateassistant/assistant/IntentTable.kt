@@ -37,7 +37,10 @@ data class IntentTable(
          * previous command: "correct_target", "correct_other", "correct_less" (see [CommandPlanner]).
          */
         val special: String? = null,
-        /** What to say for "nothing" and "ask". */
+        /**
+         * What to say for "nothing" and "ask": a key of the replies catalogue (`planner.decline`, in
+         * `lang/<tag>/replies.properties`), so it is said in the household's language ([CommandPlanner.spoken]).
+         */
         val reply: String? = null,
     )
 

@@ -46,6 +46,7 @@ import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.jsonArgs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ object ReplyData {
 
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
-    private const val VETOED = "I'm not sure which lights or scene you mean. Please say the name."
+    private val VETOED: String get() = Say.Assistant.whichTarget()
 
     private class World(devices: List<Device>, config: HomeConfig, routines: List<String>, val now: LocalDateTime, private val random: Random) : AutoCloseable {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -125,7 +126,7 @@ object ReplyData {
         }
 
         fun weather(call: ToolCall): ToolResult {
-            if (random.nextInt(6) == 0) return ToolResult(false, "I can't reach the weather service.")
+            if (random.nextInt(6) == 0) return ToolResult(false, Say.Weather.unreachable())
             val location = call.args["location"]?.toString()?.trim('"')
             val date = now.toLocalDate()
             val code = listOf(0, 1, 2, 3, 45, 51, 61, 63, 71, 80, 95).random(random)
@@ -275,7 +276,7 @@ object ReplyData {
                             w.drivers.first { it.id == d.id.substringBefore(':') }.failing[d.id] = listOf("The ${d.name} light isn't responding.", "${d.name} isn't responding.", "The ${d.name} light is offline.").random(random)
                         }
                         if (random.nextInt(5) == 0) devices.filter { it.kind == DeviceKind.TV }.forEach { d ->
-                            w.drivers.first { it.id == d.id.substringBefore(':') }.failing[d.id] = "The TV isn't reachable."
+                            w.drivers.first { it.id == d.id.substringBefore(':') }.failing[d.id] = Say.Driver.tvUnreachable()
                         }
                         w.settle()
                     }

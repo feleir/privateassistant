@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.HttpFetcher
 import dev.privateassistant.core.HttpStatusException
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -47,7 +48,7 @@ fun interface LookupAnswerer {
 /** Speaks the start of the summary itself ([SpokenSummary]), saying where it is from. */
 object ExtractiveAnswerer : LookupAnswerer {
     override suspend fun answer(question: String, article: Article): String =
-        SpokenSummary.trim(article.extract)?.let { "Wikipedia says: $it" }.orEmpty()
+        SpokenSummary.trim(article.extract)?.let { "${ModelLookupAnswerer.SOURCE} $it" }.orEmpty()
 }
 
 /**
@@ -103,11 +104,10 @@ class GeneralQuestions(
     }
 
     companion object {
-        const val NO_INTERNET_REPLY = "I need the internet to look that up."
-        const val SWITCHED_OFF_REPLY =
-            "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy, then Privacy."
-        const val NOT_FOUND_REPLY = "Sorry, I couldn't find an answer to that."
-        const val FAILED_REPLY = "Sorry, I couldn't reach Wikipedia just now. Please try again in a moment."
+        val NO_INTERNET_REPLY: String get() = Say.Lookup.noInternet()
+        val SWITCHED_OFF_REPLY: String get() = Say.Lookup.switchedOff()
+        val NOT_FOUND_REPLY: String get() = Say.Lookup.notFound()
+        val FAILED_REPLY: String get() = Say.Lookup.failed()
     }
 }
 
