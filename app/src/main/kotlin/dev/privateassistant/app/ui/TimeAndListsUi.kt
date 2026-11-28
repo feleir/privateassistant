@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -59,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Alarm
 import dev.privateassistant.core.ClockWords
 import dev.privateassistant.core.ListBook
@@ -87,15 +92,24 @@ private sealed interface Deleted {
 /** How far ahead Home and the idle clock look for an alarm or reminder. */
 const val SOON_MILLIS = 12 * 60 * 60_000L
 
-/** "Alarm 7:00 tomorrow", "Alarm 6:30 today · Gym": the next alarm, if it rings within 12 hours. */
-fun nextAlarmSoon(agenda: dev.privateassistant.core.Agenda, alarms: List<Alarm>): String? {
+/**
+ * "Alarm 7:00 tomorrow", "Alarm 6:30 today · Gym": the next alarm, if it rings within 12 hours. The day ("today",
+ * "tomorrow") is core's [ClockWords.dayPhrase], shared with what is spoken.
+ */
+fun nextAlarmSoon(context: Context, agenda: dev.privateassistant.core.Agenda, alarms: List<Alarm>): String? {
     val now = agenda.now()
     val nowMillis = now.toInstant().toEpochMilli()
     val next = alarms.filter { it.atMillis >= nowMillis && it.atMillis - nowMillis <= SOON_MILLIS }.minByOrNull { it.atMillis } ?: return null
     val at = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(next.atMillis), now.zone)
     val day = ClockWords.dayPhrase(at.toLocalDate(), now.toLocalDate())
-    return "Alarm ${ClockWords.hm(at)} $day" + (next.label?.let { " · ${it.replaceFirstChar { c -> c.uppercase() }}" } ?: "")
+    val label = next.label?.replaceFirstChar { c -> c.uppercase() }
+    return if (label == null) context.getString(R.string.timelists_next_alarm, ClockWords.hm(at), day)
+    else context.getString(R.string.timelists_next_alarm_label, ClockWords.hm(at), day, label)
 }
+
+/** [nextAlarmSoon] in the words of the screen's own context. */
+@Composable
+fun nextAlarmSoon(agenda: dev.privateassistant.core.Agenda, alarms: List<Alarm>): String? = nextAlarmSoon(LocalContext.current, agenda, alarms)
 
 /**
  * How many rows [TimeAndListsPane] shows besides its quiet link: notices (at most two), an alarm and a
@@ -145,7 +159,7 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal:
             ) {
                 Icon(Icons.Outlined.Info, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(28.dp))
                 Text(notice.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { agenda.dismissNotice(notice.id) }, modifier = Modifier.height(Dim.Touch)) { Text("OK") }
+                OutlinedButton(onClick = { agenda.dismissNotice(notice.id) }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_ok)) }
             }
         }
         if (alarm != null) PaneRow(Icons.Default.Alarm, alarm, item, onOpen)
@@ -159,13 +173,13 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal:
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.weight(1f).heightIn(min = 72.dp).clickable(role = Role.Button, onClickLabel = "Open the shopping list", onClick = onOpen).padding(start = 20.dp, end = 8.dp),
+                    Modifier.weight(1f).heightIn(min = 72.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.timelists_open_shopping), onClick = onOpen).padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(26.dp))
                     Text(
-                        "Shopping · ${shopping.size} ${if (shopping.size == 1) "item" else "items"}",
+                        pluralStringResource(R.plurals.timelists_shopping_items, shopping.size, shopping.size),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -175,7 +189,7 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal:
                     Button(onClick = { adding = true }, modifier = Modifier.padding(end = 8.dp).height(Dim.Touch)) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Add")
+                        Text(stringResource(R.string.timelists_add))
                     }
                 }
             }
@@ -191,12 +205,12 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal:
                     draft, { draft = it },
                     modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
                     singleLine = true,
-                    placeholder = { Text("Milk, eggs…") },
+                    placeholder = { Text(stringResource(R.string.timelists_shopping_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { save() }),
                 )
-                Button(onClick = { save() }, modifier = Modifier.height(Dim.Touch)) { Text(if (draft.isBlank()) "Close" else "Add") }
+                Button(onClick = { save() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(if (draft.isBlank()) R.string.timelists_close else R.string.timelists_add)) }
             }
         }
         if (alarm == null && reminder == null && shopping.isEmpty() && !adding) {
@@ -207,7 +221,7 @@ fun TimeAndListsPane(graph: AppGraph, modifier: Modifier = Modifier, horizontal:
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Icons.Default.Alarm, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
-                Text("Alarms and lists", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
+                Text(stringResource(R.string.timelists_alarms_and_lists), style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
             }
         }
     }
@@ -229,7 +243,7 @@ private fun PaneLayout(horizontal: Boolean, modifier: Modifier, content: @Compos
 private fun PaneRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier, onOpen: () -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Card).cardEdge(Dim.ControlRadius)
-            .clickable(role = Role.Button, onClickLabel = "Alarms and lists", onClick = onOpen).padding(horizontal = 20.dp, vertical = 8.dp),
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.timelists_alarms_and_lists), onClick = onOpen).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -265,13 +279,13 @@ private fun ListSection(
                 OutlinedButton(onClick = { onUndo(undo) }, modifier = Modifier.height(Dim.Touch)) {
                     Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Undo", maxLines = 1)
+                    Text(stringResource(R.string.timelists_undo), maxLines = 1)
                 }
             } else if (!adding) {
                 OutlinedButton(onClick = { adding = true }, modifier = Modifier.height(Dim.Touch)) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add")
+                    Text(stringResource(R.string.timelists_add))
                 }
             }
         }
@@ -286,18 +300,18 @@ private fun ListSection(
                     draft, { draft = it },
                     modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
                     singleLine = true,
-                    placeholder = { Text(if (list == ListBook.TODO) "Something to do" else "Milk, eggs…") },
+                    placeholder = { Text(stringResource(if (list == ListBook.TODO) R.string.timelists_todo_placeholder else R.string.timelists_shopping_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit() }),
                 )
-                Button(onClick = { commit() }, modifier = Modifier.height(Dim.Touch)) { Text(if (draft.isBlank()) "Close" else "Add") }
+                Button(onClick = { commit() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(if (draft.isBlank()) R.string.timelists_close else R.string.timelists_add)) }
             }
         }
         run {
             for (item in items) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clickable(role = Role.Checkbox, onClickLabel = "Tick off") { onTick(item.id) }.padding(horizontal = 20.dp),
+                    Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clickable(role = Role.Checkbox, onClickLabel = stringResource(R.string.timelists_tick_off)) { onTick(item.id) }.padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -334,13 +348,13 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
             deleted = null
         }
     }
-    SidePanel("Alarms and lists", onClose) {
+    SidePanel(stringResource(R.string.timelists_alarms_and_lists), onClose) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            SectionTitle("Alarms")
+            SectionTitle(stringResource(R.string.timelists_alarms))
             val goneAlarm = deleted as? Deleted.AlarmGone
-            if (alarms.isEmpty() && goneAlarm == null) Text("No alarms. Say “wake me up at 7”, or add one here.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            if (alarms.isEmpty() && goneAlarm == null) Text(stringResource(R.string.timelists_no_alarms), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
             val undoAlarm: @Composable (Deleted.AlarmGone) -> Unit = { gone ->
-                UndoRow("Alarm ${ClockWords.hm(gone.alarm.hour, gone.alarm.minute)} deleted") { agenda.restoreAlarm(gone.alarm); deleted = null }
+                UndoRow(stringResource(R.string.timelists_alarm_deleted, ClockWords.hm(gone.alarm.hour, gone.alarm.minute))) { agenda.restoreAlarm(gone.alarm); deleted = null }
             }
             for ((i, alarm) in alarms.withIndex()) {
                 if (goneAlarm != null && goneAlarm.index == i) undoAlarm(goneAlarm)
@@ -351,11 +365,11 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
             if (goneAlarm != null && goneAlarm.index >= alarms.size) undoAlarm(goneAlarm)
             NewAlarm { h, m -> agenda.addAlarm(ClockWords.nextOccurrence(h, m, emptySet(), agenda.now())) }
 
-            SectionTitle("Reminders")
+            SectionTitle(stringResource(R.string.timelists_reminders))
             val goneReminder = deleted as? Deleted.ReminderGone
-            if (reminders.isEmpty() && goneReminder == null) Text("No reminders. Say “remind me at 5 to call mum”.", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            if (reminders.isEmpty() && goneReminder == null) Text(stringResource(R.string.timelists_no_reminders), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
             val undoReminder: @Composable (Deleted.ReminderGone) -> Unit = { gone ->
-                UndoRow("Reminder deleted: ${gone.reminder.text}") { agenda.restoreReminder(gone.reminder); deleted = null }
+                UndoRow(stringResource(R.string.timelists_reminder_deleted, gone.reminder.text)) { agenda.restoreReminder(gone.reminder); deleted = null }
             }
             for ((i, r) in reminders.withIndex()) {
                 if (goneReminder != null && goneReminder.index == i) undoReminder(goneReminder)
@@ -365,12 +379,12 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
                         Text(r.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
                         Text(agenda.whenPhrase(r.atMillis).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
                     }
-                    OutlinedButton(onClick = { if (agenda.cancelReminder(r.id)) deleted = Deleted.ReminderGone(r, i) }, modifier = Modifier.height(Dim.Touch)) { Text("Delete") }
+                    OutlinedButton(onClick = { if (agenda.cancelReminder(r.id)) deleted = Deleted.ReminderGone(r, i) }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_delete)) }
                 }
             }
             if (goneReminder != null && goneReminder.index >= reminders.size) undoReminder(goneReminder)
 
-            for ((key, title) in listOf(ListBook.TODO to "To-do list", ListBook.SHOPPING to "Shopping list")) {
+            for ((key, title) in listOf(ListBook.TODO to stringResource(R.string.timelists_todo_list), ListBook.SHOPPING to stringResource(R.string.timelists_shopping_list))) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
                 ListSection(
                     title = title,
@@ -399,7 +413,7 @@ private fun UndoRow(text: String, onUndo: () -> Unit) {
         OutlinedButton(onClick = onUndo, modifier = Modifier.height(Dim.Touch)) {
             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Undo", maxLines = 1)
+            Text(stringResource(R.string.timelists_undo), maxLines = 1)
         }
     }
 }
@@ -420,13 +434,13 @@ private fun AlarmRow(alarm: Alarm, description: String, onDays: (Set<DayOfWeek>)
             Column(Modifier.weight(1f)) {
                 val time = ClockWords.hm(alarm.hour, alarm.minute)
                 Text(time, style = MaterialTheme.typography.headlineLarge)
-                // The description after its time ("7:00 AM on weekdays" → "on weekdays", "7:10, snoozed" → "snoozed").
+                // The description after its time ("7:00 AM on weekdays" → "on weekdays", "7:10, snoozed" → "snoozed"): core's words.
                 Text(listOfNotNull(alarm.label, description.removePrefix(time).trimStart(',', ' ').ifEmpty { null }).joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
             }
-            OutlinedButton(onClick = onDelete, modifier = Modifier.height(Dim.Touch)) { Text("Delete") }
+            OutlinedButton(onClick = onDelete, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_delete)) }
         }
         if (!alarm.snooze) {
-            // Tap days to make it repeat; with none chosen it rings once.
+            // Tap days to make it repeat; with none chosen it rings once. The day names are English for now (Locale.ENGLISH).
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (day in DayOfWeek.entries) {
                     val on = day in alarm.repeatDays
@@ -452,16 +466,16 @@ private fun NewAlarm(onAdd: (Int, Int) -> Unit) {
     var minute by remember { mutableIntStateOf(0) }
     val clock = LocalClockFormat.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StepButton("−", "Earlier hour", { hour = (hour + 23) % 24 })
+        StepButton("−", stringResource(R.string.timelists_earlier_hour), { hour = (hour + 23) % 24 })
         // "07", or "7 AM" in 12-hour, which needs the room for its marker.
         Text(clock.hour(hour), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(if (clock.uses24Hour) 48.dp else 112.dp), textAlign = TextAlign.Center, maxLines = 1)
-        StepButton("+", "Later hour", { hour = (hour + 1) % 24 })
+        StepButton("+", stringResource(R.string.timelists_later_hour), { hour = (hour + 1) % 24 })
         Text(":", style = MaterialTheme.typography.headlineLarge)
-        StepButton("−", "Five minutes earlier", { minute = (minute + 55) % 60 })
+        StepButton("−", stringResource(R.string.timelists_five_earlier), { minute = (minute + 55) % 60 })
         Text("%02d".format(minute), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
-        StepButton("+", "Five minutes later", { minute = (minute + 5) % 60 })
+        StepButton("+", stringResource(R.string.timelists_five_later), { minute = (minute + 5) % 60 })
         Spacer(Modifier.weight(1f))
-        Button(onClick = { onAdd(hour, minute) }, modifier = Modifier.height(Dim.Touch)) { Text("Add alarm") }
+        Button(onClick = { onAdd(hour, minute) }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_add_alarm)) }
     }
 }
 
@@ -482,15 +496,17 @@ fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
             delay(1000L * (60 - value.second).coerceAtLeast(1))
         }
     }
+    // The title and detail are core's words (a timer's name, an alarm's label, a reminder's text).
     val hero = when (first.kind) {
         RingKind.TIMER -> first.title
         RingKind.ALARM -> first.detail?.replaceFirstChar { it.uppercase() } ?: first.title
         RingKind.REMINDER -> first.detail?.replaceFirstChar { it.uppercase() } ?: first.title
     }
+    val at = agenda.at(first.atMillis)
     val sub = when (first.kind) {
-        RingKind.TIMER -> "Done · finished at ${agenda.at(first.atMillis)}"
-        RingKind.ALARM -> if (first.detail != null) "Alarm · ${agenda.at(first.atMillis)}" else "Set for ${agenda.at(first.atMillis)}"
-        RingKind.REMINDER -> "Reminder · due at ${agenda.at(first.atMillis)}"
+        RingKind.TIMER -> stringResource(R.string.timelists_ring_timer, at)
+        RingKind.ALARM -> stringResource(if (first.detail != null) R.string.timelists_ring_alarm else R.string.timelists_ring_set_for, at)
+        RingKind.REMINDER -> stringResource(R.string.timelists_ring_reminder, at)
     }
     // Warm slab with dark text at night (5:1); by day the theme's own solid button.
     val stopColors = if (night) {
@@ -528,14 +544,14 @@ fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (ringing.size > 1) Text("and ${ringing.size - 1} more", style = MaterialTheme.typography.titleMedium, color = softInk)
+            if (ringing.size > 1) Text(pluralStringResource(R.plurals.timelists_ring_and_more, ringing.size - 1, ringing.size - 1), style = MaterialTheme.typography.titleMedium, color = softInk)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
                 if (first.kind == RingKind.ALARM) {
                     OutlinedButton(onClick = { agenda.snooze() }, modifier = Modifier.height(112.dp).width(300.dp), shape = RoundedCornerShape(Dim.CardRadius)) {
                         Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(36.dp), tint = if (night) softInk else Ink.Text)
                         Spacer(Modifier.width(12.dp))
-                        Text("Snooze 10 min", style = MaterialTheme.typography.headlineSmall, color = if (night) heroInk else Ink.Text)
+                        Text(stringResource(R.string.timelists_snooze), style = MaterialTheme.typography.headlineSmall, color = if (night) heroInk else Ink.Text)
                     }
                 }
                 Button(
@@ -544,7 +560,7 @@ fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
                     shape = RoundedCornerShape(Dim.CardRadius),
                     colors = stopColors,
                 ) {
-                    Text(if (first.kind == RingKind.REMINDER) "Done" else "Stop", style = MaterialTheme.typography.headlineLarge)
+                    Text(stringResource(if (first.kind == RingKind.REMINDER) R.string.timelists_done else R.string.timelists_stop), style = MaterialTheme.typography.headlineLarge)
                 }
             }
         }

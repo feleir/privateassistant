@@ -343,6 +343,53 @@
     <!-- Seconds so far while the assistant gets ready. -->
     <string name="voicefeedback_seconds">%d s</string>
 
+    <!-- ui/TimeAndListsUi.kt: Home's alarms-and-lists pane, the Alarms and lists panel, and the ringing screen. -->
+    <!-- %1$s: the alarm's time; %2$s: core's day words ("today", "tomorrow"); %3$s: the alarm's label. -->
+    <string name="timelists_next_alarm">Alarm %1$s %2$s</string>
+    <string name="timelists_next_alarm_label">Alarm %1$s %2$s · %3$s</string>
+    <string name="timelists_ok">OK</string>
+    <string name="timelists_open_shopping">Open the shopping list</string>
+    <plurals name="timelists_shopping_items">
+        <item quantity="one">Shopping · %d item</item>
+        <item quantity="other">Shopping · %d items</item>
+    </plurals>
+    <string name="timelists_add">Add</string>
+    <string name="timelists_close">Close</string>
+    <string name="timelists_shopping_placeholder">Milk, eggs…</string>
+    <string name="timelists_todo_placeholder">Something to do</string>
+    <string name="timelists_alarms_and_lists">Alarms and lists</string>
+    <string name="timelists_undo">Undo</string>
+    <string name="timelists_tick_off">Tick off</string>
+    <string name="timelists_alarms">Alarms</string>
+    <string name="timelists_no_alarms">No alarms. Say “wake me up at 7”, or add one here.</string>
+    <!-- %1$s is the alarm's time. -->
+    <string name="timelists_alarm_deleted">Alarm %1$s deleted</string>
+    <string name="timelists_reminders">Reminders</string>
+    <string name="timelists_no_reminders">No reminders. Say “remind me at 5 to call mum”.</string>
+    <!-- %1$s is the reminder's own words. -->
+    <string name="timelists_reminder_deleted">Reminder deleted: %1$s</string>
+    <string name="timelists_delete">Delete</string>
+    <string name="timelists_todo_list">To-do list</string>
+    <string name="timelists_shopping_list">Shopping list</string>
+    <string name="timelists_earlier_hour">Earlier hour</string>
+    <string name="timelists_later_hour">Later hour</string>
+    <string name="timelists_five_earlier">Five minutes earlier</string>
+    <string name="timelists_five_later">Five minutes later</string>
+    <string name="timelists_add_alarm">Add alarm</string>
+    <!-- The ringing screen; %1$s is the time it was due. -->
+    <string name="timelists_ring_timer">Done · finished at %1$s</string>
+    <string name="timelists_ring_alarm">Alarm · %1$s</string>
+    <string name="timelists_ring_set_for">Set for %1$s</string>
+    <string name="timelists_ring_reminder">Reminder · due at %1$s</string>
+    <!-- %d more things are ringing. -->
+    <plurals name="timelists_ring_and_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <string name="timelists_snooze">Snooze 10 min</string>
+    <string name="timelists_done">Done</string>
+    <string name="timelists_stop">Stop</string>
+
     <!--
       ui/SpokenAnswers.kt: Settings → Voice → Speech → Spoken answers. All of it is on screen; nothing here is spoken.
       Voice names, licences and speeds come from the voice catalogue (models/Models.kt, voice/SpokenVoice.kt).
