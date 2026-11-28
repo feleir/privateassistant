@@ -5,9 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.media.AudioManager
 import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import dev.privateassistant.app.MainActivity
+import dev.privateassistant.app.R
 import dev.privateassistant.app.ScreenWake
 import dev.privateassistant.app.ui.HealthItem
 import dev.privateassistant.app.ui.SettingsSection
@@ -44,43 +48,45 @@ enum class AssistantLink {
     }
 }
 
-private const val NAME = "Assistant"
-private const val COMPETES = "It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed."
-
 /**
  * The status row for Settings and the wizard's last step; null on a build without the role (nothing to offer). Never on
  * Home ([HealthItem.showOnHome] false): the household may keep another assistant on purpose.
  */
-fun assistantHealth(facts: AssistantFacts): HealthItem? {
+@Composable
+fun assistantHealth(facts: AssistantFacts): HealthItem? = assistantHealth(facts, LocalContext.current.resources)
+
+/** [assistantHealth] in the words of [res]. */
+fun assistantHealth(facts: AssistantFacts, res: Resources): HealthItem? {
     if (!facts.roleAvailable) return null
     val section = SettingsSection.TABLET
-    fun item(state: HealthItem.State, detail: String, action: String, glance: String) =
-        HealthItem(NAME, state, detail, section, action, showOnHome = false, glance = glance)
+    fun item(state: HealthItem.State, detail: Int, action: Int, glance: String, vararg args: Any) =
+        HealthItem(res.getString(R.string.assistantrole_name), state, res.getString(detail, *args), section, res.getString(action), showOnHome = false, glance = glance)
+    val thisApp = res.getString(R.string.assistantrole_this_app)
     return when {
         facts.otherHolder != null -> item(
             HealthItem.State.PROBLEM,
-            "${facts.otherHolder} is the tablet's assistant. $COMPETES",
-            "Change", facts.otherHolder,
+            R.string.assistantrole_other_holder,
+            R.string.assistantrole_change, facts.otherHolder, facts.otherHolder,
         )
         facts.otherHotword -> item(
             HealthItem.State.PROBLEM,
-            "Another app is listening for its own wake word, so it shares the microphone with this app. Turn off its hands-free setting.",
-            "Open", if (facts.held) "This app · microphone shared" else "Microphone shared",
+            R.string.assistantrole_other_hotword,
+            R.string.assistantrole_open, res.getString(if (facts.held) R.string.assistantrole_this_app_shared else R.string.assistantrole_shared),
         )
         facts.held && facts.bound -> item(
             HealthItem.State.WORKING,
-            "This app is the tablet's assistant: the assist gesture opens it, and voice comes back by itself after an update or a restart.",
-            "Open", "This app",
+            R.string.assistantrole_held_bound,
+            R.string.assistantrole_open, thisApp,
         )
         facts.held -> item(
             HealthItem.State.WAITING,
-            "This app is the tablet's assistant, but Android has not started its assistant service, so only the assist gesture works; after a restart the screen may come on to start voice.",
-            "Open", "This app",
+            R.string.assistantrole_held_waiting,
+            R.string.assistantrole_open, thisApp,
         )
         else -> item(
             HealthItem.State.NOT_SET_UP,
-            "No app is the tablet's assistant. As the assistant, this app opens with the assist gesture and voice comes back after an update without the screen coming on.",
-            "Set up", "None",
+            R.string.assistantrole_none,
+            R.string.assistantrole_set_up, res.getString(R.string.assistantrole_glance_none),
         )
     }
 }

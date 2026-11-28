@@ -124,6 +124,7 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
             // Timers and alarms say what rang between tones; a reminder chimes once and is read out.
             if (r.kind == RingKind.REMINDER) speaker.alarm()
             delay(1_700)
+            // i18n 0.4: spoken.
             val sentence = when (r.kind) {
                 RingKind.ALARM -> "It's ${ClockWords.hm(agenda.now())}." + (r.detail?.let { " $it." } ?: "")
                 else -> r.spoken
@@ -162,7 +163,7 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
     private fun notify(r: Ringing) {
         runCatching {
             notifications.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Timers, alarms and reminders", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
+                NotificationChannel(CHANNEL, context.getString(R.string.timeandlists_channel), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
             )
             val open = PendingIntent.getActivity(context, 2, ScreenWake.intent(context), PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(context, CHANNEL)

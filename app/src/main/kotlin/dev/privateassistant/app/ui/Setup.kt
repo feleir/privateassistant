@@ -219,7 +219,7 @@ fun LightsSetup(graph: AppGraph) {
         if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text(stringResource(R.string.setup_lights_search_again)) }
     }
     for (network in found) {
-        ChoiceChip(network.label(found), selected == network.address, { selected = network.address })
+        ChoiceChip(network.label(found, context.resources), selected == network.address, { selected = network.address })
     }
     val choice = found.firstOrNull { it.address == selected }
     if (choice != null) {

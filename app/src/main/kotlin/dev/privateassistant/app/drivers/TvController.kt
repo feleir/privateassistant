@@ -18,6 +18,7 @@ import dev.privateassistant.androidtv.playback.MediaPlayback
 import dev.privateassistant.androidtv.playback.MediaSessions
 import dev.privateassistant.androidtv.playback.PlaybackLink
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.core.Playback
 import dev.privateassistant.core.Capability
@@ -158,7 +159,11 @@ object TvRules {
     fun samsungKeepsToken(savedId: String?, savedHost: String?, host: String, info: SamsungTvInfo): Boolean =
         if (savedId != null) info.isTv(savedId) else savedHost == host
 
-    /** Why a typed address is not used, or null: only an address on the home network is contacted. */
+    /**
+     * Why a typed address is not used, or null: only an address on the home network is contacted.
+     * i18n 0.3: left literal: SamsungSoundController shows it and has no Android context (TvSoundTest runs both as plain
+     * JVM tests); it moves with the Samsung driver's messages.
+     */
     fun samsungAddressProblem(address: String): String? =
         if (Lan.isLocal(address.trim())) null else "Type the TV's address on the home network, such as 192.168.1.54."
 
@@ -417,7 +422,7 @@ class TvController(
                 }
             }
             r.keepConnected(this) {
-                _error.value = "The TV no longer accepts this tablet. Remove it and pair again."
+                _error.value = context.getString(R.string.tvcontroller_no_longer_accepted)
                 _status.value = DriverStatus.ERROR
             }
         }
@@ -499,6 +504,9 @@ class TvController(
         }
     }
 
+    // i18n 0.4: spoken. The CommandException messages in this driver are the TV tools' results, said by the assistant (and
+    // shown after a tap); they move to the replies catalogue with the other driver errors.
+
     /** Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way. */
     private suspend fun boxSound(op: SoundOp) = duck.exclusive {
         val r = remote?.takeIf { it.isConnected } ?: throw CommandException("The TV isn't reachable.")
@@ -550,34 +558,34 @@ class TvController(
             null
         } catch (e: AndroidTvException) {
             r.close()
-            "Couldn't reach the TV at $host. Check it is on and on the same network."
+            context.getString(R.string.tvcontroller_unreachable, host)
         }
     }
 
     /** Completes pairing with the code from the TV screen. Returns an error message, or null on success. */
     suspend fun finishPairing(code: String): String? {
-        val r = pairing ?: return "Pairing was not started."
+        val r = pairing ?: return context.getString(R.string.tvcontroller_not_started)
         return try {
             r.finishPairing(code)
             val host = r.host
             r.close()
             pairing = null
-            settings.update { it.copy(tvHost = host, tvName = pairingName ?: "TV", tvPaired = true, tvServiceName = pairingServiceName) }
+            settings.update { it.copy(tvHost = host, tvName = pairingName ?: context.getString(R.string.tvcontroller_default_name), tvPaired = true, tvServiceName = pairingServiceName) }
             _error.value = null
             start()
             null
         } catch (e: InvalidAuthException) {
             if (r.isPairing) {
                 // Caught on the tablet (a typo): the TV still shows the code.
-                "That code doesn't match the one on the TV. Check it and try again."
+                context.getString(R.string.tvcontroller_code_mismatch)
             } else {
                 // The TV refused it and closed the pairing; any retry would fail.
                 cancelPairing()
-                "The TV didn't accept that code. Start pairing again to get a new code."
+                context.getString(R.string.tvcontroller_code_refused)
             }
         } catch (e: AndroidTvException) {
             cancelPairing()
-            "The TV closed the pairing. Start again."
+            context.getString(R.string.tvcontroller_pairing_closed)
         }
     }
 

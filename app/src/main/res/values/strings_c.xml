@@ -81,4 +81,113 @@
     <string name="spokenvoice_android">Android\'s voice</string>
     <!-- %1$s: the voice's short name, e.g. "GBA". -->
     <string name="spokenvoice_android_named">Android\'s %1$s voice</string>
+
+    <!-- voice/VoiceController.kt: why voice cannot listen, and a request that did not work; shown in the assistant bar
+         and in setup. The problems that stop a tap are also said aloud (i18n 0.4 moves the spoken copy). -->
+    <string name="voicecontroller_mic_permission">Microphone permission is needed.</string>
+    <string name="voicecontroller_getting_ready">Voice is getting ready. Try again in a moment.</string>
+    <string name="voicecontroller_still_downloading">Speech models are still downloading.</string>
+    <string name="voicecontroller_needs_models">Voice needs its speech models. Download them in Settings.</string>
+    <string name="voicecontroller_unavailable">Voice isn\'t available right now.</string>
+    <string name="voicecontroller_went_wrong">Something went wrong. Try again.</string>
+    <!-- %1$s: the wake phrase that was set; %2$s: the standard one used instead. -->
+    <string name="voicecontroller_bad_wake_phrase">“%1$s” can\'t be used as a wake phrase; using “%2$s”.</string>
+    <string name="voicecontroller_mic_unavailable">Microphone is unavailable</string>
+    <!-- A mishearing: the voice feedback recognises it by "hear anything" (VoiceFeedback.isMishear). -->
+    <string name="voicecontroller_heard_nothing">I didn\'t hear anything.</string>
+    <!-- A mishearing: the voice feedback recognises it by "catch" (VoiceFeedback.isMishear). -->
+    <string name="voicecontroller_didnt_catch">Didn\'t catch that. Say it again.</string>
+    <!-- %1$s: the error. -->
+    <string name="voicecontroller_stopped">Voice stopped: %1$s</string>
+
+    <!-- drivers/CasambiController.kt: the lights' setup and their problems -->
+    <!-- A network found more than once: %1$s its name, %2$s the last four digits of its address. -->
+    <string name="casambi_signal_strong">%1$s · strong signal · %2$s</string>
+    <string name="casambi_signal_medium">%1$s · medium signal · %2$s</string>
+    <string name="casambi_signal_weak">%1$s · weak signal · %2$s</string>
+    <!-- A found network's name until Casambi gives it one. -->
+    <string name="casambi_network_default">Casambi network</string>
+    <string name="casambi_permission_needed">Bluetooth permission is needed.</string>
+    <string name="casambi_saved_incomplete">The saved network is incomplete. Remove it and add it again.</string>
+    <string name="casambi_none_nearby">No light of this network was found nearby.</string>
+    <string name="casambi_wrong_password">Wrong network password.</string>
+    <string name="casambi_network_unknown">Casambi doesn\'t know this network. Check its sharing settings in the Casambi app.</string>
+    <string name="casambi_cloud_unreachable">Couldn\'t reach Casambi\'s servers. Internet is needed the first time.</string>
+    <string name="casambi_no_response">The lights didn\'t respond.</string>
+    <string name="casambi_bluetooth_problem">Bluetooth problem.</string>
+    <string name="casambi_bluetooth_off">Bluetooth is turned off.</string>
+
+    <!-- drivers/AndroidBleTransport.kt: Bluetooth errors, shown when adding the lights fails -->
+    <string name="ble_discovery_failed">Service discovery could not start</string>
+    <!-- %1$d: Android's status code. -->
+    <string name="ble_connection_lost">Bluetooth connection lost (status %1$d)</string>
+    <!-- %1$d: Android's status code. -->
+    <string name="ble_operation_failed">Bluetooth operation failed (status %1$d)</string>
+    <string name="ble_not_connected">Not connected</string>
+    <string name="ble_refused">Bluetooth refused the operation</string>
+    <string name="ble_no_bluetooth">This device has no Bluetooth</string>
+    <string name="ble_off">Bluetooth is turned off</string>
+    <string name="ble_could_not_open">Could not open a Bluetooth connection</string>
+    <!-- %1$s: the error. -->
+    <string name="ble_could_not_connect">Could not connect to the light: %1$s</string>
+
+    <!-- assist/AssistantRole.kt: the Assistant row in Settings → Tablet & privacy and in setup -->
+    <string name="assistantrole_name">Assistant</string>
+    <!-- %1$s: the other assistant app's name. -->
+    <string name="assistantrole_other_holder">%1$s is the tablet\'s assistant. It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed.</string>
+    <string name="assistantrole_other_hotword">Another app is listening for its own wake word, so it shares the microphone with this app. Turn off its hands-free setting.</string>
+    <string name="assistantrole_held_bound">This app is the tablet\'s assistant: the assist gesture opens it, and voice comes back by itself after an update or a restart.</string>
+    <string name="assistantrole_held_waiting">This app is the tablet\'s assistant, but Android has not started its assistant service, so only the assist gesture works; after a restart the screen may come on to start voice.</string>
+    <string name="assistantrole_none">No app is the tablet\'s assistant. As the assistant, this app opens with the assist gesture and voice comes back after an update without the screen coming on.</string>
+    <string name="assistantrole_change">Change</string>
+    <string name="assistantrole_open">Open</string>
+    <string name="assistantrole_set_up">Set up</string>
+    <string name="assistantrole_this_app">This app</string>
+    <string name="assistantrole_this_app_shared">This app · microphone shared</string>
+    <string name="assistantrole_shared">Microphone shared</string>
+    <string name="assistantrole_glance_none">None</string>
+
+    <!-- voice/VoiceService.kt and voice/VoiceRestart.kt: the voice notifications -->
+    <string name="voiceservice_channel">Voice assistant</string>
+    <string name="voiceservice_listening_title">Assistant is listening</string>
+    <string name="voiceservice_listening_text">Audio stays on this tablet.</string>
+    <string name="voicerestart_paused_title">The wake phrase is not being listened for</string>
+    <string name="voicerestart_paused_text">Tap to open the assistant: Android lets it use the microphone again once it is on screen.</string>
+
+    <!-- diag/UpdateCheck.kt: Settings → Tablet & privacy → Advanced → Check for updates -->
+    <!-- %1$s: what was typed as the repository. -->
+    <string name="updatecheck_bad_name">“%1$s” is not a repository name. Use the form owner/name.</string>
+    <string name="updatecheck_unreadable">GitHub\'s answer could not be read.</string>
+    <string name="updatecheck_rate_limited">GitHub is limiting requests from this network. Try again in an hour.</string>
+    <string name="updatecheck_moved">GitHub says the repository has moved. Enter its new name.</string>
+    <!-- %1$d: the HTTP status. -->
+    <string name="updatecheck_error">GitHub answered with an error (%1$d).</string>
+    <string name="updatecheck_unreachable">Can\'t reach GitHub. Check the internet connection.</string>
+
+    <!-- drivers/TvController.kt: pairing the TV in setup, and its problem -->
+    <string name="tvcontroller_no_longer_accepted">The TV no longer accepts this tablet. Remove it and pair again.</string>
+    <!-- %1$s: the TV's address. -->
+    <string name="tvcontroller_unreachable">Couldn\'t reach the TV at %1$s. Check it is on and on the same network.</string>
+    <string name="tvcontroller_not_started">Pairing was not started.</string>
+    <!-- The TV's name when it gives none. -->
+    <string name="tvcontroller_default_name">TV</string>
+    <string name="tvcontroller_code_mismatch">That code doesn\'t match the one on the TV. Check it and try again.</string>
+    <string name="tvcontroller_code_refused">The TV didn\'t accept that code. Start pairing again to get a new code.</string>
+    <string name="tvcontroller_pairing_closed">The TV closed the pairing. Start again.</string>
+
+    <!-- voice/wake/WakeTeacher.kt: teaching the wake phrase -->
+    <string name="waketeacher_unavailable">Voice isn\'t available right now.</string>
+    <string name="waketeacher_stopped">Voice stopped, so nothing was changed.</string>
+    <!-- %1$s: the wake phrase. -->
+    <string name="waketeacher_bad_phrase">“%1$s” can\'t be used as a wake phrase, so nothing was changed.</string>
+
+    <!-- routines/RoutinesFeature.kt: what a wall switch did, on the Status page -->
+    <string name="routines_press_pressed">pressed</string>
+    <string name="routines_press_released">released (short press)</string>
+    <string name="routines_press_held">held</string>
+    <string name="routines_press_let_go">let go after holding</string>
+    <string name="routines_press_other">other input</string>
+
+    <!-- time/TimeAndLists.kt: the notification channel for what rings -->
+    <string name="timeandlists_channel">Timers, alarms and reminders</string>
 </resources>

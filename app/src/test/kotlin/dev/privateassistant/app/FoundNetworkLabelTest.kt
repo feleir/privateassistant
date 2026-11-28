@@ -1,14 +1,22 @@
 package dev.privateassistant.app
 
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.drivers.FoundNetwork
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class FoundNetworkLabelTest {
+    private val res get() = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+
     @Test
     fun distinctNamesAreShownAsTheyAre() {
         val found = listOf(FoundNetwork("Home", "AA:BB:CC:DD:EE:01", -60), FoundNetwork("Garden", "AA:BB:CC:DD:EE:02", -85))
-        assertEquals(listOf("Home", "Garden"), found.map { it.label(found) })
+        assertEquals(listOf("Home", "Garden"), found.map { it.label(found, res) })
     }
 
     @Test
@@ -21,8 +29,8 @@ class FoundNetworkLabelTest {
         )
         assertEquals(
             listOf("Casambi network · strong signal · A3F1", "Casambi network · weak signal · 07B2"),
-            found.map { it.label(found) },
+            found.map { it.label(found, res) },
         )
-        assertEquals("Casambi network · medium signal · 07B2", found[1].copy(rssi = -72).label(found))
+        assertEquals("Casambi network · medium signal · 07B2", found[1].copy(rssi = -72).label(found, res))
     }
 }

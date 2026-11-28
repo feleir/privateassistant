@@ -188,15 +188,15 @@ class VoiceRestart(
     private fun notifyPaused() {
         runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            manager.createNotificationChannel(NotificationChannel(VoiceService.CHANNEL, "Voice assistant", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(VoiceService.CHANNEL, context.getString(R.string.voiceservice_channel), NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(
                 context, 1,
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE,
             )
             val notice = Notification.Builder(context, VoiceService.CHANNEL)
-                .setContentTitle("The wake phrase is not being listened for")
-                .setContentText("Tap to open the assistant: Android lets it use the microphone again once it is on screen.")
+                .setContentTitle(context.getString(R.string.voicerestart_paused_title))
+                .setContentText(context.getString(R.string.voicerestart_paused_text))
                 .setSmallIcon(R.drawable.ic_mic)
                 .setContentIntent(open)
                 .setAutoCancel(true)

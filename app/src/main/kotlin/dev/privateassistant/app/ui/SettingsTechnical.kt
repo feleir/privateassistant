@@ -185,7 +185,7 @@ private fun UpdateCheckSection(graph: AppGraph) {
         }
         is UpdateCheck.Result.UpToDate -> Text(stringResource(R.string.settingstech_up_to_date, r.latest), style = MaterialTheme.typography.bodyLarge, color = Ink.Timer)
         UpdateCheck.Result.NotFound -> Problem(stringResource(R.string.settingstech_no_release, repo))
-        is UpdateCheck.Result.Failed -> Problem(r.reason)
+        is UpdateCheck.Result.Failed -> Problem(stringResource(r.reason, *r.args.toTypedArray()))
         null -> {}
     }
 }

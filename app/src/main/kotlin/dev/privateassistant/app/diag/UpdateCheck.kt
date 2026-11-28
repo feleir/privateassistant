@@ -1,5 +1,7 @@
 package dev.privateassistant.app.diag
 
+import androidx.annotation.StringRes
+import dev.privateassistant.app.R
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -22,7 +24,8 @@ object UpdateCheck {
         data class UpToDate(val latest: String) : Result
         /** 404: GitHub answers the same for a private repository, a misspelt one, and one with no releases. */
         data object NotFound : Result
-        data class Failed(val reason: String) : Result
+        /** [reason] is a string resource, written with [args]. */
+        data class Failed(@StringRes val reason: Int, val args: List<Any> = emptyList()) : Result
     }
 
     data class Release(val tag: String, val pageUrl: String, val versionCode: Long?)
@@ -70,7 +73,7 @@ object UpdateCheck {
 
     /** Blocking network call: run on an IO thread. */
     fun check(repo: String, installedName: String, installedCode: Long): Result {
-        if (!isValidRepository(repo)) return Result.Failed("“$repo” is not a repository name. Use the form owner/name.")
+        if (!isValidRepository(repo)) return Result.Failed(R.string.updatecheck_bad_name, listOf(repo))
         return try {
             val connection = URI(apiUrl(repo)).toURL().openConnection() as HttpURLConnection
             // Never follow a redirect: the request must not go anywhere except api.github.com.
@@ -83,19 +86,19 @@ object UpdateCheck {
                 when (val code = connection.responseCode) {
                     200 -> {
                         val release = parseRelease(connection.inputStream.bufferedReader().use { it.readText() })
-                            ?: return Result.Failed("GitHub's answer could not be read.")
+                            ?: return Result.Failed(R.string.updatecheck_unreadable)
                         evaluate(release, installedName, installedCode)
                     }
                     404 -> Result.NotFound
-                    403, 429 -> Result.Failed("GitHub is limiting requests from this network. Try again in an hour.")
-                    in 300..399 -> Result.Failed("GitHub says the repository has moved. Enter its new name.")
-                    else -> Result.Failed("GitHub answered with an error ($code).")
+                    403, 429 -> Result.Failed(R.string.updatecheck_rate_limited)
+                    in 300..399 -> Result.Failed(R.string.updatecheck_moved)
+                    else -> Result.Failed(R.string.updatecheck_error, listOf(code))
                 }
             } finally {
                 connection.disconnect()
             }
         } catch (e: Exception) {
-            Result.Failed("Can't reach GitHub. Check the internet connection.")
+            Result.Failed(R.string.updatecheck_unreachable)
         }
     }
 }

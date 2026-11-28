@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.SpeechRecognizer
 import android.util.Log
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
@@ -225,12 +226,14 @@ class VoiceController(
     @Synchronized
     fun start() {
         if (running) return
+        // i18n 0.4: spoken too. These problems are shown, and listenNow says the one that stops a tap; the spoken copy
+        // moves to the replies catalogue.
         val problem = when {
-            !hasMicPermission() -> "Microphone permission is needed."
+            !hasMicPermission() -> context.getString(R.string.voicecontroller_mic_permission)
             missingModel() != null -> when {
-                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading && it.unpacking } -> "Voice is getting ready. Try again in a moment."
-                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading } -> "Speech models are still downloading."
-                else -> "Voice needs its speech models. Download them in Settings."
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading && it.unpacking } -> context.getString(R.string.voicecontroller_getting_ready)
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading } -> context.getString(R.string.voicecontroller_still_downloading)
+                else -> context.getString(R.string.voicecontroller_needs_models)
             }
             else -> null
         }
@@ -275,7 +278,8 @@ class VoiceController(
             start()
             if (!running) {
                 // Never leave a tap on the microphone unanswered: say why it cannot listen.
-                val why = _state.value.problem ?: "Voice isn't available right now."
+                // i18n 0.4: spoken too (below).
+                val why = _state.value.problem ?: context.getString(R.string.voicecontroller_unavailable)
                 _state.update { it.copy(notice = why) }
                 scheduleClear()
                 scope.launch { speaker.speak(why) }
@@ -401,7 +405,7 @@ class VoiceController(
             }
             if (reply == null) {
                 remember(spoken, null)
-                fail("Something went wrong. Try again.")
+                fail(context.getString(R.string.voicecontroller_went_wrong))
                 return
             }
             val answered = System.nanoTime()
@@ -455,6 +459,7 @@ class VoiceController(
     }
 
     /** Shows why nothing happened, instead of silently going back to idle. */
+    /** Shows [message] as the request's notice. VoiceFeedback.isMishear tells a mishearing by its words ("catch", "hear anything"). */
     private fun fail(message: String, listenAgain: Boolean = false) {
         speaker.chime(false)
         _state.update { it.copy(notice = message, slow = false, level = 0f) }
@@ -541,7 +546,7 @@ class VoiceController(
             var wakePhrase = s.wakePhrase
             val tokens = tokenizer.tokenize(s.wakePhrase) ?: tokenizer.tokenize(DEFAULT_WAKE_PHRASE)!!.also {
                 wakePhrase = DEFAULT_WAKE_PHRASE
-                _state.update { st -> st.copy(problem = "“${s.wakePhrase}” can't be used as a wake phrase; using “$DEFAULT_WAKE_PHRASE”.") }
+                _state.update { st -> st.copy(problem = context.getString(R.string.voicecontroller_bad_wake_phrase, s.wakePhrase, DEFAULT_WAKE_PHRASE)) }
             }
             if (!r.current) return
             // The standard spelling, plus the user's own spellings and bars when the phrase was taught (a profile for
@@ -613,7 +618,7 @@ class VoiceController(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE * 2 * 2),
             )
-            check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
+            check(record.state == AudioRecord.STATE_INITIALIZED) { context.getString(R.string.voicecontroller_mic_unavailable) }
             val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
             val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
             // For the barge-in check on the tablet (docs/TESTING.md): whether Android's echo canceller is there and on, and whose.
@@ -848,7 +853,7 @@ class VoiceController(
                         when (val result = listen.accept(input, System.currentTimeMillis())) {
                             ListenResult.Continue -> {}
                             // Nobody spoke in a follow-up window: it simply closes.
-                            ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail("I didn't hear anything.")
+                            ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail(context.getString(R.string.voicecontroller_heard_nothing))
                             is ListenResult.Utterance -> {
                                 // A second, softer tone: "got it, stop talking".
                                 speaker.heard()
@@ -912,7 +917,7 @@ class VoiceController(
                                     if (epoch != turn) return@launch
                                     if (text.isBlank()) {
                                         heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false)) }
-                                        fail("Didn't catch that. Say it again.", listenAgain = true)
+                                        fail(context.getString(R.string.voicecontroller_didnt_catch), listenAgain = true)
                                     } else {
                                         val i = pick(candidates, addressed = true)
                                         // "You said" shows the alternative acted on.
@@ -930,7 +935,7 @@ class VoiceController(
             Log.e(TAG, "Voice loop stopped: ${t.javaClass.name}")
             if (r.current) {
                 mic.stop()
-                _state.update { it.copy(problem = "Voice stopped: ${t.message ?: t.javaClass.simpleName}") }
+                _state.update { it.copy(problem = context.getString(R.string.voicecontroller_stopped, t.message ?: t.javaClass.simpleName)) }
                 setPhase(VoicePhase.OFF)
             }
         } finally {

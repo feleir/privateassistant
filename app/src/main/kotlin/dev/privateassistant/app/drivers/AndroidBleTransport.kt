@@ -13,6 +13,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import dev.privateassistant.app.R
 import dev.privateassistant.casambi.BleNotification
 import dev.privateassistant.casambi.BleTransport
 import kotlinx.coroutines.CompletableDeferred
@@ -63,11 +64,11 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
             lastStatus = status
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 connected = true
-                if (!g.discoverServices()) fail("Service discovery could not start")
+                if (!g.discoverServices()) fail(context.getString(R.string.ble_discovery_failed))
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 val wasConnected = connected
                 connected = false
-                fail("Bluetooth connection lost (status $status)")
+                fail(context.getString(R.string.ble_connection_lost, status))
                 if (wasConnected) _connectionLost.tryEmit(Unit)
             }
         }
@@ -89,7 +90,7 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
 
     private fun finish(status: Int, value: Any) {
         val p = pending ?: return
-        if (status == BluetoothGatt.GATT_SUCCESS) p.complete(value) else p.completeExceptionally(IOException("Bluetooth operation failed (status $status)"))
+        if (status == BluetoothGatt.GATT_SUCCESS) p.complete(value) else p.completeExceptionally(IOException(context.getString(R.string.ble_operation_failed, status)))
     }
 
     private fun fail(message: String) {
@@ -98,11 +99,11 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
 
     /** Runs one GATT operation: [start] kicks it off, the callback completes it. */
     private suspend fun <T> op(timeoutMs: Long = 10_000, start: (BluetoothGatt) -> Boolean): T = operation.withLock {
-        val g = gatt ?: throw IOException("Not connected")
+        val g = gatt ?: throw IOException(context.getString(R.string.ble_not_connected))
         val deferred = CompletableDeferred<Any>()
         pending = deferred
         try {
-            if (!start(g)) throw IOException("Bluetooth refused the operation")
+            if (!start(g)) throw IOException(context.getString(R.string.ble_refused))
             @Suppress("UNCHECKED_CAST")
             withTimeout(timeoutMs) { deferred.await() } as T
         } finally {
@@ -112,8 +113,8 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
 
     override suspend fun connect(address: String) {
         disconnect()
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw IOException("This device has no Bluetooth")
-        if (!adapter.isEnabled) throw IOException("Bluetooth is turned off")
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw IOException(context.getString(R.string.ble_no_bluetooth))
+        if (!adapter.isEnabled) throw IOException(context.getString(R.string.ble_off))
         val key = address.uppercase()
         val fromScan = scanned[key]?.takeIf { SystemClock.elapsedRealtime() - it.atMillis < SCAN_FRESH_MS }?.device
         val device = fromScan ?: try {
@@ -121,7 +122,7 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
             // getRemoteDevice() would assume a public one.
             if (Build.VERSION.SDK_INT >= 34) adapter.getRemoteLeDevice(key, BluetoothDevice.ADDRESS_TYPE_RANDOM) else adapter.getRemoteDevice(key)
         } catch (e: IllegalArgumentException) {
-            throw IOException("Bad Bluetooth address $address")
+            throw IOException("Bad Bluetooth address $address") // i18n 0.3: left literal, a technical detail with the address
         }
         operation.withLock {
             val deferred = CompletableDeferred<Any>()
@@ -129,14 +130,14 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
             lastStatus = BluetoothGatt.GATT_SUCCESS
             try {
                 gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-                    ?: throw IOException("Could not open a Bluetooth connection")
+                    ?: throw IOException(context.getString(R.string.ble_could_not_open))
                 // Completes when services have been discovered.
                 withTimeout(25_000) { deferred.await() }
             } catch (e: Exception) {
                 // 133 (GATT_ERROR) often leaves a stale cache in the Bluetooth stack that makes every retry fail too.
                 if (lastStatus == GATT_ERROR) refreshCache()
                 closeGatt()
-                throw if (e is IOException) e else IOException("Could not connect to the light: ${e.message}", e)
+                throw if (e is IOException) e else IOException(context.getString(R.string.ble_could_not_connect, "${e.message}"), e)
             } finally {
                 pending = null
             }
@@ -157,7 +158,7 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
     override suspend fun requestMtu(mtu: Int): Int = op { it.requestMtu(mtu) }
 
     private fun find(g: BluetoothGatt, uuid: UUID): BluetoothGattCharacteristic =
-        g.services.firstNotNullOfOrNull { it.getCharacteristic(uuid) } ?: throw IOException("Characteristic $uuid not found")
+        g.services.firstNotNullOfOrNull { it.getCharacteristic(uuid) } ?: throw IOException("Characteristic $uuid not found") // i18n 0.3: left literal, a technical detail
 
     override suspend fun read(characteristic: UUID): ByteArray = op { it.readCharacteristic(find(it, characteristic)) }
 
@@ -170,7 +171,7 @@ class AndroidBleTransport(private val context: Context) : BleTransport {
         op<Unit> { g ->
             val c = find(g, characteristic)
             if (!g.setCharacteristicNotification(c, true)) return@op false
-            val descriptor = c.getDescriptor(CCCD) ?: throw IOException("Characteristic $characteristic cannot notify")
+            val descriptor = c.getDescriptor(CCCD) ?: throw IOException("Characteristic $characteristic cannot notify") // i18n 0.3: left literal, a technical detail
             val value = if (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
                 BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             } else {

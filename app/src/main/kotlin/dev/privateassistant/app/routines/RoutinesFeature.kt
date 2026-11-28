@@ -3,7 +3,10 @@ package dev.privateassistant.app.routines
 import android.content.Context
 import android.os.PowerManager
 import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.DeviceKind
@@ -66,13 +69,16 @@ object PressClassifier {
     }
 
     /** Plain words for the Status page. */
-    fun describe(action: String) = when (action) {
-        SwitchPress.PRESS -> "pressed"
-        SwitchPress.RELEASE -> "released (short press)"
-        SwitchPress.HOLD -> "held"
-        SwitchPress.RELEASE_AFTER_HOLD -> "let go after holding"
-        else -> "other input"
-    }
+    @Composable
+    fun describe(action: String): String = stringResource(
+        when (action) {
+            SwitchPress.PRESS -> R.string.routines_press_pressed
+            SwitchPress.RELEASE -> R.string.routines_press_released
+            SwitchPress.HOLD -> R.string.routines_press_held
+            SwitchPress.RELEASE_AFTER_HOLD -> R.string.routines_press_let_go
+            else -> R.string.routines_press_other
+        },
+    )
 }
 
 /**

@@ -80,6 +80,10 @@ class SamsungSoundController(
     private val config: SamsungTvConfig = SamsungTvConfig(),
 ) {
     private val tokens = FileTokenStore(File(dir, "token"))
+
+    // i18n 0.3: left literal. The messages below are shown in Settings → TV sound (TvSoundSection) or said as a tool's
+    // result, but this driver has no Android context and TvSoundTest runs it as a plain JVM test; they move with the
+    // driver errors to the replies catalogue (0.4).
     private val attempt = MutableStateFlow<SamsungLinkStatus?>(null)
     private val sound = MutableStateFlow<SamsungSound?>(null)
     private val follower = MutableStateFlow<SamsungTvFollower?>(null)
