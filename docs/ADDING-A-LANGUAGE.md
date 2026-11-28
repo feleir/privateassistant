@@ -576,12 +576,12 @@ The same kinds as English, written in the language, with the same bars:
 | Reply cases (125) | `assistant/.../eval/ReplyCases.kt` | For the talker's reply bar |
 | Lookup questions (40) | `llmeval/tools/general-questions.json` | Including unanswerable and unrelated-top-hit cases |
 | Speech commands (42) | `SpeechBenchmark` | Spoken by a native speaker |
-| Blind set | `eval-blind*/` | §4.2 |
+| Blind set | `evaluation/blind*/` | §4.2 |
 
 ### 4.2 Blind sets
 
-The blind sets are the only honest test, and the easiest rule to break. Read `eval-blind3/README.md` and
-`eval-blind4/README.md` before starting. The method:
+The blind sets are the only honest test, and the easiest rule to break. Read `evaluation/blind3/README.md` and
+`evaluation/blind4/README.md` before starting. The method:
 
 - **Written apart from the training.** The author does not open `finetune/`, `nlu/`, `llmeval` (including the
   phrase sets), the prompts, the built-in cases or the other blind sets. They use only the tool schemas in `core/`,
@@ -600,7 +600,7 @@ The blind sets are the only honest test, and the easiest rule to break. Read `ev
 acceptable**, written and frozen **before any training data in the language exists**, and the data generator and
 whoever writes the phrase sets never read it. A translation keeps English word order ("enciende las luces del salón,
 por favor") more than native speech does ("dale a la luz", "apaga la tele"), so **a native speaker adds about 30
-sentences in their own words**; those count as the native check. Put it in a new folder (`eval-blind-es/`, say) with
+sentences in their own words**; those count as the native check. Put it in a new folder (`evaluation/blind1-es/`, say) with
 its own README in the same form, and translate the home's names too. Whoever translates it must not also write the
 templates or the phrase sets.
 

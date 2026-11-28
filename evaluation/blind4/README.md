@@ -1,17 +1,17 @@
 # Blind evaluation set 4 (frozen)
 
-208 cases (`blind4-eval.json`) on a fourth home the models never saw (`blind4-home.json`). 75 of them (36.1 %) are cases where nothing should change: either nothing was requested (58), or the request is ambiguous and the assistant should ask (17). Five of the 75 are acknowledgements, which also need a spoken reply.
+208 cases (`cases.json`) on a fourth home the models never saw (`home.json`). 75 of them (36.1 %) are cases where nothing should change: either nothing was requested (58), or the request is ambiguous and the assistant should ask (17). Five of the 75 are acknowledgements, which also need a spoken reply.
 
 **Frozen.** Use it only to judge the next training round (command model iteration 13 and FunctionGemma data v5) and for later final decisions. Never tune on it: no training, prompt or threshold changes made because of its failures, and no reading its failures to fix them. Experiments go on the dev sets.
 
 ## How it was written
 
-It was written separately from the prompts, the training data and the earlier evaluation cases, following the method of `eval-blind3/README.md`. The author did not open:
+It was written separately from the prompts, the training data and the earlier evaluation cases, following the method of `evaluation/blind3/README.md`. The author did not open:
 
 - anything in `finetune/` or `nlu/`;
 - any system-prompt text, the compact-call code (`CompactFormat`, `CompactEngine`) or the engine code;
 - the built-in eval cases or templates (`assistant/src/main/resources/eval/`);
-- `eval-blind/blind-eval.json`, `eval-blind2/blind2-eval.json` or `eval-blind3/blind3-eval.json`;
+- `evaluation/blind1/cases.json`, `evaluation/blind2/cases.json` or `evaluation/blind3/cases.json`;
 - anything under `assistant/src/test/resources`, or in `llmeval` (including `TrainingData.kt`);
 - `docs/MODEL-PLAN.md` or `docs/NLU.md`.
 
@@ -20,7 +20,7 @@ The sources used were:
 - the tool schemas in `core/` (`HomeTools.kt`, `TimeTools.kt`, `Timers.kt`, `Info.kt`, `RoutineEngine.kt`, `Kitchen.kt` for `convert_units`, `cooking_time` and `food_safety`, and `Tools.kt` for the `ToolSpec` and schema builder). Every expected call uses only tool names, arguments and enum values from these schemas; the `food_safety` cases use only its `food` and `about` enum keys;
 - for the home file's format: `Model.kt` (`Device`, `HomeConfig`) and `TvApps.kt`, for the TV's app list and the catalog names of the Spanish apps;
 - the case loader and scorer (`EvalSuite.kt` loader only, `EvalRunner.kt`, `AgendaJudge.kt`, `HomeFile` in `EvalMain.kt`), to get the format right and keep the expectations fair;
-- `eval-blind3/README.md` for the method, and `eval-blind3/blind3-home.json` for the file format only. All names in this home are new, apart from the unavoidable "Kitchen".
+- `evaluation/blind3/README.md` for the method, and `evaluation/blind3/home.json` for the file format only. All names in this home are new, apart from the unavoidable "Kitchen".
 
 No model was run on the set while it was written, neither a language model nor the command model. It was checked with a model-free JVM test, which was not committed. The test ran every expected call through the scorer's own tools (`EvalRunner` with no command model and no language model) under a dummy utterance and with nothing said before, so no sentence from the set reached the assistant. It confirmed:
 
@@ -90,15 +90,15 @@ The do-nothing cases are 75 of 208, 36.1 %: 58 where nothing was requested (rema
 
 ## Run it
 
-Command model only, which is the same task as for `eval-blind`:
+Command model only, which is the same task as for `evaluation/blind1`:
 
-    ./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind4/blind4-eval.json -Phome=$PWD/eval-blind4/blind4-home.json
+    ./gradlew :assistant:evalBlind -Pcases=$PWD/evaluation/blind4/cases.json -Phome=$PWD/evaluation/blind4/home.json
 
 The task runs from `assistant/`, so give the paths in absolute form, as above.
 
 Language model through llmeval. The task's working directory is `llmeval/`.
 
-    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../eval-blind4/blind4-eval.json --home ../eval-blind4/blind4-home.json --out DIR"
+    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../evaluation/blind4/cases.json --home ../evaluation/blind4/home.json --out DIR"
 
 ## Uses
 

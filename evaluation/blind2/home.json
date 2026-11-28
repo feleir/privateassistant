@@ -1,5 +1,5 @@
 {
- "_format": "Same format as eval-blind/blind-home.json (core Model.kt Device and HomeConfig). A three-storey terraced townhouse; the tablet is in the Galley (the kitchen), so 'the lights' / 'in here' means Galley. Awkward names on purpose: common words (Spots, Moon, Bookcase, Workbench, Lantern, Big light), two-word rooms (Front room, Main bedroom, Ellie's room), two bedside lamps told apart only by a person's name (Bedside Sam, Bedside Alex), two desk lights (Desk lamp in the Study, Desk strip in Ellie's room), and two groups with no room (Upstairs, Outside). The TV starts ON (so 'turn the TV on' has no effect).",
+ "_format": "Same format as evaluation/blind1/home.json (core Model.kt Device and HomeConfig). A three-storey terraced townhouse; the tablet is in the Galley (the kitchen), so 'the lights' / 'in here' means Galley. Awkward names on purpose: common words (Spots, Moon, Bookcase, Workbench, Lantern, Big light), two-word rooms (Front room, Main bedroom, Ellie's room), two bedside lamps told apart only by a person's name (Bedside Sam, Bedside Alex), two desk lights (Desk lamp in the Study, Desk strip in Ellie's room), and two groups with no room (Upstairs, Outside). The TV starts ON (so 'turn the TV on' has no effect).",
  "config": {
   "defaultRoom": "Galley",
   "locationName": "Galway",

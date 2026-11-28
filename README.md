@@ -138,7 +138,7 @@ is tested off the tablet.
 | `speechcheck` | Runs the bundled speech models end to end on a desktop: the bundled voice speaks, and the wake word, voice detection and recogniser must understand it (Linux x86-64 only; skipped elsewhere) |
 
 Outside Gradle: `nlu/train` (command model training), `finetune/` (FunctionGemma and talker training and
-conversion), `voice-lab/` (wake-word experiments on the Mac), `eval-blind*/` (the frozen blind evaluation sets),
+conversion), `voice-lab/` (wake-word experiments on the Mac), `evaluation/blind*/` (the frozen blind evaluation sets),
 `llmeval/tools/` (tablet llama.cpp helpers, Wikipedia question fixtures), `docs/`.
 
 ```mermaid
@@ -348,7 +348,7 @@ Rosetta and gets no MPS and no current torch wheels.
 7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND` (`app/.../models/Models.kt`) and `ModelCatalogTest`,
    then install it on the tablet ([below](#installing-the-models-that-are-not-hosted)).
 
-**The blind sets.** `eval-blind/` (302 cases), `eval-blind2/` (154), `eval-blind3/` (197) and `eval-blind4/` (208)
+**The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197) and `evaluation/blind4/` (208)
 are frozen, each on a home the models never saw, written by someone who did not read the prompts, the training code
 or the other sets (see each set's `README.md`). The rules:
 
@@ -497,7 +497,7 @@ networks.
 | [docs/RELEASING.md](docs/RELEASING.md) | Signing, releases, version numbers, backups, a forgotten PIN |
 | [docs/UX.md](docs/UX.md) | The UI's design rules, every screen with its screenshots, and what is left to do |
 | [docs/ux/VOICE-FEEDBACK.md](docs/ux/VOICE-FEEDBACK.md) | What the screen shows while the assistant listens, works and answers |
-| `eval-blind*/README.md` | How each blind set was written, and when it was used |
+| [evaluation/README.md](evaluation/README.md) | The blind sets (what each holds, when each was used, how to score and write one) and every other test set |
 
 The Casambi and Android TV modules are Kotlin ports of Apache-2.0 projects; see `casambi/NOTICE` and
 `androidtv/NOTICE`.

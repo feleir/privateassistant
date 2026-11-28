@@ -23,7 +23,7 @@ import java.io.File
  * Scores the command model on a set of evaluation cases, the way docs/NLU.md reports it:
  *
  *     ./gradlew :assistant:eval                                  # templates.json and the hand-written set, sample home
- *     ./gradlew :assistant:evalBlind -Pcases=blind-eval.json -Phome=blind-home.json
+ *     ./gradlew :assistant:evalBlind -Pcases=evaluation/blind1/cases.json -Phome=evaluation/blind1/home.json
  *
  * Arguments: `--cases <file or "builtin">` (repeatable), `--home <file or "sample">`, `--failures`.
  * Without a language model, what the command model declines counts as handed to it.

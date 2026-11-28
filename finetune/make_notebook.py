@@ -10,7 +10,7 @@ A fallback: since November 2026 every step also runs on an Apple-silicon Mac (fi
 
 What it does:
 1. takes `compact-train.jsonl` and `compact-dev.jsonl`, generated on your computer with
-   `finetune/generate_data.sh 20000 compact-train.jsonl 1 --format compact eval-blind/blind-eval.json eval-blind2/blind2-eval.json`
+   `finetune/generate_data.sh 20000 compact-train.jsonl 1 --format compact evaluation/blind1/cases.json evaluation/blind2/cases.json`
    (and seed 2 for the dev file) — upload both with the file browser on the left;
 2. fully fine-tunes FunctionGemma 270M on them as Google's FunctionGemma recipe does (lr 1e-5 cosine, effective batch 32, 2 epochs);
 3. reports exact match on the dev file;

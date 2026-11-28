@@ -82,13 +82,13 @@ records every use.
 
 | Set | Cases | Do nothing or ask | Status |
 |---|---|---|---|
-| `eval-blind/` (set 1) | 302 | 80 | used for the command model's iterations 7–13 and the 24–25 November Gemma 4 decisions |
-| `eval-blind2/` | 154 | 55 | used for the compact format, FunctionGemma v2 and data v3–v5 |
-| `eval-blind3/` | 197 | 73 | used for data v3, v4 and v5 |
-| `eval-blind4/` | 208 | 75 | **used once**: iteration 13 shipped, fg-v5 not (28 November) |
+| `evaluation/blind1/` (set 1) | 302 | 80 | used for the command model's iterations 7–13 and the 24–25 November Gemma 4 decisions |
+| `evaluation/blind2/` | 154 | 55 | used for the compact format, FunctionGemma v2 and data v3–v5 |
+| `evaluation/blind3/` | 197 | 73 | used for data v3, v4 and v5 |
+| `evaluation/blind4/` | 208 | 75 | **used once**: iteration 13 shipped, fg-v5 not (28 November) |
 
 Data v5's training file was generated before set 4 existed: 10 of set 4's 208 sentences occur in it, so its README
-reports a "clean 198" as well. From data v6 on, pass `eval-blind4/blind4-eval.json` as held out too.
+reports a "clean 198" as well. From data v6 on, pass `evaluation/blind4/cases.json` as held out too.
 
 ## In the app: FunctionGemma as the command tier
 
@@ -204,7 +204,7 @@ candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker
   - more "the TV" alone in homes with a TV-named group, so the group is only ever said with a light word;
   - comparisons ("brighter than the old one") as remarks;
   - keep everything data v5 added, `food_safety` included, so the tool ships with the next round that does.
-- **Judge it** against fg-v4 by the bar above, with `eval-blind4/blind4-eval.json` held out of the data. Blind set 4
+- **Judge it** against fg-v4 by the bar above, with `evaluation/blind4/cases.json` held out of the data. Blind set 4
   has had one use.
 - **Not measured yet:** resident memory over a day; the wake-word warm-up after a long idle spell; a lookup's time on
   the tablet's Wi-Fi; the whole stack on the tablet with requests that reach FunctionGemma.

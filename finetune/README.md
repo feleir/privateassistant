@@ -81,7 +81,7 @@ The commands for the next round (data v6), as rounds 4 and 5 ran them with their
 ```
 F=~/.cache/privateassistant-finetune; V=~/.cache/privateassistant-finetune-venv/bin/python
 # 1. data: 24,000 training and 1,500 dev requests; every blind set and the TV-names set held out
-H="eval-blind/blind-eval.json eval-blind2/blind2-eval.json eval-blind3/blind3-eval.json eval-blind4/blind4-eval.json nlu/data/tv-names-test.json"
+H="evaluation/blind1/cases.json evaluation/blind2/cases.json evaluation/blind3/cases.json evaluation/blind4/cases.json nlu/data/tv-names-test.json"
 finetune/generate_data.sh 24000 $F/compact6-train.jsonl 1 --format compact $H
 finetune/generate_data.sh 1500 $F/compact6-dev.jsonl 2 --format compact $H
 
@@ -107,8 +107,8 @@ $L --model $M --format short --rules on --label fg-v6 --out $F/runs/llmeval6-fg-
 $L --model $M --format short --rules on --label fg-v6 --cases nlu/data/tv-names-test.json \
     --home nlu/data/tv-names-home.json --out $F/runs/llmeval6-fg-v6-tvnames-stack
 # and the blind set that judges it, totals only (record the use in its README)
-$L --model $M --format short --rules on --label fg-v6 --cases eval-blind4/blind4-eval.json \
-    --home eval-blind4/blind4-home.json --out $F/runs/llmeval6-fg-v6-blind4-stack
+$L --model $M --format short --rules on --label fg-v6 --cases evaluation/blind4/cases.json \
+    --home evaluation/blind4/home.json --out $F/runs/llmeval6-fg-v6-blind4-stack
 ```
 
 The bar a round must clear is in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN.md), "How a new model is judged". A file

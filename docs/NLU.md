@@ -197,11 +197,11 @@ compared by action, snooze by its minutes; the other information tools by their 
 | Remarks dev, `nlu/data/remarks-dev.json` | 50 templates → 122 cases (98 remarks, 24 look-alike requests) | written for iteration 13 before its templates; never trained on | mostly |
 | Near names, `nlu/data/near-names-test.json` on `near-names-home.json` | 8 | a room "Bedroom" and a scene spelled "beedrom": the exact name must win (`OwnerHomeTest`) | no |
 | TV names, `nlu/data/tv-names-test.json` on `tv-names-home.json` | 27 | "TV" is a light group, a room, a scene and the TV: "the TV lights" is the group (`TvNamedLightsTest`) | no |
-| Blind sets 1–4, `eval-blind*/` | 302, 154, 197, 208 | written by someone who never saw the generator; totals only | yes |
+| Blind sets 1–4, `evaluation/blind*/` | 302, 154, 197, 208 | written by someone who never saw the generator; totals only | yes |
 
 Run a non-default set with, for example,
 `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/remarks-dev.json -Phome=sample` or
-`./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind4/blind4-eval.json -Phome=$PWD/eval-blind4/blind4-home.json`.
+`./gradlew :assistant:evalBlind -Pcases=$PWD/evaluation/blind4/cases.json -Phome=$PWD/evaluation/blind4/home.json`.
 
 ## Results
 

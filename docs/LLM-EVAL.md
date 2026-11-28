@@ -27,13 +27,13 @@ L=llmeval/build/install/llmeval/bin/llmeval
 $L --model command.litertlm --format short --label fg --out runs/fg
 # the whole stack (command model first, as in the app), on a blind set
 $L --model command.litertlm --format short --rules on --label fg-stack \
-    --cases eval-blind4/blind4-eval.json --home eval-blind4/blind4-home.json --out runs/fg-stack-blind4
+    --cases evaluation/blind4/cases.json --home evaluation/blind4/home.json --out runs/fg-stack-blind4
 # a table of several runs
 $L --compare "runs/fg runs/fg-stack" --out runs/compare.md
 ```
 
 From Gradle, the working directory is `llmeval/`, so case paths start with `../`:
-`./gradlew :llmeval:run --args="--model /path/model.litertlm --format short --cases ../eval-blind4/blind4-eval.json --home ../eval-blind4/blind4-home.json --out DIR"`.
+`./gradlew :llmeval:run --args="--model /path/model.litertlm --format short --cases ../evaluation/blind4/cases.json --home ../evaluation/blind4/home.json --out DIR"`.
 
 | Option | What it does |
 |---|---|
@@ -69,7 +69,7 @@ Sampling at temperature 0.3 makes runs vary by about ±1–2 points; read single
 - **Built-in:** `assistant/src/main/resources/eval/templates.json` on `SampleHome`, 483 templates → 604 cases. May be
   read and tuned on; held out of every training set.
 - **Dev:** generated homes and wordings (`--generate-dev`, or the dev split of each data version). May be read.
-- **Blind sets 1–4** (`eval-blind*/`): scored for decisions only, totals only; each README records its uses
+- **Blind sets 1–4** (`evaluation/blind*/`): scored for decisions only, totals only; each README records its uses
   ([MODEL-PLAN.md](MODEL-PLAN.md), "How a new model is judged").
 - **Command-model sets** in `nlu/data/` (TV names, near names, remarks): see [NLU.md](NLU.md), "Evaluation".
 

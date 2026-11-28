@@ -1,5 +1,5 @@
 {
- "_format": "Same format as eval-blind/blind-home.json. A home like the owner's on 25 November 2026: Casambi groups Bedroom, TV and Other lights (9 lights), and scenes the owner named \"beedrom\" (their own spelling, close to the room Bedroom) and \"TV\" (the same as a room). Not blind: written to check that a room's exact name beats a scene's close one, and the reverse.",
+ "_format": "Same format as evaluation/blind1/home.json. A home like the owner's on 25 November 2026: Casambi groups Bedroom, TV and Other lights (9 lights), and scenes the owner named \"beedrom\" (their own spelling, close to the room Bedroom) and \"TV\" (the same as a room). Not blind: written to check that a room's exact name beats a scene's close one, and the reverse.",
  "devices": [
   {
    "id": "casambi:unit:1",

@@ -1,6 +1,6 @@
 # Blind evaluation set 3 (frozen)
 
-197 cases (`blind3-eval.json`) on a third home the models never saw (`blind3-home.json`). 73 of them (37.1 %) are cases where nothing should change: either nothing was requested, or the request is ambiguous and the assistant should ask.
+197 cases (`cases.json`) on a third home the models never saw (`home.json`). 73 of them (37.1 %) are cases where nothing should change: either nothing was requested, or the request is ambiguous and the assistant should ask.
 
 **Frozen.** Use it only to judge the next training round (data v3) and for later final decisions. Never tune on it: no training, prompt or threshold changes made because of its failures, and no reading its failures to fix them. Experiments go on the dev sets.
 
@@ -11,7 +11,7 @@ It was written separately from the prompts, the training data and the earlier ev
 - anything in `finetune/` or `nlu/`;
 - any system-prompt text, the compact-call code (`CompactFormat`, `CompactEngine`) or the engine code;
 - the built-in eval cases or templates;
-- `eval-blind/blind-eval.json` or `eval-blind2/blind2-eval.json`;
+- `evaluation/blind1/cases.json` or `evaluation/blind2/cases.json`;
 - anything under `assistant/src/test/resources`, or in `llmeval`;
 - `docs/MODEL-PLAN.md` or `docs/NLU.md`.
 
@@ -20,7 +20,7 @@ The sources used were:
 - the tool schemas in `core/` (`HomeTools.kt`, `TimeTools.kt`, `Timers.kt`, `Info.kt`, `RoutineEngine.kt`, and `Tools.kt` for the `ToolSpec` and schema builder). Every expected call uses only tool names, arguments and enum values from these schemas;
 - for the home file's format: `Model.kt` (`Device`, `HomeConfig`) and the `TvApp` class in `TvApps.kt`, for the TV's app list;
 - the case loader and scorer (`EvalSuite.kt` loader only, `EvalRunner.kt`, `AgendaJudge.kt`, `HomeFile` in `EvalMain.kt`), to get the format right and keep the expectations fair;
-- `eval-blind2/README.md` for the method, and `eval-blind2/blind2-home.json` for the file format only. All names in this home are different.
+- `evaluation/blind2/README.md` for the method, and `evaluation/blind2/home.json` for the file format only. All names in this home are different.
 
 No model was run on the set while it was written, neither a language model nor the command model. It was checked with a model-free JVM test, which was not committed. The test ran every expected call through the scorer's own tools under a dummy utterance, so no sentence from the set reached the assistant. It confirmed:
 
@@ -80,15 +80,15 @@ The do-nothing cases (negative + ambiguous) are 73 of 197, 37.1 %.
 
 ## Run it
 
-Command model only, which is the same task as for `eval-blind`:
+Command model only, which is the same task as for `evaluation/blind1`:
 
-    ./gradlew :assistant:evalBlind -Pcases=$PWD/eval-blind3/blind3-eval.json -Phome=$PWD/eval-blind3/blind3-home.json
+    ./gradlew :assistant:evalBlind -Pcases=$PWD/evaluation/blind3/cases.json -Phome=$PWD/evaluation/blind3/home.json
 
 The task runs from `assistant/`, so give the paths in absolute form, as above.
 
 Language model through llmeval. The task's working directory is `llmeval/`.
 
-    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../eval-blind3/blind3-eval.json --home ../eval-blind3/blind3-home.json --out DIR"
+    ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../evaluation/blind3/cases.json --home ../evaluation/blind3/home.json --out DIR"
 
 ## Baseline (26 November 2026)
 
