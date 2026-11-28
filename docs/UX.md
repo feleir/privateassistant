@@ -5,9 +5,8 @@ How the app looks and behaves, the rules that keep it usable from across a kitch
 **Screenshots.** Every screen is the real Compose UI, rendered off the tablet by the screenshot tests
 (`./gradlew :app:testDebugUnitTest`) into [`ux/proposed/`](ux/proposed) at 1920x1200 px, which is the tablet's
 1280x800 dp. Despite its name, that folder holds the current screens. After a test run, restore the images a change
-did not mean to alter (`git checkout -- docs/ux/proposed && git clean -fq docs/ux/proposed`). The two other folders
-are frozen "before" pictures: [`ux/current/`](ux/current) is the first UI, [`ux/before-minimal/`](ux/before-minimal)
-the UI before the minimalism round.
+did not mean to alter (`git checkout -- docs/ux/proposed && git clean -fq docs/ux/proposed`). The earlier "before" pictures are in git history (`docs/ux/current/`,
+`docs/ux/before-minimal/`, removed 28 November 2026).
 
 What the screen does while the assistant listens, works and answers is in [ux/VOICE-FEEDBACK.md](ux/VOICE-FEEDBACK.md).
 
@@ -163,15 +162,14 @@ Decisions the reviewers argued about, settled:
 1. **First review** (24 November 2026): five personas (a non-technical household member, a voice designer, an
    accessibility specialist, the installing owner, a design director). Found a wall of per-fixture tiles, a
    scrolling dashboard, sliders inside tappable tiles, amber meaning everything, silent failures and every
-   permission at launch. The redesign gave one card per room and the two panes. Before:
-   [first UI](ux/current/02-dashboard.png); after: [Home](ux/proposed/01-home.png).
+   permission at launch. The redesign gave one card per room and the two panes. After:
+   [Home](ux/proposed/01-home.png).
 2. **Second review and themes**: contrast measured, no-signal rooms made distinct, the assistant bar fixed in height,
    the weather fetch moved after Welcome, Android's place lookup removed (it would send the position to a third party),
    status lines that could be false given their own wording, three themes.
-3. **Minimalism round**: the screen shows what is happening and nothing else. Before and after:
-   [Home](ux/before-minimal/01-home.png) → [Home](ux/proposed/32-home-tv-playing.png),
-   [fault](ux/before-minimal/10-home-lights-not-responding.png) → [fault](ux/proposed/35-home-lights-unreachable.png),
-   [idle](ux/before-minimal/11-idle-day.png) → [idle](ux/proposed/39-idle-on-line.png).
+3. **Minimalism round**: the screen shows what is happening and nothing else. After:
+   [Home](ux/proposed/32-home-tv-playing.png), [fault](ux/proposed/35-home-lights-unreachable.png),
+   [idle](ux/proposed/39-idle-on-line.png).
 4. **Material 3 critique and a WCAG 2.2 AA audit**: one bar polarity, visible switches, lit-only dimming, layered
    Back, lights that respond at once, the launcher's duties (Home key, screen saver, lock screen), the semantics pass.
 5. **Review against a mobile UI design checklist**: motion, a smaller type scale, alarm undo, weather icons, a

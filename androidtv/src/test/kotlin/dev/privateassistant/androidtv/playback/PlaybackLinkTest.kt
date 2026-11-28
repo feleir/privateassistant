@@ -55,7 +55,7 @@ class PlaybackLinkTest {
     }
 
     private class Harness(val scope: TestScope, val tv: FakeTv, blockingIo: Boolean = false, approved: Boolean = true) {
-        val conditions = MutableStateFlow(LinkConditions(enabled = true, approved = approved, host = "192.168.68.55", tvOn = true))
+        val conditions = MutableStateFlow(LinkConditions(enabled = true, approved = approved, host = "192.168.1.55", tvOn = true))
         val fast = MutableStateFlow(true)
         val approvals = ArrayList<Boolean>()
         val link = PlaybackLink(

@@ -219,7 +219,7 @@ class DriverRulesTest {
 
     @Test
     fun aTypedSamsungAddressMustBeOnTheHomeNetwork() {
-        assertNull(TvRules.samsungAddressProblem("192.168.68.20"))
+        assertNull(TvRules.samsungAddressProblem("192.168.1.20"))
         assertNull(TvRules.samsungAddressProblem("10.0.0.7"))
         for (off in listOf("8.8.8.8", "tv.example.com", "192.168.1", "http://192.168.1.54")) {
             assertEquals(off, "Type the TV's address on the home network, such as 192.168.1.54.", TvRules.samsungAddressProblem(off))
