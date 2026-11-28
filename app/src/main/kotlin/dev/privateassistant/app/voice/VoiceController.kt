@@ -18,6 +18,7 @@ import android.util.Log
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
+import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.voice.pipeline.AudioRing
 import dev.privateassistant.app.voice.pipeline.BargeIn
 import dev.privateassistant.app.voice.pipeline.BargeInBar
@@ -217,8 +218,8 @@ class VoiceController(
     fun hasMicPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private fun missingModel(): String? =
-        listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).firstOrNull { !models.isReady(it) }?.title
+    private fun missingModel(): ModelSpec? =
+        listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT).firstOrNull { !models.isReady(it) }
 
     /** Starts the microphone loop. Safe to call repeatedly; never blocks. */
     @Synchronized

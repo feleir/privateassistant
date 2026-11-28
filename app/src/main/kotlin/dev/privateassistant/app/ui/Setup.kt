@@ -506,7 +506,7 @@ fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) stringResource(R.string.setup_speech_android_short) else MOONSHINE
-    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel()
+    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel(LocalContext.current)
     return "$engine · $voice"
 }
 

@@ -22,6 +22,7 @@ import dev.privateassistant.app.llm.LiteRtLlmEngine
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.app.models.ModelText
 import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.AndroidSpeech
@@ -122,6 +123,7 @@ class AppGraph(context: Context) {
     val models = ModelManager(
         File(context.filesDir, "models"), scope, context.assets,
         appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
+        text = ModelText.of(context.resources),
     )
 
     val home = Home(scope, settings.value.home)

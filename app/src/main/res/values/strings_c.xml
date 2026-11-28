@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Screen text (i18n step 0.3), batch C: the downloads, the voice and lights controllers' messages, notifications and
+    the smaller screens and parts. One of several files so that parallel work does not conflict; strings.xml holds the
+    app's name. Keys start with the file that uses them. Spoken replies are not here: they go to the replies catalogue
+    (0.4). Keep the typographic characters as they are: ’ … — · “ ” ×.
+-->
+<resources>
+    <!-- models/Models.kt: the Downloads page (Settings → Tablet & privacy → Downloads), each model's name and purpose -->
+    <string name="models_wake_title">Wake word</string>
+    <string name="models_wake_purpose">Listens for the wake phrase</string>
+    <string name="models_vad_title">Voice detection</string>
+    <string name="models_vad_purpose">Detects when you start and stop speaking</string>
+    <string name="models_stt_title">Speech recognition</string>
+    <string name="models_stt_purpose">Moonshine Tiny, English. Fast</string>
+    <string name="models_stt_better_title">More accurate speech recognition</string>
+    <string name="models_stt_better_purpose">Moonshine Base, English. Optional: mishears less, answers a little slower</string>
+    <string name="models_tts_cori_title">Cori voice</string>
+    <string name="models_tts_cori_purpose">Natural voice, British English, female. Public-domain recordings (LibriVox). Comes with the app</string>
+    <string name="models_tts_norman_title">Norman voice</string>
+    <string name="models_tts_norman_purpose">Natural voice, American English, male. Public-domain recordings (LibriVox)</string>
+    <string name="models_tts_alba_title">Alba voice</string>
+    <string name="models_tts_alba_purpose">Natural voice, Scottish English, female. Recordings CC BY 4.0, University of Edinburgh</string>
+    <string name="models_tts_northern_male_title">Northern English voice</string>
+    <string name="models_tts_northern_male_purpose">Natural voice, British English, male. Recordings CC BY-SA 4.0, OpenSLR 83</string>
+    <string name="models_talker_title">Talker model</string>
+    <string name="models_talker_purpose">Qwen3-0.6B, fine-tuned for this assistant. Optional: words Wikipedia answers, and replies if you switch that on</string>
+    <string name="models_command_title">Fast language model</string>
+    <string name="models_command_purpose">FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can\'t, in under half a second</string>
+
+    <!-- Why a download, an import or a copied file was not used, shown under the model -->
+    <string name="models_not_hosted">This file is not available for download yet. Install it with From file, or copy it onto the tablet.</string>
+    <!-- One of the details in brackets of models_copied_not_expected, models_import_not_expected and models_download_damaged. -->
+    <string name="models_checksum_different">its checksum is different</string>
+    <!-- %1$s, %2$s: the size of the file found and of the expected one, e.g. "609 MB", "639,446,688 bytes". -->
+    <string name="models_size_detail">it is %1$s, the expected file is %2$s</string>
+    <!-- %1$d: whole megabytes. -->
+    <string name="models_size_mb">%1$d MB</string>
+    <!-- %1$s: the number of bytes, already written with its digit grouping. -->
+    <plurals name="models_size_bytes">
+        <item quantity="one">%1$s byte</item>
+        <item quantity="other">%1$s bytes</item>
+    </plurals>
+    <!-- %1$s: the folder or file under models/; %2$s: the model's name, lowercased; %3$s: models_size_detail or models_checksum_different. -->
+    <string name="models_copied_not_expected">The file copied to models/%1$s is not the expected %2$s (%3$s), so it is not used.</string>
+    <!-- %1$s: the model's name, lowercased; %2$s: its folder or file under models/. -->
+    <string name="models_earlier_version_download">The %1$s in models/%2$s is an earlier version, so it is not used. Remove it and download the new one.</string>
+    <string name="models_earlier_version_from_file">The %1$s in models/%2$s is an earlier version, so it is not used. Install the new one with From file, or copy it onto the tablet.</string>
+    <!-- %1$s: the file's name; %2$s: the system's error. -->
+    <string name="models_could_not_check">Could not check %1$s: %2$s</string>
+    <!-- %1$s: the folder's name. -->
+    <string name="models_could_not_move">Could not move %1$s into place</string>
+    <!-- %1$s: the system's error, or models_could_not_move. -->
+    <string name="models_could_not_unpack_bundled">Could not unpack: %1$s</string>
+    <string name="models_import_failed">Import failed</string>
+    <!-- %1$s: the model's name, lowercased; %2$s: models_size_detail or models_checksum_different. -->
+    <string name="models_import_not_expected">That file is not the expected %1$s (%2$s), so it was not installed.</string>
+    <!-- %1$s: models_size_detail or models_checksum_different. -->
+    <string name="models_download_damaged">The download was damaged (%1$s). It was deleted; try again.</string>
+    <!-- %1$s: the model's name. -->
+    <string name="models_could_not_store">Could not store %1$s</string>
+    <!-- %1$s: the folder the archive should hold. -->
+    <string name="models_archive_missing">Archive did not contain %1$s</string>
+    <!-- %1$s: the model's name; %2$s: the system's error. -->
+    <string name="models_could_not_unpack">Could not unpack %1$s: %2$s</string>
+    <string name="models_too_many_redirects">Too many redirects</string>
+    <!-- %1$s: the host name. -->
+    <string name="models_host_not_allowed">Download host not allowed: %1$s</string>
+    <string name="models_bad_redirect">Bad redirect</string>
+    <string name="models_partial_mismatch">The server\'s partial answers don\'t fit together.</string>
+    <string name="models_interrupted">The download was interrupted. Try again to continue it.</string>
+    <!-- %1$d: the HTTP status, 401 or 403. -->
+    <string name="models_refused">The server refused the download (HTTP %1$d). Import the file instead.</string>
+    <string name="models_unsafe_path">Unsafe path in archive</string>
+
+    <!-- diag/DiagnosticsReport.kt: sharing the report (the report itself stays in English, like a log) -->
+    <string name="diag_share_subject">Private Assistant diagnostics</string>
+    <string name="diag_share_title">Share diagnostics</string>
+
+    <!-- voice/SpokenVoice.kt: the answering voice in a few words, in Settings → Voice -->
+    <string name="spokenvoice_android">Android\'s voice</string>
+    <!-- %1$s: the voice's short name, e.g. "GBA". -->
+    <string name="spokenvoice_android_named">Android\'s %1$s voice</string>
+</resources>

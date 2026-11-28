@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Process
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelState
 import dev.privateassistant.core.DeviceKind
@@ -108,7 +109,7 @@ object DiagnosticsReport {
         }
         val states = graph.models.states.value
         val models = ModelCatalog.all.associate { spec ->
-            spec.title to when (val s = states[spec.id] ?: ModelState.Missing) {
+            context.getString(spec.titleRes) to when (val s = states[spec.id] ?: ModelState.Missing) {
                 ModelState.Ready -> "ready"
                 ModelState.Missing -> "not installed"
                 is ModelState.Downloading -> if (s.unpacking) "unpacking" else "downloading ${s.fraction?.let { "${(it * 100).toInt()}%" } ?: ""}".trim()
@@ -119,7 +120,7 @@ object DiagnosticsReport {
         val voice = "phase=${v.phase}, enabled=${settings.voiceEnabled}, wake word=${if (settings.wakeWordEnabled) "\"${settings.wakePhrase}\"" else "off"}, " +
             "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
             "speech recognition=${settings.speechEngine} (Android on-device ${graph.androidSpeech.language}: ${graph.androidSpeech.status.value}), " +
-            "answering voice=${settings.voiceChoice.key} (speaks: ${speechRoute(settings.voiceChoice, graph.models::isReady, graph.models::path).shortLabel()}, speed ${settings.speechRate}), " +
+            "answering voice=${settings.voiceChoice.key} (speaks: ${speechRoute(settings.voiceChoice, graph.models::isReady, graph.models::path).shortLabel(context)}, speed ${settings.speechRate}), " +
             "language model ${if (graph.llm.commandTierReady) "ready" else "not in use"}, " +
             "replies ${if (settings.replyWithSmallModel) "worded by the small model" else "from the tools"}, " +
             "general questions ${if (settings.lookUpOnline) "looked up on Wikipedia" else "declined (lookups off)"}, " +
@@ -145,8 +146,8 @@ object DiagnosticsReport {
 
     fun share(context: Context, report: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Private Assistant diagnostics")
+            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.diag_share_subject))
             .putExtra(Intent.EXTRA_TEXT, report)
-        runCatching { context.startActivity(Intent.createChooser(send, "Share diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.diag_share_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

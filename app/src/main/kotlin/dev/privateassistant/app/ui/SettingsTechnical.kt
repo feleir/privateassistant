@@ -225,9 +225,9 @@ internal fun DownloadsPage(graph: AppGraph) {
                 is ModelState.Failed -> stringResource(R.string.settingstech_stopped)
                 ModelState.Missing -> null
             }
-            ValueRow("${spec.title} · ${spec.size()}", value, spec.purpose) {
+            ValueRow("${stringResource(spec.titleRes)} · ${spec.size()}", value, stringResource(spec.purposeRes)) {
                 when (state) {
-                    ModelState.Ready -> PinConfirmButton(graph, stringResource(R.string.settingstech_remove), stringResource(R.string.settingstech_remove_question, spec.title.lowercase()), stringResource(R.string.settingstech_remove), quiet = true) { graph.models.delete(spec) }
+                    ModelState.Ready -> PinConfirmButton(graph, stringResource(R.string.settingstech_remove), stringResource(R.string.settingstech_remove_question, stringResource(spec.titleRes).lowercase()), stringResource(R.string.settingstech_remove), quiet = true) { graph.models.delete(spec) }
                     is ModelState.Downloading -> TextButton(onClick = { graph.models.cancel(spec) }) { Text(stringResource(R.string.settingstech_cancel)) }
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { importing = spec; picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.settingstech_from_file)) }
