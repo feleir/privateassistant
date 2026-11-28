@@ -42,6 +42,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
@@ -315,7 +316,11 @@ class Assistant(
             if (withTimeoutOrNull(loadTimeoutMillis) { opened.await() } == null) return tooLong()
             withTimeoutOrNull(modelTimeoutMillis) { run.await() } ?: tooLong()
         } catch (e: CancellationException) {
-            throw e
+            // Stop or a new request: passed on. A cancellation from below while this request is still wanted (a
+            // native call stopped underneath, a cancelled future) is a failure like any other, said as one; passed on,
+            // it ended a spoken request with nothing said and nothing logged.
+            if (!currentCoroutineContext().isActive) throw e
+            AssistantReply(Say.Assistant.modelFailed(), AssistantReply.Route.MODEL, tracker.actions.toList())
         } catch (e: LlmUnavailableException) {
             unavailable()
         } catch (e: Exception) {
