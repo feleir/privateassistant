@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 
 #include "ggml-backend.h"
 #include "llama.h"
@@ -64,6 +65,35 @@ JNIEXPORT jlong JNICALL FN(modelLoad)(JNIEnv *env, jclass cls, jstring path, jbo
     struct llama_model *m = llama_model_load_from_file(s, p);
     (*env)->ReleaseStringUTFChars(env, path, s);
     return (jlong) (intptr_t) m;
+}
+
+/**
+ * Drops this process's resident pages of every mapping of [path] (madvise MADV_DONTNEED) and returns the bytes
+ * advised. For a model loaded with mmap: llama.cpp reads the whole file in (MAP_POPULATE) and repacks most tensors
+ * into its own memory, but keeps their source pages mapped and counted in RSS and PSS. They are clean file pages, so
+ * nothing is lost: what is still read from the mapping (the embedding's rows) comes back from the page cache when
+ * touched. [path] must be the canonical path, as /proc/self/maps shows it.
+ */
+JNIEXPORT jlong JNICALL FN(dropMappedPages)(JNIEnv *env, jclass cls, jstring path) {
+    (void) cls;
+    const char *s = (*env)->GetStringUTFChars(env, path, NULL);
+    size_t len = strlen(s);
+    jlong total = 0;
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (f) {
+        char line[1024];
+        while (fgets(line, sizeof line, f)) {
+            char *name = strchr(line, '/');
+            if (!name || strcspn(name, "\n") != len || memcmp(name, s, len) != 0) continue;
+            char *end = NULL;
+            unsigned long from = strtoul(line, &end, 16);
+            unsigned long to = (end && *end == '-') ? strtoul(end + 1, NULL, 16) : 0;
+            if (to > from && madvise((void *) from, to - from, MADV_DONTNEED) == 0) total += (jlong) (to - from);
+        }
+        fclose(f);
+    }
+    (*env)->ReleaseStringUTFChars(env, path, s);
+    return total;
 }
 
 JNIEXPORT void JNICALL FN(modelFree)(JNIEnv *env, jclass cls, jlong model) {

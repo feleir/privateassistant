@@ -10,9 +10,14 @@ It only words given text, and every answer it writes is checked against that tex
   `files/models/talker.gguf`. It is not hosted anywhere and must not be uploaded; copy it onto the tablet by hand
   ([TESTING.md](TESTING.md), "Installing the talker").
 - **Runtime:** llama.cpp **v1.1.0** through JNI (`:llamacpp`; [MODEL-PLAN.md](MODEL-PLAN.md), "The llama.cpp engine").
-- **Measured on the tablet** (the app's own copy, 2 threads): replies median 1.11 s, **90th percentile 1.82 s**, 118
-  of 125 passing `ReplyGuard`; lookups' **first word 1.14 s**, whole answer 1.49 s. Both bars are met (under 2 s; no
-  slower than 1.2 s).
+- **Measured on the tablet** (the app's own copy, 2 threads, context 1,024 with mmap, 28 November late): replies
+  median 1.09 s, **90th percentile 1.77 s**, 118 of 125 passing `ReplyGuard`; lookups' **first word 1.15–1.16 s**
+  (90th percentile 1.86–1.90 s), whole answer 1.45–1.48 s; load 1.3 s. Both bars are met (under 2 s; no slower
+  than 1.2 s). In memory: about 0.76 GB (anonymous), against 0.97 GB before the changes in
+  [MEMORY.md](MEMORY.md), section 6.
+- **Kept at Q8_0.** Q4_K_M (397 MB, 0.26 GB less memory) and Q5_K_M were measured on the tablet and both miss the
+  lookup bar: first word 1.29–1.38 s and 1.69 s (MEMORY.md, section 6). Q4_K_M's file is kept beside the shipped
+  one on the owner's Mac (`talker-v2-q4km.gguf`, `59071372…a457`), not pinned.
 - **On by default for lookups** (when "Look things up online" is on). **"Word replies with the talker" stays off by
   default: the owner's choice.** It qualifies, but it adds about 1.1 s to every spoken reply, including commands
   the command model answers in about 0.1 s.
@@ -41,14 +46,19 @@ start of the Wikipedia text.
 
 ## How it runs in the app
 
-- **Engine:** `LlamaCppEngine`: context 1,536 tokens, ubatch 64, 2 threads, no mmap, weights repacked; sampling
-  temperature 0.3, top-k 40, top-p 0.95. Details: [MODEL-PLAN.md](MODEL-PLAN.md), "The llama.cpp engine".
+- **Engine:** `LlamaCppEngine`: context 1,024 tokens (the longest request is about 415), ubatch 64, 2 threads, the
+  file mapped (mmap) with the weights repacked and the loaded pages dropped afterwards; sampling temperature 0.3,
+  top-k 40, top-p 0.95. Details: [MODEL-PLAN.md](MODEL-PLAN.md), "The llama.cpp engine". Until 28 November:
+  context 1,536 and no mmap ([MEMORY.md](MEMORY.md)).
 - **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
   Settings → Tablet & privacy → Privacy) or "Word replies with the talker" (Settings → Tablet & privacy → Advanced) is
   on. Unloaded when neither is on.
 - **Instructions:** both prompts are processed once ever (about 2.3 s) and restored from `files/llama-state` in under
-  0.1 s after a restart. The state files are keyed by the llama.cpp tag and the model file, so a new file or tag
+  0.1 s after a restart, and in 11–46 ms when the other prompt was used last (they are not kept in memory as well).
+  The state files are keyed by the llama.cpp tag, the model file and the context size, so a new file, tag or context
   computes them once more and deletes the old ones.
+- **After a load** it writes one token, as on the wake word: the first request after a load was about 1 s slower on
+  the tablet while its pages came back.
 - **Wake word:** Android swaps an idle talker out. On the wake word it reads one token, at most every 2 minutes, so
   its memory is back before the request arrives.
 - **What it reads** for a lookup ([LOOKUP-SOURCES.md](LOOKUP-SOURCES.md), "What was built"):
@@ -342,9 +352,9 @@ talker chosen".
 
 ## Costs
 
-- **Memory:** the talker itself is about 0.94 GB while loaded. On 26 November the whole app with the untrained talker
-  measured 1.44–1.56 GB PSS, under the ~2 GB budget; the 28 November benchmark run with `talker-v2` loaded measured
-  PSS 2.50 GB (RssAnon 2.28 GB), above it. The difference has not been looked into.
+- **Memory:** the talker itself is about 0.76 GB while loaded (anonymous; 0.97 GB before 28 November's changes). The
+  28 November benchmark figure of PSS 2.50 GB was a benchmark that loaded a second talker beside the app's; fixed,
+  with the before/after table in [MEMORY.md](MEMORY.md), section 6.
 - **APK:** about 4.8 MB for llama.cpp.
 - **First start after install, or after a new file or llama.cpp tag:** about 2.3 s to process the instructions once.
 - **Latency:** a Wikipedia answer is the lookup (up to 3 s) plus about 1.5 s of talker, spoken from about 1.2 s after

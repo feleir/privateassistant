@@ -38,7 +38,8 @@ import java.io.File
  *
  * Arguments (`-e name value`): `limit` cases (default all), `skipReply` on|off (default on, as in
  * the app), `skipUnderstanding` true|false (default true: every case goes to the language model),
- * `minutes` and `everySeconds` for the heat loop.
+ * `minutes` and `everySeconds` for the heat loop, `talker` off|on (default off: FunctionGemma measured without the
+ * app's talker beside it).
  *
  * Results are printed as instrumentation status lines, logged under the tag `Bench`, and written to
  * `files/bench/<test>.txt` in the app's data.
@@ -98,6 +99,7 @@ class DeviceBenchmark {
         // The model catalogue is scanned at start-up; give it a moment before deciding there is no model.
         repeat(50) { if (!llm.isAvailable) delay(200) }
         assumeTrue("The fast language model is not installed (files/models/command.litertlm)", llm.isAvailable)
+        report(appTalker())
         val skipReply = args.getString("skipReply") != "off"
         val skipUnderstanding = args.getString("skipUnderstanding") != "false"
         val cases = cases()
@@ -177,6 +179,7 @@ class DeviceBenchmark {
         val llm = graph.llm
         repeat(50) { if (!llm.isAvailable) delay(200) }
         assumeTrue("The fast language model is not installed", llm.isAvailable)
+        report(appTalker())
         val minutes = args.getString("minutes")?.toIntOrNull() ?: 30
         val every = (args.getString("everySeconds")?.toIntOrNull() ?: 20) * 1000L
         val commands = cases().filter { !it.expectNothing && it.before.isEmpty() }
@@ -195,6 +198,22 @@ class DeviceBenchmark {
         save("heatLoop")
     }
 
+    /**
+     * `-e talker off` (the default): the app's talker is held unloaded in this process, so FunctionGemma is measured
+     * alone; `on`: it is loaded first, as in the app with lookups on, so both are measured together. Either way it does
+     * not load in the middle of the run. Then waits for memory to settle.
+     */
+    private suspend fun appTalker(): String {
+        val on = args.getString("talker") == "on"
+        val state = if (on) {
+            if (AppTalker.awaitLoaded(graph)) "loaded beside it" else "wanted but not loaded (not installed, or lookups and worded replies both off)"
+        } else {
+            if (AppTalker.holdOff(graph)) "was loaded: unloaded for this run" else "not loaded (held off)"
+        }
+        val (still, seconds) = AppTalker.settle()
+        return "app's talker: $state; memory settled after $seconds s: $still"
+    }
+
     private fun thermal(): String {
         val pm = context.getSystemService(PowerManager::class.java)
         return "thermal status ${pm.currentThermalStatus}, headroom %.2f".format(pm.getThermalHeadroom(10))
@@ -206,10 +225,6 @@ class DeviceBenchmark {
         private fun ms(startNanos: Long) = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1e6
 
         /** Resident memory now and at its peak, from the kernel's view of this process. */
-        fun memory(): String {
-            val status = File("/proc/self/status").readLines()
-            fun kb(key: String) = status.firstOrNull { it.startsWith("$key:") }?.filter(Char::isDigit)?.toLongOrNull() ?: 0
-            return "RSS %d MB, peak %d MB".format(kb("VmRSS") / 1024, kb("VmHWM") / 1024)
-        }
+        fun memory(): String = Memory.now().toString()
     }
 }

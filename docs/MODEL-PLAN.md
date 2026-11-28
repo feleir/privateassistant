@@ -150,12 +150,14 @@ The talker runs in the app's own process through `LlamaCppEngine`, a JNI bridge 
   is installed, or with `-Pllamacpp.native=true`. One static library, CPU only, arm64-v8a,
   `GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16` (the MT8189 has no i8mm), no dynamic backends, no OpenMP, no KleidiAI.
   About 4.8 MB in the APK.
-- **Settings** (`LlamaCppEngine.Config`): context 1,536 tokens, batch 256, ubatch 64, 2 threads, no mmap (weights in
-  anonymous memory), repacking on; sampler top-k 40, top-p 0.95, temperature 0.3.
+- **Settings** (`LlamaCppEngine.Config`): context 1,024 tokens, batch 256, ubatch 64, 2 threads, mmap with
+  repacking on and the file's loaded pages dropped after the load (only the embedding stays file-backed; the rest is
+  repacked into anonymous memory); sampler top-k 40, top-p 0.95, temperature 0.3. Until 28 November: context 1,536
+  and no mmap, 150 MB more ([MEMORY.md](MEMORY.md), section 6).
 - **Prompt format:** `ChatFormat`, read from the GGUF's template (ChatML with an empty think block for Qwen3, checked
   against llama-server's `/apply-template`).
-- **Instructions processed once, ever.** Each system prompt's state is kept in memory and saved to
-  `files/llama-state`. After a restart it is restored in under 0.1 s instead of being computed again (about 2.3 s
+- **Instructions processed once, ever.** Each system prompt's state is saved to `files/llama-state` (not kept in
+  memory as well) and restored from there when the other prompt was used last. After a restart it is restored in under 0.1 s instead of being computed again (about 2.3 s
   for both of the talker's prompts). Each file's name carries its generation (`StateFiles`: llama.cpp tag, model
   file name, size and date, context size), and computing a new state deletes the files of every other generation.
 - **Streaming and cancel:** text is handed over piece by piece (`LlmSession.stream`); llama.cpp's abort callback

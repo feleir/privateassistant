@@ -13,6 +13,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.SpeechRecognizer
 import android.util.Log
 import dev.privateassistant.app.R
@@ -656,10 +657,12 @@ class VoiceController(
             // or another recogniser when chosen in Settings → Voice → Speech and installed (docs/SPEECH.md).
             val recogniser = languageModels.recogniser(s.offlineSpeech, models::isReady)
             Log.i(TAG, "Offline recogniser: ${recogniser.name}")
-            fun moonshine(): Transcriber = transcriber ?: Transcriber(
+            // As Android's fallback only, it is released after five minutes unused (docs/MEMORY.md S5).
+            val fallbackIdle = IdleRelease(IdleRelease.FALLBACK_RECOGNISER_MILLIS) { SystemClock.elapsedRealtime() }
+            fun moonshine(): Transcriber = (transcriber ?: Transcriber(
                 recogniser, models.path(recogniser.spec),
                 hotwords = { Hotwords.names(speechHints(), SpeechHints.COMMAND_WORDS) },
-            ).also { transcriber = it }
+            ).also { transcriber = it }).also { fallbackIdle.used() }
             // With Android's recogniser chosen and usable, Moonshine (100-250 MB in memory) is loaded only when it is
             // first needed as the fallback (1.4 s for Tiny, 2.3 s for Base, measured on the tablet).
             val android = androidSpeech?.takeIf { it.isAvailable() }
@@ -781,6 +784,15 @@ class VoiceController(
             }
 
             while (r.current) {
+                // Between turns (recognition runs on this thread): the offline recogniser, unused for five minutes while
+                // Android's recogniser answers, is released; it loads again when Android next fails.
+                if (transcriber != null && fallbackIdle.due() &&
+                    SpeechEngine.pick(SpeechEngine.fromKey(settings.value.speechEngine), android?.status?.value ?: OnDeviceSpeech.NOT_AVAILABLE) == SpeechEngine.ANDROID
+                ) {
+                    runCatching { transcriber?.release() }
+                    transcriber = null
+                    Log.i(TAG, "Offline recogniser released after 5 minutes unused (Android's recogniser answers)")
+                }
                 if (listenRequested) {
                     listenRequested = false
                     val hit = pendingInterrupt

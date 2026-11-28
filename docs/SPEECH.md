@@ -196,7 +196,8 @@ What the numbers say:
 ### Recommendation (pending the owner's voice)
 
 1. **The Moonshine fallback: replace it with the zipformer, if the owner's recordings agree.** As a fallback it is
-   loaded only when Android fails, so load time and memory matter most: the zipformer loads as fast as Moonshine
+   loaded only when Android fails (and released again after 5 minutes unused, [MEMORY.md](MEMORY.md) S5), so load
+   time and memory matter most: the zipformer loads as fast as Moonshine
    Base (2.3 s against 2.1 s), takes less than half its memory and disk, is faster per request, and on synthetic
    voices is as good as Android. Its made-up fillers on non-speech are the thing to check on real recordings first;
    Moonshine stays Automatic until then.

@@ -18,6 +18,7 @@ import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.PlaybackGuess
 import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
+import dev.privateassistant.app.llm.LiteRtCache
 import dev.privateassistant.app.llm.LiteRtLlmEngine
 import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelCatalog
@@ -213,7 +214,8 @@ class AppGraph(context: Context) {
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(languageModels.command).takeIf { models.isReady(languageModels.command) } },
-        cacheDir = context.cacheDir,
+        // Its 273 MB weight cache in the no-backup folder, which Android does not clear (a rebuild peaks at ~1 GB).
+        cacheDir = LiteRtCache.dir(context.noBackupFilesDir),
         // Measured on the CPU only.
         useGpu = { false },
         scope = scope,
@@ -228,13 +230,16 @@ class AppGraph(context: Context) {
     /**
      * The talker (docs/TALKER.md): Qwen3-0.6B under llama.cpp, beside FunctionGemma. It only rewrites what it is given:
      * a looked-up Wikipedia summary into a short answer, and (when switched on) the tools' sentences into a reply.
-     * Loaded at start while either job is on and kept loaded (0.94 GB); its two sets of instructions are processed
+     * Loaded at start while either job is on and kept loaded (about 0.76 GB, docs/MEMORY.md); its two sets of instructions are processed
      * once ever and restored from files in under 0.1 s after a restart.
      */
     val talker = LlamaCppEngine(
         modelFile = { models.path(languageModels.talker).takeIf { models.isReady(languageModels.talker) } },
         stateDir = File(context.filesDir, "llama-state"),
     )
+
+    /** Set by [holdTalkerOff]; declared before `init`, which starts [keepTalkerLoaded]. */
+    private val talkerHeldOff = MutableStateFlow(false)
 
     /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
     val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
@@ -405,6 +410,8 @@ class AppGraph(context: Context) {
         // Models no longer used (Gemma 4 E2B, the old reply writer's Gemma 3 270M and the Lessac voice): their files,
         // if a tablet still has them, are deleted (ModelCatalog.retiredFiles).
         models.removeRetired()
+        // LiteRT-LM's caches were kept in the cache folder before they moved to the no-backup one (LiteRtCache).
+        scope.launch(Dispatchers.IO) { runCatching { LiteRtCache.deleteAll(context.cacheDir) } }
         keepCommandTierLoaded()
         keepTalkerLoaded()
         keepVoicePreloaded()
@@ -476,6 +483,14 @@ class AppGraph(context: Context) {
     }
 
     /**
+     * For the benchmarks only (LlamaEngineBenchmark, DeviceBenchmark): keeps the app's talker unloaded in this process
+     * while [held], so a benchmark's own talker is never measured beside it. Settings are not touched.
+     */
+    fun holdTalkerOff(held: Boolean) {
+        talkerHeldOff.value = held
+    }
+
+    /**
      * The talker is loaded while it has a job (lookups on, or replies worded by it) and its file is installed, and its
      * instructions for both jobs are made ready, so the first answer fits its budget; unloaded when neither is on.
      */
@@ -484,7 +499,8 @@ class AppGraph(context: Context) {
             combine(
                 models.states.map { it[languageModels.talker.id] == ModelState.Ready },
                 settings.settings.map { it.lookUpOnline || it.replyWithSmallModel },
-            ) { ready, used -> ready && used }
+                talkerHeldOff,
+            ) { ready, used, held -> ready && used && !held }
                 .distinctUntilChanged()
                 .collectLatest { wanted ->
                     try {
@@ -492,8 +508,13 @@ class AppGraph(context: Context) {
                             val info = talker.load()
                             val reply = talker.prepare(ModelReplyWriter.SYSTEM_PROMPT)
                             val lookup = talker.prepare(ModelLookupAnswerer.INSTRUCTIONS)
+                            // One token, as on the wake word: the first request after a load took about 1 s longer
+                            // on the tablet (its pages are read back in), now paid here instead.
+                            talkerWarmedAt = android.os.SystemClock.elapsedRealtime()
+                            talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1)
                             android.util.Log.i("Talker", "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
-                        } else if (talker.loaded) {
+                        } else {
+                            // Also when a load is still running: the unload waits for it, so nothing stays loaded.
                             talker.unload()
                         }
                     } catch (e: CancellationException) {

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -353,8 +354,13 @@ class WakeTeacher(
         val takes = (oldTakes + newTakes).takeLast(MAX_TAKES)
         val others = (oldOthers + newOthers).takeLast(MAX_OTHERS)
         // The tablet's own voice saying the phrase's last word in ordinary sentences: negatives the user need not say.
-        val carriers = WakeCarriers.sentences(phrase).flatMap { text ->
-            listOf(0.9f, 1.1f).mapNotNull { speed -> speaker.synthesize(text, speed)?.let { (audio, rate) -> WakeCarriers.resample(audio, rate) } }
+        val carriers = try {
+            WakeCarriers.sentences(phrase).flatMap { text ->
+                listOf(0.9f, 1.1f).mapNotNull { speed -> speaker.synthesize(text, speed)?.let { (audio, rate) -> WakeCarriers.resample(audio, rate) } }
+            }
+        } finally {
+            // The bundled voice, when it was only borrowed for these examples (a tablet voice answers), is not kept.
+            withContext(NonCancellable) { speaker.releaseBorrowedVoice() }
         }
         val outcome = withContext(Dispatchers.Default) {
             val dir = models.path(languageModels.wake)

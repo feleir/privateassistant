@@ -10,8 +10,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -79,6 +81,35 @@ class VoicePreloadTest {
         assertNull(empty.get(norman))
         assertEquals(listOf("tts-cori"), released)
         assertNull(empty.dir)
+    }
+
+    // ---- A voice borrowed for teaching (docs/MEMORY.md, S2) ----
+
+    /** A tablet voice chosen: the bundled voice loaded for teaching's examples is released afterwards (110–150 MB). */
+    @Test
+    fun aVoiceBorrowedWhileATabletVoiceIsChosenIsReleased() {
+        slot.get(cori)
+        assertTrue(slot.releaseUnless(null))
+        assertEquals(listOf("tts-cori"), released)
+        assertNull(slot.dir)
+    }
+
+    /** The natural voice that answers is the one teaching used: it stays, so the next answer does not load it again. */
+    @Test
+    fun theAnsweringVoiceIsKeptAfterTeaching() {
+        slot.get(cori)
+        assertFalse(slot.releaseUnless(cori.path))
+        assertEquals(emptyList<String>(), released)
+        assertEquals(cori.path, slot.dir)
+    }
+
+    /** Another natural voice answers (the bundled one was borrowed as a fallback): the borrowed one goes. */
+    @Test
+    fun aBorrowedVoiceOtherThanTheAnsweringOneIsReleased() {
+        slot.get(cori)
+        assertTrue(slot.releaseUnless(norman.path))
+        assertEquals(listOf("tts-cori"), released)
+        assertFalse(slot.releaseUnless(null))
     }
 
     // ---- Following voice on and the chosen voice ----

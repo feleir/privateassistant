@@ -32,6 +32,7 @@ internal object LlamaNative {
     @JvmStatic external fun backendInit(libDir: String?)
     @JvmStatic external fun modelLoad(path: String, mmap: Boolean, repack: Boolean): Long
     @JvmStatic external fun modelFree(model: Long)
+    @JvmStatic external fun dropMappedPages(path: String): Long
     @JvmStatic external fun modelInfo(model: Long): String
     @JvmStatic external fun chatTemplate(model: Long): ByteArray?
     @JvmStatic external fun contextNew(model: Long, nCtx: Int, nBatch: Int, nUbatch: Int, nThreads: Int): Long
