@@ -505,6 +505,7 @@ networks.
 | [docs/RELEASING.md](docs/RELEASING.md) | Signing, releases, version numbers, backups, a forgotten PIN |
 | [docs/UX.md](docs/UX.md) | The UI's design rules, every screen with its screenshots, and what is left to do |
 | [docs/ux/VOICE-FEEDBACK.md](docs/ux/VOICE-FEEDBACK.md) | What the screen shows while the assistant listens, works and answers |
+| [docs/MEMORY.md](docs/MEMORY.md) | Where the app's memory goes, model by model, and the options to save it (measured on the Mac) |
 | [evaluation/README.md](evaluation/README.md) | The blind sets (what each holds, when each was used, how to score and write one) and every other test set |
 
 The Casambi and Android TV modules are Kotlin ports of Apache-2.0 projects; see `casambi/NOTICE` and
