@@ -142,7 +142,7 @@ The talker (docs/TALKER.md) is fine-tuned on its two jobs in the exact text the 
 | `llmeval --reply-data N --out F` | Reply-writer inputs from the real tools on `TrainingData`'s random homes: singles, two or three requests together, failures (lights not responding, TV unreachable, vetoes), questions back, status, lists, alarms, reminders, weather and kitchen answers. Requests equal to a `ReplyCases` request are dropped. |
 | `llmeval --check-replies F --out F` / `--check-lookups` | The app's `ReplyGuard` / `LookupGuard` on every candidate target, after the app's own `clean`. |
 | `talker_wiki.py` | Article leads from Wikimedia's dump (`wikimedia/wikipedia` 20231101.en on Hugging Face, CC BY-SA), with a kitchen / general / other topic; the fixture's articles are never used. A local BM25 search over the leads stands in for the app's Wikipedia search. (The API returned HTTP 429 to anonymous clients even at one request per 1.5 s, and the tablet shares the address.) |
-| `talker_teacher.py`, `talker_teacher.sh` | A local teacher, Qwen's own Qwen3-4B GGUF (Apache 2.0) in llama-server on Metal under the GPU lock: 3 reply candidates per case; 3 answered and 3 unanswered questions per article; a judge ("does this text answer this question?"). |
+| `talker_teacher.py`, `talker_teacher.sh` | A local teacher, Qwen's own Qwen3-4B GGUF (Apache 2.0; `TEACHER=` another GGUF, e.g. Qwen3-8B, which wrote the first 14 articles' questions) in llama-server on Metal under the GPU lock: 3 reply candidates per case; 3 answered and 3 unanswered questions per article; a judge ("does this text answer this question?"). |
 | `talker_pairs.py` | Question + text pairs and their labels: own (answer), nearmiss (same subject, decline only when the judge agrees), other (another category's article, decline), search (the local search's top hit, labelled by the judge); recases the teacher's lower-case answers from the summary. |
 | `talker_data.py` | The training rows (`prompt`, `target` ending in `<|im_end|>`) read by `train.py`; the instruction texts are read from the Kotlin sources. Acknowledgements ("thanks") get "You're welcome." with no results. |
 | `talker_train.sh` | `train.py` LoRA under the GPU lock, then `talker_convert.sh`. |
@@ -204,7 +204,22 @@ finetune/talker_train.sh $D/talker-train.jsonl $T/runs/talker-v1
 # 6. evaluation on the Mac (CPU llama-server, context 1536, ubatch 64), the untrained file as the baseline
 finetune/talker_evaluate.sh ~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf base
 finetune/talker_evaluate.sh $T/runs/talker-v1.gguf talker-v1
+~/.cache/privateassistant-finetune-venv/bin/python finetune/talker_latency.py $T/eval/writer-base/writer-cases.json $T/eval/writer-talker-v1/writer-cases.json
+# a step-N adapter: merge on the CPU, then convert
+~/.cache/privateassistant-finetune-venv/bin/python finetune/talker_merge.py --base Qwen/Qwen3-0.6B \
+    --adapter $T/runs/talker-v1/step-300/adapter --out $T/runs/talker-v1/step-300/merged
+finetune/talker_convert.sh $T/runs/talker-v1/step-300/merged $T/runs/talker-v1/step-300.gguf
 ```
+
+**Measured, round 1 (27–28 November), on the M2:**
+- **Teacher:** with the Mac swapping (another agent's training, wake-word training and builds), Qwen3-8B Q4_K_M ran at
+  3.3 tokens a second per slot (4 slots). Qwen3-4B ran at 4.8, which comes to:
+  - 401 articles' questions: 1 h;
+  - 1,688 judge calls: 45 min;
+  - 1,600 reply cases: 55 min.
+- **Training:** 3,871 rows, 484 steps, 21.3 s a step, 2 h 52 min, 4.0–5.5 GB of MPS memory.
+- **Conversion:** under a minute; 639,446,976 bytes.
+- **Results:** docs/TALKER.md, "The fine-tune, round 1".
 
 ## Commands
 
