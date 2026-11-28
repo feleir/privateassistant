@@ -25,22 +25,54 @@ class ModelLookupAnswerer(
     private val engine: LlmEngine?,
     private val budgetMillis: Long = 3_000,
     private val fallback: LookupAnswerer = ExtractiveAnswerer,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val readsNext: Boolean = false,
 ) : LookupAnswerer {
     /**
      * What one attempt produced: [text] is what is spoken ("" for nothing); [rejected] says why the model's text was not
      * used. [dropped] says why a streamed answer ended before the talker's last sentence: what was said up to there is
-     * the answer.
+     * the answer. [tried] is how many candidates the talker read, the last of them the one answered from.
      */
-    data class Draft(val text: String, val fromModel: Boolean, val rejected: String?, val dropped: String? = null)
+    data class Draft(val text: String, val fromModel: Boolean, val rejected: String?, val dropped: String? = null, val tried: Int = 1) {
+        /** The talker said the text does not answer ([DECLINE]). */
+        val declined: Boolean get() = text.isEmpty() && fromModel && rejected == null
+    }
 
     override suspend fun answer(question: String, article: Article): String = draft(question, article).text
 
-    suspend fun draft(question: String, article: Article): Draft {
+    override suspend fun answer(question: String, candidates: List<Article>): String = draft(question, candidates).text
+
+    /**
+     * The first candidate, as [draft] reads it. With [readsNext], when the talker declines it, the next is read too
+     * while the one [budgetMillis] still has room for reading it ([fits]), and so on. A later candidate is spoken only
+     * as a checked talker answer: a lower hit is more often an unrelated page, so it has no fallback, and a late, failed
+     * or refused answer from it ends the search with nothing said.
+     *
+     * [readsNext] is off in the app. On the saved fixture it read a second text in 16 of 126 replays, found no answer,
+     * and made "couldn't find an answer" about a second later; lower hits more often hold a related but wrong
+     * sentence that [LookupGuard] passes ("The Indian Ocean is the largest ocean."; docs/LOOKUP-SOURCES.md).
+     */
+    suspend fun draft(question: String, candidates: List<Article>): Draft {
+        val first = candidates.firstOrNull() ?: return Draft("", false, "no article")
+        val start = clock()
+        var outcome = draft(question, first)
+        for ((i, next) in candidates.withIndex().drop(1)) {
+            if (!readsNext || !outcome.declined) break
+            val left = budgetMillis - (clock() - start)
+            if (!fits(question, next, left)) break
+            outcome = attempt(question, next, left, fallback = NOTHING).copy(tried = i + 1)
+        }
+        return outcome
+    }
+
+    suspend fun draft(question: String, article: Article): Draft = attempt(question, article, budgetMillis, fallback)
+
+    private suspend fun attempt(question: String, article: Article, budget: Long, fallback: LookupAnswerer): Draft {
         suspend fun fallBack(reason: String) = Draft(fallback.answer(question, article), false, reason)
         val e = engine?.takeIf { it.isAvailable } ?: return fallBack("no engine")
-        currentCoroutineContext()[AnswerSpeech]?.let { return streamed(e, question, article, it) }
+        currentCoroutineContext()[AnswerSpeech]?.let { return streamed(e, question, article, it, budget, fallback) }
         val raw = try {
-            withTimeoutOrNull(budgetMillis) {
+            withTimeoutOrNull(budget) {
                 e.newSession(INSTRUCTIONS, emptyList()).use { it.send(request(question, article)).text }
             }
         } catch (c: CancellationException) {
@@ -48,11 +80,22 @@ class ModelLookupAnswerer(
         } catch (t: Throwable) {
             return fallBack("error: ${t.javaClass.simpleName}")
         } ?: return fallBack("timeout")
-        return judge(raw, question, article)
+        return judge(raw, question, article, fallback)
     }
 
+    /**
+     * About how long the talker takes on the tablet to read [article] and write a short first sentence from it: the
+     * request ([CHARS_PER_TOKEN] characters a token) and its chat template ([TEMPLATE_TOKENS]) read at
+     * [READ_TOKENS_PER_SECOND], plus [FIRST_SENTENCE_MILLIS].
+     */
+    fun estimateMillis(question: String, article: Article): Long =
+        ((request(question, article).length / CHARS_PER_TOKEN + TEMPLATE_TOKENS) / READ_TOKENS_PER_SECOND * 1000).toLong() + FIRST_SENTENCE_MILLIS
+
+    /** Whether reading [article] fits in [millisLeft] ([estimateMillis]). */
+    fun fits(question: String, article: Article, millisLeft: Long): Boolean = estimateMillis(question, article) <= millisLeft
+
     /** The whole of the talker's text, judged: the decline, a checked answer, or the fallback. */
-    private suspend fun judge(raw: String, question: String, article: Article): Draft {
+    private suspend fun judge(raw: String, question: String, article: Article, fallback: LookupAnswerer): Draft {
         val text = LookupGuard.clean(raw)
         if (LookupGuard.declines(text)) return Draft("", true, null)
         val problem = LookupGuard.check(text, question, article)
@@ -71,7 +114,7 @@ class ModelLookupAnswerer(
      * - while no sentence has been said, the outcome is exactly the unstreamed one ([judge]) and its rest is said: the
      *   checked answer or the summary. The decline says nothing.
      */
-    private suspend fun streamed(e: LlmEngine, question: String, article: Article, speech: AnswerSpeech): Draft {
+    private suspend fun streamed(e: LlmEngine, question: String, article: Article, speech: AnswerSpeech, budget: Long, fallback: LookupAnswerer): Draft {
         val fallbackText = fallback.answer(question, article)
         val early = fallbackText.startsWith(SOURCE)
         speech.prepare(SOURCE)
@@ -113,7 +156,7 @@ class ModelLookupAnswerer(
             return true
         }
 
-        val done = withTimeoutOrNull(budgetMillis) {
+        val done = withTimeoutOrNull(budget) {
             coroutineScope {
                 val pieces = Channel<String>(Channel.UNLIMITED)
                 val writing = launch {
@@ -149,7 +192,7 @@ class ModelLookupAnswerer(
         var outcome = when {
             done == null -> Draft(fallbackText, false, "timeout")
             failed != null -> Draft(fallbackText, false, "error: ${failed.javaClass.simpleName}")
-            else -> judge(raw.toString(), question, article)
+            else -> judge(raw.toString(), question, article, fallback)
         }
         // Not reached while mayDecline holds for whatever judge declines; said or not, the source never goes unanswered.
         if (outcome.text.isEmpty() && sourceSaid) outcome = Draft(fallbackText, false, "decline after the source")
@@ -182,6 +225,21 @@ class ModelLookupAnswerer(
 
         /** How every looked-up answer begins, so the listener knows where it is from. */
         const val SOURCE = "Wikipedia says:"
+
+        /** The talker's slowest measured reading speed on the tablet, in tokens a second (docs/TALKER.md: 89–106). */
+        const val READ_TOKENS_PER_SECOND = 90.0
+
+        /** Characters of a lookup request per Qwen3 token: 4.5 on the 145 saved candidates (docs/LOOKUP-SOURCES.md). */
+        const val CHARS_PER_TOKEN = 4.5
+
+        /** The chat template around a request: the user turn, the assistant turn and its empty think block. */
+        const val TEMPLATE_TOKENS = 14
+
+        /** Writing a short first sentence: about 10 tokens at the tablet's 20.7 a second (docs/TALKER.md). */
+        const val FIRST_SENTENCE_MILLIS = 500L
+
+        /** A later candidate's fallback: nothing, never its summary read out. */
+        private val NOTHING = LookupAnswerer { _, _ -> "" }
 
         /** The most of a summary the model reads: about 200 words, the start of the article. */
         const val MAX_TEXT_CHARS = 1_200

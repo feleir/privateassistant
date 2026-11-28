@@ -507,8 +507,10 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
   | yes | off | "I can look that up on Wikipedia if you switch on Look things up online, in Settings under Tablet and privacy, then Privacy." | nothing |
   | yes | on | "Wikipedia says: " and the start of the summary | the question text, nothing else |
 
-  The lookup is English Wikipedia's search (`list=search&srlimit=1`) for the question as asked, then the top hit's
+  The lookup was English Wikipedia's search (`list=search&srlimit=1`) for the question as asked, then the top hit's
   REST summary, about 3 s in all, under a generic User-Agent (`PrivateAssistant/<version> (Android home assistant)`).
+  Since 28 November 2026 it is one request for the top three hits' intros, ranked on the tablet, and a shorter second
+  search when none fits (docs/LOOKUP-SOURCES.md, "What was built").
   No article, or a list of meanings: "Sorry, I couldn't find an answer to that."; a failure or timeout: "Sorry, I
   couldn't reach Wikipedia just now." Until the resident talker exists the answer is extractive
   (`SpokenSummary`): brackets and pronunciation guides dropped, the first sentence, a second one only when the two

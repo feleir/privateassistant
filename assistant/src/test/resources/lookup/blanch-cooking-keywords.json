@@ -1,0 +1,35 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "gsroffset": 3,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 5355,
+    "ns": 0,
+    "title": "Cooking",
+    "index": 3,
+    "extract": "Cooking, also known as cookery, is the art, science and craft of using heat to make food more palatable, digestible, nutritious, or safe. Cooking techniques and ingredients vary widely, from grilling food over an open fire, to using electric stoves, to baking in various types of ovens, to boiling and blanching in water, reflecting local conditions, techniques and traditions. Cooking is an aspect of all human societies and a cultural universal.\nTypes of cooking also depend on the skill levels and training of the cooks. Cooking is done both by people in their own dwellings and by professional cooks and chefs in restaurants and other food establishments. The term \"culinary arts\" usually refers to cooking that primarily focuses on the aesthetic presentation and taste of food.\nPreparing food with heat or fire is an activity unique to humans. Archaeological evidence of cooking fires dates to at least 300,000 years ago, but some estimate that humans started cooking as early as 2 million years ago.\nThe expansion of agriculture, commerce, trade, and transportation between civilizations in different regions offered cooks many new ingredients. New inventions and technologies, such as the invention of pottery for holding and boiling of water, expanded cooking techniques. Some modern cooks apply advanced scientific techniques to food preparation to further enhance the flavor of the dish served."
+   },
+   {
+    "pageid": 436668,
+    "ns": 0,
+    "title": "Blanching (cooking)",
+    "index": 1,
+    "extract": "Blanching is a process in which a food, usually a vegetable or fruit, is partially cooked by first scalding in boiling water, then removing after a brief timed interval, and finally plunging into iced water or placing under cold running water (known as shocking or refreshing) to halt the cooking process. Blanching foods helps reduce quality loss over time. Blanching is often used as a treatment prior to freezing, dehydrating, or canning vegetables or fruits to deactivate enzymes, modify texture, remove the peel and wilt tissue. The inactivation of enzymes preserves colour, flavour, and nutritional value. The process has three stages: preheating, blanching, and cooling. The most common blanching methods for vegetables/fruits are hot water and steam, while cooling is either done using cold water or cool air.  Other benefits of blanching include removing pesticide residues and decreasing microbial load. Drawbacks to the blanching process can include leaching of water-soluble and heat-sensitive nutrients and the production of effluent."
+   },
+   {
+    "pageid": 2658669,
+    "ns": 0,
+    "title": "Blanch",
+    "index": 2,
+    "extract": "Blanch or blanching may refer to:\n\n",
+    "pageprops": {
+     "disambiguation": ""
+    }
+   }
+  ]
+ }
+}

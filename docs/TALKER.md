@@ -116,13 +116,24 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   restart (`files/llama-state`).
 - **Wake word:** an idle talker is swapped out by Android. On the wake word it reads one token, at most every
   2 minutes, so its memory is back before the request arrives.
+- **What the talker reads** (since 28 November 2026; docs/LOOKUP-SOURCES.md, "What was built"):
+  - **one request:** Wikipedia's top three hits with their intros, without disambiguation pages;
+  - **the best of them**, ranked on the tablet by how much of the question its title and text hold (`LookupRanking`);
+  - **a second search** without the question's function words when none fits ("sauté" for "what does sauté
+    mean", which finds "Sautéing" instead of a sauce);
+  - **its text:** the intro's first paragraph without brackets, the text the REST summary gave before and the kind
+    the talker was trained on. It stays in the same "Question: …\nText: …" request, one text at a time.
 - **Wikipedia answers** (`ModelLookupAnswerer`, 3 s budget):
   - **checked answer:** spoken as "Wikipedia says: …";
-  - **"The article doesn't say.":** "Sorry, I couldn't find an answer to that." Wikipedia's top hit is often
-    unrelated (a film for "al dente"), and reading its first line would sound like an answer;
-  - **fails the check, late, or no talker:** the first sentence of the summary, as before.
+  - **"The article doesn't say.":** "Sorry, I couldn't find an answer to that." The best hit can still be
+    unrelated, and reading its first line would sound like an answer;
+  - **fails the check, late, or no talker:** the first sentence of the summary, as before;
   - **spoken requests:** said sentence by sentence while the talker writes, each sentence checked before it is said
     ("Streaming into speech", below).
+  - **The next candidate after a decline:** built (`readsNext`), but off. After a decline, 1.4 s of the budget is
+    left at the median, and reading the next text needs about 1.67 s. On the saved fixture it read a second text in
+    16 of 126 replays and found no answer, so it only made "couldn't find an answer" a second later.
+  - **HTTP 429:** "Sorry, I couldn't reach Wikipedia just now.", and nothing is sent for the next 60 s. No retry.
 - **Replies** (`ModelReplyWriter`, 2 s budget): only when Settings → Tablet & privacy → Advanced → Language model →
   "Word replies with the talker" is on (`replyWithSmallModel`). It is **off** until the fine-tune, because untrained
   only 57% of replies pass the guard, and the rest would cost about a second for nothing.
@@ -495,6 +506,6 @@ the step-100…400 adapters) and `eval/`.
 - **APK:** +4.8 MB for llama.cpp.
 - **First start after install:** about 2.3 s to process the instructions once; restored in under 0.1 s after that.
 - **Latency:**
-  - a Wikipedia answer is the lookup (up to 3 s) plus about 1.5 s of talker. Spoken, it starts about 1.2 s after the
-    lookup ("Streaming into speech");
+  - a Wikipedia answer is the lookup (up to 3 s: one request, or two when the first finds nothing that fits) plus
+    about 1.5 s of talker. Spoken, it starts about 1.2 s after the lookup ("Streaming into speech");
   - a talker reply adds about 1.1 s at the median (replies are not streamed).

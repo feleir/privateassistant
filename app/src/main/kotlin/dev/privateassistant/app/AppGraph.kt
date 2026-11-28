@@ -216,8 +216,9 @@ class AppGraph(context: Context) {
 
     /**
      * General questions (docs/MODEL-PLAN.md, "In the app"): declined without the internet or with lookups off, else
-     * looked up on English Wikipedia with the question text only, under a generic User-Agent naming the app and its
-     * version, about 3 s in all. Its own door to the internet, open to Wikipedia alone.
+     * looked up on English Wikipedia with the question text only (one request, two at most), under a User-Agent
+     * naming the app and its version (WikipediaSearch.userAgent; no contact until the owner sets one), about 3 s in
+     * all. Its own door to the internet, open to Wikipedia alone.
      */
     val generalQuestions = GeneralQuestions(
         online = ::hasValidatedNetwork,
@@ -226,7 +227,7 @@ class AppGraph(context: Context) {
         search = WikipediaSearch(
             AllowlistHttp(
                 { setOf(WikipediaSearch.HOST) },
-                userAgent = "PrivateAssistant/${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"} (Android home assistant)",
+                userAgent = WikipediaSearch.userAgent(runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"),
                 timeoutMillis = 2_500,
             ),
         ),

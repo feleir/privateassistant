@@ -1,6 +1,5 @@
 package dev.privateassistant.assistant
 
-import dev.privateassistant.core.HttpFetcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -8,7 +7,6 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -110,64 +108,5 @@ class GeneralQuestionsTest {
         }
         val q = GeneralQuestions(online = { true }, lookupsOn = { true }, search = FakeSearch(), answerer = talker)
         assertEquals("Lima, says the talker.", q.answer("capital of Peru").text)
-    }
-
-    // ---- Wikipedia ------------------------------------------------------------
-
-    private class FakeHttp(private val pages: Map<String, String>) : HttpFetcher {
-        val urls = ArrayList<String>()
-        override suspend fun get(url: String): String {
-            urls += url
-            return pages[url] ?: throw IOException("HTTP 404")
-        }
-    }
-
-    private val searchUrl = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=what+is+the+capital+of+Peru&srlimit=1&format=json"
-
-    @Test
-    fun wikipediaIsAskedWithTheQuestionThenTheTopHitsSummary() = runTest {
-        val http = FakeHttp(
-            mapOf(
-                searchUrl to """{"batchcomplete":"","query":{"searchinfo":{"totalhits":1},"search":[{"ns":0,"title":"Lima","pageid":1}]}}""",
-                "https://en.wikipedia.org/api/rest_v1/page/summary/Lima" to """{"type":"standard","title":"Lima","extract":"Lima is the capital of Peru."}""",
-            ),
-        )
-        val article = WikipediaSearch(http).find("what is the capital of Peru")
-        assertEquals(Article("Lima", "Lima is the capital of Peru."), article)
-        assertEquals(listOf(searchUrl, "https://en.wikipedia.org/api/rest_v1/page/summary/Lima"), http.urls)
-        assertTrue(http.urls.all { it.startsWith("https://en.wikipedia.org/") })
-    }
-
-    @Test
-    fun aTitleIsWrittenAsWikipediaExpectsInThePath() = runTest {
-        val http = FakeHttp(
-            mapOf(
-                "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=AC%2FDC+singer&srlimit=1&format=json" to
-                    """{"query":{"search":[{"title":"AC/DC (band) members"}]}}""",
-                "https://en.wikipedia.org/api/rest_v1/page/summary/AC%2FDC_(band)_members" to """{"type":"standard","extract":"Text."}""",
-            ),
-        )
-        assertEquals("Text.", WikipediaSearch(http).find("AC/DC singer")?.extract)
-    }
-
-    @Test
-    fun noHitOrADisambiguationPageIsNoArticle() = runTest {
-        val none = FakeHttp(mapOf(searchUrl to """{"query":{"searchinfo":{"totalhits":0},"search":[]}}"""))
-        assertNull(WikipediaSearch(none).find("what is the capital of Peru"))
-        assertEquals(1, none.urls.size)
-        val disambiguation = FakeHttp(
-            mapOf(
-                searchUrl to """{"query":{"search":[{"title":"Lima"}]}}""",
-                "https://en.wikipedia.org/api/rest_v1/page/summary/Lima" to """{"type":"disambiguation","extract":"Lima may refer to:"}""",
-            ),
-        )
-        assertNull(WikipediaSearch(disambiguation).find("what is the capital of Peru"))
-    }
-
-    @Test
-    fun aBrokenAnswerFromWikipediaIsAFailureNotACrash() = runTest {
-        val http = FakeHttp(mapOf(searchUrl to "<html>maintenance</html>"))
-        val q = GeneralQuestions(online = { true }, lookupsOn = { true }, search = WikipediaSearch(http))
-        assertEquals(GeneralQuestions.FAILED_REPLY, q.answer("what is the capital of Peru").text)
     }
 }
