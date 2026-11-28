@@ -2,9 +2,9 @@
 
 A private, offline-first voice assistant and home-screen launcher for a kitchen tablet. It runs on an Amazon Fire
 tablet (MediaTek MT8189, Android 16) and controls the lights and the TV, keeps timers, alarms, reminders and the
-shopping and to-do lists, converts kitchen units and gives cooking times, and reads the weather and the news. Speech
-recognition, the command models and the spoken voice all run on the tablet. General questions are answered only by a
-Wikipedia lookup, and only when the household has switched lookups on and the tablet is online.
+shopping and to-do lists, converts kitchen units, gives cooking times and food-safety advice, and reads the weather
+and the news. Speech recognition, the command models and the spoken voice all run on the tablet. General questions
+are answered only by a Wikipedia lookup, and only when the household has switched lookups on and the tablet is online.
 
 The app is one APK built from Kotlin modules in this repository, plus the Python scripts that train its models.
 
@@ -33,8 +33,10 @@ Contents:
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists (`core/Timers.kt`, `core/TimeTools.kt`,
   `core/Lists.kt`), all stored on the tablet and re-armed after a reboot.
 - **Kitchen.** Unit conversions (cups, spoons, grams, ounces, °C/°F, gas marks, grams ↔ cups for flour, sugar,
-  butter, rice and milk) and cooking times, from small fixed tables (`core/Kitchen.kt`). One Units choice, Metric or
-  US, decides what "cup" means.
+  butter, rice and milk), cooking times, and food safety (safe inside temperatures from the USDA FSIS chart; fridge,
+  freezer and out-of-the-fridge times from USDA FoodKeeper), from small fixed tables with their sources cited
+  (`core/Kitchen.kt`). One Units choice, Metric or US, decides what "cup" means and whether temperatures are said in
+  °C or °F. FunctionGemma learns `food_safety` in data v5; until then nothing calls it.
 - **Routines.** Goodnight, Good morning, Lights at sunset, Wake-up light and the owner's own, run by phrase, by time
   or by a wall switch (`core/Routines.kt`, `app/.../routines/`).
 - **Weather and news.** Open-Meteo for the forecast, an RSS feed (BBC News by default) for headlines.
@@ -230,7 +232,7 @@ Where each number and branch lives:
 | Talker on lookups | 3 s; at most 1,200 characters of the summary; spoken only if `LookupGuard` passes | `AppGraph` (`ModelLookupAnswerer(talker, budgetMillis = 3_000)`), `assistant/.../LookupAnswers.kt` |
 | Talker on replies | 2 s; off by default; spoken only if `ReplyGuard` passes | `AppGraph` (`ModelReplyWriter(talker, budgetMillis = 2_000)`), `assistant/.../ReplyWriter.kt`, setting `replyWithSmallModel` |
 | Talker loading | loaded while a job is on and its file is installed; its instructions are processed once and restored from `files/llama-state`; warmed on the wake word at most every 2 minutes | `AppGraph.keepTalkerLoaded`, `warmTalker` |
-| Kitchen conversions | FunctionGemma calls `convert_units` and `cooking_time`; the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/intents.json` |
+| Kitchen conversions | FunctionGemma calls `convert_units` and `cooking_time` (and `food_safety` from data v5); the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/intents.json` |
 
 Each request writes one log line with what answered and the tool names, never what was said
 (`Request: language model (FunctionGemma), done, tools control_lights, 370 ms`).

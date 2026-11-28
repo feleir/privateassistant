@@ -525,7 +525,9 @@ same code: `CompactEngine(FunctionGemma, Style.SHORT, questions = GeneralQuestio
   training data are unchanged: **data v3 must include `convert_units` and `cooking_time`**, with their exact
   `ToolSpec`s (the enums are the tables' keys), wordings like "how many grams in a cup of flour", "200 C in
   Fahrenheit", "gas mark 6 in Celsius", "how long to boil an egg", "soft-boiled egg", and the do-nothing and `chat`
-  cases next to them (a recipe question is still `chat`).
+  cases next to them (a recipe question is still `chat`). A third, `food_safety` (safe inside temperatures and fridge,
+  freezer and left-out times, cited USDA tables), came on 28 November; data v5 teaches it ("FunctionGemma data v5
+  (pending)").
 - **Memory.** FunctionGemma is loaded in the background at start, once its file is installed, and its instructions
   read; again when the home's names change. It is never released for idleness (context 1,024; at most 128 tokens an
   answer; CPU). One lock (the slot) is held by every session, load and warm-up touch. "Getting ready…" shows only
@@ -823,6 +825,39 @@ drop of evaluation requests (about 72%: "turn off the tv lights" itself equals a
 
 To judge v5: `nlu/data/tv-names-test.json` on `nlu/data/tv-names-home.json` (27 cases, the owner's home; not blind)
 with `--rules off` and `--rules on`; pass it as `--held-out` when generating v5's data, as the blind sets are.
+
+**Data v5 must also teach `food_safety`** (28 November 2026). A third kitchen tool (`core/.../Kitchen.kt`,
+`FoodSafety` and `FoodSafetyTool`), registered in the app with the other two, which no model knows yet. It answers from a
+small bundled table, since no key-less online source has these facts (docs/LOOKUP-SOURCES.md). The safe inside
+temperatures come from the USDA FSIS chart and FoodSafety.gov (29 foods, with the 3-minute rest for whole cuts). The
+fridge and freezer times come from USDA FoodKeeper (36 foods). It also gives the FSIS 2-hour rule for food left out.
+The household's Units choice sets °C or °F; the facts stay the USDA's. The KDoc cites the URLs and dates and notes where
+the UK FSA differs (steaming hot, 70 °C for 2 minutes, leftovers within 2 days). Schema:
+`food_safety food=<one of 38 keys> [about=temperature|fridge|freezer|left_out]`. `about` is left out only when the words
+don't say one, and the tool then says the temperature and both storage times.
+- **The generator** (`TrainingData.kt`, `foodSafety()`, kind `food_safety`): 2 or 3 requests a home. Each food appears
+  in several spoken forms ("mince", "ground beef" and "burgers" are `ground_meat`; bare "chicken" is raw chicken; "rice"
+  is cooked rice). The questions are 30% temperature ("what temperature should pork be cooked to", "is it safe to eat
+  chicken that's a bit pink", reheating for cooked foods), 30% fridge ("how long does … keep in the fridge"; "how long
+  do leftovers keep" with no place counts as the fridge), 20% freezer, 12% left out, and 8% with no `about`. A third of
+  homes also get one everyday wording from a fixed list. Next to these: a food the table lacks (hummus, jam,
+  strawberries…) is `ask(I don't have food safety advice for that. …)`; fridge and freezer remarks are `none`; "how
+  long does chicken take" stays `cooking_time`. Three recipe questions left the `chat` list because the tool now answers
+  them ("can I freeze cooked rice", "is it safe to reheat rice", "how do I know when chicken is cooked"). So did one
+  knowledge answer ("what temperature should I cook chicken to", which said 75 °C). In a 6,000-request sample (seed
+  1), 181 are `food_safety` (3%, about 720 in 24,000), covering all 38 foods and all five `about` values.
+  `TrainingDataTest.foodSafetyTeachesEveryFoodAndQuestionAndTheToolAnswersThem` checks that coverage and that every
+  call is one the tool answers.
+- **Held out:** 14 new built-in cases in `eval/templates.json` (category `kitchen`, 469 → 483 templates): 12
+  `food_safety` calls (4 temperature, 5 fridge, 2 freezer, 1 left out) and 2 do-nothing cases ("I've put the chicken in
+  the freezer", "is it safe to eat raw cookie dough"). They are judged by the tool's answer, like the other kitchen tools
+  (`EvalRunner.KITCHEN_TOOLS`), so another call with the same answer passes.
+- **The command model** has no kitchen intent and needs none: it passes whole questions on already
+  (`FoodSafetyUnderstandingTest`, 20 phrasings). Terse ones are the gap: "safe temperature for chicken" and "pork
+  temperature" are answered as the weather, 6 of 32 tried. Its next round adds `templates.FOOD_SAFETY_OTHER` as
+  `other` ([NLU.md](NLU.md), "Food-safety questions"). Until then those six never reach `food_safety`.
+- **Not checked here:** whether the blind sets hold food-safety questions that expect `chat` or nothing. They were not
+  read. The next round should hold them out as usual and check any such case by its verdict.
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 
