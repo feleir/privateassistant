@@ -418,5 +418,5 @@
         <item quantity="one">Done: %1$d recording kept on this tablet.</item>
         <item quantity="other">Done: %1$d recordings kept on this tablet.</item>
     </plurals>
-    <string name="speechtest_done_note">Thank you. They are compared with the speech benchmark (docs/TESTING.md).</string>
+    <string name="speechtest_done_note">Thank you. The recordings stay on this tablet and are used to compare the recognisers.</string>
 </resources>

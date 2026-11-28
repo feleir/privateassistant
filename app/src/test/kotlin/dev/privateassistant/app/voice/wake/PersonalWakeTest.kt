@@ -497,7 +497,7 @@ class PersonalWakeTest {
         assertEquals("Caught 6 of 6. It now also listens for the way you say it.", WakeTraining.summary(caught = 6, takes = 6, spellings = 2))
         assertEquals("Caught 5 of 6. It is now tuned to your voice.", WakeTraining.summary(caught = 5, takes = 6, spellings = 0))
         assertEquals(
-            "Caught only 2 of 6, so nothing was changed. Try again closer to the tablet, with the TV off.",
+            "Caught only 2 of 6, so nothing was changed. Try again from where you usually stand, a little louder, or a step closer.",
             WakeTraining.summary(caught = 2, takes = 6, spellings = 1),
         )
         assertEquals(

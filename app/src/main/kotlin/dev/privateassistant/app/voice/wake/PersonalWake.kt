@@ -230,7 +230,7 @@ object WakeTraining {
 
     /** i18n 0.3: left literal: shown after teaching, but PersonalWakeTest calls it as a plain JVM test. */
     fun summary(caught: Int, takes: Int, spellings: Int): String = when {
-        !worthKeeping(caught, takes) -> "Caught only $caught of $takes, so nothing was changed. Try again closer to the tablet, with the TV off."
+        !worthKeeping(caught, takes) -> "Caught only $caught of $takes, so nothing was changed. Try again from where you usually stand, a little louder, or a step closer."
         caught < takes - 1 -> "Caught $caught of $takes. It is tuned to your voice; teaching it again somewhere quieter may catch more."
         spellings > 0 -> "Caught $caught of $takes. It now also listens for the way you say it."
         else -> "Caught $caught of $takes. It is now tuned to your voice."

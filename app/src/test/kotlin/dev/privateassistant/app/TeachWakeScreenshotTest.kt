@@ -165,7 +165,7 @@ class TeachWakeScreenshotTest {
         assertNotCut(compose.onNodeWithText(result), "The result")
         none("Try again")
         shot("86-teach-result")
-        val poor = "Caught only 2 of 6, so nothing was changed. Try again closer to the tablet, with the TV off."
+        val poor = "Caught only 2 of 6, so nothing was changed. Try again from where you usually stand, a little louder, or a step closer."
         graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RESULT, result = poor, improved = false))
         assertNotCut(compose.onNodeWithText(poor), "The poor result")
         compose.onNodeWithText("Try again").assertIsDisplayed()

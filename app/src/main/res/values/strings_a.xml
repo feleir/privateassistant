@@ -121,7 +121,7 @@
     <string name="setup_speech_open_source_named">%1$s (open source)</string>
     <string name="setup_speech_other_show">Other recognisers (advanced)</string>
     <string name="setup_speech_other">Other recognisers (advanced)</string>
-    <string name="setup_speech_other_note">The one chosen here recognises when open source is chosen above, and whenever Android\'s recogniser fails. Each runs on this tablet; no audio is sent anywhere. Larger ones are slower and take more memory: see docs/SPEECH.md before choosing.</string>
+    <string name="setup_speech_other_note">The one chosen here listens when “open source” is chosen above, and steps in whenever Android\'s recogniser fails. Each runs on this tablet; no audio is sent anywhere. Bigger ones understand more but take longer to load and use more memory.</string>
     <string name="setup_speech_other_automatic">Automatic</string>
     <string name="setup_speech_other_automatic_hint">Moonshine Base once it is downloaded, Moonshine Tiny until then</string>
     <string name="setup_speech_other_in_use">In use</string>
