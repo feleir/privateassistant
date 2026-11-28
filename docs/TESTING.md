@@ -115,7 +115,7 @@ adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 It loads only while it has a job: "Look things up online" on, or Settings → Tablet & privacy → Advanced → "Word
 replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …`: `COMPUTED` the first
 time with a new file, `FILE` after a restart (the processed instructions are saved in `files/llama-state`, keyed by
-the file's size and date). A general question with lookups on is answered "Wikipedia says: …" in the talker's words,
+the file's size and date and the context size: the first start of the 1,024-token build computed them once). A general question with lookups on is answered "Wikipedia says: …" in the talker's words,
 or "Sorry, I couldn't find an answer to that."
 
 ### Installing the other recognisers by hand
@@ -195,11 +195,11 @@ adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBen
 | Test | What it measures | Options |
 |---|---|---|
 | `DeviceBenchmark#commandModel` | The command model: load, cold first sentence, median and 90th-percentile latency, memory | |
-| `DeviceBenchmark#languageModel` | The built-in cases through FunctionGemma by the app's own route: first request (load plus instructions), reading and writing speed, peak memory, heat, the full report. The prompt-token count shows whether `clone()` works (a few dozen tokens a request if it does) | `-e limit 60`; `-e skipUnderstanding false` puts the command model in front (the whole stack); `-e skipReply off` keeps the second model turn after actions |
+| `DeviceBenchmark#languageModel` | The built-in cases through FunctionGemma by the app's own route: first request (load plus instructions), reading and writing speed, peak memory, heat, the full report. The prompt-token count shows whether `clone()` works (a few dozen tokens a request if it does) | `-e limit 60`; `-e skipUnderstanding false` puts the command model in front (the whole stack); `-e skipReply off` keeps the second model turn after actions; `-e talker on` loads the app's talker beside it (off by default: FunctionGemma alone) |
 | `DeviceBenchmark#heatLoop` | One command every 20 s: latency, thermal status, headroom | `-e minutes 30` |
 | `SmallModelBenchmark#shortPrompt` | A FunctionGemma file outside the app's engines, on the sample home's `CompactFormat.shortPrompt`; each answer printed parsed, to compare with `llmeval --format short` | `-e model fg.litertlm -e prompt short -e limit 40 -e out 64` |
 | `SpeechBenchmark#availability`, `#recognition` | Every recogniser on the same recordings ([SPEECH.md](SPEECH.md)): WER, exact matches, latency, load time, memory, CPU, heat, and what the offline ones make of silence and noise; never passes text to the assistant | `-e engines tiny,base,whisper-tiny,whisper-base,whisper-small,whisper-distil,parakeet,zipformer,zipformer-nohot,android,android-nohints,android-stream`, `-e voices piper,system` or `owner` ([the owner's recordings](#recording-the-owners-speech-test)), `-e limit N`, `-e pad MS`, `-e language en-US`, `-e threads N`, `-e silence false`, `-e cooldown S` |
-| `LlamaEngineBenchmark#load`, `#replies`, `#lookup`, `#restore` | The talker under the app's llama.cpp engine: load, memory, replies through `ModelReplyWriter` over the 125 `ReplyCases`, lookups over the Wikipedia fixture, the saved instructions restored after a restart ([TALKER.md](TALKER.md)) | `-e model ../../talker.gguf -e libs apk`, `threads` (2), `ctx` (1536), `ubatch` (64), `limit`, `fresh true` |
+| `LlamaEngineBenchmark#load`, `#replies`, `#lookup`, `#restore` | The talker under the app's llama.cpp engine: load, memory, replies through `ModelReplyWriter` over the 125 `ReplyCases`, lookups over the Wikipedia fixture, the saved instructions restored after a restart ([TALKER.md](TALKER.md)) | `-e model ../../talker.gguf -e libs apk`, `threads`, `ctx`, `ubatch`, `mmap`, `drop` (the app's settings by default), `limit`, `fresh true`. The app's own talker is held unloaded meanwhile |
 | `ReplyWriterBenchmark#replies` | A `.litertlm` reply-writer candidate under LiteRT-LM (the retired Gemma 3 path) | `-e model NAME.litertlm`, `budget`, `limit`, `prompting` |
 
 - Models for `SmallModelBenchmark` and `ReplyWriterBenchmark` go in `files/models/bench/`, and for

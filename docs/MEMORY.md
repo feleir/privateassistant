@@ -1,8 +1,11 @@
 # Memory: where it goes and how to save it
 
-Research of 28 November 2026, measured on the Mac (M2) with the app's own settings; nothing here is built yet.
-Mac figures for the sherpa-onnx speech models run about 1.35× the tablet's. The tablet commands at the end confirm
-the rest. Scripts and logs were kept outside the repo.
+Research of 28 November 2026, measured on the Mac (M2) with the app's own settings. Mac figures for the sherpa-onnx
+speech models run about 1.35× the tablet's. Scripts and logs were kept outside the repo.
+
+**Built the same night** (section 6, with the tablet's before/after table): the benchmark double count fixed, T2
+(with the madvise patch), T3, T5, S2, S5 and F4. **T1 was measured on the tablet and left off:** Q4_K_M and Q5_K_M
+both miss the 1.2 s first-word bar for lookups, so the talker stays Q8_0.
 
 ## 1. Where the memory goes
 
@@ -24,32 +27,32 @@ the rest. Scripts and logs were kept outside the repo.
 
 The sherpa-onnx speech figures above come from the Mac, which runs about 1.35× the tablet's numbers, judging by Moonshine.
 
-The unexplained 2.5 GB PSS in TALKER.md "Costs" has a likely cause in the test code. `LlamaEngineBenchmark` builds its own `LlamaCppEngine`, while `AppGraph.keepTalkerLoaded()` loads the app's talker in the same process when lookups are on. That puts **two talkers in memory, about 1 GB extra**.
+The unexplained 2.5 GB PSS in TALKER.md "Costs" has a likely cause in the test code. `LlamaEngineBenchmark` builds its own `LlamaCppEngine`, while `AppGraph.keepTalkerLoaded()` loads the app's talker in the same process when lookups are on. That puts **two talkers in memory, about 1 GB extra**. Fixed: the benchmarks now hold the app's talker off (section 6).
 
-The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. The talker loads in the background during `DeviceBenchmark#languageModel`, and FunctionGemma alone accounts for only about 0.45–0.65 GB of RSS on the Mac. This needs a tablet check (section 5).
+The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. The talker loads in the background during `DeviceBenchmark#languageModel`, and FunctionGemma alone accounts for only about 0.45–0.65 GB of RSS on the Mac. Confirmed on the tablet: FunctionGemma's own run adds about 0.2 GB (section 6).
 
 ## 2. The options
 
 | # | Option | Saved | Cost | Effort | Confidence |
 |---|---|---|---|---|---|
-| T1 | Talker **Q4_K_M** | **−267 MiB** (file 397 MB) | Mac: reading −19%, writing +21%. The tablet must confirm first word ≤1.2 s | S (file swap) | high on quality, low on speed |
-| T1b | Q5_K_M / Q6_K | −222 / −174 MiB | Mac reading −36%; Q6_K's 10-run invention rate 1.3 is over the bar | S | medium |
+| T1, **measured, left off** | Talker **Q4_K_M** | **−267 MiB** (file 397 MB) | Mac: reading −19%, writing +21%. The tablet must confirm first word ≤1.2 s | S (file swap) | high on quality, low on speed |
+| T1b, **measured, left off** | Q5_K_M / Q6_K | −222 / −174 MiB | Mac reading −36%; Q6_K's 10-run invention rate 1.3 is over the bar | S | medium |
 | T1c | Q4_0 | −282 MiB | fastest (Mac reading +20%), but 20 wrong dev answers spoken instead of 14 | S | medium |
-| T2 | Talker **mmap with repacking kept** | **−158 MiB** (−122 at Q4_K_M) | no speed cost. RSS/PSS show ~600 MiB of clean file pages until reclaimed. Optionally `madvise(DONTNEED)` the mapping after load | S (`Config(mmap = true)`); M for the madvise | high on the saving, medium on load time |
-| T3 | Talker **context 1,024** (or 768) | −56 / −84 MiB | none; states rebuild once (2.3 s) | S | high |
+| T2, **built** | Talker **mmap with repacking kept** | **−158 MiB** (−122 at Q4_K_M) | no speed cost. RSS/PSS show ~600 MiB of clean file pages until reclaimed. Optionally `madvise(DONTNEED)` the mapping after load | S (`Config(mmap = true)`); M for the madvise | high on the saving, medium on load time |
+| T3, **built** | Talker **context 1,024** (or 768) | −56 / −84 MiB | none; states rebuild once (2.3 s) | S | high |
 | T4 | q8_0 KV cache at context 1,024 | −108 MiB in total (with T3) | Mac reading −16%; quality unchanged | S, plus a JNI type parameter | medium |
-| T5 | Drop the in-memory state blobs; restore from file | −26 MB | 16–70 ms when switching prompts | S | high |
+| T5, **built** | Drop the in-memory state blobs; restore from file | −26 MB | 16–70 ms when switching prompts | S | high |
 | T6 | ubatch 32 | −19 MiB | slower reading (unmeasured) | S | low |
 | T7 | **Unload the talker when idle** (lookups-only mode) | **−0.5 to −1 GB while idle** | first lookup after idle +2–5 s, or the fallback answer | M | medium |
 | F1 | FunctionGemma int4 (dynamic_int4_block32) | −113 MB of the file-backed cache, file −140 MB; anonymous unchanged | accuracy risk (llama.cpp Q4_0 lost 4 points). **Needs the round-6 retrain** | M (with round 6) | medium |
 | F2 | FunctionGemma KV 512 | −19 MB per conversation | needs re-conversion, so the **round-6 retrain** | S (with round 6) | medium |
 | F3 | Fewer prefill signatures | ~0 RAM measured; −5.6 MB file each | slower commands | – | high: not worth it |
-| F4 | Move the LiteRT cache to `noBackupFilesDir` | 0 steady; avoids a rebuild spike | none | S | medium |
+| F4, **built** | Move the LiteRT cache to `noBackupFilesDir` | 0 steady; avoids a rebuild spike | none | S | medium |
 | S1 | Split long Piper sentences at commas (≤~4 s a part) | −50 to −130 MB of peak | none; also the latency idea in TALKER.md | S–M | medium |
-| S2 | Release the bundled Piper after wake teaching when a tablet voice is chosen | ~110–150 MB, in that case only | none | S | high |
+| S2, **built** | Release the bundled Piper after wake teaching when a tablet voice is chosen | ~110–150 MB, in that case only | none | S | high |
 | S3 | One spotter for both wake and barge-in | −31 MB | barge-in beam 4 against 32; re-measure | M | medium |
 | S4 | int8 wake model files | ~−9 MB a copy | wake accuracy must be re-measured | M | low |
-| S5 | Unload the Moonshine fallback after N minutes idle | −127 MB | 1.7 s load when next needed | S | high |
+| S5, **built** | Unload the Moonshine fallback after N minutes idle | −127 MB | 1.7 s load when next needed | S | high |
 | S6 | Lower the onnxruntime arena | — | not exposed in sherpa-onnx 1.13.8's Kotlin or Python API; needs a patched native build | L | high: not worth it |
 | N1 | Command model matrices kept int8 | −9.5 MB | Kotlin kernel work | M | medium |
 
@@ -119,11 +122,11 @@ The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. Th
 
 ## 4. Recommended plan
 
-1. **Fix the measurements first:** the benchmarks should unload or reuse `graph.talker`. Then re-take the baseline.
-2. **Talker settings:** context 1,024 (T3), drop the in-memory blobs (T5), `mmap = true` (T2). About −240 MiB, no quality cost.
-3. **Small fixes:** release Piper after teaching (S2), unload the Moonshine fallback when idle (S5), move the LiteRT cache to `noBackupFilesDir` (F4).
-4. **Talker Q4_K_M** (T1), if the tablet speed holds. About −270 MiB more. If reading misses the 1.2 s bar, try Q5_K_M, or Q4_0 knowing it speaks more wrong answers.
-5. **Bigger changes:** the idle-unload talker plus a model budget before trying Parakeet (T7, section 3.7); Piper sentence splitting (S1); the madvise patch for T2.
+1. **Fix the measurements first:** the benchmarks should unload or reuse `graph.talker`. Then re-take the baseline. **Done** (section 6).
+2. **Talker settings:** context 1,024 (T3), drop the in-memory blobs (T5), `mmap = true` (T2). About −240 MiB, no quality cost. **Done:** −151 MB anonymous on the tablet, plus the madvise patch.
+3. **Small fixes:** release Piper after teaching (S2), unload the Moonshine fallback when idle (S5), move the LiteRT cache to `noBackupFilesDir` (F4). **Done.**
+4. **Talker Q4_K_M** (T1), if the tablet speed holds. About −270 MiB more. If reading misses the 1.2 s bar, try Q5_K_M, or Q4_0 knowing it speaks more wrong answers. **Measured: both miss the bar; Q8_0 kept** (section 6). Q4_0 is still untried on the tablet.
+5. **Bigger changes:** the idle-unload talker plus a model budget before trying Parakeet (T7, section 3.7); Piper sentence splitting (S1). (The madvise patch for T2 is done.)
 6. **With FunctionGemma round 6:** evaluate dynamic int4 and KV 512 (F1, F2). The v4 training weights are deleted, so this can't be done for v4 without retraining.
 
 ## 5. To measure on the tablet when it's free
@@ -139,12 +142,13 @@ adb shell run-as dev.privateassistant.app --user 10 cat /proc/$P/smaps > smaps-i
 adb shell cat /sys/block/zram0/comp_algorithm /sys/block/zram0/mm_stat /sys/block/zram0/backing_dev /proc/meminfo
 adb logcat -d | grep -E "XNNPack weight cache|Talker|CommandTier"
 
-# Is the talker loaded during the FunctionGemma benchmark?
+# FunctionGemma alone (-e talker off, the default: the app's talker is held unloaded) or beside the talker (-e talker on)
 adb logcat -c
-adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBenchmark#languageModel -e limit 60 $R
+adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBenchmark#languageModel -e limit 60 -e talker off $R
 adb logcat -d -s Talker:I Bench:I
 
-# Talker quants in the app's engine. Switch "Look things up online" off first, so only the benchmark's talker loads.
+# Talker quants in the app's engine. The benchmark holds the app's talker unloaded itself (settings untouched); ctx, mmap
+# and drop default to the app's settings. (Done on 28 November: section 6.)
 ~/.cache/privateassistant-finetune/talker/llama.cpp/bin/llama-b12756/llama-quantize --allow-requantize \
   ~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf talker-v2-Q4_K_M.gguf Q4_K_M 4
 llmeval/tools/tablet-llama.sh push talker-v2-Q4_K_M.gguf
@@ -160,3 +164,99 @@ WHERE=tmp llmeval/tools/tablet-llama.sh bench talker-v2.gguf -ub 64 -ctk q8_0 -c
 WHERE=tmp llmeval/tools/tablet-llama.sh bench talker-v2.gguf -ub 64 -lm mmap
 adb shell rm -r /data/local/tmp/pa-llama-bench
 ```
+
+## 6. Built and measured on the tablet (28 November, late)
+
+All on the tablet (MT8189, Android 16, user 10), with the owner's settings: lookups and "Word replies with the talker"
+on, Parakeet as the offline recogniser (the primary one: `speechEngine` is `moonshine`), Cori, FunctionGemma v4,
+the talker `talker-v2.gguf` Q8_0. Raw outputs were kept outside the repo.
+
+### What was built
+
+| # | What | Where |
+|---|---|---|
+| Benchmarks | `LlamaEngineBenchmark` holds the app's talker unloaded in its process (`AppGraph.holdTalkerOff`, settings untouched) and takes the app's engine settings by default; `DeviceBenchmark#languageModel` and `#heatLoop` take `-e talker off` (default, FunctionGemma alone) or `on` (the app's talker loaded first). Memory lines now show anon, file and swapped | `AppTalker.kt`, `AppGraph.keepTalkerLoaded` |
+| T3 | Talker context 1,024. 768 was not taken: replies have no cap on their results, and 768 saves only 28 MiB more. A request that does not fit still fails before any work, and the fixed sentences are said | `LlamaCppEngine.Config`, `EngineConfigTest` |
+| T5 | No state blobs in memory: a switch of prompts restores from the file, 11–46 ms (`FILE`); `KEPT` unchanged; a copy stays in memory (`MEMORY`) only when its file could not be written | `LlamaCppEngine.ensurePrefix` |
+| T2 | `mmap = true`, repacking kept, **plus the madvise patch**: `LlamaNative.dropMappedPages` drops the model file's mapped pages after the load (`Config.dropMapped`), so the 600 MB llama.cpp read in with `MAP_POPULATE` is not left in RSS and PSS. After a load the app writes one token (as on the wake word), since the first request after a load measured about 1 s slower | `pa_llama.c`, `LlamaCppEngine`, `AppGraph` |
+| S2 | After teaching's example sentences, the bundled voice borrowed while a tablet voice is chosen is released; the answering voice stays | `Speaker.releaseBorrowedVoice`, `VoiceSlot.releaseUnless`, `WakeTeacher` |
+| S5 | The offline recogniser loaded as Android's fallback is released after 5 minutes unused, on the microphone thread between turns; not when it is the primary recogniser | `IdleRelease`, `VoiceController.micLoop` |
+| F4 | LiteRT-LM's cache in `noBackupFilesDir/litert`; caches of replaced models there, and every LiteRT cache in `cacheDir`, are deleted. On this tablet that freed **4.8 GB of flash** (12 caches of models no longer used, Gemma 4's among them, and the current one, rebuilt once in the new folder) | `LiteRtCache`, `LiteRtLlmEngine`, `AppGraph` |
+
+S2 and S5 do nothing with the owner's present settings (Cori answers; Parakeet is the primary recogniser), so they
+were checked by unit tests only.
+
+### The app at rest: before and after
+
+The same tablet and session, `dumpsys meminfo -d` and `/proc/<pid>/status`, MB. "Before" is the build as installed
+today (the benchmark fix alone changes nothing at rest); each column is 10 minutes after a start, with FunctionGemma's
+cache already built.
+
+| | Before, as found (1 h 05 running) | Before, 10 min after a start | **After, 10 min after a start** | Change (10 min) |
+|---|---|---|---|---|
+| RSS | 1,277 | 2,436 | **2,208** | **−228** |
+| RssAnon | 1,057 | 2,089 | **1,845** | **−244** |
+| RssFile | 200 | 327 | **342** | +15 |
+| VmSwap (zram) | 1,045 | 18 | **18** | |
+| Anonymous in all (RssAnon + VmSwap) | 2,102 | 2,107 | **1,864** | **−243** |
+| TOTAL PSS (with swapped) | 2,208 | 2,343 | **2,109** | **−234** |
+| Native heap (PSS) | 1,006 + 999 swapped | 2,010 | **1,767** | **−243** |
+
+The tablet found at 1 h had swapped half of the app out to zram (SwapFree 0.7 of 3.6 GB); zram does not compress
+these weights (section 3.2), so "anonymous in all" is the figure to compare across the two.
+
+- **−243 MB anonymous at rest**, as the parts predict: the talker's load −211 MB (context and mmap, below) and its
+  state blobs −26 MB.
+- F4's case was seen too: the same old build, 10 minutes after a start that rebuilt FunctionGemma's cleared cache,
+  held 2,267 MB anonymous in all, 160 MB more than with the cache in place, and peaked at 2.63 GB.
+- In use, after a lookup run and 60 commands, the gap stays about the same: the benchmarks below.
+
+### The talker alone, and beside FunctionGemma
+
+`LlamaEngineBenchmark#load` with the app's talker held off: what loading it adds to the process, MB.
+
+| Talker settings | Anon | File | RSS | Load |
+|---|---|---|---|---|
+| Q8_0, context 1,536, no mmap (before) | +968 | 0 | +969 | 1.5 s |
+| Q8_0, context 1,024, no mmap | +908 | 0 | +907 | 1.5 s |
+| Q8_0, 1,024, mmap, pages kept | +756 | +604 | +1,360 | 1.2 s |
+| **Q8_0, 1,024, mmap, pages dropped (shipped)** | **+757** | **0** | **+757** | **1.3 s** |
+| Q4_K_M, 1,024, no mmap | +648 | 0 | +648 | 1.3–2.9 s |
+| Q4_K_M, 1,024, mmap, pages kept | +521 | +371 | +892 | 1.1–2.5 s |
+| Q5_K_M, 1,024, no mmap | +692 | 0 | +688 | 1.2–3.0 s |
+
+In use, after the 30 lookups the shipped talker holds 20–50 MB of the file again (the embedding rows it read).
+
+`DeviceBenchmark#languageModel`, 60 cases, the process's memory before → after (MB):
+
+| | Before the changes | After |
+|---|---|---|
+| FunctionGemma alone (`-e talker off`) | RSS 1,416 → 1,615, anon 1,030 → 1,064 | RSS 1,401 → 1,620, anon 1,016 → 1,063 |
+| FunctionGemma and the talker (`-e talker on`) | RSS 2,394 → 2,612, anon 2,010 → 2,058 | RSS 2,154 → 2,372, anon 1,769 → 1,820 |
+
+FunctionGemma's own run adds about 0.2 GB of RSS (mostly its file-backed cache), not the 1.2 GB of the old figure
+("653 → 1,887 MB"): that was the talker loading in the background during the run, as section 1 suspected. 60 of 60
+right, 0.4–0.5 s median, either way.
+
+### Talker quantisation on the tablet
+
+Context 1,024. Lookups: `#lookup` over the 30 Wikipedia questions; replies: `#replies` over the 125 `ReplyCases`.
+
+| | Lookups, first word median / p90 | Whole answer median / p90 | Replies median / p90 | Pass `ReplyGuard` |
+|---|---|---|---|---|
+| Q8_0, context 1,536, no mmap (before) | 1.17 / 1.93 s | 1.46 / 2.28 s | 1.06 / 1.73 s | 118 |
+| Q8_0, 1,024, no mmap | 1.18 / 1.90 s | 1.48 / 2.24 s | 1.08 / 1.77 s | 118 |
+| **Q8_0, 1,024, mmap (shipped)** | **1.15–1.16 / 1.86–1.90 s** | **1.45–1.48 / 2.20–2.24 s** | **1.09 / 1.77 s** | **118** |
+| Q4_K_M | 1.29–1.38 / 2.13–2.15 s ✗ | 1.59–1.69 / 2.41–2.48 s | 1.11 / 1.88 s | 120 |
+| Q5_K_M | 1.69 / 2.68 s ✗ | 2.04 / 3.15 s | 1.30 / 2.37 s ✗ | 120 |
+
+- **Decision: Q8_0 stays.** Q4_K_M meets the replies bar and the Mac quality bars, but misses the lookup bar (first
+  word ≤ 1.2 s) in all three runs, bracketed by Q8_0 runs at 1.15 and 1.16 s. It reads the request about 7% slower on
+  this chip (67 against 72 tokens/s), and the lookup's first word is mostly reading. Q5_K_M is slower still.
+- The files are kept on the owner's Mac beside `talker-v2.gguf`, not pinned and not uploaded:
+  `talker-v2-q4km.gguf` 396,704,704 bytes, SHA-256 `59071372038b21c0a0bbf59e9b6348c6a5f92d382b78b2fc6dbf9f3fb176a457`;
+  `talker-v2-q5km.gguf` 444,414,912 bytes, `c7afff52df4af5dd5f843fd8d5efa05f419cba2667209d08457249e5a7392369`.
+- What is left for the talker: T7 (unload when idle) and T4 (q8_0 KV), neither tried here; Q4_0 is the fast quant
+  the Mac found, at the cost of more wrong answers spoken.
+- Not answered: whether zram writes back to flash (section 3.2). `/sys/block/zram0/*` is not readable from the adb
+  shell on this Fire OS build; `/proc/meminfo` shows 3.6 GB of swap.
