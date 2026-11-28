@@ -45,7 +45,7 @@ English; Spanish follows only when it is ready. The answers to §7's questions:
 | 6 | Spanish blind set | **Translate the English blind sets** (owner's suggestion, adopted). The translation is written and frozen *before* any Spanish training data, and the data generator never reads it. A translation keeps English word order and phrasing ("enciende las luces del salón, por favor") more than people in Spain do ("dale a la luz", "apaga la tele"), so the owner adds about 30 sentences in their own words. Those sentences count as the native check. |
 | 7 | News feed | **A list of feeds to pick from** in Settings, by language (English and Spanish feeds), plus a custom URL. Built 28 November. |
 | 8 | 12-hour spoken time | **Configurable:** "Like the tablet" (default), 24-hour, 12-hour. One formatter for the screens and the spoken time. Built 28 November. |
-| 9 | Licence | **Fully open source.** Recommended: Apache-2.0 for the code, which matches sherpa-onnx, LiteRT-LM and the Android libraries, and is compatible with llama.cpp (MIT). Model files keep their own licences: Gemma Terms for FunctionGemma and its fine-tunes, Apache-2.0 for Qwen. The owner still has to confirm Apache-2.0. |
+| 9 | Licence | **Fully open source.** Recommended: Apache-2.0 for the code, which matches sherpa-onnx, LiteRT-LM and the Android libraries, and is compatible with llama.cpp (MIT). Model files keep their own licences: Gemma Terms for FunctionGemma and its fine-tunes, Apache-2.0 for Qwen. **Confirmed by the owner: Apache-2.0** (`LICENSE`, 28 November). |
 | 10 | One bilingual model, or a model per language? | **One model set per language, installed when the language is chosen** (below). |
 
 **A model set per language.** §3.4 and §3.5 recommended one bilingual model. That was for switching languages
@@ -68,6 +68,11 @@ between requests (§4, design 2). With one language per tablet that need is gone
   - §3.5: a Spanish-only FunctionGemma v5-es.
   - §3.6: a Spanish talker LoRA from the same base.
   - Phase 4.4 (bilingual mode) is dropped.
+
+**Scope for now (owner, 28 November): prepare, don't translate.** "Rather than do the full Spanish translation what
+I would like you is to prepare for it." The work is phase 0: the code base ready for i18n, with English extracted as
+the default pack, and `docs/ADDING-A-LANGUAGE.md` saying exactly what a new language needs. Phases 1–4 (Spanish
+strings, models, voice, blind sets) wait until the owner asks for them.
 
 **What happens first.** Phase 0 (below) makes the app pluggable with English as its only pack and no change in
 behaviour: string resources, the replies catalogue, per-language value words, and models keyed by language. Spanish
