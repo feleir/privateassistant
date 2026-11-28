@@ -310,7 +310,7 @@ object ReplyData {
     }
 
     /** A result that reports something rather than doing it: status, time, weather, kitchen answers, lists read out. */
-    private fun lookup(s: Step) = s.tool in setOf(StatusTool.NAME, TimeTool.NAME, WeatherTool.NAME, "convert_units", "cooking_time") ||
+    private fun lookup(s: Step) = s.tool in setOf(StatusTool.NAME, TimeTool.NAME, WeatherTool.NAME, "convert_units", "cooking_time", "food_safety") ||
         s.args["action"] in setOf("list", "read", "status")
 
     /**

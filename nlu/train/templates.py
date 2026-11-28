@@ -666,6 +666,29 @@ EXCEPT_OTHER = [
     (1, "(and |now |)(everywhere|every other room|all the others|everything) else( too| as well|)"),
 ]
 
+# "Other" too, generated on top from their own random stream (generate.py, FOOD_SAFETY_COUNT), for the next round
+# (iteration 13): food-safety questions, which FunctionGemma answers with `food_safety` from FunctionGemma data v5
+# (docs/MODEL-PLAN.md). The command model has no kitchen intent and passes them on; iteration 12 already does
+# (FoodSafetyUnderstandingTest), and these keep "fridge", "freezer", "temperature" and "how long" from drifting towards
+# a timer, the weather or the lights in later rounds.
+_SAFE_FOOD = "(chicken|raw chicken|cooked rice|rice|mince|minced beef|ground beef|burgers|pork|steak|lamb|turkey|salmon|fish|prawns|eggs|leftovers|soup|stew|lasagne|pizza|milk|cheese|yogurt|bacon|ham|sausages|cooked pasta|bread|butter)"
+FOOD_SAFETY_OTHER = [
+    (3, "how long (does|do|will|can) " + _SAFE_FOOD + " (keep|last|stay good|be ok) in the (fridge|freezer|refrigerator)"),
+    (2, "how long can (i|you|we) (keep|store|freeze) " + _SAFE_FOOD + " (in the fridge|in the freezer|for|)"),
+    (2, "(is|are) (the |)" + _SAFE_FOOD + " (still ok|still good|safe to eat|ok to eat) after (two|three|four|five) days in the fridge"),
+    (2, "(what|which) (temperature|internal temperature) (should|does) " + _SAFE_FOOD + " (be cooked to|need to reach|need to be|have to reach)"),
+    (2, "(whats|what's|what is) the safe (temperature|internal temperature|cooking temperature) for " + _SAFE_FOOD),
+    # Terse ones: iteration 12 reads "safe temperature for chicken" and "pork temperature" as the weather, the food as a place.
+    (3, "(safe |cooking |internal |minimum |core |)(temperature|temp) (for|of) (a |the |)" + _SAFE_FOOD + " (please|)"),
+    (2, "(the |)" + _SAFE_FOOD + " (temperature|internal temperature|cooking temperature|safe temperature|temp)"),
+    (2, "is it (safe|ok|okay) to (reheat|refreeze|freeze|eat) " + _SAFE_FOOD + " (that was left out|from yesterday|again|twice|that's a bit pink|)"),
+    (2, "(can|should) (i|you|we) (leave|keep) (the |)" + _SAFE_FOOD + " out (overnight|all day|for a few hours|on the counter|)"),
+    (1, "how long can " + _SAFE_FOOD + " (sit|stay|be left) out (of the fridge|at room temperature|)"),
+    (1, "how (hot|warm) should (the |)" + _SAFE_FOOD + " be (when reheated|inside|in the middle|when its done)"),
+    (1, "(can|could) (i|you|we) freeze (the |)" + _SAFE_FOOD + " (again|after cooking|once its cooked|)"),
+    (1, "how do (i|you) know (when|if) (the |)" + _SAFE_FOOD + " (is|are) (cooked|done|safe|cooked through|off)"),
+]
+
 # Openers of a correction: "no, I meant the bedroom".
 OOPS = ["no", "no", "nope", "no no", "sorry", "oops", "whoops", "actually", "wait", "hang on", "no sorry", "sorry no",
         "my mistake", "my bad", "no wait", "ah no"]

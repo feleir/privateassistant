@@ -62,6 +62,21 @@ class EvalJudgeTest {
     }
 
     @Test
+    fun foodSafetyIsJudgedByItsAnswer() {
+        val want = ToolCall("food_safety", jsonArgs("food" to "ground_meat", "about" to "fridge"))
+        val cases = listOf(case("mince in the fridge", want), case("mince in the fridge?", want), case("mince in the fridge!", want), case("mince in the fridge.", want))
+        val passed = run(SampleHome.devices, cases, mapOf(
+            // The same call in another case gives the same answer; another question or food does not. (The parser
+            // keeps enum values only, so the tool's aliases are for other callers.)
+            "mince in the fridge" to "food_safety food=Ground_Meat about=FRIDGE",
+            "mince in the fridge?" to "food_safety food=ground_meat about=fridge",
+            "mince in the fridge!" to "food_safety food=ground_meat about=freezer",
+            "mince in the fridge." to "food_safety food=ground_poultry about=fridge",
+        ))
+        assertEquals(mapOf("mince in the fridge" to true, "mince in the fridge?" to true, "mince in the fridge!" to false, "mince in the fridge." to false), passed)
+    }
+
+    @Test
     fun muteAndUnmuteAreJudgedOnATvThatReportsItsMute() {
         val mute = ToolCall("control_tv", jsonArgs("action" to "mute"))
         val unmute = ToolCall("control_tv", jsonArgs("action" to "unmute"))
@@ -105,6 +120,7 @@ class EvalJudgeTest {
         val kitchen = cases.filter { it.category == "kitchen" }
         assertTrue(kitchen.count { c -> c.acceptable.flatten().any { it.name == "convert_units" } } >= 8, kitchen.map { it.utterance }.toString())
         assertTrue(kitchen.count { c -> c.acceptable.flatten().any { it.name == "cooking_time" } } >= 6)
+        assertTrue(kitchen.count { c -> c.acceptable.flatten().any { it.name == "food_safety" } } >= 10, "food safety")
         assertTrue(kitchen.count { it.expectNothing } >= 3, "kitchen talk and recipe questions")
         assertTrue(cases.count { it.expectReply } >= 5)
         assertTrue(cases.count { c -> c.acceptable.any { alt -> alt.size >= 3 && alt.all { it.name == "control_lights" } } } >= 3, "everything except")
