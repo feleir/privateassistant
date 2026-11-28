@@ -236,6 +236,9 @@ class AppGraph(context: Context) {
         stateDir = File(context.filesDir, "llama-state"),
     )
 
+    /** Set by [holdTalkerOff]; declared before `init`, which starts [keepTalkerLoaded]. */
+    private val talkerHeldOff = MutableStateFlow(false)
+
     /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
     val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
 
@@ -476,6 +479,14 @@ class AppGraph(context: Context) {
     }
 
     /**
+     * For the benchmarks only (LlamaEngineBenchmark, DeviceBenchmark): keeps the app's talker unloaded in this process
+     * while [held], so a benchmark's own talker is never measured beside it. Settings are not touched.
+     */
+    fun holdTalkerOff(held: Boolean) {
+        talkerHeldOff.value = held
+    }
+
+    /**
      * The talker is loaded while it has a job (lookups on, or replies worded by it) and its file is installed, and its
      * instructions for both jobs are made ready, so the first answer fits its budget; unloaded when neither is on.
      */
@@ -484,7 +495,8 @@ class AppGraph(context: Context) {
             combine(
                 models.states.map { it[languageModels.talker.id] == ModelState.Ready },
                 settings.settings.map { it.lookUpOnline || it.replyWithSmallModel },
-            ) { ready, used -> ready && used }
+                talkerHeldOff,
+            ) { ready, used, held -> ready && used && !held }
                 .distinctUntilChanged()
                 .collectLatest { wanted ->
                     try {
@@ -493,7 +505,8 @@ class AppGraph(context: Context) {
                             val reply = talker.prepare(ModelReplyWriter.SYSTEM_PROMPT)
                             val lookup = talker.prepare(ModelLookupAnswerer.INSTRUCTIONS)
                             android.util.Log.i("Talker", "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
-                        } else if (talker.loaded) {
+                        } else {
+                            // Also when a load is still running: the unload waits for it, so nothing stays loaded.
                             talker.unload()
                         }
                     } catch (e: CancellationException) {

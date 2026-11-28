@@ -1,7 +1,6 @@
 package dev.privateassistant.app
 
 import android.os.Bundle
-import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,8 +30,9 @@ import java.io.File
  * time: `am instrument --user 10 -w -e class dev.privateassistant.app.LlamaEngineBenchmark#replies -e model NAME.gguf
  * dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner`. Never `connectedAndroidTest`.
  *
- * Arguments: `model`, `threads` (2), `ctx` (1536), `ubatch` (64), `limit`, `prompting` system|plain, `fresh` true
- * (delete saved instruction states first), `libs` apk|DIR.
+ * Arguments: `model`, `threads`, `ctx`, `ubatch`, `mmap` true|false (each the app's own setting by default), `limit`,
+ * `prompting` system|plain, `fresh` true (delete saved instruction states first), `libs` apk|DIR. The app's own talker
+ * is held unloaded meanwhile ([AppTalker]), so only this one is in memory.
  * Results: instrumentation status lines, logcat tag `LlamaBench`, and `files/bench/llama-<test>.txt`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -53,7 +53,12 @@ class LlamaEngineBenchmark {
         runCatching { File(context.filesDir, "bench").apply { mkdirs() }.resolve("llama-$name.txt").writeText(lines.joinToString("\n") + "\n") }
     }
 
+    private val graph: AppGraph get() = (context.applicationContext as App).graph
+
     private fun engine(): LlamaCppEngine {
+        // The app's own talker is held unloaded in this process, so only the one measured here is in memory.
+        val appTalker = runBlocking { AppTalker.holdOff(graph) }
+        report("app's talker ${if (appTalker) "was loaded: unloaded for this run" else "not loaded"} (held off; settings untouched)")
         val name = args.getString("model") ?: "talker.gguf"
         val file = File(dir, name)
         assumeTrue("no model file ${file.path}", file.isFile)
@@ -62,10 +67,12 @@ class LlamaEngineBenchmark {
             "apk" -> null
             else -> File(l)
         }
-        val config = LlamaCppEngine.Config(
-            contextTokens = args.getString("ctx")?.toIntOrNull() ?: 1536,
-            ubatchTokens = args.getString("ubatch")?.toIntOrNull() ?: 64,
-            threads = args.getString("threads")?.toIntOrNull() ?: 2,
+        val app = LlamaCppEngine.Config()
+        val config = app.copy(
+            contextTokens = args.getString("ctx")?.toIntOrNull() ?: app.contextTokens,
+            ubatchTokens = args.getString("ubatch")?.toIntOrNull() ?: app.ubatchTokens,
+            threads = args.getString("threads")?.toIntOrNull() ?: app.threads,
+            mmap = args.getString("mmap")?.toBooleanStrictOrNull() ?: app.mmap,
         )
         val e = LlamaCppEngine({ file }, File(context.filesDir, "models/bench/llama-state"), config, libs)
         report("model ${file.name} (${file.length() / 1_000_000} MB); $config; libraries ${libs?.path ?: "APK"}")
@@ -81,8 +88,10 @@ class LlamaEngineBenchmark {
 
     @Test
     fun load() = runBlocking {
-        report("before: ${memory()}")
         val e = engine()
+        // The app's start-up (FunctionGemma, the voice loop) carries on beside the test: measure from a still baseline.
+        val (still, seconds) = AppTalker.settle()
+        report("before (settled after $seconds s): $still")
         val t0 = SystemClock.elapsedRealtime()
         val first = e.load()
         report("load, first in this process: ${SystemClock.elapsedRealtime() - t0} ms (engine ${first.millis} ms) — ${first.description}, " +
@@ -214,11 +223,7 @@ class LlamaEngineBenchmark {
         save("restore")
     }
 
-    private fun memory(): String {
-        val status = File("/proc/self/status").readLines().associate { l -> l.substringBefore(':') to l.substringAfter(':').trim() }
-        fun mb(k: String) = (status[k]?.substringBefore(' ')?.toLongOrNull() ?: 0) / 1024
-        return "RssAnon ${mb("RssAnon")} MB, RssFile ${mb("RssFile")} MB, VmSwap ${mb("VmSwap")} MB, PSS ${Debug.getPss() / 1024} MB"
-    }
+    private fun memory(): String = Memory.now().toString()
 
     private fun norm(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
     private fun <T : Comparable<T>> med(xs: List<T>): T = xs.sorted()[xs.size / 2]

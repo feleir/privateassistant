@@ -121,25 +121,12 @@ class SpeechBenchmark {
      * settings are not touched, and it loads again when the app next starts.
      */
     private suspend fun unloadTalker() {
-        val s = graph.settings.value
-        val wanted = (s.lookUpOnline || s.replyWithSmallModel) && graph.models.isReady(graph.languageModels.talker)
-        // It may still be loading at start: let that finish (load and unload take turns), then unload it.
-        if (wanted) withTimeoutOrNull(30_000) { while (!graph.talker.loaded) delay(250) }
-        val was = graph.talker.loaded
-        graph.talker.unload()
+        val was = AppTalker.holdOff(graph)
         // The app's own start-up (FunctionGemma loading, the voice loop) carries on beside the test: wait until this
         // process's memory has stopped moving, so each engine's memory is measured against a still baseline.
-        val started = SystemClock.elapsedRealtime()
-        var last = Memory.now()
-        var still = 0
-        while (still < 5 && SystemClock.elapsedRealtime() - started < 90_000) {
-            delay(1000)
-            val now = Memory.now()
-            still = if (kotlin.math.abs(now.rssMb - last.rssMb) <= 5) still + 1 else 0
-            last = now
-        }
+        val (last, seconds) = AppTalker.settle()
         report("talker: ${if (was) "was loaded, unloaded for this run" else "not loaded"}; command model ${if (graph.llm.isAvailable) "available" else "not available"}; " +
-            "memory settled after ${(SystemClock.elapsedRealtime() - started) / 1000} s: $last")
+            "memory settled after $seconds s: $last")
     }
 
     /**
@@ -489,15 +476,25 @@ class SpeechBenchmark {
     }
 }
 
-/** This process's memory: resident (RSS) now and at its peak, from the kernel, and proportional (PSS) from Android. */
-internal data class Memory(val rssMb: Long, val peakMb: Long, val pssMb: Long) {
-    override fun toString() = "RSS $rssMb MB (peak $peakMb MB), PSS $pssMb MB"
+/**
+ * This process's memory: resident (RSS) now and at its peak, its anonymous and file-backed parts and what is swapped
+ * out (to zram), from the kernel; proportional (PSS, swapped pages included) from Android.
+ */
+internal data class Memory(
+    val rssMb: Long,
+    val peakMb: Long,
+    val pssMb: Long,
+    val anonMb: Long = 0,
+    val fileMb: Long = 0,
+    val swapMb: Long = 0,
+) {
+    override fun toString() = "RSS $rssMb MB (peak $peakMb MB; anon $anonMb, file $fileMb, swapped $swapMb), PSS $pssMb MB"
 
     companion object {
         fun now(): Memory {
             val status = runCatching { File("/proc/self/status").readLines() }.getOrDefault(emptyList())
             fun kb(key: String) = status.firstOrNull { it.startsWith("$key:") }?.filter(Char::isDigit)?.toLongOrNull() ?: 0
-            return Memory(kb("VmRSS") / 1024, kb("VmHWM") / 1024, android.os.Debug.getPss() / 1024)
+            return Memory(kb("VmRSS") / 1024, kb("VmHWM") / 1024, android.os.Debug.getPss() / 1024, kb("RssAnon") / 1024, kb("RssFile") / 1024, kb("VmSwap") / 1024)
         }
 
         /** Starts the peak (VmHWM) afresh, so it measures one engine; ignored where the kernel does not allow it. */
