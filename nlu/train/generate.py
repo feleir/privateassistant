@@ -17,7 +17,7 @@ import random
 
 import names as N
 from grammar import render
-from templates import CHAT, DEVICE_SCENES, EXCEPT_OTHER, FOOD_SAFETY_OTHER, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, VOCATIVES
+from templates import CHAT, DEVICE_SCENES, EXCEPT_OTHER, FOOD_SAFETY_OTHER, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, REMARKS, VOCATIVES
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
@@ -41,6 +41,14 @@ EXCEPT_COUNT = 1900
 # Food-safety questions (templates.FOOD_SAFETY_OTHER), added on top as `other` for iteration 13 (FunctionGemma data v5's
 # food_safety). 0 gives iteration 12's data exactly.
 FOOD_SAFETY_COUNT = 600
+# Remarks and refused or reported wishes about the lights, the TV and other devices (templates.REMARKS), added on top as
+# `nothing` for iteration 13. 0 gives the data without them, every other sentence the same.
+REMARK_COUNT = 600
+# With them, as many again of the plain commands they look like (the intents' own templates), from another stream of
+# their own: remarks alone pulled "turn on <an unusual name>", "pause the tv" and "dim the lamp" towards `nothing`.
+REMARK_POSITIVE_COUNT = 1500
+REMARK_POSITIVE_INTENTS = ["lights_on", "lights_off", "lights_brighter", "lights_dimmer", "lights_color", "scene_activate",
+                           "tv_on", "tv_off", "tv_pause", "tv_volume_up", "tv_volume_down"]
 NOTHING_GENERATED = 3200
 
 # Intents whose words are never labelled. "Nothing", "ask" and corrections keep their labels even
@@ -412,7 +420,7 @@ def noisy(words, r, meaning_safe=False):
     return [tuple(x) for x in w]
 
 
-def sample(intent, templates, n, r, gens):
+def sample(intent, templates, n, r, gens, meaning_safe=None):
     total = sum(wt for wt, _ in templates)
     out = []
     for _ in range(n):
@@ -427,7 +435,7 @@ def sample(intent, templates, n, r, gens):
         if not words:
             continue
         if r.random() < 0.6:
-            words = noisy(words, r, meaning_safe=intent in MEANING)
+            words = noisy(words, r, meaning_safe=intent in MEANING if meaning_safe is None else meaning_safe)
         out.append({"intent": intent, "words": [w for w, _ in words], "labels": [l for _, l in words]})
     return out
 
@@ -495,6 +503,24 @@ def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
             continue
         seen.add(key)
         unique.insert(fr.randrange(len(unique) + 1), d)
+    # Meaning-safe noise: dropping "i wouldn't" or "but i said no" would leave a command labelled "nothing".
+    mr = random.Random(seed + 17)
+    for d in sample("nothing", REMARKS, int(REMARK_COUNT * scale), mr, gens, meaning_safe=True):
+        key = " ".join(d["words"]).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.insert(mr.randrange(len(unique) + 1), d)
+    pr = random.Random(seed + 29)
+    total = sum(COUNTS.get(i, DEFAULT_COUNT) for i in REMARK_POSITIVE_INTENTS)
+    for intent in REMARK_POSITIVE_INTENTS:
+        n = int(REMARK_POSITIVE_COUNT * COUNTS.get(intent, DEFAULT_COUNT) / total * scale)
+        for d in sample(intent, INTENTS[intent], n, pr, gens):
+            key = " ".join(d["words"]).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.insert(pr.randrange(len(unique) + 1), d)
     return unique
 
 
