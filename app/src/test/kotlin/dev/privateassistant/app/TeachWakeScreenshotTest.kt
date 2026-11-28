@@ -14,9 +14,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.ui.AppRoot
+import dev.privateassistant.app.voice.CuedRecorder
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.app.voice.wake.PersonalWake
@@ -182,6 +185,56 @@ class TeachWakeScreenshotTest {
         compose.onNodeWithText("Reset to standard").assertIsDisplayed()
         compose.onNodeWithText("Delete my recordings").assertIsDisplayed()
         shot("86-teach-taught")
+    }
+
+    /** The whole screen, the session's full-screen window over the page among it. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun screen(name: String) {
+        compose.waitForIdle()
+        captureScreenRoboImage("../docs/ux/proposed/$name.png")
+    }
+
+    /**
+     * Teaching from where you stand (the default): one tap on Start, a countdown to walk away, then "Say it now" and what
+     * to say over the whole screen, readable from across the kitchen; a tap anywhere pauses.
+     */
+    @Test
+    fun teachingFromWhereYouStand() {
+        open()
+        teachPage()
+        compose.onNodeWithText("From where you stand").assertIsDisplayed()
+        compose.onNodeWithText("At the tablet").assertIsDisplayed()
+        assertNotCut(compose.onNodeWithText("Tap Start once, then go to where you usually stand when you talk to it. After each tone, say what the screen shows. Leave the TV on if it usually is."), "The way it works")
+        shot("86-teach-intro-hands-free")
+
+        val first = TeachUi(TeachUi.Stage.RECORDING, prompt = "Say “Hey computer”", progress = "1 of 12", step = 1, steps = 15)
+        graph.wakeTeacher.showForPreview(first.copy(away = CuedRecorder.Phase.COUNTDOWN, secondsLeft = 8))
+        compose.onNodeWithText("Go to where you usually stand").assertIsDisplayed()
+        compose.onNodeWithText("8").assertIsDisplayed()
+        assertNotCut(compose.onNodeWithText("At each tone: Say “Hey computer”"), "The first prompt")
+        compose.onNodeWithText("Tap anywhere to pause").assertIsDisplayed()
+        screen("86-teach-away-countdown")
+
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true, level = 0.55f))
+        graph.wakeTeacher.showForPreview(first.copy(progress = "3 of 12", step = 3, listening = true, away = CuedRecorder.Phase.LISTENING))
+        assertNotCut(compose.onNodeWithText("Say it now · 3 of 12"), "Say it now")
+        none("Go to where you usually stand")
+        screen("86-teach-away-say-now")
+
+        graph.wakeTeacher.showForPreview(first.copy(progress = "3 of 12", step = 3, away = CuedRecorder.Phase.PAUSED))
+        compose.onNodeWithText("Paused").assertIsDisplayed()
+        compose.onNodeWithText("Carry on").assertIsDisplayed()
+        none("Tap anywhere to pause")
+        screen("86-teach-away-paused")
+    }
+
+    /** After teaching from where you stand, the result also says how many takes it heard. */
+    @Test
+    fun theResultSaysHowManyTakesWereHeard() {
+        open()
+        teachPage()
+        graph.wakeTeacher.showForPreview(TeachUi(TeachUi.Stage.RESULT, result = "Caught 10 of 11. It is now tuned to your voice.", improved = true, heard = 11, asked = 12), profile = taught)
+        compose.onNodeWithText("It heard you in 11 of the 12 takes.").assertIsDisplayed()
     }
 
     /** A profile taught before the wider search is not listened with: the page says so and offers teaching again. */

@@ -425,6 +425,40 @@
     <string name="teachwake_working_note">This takes up to a minute. You can leave this page; it carries on.</string>
     <string name="teachwake_done">Done</string>
     <string name="teachwake_try_again">Try again</string>
+    <!-- Teaching from where you stand (the default) or at the tablet: the two ways to say the takes. -->
+    <string name="teachwake_mode_away">From where you stand</string>
+    <string name="teachwake_mode_tap">At the tablet</string>
+    <string name="teachwake_mode_away_hint">Tap Start once, then go to where you usually stand when you talk to it. After each tone, say what the screen shows. Leave the TV on if it usually is.</string>
+    <string name="teachwake_mode_tap_hint">Tap before each take, so you say it close to the tablet.</string>
+    <!-- %1$s: the quoted wake phrase (teachwake_quoted); %2$d: how many times it is said. -->
+    <plurals name="teachwake_intro_away">
+        <item quantity="one">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d time, then a few words. It takes about three minutes.</item>
+        <item quantity="other">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d times, then a few words. It takes about three minutes.</item>
+    </plurals>
+    <!-- The whole screen while teaching from where you stand, read from about 3 m away. -->
+    <string name="teachwake_away_walk">Go to where you usually stand</string>
+    <!-- TalkBack: the countdown's number. -->
+    <plurals name="teachwake_away_seconds">
+        <item quantity="one">%d second left</item>
+        <item quantity="other">%d seconds left</item>
+    </plurals>
+    <!-- %1$s: the first prompt ("Say “Hey computer”"). -->
+    <string name="teachwake_away_at_the_tone">At each tone: %1$s</string>
+    <!-- %1$s: which take, as TeachUi writes it ("3 of 12", or "Almost done" for the last few words). -->
+    <string name="teachwake_away_say_now">Say it now · %1$s</string>
+    <!-- %1$s: which take comes next ("4 of 12"). -->
+    <string name="teachwake_away_next">Next · %1$s</string>
+    <string name="teachwake_away_paused">Paused</string>
+    <string name="teachwake_away_resume">Carry on</string>
+    <string name="teachwake_away_resume_note">It counts down again, so you can walk back to your spot.</string>
+    <string name="teachwake_away_tap_to_pause">Tap anywhere to pause</string>
+    <!-- TalkBack: what a tap on the screen does while teaching from where you stand. -->
+    <string name="teachwake_away_pause">Pause</string>
+    <!-- On the result: %1$d takes had speech in them, of %2$d asked for. -->
+    <plurals name="teachwake_heard">
+        <item quantity="one">It heard you in %1$d of the %2$d take.</item>
+        <item quantity="other">It heard you in %1$d of the %2$d takes.</item>
+    </plurals>
 
     <!-- ui/RoomEditor.kt: Settings → Rooms -->
     <string name="roomeditor_no_lights">No lights yet. Once the lights are set up, their Casambi groups appear here as rooms.</string>

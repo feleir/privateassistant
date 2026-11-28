@@ -482,6 +482,12 @@ object Say {
         val againSentence = key<String>("again_sentence", "sentence")
         val againAnything = key("again_anything")
         val soundedLike = key<String, String>("sounded_like", "phrase", "again")
+
+        /** Teaching from where you stand: said aloud, after a take with no speech in it, before it is asked for once more. */
+        val nothingHeardAway = key("nothing_heard_away")
+
+        /** Teaching from where you stand: said aloud when the last take is in. */
+        val allDone = key("all_done")
     }
 
     /**
