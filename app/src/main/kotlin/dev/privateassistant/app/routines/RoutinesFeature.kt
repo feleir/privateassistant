@@ -5,6 +5,7 @@ import android.os.PowerManager
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.drivers.SwitchPress
@@ -43,7 +44,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /** What "Press the button now" is doing. */
 sealed interface ButtonBinding {
@@ -185,7 +185,7 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
      * ends it now, after a restart past its morning time). Safe to call at any time.
      */
     fun reschedule() {
-        val alarm = RoutineSchedule.next(store.value, ZonedDateTime.now(), ::sunTimes)
+        val alarm = RoutineSchedule.next(store.value, AppClock.zoned(), ::sunTimes)
         _nextRun.value = alarm?.at
         alarms.set(alarm)
         doNotDisturb.reschedule()
@@ -212,7 +212,7 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
         val lock = partialWakeLock("routine-alarm", 90_000)
         graph.scope.launch {
             try {
-                if (!RoutineSchedule.isFresh(scheduledAt, Instant.now())) {
+                if (!RoutineSchedule.isFresh(scheduledAt, AppClock.instant())) {
                     Log.i(TAG, "Skipped routines due at $scheduledAt: too late")
                     return@launch
                 }

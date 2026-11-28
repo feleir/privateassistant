@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.SystemClock
 import android.util.Log
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
@@ -140,7 +141,7 @@ class CasambiController(
         scope.launch {
             client.switchEvents.collect { event ->
                 val name = client.units.value.firstOrNull { it.id == event.unitId }?.name
-                val press = SwitchPress.from(event, name, System.currentTimeMillis())
+                val press = SwitchPress.from(event, name, AppClock.millis())
                 _recentSwitchPresses.update { (listOf(press) + it).take(RECENT_PRESSES) }
                 _switchPresses.emit(press)
             }

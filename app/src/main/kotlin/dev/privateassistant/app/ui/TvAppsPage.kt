@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.core.TvApp
@@ -59,7 +60,7 @@ fun TvAppsSection(graph: AppGraph, standalone: Boolean = false) {
     val order = remember { apps.sortedByDescending { it.lastUsedAt }.map { it.packageName } }
     val rows = apps.sortedWith(compareBy<TvApp> { order.indexOf(it.packageName).let { i -> if (i < 0) -1 else i } }.thenByDescending { it.lastUsedAt })
     if (rows.isEmpty()) Text(stringResource(R.string.tvappspage_none), style = MaterialTheme.typography.bodyLarge)
-    val now = System.currentTimeMillis()
+    val now = AppClock.millis()
     for (app in rows) {
         TvAppRow(
             app, now,
@@ -73,7 +74,7 @@ fun TvAppsSection(graph: AppGraph, standalone: Boolean = false) {
     var problem by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     fun add(nameOrPackage: String) {
-        val next = TvApps.add(graph.settings.value.home.tvApps, nameOrPackage, System.currentTimeMillis())
+        val next = TvApps.add(graph.settings.value.home.tvApps, nameOrPackage, AppClock.millis())
         if (next == null) {
             problem = context.getString(R.string.tvappspage_unknown_app, nameOrPackage.trim())
         } else {

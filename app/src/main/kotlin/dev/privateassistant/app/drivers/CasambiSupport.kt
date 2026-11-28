@@ -11,7 +11,7 @@ import dev.privateassistant.casambi.SwitchEventType
  * @property unitName the switch's name from the network, or "Switch <id>" if it is unknown.
  * @property button button number as labelled on the switch (1–4 on a four-button switch; best effort).
  * @property action one of [PRESS], [RELEASE], [HOLD], [RELEASE_AFTER_HOLD] or [INPUT].
- * @property atMillis wall-clock time the tablet received it ([System.currentTimeMillis]).
+ * @property atMillis wall-clock time the tablet received it ([dev.privateassistant.app.AppClock.millis]).
  */
 data class SwitchPress(val unitId: Int, val unitName: String, val button: Int, val action: String, val atMillis: Long) {
     companion object {

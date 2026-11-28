@@ -18,6 +18,7 @@ import dev.privateassistant.androidtv.playback.MediaPlayback
 import dev.privateassistant.androidtv.playback.MediaSessions
 import dev.privateassistant.androidtv.playback.PlaybackLink
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.core.Playback
@@ -646,7 +647,7 @@ class TvController(
     }
 
     private fun learn(packageName: String?) {
-        settings.update { s -> TvRules.learnCurrentApp(s.home, packageName, System.currentTimeMillis()).let { if (it == s.home) s else s.copy(home = it) } }
+        settings.update { s -> TvRules.learnCurrentApp(s.home, packageName, AppClock.millis()).let { if (it == s.home) s else s.copy(home = it) } }
     }
 
     private fun key(key: TvKey): KeyCode = when (key) {
