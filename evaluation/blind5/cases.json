@@ -1,0 +1,3572 @@
+[
+ {
+  "category": "lights",
+  "say": "could you put the prep table light on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "hob light off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hob",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "shut off the lights in the library",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "get the lights on in here, would you",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "switch off every light in the house",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "stairwell down to 30 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Stairwell",
+      "brightness": 30
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "armchair lamp at half brightness",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Armchair lamp",
+      "brightness": 50
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Armchair lamp",
+      "action": "on",
+      "brightness": 50
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "nudge the prep table up a little",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "brightness_change": 10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "take the spotlights down a notch",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Spotlights",
+      "brightness_change": -25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "warm white on the prep table",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "action": "on",
+      "white": "warm"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "headboard to 4000 kelvin",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Headboard",
+      "kelvin": 4000
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Headboard",
+      "action": "on",
+      "kelvin": 4000
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn the olive tree purple",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Olive tree",
+      "color": "purple"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Olive tree",
+      "action": "on",
+      "color": "purple"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "the cloud in the nursery, can you make it orange",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cloud",
+      "color": "orange"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cloud",
+      "action": "on",
+      "color": "orange"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "toggle the tool wall",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tool wall",
+      "action": "toggle"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tool wall",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "switch on the garden lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "put the exterior lights on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Exterior",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pergola",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bench",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Path lights",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Olive tree",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Gate",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn on the dressing table and the headboard",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dressing table",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Headboard",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "top floor lights off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Top floor",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Roof window",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nightglow",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Headboard",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dressing table",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bunting",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside lamp",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Lava lamp",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Eaves",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cloud",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Basin",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Porthole",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "light the barrels down in the adega",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Barrels",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "eaves and lava lamp off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Eaves",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Lava lamp",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "turn off every light apart from the nursery",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "everything off except the kitchen and the hall",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "lights on all over the house, just not the bedrooms",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "switch on everything but the exterior lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "every light off apart from the top floor",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "all lights out bar the TV wall",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Landing",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Standard lamp",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Picture light",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "kitchen lights off but leave the dresser on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hob",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Spotlights",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "turn everything off except the landing, the workshop and the garden",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sitting room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Library",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Adega",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hall",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Front bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Back bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Attic bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Nursery",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Casa de banho",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shower room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Alpendre",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "can you switch the telly off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "TV off now please",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn the television off for me",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "nobody's watching, the TV can go off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the TV wall",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "TV wall",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Backlight",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shelf strip",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "TV wall down to 20 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "TV wall",
+      "brightness": 20
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Backlight",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shelf strip",
+      "brightness": 20
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "make the TV wall blue",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "TV wall",
+      "color": "blue"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "TV wall",
+      "action": "on",
+      "color": "blue"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Backlight",
+      "color": "blue"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shelf strip",
+      "color": "blue"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "switch the telly and the TV wall off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "TV wall",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Backlight",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shelf strip",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the TV but keep the TV wall lit",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "just the backlight behind the telly off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Backlight",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "fado scene please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Fado"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "petiscos lighting",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Petiscos"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "activate night sky",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Night sky"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "set up the Sunday lunch scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Sunday lunch"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "film club lights, please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Film club"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "switch to the daybreak scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Daybreak"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "pause the telly",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "carry on playing",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "telly volume to 25",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "set_volume",
+      "amount": 25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "turn the TV up a few notches",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "bring the TV volume down a bit",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "mute the television",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "mute"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "open Netflix",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "stick HBO on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "HBO Max"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "RTP Play on the TV please",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "RTP Play"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "put YouTube Kids on for the little one",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube Kids"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "fast forward this bit",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "fast_forward"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "next channel on the telly",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "channel_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "timer for 12 minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 720
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "90 second timer for the toast",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 90
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "an hour and a quarter on the timer for the roast",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 4500
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "count down three minutes",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 180
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "twenty-five minute timer for the broa",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 1500
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "stop the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "how long's left on the timer?",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "set an alarm for quarter to seven",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:45"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "wake me at 7:30 on Friday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7:30",
+      "day": "friday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "alarm at 8 every weekday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "8:00",
+      "repeat": "weekdays"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "I want a 9 o'clock alarm at weekends",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "9:00",
+      "repeat": "weekends"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "cancel my 7:15 alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "7:15"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "get rid of all my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "snooze it for five minutes",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 5
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "which alarms have I got set?",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me to collect the parcel at 5",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "collect the parcel",
+      "time": "5"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "in 40 minutes remind me to turn the chorizo",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "turn the chorizo",
+      "in": "40 minutes"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "on Thursday at 10 remind me to phone the vet",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "phone the vet",
+      "time": "10:00",
+      "day": "thursday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me tomorrow at 8:15 to put the recycling out",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "put the recycling out",
+      "time": "8:15",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "cancel the reminder about the dentist",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "dentist"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "what reminders are set?",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "clear every reminder",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add chorizo and lemons to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "chorizo and lemons"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put ring the electrician on my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "ring the electrician"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "take bananas off the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "bananas"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "cross fix the gate off",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "fix the gate"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "what's on the shopping list?",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read me my to-dos",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "empty the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the time now?",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "time"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what day is it today?",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "is it going to rain today?",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "weather for tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather doing in Porto?",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "Porto"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "read me the headlines",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "are any lights still on upstairs?",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "is the telly still on?",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many grams in a cup of flour",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "1",
+      "from": "cup",
+      "to": "gram",
+      "ingredient": "flour"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "200 grams of sugar is how many cups",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "200",
+      "from": "gram",
+      "to": "cup",
+      "ingredient": "sugar"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "180 celsius in fahrenheit",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "180",
+      "from": "celsius",
+      "to": "fahrenheit"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what's gas mark 6 in degrees",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "6",
+      "from": "gas_mark",
+      "to": "celsius"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many tablespoons in 100 ml",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "100",
+      "from": "millilitre",
+      "to": "tablespoon"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "convert 2 pounds to kilos",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "2",
+      "from": "pound",
+      "to": "kilogram"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long to boil an egg hard",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "egg",
+      "style": "hard"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "cooking time for brown rice",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "rice",
+      "style": "brown"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long does a medium steak need",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "steak",
+      "style": "medium"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long to roast a whole chicken",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "whole_chicken"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "roast potatoes, how long?",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "potatoes",
+      "style": "roast"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "what temperature should pork be cooked to",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "pork",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "safe temp for turkey?",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "turkey",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how hot does the middle of a burger need to get",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "ground_meat",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "lamb chops, safe inside temperature?",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "lamb",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "what do I reheat leftovers to",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "leftovers",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long will cooked rice keep in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_rice",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "prawns in the fridge, how long?",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "prawns",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how many days do mussels last in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "mussels",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "hard boiled eggs, how long in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "hard_boiled_eggs",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can I keep yogurt in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "yogurt",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can bread go in the freezer",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "bread",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "salmon in the freezer, how long is it good for",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "salmon",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "cooked pasta in the freezer, how long",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_pasta",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "the chicken sat on the counter for three hours, is it still safe",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "chicken",
+      "about": "left_out"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_chicken",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "the soup's been out since lunch, is it OK",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "soup",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can pizza stay out",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "pizza",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "milk left out all night, safe to drink?",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "milk",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long does hummus keep in the fridge",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "is tofu still fine after a week in the fridge",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can I freeze chestnuts",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "safe temperature for figs",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can it stay out of the fridge?",
+  "expectNothing": true
+ },
+ {
+  "category": "followup",
+  "say": "and the globe as well",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Globe",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the armchair lamp"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "bit brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Headboard",
+      "brightness_change": 25
+     }
+    }
+   ]
+  ],
+  "before": [
+   "switch on the headboard"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "sorry, I meant the bedside lamp",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside lamp",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bedside lamp",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bunting",
+      "action": "off"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the bunting"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "and the rest of the kitchen",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Spotlights",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Dresser",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the hob light"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "actually make that 10",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 600
+     }
+    }
+   ]
+  ],
+  "before": [
+   "set a timer for 8 minutes"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "make it 70",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "brightness": 70
+     }
+    }
+   ]
+  ],
+  "before": [
+   "dim the prep table to 40 percent"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "and the other garden ones",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Olive tree",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Gate",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the path lights"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "undo that",
+  "before": [
+   "turn on the pergola"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "put them back how they were",
+  "before": [
+   "switch off the sitting room lights"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "noisy",
+  "say": "turn on the olive tray",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Olive tree",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "switch off the stair well",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Stairwell",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "um lights on in the uh workshop",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Workshop",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "turn the turn the prep table off",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Prep table",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "turn on the azulejos",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Azulejo",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "open net flicks",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "set the pergola too 50 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pergola",
+      "brightness": 50
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pergola",
+      "action": "on",
+      "brightness": 50
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "bedtime",
+  "say": "nighty night, everyone",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "right, that's us heading up",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "sleep tight, sweetheart",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "time for bed, you two",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "I'm away to my bed",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "night all, see you in the morning",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "boa noite, I'm off to sleep",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "good morning, everybody",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "morning, sleepyhead",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "rise and shine, kids",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "bom dia!",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "early start for me tomorrow",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "it's barely daybreak and the baby's awake",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "what a clear night sky",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "this new bulb is miles brighter than the old one",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the hob light seems dimmer than it used to be",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the prep table's much brighter since we changed the bulb",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "gosh, the stairwell is so much brighter than before",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the old lamp was a lot warmer than this one",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "these spotlights are brighter than the ones at your mum's",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the cloud used to glow a bit dimmer, didn't it?",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the garden looks brighter with the new path lights",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "the olive tree is brighter than the gate light, isn't it",
+  "expectNothing": true
+ },
+ {
+  "category": "brightness",
+  "say": "it's darker in the library than in here",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the telly's showing that cooking programme again",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "lovely light in here this evening",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "Ana wanted the pergola on but I told her no",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "I'll switch the workshop lights off myself on the way out",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the TV wall looked great at the party",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "set the heating to 21 degrees",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "turn the wood burner up to 4",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "put the oven on at 190",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "dehumidifier to 50 percent",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "bump the thermostat up two degrees",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "fan on speed 3",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "turn the radiator in the nursery to 3",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "heated towel rail on for half an hour",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "close the shutters in the front bedroom",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "pause the timer",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "add five minutes to the timer",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "rename the chicken timer to roast",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "make the timer count up instead",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "Miguel, can you put the kettle on",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "the bacalhau needs soaking overnight",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "she said to turn the lights off in the workshop",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "tomorrow we'll sort the garden lights out",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "don't switch the hob light on, the bulb's gone",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "Sunday lunch was lovely at your sister's",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "film club picked a dreadful one this week",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "turn on the conservatory lights",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "forget it",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "is the fado night at the café on Saturday?",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "never mind, leave it as it is",
+  "expectNothing": true,
+  "before": [
+   "turn the bench on"
+  ]
+ },
+ {
+  "category": "ack",
+  "say": "cheers, that's perfect",
+  "expectReply": true,
+  "before": [
+   "turn on the prep table"
+  ]
+ },
+ {
+  "category": "ack",
+  "say": "lovely, obrigado",
+  "expectReply": true,
+  "before": [
+   "set a timer for 5 minutes"
+  ]
+ },
+ {
+  "category": "ack",
+  "say": "thank you very much",
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "brilliant, ta",
+  "expectReply": true,
+  "before": [
+   "turn off the telly"
+  ]
+ },
+ {
+  "category": "ack",
+  "say": "great job",
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "perfect, thanks a million",
+  "expectReply": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the lamp",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "switch off the bedroom light",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "the bathroom light on please",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the strip",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "dim it",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "set a timer",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "wake me up tomorrow",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "remind me to ring Rosa",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "open the app",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "make it green",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "can you set the",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "set it to 40 percent",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn up",
+  "expectNothing": true
+ }
+]

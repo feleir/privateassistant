@@ -1,0 +1,684 @@
+{
+ "_format": "Same format as evaluation/blind4/home.json (core Model.kt Device and HomeConfig, read by HomeFile in EvalMain.kt). A restored granite farmhouse (a quinta) outside Ponte de Lima in the Minho, northern Portugal, with a wine cellar, a workshop in the old byre, a covered veranda and a garden; metric measures and degrees Celsius (useFahrenheit false); no heating, wood burner, oven or other appliance is connected. The tablet is in the Kitchen, so 'the lights' / 'in here' means Kitchen. Fifteen rooms, so 'everything except' lists are long. Names chosen to be awkward: three rooms with Portuguese names (Adega, the wine cellar; Alpendre, the covered veranda; Casa de banho, the upstairs bathroom) and a light named for the hall's tile panel (Azulejo); two places to wash (Casa de banho, Shower room) and three bedrooms (Front, Back, Attic), so 'the bathroom' and 'the bedroom' are ambiguous; four lights called a lamp (Standard lamp, Armchair lamp, Bedside lamp, Lava lamp), none of them in the Kitchen; two lights called a strip (Shelf strip, Strip light); a light group 'TV wall' (the Backlight and Shelf strip around the TV), so 'the TV' and 'the TV wall' sit side by side; a 'Nightglow' light and the scenes 'Night sky' and 'Daybreak' near bedtime and morning words, with no scene for going to bed, waking up or a film night; scenes named with everyday words (Fado, Petiscos, Sunday lunch, Film club); three groups with no room (TV wall; Top floor = the landing, the three bedrooms, the nursery and the Casa de banho; Exterior = the Alpendre and the Garden). The TV starts ON, in RTP Play, not muted, at 15 percent, with eight apps.",
+ "config": {
+  "defaultRoom": "Kitchen",
+  "locationName": "Ponte de Lima",
+  "latitude": 41.767,
+  "longitude": -8.584,
+  "useFahrenheit": false,
+  "tvApps": [
+   {
+    "packageName": "com.netflix.ninja",
+    "name": "Netflix"
+   },
+   {
+    "packageName": "com.google.android.youtube.tv",
+    "name": "YouTube"
+   },
+   {
+    "packageName": "com.google.android.youtube.tvkids",
+    "name": "YouTube Kids"
+   },
+   {
+    "packageName": "com.disney.disneyplus",
+    "name": "Disney+"
+   },
+   {
+    "packageName": "com.wbd.stream",
+    "name": "HBO Max"
+   },
+   {
+    "packageName": "pt.rtp.rtpplay",
+    "name": "RTP Play"
+   },
+   {
+    "packageName": "com.spotify.tv.android",
+    "name": "Spotify"
+   },
+   {
+    "packageName": "com.plexapp.android",
+    "name": "Plex"
+   }
+  ]
+ },
+ "devices": [
+  {
+   "id": "blind5:light:1",
+   "name": "Hob",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:2",
+   "name": "Prep table",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": true,
+    "level": 0.7,
+    "online": true,
+    "colorTempK": 3000
+   }
+  },
+  {
+   "id": "blind5:light:3",
+   "name": "Spotlights",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": true,
+    "level": 0.5,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:4",
+   "name": "Dresser",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Kitchen",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:5",
+   "name": "Standard lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Sitting room",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:6",
+   "name": "Picture light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Sitting room",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:7",
+   "name": "Backlight",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Sitting room",
+   "state": {
+    "on": true,
+    "level": 0.4,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:8",
+   "name": "Shelf strip",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Sitting room",
+   "state": {
+    "on": true,
+    "level": 0.3,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:9",
+   "name": "Armchair lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Library",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:10",
+   "name": "Globe",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Library",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:11",
+   "name": "Barrels",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Adega",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:12",
+   "name": "Stairwell",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Hall",
+   "state": {
+    "on": true,
+    "level": 0.6,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:13",
+   "name": "Azulejo",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Hall",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:14",
+   "name": "Roof window",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Landing",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:15",
+   "name": "Nightglow",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Landing",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:16",
+   "name": "Headboard",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Front bedroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:17",
+   "name": "Dressing table",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Front bedroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:18",
+   "name": "Bunting",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Back bedroom",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:19",
+   "name": "Bedside lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Back bedroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:20",
+   "name": "Eaves",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Attic bedroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:21",
+   "name": "Lava lamp",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Attic bedroom",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:22",
+   "name": "Cloud",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Nursery",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:23",
+   "name": "Basin",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR_TEMP"
+   ],
+   "room": "Casa de banho",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:24",
+   "name": "Porthole",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Casa de banho",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:25",
+   "name": "Downlight",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Shower room",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:26",
+   "name": "Tool wall",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Workshop",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:27",
+   "name": "Strip light",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Workshop",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:28",
+   "name": "Pergola",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": "Alpendre",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:29",
+   "name": "Bench",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Alpendre",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:30",
+   "name": "Path lights",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Garden",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:31",
+   "name": "Olive tree",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": "Garden",
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:light:32",
+   "name": "Gate",
+   "kind": "LIGHT",
+   "capabilities": [
+    "ON_OFF"
+   ],
+   "room": "Garden",
+   "state": {
+    "on": false,
+    "level": null,
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:group:1",
+   "name": "TV wall",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM",
+    "COLOR"
+   ],
+   "room": null,
+   "state": {
+    "on": true,
+    "level": 0.35,
+    "online": true
+   },
+   "memberIds": [
+    "blind5:light:7",
+    "blind5:light:8"
+   ]
+  },
+  {
+   "id": "blind5:group:2",
+   "name": "Top floor",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind5:light:14",
+    "blind5:light:15",
+    "blind5:light:16",
+    "blind5:light:17",
+    "blind5:light:18",
+    "blind5:light:19",
+    "blind5:light:20",
+    "blind5:light:21",
+    "blind5:light:22",
+    "blind5:light:23",
+    "blind5:light:24"
+   ]
+  },
+  {
+   "id": "blind5:group:3",
+   "name": "Exterior",
+   "kind": "LIGHT_GROUP",
+   "capabilities": [
+    "ON_OFF",
+    "DIM"
+   ],
+   "room": null,
+   "state": {
+    "on": false,
+    "level": 0.0,
+    "online": true
+   },
+   "memberIds": [
+    "blind5:light:28",
+    "blind5:light:29",
+    "blind5:light:30",
+    "blind5:light:31",
+    "blind5:light:32"
+   ]
+  },
+  {
+   "id": "blind5:scene:1",
+   "name": "Fado",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:scene:2",
+   "name": "Petiscos",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:scene:3",
+   "name": "Night sky",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:scene:4",
+   "name": "Sunday lunch",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:scene:5",
+   "name": "Film club",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:scene:6",
+   "name": "Daybreak",
+   "kind": "SCENE",
+   "capabilities": [
+    "ACTIVATE"
+   ],
+   "room": null,
+   "state": {
+    "online": true
+   }
+  },
+  {
+   "id": "blind5:tv:1",
+   "name": "Sitting room TV",
+   "kind": "TV",
+   "capabilities": [
+    "ON_OFF",
+    "MEDIA_REMOTE",
+    "VOLUME",
+    "APP_LAUNCH",
+    "TEXT_INPUT"
+   ],
+   "room": "Sitting room",
+   "state": {
+    "on": true,
+    "online": true,
+    "volume": 0.15,
+    "muted": false,
+    "currentApp": "RTP Play"
+   }
+  }
+ ]
+}
