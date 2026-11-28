@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,38 +17,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.drivers.SamsungLinkStatus
 
-/** What the section is for. */
-const val TV_SOUND_HINT =
-    "With a Samsung TV, “TV volume” and mute go to the TV, and through it to the soundbar. Without it they change only the box's own volume."
-
-/** The button, named apart from What's playing's Connect on the same page. */
-const val CONNECT_SAMSUNG = "Connect the Samsung TV"
-
-const val LOOKING_FOR_SAMSUNG = "Looking for Samsung TVs on the network…"
-const val NO_SAMSUNG_FOUND = "No Samsung TV found on the network."
-const val LOOK_AGAIN = "Look again"
-const val ENTER_SAMSUNG_ADDRESS = "Enter its address"
-const val SAMSUNG_ADDRESS_LABEL = "Samsung TV's network address, e.g. 192.168.1.54"
+// The words are in strings_b.xml (tvsound_*). The hint says what the section is for; the button
+// (tvsound_connect) is named apart from What's playing's Connect on the same page.
 
 /** What Settings says for each state of the Samsung link. */
-fun tvSoundStatus(status: SamsungLinkStatus): String = when (status) {
-    SamsungLinkStatus.NOT_SET_UP -> "Not connected: volume changes the box's own volume"
-    SamsungLinkStatus.CHECKING -> "Looking for the TV…"
-    SamsungLinkStatus.WAITING_FOR_APPROVAL -> "On the TV, choose Allow with its remote"
-    SamsungLinkStatus.CONNECTED -> "Connected — volume and mute go to the TV"
-    SamsungLinkStatus.NOT_ANSWERING -> "The TV isn't answering. Volume goes to the box until it does."
-    SamsungLinkStatus.ASKS_AGAIN -> "The TV no longer allows this tablet. Press Connect the Samsung TV and choose Allow."
-    SamsungLinkStatus.REFUSED -> "Not allowed on the TV. Press Connect the Samsung TV and choose Allow."
-    SamsungLinkStatus.TIMED_OUT -> "Nobody answered on the TV. Press Connect the Samsung TV and choose Allow."
-    SamsungLinkStatus.NOT_FOUND -> "No Samsung TV answered at that address"
+@StringRes
+fun tvSoundStatus(status: SamsungLinkStatus): Int = when (status) {
+    SamsungLinkStatus.NOT_SET_UP -> R.string.tvsound_status_not_set_up
+    SamsungLinkStatus.CHECKING -> R.string.tvsound_status_checking
+    SamsungLinkStatus.WAITING_FOR_APPROVAL -> R.string.tvsound_status_waiting
+    SamsungLinkStatus.CONNECTED -> R.string.tvsound_status_connected
+    SamsungLinkStatus.NOT_ANSWERING -> R.string.tvsound_status_not_answering
+    SamsungLinkStatus.ASKS_AGAIN -> R.string.tvsound_status_asks_again
+    SamsungLinkStatus.REFUSED -> R.string.tvsound_status_refused
+    SamsungLinkStatus.TIMED_OUT -> R.string.tvsound_status_timed_out
+    SamsungLinkStatus.NOT_FOUND -> R.string.tvsound_status_not_found
 }
 
 /**
@@ -71,11 +65,11 @@ internal fun TvSoundSection(graph: AppGraph) {
 
     LaunchedEffect(needsConnect) { graph.tv.sound.settingsOpened(needsConnect) }
 
-    SubHeading("TV sound")
-    Note(TV_SOUND_HINT)
+    SubHeading(stringResource(R.string.tvsound_title))
+    Note(stringResource(R.string.tvsound_hint))
     if (settings.samsungPaired) settings.samsungName?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     Text(
-        tvSoundStatus(status),
+        stringResource(tvSoundStatus(status)),
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.widthIn(max = Dim.Measure).semantics { liveRegion = LiveRegionMode.Polite },
     )
@@ -84,18 +78,18 @@ internal fun TvSoundSection(graph: AppGraph) {
             found.isNotEmpty() -> FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (tv in found) QuietButton(tv.label, enabled = !busy) { graph.tv.sound.connect(tv.host) }
             }
-            searching -> Text(LOOKING_FOR_SAMSUNG, style = MaterialTheme.typography.bodyLarge)
-            else -> Text(NO_SAMSUNG_FOUND, style = MaterialTheme.typography.bodyLarge)
+            searching -> Text(stringResource(R.string.tvsound_looking), style = MaterialTheme.typography.bodyLarge)
+            else -> Text(stringResource(R.string.tvsound_none_found), style = MaterialTheme.typography.bodyLarge)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!searching) TextButton(onClick = { graph.tv.sound.lookForTvs(again = true) }, enabled = !busy) { Text(LOOK_AGAIN) }
-            if (!showAddress) TextButton(onClick = { typing = true }) { Text(ENTER_SAMSUNG_ADDRESS) }
+            if (!searching) TextButton(onClick = { graph.tv.sound.lookForTvs(again = true) }, enabled = !busy) { Text(stringResource(R.string.tvsound_look_again)) }
+            if (!showAddress) TextButton(onClick = { typing = true }) { Text(stringResource(R.string.tvsound_enter_address)) }
         }
         if (showAddress) {
             OutlinedTextField(
                 value = host,
                 onValueChange = { host = it.trim() },
-                label = { Text(SAMSUNG_ADDRESS_LABEL) },
+                label = { Text(stringResource(R.string.tvsound_address_label)) },
                 singleLine = true,
                 enabled = !busy,
                 modifier = Modifier.width(420.dp),
@@ -104,12 +98,12 @@ internal fun TvSoundSection(graph: AppGraph) {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showAddress) {
-            BigButton(if (busy) "Connecting…" else CONNECT_SAMSUNG, enabled = !busy && host.isNotEmpty()) { graph.tv.sound.connect(host) }
+            BigButton(stringResource(if (busy) R.string.tvsound_connecting else R.string.tvsound_connect), enabled = !busy && host.isNotEmpty()) { graph.tv.sound.connect(host) }
         }
-        if (settings.samsungPaired) QuietButton("Forget the Samsung TV") { graph.tv.sound.forget() }
+        if (settings.samsungPaired) QuietButton(stringResource(R.string.tvsound_forget)) { graph.tv.sound.forget() }
     }
     Problem(problem)
     if (needsConnect) {
-        Note("The TV must be on and on the same Wi-Fi. Choose it above, or enter its address (the TV shows it in Settings → General → Network → Network Status → IP Settings). It asks once whether to allow “Home tablet”; choose Allow with the TV's remote.")
+        Note(stringResource(R.string.tvsound_note))
     }
 }

@@ -421,6 +421,77 @@
     <string name="appsscreen_more_below">More below</string>
     <string name="appsscreen_finding">Finding your apps</string>
 
+    <!-- ui/TvAppsPage.kt: the household's TV apps. -->
+    <string name="tvappspage_note_standalone">Learned from what the TV opens. Their names are what the remote shows and what you say.</string>
+    <string name="tvappspage_note">Apps opened on the TV are added here by themselves. Their names are what the remote shows and what you say, as in “open Netflix”. Hidden apps stay off the remote and out of the assistant\'s list.</string>
+    <string name="tvappspage_none">No apps yet. Open one on the TV, or add it below.</string>
+    <!-- %1$s is what was typed. -->
+    <string name="tvappspage_unknown_app">“%1$s” isn\'t an app this tablet knows. Type its package name instead, e.g. com.example.app.</string>
+    <string name="tvappspage_add_title">Add an app</string>
+    <string name="tvappspage_add_label">Name or package, e.g. Filmin or com.filmin.filmin</string>
+    <string name="tvappspage_add">Add</string>
+    <string name="tvappspage_app_name">App name</string>
+    <string name="tvappspage_save">Save</string>
+    <string name="tvappspage_cancel">Cancel</string>
+    <string name="tvappspage_hidden">Hidden</string>
+    <string name="tvappspage_rename">Rename</string>
+    <string name="tvappspage_show">Show</string>
+    <string name="tvappspage_hide">Hide</string>
+    <string name="tvappspage_remove">Remove</string>
+    <string name="tvappspage_not_opened">Not opened yet</string>
+    <string name="tvappspage_opened_today">Opened today</string>
+    <string name="tvappspage_opened_yesterday">Opened yesterday</string>
+    <plurals name="tvappspage_opened_days_ago">
+        <item quantity="one">Opened %d day ago</item>
+        <item quantity="other">Opened %d days ago</item>
+    </plurals>
+
+    <!-- ui/WhatsPlaying.kt: Settings → TV → What's playing. The steps use the TV's own menu names. -->
+    <string name="whatsplaying_step_developer">On the TV, open Settings → Device Preferences → About, and press Build 7 times until it says you are a developer.</string>
+    <string name="whatsplaying_step_debugging">Go back to Device Preferences → Developer options. Turn on USB debugging, and Network debugging (it may be called ADB debugging).</string>
+    <string name="whatsplaying_step_connect">Press Connect here. On the TV, tick “Always allow from this computer” and choose Allow.</string>
+    <!-- %1$d: the step's number; %2$s: the step. -->
+    <string name="whatsplaying_numbered_step">%1$d. %2$s</string>
+    <string name="whatsplaying_status_off">Off</string>
+    <string name="whatsplaying_status_tv_off">Waiting for the TV to be on</string>
+    <string name="whatsplaying_status_needs_connect">Not connected yet: follow the steps, then press Connect</string>
+    <string name="whatsplaying_status_connecting">Connecting…</string>
+    <string name="whatsplaying_status_waiting">Waiting for you to allow it on the TV</string>
+    <string name="whatsplaying_status_connected">Connected — reading what\'s playing</string>
+    <string name="whatsplaying_status_not_available">Not available: turn on network debugging on the TV</string>
+    <string name="whatsplaying_status_refused">Not allowed on the TV. Press Connect and choose Allow</string>
+    <string name="whatsplaying_status_lost">Lost the connection. Trying again…</string>
+    <string name="whatsplaying_title">What\'s playing</string>
+    <string name="whatsplaying_switch">Show what\'s playing</string>
+    <string name="whatsplaying_hint">Shows whether the TV is playing or paused, so Play and Pause do the right thing. It reads only that, over your home network.</string>
+    <string name="whatsplaying_connect">Connect</string>
+    <string name="whatsplaying_forget">Disconnect and forget the key</string>
+    <string name="whatsplaying_note">It runs one command on the TV, which lists what is playing, and never sends keys or changes anything there. Nothing leaves your home. To remove this tablet from the TV too: Developer options → Revoke USB debugging authorizations.</string>
+
+    <!-- ui/TvSoundSection.kt: Settings → TV → TV sound (a Samsung TV's volume). -->
+    <string name="tvsound_hint">With a Samsung TV, “TV volume” and mute go to the TV, and through it to the soundbar. Without it they change only the box\'s own volume.</string>
+    <string name="tvsound_connect">Connect the Samsung TV</string>
+    <string name="tvsound_looking">Looking for Samsung TVs on the network…</string>
+    <string name="tvsound_none_found">No Samsung TV found on the network.</string>
+    <string name="tvsound_look_again">Look again</string>
+    <string name="tvsound_enter_address">Enter its address</string>
+    <string name="tvsound_address_label">Samsung TV\'s network address, e.g. 192.168.1.54</string>
+    <string name="tvsound_status_not_set_up">Not connected: volume changes the box\'s own volume</string>
+    <string name="tvsound_status_checking">Looking for the TV…</string>
+    <string name="tvsound_status_waiting">On the TV, choose Allow with its remote</string>
+    <string name="tvsound_status_connected">Connected — volume and mute go to the TV</string>
+    <string name="tvsound_status_not_answering">The TV isn\'t answering. Volume goes to the box until it does.</string>
+    <!-- These three name the button tvsound_connect. -->
+    <string name="tvsound_status_asks_again">The TV no longer allows this tablet. Press Connect the Samsung TV and choose Allow.</string>
+    <string name="tvsound_status_refused">Not allowed on the TV. Press Connect the Samsung TV and choose Allow.</string>
+    <string name="tvsound_status_timed_out">Nobody answered on the TV. Press Connect the Samsung TV and choose Allow.</string>
+    <string name="tvsound_status_not_found">No Samsung TV answered at that address</string>
+    <string name="tvsound_title">TV sound</string>
+    <string name="tvsound_connecting">Connecting…</string>
+    <string name="tvsound_forget">Forget the Samsung TV</string>
+    <!-- "Home tablet" is the name the tablet gives itself to the TV (the Samsung driver): keep it as the TV shows it. -->
+    <string name="tvsound_note">The TV must be on and on the same Wi-Fi. Choose it above, or enter its address (the TV shows it in Settings → General → Network → Network Status → IP Settings). It asks once whether to allow “Home tablet”; choose Allow with the TV\'s remote.</string>
+
     <!--
       ui/SpokenAnswers.kt: Settings → Voice → Speech → Spoken answers. All of it is on screen; nothing here is spoken.
       Voice names, licences and speeds come from the voice catalogue (models/Models.kt, voice/SpokenVoice.kt).
