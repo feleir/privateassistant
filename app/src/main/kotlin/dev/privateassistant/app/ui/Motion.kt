@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Motion that explains, nothing that decorates (UX-SKILL-REVIEW S-10): a panel slides in from the side it
+ * Motion that explains, nothing that decorates (docs/UX.md): a panel slides in from the side it
  * belongs to, the assistant bar grows rather than jumps, a card's fill fades between off and on, and a
  * card a voice command changed pulses once. Short, eased, no bounce, nothing looping, with one exception: the
  * full-screen voice feedback moves for as long as the assistant listens or works, because that movement is

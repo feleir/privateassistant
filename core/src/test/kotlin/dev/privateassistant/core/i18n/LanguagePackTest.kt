@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The completeness test of docs/I18N-PLAN.md §2.1: every registered pack has what the default pack (English) has,
+ * The completeness test of docs/ADDING-A-LANGUAGE.md §2.1: every registered pack has what the default pack (English) has,
  * so a new language is checked here before it reaches the tablet.
  *
  * What exists after phase 0.2 is each pack's identity (`lang/<tag>/pack.properties`). The checks for the files later

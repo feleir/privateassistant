@@ -12,7 +12,7 @@ import java.time.DayOfWeek
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A language's word tables (docs/I18N-PLAN.md §2.5, phase 0.6): the words that turn a value a model has already picked
+ * A language's word tables (docs/ADDING-A-LANGUAGE.md §2.1, phase 0.6): the words that turn a value a model has already picked
  * out into data, the guards' words, the lookups' words and the speech words, read from the pack's JSON files
  * ([PackFile.VALUES], [PackFile.GUARDS], [PackFile.LOOKUP], [PackFile.SPEECH]). The classes below are those files'
  * shapes: each property is a key, in snake_case (`every_day` for [DayWords.everyDay]). A file with a key missing, an

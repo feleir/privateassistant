@@ -19,8 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-// The skeleton light driver from README.md, "Adding a new lights provider". It is compiled and run here so the README
-// keeps matching the real interfaces (DeviceDriver, Device, Capability, DeviceState, Command, Home). Keep the two in step.
+// The skeleton light driver that docs/LIGHT-PROVIDERS.md points to ("Adding a provider today"). It is compiled and run
+// here so the guide keeps matching the real interfaces (DeviceDriver, Device, Capability, DeviceState, Command, Home). Keep the two in step.
 
 /** What the driver needs from the light system's own client. A real provider puts this in its own JVM module. */
 interface ExampleBridge {

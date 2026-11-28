@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The replies catalogue (docs/I18N-PLAN.md §2.4): the typed keys in [Say] against English's
+ * The replies catalogue (docs/ADDING-A-LANGUAGE.md §2.1, `replies.properties`): the typed keys in [Say] against English's
  * `lang/en/replies.properties`, and how a pack is read. Every pack's own completeness is [LanguagePackTest]'s.
  */
 class RepliesTest {

@@ -203,7 +203,7 @@ internal fun downloadsSummary(graph: AppGraph): String {
 
 /**
  * Settings → Tablet & privacy → Downloads: each file, its size and state, and one action. Removing is not a warning.
- * The files are the household language's ([AppGraph.languageModels], docs/I18N-PLAN.md §2.6): a tablet has one
+ * The files are the household language's ([AppGraph.languageModels], docs/ADDING-A-LANGUAGE.md §2.4): a tablet has one
  * language's set, so the page has no grouping by language.
  */
 @Composable

@@ -48,7 +48,7 @@ git push origin v0.2.0
 
 The **Release** workflow runs the tests, builds `privateassistant-v0.2.0.apk`, and publishes it with a `.sha256` file. It refuses to publish if any secret is missing, rather than publishing a debug-signed APK.
 
-On the tablet, download the APK from the release page and open it. Check the checksum first if you like: `sha256sum privateassistant-v0.2.0.apk`. Settings → Advanced → **Check for updates** compares the installed version with the latest release (only when pressed; a private repository cannot be checked this way).
+On the tablet, download the APK from the release page and open it. Check the checksum first if you like: `sha256sum privateassistant-v0.2.0.apk`. Settings → Tablet & privacy → Advanced → **Check for updates** compares the installed version with the latest release of the repository in `AppSettings.updateRepository` (only when pressed; a private repository cannot be checked this way).
 
 ## Version numbers
 
@@ -62,7 +62,7 @@ The same names work as environment variables or Gradle properties (`-P…` or `~
 ```sh
 PA_KEYSTORE_FILE=~/keys/privateassistant-release.jks PA_KEYSTORE_PASSWORD=… PA_KEY_ALIAS=privateassistant PA_KEY_PASSWORD=… \
   ./gradlew :app:assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r --user 10 app/build/outputs/apk/release/app-release.apk
 ```
 
 Without them the build still succeeds, signs the release APK with the debug key and prints a warning. Release builds are never debuggable, so the light and TV keys cannot be copied off the tablet over USB.
@@ -73,4 +73,4 @@ The app opts out of cloud backup and device-to-device transfer entirely (`res/xm
 
 ## Forgotten Settings PIN
 
-The PIN is stored only as a salted hash and cannot be recovered. On the tablet open the system **Settings → Apps → Home → Storage → Clear data** (or `adb shell pm clear dev.privateassistant.app`). That removes the PIN **and** the lights, TV pairing and setup, which then have to be done again.
+The PIN is stored only as a salted hash and cannot be recovered. On the tablet open the system **Settings → Apps → Home → Storage → Clear data** (or `adb shell pm clear --user 10 dev.privateassistant.app`). That removes the PIN **and** the lights, TV pairing and setup, which then have to be done again.

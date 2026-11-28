@@ -1,8 +1,8 @@
 # Voice feedback across the room
 
-"Hey computer" used to change only the assistant bar at the bottom of the screen, and that bar can't be read from the hob. This page describes three full-screen directions, each built in Compose behind one setting, with screenshots of every state. The default is **Full screen**, the owner's choice after seeing all three (25 November); the designer's case for Edge glow is at the end of the page.
+What the screen shows from the wake phrase to the answer, readable from the hob. There are three full-screen styles and the plain assistant bar, behind one setting, with screenshots of every state. The default is **Full screen** (`VoiceFeedbackStyle.DEFAULT`), the owner's choice after seeing all three; the designer's case for Edge glow is at the end of the page.
 
-- Setting: **Settings → Display → Voice feedback: Edge glow / Full screen (recommended) / Spotlight / Bar only** (`AppSettings.voiceFeedback`; `bar` keeps the old behaviour). It is chosen by eye, like the theme: each choice is a card with a still picture of the screen while listening, drawn over the household's own Home layout with the same drawing code (`washOrb`, `edgeBand`, `waveform`) and colours as the real feedback ([Midnight](proposed/87-settings-voice-feedback-midnight.png), [Paper](proposed/87-settings-voice-feedback-paper.png), [narrow page](proposed/87-settings-voice-feedback-narrow.png)). The pictures are in `ui/DisplayChoices.kt`.
+- Setting: **Settings → Display → Voice feedback: Edge glow / Full screen / Spotlight / Bar only** (`AppSettings.voiceFeedback`; Bar only keeps just the assistant bar at the bottom). It is chosen by eye, like the theme: each choice is a card with a still picture of the screen while listening, drawn over the household's own Home layout with the same drawing code (`washOrb`, `edgeBand`, `waveform`) and colours as the real feedback ([Midnight](proposed/87-settings-voice-feedback-midnight.png), [Paper](proposed/87-settings-voice-feedback-paper.png), [narrow page](proposed/87-settings-voice-feedback-narrow.png)). The pictures are in `ui/DisplayChoices.kt`.
 - Code: `ui/VoiceFeedback.kt` holds the shared state model, text, buttons and motion helpers. Each direction has its own file: `ui/VoiceEdgeGlow.kt`, `ui/VoiceWash.kt` and `ui/VoiceSpotlight.kt`. `voice/VoiceDone.kt` decides when a reply confirms an action. `AppRoot` hosts the overlay.
 - Screenshots: `docs/ux/proposed/70-voice-<direction>-<state>-<palette>.png`, with `<direction>` = `edge` | `wash` | `spotlight` and `<palette>` = `paper` (day) | `night`. They are rendered by `VoiceFeedbackScreenshotTest` with the clock paused, so each frame is taken at a known point in its animation.
 
@@ -27,7 +27,7 @@ The **done** colour follows the app's colour rules. Amber means a light came on,
 
 `VoiceDone` is taken from the tool calls the assistant made, so nothing is guessed from the spoken words. A failed call, a question back ("which one?"), or a status or read request ("is there a timer?", "read the list") counts as an answer.
 
-**Endings.** A confirmation stays full screen for 1.5 s after the tablet stops talking, or 3 s for a typed request, which is read rather than heard. Then it gives the screen back. With Edge glow, the card that changed is already visible under the overlay, and it pulses as it did before (S-10). A mishear or problem stays 5 s, then hands over to the bar. An answer stays until the controller clears it, at the bar's reading pace of 400 ms a word. Long answers turn their pages at that pace too, and a tap turns a page sooner. All of these times go through Android's accessibility "time to take action" (`recommendedTimeout`).
+**Endings.** A confirmation stays full screen for 1.5 s after the tablet stops talking, or 3 s for a typed request, which is read rather than heard. Then it gives the screen back. With Edge glow, the card that changed is already visible under the overlay, and it pulses once (`Motion.kt`). A mishear or problem stays 5 s, then hands over to the bar. An answer stays until the controller clears it, at the bar's reading pace of 400 ms a word. Long answers turn their pages at that pace too, and a tap turns a page sooner. All of these times go through Android's accessibility "time to take action" (`recommendedTimeout`).
 
 ## Interrupting it while it talks
 
@@ -60,7 +60,7 @@ Once a spoken answer has been said, the microphone opens again without the wake 
 
 ## Readable from 3 m
 
-The overlay uses sizes from `TypeScale`. Visual angles at 3 m follow the Tier 1 audit's figure for this panel (112 sp ≈ 16.9 arcmin). A 20/20 letter is about 5 arcmin.
+The overlay uses sizes from `TypeScale`. On this panel 112 sp is about 16.9 arcmin at 3 m; a 20/20 letter is about 5 arcmin.
 
 | Text | Size | At 3 m | Compared with a 20/20 letter |
 |---|---|---|---|
@@ -84,7 +84,7 @@ The window brightness stays as `ScreenBrightness` sets it for night. The overlay
 
 ## Remove animations
 
-With Android's "Remove animations" on (`Motion.enabled` false), there is no bloom, swell, drift, ripple, comet, crossfade or card growth. Each state is a still frame, and the states still look different: different headlines, icons and colours, an empty or filled progress bar, and a different edge depth or field colour. The voice level still shows, as five stepped bars in place of the moving glow, orb or waveform, because it is information rather than decoration. The "Getting ready" progress moves once a second. See `70-voice-<direction>-still-{listening,working,done}-paper.png`.
+With Android's "Remove animations" on (`Motion.enabled` false), there is no bloom, swell, drift, ripple, comet, crossfade or card growth. Each state is a still frame, and the states still look different: different headlines, icons and colours, an empty or filled progress bar, and a different edge depth or field colour. The voice level still shows, as five stepped bars in place of the moving glow, orb or waveform, because it is information rather than decoration. The "Getting ready" progress moves once a second. See `70-voice-<direction>-still-{listening,done}-paper.png`, plus `still-working` for `edge` and `spotlight` and `still-followup` for `wash`.
 
 ## TalkBack, lock screen, screen saver, alarms
 
@@ -101,7 +101,9 @@ With Android's "Remove animations" on (`Motion.enabled` false), there is no bloo
 
 **C. Spotlight.** The page darkens and a large card grows out of the microphone button. Inside it are a waveform of the voice, then the transcript, then the answer. *Strengths:* it is clear where the card came from and where it goes back to. The waveform is the most literal "it hears me". *Weaknesses:* a modal card in the middle limits the room for long answers. By day on Paper, the dark page turns a bright kitchen screen dark for every request. The card's edge is the only state colour, which is weaker from 3 m than an edge or a field.
 
-## Default: Edge glow
+## The case for Edge glow
+
+The designer recommended Edge glow; the owner chose Full screen. The case, kept for the next time the default is weighed:
 
 1. **It works from across the room without taking over.** The whole perimeter, about 6,000 dp of edge, moves with the voice. That shows in peripheral vision from the hob, while the big words in the middle carry the meaning.
 2. **The peak lands where the change is.** With the dashboard still under the overlay, "Kitchen off." appears over the Kitchen card as it turns off, and the existing card pulse finishes the story. In Full screen the card that changed is hidden. In Spotlight it is under a dark page.
@@ -110,7 +112,7 @@ With Android's "Remove animations" on (`Motion.enabled` false), there is no bloo
 
 Full screen is the better choice for anyone who is far away or has poor sight. Spotlight suits people who want voice to feel like a dialog. Both are one tap away in Settings.
 
-## On the tablet (25 Nov, Fire MT8189, Edge glow, Midnight after 22:00)
+## Tried on the tablet (25 November 2026, Edge glow, Midnight after 22:00)
 
 Three typed requests were sent through the bar's Type path: "what time is it", "set a timer for ten minutes" and "cancel the timer". No speech, light or TV commands were used.
 

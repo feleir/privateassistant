@@ -1,7 +1,7 @@
 package dev.privateassistant.core.i18n
 
 /**
- * The typed keys of every reply in `lang/<tag>/replies.properties` (docs/I18N-PLAN.md §2.4), one group per prefix.
+ * The typed keys of every reply in `lang/<tag>/replies.properties` (docs/ADDING-A-LANGUAGE.md §2.1), one group per prefix.
  * A key's type parameters are its placeholders' values, in the order its second and later names give them:
  * `Say.Lights.notFound("Lamp")` says "I couldn't find a light called Lamp." in [Replies.current].
  *

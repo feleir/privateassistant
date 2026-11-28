@@ -50,7 +50,7 @@ class PaletteTest {
     }
 
     /**
-     * One brightness bar everywhere (UX-CRITIQUE-M3 #1): the level is always the luminous fill on a dark
+     * One brightness bar everywhere (docs/UX.md): the level is always the luminous fill on a dark
      * inset track, in every theme and at night. The fill and the handle (drawn in the fill colour) must
      * stand out from the track, and the percentage must be readable on either part.
      */

@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /*
- * Lights that respond at once (UX-TIER1-AUDIT §7 #1). A touch shows the state it asked for straight
+ * Lights that respond at once (docs/UX.md). A touch shows the state it asked for straight
  * away; the lights' own report then confirms it. A command that fails, or that no light confirms in
  * time, reverts to what the lights report and is shown on its card as "Didn't respond", with Retry.
  *

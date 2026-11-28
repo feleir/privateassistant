@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** System Back closes what is open, one level at a time, before it ever leaves a screen (UX-CRITIQUE-M3 #5). */
+/** System Back closes what is open, one level at a time, before it ever leaves a screen (docs/UX.md). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
 class BackNavigationTest {

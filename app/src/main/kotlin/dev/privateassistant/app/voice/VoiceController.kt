@@ -108,7 +108,7 @@ class VoiceController(
     private val models: ModelManager,
     private val speaker: Speaker,
     private val scope: CoroutineScope,
-    /** The language's wake-word, voice-detection and recogniser models (docs/I18N-PLAN.md §2.6). */
+    /** The language's wake-word, voice-detection and recogniser models (docs/ADDING-A-LANGUAGE.md §2.4). */
     private val languageModels: LanguageModels = LanguageModels.current,
     private val onListeningChanged: (Boolean) -> Unit = {},
     /** True while the language model loads; shown as "Getting ready…" while a request waits for it. */

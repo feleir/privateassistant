@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The parts of the models' prompts that a language translates: a pack's `lang/<tag>/prompts.properties`
- * ([PackFile.PROMPTS]), parsed by [ReplyFormat] like the replies (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)").
+ * ([PackFile.PROMPTS]), parsed by [ReplyFormat] like the replies (docs/ADDING-A-LANGUAGE.md §2.1, `prompts.properties`).
  *
  * The models were trained on these exact texts (FunctionGemma on the command prompts, the talker on the reply and lookup
  * ones), so English's must not change without a training round; `PromptsGoldenTest` (assistant) holds every rendered

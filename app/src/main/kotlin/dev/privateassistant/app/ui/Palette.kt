@@ -115,7 +115,7 @@ object Palettes {
     /**
      * The brightness bar's colours. One rule in every theme and on every surface (room cards by day and at
      * night, the room panel): the level is the luminous fill on a dark inset track, and the handle is drawn
-     * in the fill colour (UX-CRITIQUE-M3 #1). [onFill] and [onTrack] are for the percentage written on it.
+     * in the fill colour (docs/UX.md). [onFill] and [onTrack] are for the percentage written on it.
      */
     class LevelBarColors(val track: Long, val fill: Long, val onFill: Long, val onTrack: Long)
 

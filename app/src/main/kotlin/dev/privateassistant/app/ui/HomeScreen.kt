@@ -642,7 +642,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // A visible switch shows the state and that the card is the control (UX-CRITIQUE-M3 #3).
+                    // A visible switch shows the state and that the card is the control (docs/UX.md).
                     // It draws only: the whole card stays the touch target and the one TalkBack switch.
                     if (!silent && !unavailable) RoomSwitch(on)
                     if (silent || unavailable) {

@@ -46,7 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The launcher's duties in the real [MainActivity] (UX-TIER1-AUDIT §4 #1, LCH-01, LCH-04, LCH-10):
+ * The launcher's duties in the real [MainActivity] (docs/TESTING.md, "Home key, reboot and power cut"):
  * the Home key and coming back after the screen saver return to the dashboard, the screen timeout is
  * Android's, the bar icons suit the palette, Settings > Tablet & privacy asks Android for the home role, and
  * nothing sensitive opens over Android's lock screen. The policies themselves are in [LauncherPolicyTest]

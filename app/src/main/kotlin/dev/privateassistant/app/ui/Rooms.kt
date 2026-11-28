@@ -63,7 +63,7 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
     /**
      * What a brightness change goes to. In a partly lit room only the lit lights: a level sent to a
      * light that is off turns it on, so dimming "1 of 2 on" must not light the other one
-     * (UX-CRITIQUE-M3 L6). The group is used only when every light is lit (or none is).
+     * (docs/UX.md). The group is used only when every light is lit (or none is).
      */
     val levelTargets: List<String> get() = if (lit.isEmpty() || lit.size == lights.size) targets else lit.map { it.id }
 

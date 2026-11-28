@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * No new hard-coded screen text (i18n step 0.3, docs/I18N-PLAN.md §2.3): words on screen come from string resources,
+ * No new hard-coded screen text (i18n step 0.3, docs/ADDING-A-LANGUAGE.md §2.3): words on screen come from string resources,
  * so a language can be added by adding files. Android lint's HardcodedText checks only XML layouts, not Compose.
  *
  * The test reads every Kotlin file under `src/main` and fails on a string literal with a letter in it (outside its

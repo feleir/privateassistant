@@ -6,7 +6,7 @@ import dev.privateassistant.core.ClockFormat
 class ReplyFormatException(message: String) : IllegalArgumentException(message)
 
 /**
- * The replies catalogue's message syntax (docs/I18N-PLAN.md §2.4), a small part of ICU MessageFormat:
+ * The replies catalogue's message syntax (docs/ADDING-A-LANGUAGE.md §2.1, `replies.properties`), a small part of ICU MessageFormat:
  *
  * - `{name}`: the argument's value. A number is written without a fraction when it is whole (`7`, `2.5`).
  * - `{n, plural, =0 {…} one {…} other {…}}`: a branch by the number's plural category in the pack's language

@@ -7,7 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The replies catalogue's formatter (docs/I18N-PLAN.md §2.4): `{name}`, `{n, plural, …}` and `{x, select, …}`. */
+/** The replies catalogue's formatter (docs/ADDING-A-LANGUAGE.md §2.1, `replies.properties`): `{name}`, `{n, plural, …}` and `{x, select, …}`. */
 class ReplyFormatTest {
     private val en = assertNotNull(PluralRules.of("en"))
 
