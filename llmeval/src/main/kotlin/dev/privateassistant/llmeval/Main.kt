@@ -18,7 +18,7 @@ private val json = Json { prettyPrint = true; encodeDefaults = true }
 private const val USAGE = """
 Evaluates an on-device language model the way the app uses it, every request sent to the model.
 --rules on puts the command model in front, as the app does (the whole stack); --nlu DIR picks its
-weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/assets/nlu.
+weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/assets/nlu/en.
 
   run:      --model FILE.litertlm|FILE.gguf [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
             [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact|short]
@@ -33,12 +33,13 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
             [--prompting system|inline|plain] [--llama-url ...] (a .gguf runs in llama-server, as for run)
             (the reply writer on its ~120 cases, assistant/.../eval/ReplyCases.kt; --compare-writers DIR ... for a table)
   variants: --list-variants
-  training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact]
-            (compact: short prompt, no tools, the answer is the compact lines or none / ask(...) / chat)
+  training: --generate-training COUNT --out FILE.jsonl [--seed 1] [--held-out FILE.json ...] [--format native|compact] [--language en]
+            (compact: short prompt, no tools, the answer is the compact lines or none / ask(...) / chat;
+            --language picks the phrase set, TrainingData.PHRASES, English by default)
   talker:   --reply-data COUNT --out FILE.jsonl [--seed 1]   (reply-writer inputs on random homes, ReplyCases held out)
             --check-replies FILE.jsonl --out FILE.jsonl     (ReplyGuard on each case's "candidates")
             --check-lookups FILE.jsonl --out FILE.jsonl     (LookupGuard on each lookup's "candidates")
-  dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...]
+  dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...] [--language en]
             (the built-in evaluation templates are always held out)
 
 Writes DIR/summary.json, DIR/cases.json and DIR/report.md.
@@ -63,7 +64,10 @@ fun main(args: Array<String>) {
         "check-replies" in opts -> ReplyData.checkReplies(File(opts.getValue("check-replies")), File(opts.getValue("out")))
         "check-lookups" in opts -> ReplyData.checkLookups(File(opts.getValue("check-lookups")), File(opts.getValue("out")))
         "generate-dev" in opts -> {
-            val n = TrainingData.generateDev(opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts))
+            val n = TrainingData.generateDev(
+                opts.getValue("generate-dev").toInt(), opts["seed"]?.toInt() ?: 1001, File(opts["out"] ?: "build/dev"), heldOutPatterns(opts),
+                TrainingData.phrases(opts["language"] ?: "en"),
+            )
             println("Wrote $n cases to ${opts["out"] ?: "build/dev"}")
         }
         "model" in opts -> run(opts)
@@ -103,7 +107,9 @@ private fun generateTraining(opts: Map<String, String>) {
         "compact" -> true
         else -> error("--format for training data is native or compact")
     }
-    val kinds = TrainingData.generate(opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut, compact)
+    val kinds = TrainingData.generate(
+        opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut, compact, TrainingData.phrases(opts["language"] ?: "en"),
+    )
     println("Wrote ${out.absolutePath}")
     kinds.entries.sortedBy { it.key }.forEach { (k, v) -> println("  %-34s %d".format(k, v)) }
 }
@@ -145,7 +151,7 @@ private fun run(opts: Map<String, String>) {
     val perCase = ArrayList<RecordedSession?>()
     val rules = opts["rules"] == "on"
     val understanding = opts["nlu"]?.let { ModelUnderstanding.load(File(it)) } ?: ModelUnderstanding.shared()
-    if (rules) System.err.println("Command model in front: ${opts["nlu"] ?: "the repository's nlu/assets/nlu"}")
+    if (rules) System.err.println("Command model in front: ${opts["nlu"] ?: "the repository's nlu/assets/nlu/en"}")
     val report = runBlocking {
         EvalRunner(
             devices, config, compactEngine ?: recorder, skipUnderstanding = !rules, understanding = understanding,

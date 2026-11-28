@@ -1365,6 +1365,16 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
 
     companion object {
         /**
+         * The phrase sets by language pack tag (docs/I18N-PLAN.md, phase 0.7): a language adds its [Phrases] subclass
+         * here, and `--language <tag>` picks it (finetune/generate_data.sh passes no tag: English).
+         */
+        val PHRASES: Map<String, (Draw) -> Phrases> = mapOf("en" to ::PhrasesEn)
+
+        /** The phrase set of [tag]; throws for a language with none. */
+        fun phrases(tag: String): (Draw) -> Phrases =
+            PHRASES[tag] ?: throw IllegalArgumentException("No training phrases for \"$tag\" (TrainingData.PHRASES has ${PHRASES.keys})")
+
+        /**
          * Writes a development set in the evaluation's own formats: one generated home ([HomeFile]) and up
          * to [count] distinct requests on it as evaluation templates. Used to tune prompts without looking
          * at the blind set, and with a seed different from the training data's.

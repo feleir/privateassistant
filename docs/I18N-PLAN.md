@@ -276,7 +276,7 @@ What a pack holds:
 | Prompts | talker reply and lookup instructions, examples, the decline sentence, the source prefix | `lang/<tag>/prompts.properties` |
 | Lookups | Wikipedia host, abbreviations, the "may refer to" pattern, geocoding `language=` | `lang/<tag>/lookup.json` |
 | Speech | default wake phrase, wake model spec, teach-flow prompts and carriers, recogniser tag, offline STT spec, Piper voice specs, hint words | `Languages.kt` + `ModelCatalog` (app) |
-| Command models | which `nlu` model, which FunctionGemma file (SHA-256 pinned) | `ModelCatalog` + `nlu/assets/nlu/<pack>/` |
+| Command models | which `nlu` model, which FunctionGemma file (SHA-256 pinned) | `ModelCatalog` + `nlu/assets/nlu/<tag>/` (`nlu/en`, 0.7) |
 | UI | `values-<tag>/strings.xml` and plurals | `app/src/main/res/` |
 
 A completeness test (`LanguagePackTest`) loads every registered pack and checks that:
@@ -298,7 +298,7 @@ behaviour is unchanged. The code is in `core/.../i18n/`:
   - `name`, the endonym;
   - `locale`, which is `Locale.ENGLISH` for English, the locale the app formats with today;
   - `recognizerTag(tablet)`, the tablet's own region if the tablet is set to that language, else the pack's `recognizer`;
-  - `models` and `nluAssets`, both empty until 0.7;
+  - `models` and `nluAssets`, filled in 0.7 (§2.6, "Done (phase 0.7)");
   - `text(file)` and `properties(file)`, which read the pack's files as UTF-8.
 
 **The layout.** Each pack is one folder, `core/src/main/resources/lang/<tag>/`, on the class path of every module
@@ -306,7 +306,7 @@ and inside the APK. A Spanish pack would be `lang/es-ES/`. The folder holds only
 
 | File | Step | What reads it |
 |---|---|---|
-| `pack.properties` | 0.2 (exists) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; and, from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first) and `nlu=<asset folder>`. Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
+| `pack.properties` | 0.2 (exists; models 0.7) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first; the app's `LanguageModels`) and `nlu=<asset folder>` (`nlu/en`). Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
 | `replies.properties` | 0.4 (exists) | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)`; the format and keys: §2.4, "Done" |
 | `values.json`, `guards.json`, `lookup.json`, `speech.json` | 0.6a (exist) | `Words` (`core/.../i18n/Words.kt`): one JSON object each, a table per top-level key, decoded into the shapes `Words.kt` declares; the format and every key: §2.5, "Done (phase 0.6a)" |
 | `prompts.properties` | 0.6b | the talker's and FunctionGemma's prompts, through `pack.properties(PackFile.PROMPTS)`; not written yet (`TODO(0.6b)` beside each prompt) |
@@ -327,12 +327,10 @@ Its hooks already run once English has the file:
 - 0.6a (done): the same JSON tables with the same entries, none of them empty, and each pack loaded through its
   readers (§2.5, "Done (phase 0.6a)");
 - 0.6b: the same prompt keys, once English has `prompts.properties`;
-- 0.7: the same model roles.
+- 0.7 (done): every role named, the same roles in every pack, and each pack's `nlu` folder holding its three files;
+  the ids checked against `ModelCatalog`, with the pack's language, in `:app` (§2.6, "Done (phase 0.7)").
 
-`TODO(0.6b)` and `TODO(0.7)` in the test mark what is left (0.4's and 0.6a's are done):
-
-- 0.6b: the prompts;
-- 0.7: the model ids checked against `ModelCatalog` in `:app`.
+`TODO(0.6b)` in the test marks what is left (0.4's, 0.6a's and 0.7's are done): the prompts.
 
 **Speech.** `SpeechEngine.language(locale, pack)` and `AndroidSpeech(context, pack)` take the tag from the pack.
 `AppGraph` passes `Languages.of(settings.home.language)`, read at start. English gives exactly the tags it gave before.
@@ -696,6 +694,89 @@ ten and a unit with a word, which `Numbers` and `ClockWords` don't read yet; "de
 - **FunctionGemma**: one file. A bilingual fine-tune (§3.5) means nothing changes on the tablet.
 - **The Settings → Downloads page** groups models by language.
 
+**Done (phase 0.7, 28 November).** Models are keyed by language, the command model lives in a pack folder, and the
+training-data generator takes a phrase set. English is still the only pack; nothing changed for it (below).
+
+- **Model keys.** `ModelSpec.language` (app, `models/Models.kt`) is a pack's BCP 47 tag, or `ModelCatalog.ANY_LANGUAGE`
+  (`"any"`) for a model every language uses: only voice detection (`vad`). It defaults to the default pack's tag, so
+  the English specs did not change line by line (a pin change to `TALKER` or `COMMAND` still merges cleanly); a new
+  language's specs set it. English's `pack.properties`:
+
+  | Key | Ids |
+  |---|---|
+  | `models.wake` | `wake` |
+  | `models.speech` | `stt`, `stt-better` (the bundled one, then the optional one, used once installed) |
+  | `models.voice` | `tts-cori`, `tts-norman`, `tts-alba`, `tts-northern-male` (the bundled one first, the order Settings shows) |
+  | `models.command` | `command` |
+  | `models.talker` | `talker` |
+  | `nlu` | `nlu/en` |
+
+- **Chosen through the pack.** `LanguageModels.of(pack)` (app) resolves the ids in `ModelCatalog` and fails on one it
+  does not have. `AppGraph.languageModels` is the household's, and everything that downloads, checks or loads a model
+  goes through it:
+  - `ModelManager`'s specs and the Downloads page and summary: `languageModels.all`, the pack's models and `vad` in
+    the catalog's order;
+  - setup, Health and the voice's readiness: `voiceModels`, the wake word, `vad` and the bundled recogniser;
+  - `VoiceController` and `WakeTeacher`: `wake`, `vad` and `recogniser(isReady)`, the optional recogniser once it is
+    installed;
+  - the command tier and the talker: `command`, `talker`;
+  - the voice list and `speechRoute`: `voices` and `defaultVoice`. A stored choice that is not one of the language's
+    voices falls back to the language's bundled voice. `VoiceChoice.BUNDLED` stays Cori's id, the stored default.
+
+  English's set is exactly the ten models the app chose before, in the same order (`ModelCatalogTest`).
+- **Downloads page.** Not grouped by language: a tablet has one language's set (decision 10), so the page lists that
+  set and there is nothing to group. Grouping is only worth doing if two languages' sets can ever be installed at once.
+- **Tests.** `LanguagePackTest` (core) checks that every pack names every role and that its `nlu` folder has
+  `model.bin`, `vocab.txt` and `intents.json`. `ModelCatalogTest.everyModelAPackNamesIsInTheCatalogInThePacksLanguage`
+  (`:app`, where the catalog is) checks:
+  - every id a pack names is in `ModelCatalog` with that pack's language;
+  - every catalog model belongs to a pack or is `any`;
+  - English's resolved set is the one above.
+- **`nlu` folder.** `nlu/assets/nlu/{model.bin,vocab.txt,intents.json}` moved to `nlu/assets/nlu/en/`. Everything reads
+  the folder from the pack:
+  - the app's assets: `$nluAssets/<file>`;
+  - the root `build.gradle.kts` reads `nlu=` from `lang/en/pack.properties` (`defaultNluModel`), which the `nlu`,
+    `assistant` and `speechcheck` test and evaluation tasks pass as `nlu.model`;
+  - `ModelUnderstanding.findModelDir` falls back to `nlu/assets/<nlu>`.
+
+  `nlu/train.sh` writes `nlu/assets/nlu/en` by default (`NLU_ASSETS` for another folder), and `export.py`'s usage says
+  so. The parity fixtures hold no paths. The tests that read `nlu/data` beside the model now go up three folders.
+- **Training data.** `llmeval/.../TrainingData.kt` is the language-neutral generator: what each example asks for,
+  its calls (or `none`, `ask(...)`, `chat`, `reply`), how often, and the homes. `Phrases.kt` is the contract,
+  an abstract class with about 230 members in the generator's sections:
+  - names: rooms, lights, groups, scenes, apps, cities, timer labels, routines;
+  - numbers, and the spoken answers;
+  - lights, TV, timers and information;
+  - nothing to do and hard negatives;
+  - alarms (clock times, days), reminders (times, durations, texts), lists (items);
+  - routines, corrections, "the other lights" and "everything except";
+  - the v5 kinds, kitchen, food safety, general questions and acknowledgements.
+
+  `PhrasesEn.kt` holds the English words, moved verbatim. A phrase function takes the slots (and tool values such
+  as `"on"`, which English says as they are) and returns the wordings; the generator picks. Phrase sets draw from the
+  generator's own random source (`Draw`) in the order the old code did, so **the data is byte-identical for the same
+  seed**. Proof, SHA-256 before and after:
+  - `generate_data.sh 1500 <out> 7`: native and `--format compact`;
+  - `--generate-dev 300` and `--reply-data 1500`;
+  - round 5's 24,000 compact rows (seed 1, blind sets 1-3 and the TV-names set held out);
+  - an 8,000-row native run, a 24,000-row compact run without held-out sets, a dev set and 5,000 talker rows, on
+    other seeds.
+
+  The native and talker data were compared with the timers' time left and the listed reminders' clock times masked:
+  the generator's sandbox runs them on the wall clock, so even two runs of the old code differ there. Everything else
+  was compared byte for byte.
+- **How a new language plugs in its phrases.**
+  - FunctionGemma and talker data: write `PhrasesXx : Phrases` (the compiler lists every member it still needs), add
+    `"xx" to ::PhrasesXx` to `TrainingData.PHRASES`, and run the generator with `--language xx` (or
+    `TrainingData(random, ::PhrasesXx)`). The held-out patterns and `TrainingData.normalise` still keep only ASCII
+    letters, so a language with accents should widen them first. `ReplyData`'s own request lists are not split yet.
+  - Command model data (`nlu/train`): not changed. Its English data is already apart from the grammar and the
+    sampling: the sentence templates in `templates.py`, the names in `names.py`. Some word lists are still in
+    `generate.py`. The command model is trained per language (§3.4), so its split is best made against the first
+    real second language's templates module rather than guessed now. Its generated data was checked unchanged
+    (`NLU_SCALE=0.05` and 1: the same `train.jsonl` and `val.jsonl`).
+  - Prompts stay in the Kotlin sources until 0.6b.
+
 ---
 
 ## 3. Models per stage for Spanish
@@ -981,7 +1062,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 | 0.5 | **Done** (§2.5, "Done (phase 0.5)"). Locale-aware dates and numbers: `ClockFormat` writes dates (patterns from `values.json` `dates`), weekday and month names and decimals in the pack's locale, on screen and spoken; English byte-identical, no screenshot changed. `Info.kt`'s 12-hour time had already gone with the clock setting (decision 8) | 1 d | agent |
 | 0.6a | **Done** (§2.5, "Done (phase 0.6a)"). English value words, guard words, lookup and speech words into `lang/en/values.json`, `guards.json`, `lookup.json`, `speech.json`, read through `Words` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` and `food_safety` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `LookupLanguage`, `WakeCarriers`, `SpeechHints`, the reminders' "my" → "your"); `EntityResolver`'s labels and `TeachFlow`'s texts into `replies.properties`; `LanguagePackTest` loads each pack through its readers. Training data and eval byte-identical | 3–4 d | agent |
 | 0.6b | The prompts into `lang/en/prompts.properties`: `Assistant.systemPrompt` (and the time preamble's label), `CompactFormat`'s short prompt, `ModelReplyWriter.SYSTEM_PROMPT`, `ModelLookupAnswerer.INSTRUCTIONS` (`TODO(0.6b)` at each). After the talker training round: `finetune/talker_data.py` reads them from the Kotlin sources and must read the pack instead | 0.5 d | agent |
-| 0.7 | Models keyed by language in `ModelCatalog`; `nlu/assets/nlu/en/`; `SpeechEngine.language()` from the pack; `TrainingData.kt` split into a generator and `PhrasesEn` (the generated data must be byte-identical for the same seed) | 2–3 d | agent |
+| 0.7 | **Done** (§2.6, "Done (phase 0.7)"). `ModelSpec.language` (`any` for voice detection), English's models per role in `pack.properties`, chosen through `LanguageModels` (Downloads page, voices, wake word, recogniser, command tier, talker); `nlu/assets/nlu/en/`, read from the pack's `nlu`; `TrainingData.kt` split into the generator, `Phrases` and `PhrasesEn`, the data byte-identical for the same seed. `SpeechEngine.language()` from the pack was already 0.2's | 2–3 d | agent |
 | 0.8 | Docs: `docs/ADDING-A-LANGUAGE.md` (§6) written against the real code | 1 d | agent |
 | | **Total** | **16–23 agent-days** (about 2–3 weeks with parallel agents) | owner: 1 h (design and the 0.5 change) |
 
