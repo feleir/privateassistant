@@ -78,6 +78,11 @@ strings, models, voice, blind sets) wait until the owner asks for them.
 behaviour: string resources, the replies catalogue, per-language value words, and models keyed by language. Spanish
 work starts after that.
 
+**Phase 0 is complete (28 November 2026).** Steps 0.1–0.8 are done (0.1 without `WakePhraseTokenizer`'s accents,
+which the guide lists as a known gap). The guide for adding a language is
+[ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md); where it and this plan differ, the guide follows the code (§6, "Done
+(phase 0.8)").
+
 ---
 
 ## 1. Inventory: where English is built in
@@ -240,7 +245,7 @@ code.
   Robolectric screenshot tests (`app/src/test/.../ScreenshotTest.kt`, `@Config(qualifiers = "w1280dp-h800dp-land-hdpi")`).
   Adding `es` to the qualifiers renders the same screens in Spanish.
 - There is **no `LICENSE` file** at the root. That has to be settled before outside contributors can send
-  translations (§6).
+  translations (§6). Since 28 November there is: `LICENSE`, Apache-2.0 (decision 9).
 
 ---
 
@@ -387,9 +392,12 @@ batches did the work in parallel, one file each:
 |---|---|---|---|
 | `strings_a.xml` | Setup and onboarding, Settings' technical pages, Home, Routines, the room editor, teaching the wake phrase, the PIN pad, What I heard | 489 | 13 |
 | `strings_b.xml` | Settings' groups and pages and the status rows (`Health`), the Home layouts and connection strip, the assistant bar and voice feedback, alarms, lists and the ringing screen, Spoken answers, Apps, TV apps, What's playing, TV sound | 400 | 16 |
-| `strings_c.xml` | Downloads, the voice, lights, TV and Bluetooth controllers' messages, notifications, the assistant role, the update check; the rooms' and lights' state words, the TV controls, the themes, the voices and speaking speeds; the smaller screens and shared parts | 256 | 2 |
+| `strings_c.xml` | Downloads, the voice, lights, TV and Bluetooth controllers' messages, notifications, the assistant role, the update check; the rooms' and lights' state words, the TV controls, the themes, the voices and speaking speeds; the smaller screens and shared parts | 247 | 2 |
 | `strings.xml` | The app's name | 2 | 0 |
-| **Total** | | **1,147** | **31** |
+| **Total** | | **1,138** | **31** |
+
+(Recounted in 0.8 from the files: `strings_c.xml` has 247 strings, not the 256 first written here, so the total is
+1,138, not 1,147.)
 
 Two of the strings are licence names (`CC BY 4.0`, `CC BY-SA 4.0`), marked `translatable="false"`.
 
@@ -830,7 +838,8 @@ training-data generator takes a phrase set. English is still the only pack; noth
   so. The parity fixtures hold no paths. The tests that read `nlu/data` beside the model now go up three folders.
 - **Training data.** `llmeval/.../TrainingData.kt` is the language-neutral generator: what each example asks for,
   its calls (or `none`, `ask(...)`, `chat`, `reply`), how often, and the homes. `Phrases.kt` is the contract,
-  an abstract class with about 230 members in the generator's sections:
+  an abstract class with about 310 members (312 abstract members, counted in 0.8; first written here as about 230) in
+  the generator's sections:
   - names: rooms, lights, groups, scenes, apps, cities, timer labels, routines;
   - numbers, and the spoken answers;
   - lights, TV, timers and information;
@@ -1139,19 +1148,22 @@ voice, their tablet, their Spanish.
 
 ### Phase 0: plumbing, no change in behaviour
 
+**Phase 0 is complete (28 November 2026).** Every step below is done (0.1 as noted); what a contributor needs is in
+[ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md), with the gaps phase 0 left in its §5.
+
 Every English test and screenshot stays the same, apart from 0.1 and 0.5, which are deliberate fixes.
 
 | # | Work | Effort | Who |
 |---|---|---|---|
 | 0.1 | **Done** (§1.3), except `WakePhraseTokenizer`. Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
 | 0.2 | **Done** (§2.1, "Done"). `LanguagePack` and `Languages` registry (English only), `HomeConfig.language` (`"en"`; old settings load), `LanguagePackTest`; `lang/en/pack.properties`; the recogniser's tag from the pack. Interfaces for later steps: `PackFile` and `pack.properties`/`pack.text` (0.4, 0.6), `pack.locale` (0.5), `pack.models`/`nluAssets`/`recognizerTag` (0.7) | 1–2 d | agent |
-| 0.3 | **Done** (§2.3, "Done"): 1,147 strings and 31 plurals in `strings_a.xml` (489 and 13), `strings_b.xml` (400 and 16), `strings_c.xml` (256 and 2) and `strings.xml` (2); `HardcodedTextTest` with no file exempt; `AppClock` for every time shown or scheduled, fixed in the tests, so the screenshots repeat. Literal on purpose: brand, voice and licence names, symbols, spoken sentences (0.4), dates and numbers (0.5), and the text plain JVM code makes, each marked `i18n 0.3: left literal`. Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
+| 0.3 | **Done** (§2.3, "Done"): 1,138 strings and 31 plurals in `strings_a.xml` (489 and 13), `strings_b.xml` (400 and 16), `strings_c.xml` (247 and 2) and `strings.xml` (2); `HardcodedTextTest` with no file exempt; `AppClock` for every time shown or scheduled, fixed in the tests, so the screenshots repeat. Literal on purpose: brand, voice and licence names, symbols, spoken sentences (0.4), dates and numbers (0.5), and the text plain JVM code makes, each marked `i18n 0.3: left literal`. Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
 | 0.4 | **Done** (§2.4, "Done"). The replies catalogue: `ReplyFormat` (`{name}`, plural with CLDR categories, select), typed keys in `Say`, 495 English replies in `lang/en/replies.properties` (444 from `core`, kitchen tables and weather words included; 29 from `assistant`; 22 from `app`: voice notices and driver errors); `intents.json` replies by key; `LanguagePackTest`'s keys and placeholders checked with the formatter. Training data and eval byte-identical | 3–5 d | agent |
 | 0.5 | **Done** (§2.5, "Done (phase 0.5)"). Locale-aware dates and numbers: `ClockFormat` writes dates (patterns from `values.json` `dates`), weekday and month names and decimals in the pack's locale, on screen and spoken; English byte-identical, no screenshot changed. `Info.kt`'s 12-hour time had already gone with the clock setting (decision 8) | 1 d | agent |
 | 0.6a | **Done** (§2.5, "Done (phase 0.6a)"). English value words, guard words, lookup and speech words into `lang/en/values.json`, `guards.json`, `lookup.json`, `speech.json`, read through `Words` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` and `food_safety` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `LookupLanguage`, `WakeCarriers`, `SpeechHints`, the reminders' "my" → "your"); `EntityResolver`'s labels and `TeachFlow`'s texts into `replies.properties`; `LanguagePackTest` loads each pack through its readers. Training data and eval byte-identical | 3–4 d | agent |
 | 0.6b | **Done** (§2.5, "Done (phase 0.6b)"). The prompts into `lang/en/prompts.properties` (13 keys, read through `Prompts`): `Assistant.systemPrompt`'s instructions, the time line and its pattern, `LlmPrompt.firstTurn`'s labels, the history notes, the chat prompt, `ModelReplyWriter.SYSTEM_PROMPT` and `plain()`, `ModelLookupAnswerer.INSTRUCTIONS` (the decline from `lookup.decline`). Fixed in code for every language: the short prompt's first line and name labels, the talker's request labels. `llmeval --print-prompts` for the training scripts (`talker_data.py` switches after the talker round: `finetune/README.md`). Rendered prompts byte-identical (`PromptsGoldenTest`). With it, the generator's sandbox got a fixed clock | 0.5 d | agent |
 | 0.7 | **Done** (§2.6, "Done (phase 0.7)"). `ModelSpec.language` (`any` for voice detection), English's models per role in `pack.properties`, chosen through `LanguageModels` (Downloads page, voices, wake word, recogniser, command tier, talker); `nlu/assets/nlu/en/`, read from the pack's `nlu`; `TrainingData.kt` split into the generator, `Phrases` and `PhrasesEn`, the data byte-identical for the same seed. `SpeechEngine.language()` from the pack was already 0.2's | 2–3 d | agent |
-| 0.8 | Docs: `docs/ADDING-A-LANGUAGE.md` (§6) written against the real code | 1 d | agent |
+| 0.8 | **Done** (§6, "Done (phase 0.8)"). [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md), written against the code: what a language is, every file of a pack and its keys, `Languages`, the string resources, `ModelCatalog`, the `nlu` folder, `Phrases` and `--language`; the models per stage with commands, bars and docs; blind sets and the tests; the known gaps with their files; licences; the first PR. Linked from README | 1 d | agent |
 | | **Total** | **16–23 agent-days** (about 2–3 weeks with parallel agents) | owner: 1 h (design and the 0.5 change) |
 
 ### Phase 1: Spanish screens and voice
@@ -1292,6 +1304,48 @@ pack, step by step, a checklist):
 - the privacy table names the Wikipedia edition per language.
 
 Docs stay in English. A translated README is not worth its upkeep.
+
+**Done (phase 0.8, 28 November).** [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) is written against the code, with
+es-ES as the running example, and linked from README's "Where to read more". Where each item above went:
+
+| §6 item | Where |
+|---|---|
+| How a language fits in (diagram, data against models, the rule) | Guide §1 |
+| Step by step: register, copy `lang/en/`, string resources, value words, speech models, templates, phrase bank, prompts and guard words, lookup data, screenshots | Guide §2 (every file and key), §3 (each model) |
+| Training per language: commands, times, gates | Guide §3, per stage, pointing to NLU.md, finetune/README.md, TALKER.md, WAKE-WORD.md, SPEECH.md |
+| Evaluation expectations and the blind-set rules | Guide §4, with decision 6 (a translated set frozen first, plus about 30 native sentences) |
+| Checklist | Guide §8 |
+| `TRANSLATING.md` | Not a separate page: the files, placeholders, plurals, style rules and glossary are in guide §2.1 and §2.3. Weblate or Crowdin: not set up |
+| Licences per language | Guide §6. Per-language records go in README's model table and SPEECH.md's "Voice licences": a pack's folder cannot hold a README (below). `LICENSE` exists (Apache-2.0) |
+| README "Languages" section, the model table's language column, the Wikipedia edition per language | Not yet: they come with the second language (phase 4.3), and the guide's checklist lists them |
+
+**Where this plan and the code disagree** (the guide follows the code):
+
+- §2.1's diagram and pack table: the tag is `es-ES`, so the folders are `lang/es-ES/`, `nlu/assets/nlu/es-ES/` and,
+  for the screens, `values-es` (Android's qualifier for es-ES itself is `values-es-rES`); there is no bilingual `nlu`
+  folder (decision 10). `lookup.json` holds the ranking and summary words only: the Wikipedia host is still
+  `WikipediaSearch.HOST` and geocoding's `language=en` is in `Info.kt`. The default wake phrase is
+  `AppSettings.wakePhrase`, not pack data; the teach-flow texts are `replies.properties`' `teach.*`; the pack has one
+  `recognizer` tag, not a list of fallbacks.
+- §2.1 and §6 ("or in the pack's README"): a pack's folder may hold only the files `PackFile` names;
+  `LanguagePackTest.thePackFoldersMatchTheRegistry` fails on any other.
+- §2.3 and §6: the screenshot tests have no language switch and write only to `docs/ux/proposed/`; a run in another
+  language needs a change to the tests (guide §4.3, §7).
+- §3.4 and §6: there is no `--lang`, `NLU_LANGS` or `-Plang`. llmeval has `--language <tag>` (the phrase set by exact
+  tag, and the pack); `finetune/generate_data.sh` does not pass it; `nlu/train.sh` has `NLU_ASSETS` and `NLU_BASE`
+  but no language; `:assistant:eval` and `evalBlind` take `-Pnlu=` but always score in the English pack.
+- §2.5 "Done (phase 0.6b)" and finetune/README.md say `talker_data.py`'s reply-prompt reader still works and only the
+  lookup reader is broken. Since 0.6b both fail, so the script raises `IndexError` on import (and `talker_eval.py`
+  and `lookup_top3.py` with it). The switch to `--print-prompts` that finetune/README.md describes is now required
+  before the next talker round.
+- §2.3's 0.3 inventory missed `RoutineText` (`core/.../Routines.kt`): the Routines screen's trigger, step and day
+  words are built in English in `core`, unmarked, where `HardcodedTextTest` cannot see them.
+- Smaller points: `lang/en/prompts.properties`' header says `PromptsTest` checks `reply.system`'s labels; it is
+  `PromptsGoldenTest.everyPacksReplyExamplesUseTheFixedLabels`. The `i18n 0.4: spoken` comments in
+  `CasambiController.kt`, `TvController.kt`, `TimeAndLists.kt` and `VoiceController.kt` are stale (those sentences
+  are already in the catalogue). `PackFile`'s KDoc still says only `pack.properties` exists. `ModelCatalogTest` has
+  several English-only assertions that a second language's models will break (guide §5). The string and `Phrases`
+  counts are corrected above.
 
 ---
 

@@ -878,6 +878,7 @@ disconnected fails with a speakable message.
 | [docs/TV.md](docs/TV.md) | The TV's two links, the debugging link's command allowlist, setup and failures |
 | [docs/LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md) | General-question sources compared: Wikipedia, DuckDuckGo, Wikidata, paid search APIs, offline Kiwix; measured on the 40 questions |
 | [docs/I18N-PLAN.md](docs/I18N-PLAN.md) | The plan for Spanish and other languages: where English is built in, language packs, models per stage, phases |
+| [docs/ADDING-A-LANGUAGE.md](docs/ADDING-A-LANGUAGE.md) | Adding a language: the pack's files, the string resources and model entries, the models to train, evaluation, known gaps, licences |
 | [docs/LIGHT-PROVIDERS.md](docs/LIGHT-PROVIDERS.md) | Adding a lights provider today, and the design for a registry and several networks |
 | [docs/TESTING.md](docs/TESTING.md) | Installing on the tablet, walk-through, benchmarks, installing models by hand |
 | [docs/RELEASING.md](docs/RELEASING.md) | Signing, releases, version numbers, backups |
