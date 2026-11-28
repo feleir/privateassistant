@@ -817,7 +817,7 @@ sets 2 and 3 have now been used three times. Report: `~/.cache/privateassistant-
 
 ### FunctionGemma data v5 (pending): lights named like the TV (27 November 2026)
 
-**Pending for the round after v4** (v4 was being trained from its own data when this was added; nothing here changes
+(Trained on 28 November; results in "FunctionGemma data v5" below.) **Pending for the round after v4** (v4 was being trained from its own data when this was added; nothing here changes
 it). The owner reported that "turn off the TV lights" sometimes turned off the TV. Their home has a Casambi group and
 room "TV" (the lights in the TV area), a scene "TV" and the TV itself. The command model read those sentences as
 `tv_off` (below 0.88, or with "lights" as a slot `tv_off` does not use), so they went to the command tier, and no
@@ -869,6 +869,117 @@ don't say one, and the tool then says the temperature and both storage times.
   `other` ([NLU.md](NLU.md), "Food-safety questions"). Until then those six never reach `food_safety`.
 - **Not checked here:** whether the blind sets hold food-safety questions that expect `chat` or nothing. They were not
   read. The next round should hold them out as usual and check any such case by its verdict.
+
+### FunctionGemma data v5 (28 November 2026, Mac M2): trained, not shipped
+
+**What data v5 adds**, on top of the TV-named lights and `food_safety` above (`TrainingData.dataV5`, one kind each, so
+the dev split scores them apart):
+- `routine_words`: questions and statements with a routine's words that run no routine. "What time have I got to be up
+  tomorrow" reads the alarms out, "alright, I'm up" stops the alarm, "how much sleep does a teenager need" is `chat`,
+  and "tomorrow is a new day" or "I'll go to bed in a bit" is `none`. "A new day, let's go" no longer runs Good morning.
+- `lights_except_long`: "everything except" in homes with five or more rooms, one or two kept, four to six calls.
+- `schema_only`: requests that tempt an action or argument the tools lack. "Stop the pasta timer" is
+  `timer action=cancel`. "Reset the timer to ten minutes" is cancel then start. "What reminders have I got for tomorrow"
+  is `reminder action=list`. Pausing or extending a timer, moving or snoozing a reminder, and "run goodnight at ten" get
+  a question back ("I can only run a routine now. Shall I run Goodnight now?").
+- `device_number`: a number for a device no generated home has ("set the heating to 21", "thermostat to 19 please",
+  "preheat the oven to two hundred"). The answer is `ask(I can't control the heating. I can do the lights, …)`, never
+  the TV. `unsupported` ("start the dishwasher") now gets the same `ask(...)` instead of `chat`, which the app looked up.
+- `remark_v5`: remarks, complaints about another time, and reported or refused wishes about the lights, the TV and
+  other devices, all `none`. This mirrors the command model's iteration 13 (docs/NLU.md). A complaint about now
+  ("it's a bit dark in the X", `lights_indirect`) stays a request.
+
+`TrainingDataTest.dataV5TeachesItsKindsWithTheToolsOwnActionsOnly` checks every call of every kind against the tools'
+schemas: only declared arguments, only listed enum values. It also checks that no routine word runs a routine and that
+no thermostat or degrees request goes to the TV.
+
+**Counts** (24,000 training requests, seed 1; 1,500 dev, seed 2). Held out: the built-in cases, blind sets 1–3 and
+`nlu/data/tv-names-test.json`, 2,068 dropped as evaluation requests. Blind set 4 was being written and was not in the
+tree, so it is **not** held out: whoever scores it should check its requests against this training data.
+
+| | data v4 | data v5 |
+|---|---|---|
+| Calls | 16,537 (68.9%) | 16,062 (66.9%) |
+| `none` | 3,736 (15.6%) | 4,116 (17.1%) |
+| `ask(...)` | 1,898 (7.9%) | 2,298 (9.6%) |
+| `chat` | 1,320 (5.5%) | 1,057 (4.4%) |
+| `reply` | 509 (2.1%) | 467 (1.9%) |
+
+New kinds in the training file: `food_safety` 693, `remark_v5` 486, `routine_words` 356, `device_number` 243,
+`schema_only` 239, `lights_except_long` 221 (`lights_except` 874), `tv_named_lights` 146.
+
+**Training:** round 4's command exactly (`runs/start-fg-v5.sh`), under the GPU lock: 750 steps, 164 minutes, 13.1 s a
+step, 4.2–4.4 GB of MPS memory, 10.2 GB peak footprint, no skipped steps, final loss about 0.01. Conversion with
+`--prefill 32,64,128,256`: 1.3 minutes, 8.8 GB peak. The file is
+`runs/fg-v5-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes (the same size and layout as v4),
+SHA-256 `3b646a2a2a6daaa084dff7374b6e47079948db2d9598ba1fbfcff23e845e57c0`.
+
+**Dev** (`dev_eval.py`, exact / same outcome):
+
+| | fg-v4 | **fg-v5** |
+|---|---|---|
+| v5 dev split (1,500) | 89.5% / 91.9% | **97.9% / 99.4%** |
+| … `routine_words` (22) | 59% / 59% | **100% / 100%** |
+| … `lights_except_long` (18) | 72% / 83% | **94% / 100%** |
+| … `schema_only` (15) | 13% / 13% | **100% / 100%** |
+| … `device_number` (15) | 0% / 13% | **100% / 100%** |
+| … `remark_v5` (29) | 79% / 79% | **100% / 100%** |
+| … `tv_named_lights` (13) | 38% / 46% | **92% / 92%** |
+| … `food_safety` (41) | 0% / 0% | **93% / 100%** |
+| v4 dev split (1,500) | **97.5% / 99.1%** | 96.5% / 98.1% |
+
+Every v5 target category improves. On the v4 split, 12 of fg-v5's misses are `unsupported`, which v4 expected as `chat`
+and v5 answers with a question by design. The rest are mostly routine greetings answered with a scene the home does not
+have ("we're going to bed" → `activate_scene scene=Bed`, "I'm going to sleep" → `scene=Sleep`, "morning, house" →
+`scene=Morning`), and "night night, all the lights off please" as a Goodnight scene.
+
+**llmeval**, fg-v4 and fg-v5 under the same scorer (data-v4 judging, `food_safety` registered), the same veto and the
+same command model in front: iteration 13 from this branch, docs/NLU.md. Mac M2, CPU. Right / wrong actions / rest:
+
+| | fg-v4 (`bc604ded…`) | fg-v5 (`3b646a2a…`) |
+|---|---|---|
+| Built-in 604, model alone | 534 / 4 / 66 | **549** / 4 / **51** |
+| **Built-in 604, whole stack** | 580 / **0** / 24 | **589** / 1 / **14** |
+| Blind set 2 (154), model alone | **131 / 3** / 20 | 126 / 6 / 22 |
+| Blind set 2 (154), whole stack | 135 / 6 / 13 | **138 / 4 / 12** |
+| Blind set 3 (197), model alone | **153 / 7 / 37** | 149 / 8 / 40 |
+| Blind set 3 (197), whole stack | **164 / 6 / 27** | 159 / 9 / 29 |
+| **Blind sets 2 + 3, whole stack** | **299 / 12** | 297 / 13 |
+| Malformed (refused, nothing done), built-in alone / blind set 3 alone | 10 / 7 | **3 / 5** |
+| TV names (27), model alone / whole stack | 22 / 0, 27 / 0 | 26 / 1, 27 / 0 |
+| Remarks dev list (122, `nlu/data/remarks-dev.json`), whole stack | **117 / 5** | 115 / 7 |
+
+The blind sets were run for these totals only, once each (no failure read). They have now been used four times
+(eval-blind2/README.md, eval-blind3/README.md).
+
+**Decision: not shipped; fg-v4 stays pinned in `ModelCatalog.COMMAND`.** The bar was the whole stack at least as good
+as v4 on the built-in cases, and not worse on blind sets 2 and 3 combined. v5 gets 9 more built-in cases right but
+adds a wrong action there (589 / 1 against 580 / 0), and on blind sets 2 and 3 it is worse on both counts (297 / 13
+against 299 / 12: blind set 2 better, blind set 3 worse).
+
+What v5 fixes, on the built-in cases (which may be read):
+- the routine-word wrong actions are gone ("what time do I have to get up", "ok I'm up");
+- invented actions are gone with the model alone: `timer action=stop` and `reminder action=stop/clear` (malformed 10 → 3);
+- "and the garage?" and the "except" answer that switched off a kept room.
+
+What it gets newly wrong, on the built-in and non-blind sets:
+- "night night" activates Movie Night. This one survives into the whole stack: the command model passes it on as `other`.
+- Model alone, "put the house to bed" turns every light on, and "remind me at 6:15 to start dinner" runs the Dinner scene.
+- Model alone on the TV-names home, "switch the TV off" turns off the TV lights group. In the whole stack the command
+  model answers it first.
+- On the remarks dev list, "the X is way brighter than the old one" is dimmed. Both versions turn on the lights for
+  "honestly the X is dark even with every light on".
+
+**For data v6:**
+- Routine greetings with a scene word in the home must still run the routine ("night night", "we're going to bed",
+  "I'm going to sleep", "morning, house"), and never a scene the prompt does not list. The `routine_words` negatives
+  pushed v5 off `run_routine` and onto invented scenes.
+- More "the TV" alone in homes with a TV-named group, so that the group is only ever said with a light word.
+- Comparisons ("brighter than the old one") as remarks.
+- A new blind set to judge it, since sets 2 and 3 have now been used four times each.
+
+Reports are in `~/.cache/privateassistant-finetune/runs/llmeval5-fg-v{4,5}-*`, and the dev answers in
+`runs/fg-v5-dev{4,5}.txt` and `runs/fg-v4-dev5.txt`.
 
 ### Reply writer (26 November, night: Mac M2 and tablet)
 

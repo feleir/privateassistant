@@ -191,6 +191,10 @@ Data sets:
   templates and never trained on, but by the same author, so it is not independent; blind set 2
   is the real test. Two of its look-alikes failing in an intermediate run led to a generic hard
   positive ("don't turn off the X, turn off the Y"), not to its own phrasings.
+- **Remarks dev** (`nlu/data/remarks-dev.json` on the sample home, 50 templates → 122 cases): remarks, observations,
+  reported and refused wishes about the lights, the TV and other devices (98, nothing), and 24 look-alike requests.
+  Written for iteration 13 before its `REMARKS` templates and never trained on, but by the same author; not blind. Run
+  with `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/remarks-dev.json -Phome=sample`.
 - **Near names** (`nlu/data/near-names-test.json` on `nlu/data/near-names-home.json`, 8 cases): a home
   like the owner's, with a room "Bedroom" and a scene the owner spelled "beedrom". A room's exact name
   must beat a scene's close one ("set the bedroom to 30 percent") and a scene's exact name a room's
@@ -213,6 +217,93 @@ frozen), threshold **0.88**. Numbers without the language model: "handled" means
 acted (or answered) itself; everything else went to the language model. A **wrong action** is a
 handled case whose effect was not acceptable. The old rules are `FastPath`/`FollowUp` at commit
 c934546, run through the same harness.
+
+### Remarks and refused wishes as nothing (iteration 13, 28 November)
+
+**Problem.** Iteration 12 acted on remarks that ask for nothing. Three were found in the re-score of 28 November
+(docs/MODEL-PLAN.md, data v4): "the porch is really dark tonight" (brighter), "the galley gets so bright in the afternoon"
+(dimmer), "the kids want the canoe light purple but I said no" (purple). A held-out dev list written for this round,
+before its templates, shows the same: iteration 12 makes 12 wrong actions on its 98 remark cases.
+That list is `nlu/data/remarks-dev.json` (40 remark templates and 10 look-alike requests, 122 cases on the sample home).
+
+**Fix.** `templates.REMARKS`, 25 templates labelled `nothing`:
+- observations that say when, how often or in the past ("it's always dark in the X in winter", "the X gets so bright
+  after lunch", "the X was so dim at the party"), with a tag ("the X is so bright, isn't it"), or as a question ("why
+  is the X always so dim");
+- other people's wishes, reported or refused ("<person> wants the X red but I said no", "<person> likes the X blue",
+  "<person> keeps turning the X purple");
+- "I wouldn't switch off the TV yet", "I'd leave the X as it is";
+- things left on ("the X was on all night", "someone left the X on all day", the TV, other devices).
+
+A complaint about now with "too" stays a request: "it's too dark in the X" and "the X is way too bright" are built-in
+cases and lights_brighter / lights_dimmer templates. The remarks avoid "too" and the bare forms those templates already
+have.
+
+Like `EXCEPT_OTHER`, the remarks are **added on top from their own random stream** (`REMARK_COUNT = 600`, seed + 17,
+595 sentences after duplicates), with meaning-safe noise. So are as many again of the plain commands they look like:
+`REMARK_POSITIVE_COUNT = 1500` drawn from the lights on/off/brighter/dimmer/colour, scene and TV on/off/pause/volume
+intents' own templates (seed + 29), 1,393 sentences after duplicates. Iteration 12's food-safety templates
+(`FOOD_SAFETY_OTHER`, 591 `other` sentences) are trained for the first time. A check that rebuilds the data with the
+three counts at 0 finds every one of iteration 12's 88,086 sentences unchanged and in the same order (90,665 now).
+Same settings, seed 13. Validation 98.8 / 97.6 (iteration 12: 98.8 / 97.6), dev 98.8 / 97.6 (98.4 / 97.6); int8 and
+float agree on 566 of 568 parity sentences.
+
+**Variants discarded** (the rule since iteration 12: a known-good sentence moved below the threshold):
+
+| Variant | Change | Why discarded |
+|---|---|---|
+| a | 1,000 remarks, no plain commands | "turn the tv down" pressed the remote's Down key (a new wrong action on the dev list); "turn on beedrom" below 0.88 |
+| b | 600, the "I wouldn't turn …" templates at lower weight | "dim the lamp" no longer asks which lamp; "turn on cena romantica" passed on; "and then he said turn it off" no longer kept as said |
+| c, d | the "I wouldn't dim the X" template removed; 600 and 400 | "turn on beedrom" |
+| e | "I wouldn't turn off the X" removed for lights (kept for the TV) | "pause the TV" on the TV-names home |
+| f | e from another stream (seed + 19) | beedrom, cena romantica, "pause the TV", "switch off the lights in the TV room" |
+| g, h | e with 800 / 1,500 plain commands (seed + 23) | g: beedrom and the TV-room lights; h: cena romantica (0.67) |
+| j | e with 1,200 plain commands | beedrom (0.68 in the float model) |
+| **i** | **e with 1,500 plain commands from seed + 29** | **shipped** |
+
+In every failure the intent was right (0.93–1.00): what fell was the slot-tag confidence on the unusual name
+("beedrom", "cena romantica", "TV"), which moves between 0.5 and 0.98 from one retrain to the next. These sentences are on
+a knife edge in every iteration; the plain commands moved them up on average but did not take the chance out. i is the
+first variant to pass every test. It was then run on the sets below once.
+
+**Results** (before = iteration 12 with this branch's code; numbers without the language model; blind sets totals only):
+
+| Set | Passed, before → after | Wrong actions in-domain / do-nothing, before → after | Handled in-domain |
+|---|---|---|---|
+| eval/templates.json, 604 (now with 14 food-safety cases) | 511 → **516** | 0/0 → **0/0** | 84.4% → 85.3% |
+| hand-written test, 258 | 241 → **243** | 0/0 → **0/0** | 91.0% → 92.8% |
+| ask and nothing, 99 | 90 → **94** | 0/0 → **0/0** | 70.0% → 83.3% |
+| TV names, 27 | 27 → **27** | 0/0 → **0/0** | 100% → 100% |
+| near names, 8 | 8 → **8** | 0 → **0** | 100% → 100% |
+| **remarks dev list, 122** (98 remarks, 24 requests) | – | 0/12 → **0/2** | 95.8% → 95.8% |
+| blind set 1, 302 | 213 → **214** | 10/4 → **10/8** | 66.2% → 68.5% |
+| blind set 2, 154 | 125 → **127** | 0/5 → **0/4** | 75.8% → 76.8% |
+| blind set 3, 197 | 145 → **140** | 3/3 → **2/2** | 62.9% → 57.3% |
+
+On the remarks dev list the command model now declines 60 of the 98 remarks itself (iteration 12: 29) and passes 36 on,
+with no action. The two wrong actions left are both "she'd like the X a warmer white but it's fine as it is" (warm
+white); iteration 12 made them too, with 10 others ("the X has been darker since we changed the bulbs", "the X is really
+bright, isn't it", "my husband thinks the X is too harsh", "dad likes the tv up loud"). Its 24 requests ("dim the X",
+"pause the tv", "it's too bright in the X", "make the X red") are all right or passed on as before. "Turn the tv
+down" goes to the language model, as in iteration 12; it is not a template of any intent.
+
+**What it loses** (all to the language model, none a wrong action):
+- on the built-in cases, "turn on Movie Night", "ad milk to the shopping list", "tick off the butter" and "what do I
+  have to do";
+- on the hand-written set, "lamp in the Hall off" and "turn it down a little, the tv is too loud".
+
+**What it gains:**
+- on the built-in cases, four wake-up-light wordings, "get me up at quarter to seven", three list removals, "delete the
+  dentist reminder" and two list questions;
+- on the hand-written set, "candle light" in three rooms, "could the Hallway go green" and "lamp in the Bedroom/Dining
+  Room off";
+- on ask-and-nothing, the three unneeded questions on "don't leave the X on, switch it off" are gone.
+
+The six terse food-safety questions iteration 12 answered as the weather ("safe temperature for chicken", "pork
+temperature"…) are now `other` at 1.00 (they are close to the new templates, so this only shows the fix took). "Defrost
+the freezer" is now `other` too, so FunctionGemma answers it. Blind set 1 has 4 more wrong actions on do-nothing cases
+and blind set 3 5 fewer passes. These are totals only: no blind sentence or failure was read, and nothing was tuned on
+them. Across the three blind sets the wrong actions go from 25 to 26 and the passes from 483 to 481.
 
 ### "Everything except" and "the other rooms" passed on (iteration 12, shipped, 27 November)
 
@@ -247,7 +338,7 @@ The ask-and-nothing losses are questions or declines now passed on to the langua
 `TvNamedLightsTest` ("turn off the TV lights" is the TV group's lights). Two variants that also added acknowledgement
 templates were trained and discarded: each moved "dim the lamp" below the threshold.
 
-### Food-safety questions (for iteration 13; not trained yet, 28 November)
+### Food-safety questions (trained in iteration 13, 28 November)
 
 FunctionGemma learns a third kitchen tool, `food_safety`, in data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5
 (pending)"). Its questions are about safe cooking temperatures and how long food keeps in the fridge, in the freezer

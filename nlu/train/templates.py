@@ -689,6 +689,46 @@ FOOD_SAFETY_OTHER = [
     (1, "how do (i|you) know (when|if) (the |)" + _SAFE_FOOD + " (is|are) (cooked|done|safe|cooked through|off)"),
 ]
 
+# "Nothing" too, generated on top from their own random stream (generate.py, REMARK_COUNT) for iteration 13: remarks,
+# observations, complaints about another time and refused or reported wishes about the lights, the TV and other devices.
+# Iteration 12 acted on them (docs/MODEL-PLAN.md, the 28 November re-score: a remark about a dark room turned its lights
+# up). A complaint about now with "too" stays a request ("it's too dark in the X", "the X is way too bright", in
+# lights_brighter and lights_dimmer); these say when, how often, whose wish or that it was refused.
+_WHEN = "(in the evenings|in the mornings|by four|after lunch|at this time of year|in winter|in summer|most of the day|these days|when it rains|first thing|after dark|on sunny days|every afternoon)"
+_PAST = "(last night|yesterday|earlier|this morning|all week|at the party|when we moved in|on sunday|over christmas|this afternoon)"
+_NO = "(but i said no|but no|but i said not tonight|but we're not doing that|and i said no|but i'm not changing it|but it's fine as it is|but i'm leaving it|no chance|but not tonight)"
+REMARKS = [
+    # Observations: when, how often, in the past, or with a tag.
+    (3, "it(s| is) (always |usually |often |so |really |)(dark|gloomy|dim|bright) in the [ROOM] " + _WHEN),
+    (2, "it (was|got|gets|has been|always gets|used to be|went) (so |really |very |pretty |quite |)(dark|gloomy|dim|bright) in the [ROOM] (" + _PAST[1:-1] + "|" + _WHEN[1:-1] + ")"),
+    (3, "(the |)[T] (is|are|gets|get|looks|look) (so |really |very |quite |)(bright|dark|dim|gloomy) " + _WHEN),
+    (2, "(the |)[T] (was|were|has been|have been|used to be|looked|seemed) (so |really |very |quite |)(bright|dark|dim|gloomy) (" + _PAST[1:-1] + "|)"),
+    (1, "(the |)[T] (is|are) (so |really |)(bright|dim|dark)(,|) (isn't it|aren't they|don't you think|right|huh|eh)"),
+    (1, "(the |)[T] (is|are) (lovely and|nice and|beautifully|perfectly|so nicely) (bright|dim|cosy|warm|soft)"),
+    (1, "the sun (makes|gets) the [ROOM] (so |really |)(bright|warm|glary) " + _WHEN),
+    (1, "(the |)[T] (has|have) been (so |really |)(dim|dark|gloomy|bright) since (we moved it|we changed the bulb|the power cut|last week|the summer)"),
+    (2, "(why|how come) (is|are) the [T] (always|still|) so (dim|dark|bright|gloomy) (lately|these days|at night|in the mornings|today|now|)"),
+    (1, "(why|how come) does the [ROOM] (always |)(get|look|feel) so (dark|dim|bright|gloomy) (in the evenings|at night|lately|in winter|)"),
+    # Wishes of other people, reported or refused.
+    (3, "<PER> (wants|wanted|would like|asked for|keeps asking for|is begging for|keeps wanting) the [T] [COL] (" + _NO[1:-1] + "|)"),
+    (2, "<PER> (likes|loves|prefers|hates) the [T] [COL]"),
+    (2, "<PER> (likes|prefers|loves) the [T] (really |nice and |quite |)(dim|bright|low|warm|cosy|dark)"),
+    (2, "<PER> (wants|wanted|would like) the [T] (brighter|dimmer|on|off|darker|warmer|cooler) " + _NO),
+    (1, "(someone|<PER>) (keeps|kept) (turning|making|setting) the [T] [COL]"),
+    (2, "the kids (want|wanted) the [TV] on (but it's bedtime|but no|but i said no|before school|all day|during dinner)"),
+    (2, "<PER> (wants|wanted|likes) the [TV] (louder|on|really loud|up loud|on all the time|on in the morning) (" + _NO[1:-1] + "|)"),
+    (1, "<PER> (wants|wanted) the <X> (on|off|up|down) (but i said no|but it's freezing|but it's too late|but no)"),
+    # Refused: "I wouldn't", "I'd leave".
+    (1, "i (wouldn't|would not|wouldnt|won't|shouldn't|would never|wouldn't ever) (turn|switch) (off|on) the [TV] (yet|just yet|if i were you|during the match|right now|)"),
+    (1, "i(d| would|'d) (leave|keep) the [T] (as it is|as they are|on|off|alone|like that) (if i were you|for now|)"),
+    # On all night, left on, running.
+    (2, "(the |)[T] (was|were|has been|have been|stayed) (on|left on) (all night|the whole night|all day|since this morning|all weekend|for hours) (again|)"),
+    (1, "(someone|<PER>) left the [T] on (all night|all day|again|for hours|all weekend)"),
+    (2, "(the |)[TV] (was|has been|stayed) on (all night|all day|since this morning|for hours|all evening|all afternoon) (again|)"),
+    (1, "(the |)<X> (was|has been|stayed|is) (on|running|left on) (all night|all day|for hours|since this morning) (again|)"),
+    (1, "(the |)<X> (is|was) so (loud|noisy|slow|hot)"),
+]
+
 # Openers of a correction: "no, I meant the bedroom".
 OOPS = ["no", "no", "nope", "no no", "sorry", "oops", "whoops", "actually", "wait", "hang on", "no sorry", "sorry no",
         "my mistake", "my bad", "no wait", "ah no"]
