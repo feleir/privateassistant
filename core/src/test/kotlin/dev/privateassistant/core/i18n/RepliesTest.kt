@@ -1,5 +1,9 @@
 package dev.privateassistant.core.i18n
 
+import dev.privateassistant.core.CookingTimes
+import dev.privateassistant.core.FoodSafety
+import dev.privateassistant.core.KitchenUnits
+import dev.privateassistant.core.WeatherProvider
 import java.io.InputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,6 +42,31 @@ class RepliesTest {
             assertTrue(extra.isEmpty(), "$id uses $extra, which ${family.prefix} does not pass")
         }
         for (family in families) assertTrue(english.keys.any { it.startsWith(family.prefix + ".") }, "${family.prefix} has no reply")
+    }
+
+    /** The families' replies are exactly the tables' entries: none missing, none left over from an entry removed. */
+    @Test
+    fun theTablesAndTheirFamiliesMatch() {
+        fun entries(family: ReplyFamily) = english.keys.filter { it.startsWith(family.prefix + ".") }.map { it.removePrefix(family.prefix + ".") }.toSet()
+
+        val skies = (0..100).map(WeatherProvider::skyOf).toSet()
+        assertEquals(skies, entries(Say.Weather.sky))
+        assertEquals(KitchenUnits.units.map { it.key }.toSet(), entries(Say.Kitchen.unit))
+        assertEquals(CookingTimes.foods.flatMap { f -> listOf(f.key) + f.styles.map { "${f.key}.$it" } }.toSet(), entries(Say.Kitchen.cooking))
+        for (f in CookingTimes.foods) for (alias in f.styleAliases.values) assertTrue(alias in f.styles, "${f.key}: $alias")
+
+        val questions = listOf("temperature", "fridge", "freezer", "left_out")
+        val safety = entries(Say.Kitchen.safety)
+        for (f in FoodSafety.foods) {
+            assertTrue("${f.key}.name" in safety, "${f.key} has a name")
+            assertTrue(listOf(f.temperature, f.fridge, f.freezer).any { it != null }, "${f.key} says something")
+        }
+        val known = FoodSafety.foods.flatMap { f -> listOf("${f.key}.name") + questions.map { "${f.key}.$it" } }.toSet()
+        assertTrue((safety - known).isEmpty(), "replies for no food: ${safety - known}")
+        // A food with its own left-out sentence does not also get the 2-hour rule, and the others have none of their own.
+        assertEquals(setOf("bread.left_out"), safety.filter { it.endsWith(".left_out") }.toSet())
+        assertEquals("Shop-bought bread keeps 14 to 18 days at room temperature.", FoodSafety.find("bread")!!.leftOut)
+        assertNull(FoodSafety.find("butter")!!.leftOut)
     }
 
     @Test
