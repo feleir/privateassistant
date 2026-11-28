@@ -214,6 +214,9 @@ which writes `llmeval/build/reports/lookup-replay.md`.
   `request_tokens` and `answer_tokens` in `meta`. `llmeval/tools/lookup_top3.py` fetches the responses (8 s apart,
   stopping at a 429) and makes the answers with a running `llama-server`.
 - `theSavedResponsesNeedAtMostTwoRequests` runs with the normal tests.
+- **talker-v2** (docs/TALKER.md, "The fine-tune, round 2"): its answers are `llmeval/tools/general-questions-talker-v2-answers.jsonl`.
+  On the ranked column it has the same 11.7 right (4 gained, 4 lost), 4.0 other text spoken instead of 9.0, and 0.3 wrong
+  facts instead of 1.0. Add `--rerun` when only `LOOKUP_REPLAY` changes, or Gradle reports the previous replay.
 
 **Still to check on the tablet:**
 - a lookup's `Voice` line, and `adb logcat` for the one request;

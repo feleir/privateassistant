@@ -164,6 +164,7 @@ The talker (docs/TALKER.md) is fine-tuned on its two jobs in the exact text the 
 | `talker_teacher.py`, `talker_teacher.sh` | A local teacher, Qwen's own Qwen3-4B GGUF (Apache 2.0; `TEACHER=` another GGUF, e.g. Qwen3-8B, which wrote the first 14 articles' questions) in llama-server on Metal under the GPU lock: 3 reply candidates per case; 3 answered and 3 unanswered questions per article; a judge ("does this text answer this question?"). |
 | `talker_pairs.py` | Question + text pairs and their labels: own (answer), nearmiss (same subject, decline only when the judge agrees), other (another category's article, decline), search (the local search's top hit, labelled by the judge); recases the teacher's lower-case answers from the summary. |
 | `talker_data.py` | The training rows (`prompt`, `target` ending in `<|im_end|>`) read by `train.py`; the instruction texts are read from the Kotlin sources. Acknowledgements ("thanks") get "You're welcome." with no results. |
+| `talker_round2.py` | Round 2's lookups: every intro as the app reads it (the first paragraph without brackets), round 1's lookups rewritten to it, subjects with a same-name page (film, adaptation, company, product, game) or a broader page, number articles, the local top-3 search ranked as `LookupRanking` ranks, and the labels from the judge. |
 | `talker_train.sh` | `train.py` LoRA under the GPU lock, then `talker_convert.sh`. |
 | `talker_convert.sh` | Merged checkpoint → GGUF Q8_0 with llama.cpp b12756's `convert_hf_to_gguf.py`; leaves out the tied `lm_head.weight`, so the file has Qwen's 310 tensors and size. |
 | `talker_eval.py`, `talker_score.py`, `talker_evaluate.sh` | The app's prompts and sampler through llama-server's raw `/completion`; the fixture (3 runs), `ReplyCases` (`llmeval --writer --llama-url`), and the dev splits, scored by the app's guards. |
@@ -239,6 +240,58 @@ finetune/talker_convert.sh $T/runs/talker-v1/step-300/merged $T/runs/talker-v1/s
 - **Training:** 3,871 rows, 484 steps, 21.3 s a step, 2 h 52 min, 4.0–5.5 GB of MPS memory.
 - **Conversion:** under a minute; 639,446,976 bytes.
 - **Results:** docs/TALKER.md, "The fine-tune, round 1".
+
+**Round 2 (28 November): `talker-v2.gguf`**. The lookups are moved to the text the app now sends (the intro's first
+paragraph without brackets) and extended with related but wrong pages and number questions; the replies are round 1's.
+Same tools, teacher and dump shards as round 1 (re-downloaded the same way when deleted). Wikipedia's API is not called.
+`talker_round2.py`'s seeds are fixed in the code: bases 7, pairs 5, one own answer in 6 judged, new subjects' dev
+split by `crc32(title) % 10 == 0`, round 1's dev titles reproduced (seed 1).
+
+```
+T=~/.cache/privateassistant-finetune/talker; D=$T/data
+# 1. every intro in the four shards, as WikipediaSearch.introText makes it (539,237)
+$T/data-venv/bin/python -I finetune/talker_round2.py intros $D/r2-intros.jsonl $T/wiki-dump/train-000{00,01,03,17}.parquet
+# 2. round 1's checked lookups on the new text: kept, or answers on a changed text to judge again
+python3 -I finetune/talker_round2.py transform $D/r2-intros.jsonl $D/lookups-checked.jsonl $D/r2-keep.jsonl $D/r2-rejudge.jsonl
+# 3. subjects with a same-name page (film, adaptation, company, product, game) or a broader page; number articles
+python3 -I finetune/talker_round2.py bases $D/r2-intros.jsonl $D/wiki-articles.jsonl $D/r2-bases.jsonl $D/r2-numbers.jsonl --bases 260 --numbers 200
+# 4. the teacher under the GPU lock: questions, number questions, the pairs (and the local top-3 search), the judge
+TEACHER=$T/teacher/Qwen3-4B-Q4_K_M.gguf CTX=8192 finetune/talker_teacher.sh \
+    questions $D/r2-bases.jsonl $D/r2-bases-q.jsonl \
+    numbers $D/r2-numbers.jsonl $D/r2-numbers-q.jsonl \
+    sh "python3 -I finetune/talker_round2.py pairs $D/r2-intros.jsonl $D/r2-bases-q.jsonl $D/r2-numbers-q.jsonl \
+          $D/wiki-questions-out.jsonl $D/lookups-checked.jsonl $D/r2-pairs.jsonl \
+          --corpus $D/wiki-articles.jsonl --corpus $D/wiki-articles.jsonl.corpus --search 900 &&
+        cat $D/r2-rejudge.jsonl $D/r2-pairs.jsonl > $D/r2-judge-in.jsonl" - \
+    judge $D/r2-judge-in.jsonl $D/r2-judge-out.jsonl
+# 5. labels, the app's guard, training rows (capped per kind), merged with round 1's replies and acknowledgements
+python3 -I finetune/talker_round2.py assemble $D/r2-judge-out.jsonl $D/r2-pairs.jsonl.own $D/r2-keep.jsonl $D/r2-lookups.jsonl
+llmeval/build/install/llmeval/bin/llmeval --check-lookups $D/r2-lookups.jsonl --out $D/r2-lookups-checked.jsonl
+python3 -I finetune/talker_data.py lookups $D/r2-lookups-checked.jsonl $D/r2-lookup-train.jsonl $D/r2-lookup-dev.jsonl --max-other 150 \
+    --caps "answer own 700,answer rejudge 507,decline samename 550,decline search 450,decline nearmiss 400"
+python3 -I finetune/talker_data.py merge $D/talker-train-r2.jsonl $D/reply-train.jsonl $D/ack-train.jsonl $D/r2-lookup-train.jsonl
+# 6. round 1's recipe (seed 0, train.py's default), then GGUF Q8_0
+finetune/talker_train.sh $D/talker-train-r2.jsonl $T/runs/talker-v2
+# 7. evaluation as round 1, on the new dev split, with the replay's answers; v1 on the same dev split
+LOOKUP_DEV=$D/r2-lookup-dev.jsonl finetune/talker_evaluate.sh $T/runs/talker-v2.gguf talker-v2 8195
+PARTS=lookupdev LOOKUP_DEV=$D/r2-lookup-dev.jsonl finetune/talker_evaluate.sh $T/runs/talker-v1.gguf v1-r2dev 8194
+~/.cache/privateassistant-finetune-venv/bin/python finetune/talker_latency.py $T/eval/writer-final/writer-cases.json $T/eval/writer-talker-v2/writer-cases.json
+cp $T/eval/talker-v2-top3-answers.jsonl llmeval/tools/general-questions-talker-v2-answers.jsonl
+LOOKUP_REPLAY=$PWD/llmeval/tools/general-questions-talker-v1-answers.jsonl ./gradlew :llmeval:test --tests '*LookupReplayTest*' --rerun
+cp llmeval/build/reports/lookup-replay.md replay-v1.md     # then the same with ...-talker-v2-answers.jsonl -> replay-v2.md
+python3 -I finetune/talker_score.py replay replay-v1.md replay-v2.md
+```
+
+(`--rerun`: Gradle does not see a changed `LOOKUP_REPLAY` and would otherwise report the previous replay.)
+
+**Measured, round 2 (28 November), on the M2:**
+- **Teacher (Qwen3-4B):**
+  - 390 articles' questions: 35 min;
+  - 200 articles' number questions: 11 min;
+  - 4,842 judge calls: 92 min.
+- **Training:** 5,085 rows, 636 steps, 16.0 s a step, 2 h 50 min, 3.5–4.9 GB of MPS memory.
+- **Conversion:** under a minute; 639,446,976 bytes, SHA-256 `6ebaac3f…920b`.
+- **Results:** docs/TALKER.md, "The fine-tune, round 2".
 
 ## Commands
 
