@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  On-screen text (docs/I18N-PLAN.md, step 0.3), one block per Kotlin file, keys prefixed with the file's name.
+  English is the only language for now. Spoken replies are not here: they belong to the replies catalogue (step 0.4).
+-->
+<resources>
+    <!-- Shared by the files below: words quoted on screen (a wake phrase, what was heard). -->
+    <string name="shared_b_quoted">“%1$s”</string>
+
+    <!-- ui/SettingsNav.kt: the five groups (title, what each holds) and every page's title. -->
+    <string name="settingsnav_overview">Overview</string>
+    <string name="settingsnav_overview_holds">What needs you</string>
+    <string name="settingsnav_your_home">Your home</string>
+    <string name="settingsnav_your_home_holds">Rooms, lights, TV, routines</string>
+    <string name="settingsnav_voice">Voice</string>
+    <string name="settingsnav_voice_holds">Wake phrase, speech</string>
+    <string name="settingsnav_display">Display</string>
+    <string name="settingsnav_display_holds">Theme, screen saver, weather</string>
+    <string name="settingsnav_tablet">Tablet &amp; privacy</string>
+    <string name="settingsnav_tablet_holds">Home screen, PIN, downloads</string>
+    <string name="settingsnav_section_rooms">Rooms</string>
+    <string name="settingsnav_section_lights">Lights</string>
+    <string name="settingsnav_section_tv">TV</string>
+    <string name="settingsnav_section_tv_apps">TV apps</string>
+    <string name="settingsnav_section_routines">Routines</string>
+    <string name="settingsnav_section_tablet_room">This tablet\'s room</string>
+    <string name="settingsnav_section_units">Units and clock</string>
+    <string name="settingsnav_section_wake_phrase">Wake phrase</string>
+    <string name="settingsnav_section_teach_wake">Teach it your voice</string>
+    <string name="settingsnav_section_speech">Speech</string>
+    <string name="settingsnav_section_heard">What I heard</string>
+    <string name="settingsnav_section_home_layout">Home layout</string>
+    <string name="settingsnav_section_voice_feedback">Voice feedback</string>
+    <string name="settingsnav_section_screen_saver">Screen saver</string>
+    <string name="settingsnav_section_weather">Weather</string>
+    <string name="settingsnav_section_pin">PIN for Settings</string>
+    <string name="settingsnav_section_privacy">Privacy</string>
+    <string name="settingsnav_section_downloads">Downloads</string>
+    <string name="settingsnav_section_advanced">Advanced</string>
+    <!-- Overview's permission card; %1$s is the routine's name. -->
+    <string name="settingsnav_dnd_title">Allow Do Not Disturb access</string>
+    <string name="settingsnav_dnd_detail">%1$s silences the tablet overnight; Android needs your permission once.</string>
+    <string name="settingsnav_dnd_allow">Allow</string>
+    <!-- Overview's heading. -->
+    <string name="settingsnav_everything_working">Everything is working</string>
+    <plurals name="settingsnav_things_need_you">
+        <item quantity="one">%d thing needs you</item>
+        <item quantity="other">%d things need you</item>
+    </plurals>
+    <!-- The routines in a word. -->
+    <string name="settingsnav_routines_none">None yet</string>
+    <plurals name="settingsnav_routines_all_on">
+        <item quantity="one">All %d on</item>
+        <item quantity="other">All %d on</item>
+    </plurals>
+    <string name="settingsnav_routines_all_off">All off</string>
+    <!-- %1$d of %2$d routines are on. -->
+    <string name="settingsnav_routines_some_on">%1$d of %2$d on</string>
+
+    <!-- ui/Health.kt: each status row's name, its state in a word or two, its sentence and its action. -->
+    <string name="health_glance_on">On</string>
+    <string name="health_glance_waiting">Waiting</string>
+    <string name="health_glance_not_set_up">Not set up</string>
+    <string name="health_glance_not_working">Not working</string>
+    <string name="health_action_open">Open</string>
+    <string name="health_action_fix">Fix</string>
+    <string name="health_action_pair">Pair</string>
+    <string name="health_action_turn_on">Turn on</string>
+    <string name="health_action_change">Change</string>
+    <string name="health_action_set_up">Set up</string>
+    <string name="health_action_details">Details</string>
+    <string name="health_tv">TV</string>
+    <string name="health_tv_not_paired_detail">Not paired yet.</string>
+    <string name="health_tv_not_paired">Not paired</string>
+    <string name="health_tv_connected_detail">Connected.</string>
+    <string name="health_tv_connected">Connected</string>
+    <string name="health_tv_refused_detail">The TV no longer accepts this tablet. Pair it again.</string>
+    <string name="health_tv_refused">Not paired any more</string>
+    <string name="health_tv_silent_detail">Not answering right now. It may be switched off.</string>
+    <string name="health_tv_silent">Off or asleep</string>
+    <string name="health_voice">Voice</string>
+    <string name="health_voice_off_detail">Off. Touch and typing still work.</string>
+    <string name="health_voice_off">Off</string>
+    <string name="health_voice_no_mic_detail">This app is not allowed to use the microphone.</string>
+    <string name="health_voice_no_mic">No microphone</string>
+    <string name="health_voice_downloading_detail">Speech models are downloading.</string>
+    <string name="health_voice_downloading">Downloading</string>
+    <string name="health_voice_not_installed_detail">Speech models are not installed.</string>
+    <string name="health_voice_not_installed">Not installed</string>
+    <string name="health_voice_mic_busy_detail">Another app is using the microphone, so this app hears only silence. Turn off Alexa hands-free in the tablet\'s settings.</string>
+    <string name="health_voice_mic_busy">Microphone busy</string>
+    <!-- %1$s is the wake phrase. -->
+    <string name="health_voice_listening_for">Listening for “%1$s”.</string>
+    <string name="health_voice_tap_detail">Tap the microphone to talk.</string>
+    <string name="health_voice_tap">Tap to talk</string>
+    <string name="health_home_screen">Home screen</string>
+    <string name="health_home_this_app_detail">This app is the tablet\'s home screen.</string>
+    <string name="health_home_this_app">This app</string>
+    <string name="health_home_other_app_detail">Another app is the tablet\'s home screen. Voice cannot start after a restart unless this is the home screen.</string>
+    <string name="health_home_other_app">Another app</string>
+    <string name="health_lights">Lights</string>
+    <string name="health_lights_not_set_up_detail">Not set up yet.</string>
+    <plurals name="health_lights_connected_detail">
+        <item quantity="one">%d light connected.</item>
+        <item quantity="other">%d lights connected.</item>
+    </plurals>
+    <plurals name="health_lights_count">
+        <item quantity="one">%d light</item>
+        <item quantity="other">%d lights</item>
+    </plurals>
+    <string name="health_lights_none_answering_detail">None of the lights is answering. The tablet may be too far from the nearest light.</string>
+    <string name="health_lights_not_answering">Not answering</string>
+    <!-- %1$s: up to three light names, then how many more (%2$d). -->
+    <plurals name="health_lights_names_and_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <!-- %1$s: the silent lights' names. -->
+    <string name="health_lights_no_signal_detail">No signal from %1$s. Check the wall switch.</string>
+    <!-- %1$d of %2$d lights answer. -->
+    <string name="health_lights_some_answering">%1$d of %2$d answering</string>
+    <string name="health_lights_no_bluetooth_detail">This app is no longer allowed to use Bluetooth.</string>
+    <string name="health_lights_no_bluetooth">No Bluetooth</string>
+    <string name="health_lights_bluetooth_off_detail">Bluetooth is turned off on this tablet.</string>
+    <string name="health_lights_bluetooth_off">Bluetooth off</string>
+    <string name="health_lights_connecting_detail">Connecting to the lights…</string>
+    <string name="health_lights_connecting">Connecting</string>
+    <string name="health_lights_damaged_detail">The saved lights setup is damaged. Remove it and add it again.</string>
+    <string name="health_lights_damaged">Setup damaged</string>
+    <string name="health_lights_not_responding_detail">Lights are not responding. The tablet may be too far from the nearest light.</string>
+    <!-- Home's fault line. %1$s is the fault's sentence; %2$d how many more faults there are. -->
+    <string name="health_fault_lights_unreachable">Lights unreachable. %1$s</string>
+    <plurals name="health_fault_lights_unreachable_more">
+        <item quantity="one">Lights unreachable. %1$s And %2$d more.</item>
+        <item quantity="other">Lights unreachable. %1$s And %2$d more.</item>
+    </plurals>
+    <plurals name="health_fault_and_more">
+        <item quantity="one">%1$s And %2$d more.</item>
+        <item quantity="other">%1$s And %2$d more.</item>
+    </plurals>
+    <string name="health_weather">Weather</string>
+    <!-- %1$s is the time of the forecast. -->
+    <string name="health_weather_last_forecast">Last forecast at %1$s.</string>
+    <string name="health_weather_no_location_detail">No location yet.</string>
+    <string name="health_weather_no_location">No location</string>
+    <!-- %1$s: the place; %2$s: health_weather_last_forecast. -->
+    <string name="health_weather_showing_detail">Showing %1$s. %2$s</string>
+    <string name="health_weather_your_location_lower">your location</string>
+    <string name="health_weather_your_location">Your location</string>
+    <!-- %1$s: health_weather_last_forecast. -->
+    <string name="health_weather_retrying_detail">Can\'t reach the weather service right now; retrying. %1$s</string>
+    <string name="health_weather_kept">Last forecast kept</string>
+    <string name="health_weather_failed_detail">Can\'t reach the weather service. Check the internet connection.</string>
+    <string name="health_weather_failed">Can\'t connect</string>
+    <string name="health_weather_getting_detail">Getting the forecast…</string>
+    <string name="health_weather_getting">Getting forecast</string>
+
+    <!-- ui/SettingsScreen.kt: the Settings frame, Overview, Your home, Voice, Display and Tablet & privacy. -->
+    <string name="settingsscreen_title">Settings</string>
+    <string name="settingsscreen_units">Units</string>
+    <string name="settingsscreen_clock">Clock</string>
+    <string name="settingsscreen_at_a_glance">At a glance</string>
+    <!-- %1$s: the day and time of the next routine. -->
+    <string name="settingsscreen_routines_next">Next: %1$s</string>
+    <!-- What TalkBack says a tap on a tile does; %1$s is the tile's name. -->
+    <string name="settingsscreen_open">Open %1$s</string>
+    <string name="settingsscreen_rooms_none">No lights yet</string>
+    <plurals name="settingsscreen_rooms">
+        <item quantity="one">%d room</item>
+        <item quantity="other">%d rooms</item>
+    </plurals>
+    <string name="settingsscreen_tv_apps_none">None yet</string>
+    <plurals name="settingsscreen_tv_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="settingsscreen_whole_home">Whole home</string>
+    <string name="settingsscreen_tablet_room_hint">Used when you don\'t name a room</string>
+    <string name="settingsscreen_tablet_room_note">“Turn on the lights” with no room named means this room.</string>
+    <string name="settingsscreen_wake_switch">Listen for the wake phrase</string>
+    <string name="settingsscreen_wake_switch_hint">Off: the microphone is used only after you tap it.</string>
+    <string name="settingsscreen_follow_up">Listen for a follow-up</string>
+    <string name="settingsscreen_follow_up_hint">After an answer, keeps listening a few seconds so you can ask more without the wake phrase.</string>
+    <string name="settingsscreen_wake_phrase_hint">And how easily it wakes</string>
+    <string name="settingsscreen_teach_not_yet">Not yet</string>
+    <string name="settingsscreen_teach_taught">Taught</string>
+    <string name="settingsscreen_teach_again">Teach it again</string>
+    <string name="settingsscreen_teach_hint">If it doesn\'t wake when you say it</string>
+    <string name="settingsscreen_speech_hint">Recognition, the answering voice, interrupting it</string>
+    <string name="settingsscreen_heard_hint">What it heard, what it chose and what it did</string>
+    <string name="settingsscreen_theme">Theme</string>
+    <string name="settingsscreen_theme_automatic">Automatic</string>
+    <string name="settingsscreen_theme_automatic_note">Automatic is light in daylight and dark when it gets dark.</string>
+    <string name="settingsscreen_no_location">No location</string>
+    <string name="settingsscreen_home_layout_hint">What Home puts first</string>
+    <string name="settingsscreen_voice_feedback_hint">How the screen shows a request</string>
+    <string name="settingsscreen_screen_saver_hint">What the tablet shows when idle</string>
+    <string name="settingsscreen_pin_screen_lock">Screen lock</string>
+    <string name="settingsscreen_pin_off">Off</string>
+    <string name="settingsscreen_pin_on">On</string>
+    <string name="settingsscreen_privacy_value">On this tablet</string>
+    <string name="settingsscreen_privacy_hint">What uses the internet, and why</string>
+    <string name="settingsscreen_downloads_hint">Speech models, voice, fast language model</string>
+    <string name="settingsscreen_advanced_hint">Language model, assistant check, news feed, updates</string>
+    <string name="settingsscreen_run_setup">Run setup again</string>
+    <string name="settingsscreen_diagnostics_preparing">Preparing…</string>
+    <string name="settingsscreen_diagnostics_share">Share diagnostics</string>
+</resources>

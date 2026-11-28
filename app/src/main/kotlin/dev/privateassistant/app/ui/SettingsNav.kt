@@ -1,17 +1,26 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import dev.privateassistant.app.R
+
 /**
  * Settings in five groups, by who opens them and how often: [OVERVIEW] for "is everything all right?",
  * [HOME] and [DISPLAY] for the household, [VOICE] for both, and [TABLET] for whoever set the tablet up
  * (its technical pages sit behind Advanced there).
  */
-enum class SettingsGroup(val title: String, /** What the group holds, under its name in the list. */ val holds: String) {
-    OVERVIEW("Overview", "What needs you"),
-    HOME("Your home", "Rooms, lights, TV, routines"),
-    VOICE("Voice", "Wake phrase, speech"),
-    DISPLAY("Display", "Theme, screen saver, weather"),
-    TABLET("Tablet & privacy", "Home screen, PIN, downloads"),
+enum class SettingsGroup(@StringRes val titleRes: Int, /** What the group holds, under its name in the list. */ @StringRes val holdsRes: Int) {
+    OVERVIEW(R.string.settingsnav_overview, R.string.settingsnav_overview_holds),
+    HOME(R.string.settingsnav_your_home, R.string.settingsnav_your_home_holds),
+    VOICE(R.string.settingsnav_voice, R.string.settingsnav_voice_holds),
+    DISPLAY(R.string.settingsnav_display, R.string.settingsnav_display_holds),
+    TABLET(R.string.settingsnav_tablet, R.string.settingsnav_tablet_holds),
     ;
+
+    val title: String @Composable get() = stringResource(titleRes)
+    val holds: String @Composable get() = stringResource(holdsRes)
 
     /** The page the group opens on. */
     val page: SettingsSection get() = SettingsSection.entries.first { it.group == this && it.isGroupPage }
@@ -22,36 +31,38 @@ enum class SettingsGroup(val title: String, /** What the group holds, under its 
  * [TV]; the assistant bar opens [VOICE]; a health row opens its own page). Each is either a group's own
  * page or a page inside a group, reached from a row there; [back] steps out one level.
  */
-enum class SettingsSection(val title: String, val group: SettingsGroup, val isGroupPage: Boolean = false) {
-    STATUS("Overview", SettingsGroup.OVERVIEW, isGroupPage = true),
+enum class SettingsSection(@StringRes val titleRes: Int, val group: SettingsGroup, val isGroupPage: Boolean = false) {
+    STATUS(R.string.settingsnav_overview, SettingsGroup.OVERVIEW, isGroupPage = true),
 
-    HOME("Your home", SettingsGroup.HOME, isGroupPage = true),
-    ROOMS("Rooms", SettingsGroup.HOME),
-    LIGHTS("Lights", SettingsGroup.HOME),
-    TV("TV", SettingsGroup.HOME),
-    TV_APPS("TV apps", SettingsGroup.HOME),
-    ROUTINES("Routines", SettingsGroup.HOME),
-    TABLET_ROOM("This tablet's room", SettingsGroup.HOME),
-    UNITS("Units and clock", SettingsGroup.HOME),
+    HOME(R.string.settingsnav_your_home, SettingsGroup.HOME, isGroupPage = true),
+    ROOMS(R.string.settingsnav_section_rooms, SettingsGroup.HOME),
+    LIGHTS(R.string.settingsnav_section_lights, SettingsGroup.HOME),
+    TV(R.string.settingsnav_section_tv, SettingsGroup.HOME),
+    TV_APPS(R.string.settingsnav_section_tv_apps, SettingsGroup.HOME),
+    ROUTINES(R.string.settingsnav_section_routines, SettingsGroup.HOME),
+    TABLET_ROOM(R.string.settingsnav_section_tablet_room, SettingsGroup.HOME),
+    UNITS(R.string.settingsnav_section_units, SettingsGroup.HOME),
 
-    VOICE("Voice", SettingsGroup.VOICE, isGroupPage = true),
-    WAKE_PHRASE("Wake phrase", SettingsGroup.VOICE),
-    TEACH_WAKE("Teach it your voice", SettingsGroup.VOICE),
-    SPEECH("Speech", SettingsGroup.VOICE),
-    HEARD("What I heard", SettingsGroup.VOICE),
+    VOICE(R.string.settingsnav_voice, SettingsGroup.VOICE, isGroupPage = true),
+    WAKE_PHRASE(R.string.settingsnav_section_wake_phrase, SettingsGroup.VOICE),
+    TEACH_WAKE(R.string.settingsnav_section_teach_wake, SettingsGroup.VOICE),
+    SPEECH(R.string.settingsnav_section_speech, SettingsGroup.VOICE),
+    HEARD(R.string.settingsnav_section_heard, SettingsGroup.VOICE),
 
-    DISPLAY("Display", SettingsGroup.DISPLAY, isGroupPage = true),
-    HOME_LAYOUT("Home layout", SettingsGroup.DISPLAY),
-    VOICE_FEEDBACK("Voice feedback", SettingsGroup.DISPLAY),
-    SCREEN_SAVER("Screen saver", SettingsGroup.DISPLAY),
-    WEATHER("Weather", SettingsGroup.DISPLAY),
+    DISPLAY(R.string.settingsnav_display, SettingsGroup.DISPLAY, isGroupPage = true),
+    HOME_LAYOUT(R.string.settingsnav_section_home_layout, SettingsGroup.DISPLAY),
+    VOICE_FEEDBACK(R.string.settingsnav_section_voice_feedback, SettingsGroup.DISPLAY),
+    SCREEN_SAVER(R.string.settingsnav_section_screen_saver, SettingsGroup.DISPLAY),
+    WEATHER(R.string.settingsnav_section_weather, SettingsGroup.DISPLAY),
 
-    TABLET("Tablet & privacy", SettingsGroup.TABLET, isGroupPage = true),
-    PIN("PIN for Settings", SettingsGroup.TABLET),
-    PRIVACY("Privacy", SettingsGroup.TABLET),
-    DOWNLOADS("Downloads", SettingsGroup.TABLET),
-    ADVANCED("Advanced", SettingsGroup.TABLET),
+    TABLET(R.string.settingsnav_tablet, SettingsGroup.TABLET, isGroupPage = true),
+    PIN(R.string.settingsnav_section_pin, SettingsGroup.TABLET),
+    PRIVACY(R.string.settingsnav_section_privacy, SettingsGroup.TABLET),
+    DOWNLOADS(R.string.settingsnav_section_downloads, SettingsGroup.TABLET),
+    ADVANCED(R.string.settingsnav_section_advanced, SettingsGroup.TABLET),
     ;
+
+    val title: String @Composable get() = stringResource(titleRes)
 
     /** Where Back goes: a page to its group, a group to Overview, Overview out of Settings (null). */
     val back: SettingsSection?
@@ -73,20 +84,24 @@ data class NeedsYou(val title: String, val detail: String, val action: String, v
  * so they stay on their tile in neutral words. [doNotDisturbFor] names the routine that needs Do Not
  * Disturb access while Android has not given it, else null.
  */
-fun needsYou(health: List<HealthItem>, doNotDisturbFor: String?): List<NeedsYou> {
+fun needsYou(context: Context, health: List<HealthItem>, doNotDisturbFor: String?): List<NeedsYou> {
     val faults = outsideSettings(health).map { NeedsYou(it.name, it.detail, it.action, NeedsYou.Kind.FAULT, it.section) }
     val dnd = doNotDisturbFor?.let {
-        NeedsYou("Allow Do Not Disturb access", "$it silences the tablet overnight; Android needs your permission once.", "Allow", NeedsYou.Kind.PERMISSION, null)
+        NeedsYou(
+            context.getString(R.string.settingsnav_dnd_title),
+            context.getString(R.string.settingsnav_dnd_detail, it),
+            context.getString(R.string.settingsnav_dnd_allow),
+            NeedsYou.Kind.PERMISSION,
+            null,
+        )
     }
     return faults + listOfNotNull(dnd)
 }
 
 /** Overview's heading: the state in words rather than the page's name. */
-fun overviewHeading(needs: List<NeedsYou>): String = when (needs.size) {
-    0 -> "Everything is working"
-    1 -> "1 thing needs you"
-    else -> "${needs.size} things need you"
-}
+fun overviewHeading(context: Context, needs: List<NeedsYou>): String =
+    if (needs.isEmpty()) context.getString(R.string.settingsnav_everything_working)
+    else context.resources.getQuantityString(R.plurals.settingsnav_things_need_you, needs.size, needs.size)
 
 /**
  * One tile of Overview's at-a-glance grid: the value is the state ("8 lights", "Connected"); [detail] is a
@@ -95,17 +110,17 @@ fun overviewHeading(needs: List<NeedsYou>): String = when (needs.size) {
  */
 data class GlanceTile(val name: String, val value: String, val detail: String?, val section: SettingsSection, val attention: Boolean)
 
-fun glanceTiles(health: List<HealthItem>): List<GlanceTile> = health.map {
+fun glanceTiles(context: Context, health: List<HealthItem>): List<GlanceTile> = health.map {
     val attention = it.isProblem && it.showOnHome
     // "Not set up" says it all; only waiting and problems need their sentence.
     val explain = it.state == HealthItem.State.WAITING || (it.isProblem && !attention)
-    GlanceTile(it.name, it.glance, it.detail.takeIf { _ -> explain }, it.section, attention)
+    GlanceTile(it.name, it.glanceText(context), it.detail.takeIf { _ -> explain }, it.section, attention)
 }
 
 /** The routines in a word, for Overview and Your home. */
-fun routinesGlance(on: Int, total: Int): String = when {
-    total == 0 -> "None yet"
-    on == total -> "All $total on"
-    on == 0 -> "All off"
-    else -> "$on of $total on"
+fun routinesGlance(context: Context, on: Int, total: Int): String = when {
+    total == 0 -> context.getString(R.string.settingsnav_routines_none)
+    on == total -> context.resources.getQuantityString(R.plurals.settingsnav_routines_all_on, total, total)
+    on == 0 -> context.getString(R.string.settingsnav_routines_all_off)
+    else -> context.getString(R.string.settingsnav_routines_some_on, on, total)
 }

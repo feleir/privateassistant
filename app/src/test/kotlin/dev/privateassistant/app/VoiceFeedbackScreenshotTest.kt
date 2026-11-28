@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.app.ui.FOLLOW_UP_CUE
-import dev.privateassistant.app.ui.FOLLOW_UP_HINT
 import dev.privateassistant.app.ui.INTERRUPT_HINT
 import dev.privateassistant.app.ui.STOP_AND_LISTEN
 import dev.privateassistant.app.ui.label
@@ -69,6 +68,9 @@ import java.time.LocalDate
 class VoiceFeedbackScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** A string resource's English text (docs/I18N-PLAN.md, step 0.3), as the screen shows it. */
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
 
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private val graph get() = app.graph
@@ -401,7 +403,7 @@ class VoiceFeedbackScreenshotTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onAllNodesWithText("Voice")[0].performClick()
         compose.onNodeWithText("Listen for a follow-up").performScrollTo()
-        assertNotCut(compose.onNodeWithText(FOLLOW_UP_HINT, useUnmergedTree = true), "The follow-up hint")
+        assertNotCut(compose.onNodeWithText(str(R.string.settingsscreen_follow_up_hint), useUnmergedTree = true), "The follow-up hint")
         shot("70-voice-followup-setting-paper")
         compose.onNodeWithText("Listen for a follow-up").performClick()
         compose.waitForIdle()
