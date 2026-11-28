@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 class SpeechQueue(
     private val scope: CoroutineScope,
     private val voice: Voice,
+    /** Told when a part fails to play, by the failure's type only (never the text): Speaker logs it. */
+    private val log: (String) -> Unit = {},
     private val onStart: (String) -> Unit = {},
 ) : AnswerSpeech() {
     /** Where the parts are made and played: Speaker's voices, or a fake in tests. */
@@ -151,11 +153,31 @@ class SpeechQueue(
                         focused = true
                     }
                     onStart(part.text)
-                    attempt { voice.play(part) }
+                    play(part)
                 }
             } finally {
                 if (focused) voice.focus(false)
             }
+        }
+    }
+
+    /**
+     * Plays [part]. A part made ready that then fails to play (the audio track broke) is handed over again as plain
+     * text, which the voice says as it can, as it does a part it could not make: skipped, it left a hole in the answer,
+     * or the whole answer unsaid, without a word in the log.
+     */
+    private suspend fun play(part: Part) {
+        try {
+            voice.play(part)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            if (part.javaClass == Part::class.java) {
+                log("A plain part failed to play (${e.javaClass.name})")
+                return
+            }
+            log("A part failed to play (${e.javaClass.name}); saying it plainly")
+            attempt { voice.play(Part(part.text)) }
         }
     }
 

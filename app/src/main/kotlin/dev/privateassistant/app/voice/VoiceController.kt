@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -127,6 +128,8 @@ class VoiceController(
     private val choose: suspend (List<Hypothesis>, addressed: Boolean) -> Int = { _, _ -> 0 },
     /** Settings → Voice → "Keep a list of what I heard"; it keeps nothing while that is off. */
     private val heardLog: HeardLog? = null,
+    /** Says a whole reply, or why a spoken request came to nothing; the speaker's, or a list in tests. */
+    private val sayAloud: suspend (String) -> Unit = { speaker.speak(it) },
     private val handle: suspend (String) -> AssistantReply,
 ) {
     /** What was heard for the request being answered, for [heardLog]. */
@@ -327,13 +330,13 @@ class VoiceController(
     /** Typed input goes through the same path as speech. */
     fun submitText(text: String, speak: Boolean = false) {
         if (text.isBlank()) return
-        epoch++
+        val turn = ++epoch
         work?.cancel()
         // Typed text ends a spoken conversation; it never opens the microphone itself.
         followUpRequested = false
         followUpFence = 0L
         conversation.end()
-        work = scope.launch { respond(text.trim(), speak) }
+        work = scope.launch { respond(text.trim(), speak, turn = turn) }
     }
 
     /**
@@ -363,11 +366,26 @@ class VoiceController(
         log.add(HeardLog.entry(log.now, s.candidates, s.chosen, s.transcript.engine, s.transcript.androidError, s.followUp, reply, endedQuietly))
     }
 
-    private suspend fun respond(text: String, speak: Boolean, spoken: Spoken? = null) {
+    /**
+     * Answers [text], heard or typed, as the request of [turn] (the [epoch] it began in). Once a newer request, Stop or
+     * a tap has moved on ([epoch] changed), it leaves the phase, the screen and the follow-up window to that: it may
+     * finish only after the next request is under way, and on the microphone thread putting the phase back to idle
+     * dropped that request just after it was recognised, with nothing said.
+     */
+    private suspend fun respond(text: String, speak: Boolean, spoken: Spoken? = null, turn: Int = epoch) {
         val idlePhase = if (running) VoicePhase.IDLE else VoicePhase.OFF
+        val mine = turn
+        if (epoch != mine) {
+            Log.i(TAG, "Turn: ended without speaking (cancelled before it was answered)")
+            return
+        }
         clearJob?.cancel()
         var listeningOn = false
         var queue: SpeechQueue? = null
+        // Whether the request came to an end of its own (said, failed, or quiet on purpose), and else what it was
+        // doing when it was cancelled: for the log line.
+        var ended = false
+        var stage = "thinking"
         try {
             _state.update { it.copy(heard = text, reply = "", done = null, notice = null, slow = false) }
             setPhase(VoicePhase.THINKING)
@@ -379,12 +397,12 @@ class VoiceController(
             val started = System.nanoTime()
             // A spoken answer may be said while it is still being written (docs/TALKER.md, "Streaming into speech"): the
             // queue goes with the request, and the answer on screen grows as each part begins to play.
-            val mine = epoch
             var firstAudio = 0L
             queue = if (!speak) null else speaker.answerQueue(CoroutineScope(currentCoroutineContext())) { part ->
                 if (epoch == mine) {
                     if (firstAudio == 0L) {
                         firstAudio = System.nanoTime()
+                        stage = "speaking"
                         slowJob.cancel()
                         setPhase(VoicePhase.SPEAKING)
                     }
@@ -394,7 +412,11 @@ class VoiceController(
             val reply = try {
                 if (queue != null) withContext(queue) { handle(text) } else handle(text)
             } catch (e: CancellationException) {
-                throw e
+                // Stop, a tap or a new request: passed on. One thrown from below while this request is still wanted
+                // is a failure like any other; passed on, the request ended with nothing said and nothing logged.
+                if (!currentCoroutineContext().isActive) throw e
+                Log.e(TAG, "Request failed: ${e.javaClass.name} (a cancellation nobody asked for)")
+                null
             } catch (e: Exception) {
                 // Only the type: an exception message can quote the request.
                 Log.e(TAG, "Request failed: ${e.javaClass.name}")
@@ -404,9 +426,18 @@ class VoiceController(
                 loadingJob.cancel()
                 _state.update { it.copy(preparing = false) }
             }
-            if (reply == null) {
-                remember(spoken, null)
-                fail(Say.Voice.wentWrong())
+            if (epoch != mine) {
+                // Moved on while it was worked on (the request is normally cancelled then, and does not get here).
+                ended = true
+                Log.i(TAG, "Turn: ended without speaking (another request took over)")
+                return
+            }
+            if (reply == null || reply.text.isBlank()) {
+                // Nothing to say is never said as nothing: the failed sentence, aloud for a spoken request.
+                if (reply != null) Log.w(TAG, "Request failed: a blank reply from ${reply.route} (${reply.outcome})")
+                remember(spoken, reply)
+                ended = true
+                if (speak) failAloud(Say.Voice.wentWrong()) else fail(Say.Voice.wentWrong())
                 return
             }
             val answered = System.nanoTime()
@@ -414,7 +445,8 @@ class VoiceController(
                 // A follow-up the models found nothing to do for ("thanks", talk not meant for the tablet): the
                 // conversation ends without a word, and nothing is left on screen.
                 queue?.cancel()
-                Log.i(TAG, "Follow-up was not a request (${reply.route}, ${reply.outcome}); conversation ended")
+                ended = true
+                Log.i(TAG, "Follow-up: closed quietly (not a request: ${reply.route}, ${reply.outcome}); conversation ended")
                 remember(spoken, reply, endedQuietly = true)
                 _state.update { it.copy(heard = "", reply = "", done = null, slow = false) }
                 return
@@ -424,13 +456,15 @@ class VoiceController(
             val streamed = queue?.saidAnything == true
             _state.update { it.copy(reply = if (streamed) it.reply else reply.text, done = VoiceDone.of(reply), slow = false) }
             if (speak) {
+                stage = "speaking"
                 setPhase(VoicePhase.SPEAKING)
                 // The rest of a streamed answer, or (nothing streamed, or a reply other than what was being said) all of it.
                 val said = queue?.finish(reply.text) == true
                 _state.update { it.copy(reply = reply.text) }
-                if (!said) speaker.speak(reply.text)
+                if (!said) sayAloud(reply.text)
             }
             val spokeAt = System.nanoTime()
+            ended = true
             // Timings and lengths only: diagnostics must not carry what was said.
             Log.i(TAG, "Answered by ${reply.route} in ${(answered - started) / 1_000_000} ms" +
                 (if (firstAudio != 0L) ", first audio after ${(firstAudio - started) / 1_000_000} ms (streamed)" else "") +
@@ -451,11 +485,31 @@ class VoiceController(
         } finally {
             // Whatever ended the request (Stop, a failure, a new request), nothing more of its answer is said.
             queue?.cancel()
-            if (!listeningOn) followUpFence = 0L
-            // A new push-to-talk may already have moved on to listening; don't undo it. A follow-up window
-            // takes over from speaking on the microphone thread.
-            if (!listeningOn && (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING)) setPhase(idlePhase)
-            scheduleClear(answerClearMillis(spoken = speak, text = _state.value.reply, recommended = ::recommended))
+            // Cancelled (Stop, a tap, the wake phrase or speech over the answer, a new request): what it was doing only.
+            if (!ended) Log.i(TAG, "Turn: cancelled while $stage")
+            // Only while this is still the request in hand: a newer one owns the phase, the screen and the window.
+            if (epoch == mine) {
+                if (!listeningOn) followUpFence = 0L
+                // A new push-to-talk may already have moved on to listening; don't undo it. A follow-up window
+                // takes over from speaking on the microphone thread.
+                if (!listeningOn && (phase == VoicePhase.THINKING || phase == VoicePhase.SPEAKING)) setPhase(idlePhase)
+                scheduleClear(answerClearMillis(spoken = speak, text = _state.value.reply, recommended = ::recommended))
+            }
+        }
+    }
+
+    /**
+     * A spoken request that came to nothing: [message] is shown and said, since whoever asked may be across the room
+     * and not looking. Said in place of the answer; no error tone over it.
+     */
+    private suspend fun failAloud(message: String) {
+        _state.update { it.copy(notice = message, slow = false, level = 0f) }
+        setPhase(VoicePhase.SPEAKING)
+        try {
+            sayAloud(message)
+        } finally {
+            if (phase == VoicePhase.SPEAKING) setPhase(if (running) VoicePhase.IDLE else VoicePhase.OFF)
+            scheduleClear()
         }
     }
 
@@ -640,6 +694,8 @@ class VoiceController(
             val pcm = ShortArray(CHUNK)
             val ring = AudioRing(WakeSeed.RING)
             var wakeSeeded = false
+            // This turn began with the wake phrase (with the request, or on its own first), for its log line.
+            var heardWake = false
             // The session in use, and whether it is a follow-up window (no wake phrase, no tone, closes quietly).
             var listen = session
             var inWindow = false
@@ -660,6 +716,7 @@ class VoiceController(
                 listen = session
                 inWindow = false
                 wakeSeeded = seed != null
+                heardWake = seed != null
                 conversation.begin(enabled = settings.value.followUpEnabled)
                 clearJob?.cancel()
                 val notice = if (keepNotice) _state.value.notice else null
@@ -701,8 +758,10 @@ class VoiceController(
                 setPhaseIfCurrent(r, VoicePhase.LISTENING)
             }
 
-            // Nothing came of the window: back to the wake phrase, the answer left to clear as it would have.
-            fun closeWindow() {
+            // Nothing came of the window: back to the wake phrase, the answer left to clear as it would have. [why] is
+            // for the log only (docs/TESTING.md, "Why nothing was said"): never what was heard.
+            fun closeWindow(why: String) {
+                Log.i(TAG, "Follow-up: closed quietly ($why)")
                 inWindow = false
                 if (setPhaseIfCurrent(r, VoicePhase.IDLE)) _state.update { it.copy(level = 0f) }
                 resumeClear()
@@ -854,7 +913,13 @@ class VoiceController(
                         when (val result = listen.accept(input, System.currentTimeMillis())) {
                             ListenResult.Continue -> {}
                             // Nobody spoke in a follow-up window: it simply closes.
-                            ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail(Say.Voice.noSpeech())
+                            ListenResult.NoSpeech -> if (inWindow) {
+                                closeWindow("no speech")
+                            } else {
+                                // Shown, with the error tone; not said, since nothing was asked.
+                                Log.i(TAG, "Turn: ended without speaking (no request after the ${if (heardWake) "wake phrase" else "tap or retry"}; notice shown)")
+                                fail(Say.Voice.noSpeech())
+                            }
                             is ListenResult.Utterance -> {
                                 // A second, softer tone: "got it, stop talking".
                                 speaker.heard()
@@ -879,26 +944,38 @@ class VoiceController(
                                 }
                                 val raw = t.text
                                 // Cancelled, restarted or interrupted by a tap while recognising: drop the result.
-                                if (!r.current || epoch != turn || phase != VoicePhase.THINKING) continue
+                                if (!r.current || epoch != turn || phase != VoicePhase.THINKING) {
+                                    // Anything else that moved the phase on without a new epoch is a fault to look into.
+                                    val why = if (!r.current) "voice restarted" else if (epoch != turn) "cancelled" else "phase ${phase.name.lowercase()}"
+                                    Log.i(TAG, "Turn: dropped after recognition ($why)")
+                                    continue
+                                }
                                 if (window) {
                                     when (val heard = FollowUp.read(raw, wakePhrase)) {
                                         // Background noise, or nothing the recogniser could make out: close quietly.
                                         FollowUp.Heard.Nothing -> {
                                             _state.update { it.copy(heard = shown.heard) }
-                                            closeWindow()
+                                            closeWindow("empty transcript")
                                         }
                                         // The wake phrase alone: an ordinary new request, with its tone.
-                                        FollowUp.Heard.WakeOnly -> beginListening(null)
+                                        FollowUp.Heard.WakeOnly -> {
+                                            Log.i(TAG, "Follow-up: only the wake phrase; listening for the request")
+                                            beginListening(null)
+                                            heardWake = true
+                                        }
                                         is FollowUp.Heard.Request -> {
                                             if (heard.woke) conversation.begin(enabled = settings.value.followUpEnabled)
                                             conversation.heard(woke = heard.woke)
                                             // Each alternative with the wake phrase removed, as the top was.
                                             val candidates = Alternatives.requests(t.alternatives) { WakeSeed.strip(it, wakePhrase) }
                                             work = scope.launch {
-                                                if (epoch != turn) return@launch
+                                                if (epoch != turn) {
+                                                    Log.i(TAG, "Follow-up: closed quietly (cancelled before it was answered)")
+                                                    return@launch
+                                                }
                                                 // Without the wake phrase the words may not be meant for the tablet: choosing is stricter.
                                                 val i = pick(candidates, addressed = heard.woke)
-                                                respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = true))
+                                                respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = true), turn = turn)
                                             }
                                         }
                                     }
@@ -908,6 +985,7 @@ class VoiceController(
                                 val text = if (seeded) WakeSeed.strip(raw, wakePhrase) else raw
                                 if (seeded && raw.isNotBlank() && text.isBlank()) {
                                     // Only the wake phrase was caught; the command is still to come.
+                                    Log.i(TAG, "Turn: only the wake phrase; listening for the request")
                                     wakeSeeded = false
                                     session.resume()
                                     setPhaseIfCurrent(r, VoicePhase.LISTENING)
@@ -915,14 +993,19 @@ class VoiceController(
                                 }
                                 val candidates = Alternatives.requests(t.alternatives) { if (seeded) WakeSeed.strip(it, wakePhrase) else it }
                                 work = scope.launch {
-                                    if (epoch != turn) return@launch
+                                    if (epoch != turn) {
+                                        Log.i(TAG, "Turn: ended without speaking (cancelled before it was answered)")
+                                        return@launch
+                                    }
                                     if (text.isBlank()) {
+                                        // Shown, with the error tone; then the microphone reopens once by itself.
+                                        Log.i(TAG, "Turn: ended without speaking (empty transcript; notice shown)")
                                         heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false)) }
                                         fail(Say.Voice.mishear(), listenAgain = true)
                                     } else {
                                         val i = pick(candidates, addressed = true)
                                         // "You said" shows the alternative acted on.
-                                        respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = false))
+                                        respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = false), turn = turn)
                                     }
                                 }
                             }

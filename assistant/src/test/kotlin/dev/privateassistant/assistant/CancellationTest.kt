@@ -134,6 +134,26 @@ class CancellationTest {
         assertEquals(2, withTimeout(5000) { second.await() })
     }
 
+    /**
+     * A cancellation the model's call threw by itself, while the request is still wanted (a native call that was
+     * stopped, a future cancelled underneath), is a failure with its sentence. Passed on as a cancellation it ended the
+     * spoken request with nothing said and nothing in the log.
+     */
+    @Test
+    fun aStrayCancellationFromTheModelIsAFailureNotSilence() = withHome { home, lights ->
+        val engine = object : LlmEngine {
+            override val isAvailable = true
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+                override suspend fun send(userText: String, preamble: String?): LlmTurn = throw java.util.concurrent.CancellationException("not ours")
+                override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("Done.")
+                override fun close() {}
+            }
+        }
+        val reply = Assistant(home, ToolRegistry(listOf(LightsTool(home))), engine).handle("what does al dente mean")
+        assertEquals(dev.privateassistant.core.i18n.Say.Assistant.modelFailed(), reply.text)
+        assertTrue(lights.log.isEmpty())
+    }
+
     @Test
     fun runnerSkipsACallCancelledBeforeItStarts() = runBlocking {
         val runner = SerialRunner("test-model")

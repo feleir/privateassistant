@@ -5,6 +5,9 @@ import dev.privateassistant.core.HttpStatusException
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -71,6 +74,12 @@ class GeneralQuestions(
     private val search: ArticleSearch,
     private val answerer: LookupAnswerer = ExtractiveAnswerer,
     private val budgetMillis: Long = 3_000,
+    /**
+     * Gets one line per lookup ([LookupTrace.line]): hits, the hit read, times and the outcome, never the question,
+     * the answer or a title. AppGraph sends it to the device log (tag `Lookup`), as it does the `Request:` line.
+     */
+    private val log: (String) -> Unit = {},
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : QuestionAnswerer {
     enum class Decision { NO_INTERNET, SWITCHED_OFF, LOOK_UP }
 
@@ -82,25 +91,70 @@ class GeneralQuestions(
 
     override suspend fun answer(question: String): LlmTurn {
         when (decide()) {
-            Decision.NO_INTERNET -> return LlmTurn(NO_INTERNET_REPLY)
-            Decision.SWITCHED_OFF -> return LlmTurn(SWITCHED_OFF_REPLY)
+            Decision.NO_INTERNET -> return LlmTurn(NO_INTERNET_REPLY).also { log("Lookup: not sent (no internet)") }
+            Decision.SWITCHED_OFF -> return LlmTurn(SWITCHED_OFF_REPLY).also { log("Lookup: not sent (switched off)") }
             Decision.LOOK_UP -> {}
         }
         val text = question.trim().trimEnd('?', '.', '!').trim()
-        if (text.none { it.isLetterOrDigit() }) return LlmTurn(NOT_FOUND_REPLY)
+        if (text.none { it.isLetterOrDigit() }) return LlmTurn(NOT_FOUND_REPLY).also { log("Lookup: not sent (no words to look up)") }
+        val trace = LookupTrace()
+        return withContext(trace) { lookUp(text, trace) }
+    }
+
+    private suspend fun lookUp(text: String, trace: LookupTrace): LlmTurn {
+        val started = clock()
+        var searchMillis: Long? = null
+        fun done(outcome: String, chosen: Int? = null, of: Int? = null, firstFailed: String? = null) =
+            log(trace.line(outcome, searchMillis, chosen, of, firstFailed))
+
         val found = try {
-            withTimeoutOrNull(budgetMillis) { search.candidates(text) } ?: return LlmTurn(FAILED_REPLY)
+            withTimeoutOrNull(budgetMillis) { search.candidates(text) }.also { searchMillis = clock() - started }
+                ?: return LlmTurn(FAILED_REPLY).also { done("timeout (search)") }
         } catch (e: CancellationException) {
-            throw e
+            searchMillis = clock() - started
+            // Stop, or the request's time limit: passed on. One thrown from below while the lookup is still wanted is
+            // a failure like the others; passed on, it ended a spoken request with nothing said.
+            if (!currentCoroutineContext().isActive) {
+                done("cancelled")
+                throw e
+            }
+            return LlmTurn(FAILED_REPLY).also { done("failed (${LookupTrace.failure(e)})") }
         } catch (e: Exception) {
             // Wikipedia busy (HTTP 429), unreachable, or an answer that is not what it should be: the same polite sentence.
-            return LlmTurn(FAILED_REPLY)
+            if (e is WikipediaSearch.Paused) return LlmTurn(FAILED_REPLY).also { done("429 pause") }
+            searchMillis = clock() - started
+            val rateLimited = e is HttpStatusException && e.status == 429
+            val outcome = if (rateLimited) "failed (HTTP 429, lookups paused for ${WikipediaSearch.PAUSE_MILLIS / 1000} s)" else "failed"
+            return LlmTurn(FAILED_REPLY).also { done(outcome, firstFailed = if (trace.firstHits == null) LookupTrace.failure(e) else null) }
         }
         // A page that is only a list of meanings ("Mercury may refer to:") answers nothing.
         val articles = found.filter { SpokenSummary.trim(it.extract) != null }
-        if (articles.isEmpty()) return LlmTurn(NOT_FOUND_REPLY)
-        val spoken = answerer.answer(text, articles).trim()
-        if (spoken.isEmpty()) return LlmTurn(NOT_FOUND_REPLY)
+        if (articles.isEmpty()) return LlmTurn(NOT_FOUND_REPLY).also { done(if (found.isEmpty()) "not found (no hits)" else "not found (only lists of meanings)") }
+        // Where the article read first was among Wikipedia's hits (the search's own order when it keeps none).
+        val order = trace.hits.ifEmpty { found }
+        val chosen = order.indexOf(articles.first()).takeIf { it >= 0 }?.let { it + 1 }
+        if (trace.firstHits == null) trace.firstHits = found.size
+        val spoken = try {
+            answerer.answer(text, articles).trim()
+        } catch (e: Exception) {
+            // Passed on as before (the assistant says its failed sentence); logged first.
+            val cancelled = e is CancellationException && !currentCoroutineContext().isActive
+            done(if (cancelled) "cancelled" else "failed (${LookupTrace.failure(e)})", chosen, order.size)
+            throw e
+        }
+        val talker = trace.talkerResult
+        if (spoken.isEmpty()) {
+            done(if (talker == LookupTrace.DECLINED) "declined, said not found" else "not found (${talker ?: "nothing to read"})", chosen, order.size)
+            return LlmTurn(NOT_FOUND_REPLY)
+        }
+        done(
+            when {
+                talker == null -> "answered (summary)"
+                talker.startsWith(LookupTrace.ANSWERED) -> talker
+                else -> "$talker, summary read"
+            },
+            chosen, order.size,
+        )
         return LlmTurn(spoken, outsideText = true)
     }
 
@@ -138,19 +192,34 @@ class WikipediaSearch(
     override suspend fun find(question: String): Article? = candidates(question).firstOrNull()
 
     override suspend fun candidates(question: String): List<Article> {
-        val first = LookupRanking.rank(question, fetch(question), language)
-        if (LookupRanking.fits(first)) return first.map { it.article }
+        // Counts for the lookup's log line ([LookupTrace]), when there is one.
+        val trace = currentCoroutineContext()[LookupTrace]
+        val hits = fetch(question)
+        trace?.firstHits = hits.size
+        trace?.hits = hits
+        val first = LookupRanking.rank(question, hits, language)
+        if (LookupRanking.fits(first)) {
+            trace?.secondSkipped = "first fits"
+            return first.map { it.article }
+        }
         val shorter = LookupRanking.keywords(question, language)
-        if (shorter.isBlank() || shorter.equals(question.trim(), ignoreCase = true)) return first.map { it.article }
+        if (shorter.isBlank() || shorter.equals(question.trim(), ignoreCase = true)) {
+            trace?.secondSkipped = "no shorter query"
+            return first.map { it.article }
+        }
         val second = try {
             fetch(shorter)
         } catch (e: IOException) {
+            trace?.secondFailed = LookupTrace.failure(e)
             // Busy or unreachable the second time: what the first search found still stands, if anything.
             if (first.isEmpty()) throw e
             return first.map { it.article }
         }
+        trace?.secondHits = second.size
         val known = first.map { it.article.title }.toSet()
-        return LookupRanking.rank(question, first.map { it.article } + second.filter { it.title !in known }, language).map { it.article }
+        val added = second.filter { it.title !in known }
+        trace?.hits = hits + added
+        return LookupRanking.rank(question, first.map { it.article } + added, language).map { it.article }
     }
 
     private suspend fun fetch(query: String): List<Article> {

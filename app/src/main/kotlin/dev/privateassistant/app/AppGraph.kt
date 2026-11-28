@@ -252,6 +252,8 @@ class AppGraph(context: Context) {
                 timeoutMillis = 2_500,
             ),
         ),
+        // Hits, the hit read, times and the outcome only: never the question, the answer or a title.
+        log = { line -> android.util.Log.i("Lookup", line) },
     )
 
     /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */

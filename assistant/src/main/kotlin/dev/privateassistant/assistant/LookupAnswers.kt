@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -43,7 +44,13 @@ class ModelLookupAnswerer(
 
     override suspend fun answer(question: String, article: Article): String = draft(question, article).text
 
-    override suspend fun answer(question: String, candidates: List<Article>): String = draft(question, candidates).text
+    override suspend fun answer(question: String, candidates: List<Article>): String {
+        val started = clock()
+        val outcome = draft(question, candidates)
+        // For the lookup's log line ([LookupTrace]): the talker's time and outcome, never its text.
+        currentCoroutineContext()[LookupTrace]?.talker(outcome, clock() - started)
+        return outcome.text
+    }
 
     /**
      * The first candidate, as [draft] reads it. With [readsNext], when the talker declines it, the next is read too
@@ -79,7 +86,9 @@ class ModelLookupAnswerer(
                 e.newSession(INSTRUCTIONS, emptyList()).use { it.send(request(question, article)).text }
             }
         } catch (c: CancellationException) {
-            throw c
+            // Thrown from below while the answer is still wanted: a failed talker, so the summary is read.
+            if (!currentCoroutineContext().isActive) throw c
+            return fallBack("error: ${c.javaClass.simpleName}")
         } catch (t: Throwable) {
             return fallBack("error: ${t.javaClass.simpleName}")
         } ?: return fallBack("timeout")
@@ -168,7 +177,10 @@ class ModelLookupAnswerer(
                             session.stream(request(question, article)) { pieces.trySend(it) }
                         }
                     } catch (c: CancellationException) {
-                        throw c
+                        // Stopped here (the answer settled, the budget spent, the request cancelled), or thrown from
+                        // below while the answer is still wanted: then a failed talker, like any other error.
+                        if (!isActive) throw c
+                        failure = c
                     } catch (t: Throwable) {
                         failure = t
                     } finally {
