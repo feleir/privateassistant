@@ -213,6 +213,12 @@ object WakeTraining {
     const val TAKES = 6
 
     /**
+     * How many times teaching from where you stand asks for it: no tap between takes makes each one cheap, and the
+     * takes from a distance are also what a future model of the owner's own would be trained on (docs/WAKE-WORD.md).
+     */
+    const val TAKES_HANDS_FREE = 12
+
+    /**
      * The starts a negative is scored at, in samples of silence before it: a fresh stream, and half a second and a second
      * into the spotter's 1.6 s reset cycle. At the wide beam the owner's "computer" sentences never fire on a fresh stream
      * but score up to 0.6 on the standard spelling 0.4-1.2 s into the cycle, where the always-on stream may well meet

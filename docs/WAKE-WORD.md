@@ -8,8 +8,9 @@ both. In short:
 - **It runs at beam 32 (since 28 November; 16 before), with a catch-up pass** for a blind slot in sherpa-onnx 1.13.8's
   spotter. Beam 16 and the pass took the owner (a Spanish accent) from 46% to 81% caught on the Mac; beam 32 takes the
   kitchen-like conditions from 65% to 80% ("Other wake-word engines" below), with no new model.
-- **"Teach it your voice"** records six takes and a few negatives, then adds the speaker's own spellings and bars.
-  Nothing leaves the tablet, and recordings are kept only if the user asks.
+- **"Teach it your voice"** records takes of the phrase and a few negatives, then adds the speaker's own spellings
+  and bars: twelve takes hands-free from where the owner usually stands (the default), or six with a tap before each
+  at the tablet. Nothing leaves the tablet, and recordings are kept only if the user asks.
 - **No hand-written rules or accent spellings.** Everything the tablet learns comes from the user's recordings and
   the wake model itself, as agreed with the owner.
 
@@ -52,15 +53,44 @@ both. In short:
 Settings → Voice → **Teach it your voice** (`ui/TeachWake.kt`, `voice/wake/`; screenshots
 `docs/ux/proposed/86-teach-*.png`).
 
-**What the user does.**
+**Two ways to say the takes.** The intro offers both, as two chips:
 
-1. **Intro.** It takes about two minutes. A switch, **Keep the recordings on this tablet**, is off by default.
+- **From where you stand** (the default; `86-teach-intro-hands-free`, `86-teach-away-*`). The takes that matter are
+  the ones said where the phrase is used: across the kitchen, often with the TV on, where real-world catches are about
+  half. They are also the training data for a model of the owner's own ("Other wake-word engines" below). Before this,
+  every take needed a tap, so the owner had to stand at the tablet.
+- **At the tablet**: a tap before each take, as before.
+
+**What the user does, from where they stand** (`CuedRecorder`, `CuedTeachScript`, `CueTones`):
+
+1. **Start, once.** The session fills the screen, in type read from about 3 m, and keeps the screen on. A countdown of
+   **8 s** (a 240 sp number, a soft 880 Hz tick each second) gives time to walk to the usual spot.
+2. **Each take.** A distinct cue (two rising notes, 660 then 990 Hz, 0.2 s), then **"Say it now · 3 of 12"** and the
+   prompt. The listening window opens **0.15 s after the cue has reached the speaker** and waits **3 s** for speech;
+   it ends at the speaker's pause (the voice detection's 0.7 s of silence), or at **3.5 s** if they, or the TV, are
+   still talking. Then **1.2 s** showing "Next · 4 of 12" and the next prompt, and the next cue.
+3. **Twelve takes of the phrase** (`WakeTraining.TAKES_HANDS_FREE`), then the same three negatives as at the tablet,
+   each with its own prompt.
+4. **Nothing heard** (the voice detection heard no speech in the window): it says, and shows, "I didn't hear
+   anything. Once more, a little louder." and asks once more; heard nothing again, it moves on without that take. The
+   same once-more applies to a take over 4 s and to a negative heard as the phrase ("That sounded like “Hey
+   computer”…", said aloud too). The result then begins "It heard you in 11 of the 12 takes."
+5. **A tap anywhere pauses** (and Back): the take in progress is dropped; **Carry on** counts down again and asks for
+   the same take, **Stop** leaves without changing anything. At the end it says "That's all, thank you…".
+
+**At the tablet:**
+
+1. **Intro.** It takes about two minutes. A switch, **Keep the recordings on this tablet**, is off by default (it
+   applies to both ways).
 2. **Takes.** Six times "Say “Hey computer”", then "Now say just “Computer”", "Now say “The computer is over there.”"
    and "Now say anything, the way you talk in the kitchen" (skippable). Each take starts with a tap on **Tap, then
    say “…”**, with 0.3 s of pre-roll (`TapTake`), and ends when the speaker pauses or at a second tap. "Say the last
    one again" redoes a take; "Stop" leaves without changing anything. A take with nothing in it, one over 4 s, or a
    negative that the wake model hears as exactly the phrase ("That sounded like “Hey computer”. Say just
    “Computer”.") is asked for again.
+
+**Then, both ways:**
+
 3. **Working.** "Working out how you say it…", off the main thread with its own small instance of the wake model
    (`SherpaWakeModel`, about 20 MB, released afterwards).
 4. **Result**, in plain words: "Caught 6 of 6. It now also listens for the way you say it." when spellings were
@@ -69,10 +99,31 @@ Settings → Voice → **Teach it your voice** (`ui/TeachWake.kt`, `voice/wake/`
 5. **Once taught**, the Voice page offers **Teach it again**, **Reset to standard** (deletes the profile and any
    recordings) and **Delete my recordings** (keeps what was learnt).
 
-The takes are recorded by the voice loop itself (`VoiceController.beginTeaching`, `recordTake`, `finishTake`,
-`endTeaching`): the same `AudioRecord` (VOICE_COMMUNICATION, with the echo canceller and noise suppressor) and the
-same voice detection as listening, so the takes sound like what the detector hears. While teaching, the wake phrase is
-not listened for.
+The takes are recorded by the voice loop itself (`VoiceController.beginTeaching`, `recordTake` or `recordCuedTake`,
+`finishTake`, `endTeaching`): the same `AudioRecord` (VOICE_COMMUNICATION, with the echo canceller and noise
+suppressor) and the same voice detection as listening, so the takes sound like what the detector hears. While
+teaching, the wake phrase is not listened for.
+
+**Keeping the cue tone out of the takes** (`CuedTake`). The open-ended flow that came before tap-then-say scored
+badly because the scorer was fed a long stretch before the take ("Tonight's 2 of 12" below). A hands-free take is
+therefore cut exactly as a tap's is, and handed to the same `TeachFlow.record` and `WakeTraining.analyse`; scoring
+cannot tell the two apart (`TeachFromWhereYouStandTest`).
+
+- The cue is played through its own AudioTrack, and its end is when the last sample reaches the speaker (AudioTrack's
+  timestamp; 100 ms after the last write when there is none), not when it was handed over.
+- The microphone's samples are timed from when each 100 ms chunk was read. The take's pre-roll is the last 0.3 s heard
+  **before the cue began**, as a tap's is the last 0.3 s before the tap; the window starts at the first sample **0.15
+  s after the cue ended** (`CuedRecorder.Timing.guardMs`, for the room's echo after the echo canceller and the
+  microphone's own delay). Everything in between, the tone and its echo, is dropped, mid-chunk if need be, so the
+  voice detection never hears it.
+- The utterance is then cut as listening cuts it (`ListeningSession.widen`): 0.3 s before the speech and 0.2 s after.
+  Said the moment the tone ends, the lead comes from the room sound before the cue, as a quick start after a tap gets
+  it from the pre-roll. `CuedTakeTest` checks that the same speech gives the same samples either way.
+- A window capped at 3.5 s plus the pre-roll stays under `TeachFlow`'s 4 s, so a take over the TV is not turned down
+  as too long.
+
+`CuedRecorder` (countdown, cue, window, pause, once-more, pause and stop) and `CuedTake` know nothing about the wake
+phrase: another screen that records spoken samples can use them with its own `CuedRecorder.Script`.
 
 **How a profile is made** (`WakeTraining.analyse`, `WakeCalibration`):
 
@@ -101,7 +152,7 @@ not listened for.
 taught at. A profile from another beam (one taught before beam 16) is not listened with, and the Voice page says
 "Teach it again". Changing the wake phrase deletes the profile and its recordings (`PersonalWakeStore.forPhrase`).
 With "Keep the recordings" on, takes (16-bit PCM, 16 kHz) are kept in `noBackupFilesDir/wake/recordings/` with a
-`phrase.txt`, also when teaching made no profile, and "Teach it again" calibrates on up to 18 takes
+`phrase.txt`, also when teaching made no profile, the same way whichever way they were said, and "Teach it again" calibrates on up to 18 takes
 (`WakeTeacher.MAX_TAKES`). Nothing is sent anywhere, and the logs carry only counts and times:
 
 ```

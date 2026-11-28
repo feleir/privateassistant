@@ -25,6 +25,7 @@ import dev.privateassistant.app.voice.pipeline.AudioRing
 import dev.privateassistant.app.voice.pipeline.BargeIn
 import dev.privateassistant.app.voice.pipeline.BargeInBar
 import dev.privateassistant.app.voice.pipeline.BargeInKeywords
+import dev.privateassistant.app.voice.pipeline.CuedTake
 import dev.privateassistant.app.voice.pipeline.InterruptBy
 import dev.privateassistant.app.voice.pipeline.Interruption
 import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
@@ -199,6 +200,9 @@ class VoiceController(
     @Volatile private var take: CompletableDeferred<FloatArray?>? = null
     // A second tap on the teaching screen: the take in progress ends with what was said (TapTake).
     @Volatile private var finishTakeWanted = false
+    // Teaching from where you stand (CuedTake): when the cue tone began, and the first moment after it that may be in the
+    // take (System.nanoTime). Null for a take started by a tap. Set before [take], so the loop reads the pair that goes with it.
+    @Volatile private var takeCue: Pair<Long, Long>? = null
 
     // Phase changes come from the main and microphone threads; the lock keeps the phase and the
     // listening hook's true/false calls in the same order.
@@ -643,6 +647,9 @@ class VoiceController(
             val followUpSession = ListeningSession(vad, noSpeechMs = FollowUp.WINDOW_MS, maxMs = MAX_UTTERANCE_MS)
             // A take for teaching, started by a tap with a short pre-roll: the same voice detection, and short.
             val tapTake = TapTake(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
+            // A take started by a cue tone (teaching from where you stand): the same voice detection and cut, the tone left out.
+            val cuedTake = CuedTake(vad)
+            var cued = false
             var taking: CompletableDeferred<FloatArray?>? = null
             var wasTeaching = false
             // The larger Moonshine model is used when the owner has chosen to download it (the pack's optional recogniser).
@@ -800,6 +807,7 @@ class VoiceController(
                     catchUpLive = false
                     ring.clear()
                     tapTake.reset()
+                    cuedTake.reset()
                     if (!teachingNow) {
                         taking?.complete(null)
                         taking = null
@@ -867,17 +875,21 @@ class VoiceController(
                     VoicePhase.IDLE -> if (teachingNow) {
                         if (taking == null) take?.let { wanted ->
                             taking = wanted
-                            tapTake.start(System.currentTimeMillis())
+                            val cue = takeCue
+                            cued = cue != null
+                            if (cue != null) cuedTake.start(cueStartsAt = cue.first, notBefore = cue.second) else tapTake.start(System.currentTimeMillis())
                         }
                         val current = taking
                         if (current == null) {
-                            // Waiting for the tap: only the pre-roll is kept.
+                            // Waiting for the tap or the cue: only the pre-roll is kept.
                             tapTake.idle(samples)
+                            cuedTake.idle(samples, readAt)
                         } else {
                             _state.update { it.copy(level = loudness(samples)) }
                             val finish = finishTakeWanted
                             if (finish) finishTakeWanted = false
-                            when (val result = tapTake.accept(samples, System.currentTimeMillis(), finish)) {
+                            val result = if (cued) cuedTake.accept(samples, readAt) else tapTake.accept(samples, System.currentTimeMillis(), finish)
+                            when (result) {
                                 ListenResult.Continue -> {}
                                 ListenResult.NoSpeech -> current.complete(null)
                                 is ListenResult.Utterance -> current.complete(result.audio)
@@ -1066,11 +1078,21 @@ class VoiceController(
      * [finishTake], cut with a little room either side, as listening does. Null when nothing was said in time or
      * teaching ended. The audio stays in memory; the caller decides whether anything is kept.
      */
-    suspend fun recordTake(): FloatArray? {
+    suspend fun recordTake(): FloatArray? = takeFrom(null)
+
+    /**
+     * Records one take while teaching from where you stand ([CuedTake]): room sound from before [cueStartsAt], then the
+     * window from [notBefore] (System.nanoTime, after the cue tone and its echo) until the speaker pauses, with nothing
+     * heard in 3 s, or at 3.5 s. Cut as [recordTake]'s are; null when nothing was said or teaching ended.
+     */
+    suspend fun recordCuedTake(cueStartsAt: Long, notBefore: Long): FloatArray? = takeFrom(cueStartsAt to notBefore)
+
+    private suspend fun takeFrom(cue: Pair<Long, Long>?): FloatArray? {
         if (!teaching || !running) return null
         finishTakeWanted = false
         val wanted = CompletableDeferred<FloatArray?>()
         take?.complete(null)
+        takeCue = cue
         take = wanted
         return wanted.await()
     }

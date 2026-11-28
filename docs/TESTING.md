@@ -343,13 +343,16 @@ speech"). With the talker installed, lookups on and Cori chosen, run `adb logcat
 Settings → Voice → Teach it your voice ([WAKE-WORD.md](WAKE-WORD.md)). Builds from 28 November search 16 ways at
 once instead of 4 and take a second look at speech the spotter missed (the catch-up pass). A profile taught before
 that is ignored, and the Voice row says "Teach it again": **the owner teaches it again once**. Unit tests:
-`WakeCatchUpTest`, `PersonalWakeTest`, `TeachFlowTest`, `TapTakeTest`. On the Mac: `voice-lab/kws_dead_zone.py` and
+`WakeCatchUpTest`, `PersonalWakeTest`, `TeachFlowTest`, `TapTakeTest`, and for teaching from where you stand
+`CuedTakeTest`, `CuedRecorderTest`, `TeachFromWhereYouStandTest`. On the Mac: `voice-lab/kws_dead_zone.py` and
 `voice-lab/teach_check.py`.
 
 Run `adb logcat -s Voice WakeTeach` throughout. The lines are counts only:
 
 - `Wake: caught by the catch-up pass (C of L second looks so far)` each time the second look found the phrase.
-- `WakeTeach: Teaching: a clip for step N sounded like the phrase; asked again`.
+- `WakeTeach: Teaching: a clip for step N sounded like the phrase; asked again` (`Teaching hands-free: …` from where
+  you stand).
+- `WakeTeach: Teaching hands-free: H of 12 takes heard, G steps given up`: how many takes had speech in them.
 - `WakeTeach: Taught: N of M caught, S spellings, T ms`, and `WakeTeach: Taught stages: …`: how many takes were heard
   as the phrase, fired, cleared the standard bar and were caught, and how many negatives fired over the standard
   bar. A low "caught" with a high "over the standard bar" is a calibration fault, not the voice.
@@ -360,11 +363,22 @@ With the person whose voice it misses, the TV off, standing where they usually t
    each wake). Count wakes, and how many were the catch-up pass's.
 2. **Right after an answer**: ask "what time is it", and say "hey computer" 1–2 s after the follow-up window closes.
    10 times.
-3. **Teach it**, with "Keep the recordings on this tablet" on. Each prompt waits for **Tap, then say …**; say it and
-   pause, and it moves on. Once, on purpose, say "hey computer" where it asks for "Computer": it must ask again.
-   Also try: a long take ended with **Tap when you've finished**; a tap and silence ("I didn't hear anything. Say it
-   again." after about 8 s); a take started right after the tap (not clipped). Note the result sentence (expected
-   11 or 12 of 12) and the `Taught stages` line.
+3. **Teach it from where you usually stand, with the TV on** as it usually is, and "Keep the recordings on this
+   tablet" on (the takes are copied to the Mac afterwards, as training data). Choose **From where you stand** (the
+   default), tap **Start** once and walk to your spot during the 8 s countdown. At each tone, say what the screen
+   shows ("Say it now · 3 of 12"), then wait for the next tone: 12 × the phrase, then "Computer", the sentence and a
+   little talk. Check:
+   - the countdown and "Say it now" are readable from the spot, and the ticks and the tone are audible over the TV;
+   - once, on purpose, say "hey computer" where it asks for "Computer": it says "That sounded like “Hey computer”…"
+     aloud and asks once more;
+   - once, say nothing: it says "I didn't hear anything. Once more, a little louder." and asks once more; stay silent
+     again and it moves on without that take;
+   - a tap anywhere pauses; **Carry on** counts down again and asks for the same take;
+   - at the end it says "That's all…", and the result starts "It heard you in N of the 12 takes."
+
+   Note the result sentence and the `Taught stages` line. **At the tablet** (tap before each take) is still there:
+   once, try a long take ended with **Tap when you've finished**, and a tap and silence ("I didn't hear anything. Say
+   it again." after about 8 s).
 4. **After teaching**: 10 from the same place, 10 with the TV on at normal volume, 10 from across the kitchen.
 5. **False wakes**: 30 minutes of TV (news or a talk show) with nobody talking to the tablet, then 10 ordinary
    sentences with "computer" in them ("my computer is slow", "a new computer").

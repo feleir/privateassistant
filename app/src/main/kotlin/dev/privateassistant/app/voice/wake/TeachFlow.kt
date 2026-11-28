@@ -30,7 +30,8 @@ class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
         Step(Kind.TALK, Say.Teach.sayAnything(), Say.Teach.tapAnything(), skippable = true),
     )
 
-    private val takesWanted = takes
+    /** How many takes of the phrase are asked for. */
+    val takesWanted = takes
     private val recorded = ArrayList<FloatArray?>()
 
     val current: Step? get() = steps.getOrNull(recorded.size)
@@ -69,6 +70,14 @@ class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
     fun skip() {
         if (current?.skippable == true) recorded += null
     }
+
+    /** Hands-free (CuedTeachScript): a step asked for twice and still not kept is left out, whatever its kind. */
+    fun giveUp() {
+        if (current != null) recorded += null
+    }
+
+    /** Of the takes of the phrase asked for so far, how many were kept: the rest were given up. */
+    val takesHeard: Int get() = takes().size
 
     fun redoLast() {
         if (recorded.isNotEmpty()) recorded.removeAt(recorded.size - 1)
