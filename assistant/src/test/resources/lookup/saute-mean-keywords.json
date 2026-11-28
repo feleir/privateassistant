@@ -1,0 +1,32 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "gsroffset": 3,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 52986,
+    "ns": 0,
+    "title": "Sautéing",
+    "index": 1,
+    "extract": "Sautéing or sauteing (UK: , US: ; from French  sauté [sote] 'jumped, bounced', in reference to tossing while cooking) is a method of cooking that uses a relatively small amount of oil or fat in a shallow pan over relatively high heat. Various sauté methods exist."
+   },
+   {
+    "pageid": 1750984,
+    "ns": 0,
+    "title": "Saucier",
+    "index": 2,
+    "extract": "A saucier (French pronunciation: [sosje]) or sauté chef is a position in the classical brigade style kitchen. It can be translated into English as sauce chef. In addition to preparing sauces, the saucier prepares stews, hot hors d'œuvres, and sautés food to order. Although it is often considered the highest position of the station cooks, the saucier is typically still tertiary to the chef and sous-chef."
+   },
+   {
+    "pageid": 53466764,
+    "ns": 0,
+    "title": "Chicken chasseur",
+    "index": 3,
+    "extract": "Chicken chasseur (lit. 'hunter's chicken', but unrelated to the British dish of that name) is a French dish, known in France as poulet chasseur, poulet à la chasseur or poulet sauté chasseur. It consists of fried chicken served hot, with sauce chasseur, which is based on mushrooms, onions or shallots, tomatoes and wine, and may also contain stock and various herbs."
+   }
+  ]
+ }
+}

@@ -1,13 +1,16 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.core.HttpFetcher
+import dev.privateassistant.core.HttpStatusException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import java.net.URLEncoder
 
 /** What a `chat` answer from the command tier becomes ([CompactEngine]): the turn to speak for [question]. */
@@ -21,6 +24,9 @@ data class Article(val title: String, val extract: String)
 /** Finds the article that best answers a question. Null when there is none; throws on a failed request. */
 fun interface ArticleSearch {
     suspend fun find(question: String): Article?
+
+    /** The articles worth reading for a question, best first ([WikipediaSearch]: up to three). Throws on a failed request. */
+    suspend fun candidates(question: String): List<Article> = listOfNotNull(find(question))
 }
 
 /**
@@ -29,6 +35,13 @@ fun interface ArticleSearch {
  */
 fun interface LookupAnswerer {
     suspend fun answer(question: String, article: Article): String
+
+    /**
+     * The answer from [candidates], best first. By default the first alone; [ModelLookupAnswerer] reads the next when
+     * the talker declines the first and the time allows. Empty when none answers.
+     */
+    suspend fun answer(question: String, candidates: List<Article>): String =
+        candidates.firstOrNull()?.let { answer(question, it) }.orEmpty()
 }
 
 /** Speaks the start of the summary itself ([SpokenSummary]), saying where it is from. */
@@ -46,8 +59,9 @@ object ExtractiveAnswerer : LookupAnswerer {
  * | yes | no | [SWITCHED_OFF_REPLY], saying where to switch them on | nothing |
  * | yes | yes | [search] with the question text only, worded by [answerer]; [NOT_FOUND_REPLY] or [FAILED_REPLY] | the question |
  *
- * The search gets [budgetMillis] in all (both of Wikipedia's requests). A looked-up answer is marked as outside text
- * ([LlmTurn.outsideText]): it is spoken, but never handed back to the model in a later request.
+ * The search gets [budgetMillis] in all (one request to Wikipedia, two when the first finds nothing that fits). Its
+ * candidates go to [answerer] best first, without those that are only a list of meanings. A looked-up answer is marked
+ * as outside text ([LlmTurn.outsideText]): it is spoken, but never handed back to the model in a later request.
  */
 class GeneralQuestions(
     private val online: () -> Boolean,
@@ -73,21 +87,20 @@ class GeneralQuestions(
         val text = question.trim().trimEnd('?', '.', '!').trim()
         if (text.none { it.isLetterOrDigit() }) return LlmTurn(NOT_FOUND_REPLY)
         val found = try {
-            withTimeoutOrNull(budgetMillis) { Found(search.find(text)) } ?: return LlmTurn(FAILED_REPLY)
+            withTimeoutOrNull(budgetMillis) { search.candidates(text) } ?: return LlmTurn(FAILED_REPLY)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Wikipedia busy or unreachable, or an answer that is not what it should be: the same polite sentence.
+            // Wikipedia busy (HTTP 429), unreachable, or an answer that is not what it should be: the same polite sentence.
             return LlmTurn(FAILED_REPLY)
         }
         // A page that is only a list of meanings ("Mercury may refer to:") answers nothing.
-        val article = found.article?.takeIf { SpokenSummary.trim(it.extract) != null } ?: return LlmTurn(NOT_FOUND_REPLY)
-        val spoken = answerer.answer(text, article).trim()
+        val articles = found.filter { SpokenSummary.trim(it.extract) != null }
+        if (articles.isEmpty()) return LlmTurn(NOT_FOUND_REPLY)
+        val spoken = answerer.answer(text, articles).trim()
         if (spoken.isEmpty()) return LlmTurn(NOT_FOUND_REPLY)
         return LlmTurn(spoken, outsideText = true)
     }
-
-    private class Found(val article: Article?)
 
     companion object {
         const val NO_INTERNET_REPLY = "I need the internet to look that up."
@@ -99,36 +112,116 @@ class GeneralQuestions(
 }
 
 /**
- * English Wikipedia: the top hit of its search for the question text, then that page's summary. Only the question
- * goes out; the User-Agent and timeouts belong to [http] (AppGraph).
+ * English Wikipedia, in one request (docs/LOOKUP-SOURCES.md, "What was built"): its search's top [HITS] hits with
+ * their intros and whether each is a disambiguation page (`generator=search` with `prop=extracts|pageprops`), ranked
+ * on the tablet by [LookupRanking]. When none [LookupRanking.fits], it searches once more with the question's function
+ * words left out ([LookupRanking.keywords]: "sauté" for "what does sauté mean"), and both searches' hits are ranked
+ * together.
+ *
+ * Only the question goes out; the User-Agent ([userAgent]) and timeouts belong to [http] (AppGraph).
+ *
+ * **HTTP 429** (Wikimedia asks this address to slow down): the lookup fails, and for [PAUSE_MILLIS] after it no
+ * request is sent at all, so every lookup in that time fails at once the same way ([GeneralQuestions.FAILED_REPLY]).
+ * Nothing is retried. A failed second search keeps what the first found; with nothing found, the lookup fails.
  */
-class WikipediaSearch(private val http: HttpFetcher) : ArticleSearch {
-    private val json = Json { ignoreUnknownKeys = true }
+class WikipediaSearch(
+    private val http: HttpFetcher,
+    private val language: LookupLanguage = LookupLanguage.ENGLISH,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ArticleSearch {
+    @Volatile private var pausedUntil = Long.MIN_VALUE
 
-    override suspend fun find(question: String): Article? {
-        val query = URLEncoder.encode(question, "UTF-8")
-        val hits = json.parseToJsonElement(http.get("$API?action=query&list=search&srsearch=$query&srlimit=1&format=json")).jsonObject
-        val title = hits["query"]?.jsonObject?.get("search")?.jsonArray?.firstOrNull()?.jsonObject
-            ?.get("title")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
-        val summary = json.parseToJsonElement(http.get("$SUMMARY/${titlePath(title)}")).jsonObject
-        if (summary["type"]?.jsonPrimitive?.contentOrNull == "disambiguation") return null
-        val extract = summary["extract"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
-        return Article(title, extract)
+    /** Nothing was sent: Wikimedia answered 429 less than [PAUSE_MILLIS] ago. */
+    class Paused : IOException("Wikipedia asked this address to slow down")
+
+    override suspend fun find(question: String): Article? = candidates(question).firstOrNull()
+
+    override suspend fun candidates(question: String): List<Article> {
+        val first = LookupRanking.rank(question, fetch(question), language)
+        if (LookupRanking.fits(first)) return first.map { it.article }
+        val shorter = LookupRanking.keywords(question, language)
+        if (shorter.isBlank() || shorter.equals(question.trim(), ignoreCase = true)) return first.map { it.article }
+        val second = try {
+            fetch(shorter)
+        } catch (e: IOException) {
+            // Busy or unreachable the second time: what the first search found still stands, if anything.
+            if (first.isEmpty()) throw e
+            return first.map { it.article }
+        }
+        val known = first.map { it.article.title }.toSet()
+        return LookupRanking.rank(question, first.map { it.article } + second.filter { it.title !in known }, language).map { it.article }
+    }
+
+    private suspend fun fetch(query: String): List<Article> {
+        if (clock() < pausedUntil) throw Paused()
+        val body = try {
+            http.get(url(query))
+        } catch (e: HttpStatusException) {
+            if (e.status == 429) pausedUntil = clock() + PAUSE_MILLIS
+            throw e
+        }
+        return parse(body)
     }
 
     companion object {
         const val HOST = "en.wikipedia.org"
         private const val API = "https://$HOST/w/api.php"
-        private const val SUMMARY = "https://$HOST/api/rest_v1/page/summary"
 
-        /** A title as Wikipedia writes it in a path: underscores for spaces, "/" escaped, the usual punctuation left as it is. */
-        fun titlePath(title: String): String {
-            var path = URLEncoder.encode(title.replace(' ', '_'), "UTF-8")
-            for ((escaped, plain) in KEEP) path = path.replace(escaped, plain)
-            return path
+        /** Hits asked for in one request. */
+        const val HITS = 3
+
+        /** How long nothing is sent after Wikimedia answers 429; its limits are counted per minute. */
+        const val PAUSE_MILLIS = 60_000L
+
+        /**
+         * Contact details for the User-Agent, which Wikimedia's policy asks of every client
+         * (https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy). With them the limit
+         * goes from 10 requests a minute to 200 (docs/LOOKUP-SOURCES.md). The owner has not decided yet, so none is
+         * sent. Set it to the project's URL or address (never a person's) and every lookup carries it.
+         */
+        val CONTACT: String? = null
+
+        /** The User-Agent for lookups: the app, its version and, once there is one, [CONTACT]. */
+        fun userAgent(version: String): String = "PrivateAssistant/$version (Android home assistant${CONTACT?.let { "; $it" }.orEmpty()})"
+
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** The one request: the top [HITS] hits for [query], each with its plain-text intro and its disambiguation flag. */
+        fun url(query: String): String =
+            "$API?action=query&format=json&formatversion=2&generator=search&gsrsearch=${URLEncoder.encode(query, "UTF-8")}" +
+                "&gsrlimit=$HITS&prop=extracts%7Cpageprops&exintro=1&explaintext=1&exlimit=$HITS&ppprop=disambiguation&redirects=1"
+
+        /** The hits of a response in Wikipedia's order, without disambiguation pages or empty intros. Throws on an error. */
+        fun parse(body: String): List<Article> {
+            val root = json.parseToJsonElement(body).jsonObject
+            if ("error" in root) throw IOException("Wikipedia: ${root["error"]}")
+            val pages = root["query"]?.jsonObject?.get("pages")?.jsonArray ?: return emptyList()
+            return pages.map { it.jsonObject }
+                .sortedBy { it["index"]?.jsonPrimitive?.intOrNull ?: Int.MAX_VALUE }
+                .filter { it["pageprops"]?.jsonObject?.containsKey("disambiguation") != true }
+                .mapNotNull { page ->
+                    val title = page["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val intro = introText(page["extract"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                    if (intro.isBlank()) null else Article(title, intro)
+                }
         }
 
-        private val KEEP = listOf("%3B" to ";", "%40" to "@", "%24" to "$", "%21" to "!", "%28" to "(", "%29" to ")", "%2C" to ",", "%7E" to "~", "%3A" to ":")
+        /**
+         * An intro as the talker reads it, as the REST summary gave it: the first paragraph, without brackets
+         * (pronunciations, other names, asides: "Pasta (UK: , US: ; Italian: [ˈpasta]) is…" is "Pasta is…"), as
+         * [SpokenSummary] drops them for the voice. The talker was measured and trained on text of this kind.
+         */
+        fun introText(extract: String): String {
+            var t = extract.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+            while (true) {
+                val next = BRACKETS.replace(t, "")
+                if (next == t) break
+                t = next
+            }
+            return t.replace(Regex("\\s+"), " ").replace(Regex("\\s+([,.;:!?])"), "$1").trim()
+        }
+
+        private val BRACKETS = Regex("""\s*[(\[][^()\[\]]*[)\]]""")
     }
 }
 

@@ -25,9 +25,12 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 fun interface HttpFetcher {
-    /** @throws IOException on any failure, including a host that is not allowed. */
+    /** @throws IOException on any failure, including a host that is not allowed; [HttpStatusException] for an answer other than 200. */
     suspend fun get(url: String): String
 }
+
+/** A server answered [status] instead of 200, for example 429 when it asks the client to slow down. */
+class HttpStatusException(val status: Int, host: String) : IOException("HTTP $status from $host")
 
 /**
  * The only door to the internet for information lookups. Requests to hosts outside
@@ -63,7 +66,7 @@ class AllowlistHttp(
                     conn.readTimeout = timeoutMillis
                     conn.instanceFollowRedirects = false
                     conn.setRequestProperty("User-Agent", userAgent)
-                    if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} from $host")
+                    if (conn.responseCode != 200) throw HttpStatusException(conn.responseCode, host)
                     conn.inputStream.bufferedReader().use { it.readText() }
                 }
             } finally {

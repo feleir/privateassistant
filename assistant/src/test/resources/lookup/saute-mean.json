@@ -1,0 +1,32 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "gsroffset": 3,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 11515,
+    "ns": 0,
+    "title": "Glossary of French words and expressions in English",
+    "index": 3,
+    "extract": "Many words in the English language are of French origin (\"gallicism\"s). Most of them came from the Anglo-Norman spoken by the upper classes in England for several hundred years after the Norman Conquest, before the language settled into what became Modern English. English words of French origin, such as art, competition, force, money, and table are pronounced according to English rules of phonology, rather than French, and English speakers commonly use them without any awareness of their French origin.\nThis article covers French words and phrases that have entered the English lexicon without ever losing their character as Gallicisms: they remain unmistakably \"French\" to an English speaker. They are most common in written English, where they retain French diacritics and are usually printed in italics. In spoken English, at least some attempt is generally made to pronounce them as they would sound in French. An entirely English pronunciation is regarded as a solecism.\nSome of the entries were never \"good French\", in the sense of being grammatical, idiomatic French usage. Others were once normal French but have either become very old-fashioned or have acquired different meanings and connotations in the original language, to the extent that a native French speaker would not understand them, either at all or in the intended sense."
+   },
+   {
+    "pageid": 411526,
+    "ns": 0,
+    "title": "Glossary of ballet",
+    "index": 2,
+    "extract": "Because ballet became formalized in France, a significant part of ballet terminology is in the French language."
+   },
+   {
+    "pageid": 12936895,
+    "ns": 0,
+    "title": "Chasseur (sauce)",
+    "index": 1,
+    "extract": "Sauce chasseur (French pronunciation: [sos ʃasœʁ], \"hunter's sauce\") is a brown sauce used in French cuisine. It is typically made using demi-glace or espagnole sauce (among the five mother sauces) as a base, and includes mushrooms and shallots or onions. It may also include tomatoes and a finishing of fines herbes."
+   }
+  ]
+ }
+}

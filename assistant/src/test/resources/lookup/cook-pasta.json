@@ -1,0 +1,32 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "gsroffset": 3,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 23871,
+    "ns": 0,
+    "title": "Pasta",
+    "index": 1,
+    "extract": "Pasta (UK: , US: ; Italian: [ˈpasta]) is a type of food typically made from an unleavened dough of wheat flour mixed with water or eggs, and formed into sheets or other shapes, then cooked by boiling or baking. Pasta was originally only made with durum, although the definition has been expanded to include alternatives for a gluten-free diet, such as rice flour, or legumes such as beans or lentils. Pasta is a staple food of Italian cuisine, and many historians believe that pasta in a form recognizable today was introduced to Italy through Sicily in the Middle Ages as a result of Mediterranean trade networks."
+   },
+   {
+    "pageid": 426522,
+    "ns": 0,
+    "title": "Carbonara",
+    "index": 2,
+    "extract": "Carbonara (Italian: [karboˈnaːra]) is a pasta dish made with cured pork, hard cheese, eggs, salt, and black pepper. It is typical of the Lazio region of Italy. The dish took its modern form and name in the middle of the 20th century.\nThe cheese used is usually pecorino romano. Some variations use Parmesan, Grana Padano, or a combination of cheeses. Spaghetti is the most common pasta, but bucatini or rigatoni are also used. While guanciale, a cured pork jowl, is traditional, some variations use pancetta, and lardons of smoked bacon are a common substitute outside Italy."
+   },
+   {
+    "pageid": 462173,
+    "ns": 0,
+    "title": "Fettuccine Alfredo",
+    "index": 3,
+    "extract": "Fettuccine Alfredo (Italian: [fettut'tʃiːne alˈfreːdo]) is a pasta dish consisting of fettuccine tossed with butter and Parmesan cheese which is melted and emulsified to form a rich cheese sauce coating the pasta. Originating in Rome in the early 20th century, the recipe is now known primarily in the United States and other countries.\nThe dish is named after Alfredo Di Lelio, a Roman restaurateur who created and popularized it. Di Lelio's tableside service was an integral part of the recipe's early success. Fettuccine Alfredo is a variant of standard Italian preparations fettuccine al burro ('fettuccine with butter'), pasta burro e parmigiano ('pasta with butter and Parmesan cheese'), and pasta in bianco ('plain pasta').\nOutside of Italy, cream is sometimes used to thicken the sauce, and ingredients such as chicken, shrimp, or broccoli may be added when Fettuccine Alfredo is served as a main course. Neither cream nor other additional ingredients are used in Italy, where the dish is rarely called \"Alfredo\" outside of Rome."
+   }
+  ]
+ }
+}
