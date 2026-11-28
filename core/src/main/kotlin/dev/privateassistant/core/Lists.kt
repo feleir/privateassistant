@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,7 +114,7 @@ class ListBook(private val store: TextStore? = null) {
             return if (n.startsWith("todo") || n.startsWith("task") || n.startsWith("jobs") || n.startsWith("chores")) TODO else SHOPPING
         }
 
-        fun spokenName(list: String) = if (list == TODO) "to-do list" else "shopping list"
+        fun spokenName(list: String): String = if (list == TODO) Say.ShoppingLists.todo() else Say.ShoppingLists.shopping()
 
         /**
          * Splits "eggs, bread and milk" into separate items for the shopping list. A to-do item

@@ -84,19 +84,9 @@
 
     <!-- voice/VoiceController.kt: why voice cannot listen, and a request that did not work; shown in the assistant bar
          and in setup. The problems that stop a tap are also said aloud (i18n 0.4 moves the spoken copy). -->
-    <string name="voicecontroller_mic_permission">Microphone permission is needed.</string>
-    <string name="voicecontroller_getting_ready">Voice is getting ready. Try again in a moment.</string>
-    <string name="voicecontroller_still_downloading">Speech models are still downloading.</string>
-    <string name="voicecontroller_needs_models">Voice needs its speech models. Download them in Settings.</string>
-    <string name="voicecontroller_unavailable">Voice isn\'t available right now.</string>
-    <string name="voicecontroller_went_wrong">Something went wrong. Try again.</string>
     <!-- %1$s: the wake phrase that was set; %2$s: the standard one used instead. -->
     <string name="voicecontroller_bad_wake_phrase">“%1$s” can\'t be used as a wake phrase; using “%2$s”.</string>
     <string name="voicecontroller_mic_unavailable">Microphone is unavailable</string>
-    <!-- A mishearing: the voice feedback recognises it by "hear anything" (VoiceFeedback.isMishear). -->
-    <string name="voicecontroller_heard_nothing">I didn\'t hear anything.</string>
-    <!-- A mishearing: the voice feedback recognises it by "catch" (VoiceFeedback.isMishear). -->
-    <string name="voicecontroller_didnt_catch">Didn\'t catch that. Say it again.</string>
     <!-- %1$s: the error. -->
     <string name="voicecontroller_stopped">Voice stopped: %1$s</string>
 
@@ -175,8 +165,6 @@
     <string name="tvcontroller_code_refused">The TV didn\'t accept that code. Start pairing again to get a new code.</string>
     <string name="tvcontroller_pairing_closed">The TV closed the pairing. Start again.</string>
 
-    <!-- voice/wake/WakeTeacher.kt: teaching the wake phrase -->
-    <string name="waketeacher_unavailable">Voice isn\'t available right now.</string>
     <string name="waketeacher_stopped">Voice stopped, so nothing was changed.</string>
     <!-- %1$s: the wake phrase. -->
     <string name="waketeacher_bad_phrase">“%1$s” can\'t be used as a wake phrase, so nothing was changed.</string>

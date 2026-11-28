@@ -44,6 +44,8 @@ sentence ──► WordPiece tokenizer ──► BERT encoder (4 layers, 256 wid
      off?", "the lamp is already on", "I'll do it myself", "never mind"): "Okay, I'll leave things
      as they are." No action.
    - `ask` ("do the thing", "make it nicer"): "What would you like me to do?"
+   - The two sentences are in the replies catalogue (`planner.decline`, `planner.vague` in
+     `core/src/main/resources/lang/en/replies.properties`); `intents.json`'s `reply` names the key.
    - **Questions about the home, decided by code, not the model.** The model reads the intent and
      the target words; `EntityResolver.lookupLights` says whether those words fit one light, group or
      room, several, or none. Several ("the lamp" with a Floor Lamp and a Bedside Lamp, "ceiling" with

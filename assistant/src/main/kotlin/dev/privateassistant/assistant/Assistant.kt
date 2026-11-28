@@ -24,6 +24,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.jsonArgs
 import dev.privateassistant.core.str
 import kotlinx.coroutines.CancellationException
@@ -246,7 +247,7 @@ class Assistant(
 
     suspend fun handle(utterance: String): AssistantReply {
         val text = utterance.trim()
-        if (text.isEmpty()) return AssistantReply("I didn't catch that.", AssistantReply.Route.FAST_PATH)
+        if (text.isEmpty()) return AssistantReply(Say.Assistant.didntCatch(), AssistantReply.Route.FAST_PATH)
         val tracker = Tracker()
         val reply = answer(text, tracker)
         remember(text, reply, tracker)
@@ -308,7 +309,7 @@ class Assistant(
         val run = scope.async(start = CoroutineStart.UNDISPATCHED) { runModel(engine, text, devices, history, tracker, opened) }
         // A run that fails before its session opens must not leave the wait below hanging.
         run.invokeOnCompletion { opened.complete(Unit) }
-        val tooLong = { AssistantReply("Sorry, that took too long.", AssistantReply.Route.MODEL, tracker.actions.toList()) }
+        val tooLong = { AssistantReply(Say.Assistant.tooLong(), AssistantReply.Route.MODEL, tracker.actions.toList()) }
         return try {
             if (withTimeoutOrNull(loadTimeoutMillis) { opened.await() } == null) return tooLong()
             withTimeoutOrNull(modelTimeoutMillis) { run.await() } ?: tooLong()
@@ -317,7 +318,7 @@ class Assistant(
         } catch (e: LlmUnavailableException) {
             unavailable()
         } catch (e: Exception) {
-            AssistantReply("Sorry, something went wrong with the language model.", AssistantReply.Route.MODEL, tracker.actions.toList())
+            AssistantReply(Say.Assistant.modelFailed(), AssistantReply.Route.MODEL, tracker.actions.toList())
         } finally {
             run.cancel()
         }
@@ -346,7 +347,7 @@ class Assistant(
                     currentCoroutineContext().ensureActive()
                     if (vetoUnnamedTargets() && !allowed[i]) {
                         onVeto(call, text)
-                        call to ToolResult(false, "I'm not sure which lights or scene you mean. Please say the name.")
+                        call to ToolResult(false, Say.Assistant.whichTarget())
                     } else {
                         call to tracker.invoke(call)
                     }
@@ -373,7 +374,7 @@ class Assistant(
             }
             val answer = turn.text.trim().ifEmpty {
                 // The model acted but said nothing: fall back to what the tools reported.
-                tracker.actions.joinToString(" ") { it.second.message }.ifEmpty { "Sorry, I'm not sure how to help with that." }
+                tracker.actions.joinToString(" ") { it.second.message }.ifEmpty { Say.Assistant.notSure() }
             }
             // A question back or a deliberate "nothing" from the model counts as the command model's would; once
             // something was done, the request is done.
@@ -486,7 +487,7 @@ class Assistant(
     }
 
     private suspend fun undo(last: LastAction?): AssistantReply {
-        val (call, result) = putBack(last) ?: return AssistantReply("There's nothing I can undo.", AssistantReply.Route.FAST_PATH)
+        val (call, result) = putBack(last) ?: return AssistantReply(Say.Assistant.nothingToUndo(), AssistantReply.Route.FAST_PATH)
         return AssistantReply(result.message, AssistantReply.Route.FAST_PATH, listOf(call to result))
     }
 
@@ -515,9 +516,9 @@ class Assistant(
         // Undoing once uses up the snapshot; "turn it off" still refers to the same lights.
         lastAction = LastAction(last!!.call, emptyList(), clock())
         val result = when {
-            applied == 0 -> ToolResult(false, "I couldn't put that back.")
-            failed > 0 -> ToolResult(true, "I put back what I could.")
-            else -> ToolResult(true, "Okay, back to how it was.")
+            applied == 0 -> ToolResult(false, Say.Assistant.undoFailed())
+            failed > 0 -> ToolResult(true, Say.Assistant.undoPartly())
+            else -> ToolResult(true, Say.Assistant.undone())
         }
         return ToolCall(UNDO, jsonArgs("devices" to before.size)) to result
     }
@@ -540,7 +541,7 @@ class Assistant(
         )
 
         /** What a request the command model could not place gets when no language model can take it. */
-        const val DIDNT_UNDERSTAND = "Sorry, I didn't understand that. Please say it another way."
+        val DIDNT_UNDERSTAND: String get() = Say.Assistant.didntUnderstand()
 
         /** Name under which an undo appears in [AssistantReply.actions]; it is not a model tool. */
         const val UNDO = "undo"

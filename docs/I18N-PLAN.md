@@ -298,7 +298,7 @@ and inside the APK. A Spanish pack would be `lang/es-ES/`. The folder holds only
 | File | Step | What reads it |
 |---|---|---|
 | `pack.properties` | 0.2 (exists) | `LanguagePack.load`. Keys: `tag`, `name` (endonym), `recognizer`; and, from 0.7, `models.<wake\|speech\|voice\|command\|talker>=<ModelCatalog id>, …` (default first) and `nlu=<asset folder>`. Unknown keys are refused; a step adds its keys to `LanguagePack.KEYS` |
-| `replies.properties` | 0.4 | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)` |
+| `replies.properties` | 0.4 (exists) | `Replies` (`core/.../i18n/Replies.kt`) through `pack.properties(PackFile.REPLIES)`; the format and keys: §2.4, "Done" |
 | `values.json`, `guards.json`, `lookup.json` | 0.6 | one JSON object each, a table per top-level key, through `pack.text(…)` |
 | `prompts.properties` | 0.6 | the talker and lookup prompts, through `pack.properties(PackFile.PROMPTS)` |
 
@@ -314,13 +314,12 @@ existed loads as English. A tag this version has no pack for is kept as saved an
 
 Its hooks already run once English has the file:
 
-- 0.4: the same reply keys in every pack;
+- 0.4 (done): the same reply keys in every pack, each parsed by `ReplyFormat` with the same placeholders;
 - 0.6: the same JSON tables, none of them empty, and the same prompt keys;
 - 0.7: the same model roles.
 
-`TODO(0.4)`, `TODO(0.6)` and `TODO(0.7)` in the test mark what each step adds:
+`TODO(0.6)` and `TODO(0.7)` in the test mark what each step adds (0.4's is done):
 
-- 0.4: placeholders checked with the formatter's own parser;
 - 0.6: loading each pack through its readers;
 - 0.7: the model ids checked against `ModelCatalog` in `:app`.
 
@@ -406,6 +405,58 @@ All four run in `core` and `assistant`, which are not Android. Three designs wer
   for the catalogue is verb-first sentences without agreement ("He apagado Salón", "He encendido Lámpara de pie").
   The native-speaker review checks that this reads naturally; where it doesn't, a `select` on a per-device gender
   that the owner can set is the fallback, but that is not planned.
+
+**Done (phase 0.4, 28 November).** Design C as above, English the only pack, every English sentence byte for byte
+what it was. The code is in `core/.../i18n/`:
+
+- **`lang/en/replies.properties`**: 495 replies, `key=text`, UTF-8, grouped by prefix (`lights.`, `alarm.`,
+  `kitchen.`, `assistant.` …), each group with a comment saying what its placeholders hold. 444 are said by `core`
+  (217 of them the kitchen tables: cooking times, food safety, unit names), 29 by `assistant` (its own sentences,
+  the planner's questions back, the lookup replies) and 22 by `app` (the voice loop's notices, the drivers' spoken
+  errors, the alarm's "It's 7:00.").
+- **The format** (`ReplyFormat`): `{name}`; `{n, plural, =0 {…} one {…} other {…}}`, where `#` is the number and the
+  categories are CLDR's for the pack's language (`PluralRules`: English and Spanish so far; a pack whose language has
+  no rule is refused until one is added, a few lines); `{x, select, on {…} other {…}}`. Every plural and select has
+  `other`. Unlike ICU, an apostrophe is plain text and there is no quoting: braces are always placeholders. A
+  measure the household's units choose is written `[metric|US]`, as the kitchen tables did before.
+- **The API.** `Say` declares each reply as a typed key, one object per prefix: `Say.Lights.notFound(name)` says
+  "I couldn't find a light called {name}." in `Replies.current`. Tables keyed by data use a family instead:
+  `Say.Kitchen.cooking("egg.soft")`, `Say.Weather.sky("light_rain")`, with `orNull` for an entry the table does not
+  have. `Replies.load(pack)` parses a pack's file (a reply that does not parse fails naming its key); a key the pack
+  lacks is said in English, so a half-done translation never goes silent.
+- **Wiring.** Unlike the plan above, tools are not handed a `Replies`: `AppGraph` calls `Replies.use(pack)` once at
+  start, with the pack it gives the recogniser, and every key formats with `Replies.current`, like
+  `ClockFormat.current`. With one language per tablet read at start, that was the smaller change, and no tool's
+  constructor or test changed.
+- **Checks.** `ReplyFormatTest` (the syntax, test-first), `RepliesTest` (every key in `Say` is in English with exactly
+  its placeholders, every English reply is declared, the families match the tables entry for entry) and
+  `LanguagePackTest`'s 0.4 hook: every pack has English's keys, each parses with `ReplyFormat`, has the same
+  placeholders (names and kinds), and uses only its language's plural categories.
+- **Sentences matched by text** now match through their key: the lookup decline (`lookup.decline`, which the
+  talker's instructions quote and `LookupGuard.declines` compares with), "Wikipedia says:" (`lookup.source`),
+  `isMishear` (`voice.mishear`, `voice.no_speech`), `FollowUp`'s `Assistant.DIDNT_UNDERSTAND`, llmeval's time-out
+  check, and `intents.json`, whose `nothing` and `ask` rows now name `planner.decline` and `planner.vague` (an older
+  table's own sentence is still said as written).
+- **Proof of no change.** With seed 7, `--generate-training 1500` (native and compact), `--generate-dev 300` and
+  `--reply-data 1500` wrote byte-identical files before and after; `:assistant:eval` gave the same results; a dump
+  of 37,000 table-driven sentences (every food, style, question, unit pair and amount, duration, day and weather
+  code) was identical.
+
+**Left as literals, and why:**
+
+- **Prompts and model input** (step 0.6): the talker's and FunctionGemma's instructions, tool descriptions, the
+  history notes "(I read out the result of …)" and llmeval's `DROPPED_REPLY`. The lookup instructions still quote the
+  decline, now from the catalogue, so the text is the same.
+- **Training data**: `TrainingData.kt`'s templates and `finetune/talker_data.py`'s `DECLINE` are training targets
+  in their own right, outside the app (the generator calls the real tools for tool sentences, so those come from the
+  catalogue already).
+- **Word lists and grammar in code** (0.6): `EntityResolver`'s labels ("all lights", "X except Y"), which
+  `LightsTool` also reads to pick a sentence; `ReminderTool.spoken` ("my" → "your"); `RoutineEngine.clause`
+  (lower-casing a sentence's first word); the guards' words; the built-in routines' names and phrases.
+- **Dates and numbers** (0.5): weekday and month names (`Locale.ENGLISH`), "MMMM d", decimal points
+  (`Amounts.number`); they are passed into the replies as values.
+- **Screens** (0.3): app text that is shown but not spoken (driver status lines such as "Bluetooth is turned off.",
+  model download errors, the teach flow) belongs to the string resources.
 
 ### 2.5 Values: parse per language, format by locale, prefer neutral forms
 
@@ -734,7 +785,7 @@ Every English test and screenshot stays the same, apart from 0.1 and 0.5, which 
 | 0.1 | **Done** (§1.3), except `WakePhraseTokenizer`. Unicode-aware text cleaning: fold accents the way the tokenizer does, keep `\p{L}`, in the fourteen places in §1.3, plus `WakePhraseTokenizer` and `Listening.strip`. Tests with "Salón", "Baño", "Habitación de Lucía" | 1–1.5 d | agent |
 | 0.2 | **Done** (§2.1, "Done"). `LanguagePack` and `Languages` registry (English only), `HomeConfig.language` (`"en"`; old settings load), `LanguagePackTest`; `lang/en/pack.properties`; the recogniser's tag from the pack. Interfaces for later steps: `PackFile` and `pack.properties`/`pack.text` (0.4, 0.6), `pack.locale` (0.5), `pack.models`/`nluAssets`/`recognizerTag` (0.7) | 1–2 d | agent |
 | 0.3 | Move UI strings to `strings.xml`, about 1,100 literals in about 45 files, with plurals; the hard-coded-text test. Split by file, so agents can work in parallel. Screenshots must not change | 4–6 d | agents (parallel) |
-| 0.4 | The replies catalogue (§2.4): formatter, `Replies` keys, about 125 tool results and 70 assistant sentences into `lang/en/replies.properties`, driver errors and weather words | 3–5 d | agent |
+| 0.4 | **Done** (§2.4, "Done"). The replies catalogue: `ReplyFormat` (`{name}`, plural with CLDR categories, select), typed keys in `Say`, 495 English replies in `lang/en/replies.properties` (444 from `core`, kitchen tables and weather words included; 29 from `assistant`; 22 from `app`: voice notices and driver errors); `intents.json` replies by key; `LanguagePackTest`'s keys and placeholders checked with the formatter. Training data and eval byte-identical | 3–5 d | agent |
 | 0.5 | Locale-aware dates and numbers (§2.5); `Info.kt`'s 12-hour time made 24-hour (a visible fix, ask the owner) | 1 d | agent |
 | 0.6 | English value words, guard words, prompts and lookup data into `lang/en/*` (`ClockWords`, `Numbers`, `SlotValues`, `Kitchen` aliases, `EntityResolver`, `ActionVeto`, `ReplyGuard`, `LookupGuard`, `SpokenSummary`, `WakeCarriers`, `TeachFlow`, `SpeechHints`) | 3–4 d | agent |
 | 0.7 | Models keyed by language in `ModelCatalog`; `nlu/assets/nlu/en/`; `SpeechEngine.language()` from the pack; `TrainingData.kt` split into a generator and `PhrasesEn` (the generated data must be byte-identical for the same seed) | 2–3 d | agent |

@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -154,28 +155,31 @@ class WeatherProvider(private val http: HttpFetcher) {
         runCatching { LocalDateTime.parse(daily.getValue(key).jsonArray[index].jsonPrimitive.content) }.getOrNull()
 
     companion object {
-        /** WMO weather interpretation codes, as used by Open-Meteo. */
-        fun describe(code: Int): String = when (code) {
+        /** WMO weather interpretation codes, as used by Open-Meteo, in words ([Say.Weather.sky]). */
+        fun describe(code: Int): String = Say.Weather.sky(skyOf(code))
+
+        /** The [Say.Weather.sky] entry for a WMO code. */
+        fun skyOf(code: Int): String = when (code) {
             0 -> "clear"
-            1 -> "mostly clear"
-            2 -> "partly cloudy"
+            1 -> "mostly_clear"
+            2 -> "partly_cloudy"
             3 -> "overcast"
             45, 48 -> "foggy"
             51, 53, 55 -> "drizzle"
-            56, 57 -> "freezing drizzle"
-            61 -> "light rain"
+            56, 57 -> "freezing_drizzle"
+            61 -> "light_rain"
             63 -> "rain"
-            65 -> "heavy rain"
-            66, 67 -> "freezing rain"
-            71 -> "light snow"
+            65 -> "heavy_rain"
+            66, 67 -> "freezing_rain"
+            71 -> "light_snow"
             73 -> "snow"
-            75 -> "heavy snow"
-            77 -> "snow grains"
-            80, 81 -> "rain showers"
-            82 -> "violent rain showers"
-            85, 86 -> "snow showers"
+            75 -> "heavy_snow"
+            77 -> "snow_grains"
+            80, 81 -> "rain_showers"
+            82 -> "violent_rain_showers"
+            85, 86 -> "snow_showers"
             95 -> "thunderstorms"
-            96, 99 -> "thunderstorms with hail"
+            96, 99 -> "thunderstorms_with_hail"
             else -> "unsettled"
         }
 
@@ -238,20 +242,20 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val cfg = home.config.value
         val place = try {
-            args.str("location")?.let { weather.geocode(it) ?: return ToolResult(false, "I couldn't find $it.") }
+            args.str("location")?.let { weather.geocode(it) ?: return ToolResult(false, Say.Weather.notFound(it)) }
                 ?: run {
                     val lat = cfg.latitude
                     val lon = cfg.longitude
-                    if (lat == null || lon == null) return ToolResult(false, "Set your location in settings first.")
-                    Place(cfg.locationName ?: "home", lat, lon)
+                    if (lat == null || lon == null) return ToolResult(false, Say.Weather.noLocation())
+                    Place(cfg.locationName ?: HOME, lat, lon)
                 }
         } catch (e: IOException) {
-            return ToolResult(false, "I can't reach the weather service.")
+            return ToolResult(false, Say.Weather.unreachable())
         }
         val report = try {
             weather.forecast(place, fahrenheit = cfg.measurement == MeasurementSystem.US)
         } catch (e: IOException) {
-            return ToolResult(false, "I can't reach the weather service.")
+            return ToolResult(false, Say.Weather.unreachable())
         }
         return ToolResult(true, speak(report, tomorrow = args.str("day")?.lowercase() == "tomorrow"))
     }
@@ -259,18 +263,30 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
     companion object {
         const val NAME = "get_weather"
 
+        /** The place of the household's own location when it has no name: the forecast is said without one. */
+        private const val HOME = "home"
+
         fun speak(r: WeatherReport, tomorrow: Boolean): String {
-            fun n(d: Double) = Math.round(d).toString()
-            val where = if (r.place == "home") "" else " in ${r.place}"
+            fun n(d: Double) = Math.round(d)
+            val place = r.place.takeIf { it != HOME }
             if (tomorrow) {
-                val d = r.days.getOrNull(1) ?: return "I don't have tomorrow's forecast."
-                val rain = d.rainChance?.takeIf { it >= 20 }?.let { " with a $it percent chance of rain" } ?: ""
-                return "Tomorrow$where: ${WeatherProvider.describe(d.code)}, ${n(d.min)} to ${n(d.max)} degrees$rain."
+                val d = r.days.getOrNull(1) ?: return Say.Weather.noTomorrow()
+                val sky = WeatherProvider.describe(d.code)
+                val rain = d.rainChance?.takeIf { it >= 20 }
+                return when {
+                    place == null && rain == null -> Say.Weather.tomorrow(sky, n(d.min), n(d.max))
+                    place == null -> Say.Weather.tomorrowRain(sky, n(d.min), n(d.max), rain!!)
+                    rain == null -> Say.Weather.tomorrowIn(place, sky, n(d.min), n(d.max))
+                    else -> Say.Weather.tomorrowInRain(place, sky, n(d.min), n(d.max), rain)
+                }
             }
             val today = r.days.firstOrNull()
-            val range = today?.let { " Today's high is ${n(it.max)}, low ${n(it.min)}." } ?: ""
-            val rain = today?.rainChance?.takeIf { it >= 20 }?.let { " $it percent chance of rain." } ?: ""
-            return "It's ${n(r.now.temperature)} degrees and ${WeatherProvider.describe(r.now.code)}$where.$range$rain"
+            val sky = WeatherProvider.describe(r.now.code)
+            return listOfNotNull(
+                if (place == null) Say.Weather.now(n(r.now.temperature), sky) else Say.Weather.nowIn(n(r.now.temperature), sky, place),
+                today?.let { Say.Weather.range(n(it.max), n(it.min)) },
+                today?.rainChance?.takeIf { it >= 20 }?.let { Say.Weather.rain(it) },
+            ).joinToString(" ")
         }
     }
 }
@@ -281,8 +297,8 @@ class NewsTool(private val home: Home, private val news: NewsProvider) : Tool {
     override suspend fun invoke(args: JsonObject): ToolResult {
         val count = (args.int("count") ?: 4).coerceIn(1, 8)
         val items = news.headlines(home.config.value.newsFeeds, count)
-        if (items.isEmpty()) return ToolResult(false, "I can't reach the news right now.")
-        return ToolResult(true, "Here are the headlines. " + items.joinToString(" ") { it.title.trimEnd('.', ' ') + "." })
+        if (items.isEmpty()) return ToolResult(false, Say.News.unreachable())
+        return ToolResult(true, Say.News.headlines(items.joinToString(" ") { it.title.trimEnd('.', ' ') + "." }))
     }
 
     companion object {
@@ -305,9 +321,9 @@ class TimeTool(
         val t = now()
         return if (args.str("what")?.lowercase() == "date") {
             val day = t.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            ToolResult(true, "It's $day, ${t.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))}.")
+            ToolResult(true, Say.Time.date(day, t.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))))
         } else {
-            ToolResult(true, "It's ${format().time(t)}.")
+            ToolResult(true, Say.Time.now(format().time(t)))
         }
     }
 

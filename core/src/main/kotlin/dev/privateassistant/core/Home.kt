@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +52,7 @@ class Home(private val scope: CoroutineScope, config: HomeConfig = HomeConfig())
 
     suspend fun execute(deviceId: String, command: Command) {
         val driver = drivers.value.firstOrNull { deviceId.startsWith(it.id + ":") }
-            ?: throw CommandException("No driver for $deviceId")
+            ?: throw CommandException(Say.Tool.noDriver(deviceId))
         driver.execute(deviceId, command)
     }
 

@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -230,25 +231,35 @@ object ClockWords {
     fun dayPhrase(date: LocalDate, today: LocalDate): String {
         val ahead = ChronoUnit.DAYS.between(today, date)
         return when {
-            ahead == 0L -> "today"
-            ahead == 1L -> "tomorrow"
-            ahead in 2..6 -> "on " + date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            else -> "on ${date.dayOfMonth} " + date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+            ahead == 0L -> Say.Days.today()
+            ahead == 1L -> Say.Days.tomorrow()
+            ahead in 2..6 -> Say.Days.weekday(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH))
+            else -> Say.Days.date(date.dayOfMonth, date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH))
         }
     }
 
     /** "every day", "on weekdays", "at weekends", "on Mondays and Thursdays". */
     fun describeDays(days: Set<DayOfWeek>): String = when {
-        days.size == 7 -> "every day"
-        days == DayOfWeek.entries.take(5).toSet() -> "on weekdays"
-        days == setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) -> "at weekends"
-        else -> "on " + joinWords(days.sorted().map { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "s" })
+        days.size == 7 -> Say.Days.everyDay()
+        days == DayOfWeek.entries.take(5).toSet() -> Say.Days.weekdays()
+        days == setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) -> Say.Days.weekends()
+        else -> Say.Days.some(joinWords(days.sorted().map { Say.Days.plural(it.getDisplayName(TextStyle.FULL, Locale.ENGLISH)) }))
     }
 
     /** "milk", "milk and eggs", "milk, eggs and bread". */
     fun joinWords(items: List<String>): String = when (items.size) {
         0 -> ""
         1 -> items[0]
-        else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
+        else -> Say.Lists.and(items.dropLast(1).joinToString(", "), items.last())
+    }
+
+    /** "Bedroom and Hall", "Bedroom and Hall and Kitchen": [items] joined by the word "and" alone, without commas. */
+    fun joinAnd(items: List<String>): String = items.reduce { all, next -> Say.Lists.and(all, next) }
+
+    /** "Floor Lamp or Bedside Lamp", "Kitchen, Hall or Bedroom". */
+    fun joinOr(items: List<String>): String = when (items.size) {
+        0 -> ""
+        1 -> items[0]
+        else -> Say.Lists.or(items.dropLast(1).joinToString(", "), items.last())
     }
 }

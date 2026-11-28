@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -60,14 +61,14 @@ class DoNotDisturbKeeper(
         if (!accessGranted) return ToolResult(false, NO_ACCESS)
         val at = now()
         val ends = ClockWords.nextOccurrence(untilHour.coerceIn(0, 23), untilMinute.coerceIn(0, 59), emptySet(), at)
-        val until = "Do Not Disturb until ${ClockWords.hm(ends)}."
+        val until = Say.Dnd.until(ClockWords.hm(ends))
         val current = current()
         var held = hold()
         // Someone changed it since this app set it: theirs now.
         if (held != null && current != held.filter) held = null.also { save(null) }
         if (held == null && current != DndFilter.ALL) {
             schedule(null)
-            return ToolResult(true, "Do Not Disturb was already on.")
+            return ToolResult(true, Say.Dnd.alreadyOn())
         }
         if (held == null) {
             try {
@@ -88,9 +89,9 @@ class DoNotDisturbKeeper(
         val held = hold()
         val current = current()
         if (held == null) {
-            return ToolResult(true, if (current == DndFilter.ALL) "Do Not Disturb was already off." else "Do Not Disturb was turned on by hand, so it stays on.")
+            return ToolResult(true, if (current == DndFilter.ALL) Say.Dnd.alreadyOff() else Say.Dnd.onByHand())
         }
-        return if (end(held)) ToolResult(true, "Do Not Disturb off.") else ToolResult(true, "Do Not Disturb was changed by hand, so it stays as it is.")
+        return if (end(held)) ToolResult(true, Say.Dnd.off()) else ToolResult(true, Say.Dnd.changedByHand())
     }
 
     /** One of the household's alarms is ringing: the night is over. */
@@ -130,7 +131,7 @@ class DoNotDisturbKeeper(
     private fun save(hold: DndHold?) = store.write(hold?.let { json.encodeToString(DndHold.serializer(), it) } ?: "")
 
     companion object {
-        const val NO_ACCESS = "Do Not Disturb isn't allowed yet. Open Settings, Status, and allow Do Not Disturb access."
+        val NO_ACCESS: String get() = Say.Dnd.noAccess()
         private const val EARLY_SLACK_MILLIS = 60_000L
     }
 }

@@ -20,7 +20,7 @@ import kotlin.test.fail
  * What exists after phase 0.2 is each pack's identity (`lang/<tag>/pack.properties`). The checks for the files later
  * steps add are already here and run as soon as English has the file; each is marked with the step that fills it:
  *
- * - **0.4** `replies.properties`: [everyPackHasTheDefaultPacksReplies] (keys now; placeholders when the formatter exists);
+ * - **0.4** `replies.properties`: [everyPackHasTheDefaultPacksReplies] (keys, and placeholders by the formatter's parser);
  * - **0.6** `values.json`, `guards.json`, `lookup.json`, `prompts.properties`: [everyPackHasTheDefaultPacksWordsAndPrompts];
  * - **0.7** model specs (`models.<role>` in `pack.properties`): [everyPackNamesAModelForEachRoleTheDefaultPackHas];
  *   that the ids are pinned in `ModelCatalog` can only be checked in `:app` (see that test's note).
@@ -64,18 +64,31 @@ class LanguagePackTest {
         }
     }
 
-    // --- Hook for phase 0.4: the replies catalogue.
+    // --- Phase 0.4: the replies catalogue.
 
+    /**
+     * Every pack has English's reply keys, each parsing with the app's own formatter ([ReplyFormat], through
+     * [Replies.load]) and having the same placeholders, names and kinds (plain, plural, select), as English's; a
+     * plural uses only its language's CLDR categories ([PluralRules]), or exact `=N` values.
+     */
     @Test
     fun everyPackHasTheDefaultPacksReplies() {
-        val expected = default.properties(PackFile.REPLIES) ?: return // Until 0.4 adds lang/en/replies.properties.
+        val expected = Replies.DEFAULT
+        assertTrue(expected.keys.isNotEmpty(), "${default.tag} has ${PackFile.REPLIES.fileName}")
         for (pack in packs) {
-            val replies = pack.properties(PackFile.REPLIES) ?: fail("${pack.tag} has no ${PackFile.REPLIES.fileName}")
-            assertEquals(expected.keys.sorted(), replies.keys.sorted(), "${pack.tag}'s reply keys")
-            for ((key, text) in replies) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
-            // TODO(0.4): with the formatter, check that each reply parses and has the same placeholders (names and
-            //  kinds: plain, plural, select) as the default pack's, using the formatter's own parser so the test and
-            //  the app agree; and that each pack's plural categories are the CLDR ones for its language.
+            val entries = pack.properties(PackFile.REPLIES) ?: fail("${pack.tag} has no ${PackFile.REPLIES.fileName}")
+            assertEquals(expected.keys.sorted(), entries.keys.sorted(), "${pack.tag}'s reply keys")
+            for ((key, text) in entries) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
+            val replies = Replies.load(pack)
+            for (key in expected.keys) {
+                val own = replies.message(key)!!
+                assertEquals(expected.message(key)!!.placeholders, own.placeholders, "${pack.tag}: $key's placeholders")
+                for ((name, branches) in own.selectors) {
+                    if (own.placeholders[name] != ReplyFormat.Kind.PLURAL) continue
+                    val unknown = branches.filterNot { it.startsWith("=") }.toSet() - replies.plural.categories
+                    assertTrue(unknown.isEmpty(), "${pack.tag}: $key's {$name} has $unknown, which are not plural forms of \"${pack.locale.language}\"")
+                }
+            }
         }
     }
 

@@ -1,5 +1,7 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Reply0
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -48,8 +50,8 @@ class LightsTool(private val home: Home) : Tool {
         // "except" is for routines ("all lights except the bedroom") and deliberately not in the schema.
         val except = (args["except"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
         val match = resolver.resolveLights(args.str("target"), all, except)
-            ?: return ToolResult(false, "I couldn't find a light called ${args.str("target") ?: "that"}.")
-        if (match.devices.isEmpty()) return ToolResult(true, "${match.label.replaceFirstChar { it.uppercase() }}: no lights left to change.")
+            ?: return ToolResult(false, args.str("target")?.let { Say.Lights.notFound(it) } ?: Say.Lights.notFoundThat())
+        if (match.devices.isEmpty()) return ToolResult(true, Say.Lights.noneLeft(match.label.replaceFirstChar { it.uppercase() }))
 
         val action = args.str("action")?.lowercase()
         val brightness = args.int("brightness")?.coerceIn(0, 100)
@@ -60,7 +62,7 @@ class LightsTool(private val home: Home) : Tool {
         val effectiveKelvin = kelvin ?: colorAsWhite
 
         if (action == null && brightness == null && change == null && effectiveKelvin == null && rgb == null) {
-            return ToolResult(false, "I'm not sure what to do with ${match.label}.")
+            return ToolResult(false, Say.Lights.unsure(match.label))
         }
 
         // Plain on or off with every light's state known and already so: the reply says so. The command still goes,
@@ -96,7 +98,7 @@ class LightsTool(private val home: Home) : Tool {
             }
         }
         if (applied == 0) {
-            return ToolResult(false, lastError ?: "${match.label} can't do that.")
+            return ToolResult(false, lastError ?: Say.Lights.cant(match.label))
         }
         if (already) return ToolResult(true, alreadySo(match, action!!))
         return ToolResult(true, describe(match.label, action, brightness, change, args, effectiveKelvin, rgb))
@@ -105,11 +107,12 @@ class LightsTool(private val home: Home) : Tool {
     /** "Lamp is already off.", "The Bedroom lights are already off.", "All lights are already on." */
     private fun alreadySo(match: EntityResolver.Match, action: String): String {
         val label = match.label
+        // The label is EntityResolver's ("all lights", "Kitchen except Hall"), read here as it builds it.
         return when {
-            match.devices.size == 1 && label == match.devices.single().name -> "$label is already $action."
-            " except " in label -> "Those lights are already $action."
-            label.endsWith("lights", ignoreCase = true) -> "${label.replaceFirstChar { it.uppercase() }} are already $action."
-            else -> "The $label lights are already $action."
+            match.devices.size == 1 && label == match.devices.single().name -> Say.Lights.alreadyOne(action, label)
+            " except " in label -> Say.Lights.alreadyThose(action)
+            label.endsWith("lights", ignoreCase = true) -> Say.Lights.alreadyPlural(action, label.replaceFirstChar { it.uppercase() })
+            else -> Say.Lights.alreadyNamed(action, label)
         }
     }
 
@@ -126,13 +129,13 @@ class LightsTool(private val home: Home) : Tool {
     ): String {
         val name = label.replaceFirstChar { it.uppercase() }
         return when {
-            action == "off" || brightness == 0 -> "$name off."
-            brightness != null -> "$name at $brightness percent."
-            change != null -> if (change < 0) "$name dimmed." else "$name brighter."
-            rgb != null -> "$name set to ${args.str("color")}."
-            kelvin != null -> "$name set to ${args.str("white") ?: args.str("color") ?: "$kelvin kelvin"}."
-            action == "toggle" -> "$name toggled."
-            else -> "$name on."
+            action == "off" || brightness == 0 -> Say.Lights.off(name)
+            brightness != null -> Say.Lights.level(name, brightness)
+            change != null -> if (change < 0) Say.Lights.dimmed(name) else Say.Lights.brighter(name)
+            rgb != null -> Say.Lights.setTo(name, args.str("color").toString())
+            kelvin != null -> (args.str("white") ?: args.str("color"))?.let { Say.Lights.setTo(name, it) } ?: Say.Lights.setToKelvin(name, kelvin)
+            action == "toggle" -> Say.Lights.toggled(name)
+            else -> Say.Lights.on(name)
         }
     }
 
@@ -149,11 +152,11 @@ class SceneTool(private val home: Home) : Tool {
     )
 
     override suspend fun invoke(args: JsonObject): ToolResult {
-        val name = args.str("scene") ?: return ToolResult(false, "Which scene?")
+        val name = args.str("scene") ?: return ToolResult(false, Say.Scene.which())
         val scene = EntityResolver(home.config.value).resolveScene(name, home.devices.value)
-            ?: return ToolResult(false, "I couldn't find a scene called $name.")
+            ?: return ToolResult(false, Say.Scene.notFound(name))
         home.execute(scene.id, Command.Activate)
-        return ToolResult(true, "${scene.name} scene on.")
+        return ToolResult(true, Say.Scene.on(scene.name))
     }
 
     companion object {
@@ -174,40 +177,40 @@ class TvTool(private val home: Home) : Tool {
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
-            ?: return ToolResult(false, "No TV is set up yet.", notApplicable = true)
-        val action = args.str("action")?.lowercase()?.replace(' ', '_') ?: return ToolResult(false, "What should the TV do?")
+            ?: return ToolResult(false, Say.Tv.none(), notApplicable = true)
+        val action = args.str("action")?.lowercase()?.replace(' ', '_') ?: return ToolResult(false, Say.Tv.what())
         val amount = args.int("amount")
         when (action) {
             "on", "off" -> {
                 val wantOn = action == "on"
-                if (tv.state.on == wantOn) return ToolResult(true, "The TV is already $action.")
+                if (tv.state.on == wantOn) return ToolResult(true, Say.Tv.already(action))
                 home.execute(tv.id, Command.SetPower(wantOn))
-                return ToolResult(true, "TV $action.")
+                return ToolResult(true, Say.Tv.power(action))
             }
             "set_volume" -> {
-                val pct = amount?.coerceIn(0, 100) ?: return ToolResult(false, "What volume?")
+                val pct = amount?.coerceIn(0, 100) ?: return ToolResult(false, Say.Tv.whatVolume())
                 home.execute(tv.id, Command.SetVolume(pct / 100f))
-                return ToolResult(true, "TV volume $pct percent.")
+                return ToolResult(true, Say.Tv.volume(pct))
             }
             // The mute key only flips the sound; the TV reports whether it is muted, so the key is sent only when it
             // changes the sound the way asked. Before the TV has reported it, the key is sent and the reply says only that.
             "mute", "unmute" -> {
                 val mute = action == "mute"
                 val muted = tv.state.muted
-                if (muted == mute) return ToolResult(true, if (mute) "The TV is already muted." else "The TV isn't muted.")
+                if (muted == mute) return ToolResult(true, if (mute) Say.Tv.alreadyMuted() else Say.Tv.notMuted())
                 home.execute(tv.id, Command.PressKey(TvKey.MUTE))
-                return ToolResult(true, if (muted == null) "I've pressed mute on the TV." else if (mute) "TV muted." else "TV unmuted.")
+                return ToolResult(true, if (muted == null) Say.Tv.pressedMute() else if (mute) Say.Tv.muted() else Say.Tv.unmuted())
             }
             "volume_up", "volume_down" -> {
                 val steps = (amount ?: 3).coerceIn(1, 20) * if (action == "volume_up") 1 else -1
                 home.execute(tv.id, Command.AdjustVolume(steps))
-                return ToolResult(true, if (steps > 0) "Volume up." else "Volume down.")
+                return ToolResult(true, if (steps > 0) Say.Tv.volumeUp() else Say.Tv.volumeDown())
             }
             "play", "pause", "stop", "play_pause" -> tv.state.playback?.let { return playback(tv, action, it) }
         }
-        val (key, reply) = ACTIONS[action] ?: return ToolResult(false, "The TV can't do $action.")
+        val (key, reply) = ACTIONS[action] ?: return ToolResult(false, Say.Tv.cant(action))
         home.execute(tv.id, Command.PressKey(key))
-        return ToolResult(true, reply)
+        return ToolResult(true, reply())
     }
 
     /**
@@ -224,17 +227,17 @@ class TvTool(private val home: Home) : Tool {
             else -> if (now.isPlaying) Playback.PAUSED else Playback.PLAYING
         }
         when {
-            want == Playback.PLAYING && now.isPlaying -> return ToolResult(true, "It's already playing.")
-            want == Playback.PAUSED && now == Playback.PAUSED -> return ToolResult(true, "It's already paused.")
-            want != Playback.PLAYING && now == Playback.STOPPED -> return ToolResult(true, "Nothing is playing on the TV.")
+            want == Playback.PLAYING && now.isPlaying -> return ToolResult(true, Say.Tv.alreadyPlaying())
+            want == Playback.PAUSED && now == Playback.PAUSED -> return ToolResult(true, Say.Tv.alreadyPaused())
+            want != Playback.PLAYING && now == Playback.STOPPED -> return ToolResult(true, Say.Tv.nothingPlaying())
         }
         val (key, word, done) = when (want) {
-            Playback.PLAYING -> Triple(TvKey.PLAY, "play", "Playing.")
+            Playback.PLAYING -> Triple(TvKey.PLAY, "play", Say.Tv.playing())
             Playback.PAUSED -> Triple(
                 TvKey.PAUSE, "pause",
-                if (pauseForStop) "Paused. ${tv.state.mediaApp ?: "This app"} can only pause, not stop." else "Paused.",
+                if (!pauseForStop) Say.Tv.paused() else tv.state.mediaApp?.let { Say.Tv.pausedCantStop(it) } ?: Say.Tv.pausedCantStopThisApp(),
             )
-            else -> Triple(TvKey.STOP, "stop", "Stopped.")
+            else -> Triple(TvKey.STOP, "stop", Say.Tv.stopped())
         }
         home.execute(tv.id, Command.PressKey(key))
         fun reached(p: Playback?) = when (want) {
@@ -252,7 +255,7 @@ class TvTool(private val home: Home) : Tool {
             Playback.STOPPED -> "stopped"
             else -> "playing"
         }
-        return ToolResult(false, "I pressed $word, but the TV is still $still.")
+        return ToolResult(false, Say.Tv.still(word, still))
     }
 
     companion object {
@@ -260,29 +263,30 @@ class TvTool(private val home: Home) : Tool {
 
         /** How long a play, pause or stop waits for the TV to report it: it took a second or two on the household's box. */
         const val CONFIRM_MILLIS = 3_000L
-        val ACTIONS: Map<String, Pair<TvKey, String>> = linkedMapOf(
-            "power" to (TvKey.POWER to "Okay."),
-            "play" to (TvKey.PLAY to "Playing."),
-            "pause" to (TvKey.PAUSE to "Paused."),
-            "play_pause" to (TvKey.PLAY_PAUSE to "Okay."),
-            "stop" to (TvKey.STOP to "Stopped."),
-            "next" to (TvKey.NEXT to "Next."),
-            "previous" to (TvKey.PREVIOUS to "Previous."),
-            "rewind" to (TvKey.REWIND to "Rewinding."),
-            "fast_forward" to (TvKey.FAST_FORWARD to "Fast forwarding."),
-            "volume_up" to (TvKey.VOLUME_UP to "Volume up."),
-            "volume_down" to (TvKey.VOLUME_DOWN to "Volume down."),
-            "home" to (TvKey.HOME to "Okay."),
-            "back" to (TvKey.BACK to "Okay."),
-            "up" to (TvKey.UP to "Okay."),
-            "down" to (TvKey.DOWN to "Okay."),
-            "left" to (TvKey.LEFT to "Okay."),
-            "right" to (TvKey.RIGHT to "Okay."),
-            "select" to (TvKey.OK to "Okay."),
-            "menu" to (TvKey.MENU to "Okay."),
-            "settings" to (TvKey.SETTINGS to "Okay."),
-            "channel_up" to (TvKey.CHANNEL_UP to "Okay."),
-            "channel_down" to (TvKey.CHANNEL_DOWN to "Okay."),
+        /** Each remote action's key, and what is said once it is pressed. */
+        val ACTIONS: Map<String, Pair<TvKey, Reply0>> = linkedMapOf(
+            "power" to (TvKey.POWER to Say.Common.okay),
+            "play" to (TvKey.PLAY to Say.Tv.playing),
+            "pause" to (TvKey.PAUSE to Say.Tv.paused),
+            "play_pause" to (TvKey.PLAY_PAUSE to Say.Common.okay),
+            "stop" to (TvKey.STOP to Say.Tv.stopped),
+            "next" to (TvKey.NEXT to Say.Tv.next),
+            "previous" to (TvKey.PREVIOUS to Say.Tv.previous),
+            "rewind" to (TvKey.REWIND to Say.Tv.rewinding),
+            "fast_forward" to (TvKey.FAST_FORWARD to Say.Tv.fastForwarding),
+            "volume_up" to (TvKey.VOLUME_UP to Say.Tv.volumeUp),
+            "volume_down" to (TvKey.VOLUME_DOWN to Say.Tv.volumeDown),
+            "home" to (TvKey.HOME to Say.Common.okay),
+            "back" to (TvKey.BACK to Say.Common.okay),
+            "up" to (TvKey.UP to Say.Common.okay),
+            "down" to (TvKey.DOWN to Say.Common.okay),
+            "left" to (TvKey.LEFT to Say.Common.okay),
+            "right" to (TvKey.RIGHT to Say.Common.okay),
+            "select" to (TvKey.OK to Say.Common.okay),
+            "menu" to (TvKey.MENU to Say.Common.okay),
+            "settings" to (TvKey.SETTINGS to Say.Common.okay),
+            "channel_up" to (TvKey.CHANNEL_UP to Say.Common.okay),
+            "channel_down" to (TvKey.CHANNEL_DOWN to Say.Common.okay),
         )
     }
 }
@@ -296,13 +300,13 @@ class TvAppTool(private val home: Home) : Tool {
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
-            ?: return ToolResult(false, "No TV is set up yet.", notApplicable = true)
-        val said = args.str("app")?.trim()?.takeIf { it.isNotEmpty() } ?: return ToolResult(false, "Which app?")
+            ?: return ToolResult(false, Say.Tv.none(), notApplicable = true)
+        val said = args.str("app")?.trim()?.takeIf { it.isNotEmpty() } ?: return ToolResult(false, Say.TvApp.which())
         // Only an app the household has, or one the catalog knows by that exact name: never a guess.
         val app = TvApps.resolve(said, home.config.value.tvApps)
-            ?: return ToolResult(false, "I don't see $said on the TV. Say the app's name as it appears, or add it in Settings under TV.")
+            ?: return ToolResult(false, Say.TvApp.notFound(said))
         home.execute(tv.id, Command.LaunchApp(app.packageName))
-        return ToolResult(true, "Opening ${app.name} on the TV.")
+        return ToolResult(true, Say.TvApp.opening(app.name))
     }
 
     companion object {
@@ -328,17 +332,18 @@ class StatusTool(private val home: Home) : Tool {
         val devices = home.devices.value
         val target = args.str("target")
         val resolver = EntityResolver(home.config.value)
-        if (target != null && resolver.isTvPhrase(target)) return ToolResult(true, tvLine(devices) ?: "No TV is set up.")
+        if (target != null && resolver.isTvPhrase(target)) return ToolResult(true, tvLine(devices) ?: Say.Status.noTv())
         val lights = if (target == null) devices.filter { it.kind == DeviceKind.LIGHT }
-        else resolver.resolveLights(target, devices)?.devices ?: return ToolResult(false, "I couldn't find $target.")
+        else resolver.resolveLights(target, devices)?.devices ?: return ToolResult(false, Say.Status.notFound(target))
         val on = lights.filter { it.state.on == true }
         val lightLine = when {
-            lights.isEmpty() -> "No lights are set up."
-            on.isEmpty() -> if (target == null) "All lights are off." else "${target.replaceFirstChar { it.uppercase() }} is off."
-            on.size > 6 -> "${on.size} lights are on."
-            else -> on.joinToString(", ") { d ->
-                d.name + (d.state.level?.let { " at ${Math.round(it * 100)} percent" } ?: "")
-            } + if (on.size == 1) " is on." else " are on."
+            lights.isEmpty() -> Say.Status.noLights()
+            on.isEmpty() -> if (target == null) Say.Status.allOff() else Say.Status.off(target.replaceFirstChar { it.uppercase() })
+            on.size > 6 -> Say.Status.manyOn(on.size)
+            else -> Say.Status.on(
+                on.size,
+                on.joinToString(", ") { d -> d.state.level?.let { Say.Status.lightLevel(d.name, Math.round(it * 100)) } ?: d.name },
+            )
         }
         val tv = if (target == null) tvLine(devices) else null
         return ToolResult(true, listOfNotNull(lightLine, tv).joinToString(" "))
@@ -347,34 +352,34 @@ class StatusTool(private val home: Home) : Tool {
     private fun tvLine(devices: List<Device>): String? {
         val tv = devices.firstOrNull { it.kind == DeviceKind.TV } ?: return null
         val s = tv.state
-        val showing = "The TV is on" + (s.currentApp?.let { ", showing $it." } ?: ".")
+        val showing = s.currentApp?.let { Say.Status.tvOnShowing(it) } ?: Say.Status.tvOn()
         return when (s.on) {
             true -> {
                 val playing = s.playback?.let { playbackLine(it, s.mediaApp ?: s.currentApp, s.mediaTitle) }
                 listOfNotNull(
-                    if (s.playback == Playback.STOPPED) "$showing Nothing is playing." else playing ?: showing,
-                    "It's muted.".takeIf { s.playback != null && s.muted == true },
+                    if (s.playback == Playback.STOPPED) "$showing ${Say.Status.nothingPlaying()}" else playing ?: showing,
+                    Say.Status.muted().takeIf { s.playback != null && s.muted == true },
                 ).joinToString(" ")
             }
-            false -> "The TV is off."
-            null -> "The TV isn't reachable."
+            false -> Say.Status.tvOff()
+            null -> Say.Status.tvUnreachable()
         }
     }
 
     /** "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix." Null for [Playback.STOPPED]. */
     private fun playbackLine(playback: Playback, app: String?, title: String?): String? {
-        val verb = when (playback) {
+        val state = when (playback) {
             Playback.PLAYING -> "playing"
             Playback.PAUSED -> "paused"
             Playback.BUFFERING -> "loading"
             Playback.STOPPED -> return null
         }
         return when {
-            title != null && app != null && playback == Playback.PLAYING -> "The TV is playing $title on $app."
-            title != null && app != null -> "$title is $verb on $app."
-            title != null -> "$title is $verb on the TV."
-            app != null -> "$app is $verb on the TV."
-            else -> "The TV is $verb."
+            title != null && app != null && playback == Playback.PLAYING -> Say.Status.tvPlaying(title, app)
+            title != null && app != null -> Say.Status.titleOnApp(title, state, app)
+            title != null -> Say.Status.titleOnTv(title, state)
+            app != null -> Say.Status.appOnTv(app, state)
+            else -> Say.Status.tvState(state)
         }
     }
 

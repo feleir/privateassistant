@@ -1,0 +1,459 @@
+package dev.privateassistant.core.i18n
+
+/**
+ * The typed keys of every reply in `lang/<tag>/replies.properties` (docs/I18N-PLAN.md §2.4), one group per prefix.
+ * A key's type parameters are its placeholders' values, in the order its second and later names give them:
+ * `Say.Lights.notFound("Lamp")` says "I couldn't find a light called Lamp." in [Replies.current].
+ *
+ * Adding a reply: a key here and its English text in `core/src/main/resources/lang/en/replies.properties`
+ * (`RepliesTest` checks that both have it, with the same placeholders), then in every other pack (`LanguagePackTest`).
+ * The English sentences are exactly what the tools said before the catalogue: the talker and FunctionGemma were
+ * trained on them, so an English reply is never reworded here without retraining.
+ */
+object Say {
+    /** Shared by several tools. */
+    object Common : ReplyGroup("common") {
+        val okay = key("okay")
+    }
+
+    /** The tool registry and the routine engine, for a tool that fails as a whole. */
+    object Tool : ReplyGroup("tool") {
+        val unknown = key<String>("unknown", "name")
+        val didntWork = key("didnt_work")
+
+        /** [detail] is the error's own text, or its class name. */
+        val failed = key<String>("failed", "detail")
+        val noDriver = key<String>("no_driver", "device")
+    }
+
+    /** Lists inside sentences ("milk, eggs and bread"). [items] is the list without its last item, joined by ", ". */
+    object Lists : ReplyGroup("list") {
+        val and = key<String, String>("and", "items", "last")
+        val or = key<String, String>("or", "items", "last")
+    }
+
+    /** `control_lights`. [state] is `on` or `off`. */
+    object Lights : ReplyGroup("lights") {
+        val notFound = key<String>("not_found", "name")
+        val notFoundThat = key("not_found_that")
+        val noneLeft = key<String>("none_left", "label")
+        val unsure = key<String>("unsure", "label")
+        val cant = key<String>("cant", "label")
+        val alreadyOne = key<String, String>("already_one", "state", "label")
+        val alreadyThose = key<String>("already_those", "state")
+        val alreadyPlural = key<String, String>("already_plural", "state", "label")
+        val alreadyNamed = key<String, String>("already_named", "state", "label")
+        val off = key<String>("off", "name")
+        val level = key<String, Number>("level", "name", "level")
+        val dimmed = key<String>("dimmed", "name")
+        val brighter = key<String>("brighter", "name")
+        val setTo = key<String, String>("set_to", "name", "value")
+        val setToKelvin = key<String, Number>("set_to_kelvin", "name", "kelvin")
+        val toggled = key<String>("toggled", "name")
+        val on = key<String>("on", "name")
+    }
+
+    /** `activate_scene`. */
+    object Scene : ReplyGroup("scene") {
+        val which = key("which")
+        val notFound = key<String>("not_found", "name")
+        val on = key<String>("on", "name")
+    }
+
+    /** `control_tv`. [state] is `on` or `off`. */
+    object Tv : ReplyGroup("tv") {
+        val none = key("none")
+        val what = key("what")
+        val already = key<String>("already", "state")
+        val power = key<String>("power", "state")
+        val whatVolume = key("what_volume")
+        val volume = key<Number>("volume", "percent")
+        val alreadyMuted = key("already_muted")
+        val notMuted = key("not_muted")
+        val pressedMute = key("pressed_mute")
+        val muted = key("muted")
+        val unmuted = key("unmuted")
+        val volumeUp = key("volume_up")
+        val volumeDown = key("volume_down")
+        val cant = key<String>("cant", "action")
+        val playing = key("playing")
+        val paused = key("paused")
+        val stopped = key("stopped")
+        val next = key("next")
+        val previous = key("previous")
+        val rewinding = key("rewinding")
+        val fastForwarding = key("fast_forwarding")
+        val alreadyPlaying = key("already_playing")
+        val alreadyPaused = key("already_paused")
+        val nothingPlaying = key("nothing_playing")
+        val pausedCantStop = key<String>("paused_cant_stop", "app")
+        val pausedCantStopThisApp = key("paused_cant_stop_this_app")
+
+        /** [key] is `play`, `pause` or `stop`; [state] `playing`, `paused` or `stopped`. */
+        val still = key<String, String>("still", "key", "state")
+    }
+
+    /** `open_tv_app`, and the TV driver when the TV does not have the app. */
+    object TvApp : ReplyGroup("tv_app") {
+        val which = key("which")
+        val notFound = key<String>("not_found", "app")
+        val opening = key<String>("opening", "app")
+    }
+
+    /** `home_status`. [state] is `playing`, `paused` or `loading`. */
+    object Status : ReplyGroup("status") {
+        val noTv = key("no_tv")
+        val notFound = key<String>("not_found", "target")
+        val noLights = key("no_lights")
+        val allOff = key("all_off")
+        val off = key<String>("off", "target")
+        val manyOn = key<Number>("many_on", "count")
+        val lightLevel = key<String, Number>("light_level", "name", "percent")
+
+        /** [lights] are the lights' names (with their levels), joined by ", ". */
+        val on = key<Number, String>("on", "count", "lights")
+        val tvOn = key("tv_on")
+        val tvOnShowing = key<String>("tv_on_showing", "app")
+        val nothingPlaying = key("nothing_playing")
+        val muted = key("muted")
+        val tvOff = key("tv_off")
+        val tvUnreachable = key("tv_unreachable")
+        val tvPlaying = key<String, String>("tv_playing", "title", "app")
+        val titleOnApp = key<String, String, String>("title_on_app", "title", "state", "app")
+        val titleOnTv = key<String, String>("title_on_tv", "title", "state")
+        val appOnTv = key<String, String>("app_on_tv", "app", "state")
+        val tvState = key<String>("tv_state", "state")
+    }
+
+    /** Durations, as timers and reminders say them ("1 hour 5 minutes"). */
+    object Duration : ReplyGroup("duration") {
+        val hours = key<Number>("hours", "count")
+        val minutes = key<Number>("minutes", "count")
+        val seconds = key<Number>("seconds", "count")
+    }
+
+    /** `timer`. */
+    object Timer : ReplyGroup("timer") {
+        val stopped = key("stopped")
+        val cancelled = key("cancelled")
+        val none = key("none")
+        val left = key<String>("left", "duration")
+        val leftNamed = key<String, String>("left_named", "duration", "label")
+        val howLong = key("how_long")
+        val set = key<String>("set", "duration")
+    }
+
+    /** Days in a sentence ("tomorrow", "on Friday", "on weekdays"). [weekday] and [month] are their names. */
+    object Days : ReplyGroup("day") {
+        val today = key("today")
+        val tomorrow = key("tomorrow")
+        val weekday = key<String>("weekday", "weekday")
+        val date = key<Number, String>("date", "day", "month")
+        val everyDay = key("every_day")
+        val weekdays = key("weekdays")
+        val weekends = key("weekends")
+
+        /** [days] are the days' names in the plural ([plural]), as a list ([Lists.and]). */
+        val some = key<String>("some", "days")
+        val plural = key<String>("plural", "weekday")
+    }
+
+    /** When an alarm or a reminder rings, in a sentence. */
+    object When : ReplyGroup("when") {
+        val at = key<String>("at", "time")
+        val dayAt = key<String, String>("day_at", "day", "time")
+        val passedToday = key("passed_today")
+        val unclear = key("unclear")
+    }
+
+    /** `alarm`. [alarm] is an alarm described ([describeOnce] and the others); [count] is 2 or more. */
+    object Alarm : ReplyGroup("alarm") {
+        val describeRepeating = key<String, String>("describe_repeating", "time", "days")
+        val describeSnoozed = key<String>("describe_snoozed", "time")
+        val describeOnce = key<String, String>("describe_once", "time", "day")
+        val stopDone = key("stop_done")
+        val nothingRinging = key("nothing_ringing")
+        val noneRinging = key("none_ringing")
+        val snoozed = key<String>("snoozed", "time")
+        val none = key("none")
+        val cancelled = key<String>("cancelled", "alarm")
+        val allCancelled = key<Number>("all_cancelled", "count")
+        val whatTime = key("what_time")
+        val already = key<String>("already", "alarm")
+        val set = key<String>("set", "alarm")
+        val noneSet = key("none_set")
+        val one = key<String>("one", "alarm")
+        val list = key<Number, String>("list", "count", "alarms")
+        val ringStopped = key("ring_stopped")
+        val which = key<Number, String>("which", "count", "alarms")
+        val noneAt = key<String>("none_at", "time")
+        val cancelledAt = key<Number, String>("cancelled_at", "count", "time")
+    }
+
+    /** `reminder`. [text] is the reminder said back to the person ("call your mum"); [count] is 2 or more. */
+    object Reminder : ReplyGroup("reminder") {
+        val none = key("none")
+        val cancelledOnly = key("cancelled_only")
+        val allCancelled = key<Number>("all_cancelled", "count")
+        val what = key("what")
+        val tooFar = key("too_far")
+        val inDuration = key<String, String>("in", "duration", "text")
+        val whenAsk = key("when")
+        val at = key<String, String>("at", "when", "text")
+        val item = key<String, String>("item", "text", "when")
+        val noneSet = key("none_set")
+        val one = key<String>("one", "reminder")
+        val list = key<Number, String>("list", "count", "reminders")
+        val listMore = key<Number, String, Number>("list_more", "count", "reminders", "more")
+        val dismissed = key("dismissed")
+        val cancelled = key<String>("cancelled", "text")
+        val which = key<Number>("which", "count")
+        val notFound = key<String>("not_found", "about")
+        val cancelledAbout = key<Number, String>("cancelled_about", "count", "about")
+    }
+
+    /** `lists`. [list] is a list's spoken name ([shopping], [todo]); [count] is how many [items] there are. */
+    object ShoppingLists : ReplyGroup("lists") {
+        val shopping = key("shopping")
+        val todo = key("todo")
+        val addWhat = key<String>("add_what", "list")
+        val added = key<String, String>("added", "items", "list")
+        val alreadyOn = key<Number, String, String>("already_on", "count", "items", "list")
+        val alreadyOnIt = key<Number, String>("already_on_it", "count", "items")
+        val removeWhat = key<String>("remove_what", "list")
+        val removed = key<String, String>("removed", "items", "list")
+        val notOn = key<Number, String, String>("not_on", "count", "items", "list")
+        val alreadyEmpty = key<String>("already_empty", "list")
+        val cleared = key<String>("cleared", "list")
+        val empty = key<String>("empty", "list")
+        val items = key<String, String>("items", "list", "items")
+        val itemsMore = key<String, String, Number>("items_more", "list", "items", "more")
+    }
+
+    /** `get_weather`. [sky] is a [sky] word; temperatures are whole degrees. */
+    object Weather : ReplyGroup("weather") {
+        val notFound = key<String>("not_found", "place")
+        val noLocation = key("no_location")
+        val unreachable = key("unreachable")
+        val noTomorrow = key("no_tomorrow")
+        val tomorrow = key<String, Number, Number>("tomorrow", "sky", "min", "max")
+        val tomorrowRain = key<String, Number, Number, Number>("tomorrow_rain", "sky", "min", "max", "rain")
+        val tomorrowIn = key<String, String, Number, Number>("tomorrow_in", "place", "sky", "min", "max")
+        val now = key<Number, String>("now", "temp", "sky")
+        val nowIn = key<Number, String, String>("now_in", "temp", "sky", "place")
+        val range = key<Number, Number>("range", "max", "min")
+        val rain = key<Number>("rain", "rain")
+
+        val tomorrowInRain = key<String, String, Number, Number, Number>("tomorrow_in_rain", "place", "sky", "min", "max", "rain")
+
+        /** The sky in a WMO weather code's words, by [dev.privateassistant.core.WeatherProvider.describe]'s entry. */
+        val sky = family("sky")
+    }
+
+    /** `get_news`. [headlines] are the headlines, each with its full stop, joined by spaces. */
+    object News : ReplyGroup("news") {
+        val unreachable = key("unreachable")
+        val headlines = key<String>("headlines", "headlines")
+    }
+
+    /** `get_time`. */
+    object Time : ReplyGroup("time") {
+        val date = key<String, String>("date", "weekday", "date")
+        val now = key<String>("now", "time")
+    }
+
+    /** Do Not Disturb steps of routines. */
+    object Dnd : ReplyGroup("dnd") {
+        val until = key<String>("until", "time")
+        val alreadyOn = key("already_on")
+        val noAccess = key("no_access")
+        val alreadyOff = key("already_off")
+        val onByHand = key("on_by_hand")
+        val off = key("off")
+        val changedByHand = key("changed_by_hand")
+    }
+
+    /** Routines and their fades. [name] is what a fade dims ([theLights], a light's name …), [minutes] a [Duration.minutes]. */
+    object Routine : ReplyGroup("routine") {
+        val noNesting = key("no_nesting")
+        val noDnd = key("no_dnd")
+        val noLevels = key("no_levels")
+        val alreadyOff = key<String>("already_off", "name")
+        val stayOff = key<String>("stay_off", "name")
+        val alreadyAt = key<String, Number>("already_at", "name", "percent")
+        val fadeOff = key<String, String>("fade_off", "name", "minutes")
+        val fadeUp = key<String, Number, String>("fade_up", "name", "percent", "minutes")
+        val fadeDown = key<String, Number, String>("fade_down", "name", "percent", "minutes")
+        val fadeTo = key<String, Number, String>("fade_to", "name", "percent", "minutes")
+        val theLights = key("the_lights")
+        val allLights = key("all_lights")
+        val otherLights = key("other_lights")
+
+        /** [names] joined by [Lists.and] without commas ("Bedroom and Hall"). */
+        val except = key<String, String>("except", "name", "names")
+        val noSteps = key<String>("no_steps", "routine")
+        val done = key<String>("done", "routine")
+
+        /** [steps] are the steps' sentences as clauses, joined by ", ". */
+        val steps = key<String, String>("steps", "routine", "steps")
+        val didntWork = key<String, String>("didnt_work", "routine", "failures")
+        val doneExcept = key<String, String>("done_except", "routine", "failures")
+        val which = key("which")
+        val notFound = key<String>("not_found", "name")
+    }
+
+    /** What rings, and what was missed while the tablet was off. [time] is a clock time. */
+    object Ring : ReplyGroup("ring") {
+        val timerDone = key<String>("timer_done", "title")
+        val alarmLabel = key<String>("alarm_label", "label")
+        val reminder = key<String>("reminder", "text")
+        val timerNamed = key<String>("timer_named", "label")
+        val timer = key("timer")
+        val aTimer = key("a_timer")
+        val alarm = key("alarm")
+        val reminderTitle = key("reminder_title")
+        val finished = key<String, String>("finished", "title", "time")
+        val alarmMissed = key<String>("alarm_missed", "time")
+        val reminderFrom = key<String, String>("reminder_from", "time", "text")
+        val alarmNow = key<String>("alarm_now", "time")
+        val alarmNowLabel = key<String, String>("alarm_now_label", "time", "label")
+    }
+
+    /**
+     * `convert_units`, `cooking_time` and `food_safety` (core/.../Kitchen.kt). Amounts are written by the tool
+     * ([number] "1.5"); a unit's name is [unit] by its key, in the form for [count].
+     */
+    object Kitchen : ReplyGroup("kitchen") {
+        val howMuch = key("how_much")
+        val noAmount = key("no_amount")
+        val negative = key("negative")
+        val temperatureAndAmount = key("temperature_and_amount")
+        val unknownUnit = key<String>("unknown_unit", "unit")
+        val unknownUnitSaid = key("unknown_unit_said")
+        val needIngredient = key("need_ingredient")
+        val unknownIngredient = key<String>("unknown_ingredient", "ingredient")
+        val gasRange = key("gas_range")
+        val noGasMark = key<String>("no_gas_mark", "input")
+        val exactly = key<String, String>("is", "input", "output")
+        val about = key<String, String>("is_about", "input", "output")
+        val of = key<String, String>("of", "amount", "ingredient")
+        val amount = key<String, String>("amount", "number", "unit")
+        val quarterOf = key<String>("quarter_of", "unit")
+        val halfOf = key<String>("half_of", "unit")
+        val threeQuartersOf = key<String>("three_quarters_of", "unit")
+        val andAQuarter = key<Number, String>("and_quarter", "whole", "unit")
+        val andAHalf = key<Number, String>("and_half", "whole", "unit")
+        val andThreeQuarters = key<Number, String>("and_three_quarters", "whole", "unit")
+        val gasMarkQuarter = key("gas_mark_quarter")
+        val gasMarkHalf = key("gas_mark_half")
+        val gasMark = key<String>("gas_mark", "mark")
+
+        /** A unit's name by its key (`cup`, `fluid_ounce`), for [count] of it. */
+        val unit = family("unit", "count")
+        val whichFood = key("which_food")
+        val noCookingTime = key<String>("no_cooking_time", "food")
+
+        /** `<food>` (everything known) and `<food>.<style>`: [CookingTimes] sentences, each measure "[metric|US]". */
+        val cooking = family("cooking")
+
+        /** "[74 degrees Celsius|165 degrees Fahrenheit]", the safe temperatures' form. */
+        val degrees = key<Number, Number>("degrees", "celsius", "fahrenheit")
+
+        /**
+         * `<food>.name`, `<food>.temperature`, `<food>.fridge`, `<food>.freezer` and `<food>.left_out`: food safety
+         * ([FoodSafety]). A sentence the table does not have is not there. Temperatures are [degrees], passed by name.
+         */
+        val safety = family("safety", "poultry", "whole_cut", "minced", "reheat", "warm", "inspected")
+        val twoHours = key<String, String>("two_hours", "name", "warm")
+        val noTemperature = key<String>("no_temperature", "name")
+        val noFridge = key<String>("no_fridge", "name")
+        val noFreezer = key<String>("no_freezer", "name")
+        val noLeftOut = key<String>("no_left_out", "name")
+        val unknownFood = key<String>("unknown_food", "food")
+    }
+
+    /** The assistant's own sentences (assistant/.../Assistant.kt, CompactEngine.kt, ReplyWriter.kt). */
+    object Assistant : ReplyGroup("assistant") {
+        val didntCatch = key("didnt_catch")
+        val tooLong = key("too_long")
+        val modelFailed = key("model_failed")
+        val whichTarget = key("which_target")
+        val notSure = key("not_sure")
+        val nothingToUndo = key("nothing_to_undo")
+        val undoFailed = key("undo_failed")
+        val undoPartly = key("undo_partly")
+        val undone = key("undone")
+        val didntUnderstand = key("didnt_understand")
+        val welcome = key("welcome")
+        val leaveIt = key("leave_it")
+        val whichOne = key("which_one")
+        val noChat = key("no_chat")
+        val noQuestions = key("no_questions")
+    }
+
+    /** Questions back and refusals of the command model's planner (assistant/.../CommandPlanner.kt, intents.json). */
+    object Planner : ReplyGroup("planner") {
+        val decline = key("decline")
+        val vague = key("vague")
+        val which = key("which")
+        val whichLights = key("which_lights")
+        val whatWith = key<String>("what_with", "target")
+        val unknownLight = key<String>("unknown_light", "target")
+
+        /** [names] joined by [Lists.or]. */
+        val whichOf = key<String>("which_of", "names")
+        val whichOfExample = key<String>("which_of_example", "names")
+    }
+
+    /** General questions looked up on Wikipedia (assistant/.../GeneralQuestions.kt, LookupAnswers.kt). */
+    object Lookup : ReplyGroup("lookup") {
+        val noInternet = key("no_internet")
+        val switchedOff = key("switched_off")
+        val notFound = key("not_found")
+        val failed = key("failed")
+
+        /** What the talker is told to say when the text does not answer; [LookupGuard] knows it by this key. */
+        val decline = key("decline")
+
+        /** How every looked-up answer begins. */
+        val source = key("source")
+    }
+
+    /** The voice loop's notices, shown and some spoken (app/.../voice/VoiceController.kt). */
+    object Voice : ReplyGroup("voice") {
+        val noMic = key("no_mic")
+        val gettingReady = key("getting_ready")
+        val downloading = key("downloading")
+        val needsModels = key("needs_models")
+        val unavailable = key("unavailable")
+        val wentWrong = key("went_wrong")
+
+        /** Nothing was said: a mishear (`isMishear`), not a problem. */
+        val noSpeech = key("no_speech")
+
+        /** Nothing was understood: a mishear (`isMishear`), not a problem. */
+        val mishear = key("mishear")
+        val sample = key("sample")
+    }
+
+    /** Spoken errors of the device drivers (`CommandException`, app/.../drivers/). */
+    object Driver : ReplyGroup("driver") {
+        val tvUnreachable = key("tv_unreachable")
+        val tvNoVolume = key("tv_no_volume")
+        val tvVolumeUnchanged = key("tv_volume_unchanged")
+        val tvNoResponse = key("tv_no_response")
+        val tvCant = key("tv_cant")
+        val tvSoundSteps = key("tv_sound_steps")
+        val lightsUnreachable = key("lights_unreachable")
+        val unknownLight = key<String>("unknown_light", "device")
+        val sceneOnly = key("scene_only")
+        val lightsCant = key("lights_cant")
+        val lightsNoResponse = key("lights_no_response")
+    }
+
+    /** Every group, for the tests. */
+    val groups: List<ReplyGroup> = listOf(
+        Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
+        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver,
+    )
+}

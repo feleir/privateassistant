@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -30,7 +31,7 @@ data class ReplyInput(
 }
 
 /** Said back to an acknowledgement ("thanks", "cheers") when no reply writer words it. */
-const val ACKNOWLEDGEMENT_REPLY = "You're welcome."
+val ACKNOWLEDGEMENT_REPLY: String get() = Say.Assistant.welcome()
 
 /**
  * Turns what the tools did into the spoken reply (docs/MODEL-PLAN.md, "Reply writer"). It only words

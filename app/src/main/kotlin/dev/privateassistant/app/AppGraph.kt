@@ -70,6 +70,9 @@ import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.Replies
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -104,6 +107,12 @@ class AppGraph(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings = SettingsStore(File(context.filesDir, "settings.json"))
+
+    /**
+     * The household's language pack, read at start (docs/I18N-PLAN.md §2.1): the replies the tools and the assistant
+     * say ([Replies.current], §2.4) and the recogniser's tag. English is the only pack so far.
+     */
+    private val language = Languages.of(settings.value.home.language).also { Replies.use(it) }
 
     private fun clockFormatFor(key: String) =
         ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) })
@@ -270,7 +279,7 @@ class AppGraph(context: Context) {
      * Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice, in the household's
      * language (read at start; English is the only pack so far).
      */
-    val androidSpeech = AndroidSpeech(context, dev.privateassistant.core.i18n.Languages.of(settings.value.home.language))
+    val androidSpeech = AndroidSpeech(context, language)
 
     /** The wake phrase as the household says it (Settings → Voice → Teach it your voice); in the no-backup folder, never copied off the tablet. */
     private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))
@@ -591,7 +600,7 @@ class AppGraph(context: Context) {
             try {
                 home.execute(deviceId, command)
             } catch (e: CommandException) {
-                _messages.tryEmit(e.message ?: "That didn't work.")
+                _messages.tryEmit(e.message ?: Say.Tool.didntWork())
             }
         }
     }

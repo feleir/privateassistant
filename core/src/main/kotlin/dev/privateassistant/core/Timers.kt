@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -139,8 +140,11 @@ class TimerManager(
             val h = totalSeconds / 3600
             val m = totalSeconds % 3600 / 60
             val s = totalSeconds % 60
-            fun unit(n: Long, word: String) = if (n == 0L) null else "$n $word" + if (n == 1L) "" else "s"
-            return listOfNotNull(unit(h, "hour"), unit(m, "minute"), unit(s, "second")).joinToString(" ").ifEmpty { "0 seconds" }
+            return listOfNotNull(
+                Say.Duration.hours(h).takeIf { h != 0L },
+                Say.Duration.minutes(m).takeIf { m != 0L },
+                Say.Duration.seconds(s).takeIf { s != 0L },
+            ).joinToString(" ").ifEmpty { Say.Duration.seconds(0) }
         }
     }
 }
@@ -160,25 +164,25 @@ class TimerTool(private val timers: TimerManager, private val agenda: Agenda? = 
     override suspend fun invoke(args: JsonObject): ToolResult = when (args.str("action")?.lowercase() ?: "start") {
         "cancel" -> if (agenda?.stopRinging(RingKind.TIMER) == true) {
             // What is heard is the timer that rang; one still counting down is cancelled by asking again.
-            ToolResult(true, "Timer stopped.")
+            ToolResult(true, Say.Timer.stopped())
         } else {
             val n = timers.cancelAll()
-            ToolResult(n > 0, if (n > 0) "Timer cancelled." else "There's no timer running.")
+            ToolResult(n > 0, if (n > 0) Say.Timer.cancelled() else Say.Timer.none())
         }
         "status" -> {
             val list = timers.timers.value
-            if (list.isEmpty()) ToolResult(true, "There's no timer running.")
+            if (list.isEmpty()) ToolResult(true, Say.Timer.none())
             else ToolResult(true, list.joinToString(" ") { t ->
-                val left = ((t.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-                "${TimerManager.speakDuration(left)} left" + (t.label?.let { " on the $it timer" } ?: "") + "."
+                val left = TimerManager.speakDuration(((t.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0))
+                t.label?.let { Say.Timer.leftNamed(left, it) } ?: Say.Timer.left(left)
             })
         }
         else -> {
             val seconds = args.int("seconds")?.toLong()
-            if (seconds == null || seconds <= 0 || seconds > 24 * 3600) ToolResult(false, "How long should the timer be?")
+            if (seconds == null || seconds <= 0 || seconds > 24 * 3600) ToolResult(false, Say.Timer.howLong())
             else {
                 timers.start(seconds, args.str("label"))
-                ToolResult(true, "Timer set for ${TimerManager.speakDuration(seconds)}.")
+                ToolResult(true, Say.Timer.set(TimerManager.speakDuration(seconds)))
             }
         }
     }

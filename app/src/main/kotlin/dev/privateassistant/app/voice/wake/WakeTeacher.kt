@@ -97,7 +97,7 @@ class WakeTeacher(
         val phrase = settings.value.wakePhrase
         job = scope.launch {
             if (!voice.beginTeaching()) {
-                _ui.value = TeachUi(notice = voice.state.value.problem ?: context.getString(R.string.waketeacher_unavailable))
+                _ui.value = TeachUi(notice = voice.state.value.problem ?: dev.privateassistant.core.i18n.Say.Voice.unavailable())
                 return@launch
             }
             val f = TeachFlow(phrase).also { flow = it }

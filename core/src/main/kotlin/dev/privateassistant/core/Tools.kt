@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -58,15 +59,15 @@ class ToolRegistry(tools: List<Tool>) {
     fun isUntrusted(name: String): Boolean = byName[name]?.spec?.untrustedOutput == true
 
     suspend fun invoke(call: ToolCall): ToolResult {
-        val tool = byName[call.name] ?: return ToolResult(false, "I don't have a tool called ${call.name}.")
+        val tool = byName[call.name] ?: return ToolResult(false, Say.Tool.unknown(call.name))
         return try {
             tool.invoke(call.args)
         } catch (e: CancellationException) {
             throw e
         } catch (e: CommandException) {
-            ToolResult(false, e.message ?: "That didn't work.")
+            ToolResult(false, e.message ?: Say.Tool.didntWork())
         } catch (e: Exception) {
-            ToolResult(false, "That didn't work: ${e.message ?: e.javaClass.simpleName}.")
+            ToolResult(false, Say.Tool.failed(e.message ?: e.javaClass.simpleName))
         }
     }
 }

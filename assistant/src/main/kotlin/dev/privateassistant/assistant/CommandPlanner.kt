@@ -9,6 +9,8 @@ import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.i18n.Replies
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.int
 import dev.privateassistant.core.str
 import kotlinx.serialization.json.JsonElement
@@ -69,8 +71,8 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         when (row.special) {
             "model" -> return Plan.Model(reading.intent)
             "undo" -> return if (reading.slots.keys.any { it !in MARKERS }) Plan.Model("undo with slots") else Plan.Undo
-            "nothing" -> return Plan.Decline(row.reply ?: DECLINE)
-            "ask" -> return Plan.Ask(row.reply ?: VAGUE)
+            "nothing" -> return Plan.Decline(row.reply?.let(::spoken) ?: DECLINE)
+            "ask" -> return Plan.Ask(row.reply?.let(::spoken) ?: VAGUE)
             // "No, the other one": the last change was wrong, and which one was meant is unknown.
             "correct_other" -> return when {
                 pending != null -> Plan.Ask(WHICH, pending)
@@ -109,7 +111,7 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
             val target = slots["target"] ?: return Plan.Model("no target")
             val base = pending ?: lastLights ?: return when {
                 last != null || talking -> Plan.Model("nothing to repeat")
-                row.special == "repeat_with_target" -> Plan.Ask("What should I do with the ${target.trim()}?")
+                row.special == "repeat_with_target" -> Plan.Ask(Say.Planner.whatWith(target.trim()))
                 else -> Plan.Model("nothing to correct")
             }
             val call = ToolCall(LightsTool.NAME, JsonObject(withoutTarget(base).args + args))
@@ -175,7 +177,7 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         if (!hasTool(pending.name) || devices.none { it.isLight }) return Target.Instead(Plan.Model("no light called \"$target\""))
         val question = when (ref) {
             is EntityResolver.Reference.Several -> whichOf(ref.names)
-            else -> "I don't know a light called ${target.trim()}. Which one do you mean?"
+            else -> Say.Planner.unknownLight(target.trim())
         }
         return Target.Instead(Plan.Ask(question, withoutTarget(pending)))
     }
@@ -236,16 +238,22 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         private val MARKERS = setOf("device")
         private val SKIP = JsonPrimitive("\u0000skip")
 
-        const val DECLINE = "Okay, I'll leave things as they are."
-        const val VAGUE = "What would you like me to do?"
-        const val WHICH = "Which one did you mean?"
-        const val WHICH_LIGHTS = "Which lights do you mean?"
+        val DECLINE: String get() = Say.Planner.decline()
+        val VAGUE: String get() = Say.Planner.vague()
+        val WHICH: String get() = Say.Planner.which()
+        val WHICH_LIGHTS: String get() = Say.Planner.whichLights()
+
+        /**
+         * A row's `reply` ([IntentTable.Row.reply]) as said: it names a reply in the catalogue (`planner.decline`). A
+         * table from before the catalogue held the sentence itself, which is said as it is.
+         */
+        fun spoken(reply: String): String = Replies.current.formatOrNull(reply) ?: reply
 
         /** "Which one do you mean: Floor Lamp or Bedside Lamp?", naming at most four. */
         fun whichOf(names: List<String>): String {
             val shown = names.take(if (names.size > 4) 3 else 4)
-            val list = if (shown.size == 1) shown.single() else shown.dropLast(1).joinToString(", ") + " or " + shown.last()
-            return if (names.size > 4) "Which one do you mean? For example $list." else "Which one do you mean: $list?"
+            val list = ClockWords.joinOr(shown)
+            return if (names.size > 4) Say.Planner.whichOfExample(list) else Say.Planner.whichOf(list)
         }
 
         /** Device kinds a row may name in "needs". */

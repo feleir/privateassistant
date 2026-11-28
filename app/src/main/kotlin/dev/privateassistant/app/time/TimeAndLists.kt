@@ -26,6 +26,7 @@ import dev.privateassistant.core.Ringing
 import dev.privateassistant.core.TextStore
 import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.Tool
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -126,7 +127,7 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
             delay(1_700)
             // i18n 0.4: spoken.
             val sentence = when (r.kind) {
-                RingKind.ALARM -> "It's ${ClockWords.hm(agenda.now())}." + (r.detail?.let { " $it." } ?: "")
+                RingKind.ALARM -> r.detail?.let { Say.Ring.alarmNowLabel(ClockWords.hm(agenda.now()), it) } ?: Say.Ring.alarmNow(ClockWords.hm(agenda.now()))
                 else -> r.spoken
             }
             if (agenda.ringing.value.contains(r)) speaker.speak(sentence)

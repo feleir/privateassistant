@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.i18n.Say
 
 /**
  * Runs [inner] with the compact command format ([CompactCalls]) instead of native tool declarations:
@@ -58,10 +59,10 @@ class CompactEngine(
             val answer = session.send(userText, preamble)
             return when (val parsed = CompactCalls.parse(answer.text, tools)) {
                 is CompactCalls.Parsed.Calls -> LlmTurn("", parsed.calls)
-                CompactCalls.Parsed.Nothing -> LlmTurn("Okay, I'll leave it.", outcome = AssistantReply.Outcome.DECLINED)
+                CompactCalls.Parsed.Nothing -> LlmTurn(Say.Assistant.leaveIt(), outcome = AssistantReply.Outcome.DECLINED)
                 // The model's own sentence when it wrote one ("There is no garage light."), not a bare list of names.
                 is CompactCalls.Parsed.Ask -> LlmTurn(
-                    parsed.question.takeIf { it.endsWith("?") || it.endsWith(".") } ?: "Which one do you mean?",
+                    parsed.question.takeIf { it.endsWith("?") || it.endsWith(".") } ?: Say.Assistant.whichOne(),
                     outcome = AssistantReply.Outcome.ASKED,
                 )
                 CompactCalls.Parsed.Chat -> chat(userText, preamble)
@@ -101,15 +102,13 @@ class CompactEngine(
             prompt.startsWith(COMMAND_PROMPT_START) || prompt.startsWith(CompactFormat.SHORT_PROMPT_START)
 
         /** Said for a `chat` answer when no chat model is available. */
-        const val NO_CHAT_REPLY = "That's a question for the chat model, which isn't loaded."
+        val NO_CHAT_REPLY: String get() = Say.Assistant.noChat()
 
         /**
          * Said for a `chat` answer when the assistant does not answer from general knowledge (the owner's
          * choice, 25 November 2026): no answer, only what it can do.
          */
-        const val GENERAL_QUESTIONS_OFF_REPLY =
-            "Sorry, I don't answer general questions. I can control the lights, scenes and the TV, set timers, alarms and " +
-                "reminders, keep your lists, and tell you the time, the weather and the news."
+        val GENERAL_QUESTIONS_OFF_REPLY: String get() = Say.Assistant.noQuestions()
 
         private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 

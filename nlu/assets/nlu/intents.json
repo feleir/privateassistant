@@ -1,5 +1,5 @@
 {
-  "_doc": "Intent -> tool call table for the command model (docs/NLU.md). Data only: 'args' are fixed arguments; each slot names the argument it fills and how its words are converted; 'target' says how the lights target is found; 'or_last' replaces the call when the target comes from a previous command of another tool; 'needs' a device kind that must exist; 'special' is undo, repeat_with_target, model (hand to the language model), nothing (say 'reply' and do nothing), ask (ask 'reply' back), or a correction of the previous lights command: correct_target (take it back, repeat it with the new target), correct_other (take it back, ask which one), correct_less (take back half its brightness change). Any slot the model finds that a row does not use, any value that does not convert, a tool the app does not have, or confidence below 'threshold' sends the sentence to the language model. Alarm and reminder times and days, and list items, are passed on as said (the tools read them); the '_said' converters only check that the tool will understand them.",
+  "_doc": "Intent -> tool call table for the command model (docs/NLU.md). Data only: 'args' are fixed arguments; each slot names the argument it fills and how its words are converted; 'target' says how the lights target is found; 'or_last' replaces the call when the target comes from a previous command of another tool; 'needs' a device kind that must exist; 'special' is undo, repeat_with_target, model (hand to the language model), nothing (say 'reply' and do nothing), ask (ask 'reply' back; 'reply' is a key of the replies catalogue, core's lang/<tag>/replies.properties), or a correction of the previous lights command: correct_target (take it back, repeat it with the new target), correct_other (take it back, ask which one), correct_less (take back half its brightness change). Any slot the model finds that a row does not use, any value that does not convert, a tool the app does not have, or confidence below 'threshold' sends the sentence to the language model. Alarm and reminder times and days, and list items, are passed on as said (the tools read them); the '_said' converters only check that the tool will understand them.",
   "threshold": 0.88,
   "intents": {
     "lights_on": {
@@ -602,11 +602,11 @@
     },
     "nothing": {
       "special": "nothing",
-      "reply": "Okay, I'll leave things as they are."
+      "reply": "planner.decline"
     },
     "ask": {
       "special": "ask",
-      "reply": "What would you like me to do?"
+      "reply": "planner.vague"
     },
     "other": {
       "special": "model"

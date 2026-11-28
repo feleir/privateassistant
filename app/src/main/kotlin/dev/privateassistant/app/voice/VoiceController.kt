@@ -20,6 +20,7 @@ import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelSpec
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.app.voice.pipeline.AudioRing
 import dev.privateassistant.app.voice.pipeline.BargeIn
 import dev.privateassistant.app.voice.pipeline.BargeInBar
@@ -229,11 +230,11 @@ class VoiceController(
         // i18n 0.4: spoken too. These problems are shown, and listenNow says the one that stops a tap; the spoken copy
         // moves to the replies catalogue.
         val problem = when {
-            !hasMicPermission() -> context.getString(R.string.voicecontroller_mic_permission)
+            !hasMicPermission() -> Say.Voice.noMic()
             missingModel() != null -> when {
-                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading && it.unpacking } -> context.getString(R.string.voicecontroller_getting_ready)
-                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading } -> context.getString(R.string.voicecontroller_still_downloading)
-                else -> context.getString(R.string.voicecontroller_needs_models)
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading && it.unpacking } -> Say.Voice.gettingReady()
+                models.states.value.values.any { it is dev.privateassistant.app.models.ModelState.Downloading } -> Say.Voice.downloading()
+                else -> Say.Voice.needsModels()
             }
             else -> null
         }
@@ -278,8 +279,7 @@ class VoiceController(
             start()
             if (!running) {
                 // Never leave a tap on the microphone unanswered: say why it cannot listen.
-                // i18n 0.4: spoken too (below).
-                val why = _state.value.problem ?: context.getString(R.string.voicecontroller_unavailable)
+                val why = _state.value.problem ?: Say.Voice.unavailable()
                 _state.update { it.copy(notice = why) }
                 scheduleClear()
                 scope.launch { speaker.speak(why) }
@@ -405,7 +405,7 @@ class VoiceController(
             }
             if (reply == null) {
                 remember(spoken, null)
-                fail(context.getString(R.string.voicecontroller_went_wrong))
+                fail(Say.Voice.wentWrong())
                 return
             }
             val answered = System.nanoTime()
@@ -853,7 +853,7 @@ class VoiceController(
                         when (val result = listen.accept(input, System.currentTimeMillis())) {
                             ListenResult.Continue -> {}
                             // Nobody spoke in a follow-up window: it simply closes.
-                            ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail(context.getString(R.string.voicecontroller_heard_nothing))
+                            ListenResult.NoSpeech -> if (inWindow) closeWindow() else fail(Say.Voice.noSpeech())
                             is ListenResult.Utterance -> {
                                 // A second, softer tone: "got it, stop talking".
                                 speaker.heard()
@@ -917,7 +917,7 @@ class VoiceController(
                                     if (epoch != turn) return@launch
                                     if (text.isBlank()) {
                                         heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false)) }
-                                        fail(context.getString(R.string.voicecontroller_didnt_catch), listenAgain = true)
+                                        fail(Say.Voice.mishear(), listenAgain = true)
                                     } else {
                                         val i = pick(candidates, addressed = true)
                                         // "You said" shows the alternative acted on.

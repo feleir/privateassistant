@@ -395,8 +395,7 @@ class Speaker(
         private const val KEPT_PARTS = 4
 
         /** What "Hear it" says. */
-        // i18n 0.4: spoken.
-        const val SAMPLE = "Hello. This is how I will sound when I answer you."
+        val SAMPLE: String get() = dev.privateassistant.core.i18n.Say.Voice.sample()
 
         /** The engine's voices as the voice list sees them. */
         fun tabletVoicesOf(tts: TextToSpeech, voices: Set<Voice>? = runCatching { tts.voices }.getOrNull()): TabletVoices = TabletVoices.of(

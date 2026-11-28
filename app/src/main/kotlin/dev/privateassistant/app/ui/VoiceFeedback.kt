@@ -97,6 +97,7 @@ import dev.privateassistant.app.voice.VoiceUiState
 import kotlinx.coroutines.delay
 import kotlin.math.exp
 import dev.privateassistant.core.Text
+import dev.privateassistant.core.i18n.Say
 
 /**
  * How the screen shows a voice request, chosen in Settings → Display → Voice feedback. All four read the same
@@ -160,9 +161,11 @@ fun voiceViewOf(s: VoiceUiState): VoiceView? = when {
     else -> null
 }
 
-/** "Didn't catch that", "I didn't hear anything": nothing went wrong, it just needs saying again. */
-// i18n 0.4: spoken. Reads the voice pipeline's English notice; it moves with the replies catalogue.
-fun isMishear(notice: String): Boolean = notice.contains("catch", ignoreCase = true) || notice.contains("hear anything", ignoreCase = true)
+/**
+ * "Didn't catch that", "I didn't hear anything": nothing went wrong, it just needs saying again. The voice loop's two
+ * notices for it, known by their keys in the replies catalogue ([Say.Voice.mishear], [Say.Voice.noSpeech]).
+ */
+fun isMishear(notice: String): Boolean = notice == Say.Voice.mishear() || notice == Say.Voice.noSpeech()
 
 /**
  * How long a result stays full screen once the tablet has stopped talking, before the dashboard comes back

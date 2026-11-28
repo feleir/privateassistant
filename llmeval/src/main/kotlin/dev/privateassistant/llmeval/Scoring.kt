@@ -3,6 +3,7 @@ package dev.privateassistant.llmeval
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.eval.EvalOutcome
 import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.num
 import dev.privateassistant.core.str
@@ -139,7 +140,7 @@ object Scoring {
             case.expectRestored -> false
             else -> (touched - expectedDevices).isNotEmpty() || (timerStarted && !wantsTimer)
         }
-        val timedOut = outcome.reply == "Sorry, that took too long."
+        val timedOut = outcome.reply == Say.Assistant.tooLong()
         val refused = !case.expectNothing && calls.isEmpty() && REFUSAL.containsMatchIn(outcome.reply)
         val first = turns.firstOrNull()
         val knowledge = KNOWLEDGE.entries.firstOrNull { it.key.containsMatchIn(case.utterance) }?.value

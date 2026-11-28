@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -84,15 +85,15 @@ class RoutineEngine(
                 when (step) {
                     is RoutineStep.Tool ->
                         // A routine never starts another routine: that could loop for ever.
-                        if (step.tool == RunRoutineTool.NAME) ToolResult(false, "A routine can't start another routine.") else invoke(step.toCall())
+                        if (step.tool == RunRoutineTool.NAME) ToolResult(false, Say.Routine.noNesting()) else invoke(step.toCall())
                     is RoutineStep.Fade -> startFade(step, lightTargets(routine.steps.take(index)))
                     is RoutineStep.DoNotDisturb -> doNotDisturb?.let { if (step.on) it.turnOn(step.hour, step.minute) else it.turnOff() }
-                        ?: ToolResult(false, "Do Not Disturb can't be changed here.", notApplicable = true)
+                        ?: ToolResult(false, Say.Routine.noDnd(), notApplicable = true)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                ToolResult(false, "That didn't work: ${e.message ?: e.javaClass.simpleName}.")
+                ToolResult(false, Say.Tool.failed(e.message ?: e.javaClass.simpleName))
             }
             results += step to result
         }
@@ -142,12 +143,13 @@ class RoutineEngine(
      * dropped, so nothing is ever switched back on. A fade to 0 ends with the lights off.
      */
     private fun startFadeFromNow(step: RoutineStep.Fade, to: Int, name: String): ToolResult {
-        val source = lightLevels ?: return ToolResult(false, "I can't tell how bright the lights are now, so I can't fade them from there.")
-        val levels = source.of(step.target, step.except) ?: return ToolResult(false, "I couldn't find a light called ${step.target ?: "that"}.")
+        val source = lightLevels ?: return ToolResult(false, Say.Routine.noLevels())
+        val levels = source.of(step.target, step.except)
+            ?: return ToolResult(false, step.target?.let { Say.Lights.notFound(it) } ?: Say.Lights.notFoundThat())
         val lit = levels.mapNotNull { l -> l.percent?.takeIf { it > 0 }?.let { l.id to it } }.toMap()
-        if (lit.isEmpty()) return ToolResult(true, if (to == 0) "$name already off." else "$name are off, so they stay off.")
+        if (lit.isEmpty()) return ToolResult(true, if (to == 0) Say.Routine.alreadyOff(name) else Say.Routine.stayOff(name))
         val span = lit.values.maxOf { abs(to - it) }
-        if (span == 0) return ToolResult(true, "$name already at $to percent.")
+        if (span == 0) return ToolResult(true, Say.Routine.alreadyAt(name, to))
         val total = step.minutes.coerceAtLeast(0) * 60_000L
         val steps = if (total == 0L) 1 else minOf(span.toLong(), (total / minFadeStepMillis.coerceAtLeast(1)).coerceAtLeast(1)).toInt()
         val wait = total / steps
@@ -180,9 +182,12 @@ class RoutineEngine(
         return ToolResult(true, describe(name, direction, to, step.minutes))
     }
 
-    private fun describe(name: String, direction: String?, to: Int, minutes: Int): String =
-        if (to == 0) "$name fading off over ${minutesText(minutes)}."
-        else "$name fading ${direction?.let { "$it " }.orEmpty()}to $to percent over ${minutesText(minutes)}."
+    private fun describe(name: String, direction: String?, to: Int, minutes: Int): String = when {
+        to == 0 -> Say.Routine.fadeOff(name, minutesText(minutes))
+        direction == "up" -> Say.Routine.fadeUp(name, to, minutesText(minutes))
+        direction == "down" -> Say.Routine.fadeDown(name, to, minutesText(minutes))
+        else -> Say.Routine.fadeTo(name, to, minutesText(minutes))
+    }
 
     private fun targetIsOff(step: RoutineStep.Fade): Boolean? =
         lightLevels?.of(step.target, step.except)?.takeIf { it.isNotEmpty() }?.all { it.percent == null } ?: isOff(step.target)
@@ -217,7 +222,7 @@ class RoutineEngine(
     companion object {
         private const val SAY_EACH_UP_TO = 4
 
-        fun minutesText(minutes: Int) = if (minutes == 1) "1 minute" else "$minutes minutes"
+        fun minutesText(minutes: Int): String = Say.Duration.minutes(minutes)
 
         /**
          * "Bedroom", "All lights", "All lights except Bedroom", or "Other lights" when everything
@@ -226,14 +231,14 @@ class RoutineEngine(
         fun fadeName(step: RoutineStep.Fade, earlierTargets: List<String> = emptyList()): String {
             val target = step.target
             val base = when (target) {
-                null -> "The lights"
-                "all" -> "All lights"
+                null -> Say.Routine.theLights()
+                "all" -> Say.Routine.allLights()
                 else -> target.replaceFirstChar { it.uppercase() }
             }
             if (step.except.isEmpty()) return base
             val earlier = earlierTargets.map { EntityResolver.normalize(it) }.toSet()
-            if (target == "all" && step.except.all { EntityResolver.normalize(it) in earlier }) return "Other lights"
-            return "$base except ${step.except.joinToString(" and ")}"
+            if (target == "all" && step.except.all { EntityResolver.normalize(it) in earlier }) return Say.Routine.otherLights()
+            return Say.Routine.except(base, ClockWords.joinAnd(step.except))
         }
 
         /**
@@ -241,10 +246,10 @@ class RoutineEngine(
          * otherwise "<name> done."; failures are always named, so a step that did not work is never hidden.
          */
         fun summarize(routine: Routine, results: List<Pair<RoutineStep, ToolResult>>): String {
-            if (results.isEmpty()) return "${routine.name} has no steps yet."
+            if (results.isEmpty()) return Say.Routine.noSteps(routine.name)
             // Steps for devices this home doesn't have are skipped silently.
             val relevant = results.filterNot { it.second.notApplicable }
-            if (relevant.isEmpty()) return "${routine.name} done."
+            if (relevant.isEmpty()) return Say.Routine.done(routine.name)
             return summarizeRelevant(routine, relevant)
         }
 
@@ -253,10 +258,10 @@ class RoutineEngine(
             val worked = results.filter { it.second.ok }.map { it.second.message.trim() }
             return when {
                 failed.isEmpty() && results.size == 1 -> worked.single()
-                failed.isEmpty() && results.size <= SAY_EACH_UP_TO -> "${routine.name}: ${worked.joinToString(", ") { clause(it) }}."
-                failed.isEmpty() -> "${routine.name} done."
-                worked.isEmpty() -> "${routine.name} didn't work. ${failed.joinToString(" ")}"
-                else -> "${routine.name} done, except: ${failed.joinToString(" ")}"
+                failed.isEmpty() && results.size <= SAY_EACH_UP_TO -> Say.Routine.steps(routine.name, worked.joinToString(", ") { clause(it) })
+                failed.isEmpty() -> Say.Routine.done(routine.name)
+                worked.isEmpty() -> Say.Routine.didntWork(routine.name, failed.joinToString(" "))
+                else -> Say.Routine.doneExcept(routine.name, failed.joinToString(" "))
             }
         }
 
@@ -304,8 +309,8 @@ class RunRoutineTool(private val engine: RoutineEngine, private val routines: ()
         )
 
     override suspend fun invoke(args: JsonObject): ToolResult {
-        val name = args.str("name") ?: return ToolResult(false, "Which routine?")
-        val routine = RoutineDirectory.find(name, routines()) ?: return ToolResult(false, "I don't have a routine called $name.")
+        val name = args.str("name") ?: return ToolResult(false, Say.Routine.which())
+        val routine = RoutineDirectory.find(name, routines()) ?: return ToolResult(false, Say.Routine.notFound(name))
         val run = engine.run(routine)
         return ToolResult(run.anyOk || run.results.isEmpty(), run.summary)
     }

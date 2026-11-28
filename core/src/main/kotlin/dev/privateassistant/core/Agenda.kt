@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
@@ -59,9 +60,9 @@ data class Ringing(
     /** The sentence spoken when it starts. */
     val spoken: String
         get() = when (kind) {
-            RingKind.TIMER -> "Your ${title.lowercase()} is done."
-            RingKind.ALARM -> if (detail != null) "It's time: $detail." else ""
-            RingKind.REMINDER -> "Reminder: ${detail ?: ""}."
+            RingKind.TIMER -> Say.Ring.timerDone(title.lowercase())
+            RingKind.ALARM -> if (detail != null) Say.Ring.alarmLabel(detail) else ""
+            RingKind.REMINDER -> Say.Ring.reminder(detail ?: "")
         }
 }
 
@@ -117,13 +118,13 @@ class Agenda(
         load()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             timers.fired.collect { t ->
-                val title = t.label?.let { "${it.replaceFirstChar { c -> c.uppercase() }} timer" } ?: "Timer"
+                val title = t.label?.let { Say.Ring.timerNamed(it.replaceFirstChar { c -> c.uppercase() }) } ?: Say.Ring.timer()
                 ring(Ringing(RingKind.TIMER, title, null, t.endsAtMillis, clock(), t.id))
             }
         }
         for (t in timers.restore(graceMillis)) {
-            val name = t.label?.let { "$it timer" } ?: "timer"
-            addNotice("Your $name finished at ${at(t.endsAtMillis)}.", t.endsAtMillis)
+            val name = t.label?.let { Say.Ring.timerNamed(it) } ?: Say.Ring.aTimer()
+            addNotice(Say.Ring.finished(name, at(t.endsAtMillis)), t.endsAtMillis)
         }
         checkDue()
         scope.launch {
@@ -265,21 +266,21 @@ class Agenda(
                 } else {
                     _alarms.value.filterNot { it.id == a.id }
                 }
-                if (now - a.atMillis <= graceMillis) toRing += Ringing(RingKind.ALARM, "Alarm", a.label, a.atMillis, now, a.id)
-                else addNotice("Your ${at(a.atMillis)} alarm went off while the tablet was not running.", a.atMillis)
+                if (now - a.atMillis <= graceMillis) toRing += Ringing(RingKind.ALARM, Say.Ring.alarm(), a.label, a.atMillis, now, a.id)
+                else addNotice(Say.Ring.alarmMissed(at(a.atMillis)), a.atMillis)
             }
             for (r in _reminders.value.filter { it.atMillis <= now }) {
                 dirty = true
                 _reminders.value = _reminders.value.filterNot { it.id == r.id }
-                if (now - r.atMillis <= graceMillis) toRing += Ringing(RingKind.REMINDER, "Reminder", r.text, r.atMillis, now, r.id)
-                else addNotice("Reminder from ${at(r.atMillis)}: ${r.text}.", r.atMillis)
+                if (now - r.atMillis <= graceMillis) toRing += Ringing(RingKind.REMINDER, Say.Ring.reminderTitle(), r.text, r.atMillis, now, r.id)
+                else addNotice(Say.Ring.reminderFrom(at(r.atMillis), r.text), r.atMillis)
             }
             val expired = _ringing.value.filter { it.kind != RingKind.REMINDER && now - it.startedAtMillis >= ringLimitMillis }
             if (expired.isNotEmpty()) {
                 dirty = true
                 _ringing.value = _ringing.value - expired.toSet()
                 // Nobody stopped it: a timer left ringing is worth knowing about when someone comes back.
-                for (e in expired.filter { it.kind == RingKind.TIMER }) addNotice("Your ${e.title.lowercase()} finished at ${at(e.atMillis)}.", e.atMillis)
+                for (e in expired.filter { it.kind == RingKind.TIMER }) addNotice(Say.Ring.finished(e.title.lowercase(), at(e.atMillis)), e.atMillis)
             }
             if (dirty) save()
         }
@@ -323,9 +324,9 @@ class Agenda(
             _alarms.value = saved.alarms.sortedBy { it.atMillis }
             _reminders.value = saved.reminders.sortedBy { it.atMillis }
             val reminders = saved.ringing.filter { it.kind == RingKind.REMINDER }
-                .map { Notice(nextId++, "Reminder from ${at(it.atMillis)}: ${it.detail}.", it.atMillis) }
+                .map { Notice(nextId++, Say.Ring.reminderFrom(at(it.atMillis), it.detail.toString()), it.atMillis) }
             val cutShort = saved.ringing.filter { it.kind == RingKind.TIMER && now - it.startedAtMillis in 0..ringLimitMillis + graceMillis }
-                .map { Notice(nextId++, "Your ${it.title.lowercase()} finished at ${at(it.atMillis)}.", it.atMillis) }
+                .map { Notice(nextId++, Say.Ring.finished(it.title.lowercase(), at(it.atMillis)), it.atMillis) }
             _notices.value = saved.notices + reminders + cutShort
             _ringing.value = emptyList()
             if (saved.ringing.isNotEmpty()) save()
