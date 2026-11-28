@@ -68,6 +68,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.AppIcons
 import dev.privateassistant.app.data.LauncherApp
 import kotlinx.coroutines.delay
@@ -134,8 +137,9 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
         }
     }
     fun update(transform: (List<String>) -> List<String>) = graph.settings.update { it.copy(favouriteApps = transform(it.favouriteApps)) }
+    val appsTitle = stringResource(R.string.appsscreen_title)
 
-    Column(Modifier.fillMaxSize().semantics { paneTitle = "Apps" }, verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+    Column(Modifier.fillMaxSize().semantics { paneTitle = appsTitle }, verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
         val list = apps
         if (list == null) {
             QuietPlaceholder()
@@ -153,7 +157,7 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             // No visible title: the selected rail item already says Apps. TalkBack still gets the heading.
-            Box(Modifier.size(1.dp).semantics { heading(); contentDescription = "Apps" })
+            Box(Modifier.size(1.dp).semantics { heading(); contentDescription = appsTitle })
             SearchField(query, { query = it }, Modifier.width(480.dp)) {
                 focus.clearFocus()
                 AppSearch.filter(list, query).singleOrNull()?.let(open)
@@ -162,7 +166,7 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
             // Android's own Settings is not a launcher app on the tablet: always here, through Android's unlock.
             if (!editing) TabletSettingsButton(openTabletSettings)
             if (list.isNotEmpty()) {
-                if (editing) BigButton("Done") { editing = false } else QuietButton("Edit") { editing = true }
+                if (editing) BigButton(stringResource(R.string.appsscreen_done)) { editing = false } else QuietButton(stringResource(R.string.appsscreen_edit)) { editing = true }
             }
         }
 
@@ -181,7 +185,7 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
                         if (results.isEmpty()) {
                             if (!offerSettings) item { NoMatches(query) }
                         } else {
-                            item { SectionLabel(if (results.size == 1) "1 app" else "${results.size} apps") }
+                            item { SectionLabel(pluralStringResource(R.plurals.appsscreen_results, results.size, results.size)) }
                             items(results.chunked(columns), key = { row -> "r:" + row.first().key }) { row -> GridRow(row, columns, cell) }
                         }
                     } else {
@@ -198,7 +202,7 @@ fun AppsScreen(graph: AppGraph, onLaunch: (launch: () -> Unit) -> Unit = { it() 
                             )
                         }
                         if (layout.all.isNotEmpty()) {
-                            item { SectionLabel("All apps") }
+                            item { SectionLabel(stringResource(R.string.appsscreen_all_apps)) }
                             items(layout.all.chunked(columns), key = { row -> "a:" + row.first().key }) { row -> GridRow(row, columns, cell) }
                         }
                     }
@@ -217,10 +221,10 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
         modifier = modifier.heightIn(min = Dim.Touch),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = { Text("Search apps", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) },
+        placeholder = { Text(stringResource(R.string.appsscreen_search), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Ink.TextSecondary) },
         trailingIcon = if (query.isEmpty()) null else {
-            { IconButton(onClick = { onChange("") }, modifier = Modifier.size(Dim.Touch)) { Icon(Icons.Default.Close, contentDescription = "Clear the search") } }
+            { IconButton(onClick = { onChange("") }, modifier = Modifier.size(Dim.Touch)) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appsscreen_clear_search)) } }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
@@ -266,9 +270,9 @@ private fun FavouritesRow(
         ) {
             Icon(Icons.Default.PushPin, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(40.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (anyApps) "Pin the apps you use most" else "No other apps are installed yet", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(if (anyApps) R.string.appsscreen_pin_most else R.string.appsscreen_none_installed), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    if (anyApps) "Press and hold an app below, or tap Edit. Pinned apps appear here as large tiles." else "Apps installed on this tablet appear here.",
+                    stringResource(if (anyApps) R.string.appsscreen_pin_how else R.string.appsscreen_none_installed_detail),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Ink.TextSecondary,
                 )
@@ -278,7 +282,7 @@ private fun FavouritesRow(
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (editing) {
-            SectionLabel(if (full) "Favourites · ${apps.size} of ${Favourites.MAX}, full: unpin one to add another" else "Favourites · ${apps.size} of ${Favourites.MAX}")
+            SectionLabel(stringResource(if (full) R.string.appsscreen_favourites_full else R.string.appsscreen_favourites, apps.size, Favourites.MAX))
         }
         for (row in apps.chunked(FAVOURITES_PER_ROW)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -322,8 +326,8 @@ private fun FavouriteTile(
                 .combinedClickable(
                     enabled = !editing,
                     role = Role.Button,
-                    onClickLabel = "Open ${app.label}",
-                    onLongClickLabel = "Unpin ${app.label}",
+                    onClickLabel = stringResource(R.string.appsscreen_open, app.label),
+                    onLongClickLabel = stringResource(R.string.appsscreen_unpin, app.label),
                     onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onUnpin() },
                     onClick = onOpen,
                 )
@@ -336,10 +340,10 @@ private fun FavouriteTile(
             if (editing) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = { onMove(-1) }, enabled = canMoveEarlier, modifier = Modifier.size(Dim.Touch)) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Move ${app.label} earlier")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.appsscreen_move_earlier, app.label))
                     }
                     IconButton(onClick = { onMove(1) }, enabled = canMoveLater, modifier = Modifier.size(Dim.Touch)) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Move ${app.label} later")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.appsscreen_move_later, app.label))
                     }
                 }
             }
@@ -350,7 +354,7 @@ private fun FavouriteTile(
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(48.dp),
             ) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(Ink.Text), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Close, contentDescription = "Unpin ${app.label}", tint = Ink.Background, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appsscreen_unpin, app.label), tint = Ink.Background, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -375,19 +379,20 @@ private fun AppCell(
 ) {
     val haptics = LocalHapticFeedback.current
     val canToggle = pinned || canPin
-    val pinLabel = if (pinned) "Unpin ${app.label}" else "Pin ${app.label} to favourites"
+    val pinLabel = stringResource(if (pinned) R.string.appsscreen_unpin else R.string.appsscreen_pin, app.label)
+    val pinnedWord = stringResource(R.string.appsscreen_pinned)
     Column(
         modifier
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .focusRing()
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = if (editing) pinLabel else "Open ${app.label}",
+                onClickLabel = if (editing) pinLabel else stringResource(R.string.appsscreen_open, app.label),
                 onLongClickLabel = pinLabel.takeIf { canToggle },
                 onLongClick = if (canToggle) { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggle() } } else null,
                 onClick = { if (!editing) onOpen() else if (canToggle) onToggle() },
             )
-            .semantics { if (pinned) stateDescription = "Pinned" }
+            .semantics { if (pinned) stateDescription = pinnedWord }
             .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -439,7 +444,7 @@ private fun TabletSettingsResult(onClick: () -> Unit) {
         Icon(Icons.Outlined.Settings, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(40.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(TabletSettings.LABEL, style = MaterialTheme.typography.titleLarge)
-            Text("Android's own settings: Wi-Fi, Bluetooth, sound, display and more.", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+            Text(stringResource(R.string.appsscreen_tablet_settings_detail), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
         }
     }
 }
@@ -447,8 +452,8 @@ private fun TabletSettingsResult(onClick: () -> Unit) {
 @Composable
 private fun NoMatches(query: String) {
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("No app called “${query.trim()}”", style = MaterialTheme.typography.titleLarge)
-        Text("Check the spelling, or clear the search to see every app.", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+        Text(stringResource(R.string.appsscreen_no_match, query.trim()), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.appsscreen_no_match_detail), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
     }
 }
 
@@ -462,7 +467,7 @@ private fun LazyScrollCue(state: LazyListState, modifier: Modifier) {
         verticalAlignment = Alignment.Bottom,
     ) {
         Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(24.dp))
-        Text("More below", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+        Text(stringResource(R.string.appsscreen_more_below), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
 }
 
@@ -478,8 +483,9 @@ private fun QuietPlaceholder() {
         waited = AppsLoading.PLACEHOLDER_AFTER_MILLIS
     }
     if (!AppsLoading.showPlaceholder(known = false, waitedMillis = waited)) return
+    val finding = stringResource(R.string.appsscreen_finding)
     Row(
-        Modifier.fillMaxWidth().padding(top = Dim.Touch + Dim.Gap).semantics { contentDescription = "Finding your apps" },
+        Modifier.fillMaxWidth().padding(top = Dim.Touch + Dim.Gap).semantics { contentDescription = finding },
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         repeat(FAVOURITES_PER_ROW) {
