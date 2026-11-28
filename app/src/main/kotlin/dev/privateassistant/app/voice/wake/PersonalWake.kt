@@ -165,10 +165,13 @@ object WakeVariants {
 /** The keyword file the wake detector reads: every spelling under the one name "wake", each with its own bar. */
 object WakeKeywords {
     /**
-     * The keyword search's width while listening and while teaching (WakeDetector, SherpaWakeModel): 16 caught 69 % of
-     * an accented speaker's held-out trials against 46 % at the library's 4, at the same CPU (docs/WAKE-WORD.md).
+     * The keyword search's width while listening and while teaching (WakeDetector, SherpaWakeModel). 16 caught 69 % of
+     * an accented speaker's held-out trials against 46 % at the library's 4, at the same CPU. 32 (28 November) takes
+     * the owner's kitchen-like conditions (far, TV, another voice) from 65 % to 80 %, again at no measurable CPU, for
+     * about twice the false wakes on Spanish read speech (docs/WAKE-WORD.md, "Other wake-word engines"). A profile
+     * taught at another width is not used until the phrase is taught again ([PersonalWake.current]).
      */
-    const val BEAM = 16
+    const val BEAM = 32
 
     /** While the tablet talks (BargeInBar) the stricter detector keeps the width its bar was measured at. */
     const val BARGE_IN_BEAM = 4

@@ -5,8 +5,9 @@ both. In short:
 
 - **The spotter** is sherpa-onnx's open-vocabulary keyword spotter with a 3.3M-parameter English model. Any phrase
   can be typed; "hey computer" is the default.
-- **It runs at beam 16, with a catch-up pass** for a blind slot in sherpa-onnx 1.13.8's spotter. Together they took
-  the owner (a Spanish accent) from 46% to 81% caught in hard conditions on the Mac, with no new model.
+- **It runs at beam 32 (since 28 November; 16 before), with a catch-up pass** for a blind slot in sherpa-onnx 1.13.8's
+  spotter. Beam 16 and the pass took the owner (a Spanish accent) from 46% to 81% caught on the Mac; beam 32 takes the
+  kitchen-like conditions from 65% to 80% ("Other wake-word engines" below), with no new model.
 - **"Teach it your voice"** records six takes and a few negatives, then adds the speaker's own spellings and bars.
   Nothing leaves the tablet, and recordings are kept only if the user asks.
 - **No hand-written rules or accent spellings.** Everything the tablet learns comes from the user's recordings and
@@ -33,9 +34,10 @@ both. In short:
   bar. The Sensitivity slider sets the standard bar: 0.05 + 0.40 × s, so 0.25 at the default, and 0.4 of that for
   phrases of three pieces or fewer (`WakeKeywords.defaultThreshold`). Taught bars are scaled by 0.5 (Sensitive) to
   1.5 (Strict) (`WakeKeywords.scale`).
-- **Beam 16** (`WakeKeywords.BEAM`), for listening and for teaching alike, so taught bars mean the same as the bars
-  listened with. The library's default of 4 lost the phrase's path for half of the owner's trials; 16 costs no more
-  CPU. The barge-in detector, which listens while the tablet talks, keeps beam 4 (`BARGE_IN_BEAM`), the width its
+- **Beam 32** (`WakeKeywords.BEAM`), for listening and for teaching alike, so taught bars mean the same as the bars
+  listened with. The library's default of 4 lost the phrase's path for half of the owner's trials; 16 fixed most of
+  that and 32 more in noise, at no measurable CPU, for about twice the false wakes on Spanish read speech. Changing the
+  width means teaching the phrase again: an older profile is not listened with. The barge-in detector, which listens while the tablet talks, keeps beam 4 (`BARGE_IN_BEAM`), the width its
   stricter bar was measured at (SPEECH.md, "Interrupting the tablet").
 - **The catch-up pass** (`WakeCatchUp`, `WakeDetector.check`). The always-on stream misses a phrase that starts in a
   0.2 s slot every 1.6 s of quiet ([below](#the-spotters-blind-slot-a-real-bug-in-sherpa-onnx-1138s-keyword-spotter)).
