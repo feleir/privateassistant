@@ -1,9 +1,9 @@
 # Adding a language
 
-This guide is for a contributor who wants the assistant to work in a new language. It follows the code as it is
-(i18n phase 0 done, 28 November 2026). English is the only language pack today. Spanish (Spain, `es-ES`) is the
-example all the way through, because it is the language planned next ([I18N-PLAN.md](I18N-PLAN.md) §3). For another
-language, put your own tag where it says `es-ES`.
+This guide is for a contributor who wants the assistant to work in a new language. It follows the code as it is.
+English is the only language pack today. Spanish (Spain, `es-ES`) is the example all the way through, because it is
+the language planned next. For another language, put your own tag where it says `es-ES`. The owner's decisions, the
+model research for Spanish and the remaining phases are in [I18N-PLAN.md](I18N-PLAN.md).
 
 The project rule holds for every language: **models decide what a request means; code only validates, normalises
 values and vetoes.** A pack holds words that turn a value the model picked out into data ("las cinco y media" →
@@ -27,8 +27,9 @@ Contents:
 - **One pack per language.** A pack is a folder of data, `core/src/main/resources/lang/<tag>/`, plus one line in the
   registry (`Languages.TAGS`). `core`, `assistant`, `llmeval` and the app all read it from the class path.
 - **One model set per language.** Each pack names its own wake-word model, offline recogniser, voices, FunctionGemma
-  file, talker file and command model. There is no bilingual model (the owner's decision 10 in I18N-PLAN.md). A
-  Spanish round never touches the English models, so English needs no new gates or blind sets for it.
+  file, talker file and command model. There is no bilingual model (the owner's decision 10 in
+  [I18N-PLAN.md](I18N-PLAN.md#the-owners-decisions)). A Spanish round never touches the English models, so English
+  needs no new gates or blind sets for it.
 - **One language per tablet.** The household's language is `HomeConfig.language` (`core/.../Model.kt`), a BCP 47
   tag, `"en"` by default. `AppGraph` reads it once at start (`Languages.of(...)`, then `Languages.use(...)`), and
   from then on every reply, word table, date and prompt comes from that pack. A tag with no pack is kept as saved and
@@ -36,8 +37,8 @@ Contents:
 - **English is the default and the fallback.** A reply or prompt key a pack lacks is said in English, so a
   half-finished translation never goes silent, but the tests below refuse a registered pack with anything missing.
 - **Screens are separate.** Android picks the screen text (`res/values-<qualifier>/`) from the tablet's own
-  language, not from `HomeConfig.language`. There is no language row in Settings yet; that comes with I18N-PLAN.md
-  phase 1.2 (`LocaleManager.setApplicationLocales`).
+  language, not from `HomeConfig.language`. There is no language row in Settings yet; that comes with
+  [I18N-PLAN.md](I18N-PLAN.md#remaining-phases) phase 1.2 (`LocaleManager.setApplicationLocales`).
 
 ```mermaid
 flowchart LR
@@ -159,16 +160,43 @@ other notice.
 
 #### `values.json`, `guards.json`, `lookup.json`, `speech.json`
 
-Each file is one JSON object; each top-level key is a table with fixed keys. The shapes, and a KDoc for every key, are
-in `core/.../i18n/Words.kt` (`ValueWords`, `GuardWords`, `LookupWords`, `SpeechWords`). I18N-PLAN.md §2.5, "Done
-(phase 0.6a)", has a table of every key and the code that reads it. The tables:
+Each file is one JSON object; each top-level key is a table with fixed keys, decoded with kotlinx.serialization and
+snake_case keys (`every_day` for `everyDay`). The shapes, and a KDoc for every key, are in `core/.../i18n/Words.kt`
+(`ValueWords`, `GuardWords`, `LookupWords`, `SpeechWords`). Every table, its keys and the code that reads it:
 
-| File | Tables |
-|---|---|
-| `values.json` | `numbers`, `clock`, `durations`, `days`, `dates`, `slots`, `names`, `kitchen`, `reminders` |
-| `guards.json` | `reply`, `lookup`, `veto` |
-| `lookup.json` | `ranking`, `summary` |
-| `speech.json` | `hints`, `wake_carriers` |
+**`values.json`** (`ValueWords`):
+
+| Table | Keys | Read by |
+|---|---|---|
+| `numbers` | `units` (word → 0–19), `tens` (word → 20–90), `hundred`, `one` ("a", "an": one, before "hundred" or a unit of time), `and` (whole and fraction: "one and a half") | `Numbers.wordsToDigits`; `ClockWords.normalize` (tens up to fifty only); `Amounts` (units up to twelve); `ReplyGuard`; `SlotValues.seconds` |
+| `clock` | `oclock`, `markers` (am, pm split from digits: "7am"), `zero` ("oh": "six oh five"), `am`, `pm`, `fillers` ("at", "around"), `noon`, `midnight`, `half`, `quarter`, `minute`, `past`, `to` | `ClockWords.normalize`, `parseTime` |
+| `durations` | `units` (word → seconds: "hrs" 3600), `rewrites` (`[pattern, replacement]` pairs, in order, on the cleaned text with a space at each end: "half an hour" → "0.5 hour") | `ClockWords.parseDurationSeconds`, `SlotValues.seconds` |
+| `days` | `names` (`monday` … `sunday` → their words: "mondays", "mon", "weds"), `none` ("once", "never"), `every_day`, `weekdays_pattern`, `weekends`, `morning` and `evening` (a day word that settles an unclear hour), `today`, `tomorrow`, `said_today` | `ClockWords.parseDays`, `resolve`, `saysToday`; `SlotValues.day`, `isSpokenDay` |
+| `dates` | `long` (Home, the ambient screen), `short` (the forecast's "as of"), `month_day` ("It's Saturday, November 28."), `weekday_short` ("Next: Mon 07:00"), `weekday_date` (What I heard) | `ClockFormat` |
+| `slots` | `full`, `full_phrases`, `low`, `small`, `large`, `half`, `quarter`, `quarters`, `thirds`, `counts` ("couple" 2, "few" 3), `count_article`, `weather_today`, `clock_rewrites` (literal, in order: "a.m." → " am "), `clock_pm`, `clock_am`, `clock_fillers`, `clock_past`, `clock_to`, `white_fillers`, `comparatives` ("warmer" → warm), `color_fillers`, `list_fillers`, `shopping_lists`, `repeating`, `repeating_prefixes` | `SlotValues` |
+| `names` | `filler`, `scene_filler`, `all`, `here`, `plural`, `tv`, `light`, `determiners` ("the", "my", "our"), `plural_endings` (a label ending so takes "are": "All lights are already on.") | `EntityResolver`; `LightsTool`'s "already" sentence |
+| `kitchen` | `units` (unit key → other names), `ingredients` (ingredient key → names), `fractions` ("half" 0.5), `cooking` (food key → names), `cooking_styles` (food key → word → style key), `safety` (food key → names), `safety_questions` (word → `temperature`, `fridge`, `freezer` or `left_out`) | `KitchenUnits`, `Ingredients`, `Amounts`, `CookingTimes`, `FoodSafety` |
+| `reminders` | `swap` ("my" → "your"), `stop` (words that don't pick a reminder to cancel), `lead_ins` ("to", "i need to") | `ReminderTool` |
+
+**`guards.json`** (`GuardWords`):
+
+| Table | Keys | Read by |
+|---|---|---|
+| `reply` | `numbers` ("twice" 2, "dozen" 12), `time_numbers` ("noon" 12), `negative`, `negative_endings` ("n't"), `kinds` (word → the input words that allow it), `questions` (question words a question back must keep), `on_followers`, `common` (sentence starters that are not names), `stop`, `on`, `off`, `self` ("i"), `joins` ("and", "but") | `ReplyGuard` |
+| `lookup` | `capitalised` ("I"), `min_letters` (4), `same_prefix` (5) | `LookupGuard` |
+| `veto` | `filler`, `all`, `here` | `ActionVeto` |
+
+**`lookup.json`** (`LookupWords`): `ranking` (`function_words`, `endings`, `min_stem`, `same_prefix`; read by
+`LookupLanguage`, which `LookupRanking` and `WikipediaSearch` use) and `summary` (`abbreviations`, whose full stop
+ends no sentence, and `meanings`, the phrases of a page that only lists meanings: "may refer to"; `SpokenSummary`).
+
+**`speech.json`** (`SpeechWords`): `hints` (the recogniser's command words, after the home's names; `SpeechHints`)
+and `wake_carriers` (sentences with `{w}` for the wake phrase's last word; `WakeCarriers`).
+
+What stays in code for every language: the algorithms (how a number word joins a ten, how "quarter to" counts back),
+structure that is not words (digit patterns, the `[metric|US]` measures), the keys the code and the models share
+(units, foods, list names `shopping` and `todo`, day keys, the tools' enums: a pack maps its words onto them), and
+facts (sizes, temperatures, gas marks).
 
 Rules (`Words.load` and `LanguagePackTest` enforce the first four):
 
@@ -307,7 +335,7 @@ Three files, the folder `nlu=` names:
 ### 2.6 The training-data phrases: `Phrases` and `--language`
 
 FunctionGemma's and the talker's training data come from `llmeval`. `TrainingData.kt` is the language-neutral
-generator; `Phrases.kt` is the contract, an abstract class with about 310 members; `PhrasesEn.kt` holds the English
+generator; `Phrases.kt` is the contract, an abstract class with 312 abstract members; `PhrasesEn.kt` holds the English
 words.
 
 1. Write `llmeval/src/main/kotlin/dev/privateassistant/llmeval/PhrasesEs.kt`: `class PhrasesEs(draw: Draw) :
@@ -330,13 +358,13 @@ The prompts are not phrases: the generator renders them through the app's own co
 
 | Stage | English today | For a new language | Detail |
 |---|---|---|---|
-| Wake word | sherpa-onnx KWS zipformer (GigaSpeech, English), "hey computer", Teach | No Spanish KWS model exists; try a Spanish phrase on the English model with Teach first | [WAKE-WORD.md](WAKE-WORD.md), I18N-PLAN.md §3.1 |
+| Wake word | sherpa-onnx KWS zipformer (GigaSpeech, English), "hey computer", Teach | No Spanish KWS model exists; try a Spanish phrase on the English model with Teach first | [WAKE-WORD.md](WAKE-WORD.md), [I18N-PLAN.md](I18N-PLAN.md#models-for-spanish) |
 | Voice detection | Silero VAD | The same file; language-independent | — |
-| Speech recognition | Android's on-device recogniser; Moonshine Tiny/Base offline | Android's recogniser in the language; an offline fallback model | [SPEECH.md](SPEECH.md), I18N-PLAN.md §3.3 |
-| Voice | Piper Cori (bundled), Norman, Alba, Northern English | Piper voices with clean licences | SPEECH.md "Voice licences", I18N-PLAN.md §3.7 |
-| Command model | BERT L-4 H-256, fine-tuned | Trained per language on its own templates | [NLU.md](NLU.md), I18N-PLAN.md §3.4 |
-| FunctionGemma | FunctionGemma 270M fine-tune v4 | A fine-tune on the language's own data | [MODEL-PLAN.md](MODEL-PLAN.md), [finetune/README.md](../finetune/README.md), I18N-PLAN.md §3.5 |
-| Talker | Qwen3-0.6B LoRA, talker-v1 | A LoRA on the same base with the language's data | [TALKER.md](TALKER.md), finetune/README.md, I18N-PLAN.md §3.6 |
+| Speech recognition | Android's on-device recogniser; Moonshine Tiny/Base offline | Android's recogniser in the language; an offline fallback model | [SPEECH.md](SPEECH.md), I18N-PLAN.md |
+| Voice | Piper Cori (bundled), Norman, Alba, Northern English | Piper voices with clean licences | SPEECH.md, "Voice licences"; I18N-PLAN.md |
+| Command model | BERT L-4 H-256, fine-tuned | Trained per language on its own templates | [NLU.md](NLU.md), I18N-PLAN.md |
+| FunctionGemma | FunctionGemma 270M fine-tune v4 | A fine-tune on the language's own data | [MODEL-PLAN.md](MODEL-PLAN.md), [finetune/README.md](../finetune/README.md), I18N-PLAN.md |
+| Talker | Qwen3-0.6B LoRA, talker-v2 | A LoRA on the same base with the language's data | [TALKER.md](TALKER.md), finetune/README.md, I18N-PLAN.md |
 
 The machine everything was measured on is an Apple M2 MacBook (16 GB); the tablet is a Fire tablet (MT8189, 7.4 GB).
 
@@ -346,8 +374,10 @@ The machine everything was measured on is an Apple M2 MacBook (16 GB); the table
 Spanish or multilingual one. The English model is open-vocabulary over English BPE pieces, so a Spanish phrase can
 be spelt with them, and "Teach it your voice" learns spellings from the speaker's own takes. The owner's Spanish
 choices are "Holi" (default) and "Topo"; one short word tends to wake falsely more than a longer phrase, so measure
-them against a longer one ("oye Topo") before choosing. openWakeWord can train a fixed phrase but its pretrained
-models are CC BY-NC-SA 4.0; Porcupine is commercial.
+them against a longer one ("oye Topo") before choosing. Spanish Piper voices saying "topo" were already caught 0 of
+20 times on the English model, at beam 4 and 16 (WAKE-WORD.md, "Other phrases"): words rare in English audio may be
+beyond it. openWakeWord can train a fixed phrase, but its pretrained models are CC BY-NC-SA 4.0; Porcupine is
+commercial.
 
 **What to do.**
 - Generate takes on the Mac with `voice-lab/` (`make_audio.py`, `make_synth.py`) using Piper Spanish voices (es_ES
@@ -360,7 +390,7 @@ models are CC BY-NC-SA 4.0; Porcupine is commercial.
 **Bar.** The level English reached for the owner: the phrase caught about 8 in 10 times in hard conditions, with
 false wakes rare on ordinary talk and TV audio (WAKE-WORD.md, "Recommendation"). A zipformer fine-tune (icefall) is
 costed in WAKE-WORD.md, "Is a real fine-tune worth it?", and is only worth doing if the English model with Teach
-misses more than about 2 in 10 (I18N-PLAN.md §3.1).
+misses more than about 2 in 10 ([I18N-PLAN.md](I18N-PLAN.md#models-for-spanish), "Wake word").
 
 ### 3.2 Voice detection
 
@@ -373,10 +403,10 @@ pack's tag (`SpeechEngine.language`, `LanguagePack.recognizerTag`), checks suppo
 offers the download through `triggerModelDownload` (`app/.../voice/AndroidSpeech.kt`). On the owner's Fire tablet,
 the on-device recogniser lists **es-ES and es-US among its downloadable language packs** (its log line at start,
 seen 28 November 2026). Installing it and recognising Spanish has not been tried yet: that is the first thing to test
-for Spanish (I18N-PLAN.md phase 2.1). Check your language on a real tablet the same way.
+for Spanish ([I18N-PLAN.md](I18N-PLAN.md#remaining-phases), 2.1). Check your language on a real tablet the same way.
 
 **The offline fallback** is the pack's `models.speech`: a sherpa-onnx model used when Android's recogniser is missing
-or not installed. For Spanish, I18N-PLAN.md §3.3 recommends NVIDIA's FastConformer es
+or not installed. For Spanish, [I18N-PLAN.md](I18N-PLAN.md#models-for-spanish) recommends NVIDIA's FastConformer es
 (`sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8`, 107 MB int8, CC-BY-4.0) and lists the alternatives with
 their licences (avoid Moonshine's community-licensed non-English models as a default). Its speed on the tablet is
 still to be measured.
@@ -393,9 +423,10 @@ end with the bundled voice; its bars are 12 of 24 commands and 8 of 12 same-brea
 
 **Where they come from.** The sherpa-onnx `tts-models` release converts Piper voices
 (https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models); each archive has the voice's `MODEL_CARD`. For
-Spanish, I18N-PLAN.md §3.7 recommends **es_ES davefx** (medium, recordings CC0) as the default and lists the rest:
-sharvard (CC BY 3.0), es_MX ald (Unlicense) and es_MX claude (Apache-2.0) are acceptable; voices fine-tuned from
-research-only or NC data (the MLS voices from "ryan", es_AR daniela from Lessac) are not.
+Spanish, [I18N-PLAN.md](I18N-PLAN.md#models-for-spanish) recommends **es_ES davefx** (medium, recordings CC0) as
+the default and lists the rest: sharvard (CC BY 3.0), es_MX ald (Unlicense) and es_MX claude (Apache-2.0) are
+acceptable; voices fine-tuned from research-only or NC data (the MLS voices from "ryan", es_AR daniela from Lessac)
+are not.
 
 **What to do.** Read the archive's own `MODEL_CARD`, not just the web page; add the voice to `ModelCatalog` and
 `naturalVoices` (§2.4); check it runs on the app's sherpa-onnx (1.13.8). Some cards say "Requires Piper 1.5 or
@@ -407,7 +438,8 @@ fine-tuned from), and a native speaker who finds it clear across a kitchen.
 ### 3.5 Command model (BERT)
 
 **Base model.** English uses `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0), whose 30,522-piece vocabulary is
-English only. Google's small BERTs are all English. I18N-PLAN.md §3.4 compares the choices:
+English only. Google's small BERTs are all English. [I18N-PLAN.md](I18N-PLAN.md#models-for-spanish) compares the
+choices:
 - **A.** The same L4-H256 on Spanish templates: the same runtime, the cheapest experiment (minutes to train). Try it
   first.
 - **B.** Multilingual-MiniLM-L12-H384 (MIT) with its vocabulary trimmed: real Spanish pre-training, about 35 MB, but
@@ -428,7 +460,7 @@ For Spanish, author `templates.py` and the pools in Spanish with the same intent
 "pon la luz del salón al 50", "baja un poco la cocina"); add Spanish noise from the Spanish recogniser and fillers
 ("eh", "este"); use MASSIVE es-ES (CC BY 4.0, cite SLURP) as out-of-domain, excluding its in-domain intents, and avoid
 mTOP (CC BY-SA). How to keep two languages' templates side by side (a module per language and a switch in
-`generate.py`) is for the first language's PR to settle; I18N-PLAN.md §2.6 left it open on purpose.
+`generate.py`) is for the first language's PR to settle; phase 0 left it open on purpose.
 
 **Commands.**
 
@@ -489,12 +521,12 @@ llmeval/build/install/llmeval/bin/llmeval --model <dir>/functiongemma-home_q8_ek
 **The gates.** Two kinds:
 - the gates in front of FunctionGemma in the app: the command model (it passes on what it does not handle) and the
   veto (`ActionVeto`, which checks a round of calls). Both read the pack's words; check them on your language's
-  "everything except" and "the other rooms" cases, which is where the English round found two bugs (MODEL-PLAN.md,
-  "FunctionGemma data v4");
-- the bars a round must clear to ship (I18N-PLAN.md §3.5): at least 95% "same outcome" on the dev split before
-  conversion (`dev_eval.py`'s `outcome`), and on the language's blind set, the whole stack's wrong-action rate no
-  higher than English's on its blind sets. Later rounds must be at least as good as the shipped one on the built-in
-  cases and not worse on the blind sets combined (MODEL-PLAN.md, "FunctionGemma data v5").
+  "everything except" and "the other rooms" cases, which is where the English data v4 round found two bugs
+  ([MODEL-PLAN.md](MODEL-PLAN.md));
+- the bars a round must clear to ship: at least 95% "same outcome" on the dev split before conversion
+  (`dev_eval.py`'s `outcome`), and on the language's blind set, the whole stack's wrong-action rate no higher than
+  English's on its blind sets. Later rounds must be at least as good as the shipped one on the built-in cases and not
+  worse on the blind sets combined, the rule the English rounds follow (MODEL-PLAN.md).
 
 ### 3.7 Talker
 
@@ -509,14 +541,15 @@ text, so the knowledge scores say little: measure it.
    API; it needs the language's dump (Wikimedia publishes one per edition) and host.
 3. The teacher (`talker_teacher.py`, Qwen3-4B) writes candidates; its prompts are its own and English.
 4. Every target is checked by the app's guards in the pack's language (`llmeval --check-replies`, `--check-lookups`),
-   then `talker_data.py` writes the rows with the pack's prompts. Get the prompts from
-   `llmeval --print-prompts DIR --language es-ES`, never from the Kotlin sources (§5: `talker_data.py` must switch
-   first).
+   then `talker_data.py` writes the rows with the pack's prompts. It reads them from the folder `TALKER_PROMPTS`
+   names (default `build/prompts`), so write that folder in your language first:
+   `llmeval --print-prompts build/prompts-es --language es-ES`, then `TALKER_PROMPTS=build/prompts-es`. Its own
+   decline sentence and filler checks are still English (§5).
 5. `finetune/talker_train.sh` (LoRA r 32, about 3 hours on the M2) and `talker_convert.sh` (GGUF Q8_0).
 
 **Guards.** `ReplyGuard` and `LookupGuard` (`assistant/.../ReplyWriter.kt`, `LookupAnswers.kt`) take their words
 from `guards.json`; `LookupGuard.same` compares a five-letter prefix, an English stand-in for stemming that a more
-inflected language may need replaced with a real stemmer (Snowball, BSD-3; I18N-PLAN.md §3.6).
+inflected language may need replaced with a real stemmer (Snowball, BSD-3; [I18N-PLAN.md](I18N-PLAN.md#models-for-spanish)).
 
 **Bars** (TALKER.md, "Does it have to be fine-tuned?"):
 - replies: at least 110 of the 125 reply cases pass `ReplyGuard`, most of them reworded; the 90th percentile under
@@ -606,7 +639,7 @@ the first PR, §7). After any screenshot run, restore the images a change did no
 
 ## 5. Known gaps you will hit
 
-Collected from the "Done" notes in I18N-PLAN.md and from the code (`grep -rn "i18n 0\."` in `app/` and `core/`;
+Collected from phase 0 and from the code (`grep -rn "i18n 0\."` in `app/` and `core/`;
 there are no `TODO`s left for i18n). Each needs a code change, with tests, before or while a language is added.
 English behaviour must not change (generated training data and `:assistant:eval` byte-identical for English).
 
@@ -618,7 +651,7 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | **Table words must match how each reader cleans its input** (folded for most, lower case with accents for the kitchen and `ReplyGuard`); nothing checks it | `values.json`, `guards.json`; `Text.fold` (`core/.../Text.kt`); `core/.../Kitchen.kt` (`find`) | §2.1. Better: fold in the kitchen readers too, and a test that every folded reader's words equal `Text.fold(word)` |
 | Amounts: number words only up to twelve | `core/.../Kitchen.kt` (`Amounts`) | Fine for Spanish; check for yours |
 | Lists: "to-do", "tasks", "jobs", "chores" pick the to-do list; "and", "plus" split items; "some", "a", "the" are dropped | `core/.../Lists.kt` (`listKey`, `splitItems`, `clean`) | Move to `values.json` |
-| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning"), the words "the", "my", "our", "routine" when finding one | `core/.../Routines.kt` (the built-ins from line 179; `find`, `words`) | Built-ins from the pack when the language changes (I18N-PLAN.md §2.2) |
+| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning"), the words "the", "my", "our", "routine" when finding one | `core/.../Routines.kt` (the built-ins in `Routines.defaults`, from line 159; `find`, `words`) | Built-ins from the pack, given their names and phrases when the language changes |
 | `RoutineEngine.clause` lower-cases a sentence's first word by English capitalisation rules | `core/.../RoutineEngine.kt` | Check for your language |
 | TV app fillers ("the", "app", "please") | `core/.../TvApps.kt` (`FILLER`) | Move to the pack |
 | Colour names and white tones | `core/.../HomeTools.kt` (`Colors`) | A language needs its colour words here |
@@ -641,8 +674,8 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | The saved place name meaning "measured here" | `app/.../data/LocationDetector.kt` (line 30) |
 | The percent after a level ("80%"; Spanish writes "80 %") | `app/.../ui/Components.kt` (line 172) |
 | The PIN pad lower-cases a sentence and capitalises its first letter | `app/.../ui/PinPad.kt` (line 184) |
-| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 810), `app/.../drivers/AndroidBleTransport.kt` (lines 125, 161, 174) |
-| No language row in Settings or the first-run wizard; screens follow the tablet's language, not `HomeConfig.language` | I18N-PLAN.md phase 1.2 |
+| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 811), `app/.../drivers/AndroidBleTransport.kt` (lines 125, 161, 174) |
+| No language row in Settings or the first-run wizard; screens follow the tablet's language, not `HomeConfig.language` | [I18N-PLAN.md](I18N-PLAN.md#remaining-phases) phase 1.2 |
 
 **Voice and speech**
 
@@ -669,7 +702,7 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | **The held-out matcher keeps only ASCII**: `TrainingData.normalise` and `pattern` use `[^a-z0-9 ]`, so "salón" becomes "sal n" and a Spanish evaluation sentence is not matched. `routineRequests`' `key` drops non-ASCII too. Fold with `Text.fold` and keep `\p{L}`, checking English data stays byte-identical | `llmeval/.../TrainingData.kt` (lines 708, 1454–1459) |
 | `ReplyData`'s own request lists are English (the talker's reply data) | `llmeval/.../ReplyData.kt` |
 | `finetune/generate_data.sh` does not pass `--language` | `finetune/generate_data.sh` |
-| **`talker_data.py` cannot be imported**: it reads the prompts out of the Kotlin sources, and since 0.6b neither `SYSTEM_PROMPT` nor `INSTRUCTIONS` is a literal there (`IndexError` at import). `talker_eval.py` and `llmeval/tools/lookup_top3.py` import it. Switch it to `llmeval --print-prompts` as finetune/README.md, "The prompts", describes. Its `DECLINE` is English | `finetune/talker_data.py` (lines 28–49) |
+| `talker_data.py` reads the prompts the pack renders (`TALKER_PROMPTS`, written by `llmeval --print-prompts`), but its own checks are English: `DECLINE` (must equal the pack's `lookup.decline`), the `FILLER` phrases and the `GLUE` words of `invented_words` | `finetune/talker_data.py` (lines 29, 63, 71) |
 | `talker_wiki.py` uses the English dump and English Wikipedia's API | `finetune/talker_wiki.py` (lines 18, 38–39) |
 | `:assistant:eval` and `:assistant:evalBlind` have no language option: they score in the English pack (replies, value words), whatever `-Pnlu=` points at. `EvalMain` needs a `--language` that calls `Languages.use` | `assistant/build.gradle.kts`, `assistant/.../eval/EvalMain.kt` |
 | `nlu/train.sh` and `nlu/train/` have no language switch, and the export overwrites English's parity fixtures unless `NLU_FIXTURES` is set | `nlu/train.sh`, `nlu/train/generate.py` |
