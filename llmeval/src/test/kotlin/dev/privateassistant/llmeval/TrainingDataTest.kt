@@ -275,7 +275,7 @@ class TrainingDataTest {
             for (ex in gen.examples(devices, config)) {
                 val said = TrainingData.normalise(ex.say)
                 for (call in ex.calls) when (call.name) {
-                    "control_lights" -> if (call.args.str("target") == group.name && ex.kind !in setOf("lights_except", "other_lights")) {
+                    "control_lights" -> if (call.args.str("target") == group.name && ex.kind !in setOf("lights_except", "lights_except_long", "other_lights")) {
                         assertEquals("tv_named_lights", ex.kind, ex.say)
                         assertTrue(withLightWord.containsMatchIn(said), ex.say)
                     }
@@ -291,6 +291,49 @@ class TrainingDataTest {
         assertTrue(homes >= 30, "$homes homes with lights named like the TV")
         assertEquals(setOf("control_lights", "control_tv", "activate_scene", "none"), seen)
         assertTrue(kept * 2 > named, "$kept of $named left after the evaluation requests are dropped")
+    }
+
+    @Test
+    fun dataV5TeachesItsKindsWithTheToolsOwnActionsOnly() {
+        val gen = TrainingData(Random(31))
+        val specs = CompactSpecs.all.associateBy { it.name }
+        val kinds = HashMap<String, Int>()
+        val answers = HashMap<String, MutableSet<String>>()
+        var calls = 0
+        repeat(200) {
+            val (devices, config) = gen.home()
+            val routines = gen.homeRoutines
+            for (ex in gen.examples(devices, config, routines)) {
+                kinds.merge(ex.kind, 1, Int::plus)
+                // Every call of every kind: arguments the tool declares, and one of its values where it lists them.
+                for (call in ex.calls) {
+                    val props = specs.getValue(call.name).parameters["properties"]!!.jsonObject
+                    for ((k, v) in call.args) {
+                        val prop = props[k]?.jsonObject ?: fail("${call.name} has no argument $k (\"${ex.say}\")")
+                        prop["enum"]?.jsonArray?.map { it.jsonPrimitive.content }?.let { allowed ->
+                            assertTrue(v.jsonPrimitive.content in allowed, "${call.name} $k=$v in \"${ex.say}\"")
+                        }
+                    }
+                    calls++
+                }
+                val answer = ex.compact ?: ex.calls.joinToString(",") { it.name }
+                answers.getOrPut(ex.kind) { HashSet() } += if (answer.startsWith("ask(")) "ask" else answer
+                when (ex.kind) {
+                    "routine_words" -> assertTrue(ex.calls.none { it.name == "run_routine" }, ex.say)
+                    "device_number" -> assertTrue(ex.calls.isEmpty() && ex.compact!!.startsWith("ask("), ex.say)
+                    "remark_v5" -> assertEquals(CompactFormat.NOTHING, ex.compact, ex.say)
+                    "lights_except_long" -> assertTrue(ex.calls.size in 4..6 && ex.calls.all { it.name == "control_lights" }, ex.say)
+                    "schema_only" -> assertTrue(ex.calls.none { it.name == "run_routine" }, ex.say)
+                }
+                // The thermostat and other missing devices are said back, never looked up or sent to the TV.
+                if (ex.kind == "unsupported") assertTrue(ex.compact!!.startsWith("ask("), ex.say)
+                if (Regex("(?i)\\b(heating|thermostat|degrees)\\b").containsMatchIn(ex.say)) assertTrue(ex.calls.none { it.name == "control_tv" }, ex.say)
+            }
+        }
+        for (k in listOf("routine_words", "lights_except_long", "schema_only", "device_number", "remark_v5")) assertTrue((kinds[k] ?: 0) >= 100, "$k: ${kinds[k]}")
+        assertEquals(setOf("none", "alarm", "chat"), answers.getValue("routine_words").toSet())
+        assertTrue(answers["schema_only"]!!.containsAll(listOf("timer", "timer,timer", "reminder", "alarm", "ask")), "${answers["schema_only"]}")
+        assertTrue(calls > 5000, "$calls calls")
     }
 
     @Test

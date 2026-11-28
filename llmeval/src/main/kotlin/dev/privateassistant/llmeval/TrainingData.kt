@@ -653,7 +653,9 @@ class TrainingData(private val random: Random) {
             val (thing, verb) = listOf("heating" to "turn up the heating", "dishwasher" to "start the dishwasher", "blinds" to "close the blinds", "kettle" to "put the kettle on",
                 "washing machine" to "start the washing machine", "back door" to "lock the back door", "garage door" to "open the garage door", "vacuum" to "start the vacuum",
                 "thermostat" to "set the thermostat to 21 degrees", "air conditioning" to "switch on the air conditioning", "doorbell" to "who rang the doorbell", "sprinklers" to "turn on the sprinklers").pick()
-            out += Example("unsupported", verb, emptyList(), "I can't control the $thing. I can do the lights, scenes, the TV, timers, the time, the weather and the news.")
+            // Data v5: said back (ask) rather than looked up (chat, until v4); a number in it is never the TV's volume.
+            val cannot = "I can't control the $thing. I can do the lights, scenes, the TV, timers, the time, the weather and the news."
+            out += Example("unsupported", verb, emptyList(), cannot, compact = CompactFormat.ask(cannot))
             val (t, said) = target()
             out += Example("dont", listOf("don't turn off $said", "leave $said as it is", "no, keep $said the way it is", "I'll do $said myself, thanks", "don't touch $said").pick(), emptyList(), "Okay, I'll leave it.")
             out += Example("no_context", listOf(
@@ -695,6 +697,7 @@ class TrainingData(private val random: Random) {
         // Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
         out += tvNamedLights(devices)
         out += foodSafety()
+        out += dataV5(lights, rooms, allRooms, routines, hasTv)
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -1150,7 +1153,7 @@ class TrainingData(private val random: Random) {
         if (random.nextInt(3) == 0) {
             val say = listOf(
                 "morning!", "good morning everyone", "good morning house", "rise and shine", "time to get up", "start my morning", "let's start the day",
-                "morning, house", "top of the morning", "it's morning, let's go", "good morning to you", "morning all", "a new day, let's go",
+                "morning, house", "top of the morning", "it's morning, let's go", "good morning to you", "morning all",
             ).pick()
             out += when {
                 morning != null -> Example("routine", say, run(morning))
@@ -1304,8 +1307,8 @@ class TrainingData(private val random: Random) {
      * Data v4: "everything except the X (and the Y)": one call per other room, in the prompt's order, never one for a
      * kept room. Null when the other rooms would be more than the app's six calls a turn.
      */
-    private fun exceptRooms(rooms: List<String>, allRooms: List<String> = rooms): Example? {
-        val count = when (random.nextInt(10)) {
+    private fun exceptRooms(rooms: List<String>, allRooms: List<String> = rooms, keep: Int? = null): Example? {
+        val count = keep?.coerceAtMost(rooms.size - 1) ?: when (random.nextInt(10)) {
             in 0..5 -> 1
             in 6..8 -> 2
             else -> 3
@@ -1352,6 +1355,160 @@ class TrainingData(private val random: Random) {
     }
 
     // ---- data v5 ---------------------------------------------------------------
+
+    /**
+     * Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5"): what fg-v4 got wrong, in other wordings than the built-in
+     * cases (which stay held out). Each part has its own kind, so the dev split scores it on its own:
+     * - `routine_words`: questions and statements with a routine's words ("get up", "morning", "bed", "a new day") that
+     *   run no routine: alarms read out or stopped, a lookup, or nothing;
+     * - `lights_except_long`: "everything except" in homes with five or more rooms, four to six calls;
+     * - `schema_only`: timer, reminder and routine requests that tempt an action or argument the tools do not have
+     *   (pause, move, snooze a reminder, a routine at a later time): the tools' own actions, or a question;
+     * - `device_number`: a number for a device the home does not have (heating, thermostat, oven): said back, never the
+     *   TV's volume;
+     * - `remark_v5`: remarks, complaints and refused or reported wishes about the lights, the TV and other devices: nothing
+     *   (the command model learns the same, docs/NLU.md iteration 13). A complaint about now with "too" stays a request
+     *   ("lights_indirect").
+     */
+    private fun dataV5(lights: List<Device>, rooms: List<String>, allRooms: List<String>, routines: List<String>, hasTv: Boolean): List<Example> {
+        val out = ArrayList<Example>()
+        fun none(kind: String, say: String) = Example(kind, say, emptyList(), "Okay.", compact = CompactFormat.NOTHING)
+        fun ask(kind: String, say: String, question: String) = Example(kind, say, emptyList(), question, compact = CompactFormat.ask(question))
+        fun alarm(action: String) = listOf(ToolCall(AlarmTool.NAME, jsonArgs("action" to action)))
+
+        // Routine words that ask for no routine.
+        repeat(if (random.nextBoolean()) 2 else 1) {
+            out += when (random.nextInt(20)) {
+                in 0..9 -> none("routine_words", listOf(
+                    "I got up at six this morning", "the kids were up really early today", "I'm not a morning person", "tomorrow is a new day",
+                    "every day is a new day", "it's a new day tomorrow, I'll sort it then", "I went to bed far too late last night",
+                    "we never get up before nine at the weekend", "I slept really badly", "what a lovely morning it was", "the mornings are so dark now",
+                    "I'll be up early tomorrow", "I was up at five with the baby", "she's already gone to bed", "the kids' bedtime is at eight",
+                    "I need an early night tonight", "I can't believe it's morning already", "the sunset was amazing yesterday",
+                    "I always wake up before my alarm", "he's still in bed", "I'll go to bed in a bit", "we had a really late night",
+                    "my husband gets up at five for work", "getting up is the hardest part of the day", "Sam goes to bed at nine on school nights",
+                    "the wake-up light woke me too early", "I love a slow morning", "it was a long night", "she said good morning to the dog",
+                    "I'm up early on Thursdays", "the baby was up all night", "I'll have a lie in tomorrow", "morning already, wow",
+                    "a whole new day ahead", "another day, another dollar", "it's nearly bedtime for the kids", "I'm going to bed late tonight",
+                    "the sunsets are so early in winter", "we watched the sunset from the garden", "nobody here is a morning person",
+                ).pick())
+                in 10..13 -> Example("routine_words", listOf(
+                    "what time have I got to be up tomorrow", "when do I need to get up", "what time am I up tomorrow", "how early do I have to get up tomorrow",
+                    "when do I have to be up on Monday", "what time do I need to be awake", "do I have to get up early tomorrow", "what time am I waking up",
+                    "when am I getting up in the morning", "how early is my wake up tomorrow",
+                ).pick(), alarm("list"))
+                in 14..16 -> Example("routine_words", listOf(
+                    "alright, I'm up", "fine, I'm up now", "okay okay, I'm awake", "I'm up, I'm up", "yes I'm awake now", "I'm awake, that's enough",
+                    "right, I'm up now", "okay, I'm getting up", "I'm up, you can stop",
+                ).pick(), alarm("stop"))
+                else -> Example("routine_words", listOf(
+                    "how much sleep does a teenager need", "why do I always wake up at four", "is it better to get up early", "what time does the sun come up",
+                    "what's a good bedtime for a five year old", "when is sunset on Saturday", "how do I become a morning person", "what's the best time to go to bed",
+                ).pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
+            }
+        }
+
+        // Long "everything except" lists in big homes: one or two rooms kept, four to six calls.
+        if (allRooms.size >= 5 && rooms.size >= 2) repeat(2) {
+            exceptRooms(rooms, allRooms, keep = if (random.nextInt(3) == 0) 2 else 1)?.takeIf { it.calls.size >= 4 }?.let { out += it.copy(kind = "lights_except_long") }
+        }
+
+        // Only the tools' own actions and arguments.
+        val routine = routines.firstOrNull { it.equals("Goodnight", true) || it.equals("Good morning", true) } ?: routines.firstOrNull()
+        val label = timerLabels.pick()
+        val m = listOf(5, 10, 15, 20, 25, 30, 8, 12).pick()
+        val mins = if (random.nextBoolean()) "$m minutes" else "${numberWords[m] ?: m} minutes"
+        out += when (random.nextInt(if (routine != null) 13 else 11)) {
+            0, 1 -> Example("schema_only", listOf(
+                "the timer's going off, stop it", "silence the timer", "shut the timer up", "stop the $label timer", "end the timer", "switch the timer off",
+                "the timer can stop now", "cancel the $label timer", "that timer, stop it", "turn off the $label timer", "kill the $label timer",
+            ).pick(), listOf(ToolCall(TimerTool.NAME, jsonArgs("action" to "cancel"))))
+            2 -> Example("schema_only", listOf(
+                "how long's left on the $label timer", "how's the $label timer doing", "how long until the $label is done", "check the $label timer",
+                "is the $label timer still running",
+            ).pick(), listOf(ToolCall(TimerTool.NAME, jsonArgs("action" to "status"))))
+            3, 4 -> Example("schema_only", listOf(
+                "reset the timer to $mins", "change the timer to $mins", "make the timer $mins instead", "restart the timer for $mins",
+                "scrap that timer and do $mins", "actually make it a $m minute timer instead",
+            ).pick(), listOf(ToolCall(TimerTool.NAME, jsonArgs("action" to "cancel")), ToolCall(TimerTool.NAME, jsonArgs("action" to "start", "seconds" to m * 60))))
+            5 -> ask("schema_only", listOf("pause the timer", "hold the timer", "pause the $label timer", "can you pause the countdown", "freeze the timer").pick(),
+                "I can't pause a timer. Shall I cancel it?")
+            6 -> ask("schema_only", listOf("add five minutes to the timer", "put another $mins on the timer", "give the $label timer $mins more", "extend the timer by $mins").pick(),
+                "I can't change a running timer. Shall I start a new one?")
+            7 -> Example("schema_only", listOf(
+                "what reminders have I got for tomorrow", "any reminders for Friday", "do I have reminders this afternoon", "what am I being reminded about today",
+                "read my reminders for tomorrow",
+            ).pick(), listOf(ToolCall(ReminderTool.NAME, jsonArgs("action" to "list"))))
+            8 -> ask("schema_only", listOf("move the dentist reminder to five", "change my reminder to tomorrow", "push the bins reminder back an hour", "make the reminder later",
+                "move my reminder to the afternoon").pick(), "I can't move a reminder. Shall I cancel it and set a new one?")
+            9 -> ask("schema_only", listOf("snooze the reminder", "remind me again later", "snooze that reminder for ten minutes", "put the reminder off for a bit").pick(),
+                "I can't snooze a reminder. What should I remind you about, and when?")
+            10 -> Example("schema_only", listOf(
+                "what alarms do I have on Monday", "is there an alarm for tomorrow morning", "which alarms are on at the weekend", "have I got an alarm for Saturday",
+            ).pick(), alarm("list"))
+            else -> {
+                val name = routine!!
+                val r = lc(name)
+                ask("schema_only", listOf(
+                    "run $r at ten tonight", "do the $r routine tomorrow", "schedule $r for seven", "start $r in an hour", "set $r to run at eleven",
+                    "run the $r routine later", "can you do $r at half nine",
+                ).pick().replace("routine routine", "routine"), "I can only run a routine now. Shall I run $name now?")
+            }
+        }
+
+        // A number for a device the home does not have.
+        run {
+            val (thing, say) = listOf(
+                "heating" to "set the heating to 21", "heating" to "heating up to 22 degrees please", "heating" to "put the heating on twenty",
+                "heating" to "turn the heating down to 18", "heating" to "make it 70 degrees in here", "heating" to "warm the house up to 72",
+                "thermostat" to "put the thermostat on twenty", "thermostat" to "thermostat to 19 please", "thermostat" to "turn the thermostat up to 23",
+                "thermostat" to "set the thermostat to sixty five", "thermostat" to "thermostat down two degrees",
+                "oven" to "set the oven to 180", "oven" to "preheat the oven to two hundred", "oven" to "oven to 220 degrees",
+                "air conditioning" to "set the air con to 19", "air conditioning" to "aircon down to 18 please",
+                "fan" to "fan speed to three", "fan" to "put the fan on number two",
+                "hot water" to "set the hot water to 60", "radio" to "turn the radio up to eight",
+            ).pick()
+            out += ask("device_number", say, "I can't control the $thing. I can do the lights, scenes, the TV, timers, the time, the weather and the news.")
+        }
+
+        // Remarks and refused or reported wishes: nothing.
+        val people = listOf("my wife", "my husband", "the kids", "Sam", "my daughter", "my son", "Dad", "Mum", "Grandma", "my partner", "Alex", "my flatmate")
+        val colours = listOf("red", "blue", "green", "purple", "pink", "orange", "yellow")
+        repeat(if (rooms.isNotEmpty()) 2 else 1) {
+            val who = people.pick()
+            val c = colours.pick()
+            val room = rooms.randomOrNull(random)?.let(::lc)
+            val light = lights.randomOrNull(random)?.name?.let(::lc)
+            val things = ArrayList<String>()
+            if (room != null) things += listOf(
+                "the $room gets so dark in the evenings", "it's always dark in the $room by four", "it was really dark in the $room last night",
+                "the $room is so bright first thing in the morning", "the sun makes the $room really bright after lunch", "why is the $room always so dim",
+                "it's dark in the $room most of the day", "the $room has been gloomy all week", "the $room was bright as anything this afternoon",
+                "how come the $room is so dark these days", "the $room is lovely and bright in summer", "it gets so gloomy in the $room in winter",
+                "the lights in the $room were on all night", "someone left the $room lights on all day", "$who wants the $room lights $c but I said no",
+                "$who would like the $room brighter but it's fine", "$who keeps asking for the $room to be dimmer", "the $room lights were so bright at the party",
+                "I wouldn't turn the $room off yet, Sam's still in there", "$who likes the $room really dim", "$who says the $room is too dark for reading",
+            )
+            if (light != null) things += listOf(
+                "$who wants the $light $c but I said no", "$who likes the $light $c", "$who keeps asking for the $light to be $c",
+                "the $light was on all night", "why is the $light so dim lately", "the $light is so bright, it's lovely", "the $light looks dark in the photos",
+                "$who wanted the $light off but I'm still reading", "I wouldn't switch off the $light, I'm using it", "the $light was $c at the party",
+                "$who thinks the $light should be warmer", "$who turned the $light $c for a laugh", "the $light has been really dim since we moved it",
+                "$who asked me to dim the $light but I'm leaving it", "we had the $light on all weekend",
+            )
+            if (hasTv) things += listOf(
+                "the tv was on all night again", "I wouldn't turn the tv off, the match is nearly over", "$who wants the tv on but it's bedtime",
+                "$who wants the tv louder but I said no", "$who likes the tv really loud", "the telly was on all afternoon", "why is the tv always so loud on the adverts",
+                "the kids want the tv on before school but no", "I wouldn't turn the telly up, the baby's asleep", "$who left the tv on standby all week",
+            )
+            things += listOf(
+                "the heating was on all night", "the dishwasher's so noisy", "$who wants the fan on but it's freezing", "the oven was left on all afternoon",
+                "$who wants the heating up but I said no", "the hoover is so loud", "the fridge has been humming all day",
+            )
+            out += none("remark_v5", things.pick())
+        }
+        return out
+    }
 
     /**
      * A light group and room named like the TV, with the TV in the same home (the owner's: "TV" is the lights in
