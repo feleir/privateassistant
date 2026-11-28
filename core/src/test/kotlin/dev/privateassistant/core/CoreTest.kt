@@ -140,7 +140,8 @@ class CoreTest {
     @Test
     fun timeToolSpeaksTimeAndDate() = runTest {
         val tool = TimeTool { LocalDateTime.of(2026, 11, 23, 19, 5) }
-        assertEquals("It's 7:05 PM.", tool.invoke(jsonArgs()).message.replace(' ', ' '))
+        // 24-hour, as every clock on screen: without a tablet to follow, the default formatter is 24-hour (ClockFormatTest).
+        assertEquals("It's 19:05.", tool.invoke(jsonArgs()).message)
         assertEquals("It's Monday, November 23.", tool.invoke(jsonArgs("what" to "date")).message)
     }
 

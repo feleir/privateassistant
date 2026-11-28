@@ -45,6 +45,8 @@ import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.RecentReadings
 import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
+import dev.privateassistant.core.ClockFormat
+import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Home
@@ -101,6 +103,20 @@ class AppGraph(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings = SettingsStore(File(context.filesDir, "settings.json"))
+
+    private fun clockFormatFor(key: String) =
+        ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) })
+
+    private val _clockFormat = MutableStateFlow(clockFormatFor(settings.value.clockFormat))
+
+    /**
+     * Settings → Your home → Units and clock as the formatter every clock on screen and every spoken time uses. The screens read it
+     * through LocalClockFormat; core's sentences (alarms, reminders, routines, "what time is it") read
+     * [ClockFormat.current], kept equal to it. "Like the tablet" asks Android each time a time is written, so a change in
+     * the tablet's own settings shows at the next minute.
+     */
+    val clockFormat: StateFlow<ClockFormat> = _clockFormat.asStateFlow()
+
     private val driverStore = FileKeyValueStore(File(context.filesDir, "drivers"))
 
     val models = ModelManager(
@@ -326,6 +342,15 @@ class AppGraph(context: Context) {
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     init {
+        ClockFormat.current = _clockFormat.value
+        scope.launch {
+            settings.settings.map { it.clockFormat }.distinctUntilChanged().collect { key ->
+                if (ClockStyle.fromKey(key) != _clockFormat.value.style) {
+                    _clockFormat.value = clockFormatFor(key)
+                    ClockFormat.current = _clockFormat.value
+                }
+            }
+        }
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
         scope.launch(Dispatchers.Default) { understanding.preload() }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.

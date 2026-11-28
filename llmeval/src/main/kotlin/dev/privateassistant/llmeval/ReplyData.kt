@@ -11,6 +11,8 @@ import dev.privateassistant.assistant.ReplyStep
 import dev.privateassistant.assistant.eval.ReplyCases
 import dev.privateassistant.core.Agenda
 import dev.privateassistant.core.AlarmTool
+import dev.privateassistant.core.ClockFormat
+import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
@@ -107,7 +109,8 @@ object ReplyData {
         val tools = ToolRegistry(
             listOf(
                 LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(timers),
-                TimeTool { now }, WeatherTool(home, WeatherProvider(HttpFetcher { "" })),
+                // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt).
+                TimeTool({ ClockFormat(ClockStyle.H12) }) { now }, WeatherTool(home, WeatherProvider(HttpFetcher { "" })),
                 RunRoutineTool(routineEngine) { routines.map { Routine(id = it.lowercase().replace(' ', '-'), name = it) } },
                 AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
             ) + KitchenTools.all(),

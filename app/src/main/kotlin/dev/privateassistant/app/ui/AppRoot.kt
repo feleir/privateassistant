@@ -121,7 +121,7 @@ fun AppRoot(
         chosen = picked
         appliedAt = nav.resets
     }
-    HomeTheme(shown) {
+    HomeTheme(shown) { ProvideClockFormat(graph) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
         val voice by graph.voice.state.collectAsStateWithLifecycle()
         val ringing by graph.timeAndLists.agenda.ringing.collectAsStateWithLifecycle()
@@ -236,7 +236,7 @@ fun AppRoot(
             // aside while something rings (the ringing screen and its Stop come first).
             if (!onboarding && !setupBlocked) VoiceFeedbackOverlay(graph)
         }
-    }
+    } }
 }
 
 /** True when [text] is already on screen or waiting, so a burst of the same message shows once. */

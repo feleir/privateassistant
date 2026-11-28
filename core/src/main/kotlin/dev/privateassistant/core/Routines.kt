@@ -289,7 +289,8 @@ object RoutineText {
         else -> days.sorted().joinToString(" ") { DAY_NAMES.getValue(it) }
     }
 
-    fun clock(hour: Int, minute: Int) = "%02d:%02d".format(hour, minute)
+    /** "07:00", or "7:00 AM" in 12-hour ([ClockFormat.clock]). */
+    fun clock(hour: Int, minute: Int) = ClockFormat.current.clock(hour, minute)
 
     fun minutesBefore(hour: Int, minute: Int, lead: Int): String {
         val total = ((hour * 60 + minute - lead) % 1440 + 1440) % 1440

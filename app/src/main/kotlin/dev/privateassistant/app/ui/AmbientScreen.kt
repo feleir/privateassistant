@@ -61,10 +61,10 @@ fun ScreenSaverContent(graph: AppGraph, nightOverride: Boolean? = null, onBright
     val night = nightOverride ?: isNight(now)
     val context = LocalContext.current
     LaunchedEffect(night) { onBrightness(ScreenBrightness.dream(night, ScreenBrightness.system(context.contentResolver))) }
-    Box(Modifier.fillMaxSize()) {
+    ProvideClockFormat(graph) { Box(Modifier.fillMaxSize()) {
         AmbientScreen(graph, nightOverride = night)
         RingingOverlay(graph, night)
-    }
+    } }
 }
 
 @Composable
@@ -106,13 +106,13 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.offset(drift.first.dp, drift.second.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = IdleClockStyle, color = ink)
+            ClockText(now, IdleClockStyle, ink)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
                 val shown = weather
                 if (shown != null) {
                     Text("${shown.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft)
-                    weatherAsOf(weatherFetchedAt, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    weatherAsOf(weatherFetchedAt, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), clock = LocalClockFormat.current)
                         ?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = soft) }
                 } else {
                     // Quietly, never a warning: Wi-Fi is often not back yet just after a wake.

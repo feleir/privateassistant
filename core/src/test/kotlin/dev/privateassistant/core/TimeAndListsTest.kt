@@ -365,6 +365,27 @@ class TimeAndListsTest {
     }
 
     @Test
+    fun alarmsAndRemindersSayTheTimeAsTheClockShowsIt() = runTest {
+        val saved = ClockFormat.current
+        try {
+            ClockFormat.current = ClockFormat(ClockStyle.H12)
+            val w = World(this, zone, start.toInstant().toEpochMilli())
+            val agenda = w.agenda().also { it.start() }
+            val alarms = AlarmTool(agenda)
+            assertEquals("Alarm set for 7:30 PM today.", alarms.invoke(jsonArgs("action" to "set", "time" to "19:30")).message)
+            assertEquals("Alarm set for 6:00 AM on weekdays.", alarms.invoke(jsonArgs("action" to "set", "time" to "6 am", "repeat" to "weekdays")).message)
+            assertEquals("You don't have an alarm at 9:00 AM.", alarms.invoke(jsonArgs("action" to "cancel", "time" to "9 am")).message)
+            val reminders = ReminderTool(agenda)
+            assertEquals("OK, I'll remind you at 5:00 PM to call your mum.", reminders.invoke(jsonArgs("action" to "add", "time" to "5", "text" to "to call my mum")).message)
+            assertEquals("5:00 PM", agenda.at(at(17).toInstant().toEpochMilli()))
+            ClockFormat.current = ClockFormat(ClockStyle.H24)
+            assertEquals("You have 2 alarms: 19:30 today and 6:00 on weekdays.", alarms.invoke(jsonArgs("action" to "list")).message)
+        } finally {
+            ClockFormat.current = saved
+        }
+    }
+
+    @Test
     fun listsAddRemoveReadClearAndPersist() = runTest {
         val store = MemoryTextStore()
         val book = ListBook(store)

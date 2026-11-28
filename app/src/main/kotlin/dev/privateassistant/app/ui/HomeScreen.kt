@@ -93,6 +93,7 @@ import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.LightActivity
 import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Capability
+import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CountdownTimer
 import dev.privateassistant.core.Device
@@ -251,7 +252,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
         if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
         if (forecastOpen && weather != null) {
-            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, System.currentTimeMillis())) { forecastOpen = false }
+            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, System.currentTimeMillis(), clock = LocalClockFormat.current)) { forecastOpen = false }
         }
     }
 }
@@ -283,11 +284,11 @@ fun weatherLine(weather: WeatherReport): String {
 /** Older than this, the forecast on show says when it is from. */
 const val WEATHER_STALE_MILLIS = 3 * 60 * 60_000L
 
-/** When a forecast arrived, in words: "14:05", "yesterday 22:10", or "20 Nov 08:00". */
-fun forecastTime(fetchedAtMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+/** When a forecast arrived, in words: "14:05", "yesterday 22:10", or "20 Nov 08:00" ([clock] writes the time). */
+fun forecastTime(fetchedAtMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault(), clock: ClockFormat = ClockFormat.current): String {
     val at = Instant.ofEpochMilli(fetchedAtMillis).atZone(zone).toLocalDateTime()
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-    val time = at.format(DateTimeFormatter.ofPattern("HH:mm"))
+    val time = clock.clock(at)
     return when (at.toLocalDate()) {
         today -> time
         today.minusDays(1) -> "yesterday $time"
@@ -296,8 +297,8 @@ fun forecastTime(fetchedAtMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.s
 }
 
 /** "as of 11:55" for a forecast more than about three hours old; null for a fresh one or none. */
-fun weatherAsOf(fetchedAtMillis: Long?, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String? =
-    fetchedAtMillis?.takeIf { nowMillis - it >= WEATHER_STALE_MILLIS }?.let { "as of " + forecastTime(it, nowMillis, zone) }
+fun weatherAsOf(fetchedAtMillis: Long?, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault(), clock: ClockFormat = ClockFormat.current): String? =
+    fetchedAtMillis?.takeIf { nowMillis - it >= WEATHER_STALE_MILLIS }?.let { "as of " + forecastTime(it, nowMillis, zone, clock) }
 
 @Composable
 private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForecast: () -> Unit) {
@@ -308,12 +309,12 @@ private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForeca
         }
     }
     Column {
-        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.displayLarge)
+        ClockText(now, MaterialTheme.typography.displayLarge)
         Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
         Spacer(Modifier.height(8.dp))
         if (weather != null) {
             // Re-read each minute with the clock, so a forecast that grows old starts saying so.
-            val asOf = weatherAsOf(fetchedAtMillis, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+            val asOf = weatherAsOf(fetchedAtMillis, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), clock = LocalClockFormat.current)
             WeatherNowRow(weather, asOf, onForecast)
         } else {
             WeatherUnavailable()

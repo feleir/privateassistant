@@ -287,7 +287,11 @@ class NewsTool(private val home: Home, private val news: NewsProvider) : Tool {
     }
 }
 
-class TimeTool(private val now: () -> LocalDateTime = { LocalDateTime.now() }) : Tool {
+/** The time and date. The time is written by [format] (Settings → Your home → Units and clock), read at each call. */
+class TimeTool(
+    private val format: () -> ClockFormat = { ClockFormat.current },
+    private val now: () -> LocalDateTime = { LocalDateTime.now() },
+) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Get the current time or date. Only when the user asks for the time or date.",
@@ -300,7 +304,7 @@ class TimeTool(private val now: () -> LocalDateTime = { LocalDateTime.now() }) :
             val day = t.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
             ToolResult(true, "It's $day, ${t.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))}.")
         } else {
-            ToolResult(true, "It's ${t.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}.")
+            ToolResult(true, "It's ${format().time(t)}.")
         }
     }
 

@@ -24,6 +24,8 @@ Contents:
 
 - **Launcher.** It is the tablet's home app: clock, weather, lights by room, scenes, the TV bar, timers and lists,
   an app drawer, and a dim clock screen saver while charging (`ClockDream`).
+  The clock is 24-hour, 12-hour or like the tablet (the default; Settings → Your home → Units and clock), and
+  spoken times follow it; one formatter writes every time (`core/ClockFormat.kt`).
 - **Lights.** Casambi networks, Evolution and Classic firmware, straight over Bluetooth LE (`casambi/`). Rooms start
   as the Casambi groups; the owner can make their own (Settings → Rooms). Wall switches on Evolution networks can
   trigger routines.
@@ -37,7 +39,9 @@ Contents:
   US, decides what "cup" means.
 - **Routines.** Goodnight, Good morning, Lights at sunset, Wake-up light and the owner's own, run by phrase, by time
   or by a wall switch (`core/Routines.kt`, `app/.../routines/`).
-- **Weather and news.** Open-Meteo for the forecast, an RSS feed (BBC News by default) for headlines.
+- **Weather and news.** Open-Meteo for the forecast, an RSS feed for headlines: BBC News by default, or another
+  publisher's own feed in English or Spanish, or a typed address (Settings → Tablet & privacy → Advanced → News feed,
+  `core/NewsFeeds.kt`).
 - **General questions, with consent.** Looked up on English Wikipedia with the question's words only, and only with
   "Look things up online" on. Otherwise the assistant declines and sends nothing. It never answers from a model's
   own knowledge.

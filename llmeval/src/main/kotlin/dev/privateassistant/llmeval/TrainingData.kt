@@ -13,6 +13,8 @@ import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmPrompt
 import dev.privateassistant.core.Capability
+import dev.privateassistant.core.ClockFormat
+import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.ConvertUnitsTool
 import dev.privateassistant.core.CookingTimeTool
@@ -1827,7 +1829,8 @@ class TrainingData(private val random: Random) {
         val tools = ToolRegistry(
             listOf(
                 LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope)),
-                TimeTool { LocalDateTime.of(2026, 3, 14, 18, 25) },
+                // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt); the tablet says what Settings chose.
+                TimeTool({ ClockFormat(ClockStyle.H12) }) { LocalDateTime.of(2026, 3, 14, 18, 25) },
                 WeatherTool(home, WeatherProvider(HttpFetcher { "" })), NewsTool(home, NewsProvider(HttpFetcher { "" })),
                 RunRoutineTool(routineEngine) { routines.map { Routine(id = it.lowercase().replace(' ', '-'), name = it) } },
                 AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),

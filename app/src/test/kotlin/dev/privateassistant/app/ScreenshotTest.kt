@@ -407,7 +407,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Voice feedback").performClick()
         shot("85-settings-voice-feedback")
         group("Your home")
-        compose.onNodeWithText("Units").performClick()
+        compose.onNodeWithText("Units and clock").performClick()
         shot("85-settings-units")
         group("Tablet & privacy")
         compose.onNodeWithText("Downloads").performClick()

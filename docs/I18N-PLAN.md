@@ -98,7 +98,7 @@ capitalised word in it, so the counts are rough. Paths are relative to the repos
 | The privacy text | `ui/SettingsTechnical.kt` (`PrivacyPage`, which names `en.wikipedia.org`), `PRIVACY_STATEMENT` in `ui/Setup.kt` | 1 page and 1 statement |
 | Manifest | `android:localeConfig` is absent; `supportsRtl="true"` is already set | — |
 
-The clock itself is already 24-hour everywhere (`HH:mm`), which suits Spain.
+**Since 28 November:** every time on screen and in speech goes through one formatter, `core/.../ClockFormat.kt` (24-hour, 12-hour or like the tablet; its `locale` is the hook for a language), and the news feeds through one list, `core/.../NewsFeeds.kt` (by language tag, English and es-ES).
 
 ### 1.2 Spoken replies and tool messages (JVM modules, not Android)
 

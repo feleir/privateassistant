@@ -168,7 +168,7 @@ class LookupsAndUnitsTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onAllNodesWithText("Your home")[0].performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Units").performClick()
+        compose.onNodeWithText("Units and clock").performClick()
         compose.waitForIdle()
         val metric = "Metric (250 ml cup, grams, °C)"
         val us = "US (240 ml cup, ounces, °F)"
