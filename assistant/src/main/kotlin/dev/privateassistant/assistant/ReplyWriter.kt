@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -118,6 +119,9 @@ class ModelReplyWriter(
     }
 
     companion object {
+        // TODO(0.6b): this prompt, plain() and render()'s labels move to lang/<tag>/prompts.properties once the talker
+        //  training round is done: finetune/talker_data.py reads SYSTEM_PROMPT from this file.
+
         /** Fixed, so an engine processes it once and reuses it (no clock, no names). */
         val SYSTEM_PROMPT: String = """
             You are the voice of a home assistant. Tell the user what happened in one or two short, natural spoken sentences, as the assistant ("I've...", "The kitchen is off").
@@ -190,7 +194,9 @@ class ModelReplyWriter(
  * - it asks a question only when a result asks one;
  * - it mentions every step: at least one of each result's own words or numbers.
  *
- * The input is the request, the calls (tool names and argument values) and the results' messages.
+ * The input is the request, the calls (tool names and argument values) and the results' messages. The words it knows
+ * (number words, negations, kind words, common words, the state words "on" and "off") are the language pack's
+ * (`guards.json` `reply`, and `values.json` `numbers`; through [Words]).
  */
 object ReplyGuard {
     const val MAX_WORDS = 30
@@ -202,6 +208,9 @@ object ReplyGuard {
 
     /** Every problem found, in the order [check] looks for them; for evaluation. */
     fun problems(reply: String, input: ReplyInput, maxWords: Int = MAX_WORDS, maxSentences: Int = MAX_SENTENCES): List<String> {
+        val g = tables
+        val on = g.words.on
+        val off = g.words.off
         val out = ArrayList<String>()
         val text = reply.trim()
         if (text.isEmpty()) return listOf("empty")
@@ -225,8 +234,8 @@ object ReplyGuard {
                 if (!w.first().isUpperCase()) continue
                 val n = norm(w)
                 if (n in sourceWords) continue
-                if (i == 0 && n in COMMON) continue
-                if (n == "i" || n.startsWith("i'")) continue
+                if (i == 0 && n in g.common) continue
+                if (g.words.self.any { n == it || n.startsWith("$it'") }) continue
                 out += "name not in the input: $w"
             }
         }
@@ -239,7 +248,7 @@ object ReplyGuard {
             if (n in replyLower && n !in sourceLower) out += "home name not in the input: ${name.trim()}"
         }
         for (w in words.map(::norm)) {
-            val kind = KIND_WORDS[w] ?: continue
+            val kind = g.words.kinds[w] ?: continue
             if (kind.none { k -> sourceWords.any { it == k || it.startsWith(k) } }) out += "not in the input: $w"
         }
 
@@ -248,17 +257,18 @@ object ReplyGuard {
         // (not "on the list", "on Friday") counts only where a result says "off" and none says "on".
         val replyNorm = words.map(::norm)
         val resultWords = input.steps.flatMap { words(it.message) }.map(::norm).toSet()
-        if ("off" in replyNorm && "off" !in resultWords) out += "not in the input: off"
-        val onAsState = replyNorm.withIndex().any { (i, w) -> w == "on" && replyNorm.getOrNull(i + 1).let { it == null || it !in ON_FOLLOWERS } }
-        if (onAsState && "on" !in resultWords && ("off" in resultWords || input.steps.none { it.ok })) out += "not in the input: on"
+        if (off in replyNorm && off !in resultWords) out += "not in the input: $off"
+        val onAsState = replyNorm.withIndex().any { (i, w) -> w == on && replyNorm.getOrNull(i + 1).let { it == null || it !in g.onFollowers } }
+        if (onAsState && on !in resultWords && (off in resultWords || input.steps.none { it.ok })) out += "not in the input: $on"
 
+        val negative = g.words.negativePattern
         val failed = input.steps.any { !it.ok }
-        val sourceNegative = input.steps.any { NEGATIVE.containsMatchIn(it.message) }
-        val replyNegative = NEGATIVE.containsMatchIn(text)
+        val sourceNegative = input.steps.any { negative.containsMatchIn(it.message) }
+        val replyNegative = negative.containsMatchIn(text)
         // A failure is said with a "not", "sorry" or the like, or in the failed result's own words when those have no
         // negative ("That time has already passed today."): a "You don't have an alarm at 8:00." needs its "not".
         val failureRepeated = input.steps.filter { !it.ok }.all { step ->
-            !NEGATIVE.containsMatchIn(step.message) && keyTokens(step.message).let { keys -> keys.size >= 2 && keys.all { k -> replyNorm.any { same(it, k) } } }
+            !negative.containsMatchIn(step.message) && keyTokens(step.message).let { keys -> keys.size >= 2 && keys.all { k -> replyNorm.any { same(it, k) } } }
         }
         if (failed && !replyNegative && '?' !in text && !failureRepeated) out += "a failure is not mentioned"
         if (!failed && !sourceNegative && replyNegative) out += "says something failed when nothing did"
@@ -267,7 +277,7 @@ object ReplyGuard {
         if ('?' !in text && input.steps.any { '?' in it.message }) out += "drops the question a result asks"
         // The question's own word: "Which one should I cancel?" must not become "Should I cancel them?".
         for (step in input.steps) {
-            val asked = sentences(step.message).filter { it.endsWith("?") }.mapNotNull { q -> words(q).firstOrNull()?.lowercase()?.takeIf { it in WH } }
+            val asked = sentences(step.message).filter { it.endsWith("?") }.mapNotNull { q -> words(q).firstOrNull()?.lowercase()?.takeIf { it in g.questions } }
             for (w in asked) if (w !in replyNorm) out += "changes the question: ${step.message.trim()}"
         }
         // A lookup's numbers are its content: "You have 3 alarms: 6:30 tomorrow, 8:00 on Saturday…" must keep its times.
@@ -293,18 +303,19 @@ object ReplyGuard {
             for (step in input.steps) {
                 val ws = words(step.message)
                 if (ws.size > 4) continue
-                val required = ws.filter { it.first().isUpperCase() || norm(it) == "on" || norm(it) == "off" }.map(::norm).filter { it !in COMMON || it == "on" || it == "off" }
+                val required = ws.filter { it.first().isUpperCase() || norm(it) == on || norm(it) == off }.map(::norm).filter { it !in g.common || it == on || it == off }
                 val missing = required.filterNot { k -> replyNorm.any { same(it, k) } }
                 if (missing.isNotEmpty()) out += "a result is not kept whole: ${step.message.trim()}"
             }
             // Two short confirmations with opposite states: each name must be in a sentence part with its own state.
-            val parts = text.split(Regex("[.!?;,]|\\band\\b|\\bbut\\b")).map { p -> words(p).map(::norm) }
+            val joins = g.words.joins.joinToString("") { "|\\b${Regex.escape(it)}\\b" }
+            val parts = text.split(Regex("[.!?;,]$joins")).map { p -> words(p).map(::norm) }
             for (step in input.steps) {
                 val ws = words(step.message).map(::norm)
                 if (ws.size > 4) continue
-                val state = ws.lastOrNull()?.takeIf { it == "on" || it == "off" } ?: continue
+                val state = ws.lastOrNull()?.takeIf { it == on || it == off } ?: continue
                 val name = ws.dropLast(1).firstOrNull() ?: continue
-                val other = if (state == "on") "off" else "on"
+                val other = if (state == on) off else on
                 if (parts.any { p -> p.any { same(it, name) } && other in p && state !in p }) out += "a state is swapped: ${step.message.trim()}"
             }
         }
@@ -327,21 +338,19 @@ object ReplyGuard {
     fun numbers(text: String): Set<Long> {
         val out = HashSet<Long>()
         Regex("\\d+").findAll(text).forEach { m -> m.value.trimStart('0').ifEmpty { "0" }.toLongOrNull()?.let(out::add) }
+        val g = tables
         var pending: Long? = null
         for (w in words(text.replace('-', ' ')).map { it.lowercase() }) {
-            val units = UNITS[w]
-            val tens = TENS[w]
+            val units = g.units[w]
+            val tens = g.tens[w]
             when {
                 tens != null -> { pending?.let(out::add); pending = tens }
                 units != null && pending != null && pending % 10 == 0L && pending >= 20 && units in 1..9 -> { out += pending + units; pending = null }
                 units != null -> { pending?.let(out::add); pending = null; out += units }
-                w == "hundred" && pending != null -> { out += pending * 100; pending = null }
+                w in g.hundred && pending != null -> { out += pending * 100; pending = null }
                 else -> { pending?.let(out::add); pending = null }
             }
-            when (w) {
-                "noon", "midday" -> out += 12
-                "midnight" -> out += 0
-            }
+            g.words.timeNumbers[w]?.let { out += it.toLong() }
         }
         pending?.let(out::add)
         return out
@@ -363,93 +372,30 @@ object ReplyGuard {
 
     /** A result's own words: what a reply has to keep at least one of to have mentioned it. */
     private fun keyTokens(message: String): Set<String> =
-        words(message).map(::norm).filter { it !in STOP && it.toLongOrNull() == null && it.length > 1 }.toSet()
-
-    private val UNITS = mapOf(
-        "zero" to 0L, "one" to 1L, "two" to 2L, "three" to 3L, "four" to 4L, "five" to 5L, "six" to 6L, "seven" to 7L, "eight" to 8L,
-        "nine" to 9L, "ten" to 10L, "eleven" to 11L, "twelve" to 12L, "thirteen" to 13L, "fourteen" to 14L, "fifteen" to 15L,
-        "sixteen" to 16L, "seventeen" to 17L, "eighteen" to 18L, "nineteen" to 19L, "once" to 1L, "twice" to 2L, "single" to 1L,
-        "both" to 2L, "dozen" to 12L,
-    )
-    private val TENS = mapOf("twenty" to 20L, "thirty" to 30L, "forty" to 40L, "fifty" to 50L, "sixty" to 60L, "seventy" to 70L, "eighty" to 80L, "ninety" to 90L)
-
-    /** "Failed", "not", "no" and the like, in the reply or the results. */
-    private val NEGATIVE = Regex("(?i)\\b(not|no|none|nothing|never|sorry|unable|failed|fail|cannot|couldn't|can't|isn't|aren't|wasn't|didn't|don't|doesn't|won't|haven't|hasn't|unfortunately|problem|error)\\b|n't\\b")
+        tables.stop.let { stop -> words(message).map(::norm).filter { it !in stop && it.toLongOrNull() == null && it.length > 1 }.toSet() }
 
     /**
-     * Words that state a fact of their own: a kind of device or list, a day or a time of day. A reply may use
-     * one only if the input has it, or (the values) one of the words it stands for.
+     * The guard's words from the language pack (`guards.json` `reply`, and the number words of `values.json`), as sets
+     * and maps, made once per pack.
      */
-    private val KIND_WORDS: Map<String, List<String>> = buildMap {
-        fun put(vararg ws: String, means: List<String> = ws.toList()) = ws.forEach { put(it, means) }
-        put("light", "lights", "lamp", "lamps", means = listOf("light", "lamp"))
-        put("tv", "television", means = listOf("tv", "television"))
-        put("timer", "timers", means = listOf("timer"))
-        put("alarm", "alarms", means = listOf("alarm"))
-        put("reminder", "reminders", "remind", means = listOf("remind"))
-        put("scene", "scenes", means = listOf("scene"))
-        put("routine", "routines", means = listOf("routine"))
-        put("shopping", means = listOf("shopping"))
-        put("todo", means = listOf("todo", "to"))
-        put("weather", "forecast", means = listOf("weather", "forecast"))
-        put("rain", "raining", "rainy", means = listOf("rain", "drizzle", "shower"))
-        put("snow", "snowing", means = listOf("snow"))
-        put("sunny", "sun", means = listOf("sun", "clear"))
-        put("cloudy", "clouds", means = listOf("cloud", "overcast"))
-        put("degrees", means = listOf("degree"))
-        put("volume", means = listOf("volume"))
-        put("news", "headlines", means = listOf("news", "headline"))
-        put("today", means = listOf("today"))
-        put("tomorrow", means = listOf("tomorrow"))
-        put("tonight", means = listOf("tonight"))
-        put("yesterday", means = listOf("yesterday"))
-        put("morning", means = listOf("morning"))
-        put("afternoon", means = listOf("afternoon"))
-        put("evening", means = listOf("evening"))
-        put("weekend", "weekends", means = listOf("weekend"))
-        put("weekday", "weekdays", means = listOf("weekday"))
-        put("daily", "everyday", means = listOf("daily", "every"))
-        put("am", means = listOf("am"))
-        put("pm", means = listOf("pm"))
-        put("half", means = listOf("half"))
-        put("quarter", means = listOf("quarter"))
-        put("percent", "per", means = listOf("percent", "%"))
-        put("hour", "hours", means = listOf("hour"))
-        put("minute", "minutes", means = listOf("minute"))
-        put("second", "seconds", means = listOf("second"))
-        put("warm", "cool", "daylight", "neutral", means = listOf("warm", "cool", "daylight", "neutral", "white"))
-        listOf("red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "violet", "cyan", "magenta").forEach { put(it, listOf(it)) }
-        listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday").forEach { put(it, listOf(it)) }
+    private class Tables(all: Words) {
+        val words = all.guards.reply
+        val units: Map<String, Long> = (all.values.numbers.units + words.numbers).mapValues { it.value.toLong() }
+        val tens: Map<String, Long> = all.values.numbers.tens.mapValues { it.value.toLong() }
+        val hundred: Set<String> = all.values.numbers.hundred.toSet()
+        val questions: Set<String> = words.questions.toSet()
+        val onFollowers: Set<String> = words.onFollowers.toSet()
+        val common: Set<String> = words.common.toSet()
+        val stop: Set<String> = words.stop.toSet()
+        val source: Words = all
     }
 
-    private val WH = setOf("which", "what", "when", "where", "who", "how")
+    @Volatile private var cached: Tables? = null
 
-    /** Words after which "on" is a preposition, not a state. */
-    private val ON_FOLLOWERS = setOf(
-        "the", "your", "a", "an", "my", "it", "its", "this", "that", "top", "time", "monday", "tuesday", "wednesday", "thursday",
-        "friday", "saturday", "sunday", "weekdays", "weekends", "tv", "netflix", "youtube",
-    )
-
-    /** Common words that may start a sentence with a capital letter without being a name. */
-    private val COMMON = setOf(
-        "the", "a", "an", "it", "it's", "its", "you", "you're", "you've", "your", "yours", "we", "we've", "they", "there", "there's",
-        "that", "that's", "this", "these", "those", "here", "here's", "now", "and", "but", "also", "so", "ok", "okay", "sure", "done",
-        "all", "both", "sorry", "unfortunately", "alright", "right", "great", "got", "just", "no", "yes", "nothing", "everything",
-        // Short replies to an acknowledgement ("Glad to help.", "Any time.", "Happy to help!").
-        "glad", "happy", "any", "anytime", "welcome", "pleasure", "thanks", "thank", "cheers", "of",
-        "turned", "turning", "switched", "set", "setting", "opening", "opened", "started", "starting", "cancelled", "added", "removed",
-        "on", "off", "at", "in", "for", "to", "with", "is", "are", "was", "were", "has", "have", "had", "will", "can", "couldn't",
-        "can't", "isn't", "aren't", "don't", "didn't", "my", "our", "let", "let's", "please", "what", "which", "when", "how", "would",
-        "should", "shall", "do", "does", "one", "today", "tomorrow", "tonight", "currently", "right", "as", "if", "then", "after",
-        "before", "unable", "looks", "seems", "none", "every", "each", "nobody", "noted", "dimmed", "brightened", "stopped",
-        "snoozed", "cleared", "playing", "paused", "muted", "volume", "timer", "alarm", "reminder", "lights", "light",
-    )
-
-    /** Words too common to show that a reply mentioned a result. */
-    private val STOP = setOf(
-        "the", "a", "an", "is", "are", "was", "be", "to", "of", "in", "on", "at", "for", "and", "or", "it", "its", "it's", "your",
-        "you", "i", "i've", "i'll", "i'm", "that", "this", "there", "there's", "with", "set", "ok", "okay", "already", "now", "so",
-        "can", "can't", "couldn't", "don't", "have", "has", "no", "not", "any", "what", "which", "should", "me", "my", "up", "down",
-        "all", "one", "off", "here", "are", "will", "from", "by", "as", "do", "does", "how", "when", "about", "into", "than",
-    )
+    private val tables: Tables
+        get() {
+            val all = Words.current
+            cached?.takeIf { it.source === all }?.let { return it }
+            return Tables(all).also { cached = it }
+        }
 }

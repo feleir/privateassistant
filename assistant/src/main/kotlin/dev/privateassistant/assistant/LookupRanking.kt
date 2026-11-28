@@ -1,10 +1,14 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.core.i18n.LanguagePack
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.Words
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The language data the lookup ranking needs, kept in one place (docs/I18N-PLAN.md, "1.9 The talker and lookups":
- * per-language words belong in the language's own data; this moves into the language pack's lookup data).
+ * The language data the lookup ranking needs: a language pack's `lookup.json` `ranking` table (docs/I18N-PLAN.md,
+ * "1.9 The talker and lookups"), read through [Words]; [current] is the household's.
  *
  * None of it decides what a request means or whether to answer it. It only says, for matching a question against
  * an article's title and text:
@@ -17,21 +21,23 @@ import java.text.Normalizer
  */
 data class LookupLanguage(val functionWords: Set<String>, val endings: List<String>, val minStem: Int = 3, val samePrefix: Int = 5) {
     companion object {
-        val ENGLISH = LookupLanguage(
-            functionWords = (
-                // question words and auxiliaries
-                "what whats which who whom whose why how when where is are was were be been being am do does did done doing " +
-                    "can could should would will shall may might must have has had get gets got " +
-                    // pronouns, articles, determiners
-                    "i me my we our us you your it its they them their he him she his her this that these those there here " +
-                    "a an the some any " +
-                    // prepositions and conjunctions
-                    "of in on at to for from by with about into onto over under than as and or but if so not no " +
-                    // the frame of a question rather than its subject: "how long does it take", "what does … mean"
-                    "mean means meaning long many much far take takes know tell say called like"
-                ).split(' ').filter { it.isNotEmpty() }.toSet(),
-            endings = listOf("ing", "ed", "es", "s", "e"),
-        )
+        private val loaded = ConcurrentHashMap<String, LookupLanguage>()
+
+        /**
+         * [pack]'s ranking words. English's function words are question words and auxiliaries, pronouns, articles and
+         * determiners, prepositions and conjunctions, and the frame of a question rather than its subject ("how long
+         * does it take", "what does … mean").
+         */
+        fun of(pack: LanguagePack): LookupLanguage = loaded.getOrPut(pack.tag) {
+            val r = Words.of(pack).lookup.ranking
+            LookupLanguage(r.functionWords.toSet(), r.endings, r.minStem, r.samePrefix)
+        }
+
+        /** English's (the default pack's). */
+        val ENGLISH: LookupLanguage get() = of(Languages.DEFAULT)
+
+        /** The household's language's ([Languages.current]). */
+        val current: LookupLanguage get() = of(Languages.current)
     }
 }
 
@@ -56,16 +62,16 @@ object LookupRanking {
     data class Ranked(val article: Article, val score: Double)
 
     /** The question's terms: lower case, accents and endings set aside, function words left out, each once, in order. */
-    fun terms(text: String, language: LookupLanguage = LookupLanguage.ENGLISH): List<String> =
+    fun terms(text: String, language: LookupLanguage = LookupLanguage.current): List<String> =
         words(text).filter { it !in language.functionWords }.map { stem(it, language) }.distinct()
 
     /** The question without its function words, as said: the shorter second search ("sauté", "al dente"). */
-    fun keywords(question: String, language: LookupLanguage = LookupLanguage.ENGLISH): String =
+    fun keywords(question: String, language: LookupLanguage = LookupLanguage.current): String =
         Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*").findAll(question).map { it.value }
             .filter { w -> words(w).none { it in language.functionWords } && words(w).isNotEmpty() }
             .joinToString(" ")
 
-    fun score(question: String, article: Article, language: LookupLanguage = LookupLanguage.ENGLISH): Double {
+    fun score(question: String, article: Article, language: LookupLanguage = LookupLanguage.current): Double {
         val asked = terms(question, language).toSet()
         if (asked.isEmpty()) return 0.0
         fun Collection<String>.has(term: String) = any { same(it, term, language) }
@@ -92,7 +98,7 @@ object LookupRanking {
             }.toList()
 
     /** Best first; equal scores in Wikipedia's order; candidates holding none of the question's terms are left out. */
-    fun rank(question: String, articles: List<Article>, language: LookupLanguage = LookupLanguage.ENGLISH): List<Ranked> =
+    fun rank(question: String, articles: List<Article>, language: LookupLanguage = LookupLanguage.current): List<Ranked> =
         articles.map { Ranked(it, score(question, it, language)) }.filter { it.score > 0.0 }.sortedByDescending { it.score }
 
     fun fits(ranked: List<Ranked>): Boolean = ranked.any { it.score >= FIT }

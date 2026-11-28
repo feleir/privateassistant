@@ -22,19 +22,25 @@ enum class PackFile(val fileName: String) {
 
     /**
      * Phase 0.6: words that turn a value the model already picked out into data (§2.5): number and clock words,
-     * relative days, repeats, amount words, list names, name fillers, unit and ingredient aliases. One JSON object;
-     * each top-level key is one table, read with [LanguagePack.text] by the code that owns it.
+     * durations, days, date patterns, slot values, name fillers, kitchen aliases, the reminders' "my" to "your". One
+     * JSON object; each top-level key is one table. Its shape is [ValueWords], read through [Words].
      */
     VALUES("values.json"),
 
-    /** Phase 0.6: the guards' words (`ReplyGuard`, `LookupGuard`): negations, stop words, kind words, number words. */
+    /** Phase 0.6: the guards' words (`ReplyGuard`, `LookupGuard`, `ActionVeto`): [GuardWords], read through [Words]. */
     GUARDS("guards.json"),
 
-    /** Phase 0.6: the talker's reply and lookup instructions and examples, the decline sentence, the source prefix. */
+    /**
+     * Phase 0.6b: the talker's reply and lookup instructions and examples, and FunctionGemma's prompt. Not written yet:
+     * the prompts are still in the Kotlin sources, which `finetune/talker_data.py` reads.
+     */
     PROMPTS("prompts.properties"),
 
-    /** Phase 0.6: lookups: the Wikipedia host, abbreviations, the "may refer to" pattern, geocoding's `language=`. */
+    /** Phase 0.6: lookups: the ranking's function words and endings, the summary's abbreviations: [LookupWords]. */
     LOOKUP("lookup.json"),
+
+    /** Phase 0.6: the recogniser's command hints and the wake word's carrier sentences: [SpeechWords]. */
+    SPEECH("speech.json"),
 }
 
 /**
@@ -66,8 +72,9 @@ enum class ModelRole(val key: String) {
  * What later steps read from here:
  * - **0.3** (screens): nothing; Android picks `values-<lang>/strings.xml` from the app locale, set from [locale] in 1.2.
  * - **0.4** (replies): `properties(PackFile.REPLIES)`.
- * - **0.5** (dates, numbers): [locale]. English's is [Locale.ENGLISH], what the app formats with today.
- * - **0.6** (words, prompts, lookups): `text(PackFile.VALUES)` and the other files.
+ * - **0.5** (dates, numbers): [locale], through `ClockFormat`. English's is [Locale.ENGLISH], as before.
+ * - **0.6** (words, lookups, speech): [Words.of] reads `values.json`, `guards.json`, `lookup.json` and `speech.json`;
+ *   0.6b adds `prompts.properties`.
  * - **0.7** (models, speech): [models], [nluAssets] and [recognizerTag].
  */
 class LanguagePack private constructor(
@@ -86,7 +93,7 @@ class LanguagePack private constructor(
     val nluAssets: String?,
     private val open: (String) -> InputStream?,
 ) {
-    /** For formatting dates and numbers (phase 0.5) and, from phase 1.2, the screens' language. */
+    /** For writing dates and numbers (phase 0.5, through `ClockFormat`) and, from phase 1.2, the screens' language. */
     val locale: Locale = Locale.forLanguageTag(tag)
 
     /** Where the pack's files are on the class path. */

@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.AlarmTool
 import dev.privateassistant.core.Capability
+import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ListTool
 import dev.privateassistant.core.ReminderTool
 import dev.privateassistant.core.TimerTool
@@ -44,7 +45,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 data class AssistantReply(
     /** Speakable answer. */
@@ -570,15 +570,22 @@ class Assistant(
         fun tidy(text: String): String =
             text.replace(Regex("[*_#`]+"), "").replace(Regex("\\s+"), " ").trim()
 
-        /** The current time, given with each request rather than in the instructions so those can be reused. */
+        /**
+         * The current time, given with each request rather than in the instructions so those can be reused. The pattern
+         * is model input, so it stays as the models were trained on; the day and month names are in the household's
+         * language ([ClockFormat.locale], English as before).
+         */
+        // TODO(0.6b): the "Now:" label and this pattern move to lang/<tag>/prompts.properties with the prompts.
         fun timePreamble(now: LocalDateTime): String =
-            "Now: " + now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))
+            "Now: " + now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", ClockFormat.current.locale))
 
         /**
          * Fixed instructions: they change only when devices are added, removed or renamed, never
          * with the clock or device state, so an engine can process them once and reuse them.
          * [tvApps] are the household's TV app names ([TvApps.promptNames]), in an order that does not change with use.
          */
+        // TODO(0.6b): FunctionGemma's instructions move to lang/<tag>/prompts.properties (PackFile.PROMPTS) once the
+        //  talker training round that reads them from here (finetune/talker_data.py) is done.
         fun systemPrompt(devices: List<Device>, tvApps: List<String> = emptyList()): String {
             val lights = devices.filter { it.kind == DeviceKind.LIGHT }
             val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }.map { it.name }

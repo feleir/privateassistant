@@ -74,8 +74,6 @@ import dev.privateassistant.core.whenPhrase
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDateTime
-import java.time.format.TextStyle
-import java.util.Locale
 
 private const val UNDO_MILLIS = 6_000L
 
@@ -440,19 +438,20 @@ private fun AlarmRow(alarm: Alarm, description: String, onDays: (Set<DayOfWeek>)
             OutlinedButton(onClick = onDelete, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_delete)) }
         }
         if (!alarm.snooze) {
-            // Tap days to make it repeat; with none chosen it rings once. The day names are English for now (Locale.ENGLISH).
+            // Tap days to make it repeat; with none chosen it rings once. The day names are the household's language's.
+            val names = LocalClockFormat.current
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (day in DayOfWeek.entries) {
                     val on = day in alarm.repeatDays
                     val shape = RoundedCornerShape(Dim.ControlRadius)
                     Box(
                         Modifier.size(width = 64.dp, height = Dim.Touch).clip(shape).background(if (on) Ink.Text else Ink.Card).offOutline(Dim.ControlRadius)
-                            .clickable(role = Role.Checkbox, onClickLabel = day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)) {
+                            .clickable(role = Role.Checkbox, onClickLabel = names.weekday(day)) {
                                 onDays(if (on) alarm.repeatDays - day else alarm.repeatDays + day)
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Ink.Background else Ink.Text)
+                        Text(names.weekday(day, short = true), style = MaterialTheme.typography.labelLarge, color = if (on) Ink.Background else Ink.Text)
                     }
                 }
             }

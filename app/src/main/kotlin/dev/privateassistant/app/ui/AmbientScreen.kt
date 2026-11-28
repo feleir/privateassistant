@@ -39,8 +39,6 @@ import dev.privateassistant.core.DeviceKind
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Night is 22:00–07:00: the idle screen is dimmer and warmer so it does not light a dark room. */
@@ -116,7 +114,7 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
             ClockText(now, IdleClockStyle, ink)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 // i18n 0.5: the date's words and order follow the locale then.
-                Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = soft)
+                Text(LocalClockFormat.current.longDate(now), style = MaterialTheme.typography.headlineMedium, color = soft)
                 val shown = weather
                 if (shown != null) {
                     Text("${shown.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineMedium, color = soft)

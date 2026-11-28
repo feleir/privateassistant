@@ -82,7 +82,9 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
 @Composable
 private fun HeardRow(e: HeardEntry) {
     val quoted = stringResource(R.string.heardlist_quoted)
-    fun said(i: Int) = quoted.format(e.heard[i]) + (e.confidences.getOrNull(i)?.let { " (%.2f)".format(Locale.ROOT, it) } ?: "")
+    val clock = LocalClockFormat.current
+    // The confidence with the language's decimal separator ("0.87"; "0,87" in Spanish).
+    fun said(i: Int) = quoted.format(e.heard[i]) + (e.confidences.getOrNull(i)?.let { " (" + clock.decimal("%.2f".format(Locale.ROOT, it)) + ")" } ?: "")
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

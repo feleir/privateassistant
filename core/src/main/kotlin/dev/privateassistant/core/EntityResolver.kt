@@ -1,14 +1,21 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
+
 /**
  * Maps a spoken target ("the kitchen", "all lights", "floor lamp") to devices.
  *
  * Matching is deliberately forgiving because input comes from speech recognition:
  * filler words are dropped and a small edit distance is tolerated.
+ *
+ * The words are the language pack's (`values.json` `names`, through [Words]); the labels "all lights" and "… except
+ * …" are replies (`lights.label_all`, `lights.label_except`).
  */
 class EntityResolver(private val config: HomeConfig = HomeConfig()) {
 
-    data class Match(val devices: List<Device>, val label: String)
+    /** What [devices] are called in a reply. [except] is true when some lights were left out ("all lights except Hall"). */
+    data class Match(val devices: List<Device>, val label: String, val except: Boolean = false)
 
     fun resolveLights(target: String?, devices: List<Device>): Match? {
         val lights = devices.filter { it.isLight }
@@ -62,8 +69,9 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
             val generic = singularGeneric(target)
             if ((phrase.isEmpty() && generic != null) || phrase in HERE_WORDS) {
                 // A light whose whole name is these words ("The Lamp") is the one meant.
-                val said = normalize(target, setOf("the", "my", "our"))
-                units.firstOrNull { normalize(it.name, setOf("the", "my", "our")) == said }?.let { return Reference.One(it.name) }
+                val determiners = names.determiners
+                val said = normalize(target, determiners)
+                units.firstOrNull { normalize(it.name, determiners) == said }?.let { return Reference.One(it.name) }
                 val named = generic?.let { g -> units.filter { g in normalize(it.name, emptySet()).split(' ') } }.orEmpty()
                 return when (named.size) {
                     1 -> Reference.One(named.single().name)
@@ -86,7 +94,8 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
     private fun singularGeneric(target: String): String? {
         val words = Text.fold(target).split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() }
         if (words.any { it in PLURAL_WORDS || it in ALL_WORDS }) return null
-        return words.lastOrNull { it == "light" || it == "lamp" }
+        val light = names.light
+        return words.lastOrNull { it in light }
     }
 
     /**
@@ -103,7 +112,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         val kept = match.devices.filterNot { d ->
             d.id in left || (d.kind == DeviceKind.LIGHT_GROUP && d.memberIds.isNotEmpty() && d.memberIds.all { it in left })
         }
-        return Match(kept, "${match.label} except ${named.joinToString(" and ")}")
+        return Match(kept, Say.Lights.labelExcept(match.label, ClockWords.joinAnd(named)), except = true)
     }
 
     /** Every device id [name] stands for: the light itself, a group's members, a room's lights. */
@@ -172,7 +181,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
     private fun everything(lights: List<Device>): Match {
         // Individual lights cover everything; groups are only used when there are no units.
         val units = lights.filter { it.kind == DeviceKind.LIGHT }
-        return Match(units.ifEmpty { lights }, "all lights")
+        return Match(units.ifEmpty { lights }, Say.Lights.labelAll())
     }
 
     private fun roomMatch(phrase: String, lights: List<Device>): Match? {
@@ -185,7 +194,7 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
         return Match(units.ifEmpty { inRoom }, room)
     }
 
-    private fun best(phrase: String, candidates: List<Device>, filler: Set<String> = FILLER): Device? {
+    private fun best(phrase: String, candidates: List<Device>, filler: Collection<String> = FILLER): Device? {
         // A name made only of filler words ("The Lamp") must still be matchable.
         fun names(d: Device) = (listOf(d.name) + config.aliases[d.id].orEmpty())
             .map { n -> normalize(n, filler).ifEmpty { normalize(n, emptySet()) } }
@@ -203,14 +212,15 @@ class EntityResolver(private val config: HomeConfig = HomeConfig()) {
     }
 
     companion object {
-        private val FILLER = setOf("the", "a", "an", "my", "our", "light", "lights", "lamp", "lamps", "please", "in", "of", "room")
-        private val SCENE_FILLER = setOf("the", "a", "an", "my", "our", "scene", "mode", "please")
-        private val ALL_WORDS = setOf("all", "everything", "every", "everywhere", "whole house", "house", "home", "all the", "entire house")
-        private val HERE_WORDS = setOf("here", "this", "this room")
-        private val PLURAL_WORDS = setOf("lights", "lamps", "lighting", "both", "them", "these", "those")
-        private val TV_WORDS = setOf("tv", "the tv", "television", "the television", "telly", "the telly", "mi box", "the mi box", "box", "tv box", "the tv box")
+        private val names get() = Words.current.values.names
+        private val FILLER: List<String> get() = names.filler
+        private val SCENE_FILLER: List<String> get() = names.sceneFiller
+        private val ALL_WORDS: List<String> get() = names.all
+        private val HERE_WORDS: List<String> get() = names.here
+        private val PLURAL_WORDS: List<String> get() = names.plural
+        private val TV_WORDS: List<String> get() = names.tv
 
-        fun normalize(text: String, filler: Set<String> = FILLER): String {
+        fun normalize(text: String, filler: Collection<String> = FILLER): String {
             val cleaned = Text.fold(text).replace(Regex("[^\\p{L}0-9 ]"), " ")
             val tokens = cleaned.split(' ').filter { it.isNotBlank() }
             return tokens.filterNot { it in filler }.joinToString(" ")

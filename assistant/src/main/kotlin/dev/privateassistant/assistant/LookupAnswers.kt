@@ -1,6 +1,7 @@
 package dev.privateassistant.assistant
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -214,15 +215,17 @@ class ModelLookupAnswerer(
 
     companion object {
         /**
-         * Fixed, so an engine processes it once and reuses it. The prompt measured on the tablet (docs/MODEL-PLAN.md,
-         * "The talker chosen, and the llama.cpp engine"); the fine-tune is trained on it.
-         */
-        /**
          * What [INSTRUCTIONS] tell the model to say when the text does not answer: the one sentence taken as a decline
          * ([LookupGuard.declines]). It is the catalogue's `lookup.decline`, so the prompt and the guard say the same.
          */
         val DECLINE: String get() = Say.Lookup.decline()
 
+        // TODO(0.6b): these instructions and request()'s labels move to lang/<tag>/prompts.properties once the talker
+        //  training round is done (finetune/talker_data.py reads them from this file).
+        /**
+         * Fixed, so an engine processes it once and reuses it. The prompt measured on the tablet (docs/MODEL-PLAN.md,
+         * "The talker chosen, and the llama.cpp engine"); the fine-tune is trained on it.
+         */
         val INSTRUCTIONS: String get() = "You are the voice assistant on a kitchen tablet. Answer the question in at most two short spoken sentences, " +
             "using only the text given. If the text does not answer the question, say \"$DECLINE\" No lists, no markdown."
 
@@ -287,8 +290,9 @@ object LookupGuard {
         if (text.isEmpty()) return "empty"
         if ('\n' in text || Regex("[*#`|]|^\\s*[-•]\\s|^\\s*\\d+[.)]\\s").containsMatchIn(text)) return "list or markdown"
         if (text.last() !in ".!?") return "cut off"
-        val words = ReplyGuard.words(text)
-        if (words.size > SpokenSummary.MAX_WORDS) return "too long: ${words.size} words"
+        val table = guard
+        val answerWords = ReplyGuard.words(text)
+        if (answerWords.size > SpokenSummary.MAX_WORDS) return "too long: ${answerWords.size} words"
         val sentences = ReplyGuard.sentences(text)
         if (sentences.size > MAX_SENTENCES) return "too many sentences: ${sentences.size}"
 
@@ -301,12 +305,12 @@ object LookupGuard {
 
         for (sentence in sentences) {
             for ((i, w) in ReplyGuard.words(sentence).withIndex()) {
-                if (i == 0 || !w.first().isUpperCase() || w == "I") continue
+                if (i == 0 || !w.first().isUpperCase() || w in table.capitalised) continue
                 if (w.lowercase() !in sourceSet) return "name not in the text: $w"
             }
         }
 
-        val content = words.map { it.lowercase() }.filter { it.length >= 4 }
+        val content = answerWords.map { it.lowercase() }.filter { it.length >= table.minLetters }
         val new = content.filter { w -> sourceWords.none { same(w, it) } }
         if (new.size > maxOf(1, (content.size * MAX_NEW_SHARE).toInt())) return "not in the text: ${new.distinct().joinToString()}"
         return null
@@ -349,9 +353,13 @@ object LookupGuard {
         return t
     }
 
+    /** The language pack's words for this guard (`guards.json` `lookup`, through [Words]). */
+    private val guard get() = Words.current.guards.lookup
+
     private fun same(a: String, b: String): Boolean {
-        if (b.length < 4) return a == b
-        val n = minOf(5, a.length, b.length)
+        val table = guard
+        if (b.length < table.minLetters) return a == b
+        val n = minOf(table.samePrefix, a.length, b.length)
         return a.take(n) == b.take(n)
     }
 }

@@ -1,5 +1,7 @@
 package dev.privateassistant.core.i18n
 
+import dev.privateassistant.core.ClockFormat
+
 /** A reply in `replies.properties` that does not parse: [ReplyFormat]'s syntax, with where it went wrong. */
 class ReplyFormatException(message: String) : IllegalArgumentException(message)
 
@@ -91,13 +93,16 @@ object ReplyFormat {
         override fun toString(): String = source
     }
 
-    /** "7", "2.5", "-40": a whole number without its fraction. */
+    /**
+     * "7", "2.5", "-40": a whole number without its fraction; a fraction with the language's decimal separator
+     * ([ClockFormat.decimal]: "2,5" in Spanish).
+     */
     fun number(n: Number): String {
         val d = n.toDouble()
         return when {
             n is Long || n is Int || n is Short || n is Byte -> n.toString()
             d == Math.rint(d) && Math.abs(d) < 1e15 -> d.toLong().toString()
-            else -> n.toString()
+            else -> ClockFormat.current.decimal(n.toString())
         }
     }
 

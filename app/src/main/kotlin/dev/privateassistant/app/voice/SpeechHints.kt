@@ -5,6 +5,7 @@ import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.TvAppCatalog
 import dev.privateassistant.core.TvApps
+import dev.privateassistant.core.i18n.Words
 
 /**
  * Words the recogniser should expect ([android.speech.RecognizerIntent.EXTRA_BIASING_STRINGS]): this
@@ -21,11 +22,8 @@ object SpeechHints {
     /** Anything longer is not a name someone says. */
     const val MAX_LENGTH = 40
 
-    val COMMAND_WORDS = listOf(
-        "turn on", "turn off", "brighter", "dimmer", "dim", "warmer", "cooler", "lights",
-        "timer", "alarm", "remind me", "cancel", "pause", "play", "resume", "stop", "mute", "unmute", "volume up", "volume down",
-        "open", "put on", "what time is it", "weather", "good night",
-    )
+    /** The command words, after the home's own names: the language pack's (`speech.json` `hints`, through [Words]). */
+    val COMMAND_WORDS: List<String> get() = Words.current.speech.hints
 
     fun build(devices: List<Device>, home: HomeConfig, routines: List<String>, lists: List<String>): List<String> {
         val visible = home.applyTo(devices)

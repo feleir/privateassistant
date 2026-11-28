@@ -1,7 +1,14 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.LanguagePack
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.Words
+import java.text.DecimalFormatSymbols
+import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.Month
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
@@ -23,22 +30,28 @@ enum class ClockStyle(val key: String) {
 }
 
 /**
- * The one place a clock time becomes text: every clock on screen, the spoken time ([TimeTool]), and the times in
- * sentences about alarms, reminders, routines and Do Not Disturb ([ClockWords.hm], [RoutineText]). Nothing else
- * formats a time of day.
+ * The one place a clock time, a date, a weekday or month name, or a decimal becomes text: every clock and date on
+ * screen, the spoken time and date ([TimeTool]), the times and days in sentences about alarms, reminders, routines and
+ * Do Not Disturb ([ClockWords.hm], [ClockWords.dayPhrase], [RoutineText]), and the decimals in replies (the kitchen's
+ * amounts). Nothing else formats a time of day, a date or a decimal for a person to read or hear.
  *
- * Two forms, the same in 12-hour: [clock] for a clock on screen ("07:05", "7:05 PM") and [time] for a time in a
- * sentence ("7:05", "7:05 PM"), which drops the 24-hour leading zero so a voice says "seven", not "oh seven".
+ * Two forms of a time, the same in 12-hour: [clock] for a clock on screen ("07:05", "7:05 PM") and [time] for a time in
+ * a sentence ("7:05", "7:05 PM"), which drops the 24-hour leading zero so a voice says "seven", not "oh seven".
  *
  * [tabletUses24Hour] answers for [ClockStyle.TABLET]: on the tablet it asks Android; on the JVM, where there is no
- * Android, it is whatever a test passes, and 24-hour by default. [locale] writes the am/pm marker and the day and
- * month names; it is English today, and a language pack will set it (docs/I18N-PLAN.md).
+ * Android, it is whatever a test passes, and 24-hour by default. [pack] is the household's language
+ * (docs/I18N-PLAN.md §2.5): its [locale] writes the am/pm marker, the day and month names and the decimal separator,
+ * and its `values.json` holds the date patterns ([dev.privateassistant.core.i18n.DatePatterns]). English writes
+ * exactly what the app always wrote.
  */
 class ClockFormat(
     val style: ClockStyle = ClockStyle.DEFAULT,
     private val tabletUses24Hour: () -> Boolean = { true },
-    val locale: Locale = Locale.ENGLISH,
+    val pack: LanguagePack = Languages.current,
 ) {
+    /** The pack's locale, for every name and number written here. */
+    val locale: Locale get() = pack.locale
+
     /** True when times read 24-hour: the chosen style, or for [ClockStyle.TABLET] the tablet's switch right now. */
     val uses24Hour: Boolean
         get() = when (style) {
@@ -55,10 +68,15 @@ class ClockFormat(
     private val time12s = pattern("h:mm:ss a")
     private val digits12 = pattern("h:mm")
     private val marker = pattern("a")
-    private val weekday = pattern("EEE")
-    private val weekdayDate = pattern("EEE d MMM")
     private val hour24 = pattern("HH")
     private val hour12 = pattern("h a")
+    private val dates = Words.of(pack).values.dates
+    private val weekday = pattern(dates.weekdayShort)
+    private val weekdayDate = pattern(dates.weekdayDate)
+    private val longDate = pattern(dates.long)
+    private val shortDate = pattern(dates.short)
+    private val monthDay = pattern(dates.monthDay)
+    private val decimalSeparator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
 
     /** A clock on screen: "07:05" or "7:05 PM". [at] is anything with an hour and a minute (a LocalDateTime, a ZonedDateTime …). */
     fun clock(at: TemporalAccessor): String = (if (uses24Hour) clock24 else time12).format(at)
@@ -85,6 +103,27 @@ class ClockFormat(
 
     /** A short date and a clock time, as in the list of what it heard: "Mon 23 Nov, 07:00" ("Mon 23 Nov, 7:00 AM"). */
     fun dateAndClock(at: TemporalAccessor): String = weekdayDate.format(at) + ", " + clock(at)
+
+    /** The date on Home and the ambient screen: "Saturday 28 November". */
+    fun longDate(at: TemporalAccessor): String = longDate.format(at)
+
+    /** A recent day, short: "27 Nov". */
+    fun shortDate(at: TemporalAccessor): String = shortDate.format(at)
+
+    /** The month and the day, as said after the weekday: "November 28". */
+    fun monthDay(at: TemporalAccessor): String = monthDay.format(at)
+
+    /** A weekday's name: "Monday"; [short], "Mon" (the alarm's day chips). */
+    fun weekday(day: DayOfWeek, short: Boolean = false): String = day.getDisplayName(if (short) TextStyle.SHORT else TextStyle.FULL, locale)
+
+    /** A month's name: "December". */
+    fun month(month: Month): String = month.getDisplayName(TextStyle.FULL, locale)
+
+    /**
+     * [plain], a number written with a point ("1.5", "0.87"), with the language's decimal separator instead ("1,5" in
+     * Spanish). English keeps the point.
+     */
+    fun decimal(plain: String): String = if (decimalSeparator == '.') plain else plain.replace('.', decimalSeparator)
 
     /** An hour on its own, for the hour steppers: "07", "19", or "7 AM", "7 PM". [hour] is 0–23. */
     fun hour(hour: Int): String {

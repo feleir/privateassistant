@@ -19,6 +19,20 @@ object Languages {
 
     val DEFAULT: LanguagePack get() = all.first()
 
+    @Volatile private var chosen: LanguagePack? = null
+
+    /**
+     * The household's pack, chosen once at start ([use]) as the recogniser's tag is: the one [Words.current] and
+     * [dev.privateassistant.core.ClockFormat] read. English until then, and in tests.
+     */
+    val current: LanguagePack get() = chosen ?: DEFAULT
+
+    /** Use [pack] from now on: its words, its locale for dates and numbers, and its replies ([Replies.use]). */
+    fun use(pack: LanguagePack) {
+        chosen = pack
+        Replies.use(pack)
+    }
+
     /**
      * The pack for [tag]: the one with that tag, else the one for its language ("en-GB" and "en_US" find English).
      * Null when no pack speaks it, or [tag] is null or not a language tag.

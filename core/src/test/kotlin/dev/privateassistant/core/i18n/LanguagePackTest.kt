@@ -1,11 +1,18 @@
 package dev.privateassistant.core.i18n
 
+import dev.privateassistant.core.CookingTimes
+import dev.privateassistant.core.FoodSafety
+import dev.privateassistant.core.Ingredients
+import dev.privateassistant.core.KitchenUnits
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +28,9 @@ import kotlin.test.fail
  * steps add are already here and run as soon as English has the file; each is marked with the step that fills it:
  *
  * - **0.4** `replies.properties`: [everyPackHasTheDefaultPacksReplies] (keys, and placeholders by the formatter's parser);
- * - **0.6** `values.json`, `guards.json`, `lookup.json`, `prompts.properties`: [everyPackHasTheDefaultPacksWordsAndPrompts];
+ * - **0.6** `values.json`, `guards.json`, `lookup.json`, `speech.json`: [everyPackHasTheDefaultPacksWordsAndPrompts]
+ *   (the same tables, none empty) and [everyPackLoadsThroughItsReaders] (the shapes [Words] reads, and the keys they
+ *   name); **0.6b** `prompts.properties`, in the first test once English has it;
  * - **0.7** model specs (`models.<role>` in `pack.properties`): [everyPackNamesAModelForEachRoleTheDefaultPackHas];
  *   that the ids are pinned in `ModelCatalog` can only be checked in `:app` (see that test's note).
  *
@@ -92,38 +101,88 @@ class LanguagePackTest {
         }
     }
 
-    // --- Hooks for phase 0.6: value words, guard words, lookups and the talker's prompts.
+    // --- Phase 0.6: value words, guard words, lookups and speech words; 0.6b: the talker's prompts.
+
+    /** The JSON files of a pack, each read by [Words]. */
+    private val wordFiles = listOf(PackFile.VALUES, PackFile.GUARDS, PackFile.LOOKUP, PackFile.SPEECH)
 
     @Test
     fun everyPackHasTheDefaultPacksWordsAndPrompts() {
-        for (file in listOf(PackFile.VALUES, PackFile.GUARDS, PackFile.LOOKUP)) {
-            val expected = default.text(file)?.let { tables(file, default, it) } ?: continue // Until 0.6 adds it.
+        for (file in wordFiles) {
+            val expected = tables(file, default, default.text(file) ?: fail("${default.tag} has no ${file.fileName}"))
             for (pack in packs) {
                 val text = pack.text(file) ?: fail("${pack.tag} has no ${file.fileName}")
-                assertEquals(expected.keys.sorted(), tables(file, pack, text).keys.sorted(), "${pack.tag}'s tables in ${file.fileName}")
+                val own = tables(file, pack, text)
+                assertEquals(expected.keys.sorted(), own.keys.sorted(), "${pack.tag}'s tables in ${file.fileName}")
+                for ((name, table) in own) {
+                    val keys = (table as? JsonObject)?.keys ?: continue
+                    assertEquals((expected[name] as JsonObject).keys.sorted(), keys.sorted(), "${pack.tag}'s ${file.fileName}: $name's entries")
+                }
             }
         }
-        val prompts = default.properties(PackFile.PROMPTS) ?: return // Until 0.6 adds lang/en/prompts.properties.
+        val prompts = default.properties(PackFile.PROMPTS) ?: return // TODO(0.6b): until lang/en/prompts.properties exists.
         for (pack in packs) {
             val own = pack.properties(PackFile.PROMPTS) ?: fail("${pack.tag} has no ${PackFile.PROMPTS.fileName}")
             assertEquals(prompts.keys.sorted(), own.keys.sorted(), "${pack.tag}'s prompts")
             for ((key, text) in own) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
         }
-        // TODO(0.6): once the readers exist, load each pack through them (ClockWords, Numbers, SlotValues, the guards)
-        //  so a table of the wrong shape fails here and not on the tablet.
     }
 
-    /** The top-level tables of a pack's JSON file; every one must hold something. */
+    /**
+     * Each pack loads through the readers the code uses ([Words.load]: every table of the shape [ValueWords],
+     * [GuardWords], [LookupWords] and [SpeechWords] declare, no key missing or unknown), so a table of the wrong shape
+     * fails here and not on the tablet; and what the tables name exists in the code.
+     */
+    @Test
+    fun everyPackLoadsThroughItsReaders() {
+        for (pack in packs) {
+            val words = Words.load(pack)
+            val values = words.values
+            val kitchen = values.kitchen
+            fun known(table: String, keys: Set<String>, allowed: Collection<String>) =
+                assertTrue(allowed.containsAll(keys), "${pack.tag}: $table names ${keys - allowed.toSet()}, which the code does not have")
+            known("kitchen.units", kitchen.units.keys, KitchenUnits.keys)
+            known("kitchen.ingredients", kitchen.ingredients.keys, Ingredients.keys)
+            known("kitchen.cooking", kitchen.cooking.keys, CookingTimes.keys)
+            known("kitchen.cooking_styles", kitchen.cookingStyles.keys, CookingTimes.keys)
+            known("kitchen.safety", kitchen.safety.keys, FoodSafety.keys)
+            known("kitchen.safety_questions", kitchen.safetyQuestions.values.toSet(), FoodSafety.QUESTIONS)
+            for ((food, styles) in kitchen.cookingStyles) known("kitchen.cooking_styles.$food", styles.values.toSet(), CookingTimes.foods.first { it.key == food }.styles)
+            assertEquals(DayOfWeek.entries.toSet(), values.days.byWord.values.toSet(), "${pack.tag}: days.names has every day")
+            Regex(values.days.weekdaysPattern) // a pattern that does not compile fails here
+            for ((pattern, _) in values.durations.rewrites) Regex(pattern)
+            for (p in listOf(values.dates.long, values.dates.short, values.dates.monthDay, values.dates.weekdayShort, values.dates.weekdayDate)) {
+                DateTimeFormatter.ofPattern(p, pack.locale).format(LocalDate.of(2026, 11, 28))
+            }
+            assertTrue(words.speech.wakeCarriers.all { "{w}" in it }, "${pack.tag}: every wake carrier has {w}")
+            assertTrue(words.guards.reply.on.isNotBlank() && words.guards.reply.off.isNotBlank(), "${pack.tag}: the guard's state words")
+        }
+    }
+
+    /**
+     * The top-level tables of a pack's JSON file. Every table holds something, and so does every list and map in it at
+     * any depth (an entry with nothing to say is left out instead), and no string is empty.
+     */
     private fun tables(file: PackFile, pack: LanguagePack, text: String): JsonObject {
         val root = Json.parseToJsonElement(text) as? JsonObject ?: fail("${pack.tag}'s ${file.fileName} is not a JSON object")
-        for ((key, value) in root) assertTrue(!value.isEmpty(), "${pack.tag}'s ${file.fileName}: $key is empty")
+        for ((key, value) in root) assertTrue(!value.isEmpty(top = true), "${pack.tag}'s ${file.fileName}: $key is empty")
+        fun walk(path: String, e: JsonElement) {
+            assertTrue(!e.isEmpty(top = false), "${pack.tag}'s ${file.fileName}: $path is empty")
+            when (e) {
+                is JsonArray -> e.forEachIndexed { i, x -> walk("$path[$i]", x) }
+                is JsonObject -> e.forEach { (k, x) -> walk("$path.$k", x) }
+                is JsonPrimitive -> {}
+            }
+        }
+        for ((key, value) in root) walk(key, value)
         return root
     }
 
-    private fun JsonElement.isEmpty(): Boolean = when (this) {
+    /** At the top a table's text must not be blank; inside, a string may be a space (a replacement), not nothing. */
+    private fun JsonElement.isEmpty(top: Boolean): Boolean = when (this) {
         is JsonArray -> isEmpty()
         is JsonObject -> isEmpty()
-        is JsonPrimitive -> isString && content.isBlank()
+        is JsonPrimitive -> isString && (if (top) content.isBlank() else content.isEmpty())
     }
 
     // --- Hook for phase 0.7: models per language.

@@ -111,8 +111,6 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** How long "Turn lights back on" stays after "All lights off". */
@@ -280,7 +278,7 @@ internal fun FaultLine(fault: HomeFault, onDetails: () -> Unit) {
  * "12° Partly cloudy · Rain 30% · 7–14°": the answer to "do I need a coat?" in one line.
  * i18n 0.3: left literal, as are [forecastTime] and [weatherAsOf]: HomeLogicTest calls them as plain JVM tests, without
  * Android resources, and Health.kt and the screenshot tests call them too. The weather words come from
- * WeatherProvider (0.4) and the dates use Locale.ENGLISH (0.5); move "Rain", "yesterday" and "as of" with those.
+ * WeatherProvider (0.4) and the dates from [ClockFormat] (0.5); "Rain", "yesterday" and "as of" are still to move.
  */
 fun weatherLine(weather: WeatherReport): String {
     val today = weather.days.firstOrNull()
@@ -301,7 +299,7 @@ fun forecastTime(fetchedAtMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.s
     return when (at.toLocalDate()) {
         today -> time
         today.minusDays(1) -> "yesterday $time"
-        else -> at.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) + " $time"
+        else -> clock.shortDate(at) + " $time"
     }
 }
 
@@ -319,7 +317,7 @@ private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForeca
     }
     Column {
         ClockText(now, MaterialTheme.typography.displayLarge)
-        Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
+        Text(LocalClockFormat.current.longDate(now), style = MaterialTheme.typography.headlineSmall, color = Ink.TextSecondary)
         Spacer(Modifier.height(8.dp))
         if (weather != null) {
             // Re-read each minute with the clock, so a forecast that grows old starts saying so.
@@ -399,7 +397,7 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        if (i == 0) stringResource(R.string.homescreen_today) else day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH),
+                        if (i == 0) stringResource(R.string.homescreen_today) else LocalClockFormat.current.weekday(day.date.dayOfWeek),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.width(140.dp),
                     )

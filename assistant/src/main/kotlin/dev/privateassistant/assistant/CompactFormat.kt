@@ -64,6 +64,9 @@ object CompactFormat {
         return parts.joinToString(" ")
     }
 
+    // TODO(0.6b): the short prompt (SHORT_PROMPT_START, shortPrompt's first line, the name labels) moves to
+    //  lang/<tag>/prompts.properties with the other prompts, after the running talker training round.
+
     /** How [shortPrompt] begins, so a recorded session can be told apart from a chat one. */
     const val SHORT_PROMPT_START = "Home commands:"
 
