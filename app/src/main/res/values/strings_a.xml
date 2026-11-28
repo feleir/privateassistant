@@ -530,7 +530,7 @@
     <string name="homescreen_turn_tv_off">Turn TV off</string>
 
     <!-- ui/RoutinesScreen.kt: Settings → Routines, the routine editor, Do Not Disturb access and wall-switch presses.
-         The triggers and steps in words come from RoutineText (core). -->
+         The triggers and steps in words come from RoutineText (core), in replies.properties' routine_screen.*. -->
     <!-- A new routine's name until the household types one. -->
     <string name="routinesscreen_new_routine">New routine</string>
     <string name="routinesscreen_intro">A routine does several things at once: by voice, at a time, at sunrise or sunset, or from a button on a wall switch.</string>

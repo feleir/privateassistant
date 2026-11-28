@@ -484,9 +484,62 @@ object Say {
         val soundedLike = key<String, String>("sounded_like", "phrase", "again")
     }
 
+    /**
+     * The Routines screen's descriptions of triggers and steps (`RoutineText`, core/.../Routines.kt): shown, never
+     * said. Built in core, where Android resources are not available, like [Teach]. [time] is a clock on screen
+     * (`ClockFormat.clock`); [days] is [everyDay], [weekdays], [weekends], [never] or the days' short names (the
+     * pack's locale, `ClockFormat.weekday`) joined by spaces; [event] is [sunrise] or [sunset]. A target is a light's
+     * name, [thisRoom], or [Lights.labelAll] and [Lights.labelExcept] as the lights tool says them.
+     */
+    object RoutineScreen : ReplyGroup("routine_screen") {
+        val everyDay = key("every_day")
+        val weekdays = key("weekdays")
+        val weekends = key("weekends")
+        val never = key("never")
+        val voiceOnly = key("voice_only")
+        val atTime = key<String, String>("at_time", "days", "time")
+
+        /** [trigger] is [atTime]; [time] is when the routine starts, early by its longest fade. */
+        val startsEarly = key<String, String>("starts_early", "trigger", "time")
+        val sunrise = key("sunrise")
+        val sunset = key("sunset")
+        val atSun = key<String>("at_sun", "event")
+        val beforeSun = key<Number, String>("before_sun", "minutes", "event")
+        val afterSun = key<Number, String>("after_sun", "minutes", "event")
+
+        /** [sun] is [atSun], [beforeSun] or [afterSun] with a lower-case first letter. */
+        val sunOnDays = key<String, String>("sun_on_days", "days", "sun")
+
+        /** [unit] is the switch's name as the lights report it; [press] is [shortPress] … [anyInput]. */
+        val wallSwitch = key<String, Number, String>("wall_switch", "unit", "button", "press")
+        val shortPress = key("short_press")
+        val hold = key("hold")
+        val press = key("press")
+        val letGo = key("let_go")
+        val anyInput = key("any_input")
+        val thisRoom = key("this_room")
+
+        /** [from] is [currentLevel] or a [percent]; [to] is [off] or a [percent]. */
+        val fade = key<String, String, String, Number>("fade", "target", "from", "to", "minutes")
+        val currentLevel = key("current_level")
+        val percent = key<Number>("percent", "percent")
+        val on = key("on")
+        val off = key("off")
+        /** A label with the screen's clock; [Dnd.until] is the sentence said when the step runs, with a spoken time. */
+        val dndUntil = key<String>("dnd_until", "time")
+        val dndOff = key("dnd_off")
+
+        /** [target] with a capital first letter; [settings] are [on] or [off], then a [percent] and a white, joined by ", ". */
+        val lights = key<String, String>("lights", "target", "settings")
+        val scene = key<String>("scene", "scene")
+
+        /** [action] is the TV tool's action with spaces for its underscores ("volume up"), or empty. */
+        val tv = key<String>("tv", "action")
+    }
+
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
         Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
-        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver, Teach,
+        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver, Teach, RoutineScreen,
     )
 }

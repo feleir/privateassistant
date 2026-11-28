@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.time.DayOfWeek
 
 /**
  * A named list of actions the household runs by voice, on a schedule or from a wall switch.
@@ -277,16 +279,20 @@ object RoutineDirectory {
     fun key(text: String): String = Text.fold(text).replace(Regex("[^\\p{L}0-9]"), "")
 }
 
-/** Plain-language descriptions for the routine list and editor. */
+/**
+ * Plain-language descriptions for the routine list and editor. The words are the replies catalogue's
+ * (`routine_screen.*`, [Say.RoutineScreen]), since core cannot read Android's string resources; the day names are the
+ * pack's locale's ([ClockFormat.weekday]), and a lights target is said as the lights tool says it ([Say.Lights]).
+ */
 object RoutineText {
-    private val DAY_NAMES = mapOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+    private val say = Say.RoutineScreen
 
     fun days(days: Set<Int>): String = when (days) {
-        RoutineTrigger.EVERY_DAY -> "Every day"
-        RoutineTrigger.WEEKDAYS -> "Weekdays"
-        RoutineTrigger.WEEKENDS -> "Weekends"
-        emptySet<Int>() -> "Never"
-        else -> days.sorted().joinToString(" ") { DAY_NAMES.getValue(it) }
+        RoutineTrigger.EVERY_DAY -> say.everyDay()
+        RoutineTrigger.WEEKDAYS -> say.weekdays()
+        RoutineTrigger.WEEKENDS -> say.weekends()
+        emptySet<Int>() -> say.never()
+        else -> days.sorted().joinToString(" ") { dayName(it) }
     }
 
     /** "07:00", or "7:00 AM" in 12-hour ([ClockFormat.clock]). */
@@ -298,70 +304,71 @@ object RoutineText {
     }
 
     fun offset(event: SunEvent, offsetMinutes: Int): String {
-        val word = if (event == SunEvent.SUNRISE) "sunrise" else "sunset"
+        val word = if (event == SunEvent.SUNRISE) say.sunrise() else say.sunset()
         return when {
-            offsetMinutes == 0 -> "At $word"
-            offsetMinutes < 0 -> "${-offsetMinutes} min before $word"
-            else -> "$offsetMinutes min after $word"
+            offsetMinutes == 0 -> say.atSun(word)
+            offsetMinutes < 0 -> say.beforeSun(-offsetMinutes, word)
+            else -> say.afterSun(offsetMinutes, word)
         }
     }
 
     fun trigger(t: RoutineTrigger, routine: Routine? = null): String = when (t) {
         is RoutineTrigger.AtTime -> {
             val lead = routine?.leadMinutes ?: 0
-            val at = "${days(t.days)} at ${clock(t.hour, t.minute)}"
-            if (lead > 0) "$at (starts ${minutesBefore(t.hour, t.minute, lead)})" else at
+            val at = say.atTime(days(t.days), clock(t.hour, t.minute))
+            if (lead > 0) say.startsEarly(at, minutesBefore(t.hour, t.minute, lead)) else at
         }
         is RoutineTrigger.Sun -> {
             val base = offset(t.event, t.offsetMinutes)
-            if (t.days == RoutineTrigger.EVERY_DAY) base else "${days(t.days)}, ${base.replaceFirstChar { it.lowercase() }}"
+            if (t.days == RoutineTrigger.EVERY_DAY) base else say.sunOnDays(days(t.days), base.replaceFirstChar { it.lowercase() })
         }
-        is RoutineTrigger.WallSwitch -> "${t.unitName}, button ${t.button}, ${pressName(t.action)}"
+        is RoutineTrigger.WallSwitch -> say.wallSwitch(t.unitName, t.button, pressName(t.action))
     }
 
     fun triggers(routine: Routine): String =
-        if (routine.triggers.isEmpty()) "Voice only" else routine.triggers.joinToString(" · ") { trigger(it, routine) }
+        if (routine.triggers.isEmpty()) say.voiceOnly() else routine.triggers.joinToString(" · ") { trigger(it, routine) }
 
     fun pressName(action: String) = when (action) {
-        RoutineTrigger.SHORT_PRESS -> "short press"
-        RoutineTrigger.LONG_PRESS -> "hold"
-        "press" -> "press"
-        "release_after_hold" -> "let go after holding"
-        else -> "any input"
+        RoutineTrigger.SHORT_PRESS -> say.shortPress()
+        RoutineTrigger.LONG_PRESS -> say.hold()
+        "press" -> say.press()
+        "release_after_hold" -> say.letGo()
+        else -> say.anyInput()
     }
 
-    fun target(target: String?) = target ?: "this room"
+    fun target(target: String?) = target ?: say.thisRoom()
 
     /** "all lights except Bedroom", "Kitchen", "this room". */
     fun target(target: String?, except: List<String>): String {
-        val base = if (target == "all") "all lights" else target(target)
-        return if (except.isEmpty()) base else "$base except ${except.joinToString(" and ")}"
+        val base = if (target == "all") Say.Lights.labelAll() else target(target)
+        return if (except.isEmpty()) base else Say.Lights.labelExcept(base, ClockWords.joinAnd(except))
     }
 
     fun step(step: RoutineStep): String = when (step) {
         is RoutineStep.Fade -> {
-            val from = step.fromPercent?.let { "$it%" } ?: "current level"
-            val to = if (step.toPercent <= 0) "off" else "${step.toPercent}%"
-            "Fade ${target(step.target, step.except)} from $from to $to over ${step.minutes} min"
+            val from = step.fromPercent?.let { say.percent(it) } ?: say.currentLevel()
+            val to = if (step.toPercent <= 0) say.off() else say.percent(step.toPercent)
+            say.fade(target(step.target, step.except), from, to, step.minutes)
         }
-        is RoutineStep.DoNotDisturb -> if (step.on) "Do Not Disturb until ${clock(step.hour, step.minute)}" else "Turn off Do Not Disturb"
+        is RoutineStep.DoNotDisturb -> if (step.on) say.dndUntil(clock(step.hour, step.minute)) else say.dndOff()
         is RoutineStep.Tool -> when (step.tool) {
             LightsTool.NAME -> {
                 val target = step.args.str("target")
                 val what = target(target, step.except()).replaceFirstChar { it.uppercase() }
                 val action = step.args.str("action")
                 val parts = listOfNotNull(
-                    if (action == "off") "off" else "on",
-                    step.args.int("brightness")?.let { "$it%" },
+                    if (action == "off") say.off() else say.on(),
+                    step.args.int("brightness")?.let { say.percent(it) },
                     step.args.str("white"),
                 )
-                "$what ${parts.joinToString(", ")}"
+                say.lights(what, parts.joinToString(", "))
             }
-            SceneTool.NAME -> "Scene: ${step.args.str("scene") ?: "?"}"
-            TvTool.NAME -> "TV ${step.args.str("action")?.replace('_', ' ') ?: ""}".trim()
+            SceneTool.NAME -> say.scene(step.args.str("scene") ?: "?")
+            TvTool.NAME -> say.tv(step.args.str("action")?.replace('_', ' ') ?: "").trim()
             else -> step.tool.replace('_', ' ').replaceFirstChar { it.uppercase() }
         }
     }
 
-    fun dayName(day: Int): String = DAY_NAMES.getValue(day)
+    /** The day's short name in the pack's locale ("Mon"); [day] is ISO, 1 = Monday. */
+    fun dayName(day: Int): String = ClockFormat.current.weekday(DayOfWeek.of(day), short = true)
 }
