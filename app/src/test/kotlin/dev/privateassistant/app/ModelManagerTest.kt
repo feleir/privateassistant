@@ -333,6 +333,49 @@ class ModelManagerTest {
     }
 
     /**
+     * A model whose pin changed (the talker: Qwen's untrained file replaced by our fine-tune, not hosted): the file the
+     * app installed before, with its marker, is not used, and the Downloads row says it is the earlier version and how
+     * to install the new one. "From file" then replaces it; a copy of the new file over it is accepted at start.
+     */
+    @Test
+    fun aFileOfAnEarlierPinIsReportedAsTheEarlierVersionAndNotUsed() = run {
+        val old = spec(bytes = other)
+        val s = spec(url = dev.privateassistant.app.models.ModelCatalog.notHosted("llm-v1"))
+        File(tmp.root, "models").mkdirs()
+        installed().writeBytes(other)
+        File(tmp.root, "models/.llm.ready").writeText("download:${old.sha256}")
+        val m = manager(s)
+        assertFalse(m.isReady(s))
+        m.adoptCopied()?.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "earlier version" in failed.reason && "From file" in failed.reason)
+        assertFalse(m.isReady(s))
+        // Of another size too, and not read.
+        installed().writeBytes(other.copyOf(1000))
+        val again = manager(s)
+        again.adoptCopied()?.join()
+        assertTrue((again.states.value[s.id] as ModelState.Failed).reason.contains("earlier version"))
+        again.import(s) { ByteArrayInputStream(content) }
+        assertTrue(again.isReady(s))
+        assertArrayEquals(content, installed().readBytes())
+        assertTrue(manager(s).isReady(s))
+        // The new file copied over the old one, old marker still there: checked and accepted.
+        File(tmp.root, "models/.llm.ready").writeText("download:${old.sha256}")
+        val copied = manager(s)
+        copied.adoptCopied()?.join()
+        assertTrue(copied.isReady(s))
+    }
+
+    /** Qwen's file and the fine-tune differ by 288 bytes: "609 MB, the expected file is 609 MB" would say nothing. */
+    @Test
+    fun sizesThatLookTheSameInMegabytesAreGivenInBytes() {
+        val detail = ModelManager.sizeDetail(639_446_688L, 639_446_976L)
+        assertTrue(detail, "639,446,688 bytes" in detail && "639,446,976 bytes" in detail)
+        assertEquals("it is 609 MB, the expected file is 286 MB", ModelManager.sizeDetail(639_446_688L, 300_822_656L))
+        assertEquals("it is 1000 bytes, the expected file is 300000 bytes", ModelManager.sizeDetail(1000L, 300_000L))
+    }
+
+    /**
      * Gemma 4 E2B is no longer in the catalog: a tablet that still holds its 2.6 GB file, its marker or a half-finished
      * download gets them deleted at start. The other models' files are left alone.
      */

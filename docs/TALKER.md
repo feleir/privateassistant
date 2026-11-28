@@ -83,10 +83,10 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   - context 1,536 tokens, ubatch 64, 2 threads;
   - no mmap (weights in anonymous memory, repacked);
   - sampling: temperature 0.3, top-k 40, top-p 0.95.
-- **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`. It is an optional download from
-  `huggingface.co/Qwen/Qwen3-0.6B-GGUF`, pinned to commit `23749fe` and SHA-256 `9465e63a…bb031`. To be replaced by
-  our fine-tune (`talker-v1.gguf`, "The fine-tune, round 1" below), which is not hosted anywhere and will be installed
-  from a file.
+- **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`: our fine-tune `talker-v1.gguf` ("The fine-tune,
+  round 1" below), 639,446,976 bytes, SHA-256 `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd`. It
+  is not hosted anywhere and must not be uploaded, so it is copied onto the tablet by hand (TESTING.md, "Installing the
+  talker"). It replaced Qwen's untrained `Qwen3-0.6B-Q8_0.gguf` (commit `23749fe`, `9465e63a…bb031`, a download).
 - **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
   Settings → Tablet & privacy → Privacy) or "Word replies with the talker" is on. Unloaded when neither is on. Both
   instruction prompts are processed once ever (about 2.3 s) and then restored from files in under 0.1 s after a
@@ -278,6 +278,14 @@ What this means on the tablet:
 
 ## The fine-tune, round 1 (27–28 November 2026)
 
+**Shipped (28 November 2026):** `ModelCatalog.TALKER` is `notHosted("talker-v1.gguf")`, pinned to the SHA-256 and
+size in the table below, installed by hand as `files/models/talker.gguf`. A tablet that still holds Qwen's file shows
+"The talker model in models/talker.gguf is an earlier version, so it is not used" in Settings → Tablet & privacy →
+Downloads and words nothing with it until the new file is installed ("From file", or copied, TESTING.md). The saved
+instruction states are keyed by the model file's size and date (and llama.cpp's tag), so Qwen's are not restored:
+they are recomputed once (2.3 s). "Word replies with the talker" stays off by default until the tablet's
+`LlamaEngineBenchmark` run confirms the reply time.
+
 **Recommendation:**
 - **Ship `talker-v1.gguf` in place of Qwen's untrained file.**
 - **Replies clear their bar.** 119 of 125 pass `ReplyGuard`, 95 of them reworded. The estimated tablet 90th
@@ -436,18 +444,21 @@ The reply data needs no change.
 
 ### What the app needs to use it
 
+Done on 28 November 2026 ("Shipped" above), except the tablet run at the end.
+
 - **Install the file:**
   - Copy `talker-v1.gguf` onto the tablet as `files/models/talker.gguf` with "From file".
-  - `ModelCatalog.TALKER` then needs its address changed to `ModelCatalog.notHosted("talker-v1.gguf")`, its SHA-256 to
+  - `ModelCatalog.TALKER` has its address changed to `ModelCatalog.notHosted("talker-v1.gguf")`, its SHA-256 to
     `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd` and `sizeBytes` to 639,446,976. That is the way
     `ModelCatalog.COMMAND` points at our FunctionGemma file.
   - The pin is not changed in this round.
 - **Nothing else:** no new prompt or instructions file. It was trained on the app's prompts as they are; change either
   and it needs retraining.
 - The saved instruction states are tied to the model file's size and date, so they are recomputed once (2.3 s).
-- **Acknowledgements:** trained as `ModelReplyWriter.render` with no results. Today `ModelReplyWriter.draft` returns
-  the template ("nothing to word") when there are no steps, so the routing change must let an acknowledgement through
-  with an empty step list. Its fallback must be a fixed "You're welcome." rather than the empty template.
+- **Acknowledgements:** trained as `ModelReplyWriter.render` with no results. The app already routes them that way
+  (data v4's `reply`, "Acknowledgements" above): with "Word replies with the talker" on, `Assistant.acknowledge` sends
+  `Request: <what was said>\nResults:\nReply:` under `SYSTEM_PROMPT`, and the fallback is the fixed "You're welcome."
+  (`AcknowledgementTest`).
 - **Then:** run `LlamaEngineBenchmark` on the tablet. If the reply 90th percentile is under 2 s, switch
   "Word replies with the talker" on by default.
 

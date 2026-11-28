@@ -173,18 +173,24 @@ object ModelCatalog {
         NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0", lineage = FROM_LESSAC),
     )
     /**
-     * The talker (docs/TALKER.md): Qwen3-0.6B, Qwen's own Q8_0 GGUF (Apache 2.0), run by llama.cpp (`:llamacpp`). It
-     * words the answer to a general question from the looked-up Wikipedia text (ModelLookupAnswerer) and, when
-     * Settings → Tablet & privacy → Advanced → "Word replies with the talker" is on, the spoken reply after the tools ran
-     * (ModelReplyWriter). Both are checked against what it was given, and the fixed sentences are spoken otherwise.
-     * Optional: without it a looked-up answer is the start of the summary. Pinned to Qwen's repository at the commit
-     * measured on the tablet; to be replaced by our fine-tune of it (not hosted yet).
+     * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 1 (`talker-v1.gguf`, "The
+     * fine-tune, round 1"), Q8_0, run by llama.cpp (`:llamacpp`). It words the answer to a general question from the
+     * looked-up Wikipedia text (ModelLookupAnswerer) and, when Settings → Tablet & privacy → Advanced → "Word replies
+     * with the talker" is on, the spoken reply after the tools ran or to an acknowledgement (ModelReplyWriter). Both
+     * are checked against what it was given, and the fixed sentences are spoken otherwise. Optional: without it a
+     * looked-up answer is the start of the summary. It was trained on the app's prompts as they are (ReplyWriter.kt,
+     * LookupAnswers.kt): change them and it needs retraining.
+     *
+     * It replaced Qwen's untrained Q8_0 file (`Qwen3-0.6B-Q8_0.gguf`, 639,446,688 bytes, `9465e63a…bb031`), which a
+     * tablet still holding it reports as an earlier version until the new file is installed over it. The file is not
+     * hosted anywhere (and must not be uploaded), so Download fails with a note, and it is installed with "From file"
+     * or by copying it to `files/models/talker.gguf` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val TALKER = ModelSpec(
-        "talker", "Talker model", "Qwen3-0.6B. Optional: words Wikipedia answers, and replies if you switch that on",
-        "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
+        "talker", "Talker model", "Qwen3-0.6B, fine-tuned for this assistant. Optional: words Wikipedia answers, and replies if you switch that on",
+        notHosted("talker-v1.gguf"),
         ModelKind.FILE, "talker.gguf", 639, false,
-        sha256 = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031", sizeBytes = 639_446_688L,
+        sha256 = "deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", sizeBytes = 639_446_976L,
     )
 
     /**
@@ -355,7 +361,9 @@ class ModelManager(
      * Accepts model files copied into place by hand, e.g. with adb (docs/TESTING.md), which have no marker: a file of
      * the pinned size is checked against its SHA-256 once, in the background, and becomes Ready with a marker
      * written, so later starts know it at once. A different file is reported and left unused (not deleted: it is
-     * someone's copy). Returns the job, or null when there is nothing to check.
+     * someone's copy); one the app installed for an earlier pin of the model (its marker holds another hash: Qwen's
+     * untrained talker before our fine-tune) is reported as the earlier version. Returns the job, or null when there
+     * is nothing to check.
      */
     @Synchronized
     fun adoptCopied(): Job? {
@@ -365,14 +373,15 @@ class ModelManager(
             for (spec in candidates) {
                 val file = path(spec)
                 val size = file.length()
+                val earlier = earlierPin(spec)
                 if (size != spec.sizeBytes) {
-                    set(spec, ModelState.Failed(copiedReason(spec, "it is ${describeSize(size)}, the expected file is ${describeSize(spec.sizeBytes)}")))
+                    set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, sizeDetail(size, spec.sizeBytes))))
                     continue
                 }
                 set(spec, ModelState.Downloading(null, verifying = true))
                 try {
                     if (sha256(file) != spec.sha256) {
-                        set(spec, ModelState.Failed(copiedReason(spec, "its checksum is different")))
+                        set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, "its checksum is different")))
                         continue
                     }
                     writeSmall(marker(spec), "download:${spec.sha256}")
@@ -389,6 +398,17 @@ class ModelManager(
 
     private fun copiedReason(spec: ModelSpec, detail: String) =
         "The file copied to models/${spec.dirName} is not the expected ${spec.title.lowercase()} ($detail), so it is not used."
+
+    /** The file was installed by the app for another pin of this model: its marker holds that file's hash. */
+    private fun earlierPin(spec: ModelSpec): Boolean {
+        val text = runCatching { marker(spec).readText().trim() }.getOrNull() ?: return false
+        return text.startsWith("download:") && text.removePrefix("download:") != spec.sha256
+    }
+
+    private fun earlierReason(spec: ModelSpec): String {
+        val how = if (spec.hosted) "Remove it and download the new one" else "Install the new one with From file, or copy it onto the tablet"
+        return "The ${spec.title.lowercase()} in models/${spec.dirName} is an earlier version, so it is not used. $how."
+    }
 
     private fun set(spec: ModelSpec, state: ModelState) = _states.update { it + (spec.id to state) }
 
@@ -550,7 +570,7 @@ class ModelManager(
         file.delete()
         metaFile(spec).delete()
         val detail = if (size != spec.sizeBytes) {
-            "it is ${describeSize(size)}, the expected file is ${describeSize(spec.sizeBytes)}"
+            sizeDetail(size, spec.sizeBytes)
         } else {
             "its checksum is different"
         }
@@ -562,8 +582,6 @@ class ModelManager(
             },
         )
     }
-
-    private fun describeSize(bytes: Long): String = if (bytes >= 10L shl 20) "${bytes shr 20} MB" else "$bytes bytes"
 
     private suspend fun install(spec: ModelSpec, downloaded: File, report: (ModelState) -> Unit) {
         marker(spec).delete()
@@ -761,6 +779,16 @@ class ModelManager(
 
     companion object {
         private const val ASSET_ROOT = "models"
+
+        private fun describeSize(bytes: Long): String = if (bytes >= 10L shl 20) "${bytes shr 20} MB" else "$bytes bytes"
+
+        private fun bytes(n: Long): String = "%,d bytes".format(java.util.Locale.ROOT, n)
+
+        /** "it is 609 MB, the expected file is 286 MB"; in bytes when both round to the same ("639,446,688 bytes"). */
+        internal fun sizeDetail(actual: Long, expected: Long): String {
+            val (a, e) = describeSize(actual) to describeSize(expected)
+            return if (a == e) "it is ${bytes(actual)}, the expected file is ${bytes(expected)}" else "it is $a, the expected file is $e"
+        }
 
         /** `bytes start-end/total` → (start, end, total); total is -1 when the server writes `*`. */
         internal fun parseContentRange(header: String?): Triple<Long, Long, Long>? {
