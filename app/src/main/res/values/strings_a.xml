@@ -528,4 +528,154 @@
     <string name="homescreen_more">More</string>
     <string name="homescreen_remote">Remote</string>
     <string name="homescreen_turn_tv_off">Turn TV off</string>
+
+    <!-- ui/RoutinesScreen.kt: Settings → Routines, the routine editor, Do Not Disturb access and wall-switch presses.
+         The triggers and steps in words come from RoutineText (core). -->
+    <!-- A new routine's name until the household types one. -->
+    <string name="routinesscreen_new_routine">New routine</string>
+    <string name="routinesscreen_intro">A routine does several things at once: by voice, at a time, at sunrise or sunset, or from a button on a wall switch.</string>
+    <!-- TalkBack: tapping a routine opens it. %1$s: the routine's name. -->
+    <string name="routinesscreen_change_routine">Change %1$s</string>
+    <!-- %1$s, %2$s: the words that run the routine. -->
+    <string name="routinesscreen_say_one">Say “%1$s”</string>
+    <string name="routinesscreen_say_two">Say “%1$s” or “%2$s”</string>
+    <string name="routinesscreen_no_steps">No steps yet</string>
+    <string name="routinesscreen_add_routine">Add a routine</string>
+    <!-- %1$s: the day and time. -->
+    <string name="routinesscreen_next_run">Next automatic run: %1$s</string>
+    <string name="routinesscreen_no_exact_alarms">Android is not letting this app set exact alarms, so timed routines may start several minutes late while the tablet sleeps.</string>
+
+    <!-- The kinds of step. -->
+    <string name="routinesscreen_step_all_off">All lights off</string>
+    <string name="routinesscreen_step_room">A room</string>
+    <string name="routinesscreen_step_scene">A scene</string>
+    <string name="routinesscreen_step_tv_off">TV off</string>
+    <string name="routinesscreen_step_fade">Fade a room</string>
+    <string name="routinesscreen_step_dnd_on">Do Not Disturb until…</string>
+    <string name="routinesscreen_step_dnd_off">Turn off Do Not Disturb</string>
+    <!-- The kinds of trigger. -->
+    <string name="routinesscreen_trigger_voice">Voice only</string>
+    <string name="routinesscreen_trigger_time">At a time</string>
+    <string name="routinesscreen_trigger_sunrise">At sunrise</string>
+    <string name="routinesscreen_trigger_sunset">At sunset</string>
+    <string name="routinesscreen_trigger_switch">Wall switch</string>
+
+    <string name="routinesscreen_all_routines">‹ All routines</string>
+    <string name="routinesscreen_name">Name</string>
+    <string name="routinesscreen_say">Say</string>
+    <!-- %1$s: the routine's name, lowercased, as it is said. -->
+    <string name="routinesscreen_no_words">No words yet. It can still be run by name: “run the %1$s routine”.</string>
+    <!-- %1$s: words that run the routine. -->
+    <string name="routinesscreen_quoted">“%1$s”</string>
+    <string name="routinesscreen_remove_phrase">Remove %1$s</string>
+    <string name="routinesscreen_add_words">Add words to say</string>
+    <string name="routinesscreen_add">Add</string>
+    <string name="routinesscreen_words_note">Exactly these words run it. Words that already work a light, a scene or the TV keep doing that.</string>
+    <string name="routinesscreen_steps">Steps, in order</string>
+    <!-- %1$d: the step's number; %2$s: the step in words. Two spaces after the number. -->
+    <string name="routinesscreen_numbered_step">"%1$d.  %2$s"</string>
+    <string name="routinesscreen_change">Change</string>
+    <string name="routinesscreen_remove">Remove</string>
+    <string name="routinesscreen_add_step">Add a step</string>
+    <string name="routinesscreen_when">When</string>
+    <string name="routinesscreen_on">On</string>
+    <string name="routinesscreen_off">Off</string>
+    <!-- %1$s: the routine's name, lowercased, as it is said. -->
+    <string name="routinesscreen_on_hint">When off, it runs only if asked for by name (“run the %1$s routine”) or with Run now.</string>
+    <string name="routinesscreen_save">Save</string>
+    <string name="routinesscreen_run_now">Run now</string>
+    <string name="routinesscreen_cancel">Cancel</string>
+    <string name="routinesscreen_delete">Delete</string>
+    <!-- %1$s: the routine's name. -->
+    <string name="routinesscreen_delete_question">Delete %1$s?</string>
+    <!-- TalkBack: the − and + beside a value. %1$s: what it sets, e.g. "Brightness". -->
+    <string name="routinesscreen_less">Less %1$s</string>
+    <string name="routinesscreen_more">More %1$s</string>
+
+    <string name="routinesscreen_which_lights">Which lights</string>
+    <string name="routinesscreen_this_room">This room</string>
+    <string name="routinesscreen_all_except">All lights except…</string>
+    <string name="routinesscreen_leave_out">Leave out</string>
+    <string name="routinesscreen_nothing_left_out">Nothing left out yet: every light.</string>
+    <!-- %1$s: the rooms left out, joined with routinesscreen_and. -->
+    <string name="routinesscreen_every_light_except">Every light except %1$s.</string>
+    <!-- Between the rooms left out: "Kitchen and Hall and Study". Spaces either side. -->
+    <string name="routinesscreen_and">" and "</string>
+    <string name="routinesscreen_or_one_light">Or one light</string>
+    <string name="routinesscreen_brightness">Brightness</string>
+    <string name="routinesscreen_percent">%1$d%%</string>
+    <string name="routinesscreen_as_it_was">As it was</string>
+    <!-- White tones. -->
+    <string name="routinesscreen_tone_as_it_was">Tone as it was</string>
+    <string name="routinesscreen_warm">Warm</string>
+    <string name="routinesscreen_neutral">Neutral</string>
+    <string name="routinesscreen_cool">Cool</string>
+    <string name="routinesscreen_daylight">Daylight</string>
+    <string name="routinesscreen_no_scenes">No scenes have been found in the lights yet.</string>
+    <string name="routinesscreen_start_from">Start from</string>
+    <string name="routinesscreen_current_level">Current level</string>
+    <string name="routinesscreen_set_level">A set level</string>
+    <string name="routinesscreen_fade_from_current">Each light fades from where it is now. Lights that are off stay off.</string>
+    <string name="routinesscreen_from">From</string>
+    <string name="routinesscreen_to">To</string>
+    <string name="routinesscreen_over">Over</string>
+    <!-- How long a fade takes. -->
+    <plurals name="routinesscreen_minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="routinesscreen_hour">Hour</string>
+    <string name="routinesscreen_minute">Minute</string>
+    <!-- %1$s: the time it ends. -->
+    <string name="routinesscreen_dnd_note">The tablet stays quiet until %1$s. Alarms and timers still ring. It ends earlier when an alarm rings or a routine turns it off.</string>
+    <string name="routinesscreen_dnd_off_note">Ends the Do Not Disturb a routine turned on. If someone turned it on by hand, it stays on.</string>
+    <string name="routinesscreen_add_this_step">Add this step</string>
+    <string name="routinesscreen_keep_this_step">Keep this step</string>
+
+    <string name="routinesscreen_voice_only_note">Runs only when you say one of its phrases or ask for it by name.</string>
+    <string name="routinesscreen_offset">Offset</string>
+    <string name="routinesscreen_needs_location">Sunrise and sunset need the weather location (This tablet → Weather).</string>
+    <string name="routinesscreen_finish_fade">Finish the fade at this time</string>
+    <plurals name="routinesscreen_starts_earlier">
+        <item quantity="one">It starts %1$d minute earlier, so the light is fully up on time.</item>
+        <item quantity="other">It starts %1$d minutes earlier, so the light is fully up on time.</item>
+    </plurals>
+    <string name="routinesscreen_fade_starts_now">The fade starts at this time.</string>
+    <string name="routinesscreen_every_day">Every day</string>
+    <string name="routinesscreen_weekdays">Weekdays</string>
+    <string name="routinesscreen_weekends">Weekends</string>
+
+    <string name="routinesscreen_press_now_title">Press the button on the wall switch now</string>
+    <plurals name="routinesscreen_listening_for">
+        <item quantity="one">Listening for %1$d more second. A short press and holding the button are told apart.</item>
+        <item quantity="other">Listening for %1$d more seconds. A short press and holding the button are told apart.</item>
+    </plurals>
+    <string name="routinesscreen_stop_listening">Stop listening</string>
+    <!-- %1$s: the wall switch's name; %2$d: the button's number. -->
+    <string name="routinesscreen_heard_button">Heard: %1$s, button %2$d</string>
+    <string name="routinesscreen_short_press">Short press</string>
+    <string name="routinesscreen_hold">Hold</string>
+    <string name="routinesscreen_nothing_heard">No button press reached the tablet in 30 seconds. Check that the lights are connected; Settings → Your home → Lights lists every press that arrives.</string>
+    <string name="routinesscreen_press_now">Press the button now</string>
+    <string name="routinesscreen_choose_another">Choose another button</string>
+    <string name="routinesscreen_button_keeps_working">The button keeps doing whatever it does in the Casambi app as well.</string>
+
+    <string name="routinesscreen_allow_dnd">Allow Do Not Disturb access</string>
+    <string name="routinesscreen_dnd_why_step">This step turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <!-- %1$s: the routine's name. -->
+    <string name="routinesscreen_dnd_why_named">%1$s turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <string name="routinesscreen_dnd_why_a_routine">A routine turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <string name="routinesscreen_allow">Allow</string>
+    <!-- Overview's action card, when no routine is named. -->
+    <string name="routinesscreen_a_routine">A routine</string>
+    <string name="routinesscreen_dnd_access">Do Not Disturb access</string>
+    <string name="routinesscreen_allowed">Allowed</string>
+    <string name="routinesscreen_dnd_allowed_hint">Lets routines silence the tablet overnight.</string>
+    <string name="routinesscreen_dnd_needed_hint">A routine silences the tablet overnight.</string>
+    <string name="routinesscreen_dnd_not_needed_hint">Not needed by any routine yet.</string>
+    <string name="routinesscreen_wall_switches">Wall switches</string>
+    <string name="routinesscreen_no_presses">No button presses have reached this tablet yet. Press one on a Casambi wall switch to check.</string>
+    <string name="routinesscreen_no_presses_more">A press should appear here within a second. Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.</string>
+    <!-- %1$s: the wall switch's name; %2$d: the button's number. -->
+    <string name="routinesscreen_unit_button">%1$s, button %2$d</string>
 </resources>
