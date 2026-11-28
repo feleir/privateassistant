@@ -230,7 +230,7 @@ class AppGraph(context: Context) {
     /**
      * The talker (docs/TALKER.md): Qwen3-0.6B under llama.cpp, beside FunctionGemma. It only rewrites what it is given:
      * a looked-up Wikipedia summary into a short answer, and (when switched on) the tools' sentences into a reply.
-     * Loaded at start while either job is on and kept loaded (0.94 GB); its two sets of instructions are processed
+     * Loaded at start while either job is on and kept loaded (about 0.76 GB, docs/MEMORY.md); its two sets of instructions are processed
      * once ever and restored from files in under 0.1 s after a restart.
      */
     val talker = LlamaCppEngine(
@@ -508,6 +508,10 @@ class AppGraph(context: Context) {
                             val info = talker.load()
                             val reply = talker.prepare(ModelReplyWriter.SYSTEM_PROMPT)
                             val lookup = talker.prepare(ModelLookupAnswerer.INSTRUCTIONS)
+                            // One token, as on the wake word: the first request after a load took about 1 s longer
+                            // on the tablet (its pages are read back in), now paid here instead.
+                            talkerWarmedAt = android.os.SystemClock.elapsedRealtime()
+                            talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1)
                             android.util.Log.i("Talker", "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
                         } else {
                             // Also when a load is still running: the unload waits for it, so nothing stays loaded.
