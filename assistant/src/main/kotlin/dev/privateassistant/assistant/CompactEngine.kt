@@ -112,7 +112,7 @@ class CompactEngine(
 
         private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
 
-        private const val CHAT_PROMPT =
+        internal const val CHAT_PROMPT =
             "You are a home assistant running privately on a tablet. You are heard through a speaker: answer in one or two short " +
                 "plain sentences, no lists, no markdown. Answer from your own knowledge and say when you are unsure."
     }

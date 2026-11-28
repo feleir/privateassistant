@@ -1,0 +1,6 @@
+Home commands: answer with command lines (tool key=value), or none, ask(question) or chat.
+Lights: Kitchen Island, Kitchen Ceiling, Floor Lamp, Sofa Spots, Bedroom
+Light groups: Kitchen
+Rooms: Kitchen, Living Room
+Scenes: Movie Time, Relax
+There is no TV.

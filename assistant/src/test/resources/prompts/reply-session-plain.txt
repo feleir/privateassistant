@@ -1,0 +1,6 @@
+
+---
+A home assistant has just done what the user asked. Rewrite its report as one or two short, friendly sentences to say aloud, speaking as the assistant. Keep every name, number and time exactly as written and add nothing. If something failed, say so kindly. Answer with the sentences only.
+
+The user said: "turn on the TV and the floor lamp and a timer for ten minutes"
+Report: (Failed) The TV isn't reachable. Floor Lamp on. Timer set for 10 minutes.
