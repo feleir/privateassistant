@@ -6,15 +6,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
 import dev.privateassistant.app.ui.WHATS_PLAYING_STEPS
-import dev.privateassistant.app.ui.CONNECT_SAMSUNG
-import dev.privateassistant.app.ui.ENTER_SAMSUNG_ADDRESS
-import dev.privateassistant.app.ui.LOOK_AGAIN
-import dev.privateassistant.app.ui.NO_SAMSUNG_FOUND
-import dev.privateassistant.app.ui.SAMSUNG_ADDRESS_LABEL
 import dev.privateassistant.app.drivers.TvRules
 import dev.privateassistant.samsungtv.FoundSamsungTv
 import dev.privateassistant.samsungtv.SamsungTvInfo
-import dev.privateassistant.app.ui.TV_SOUND_HINT
 import dev.privateassistant.app.ui.tvSoundStatus
 import dev.privateassistant.app.drivers.SamsungLinkStatus
 import dev.privateassistant.app.ui.whatsPlayingStatus
@@ -59,6 +53,9 @@ import org.robolectric.annotation.GraphicsMode
 class TvAppsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** A string resource's English text (docs/I18N-PLAN.md, step 0.3), as the screen shows it. */
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
@@ -180,13 +177,13 @@ class TvAppsScreenshotTest {
     fun settingsTvSound() {
         populate(learned())
         openTvSettings()
-        compose.onNodeWithText(TV_SOUND_HINT).performScrollTo()
-        assertNotCut(compose.onNodeWithText(TV_SOUND_HINT), "The hint")
-        assertNotCut(compose.onNodeWithText(tvSoundStatus(SamsungLinkStatus.NOT_SET_UP)), "The status")
+        compose.onNodeWithText(str(R.string.tvsound_hint)).performScrollTo()
+        assertNotCut(compose.onNodeWithText(str(R.string.tvsound_hint)), "The hint")
+        assertNotCut(compose.onNodeWithText(str(tvSoundStatus(SamsungLinkStatus.NOT_SET_UP))), "The status")
         // Nothing found: the address is the way, and there is nothing to connect to until one is typed.
-        assertNotCut(compose.onNodeWithText(NO_SAMSUNG_FOUND).performScrollTo(), "Nothing found")
-        compose.onNodeWithText(LOOK_AGAIN).performScrollTo()
-        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().assertIsNotEnabled()
+        assertNotCut(compose.onNodeWithText(str(R.string.tvsound_none_found)).performScrollTo(), "Nothing found")
+        compose.onNodeWithText(str(R.string.tvsound_look_again)).performScrollTo()
+        compose.onNodeWithText(str(R.string.tvsound_connect)).performScrollTo().assertIsNotEnabled()
 
         // A Samsung on the network: listed by name and model, with the address behind "Enter its address".
         graph.tv.sound.showFoundForPreview(
@@ -196,13 +193,13 @@ class TvAppsScreenshotTest {
         val label = "Samsung Q60AA 85 · QE85Q60AAUXXN"
         compose.onNodeWithText(label).performScrollTo()
         assertNotCut(compose.onNodeWithText(label, useUnmergedTree = true), "The TV found")
-        assertTrue(compose.onAllNodesWithText(CONNECT_SAMSUNG).fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText(ENTER_SAMSUNG_ADDRESS).performScrollTo().performClick()
+        assertTrue(compose.onAllNodesWithText(str(R.string.tvsound_connect)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(str(R.string.tvsound_enter_address)).performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText(str(R.string.tvsound_connect)).performScrollTo().assertIsNotEnabled()
         // A typed address must be on the home network.
-        compose.onNodeWithText(SAMSUNG_ADDRESS_LABEL).performTextInput("tv.example.com")
-        compose.onNodeWithText(CONNECT_SAMSUNG).performScrollTo().performClick()
+        compose.onNodeWithText(str(R.string.tvsound_address_label)).performTextInput("tv.example.com")
+        compose.onNodeWithText(str(R.string.tvsound_connect)).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText(TvRules.samsungAddressProblem("tv.example.com")!!).performScrollTo()
 
@@ -210,7 +207,7 @@ class TvAppsScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Forget the Samsung TV").performScrollTo()
         assertNotCut(compose.onNodeWithText("Samsung Q60AA 85"), "The TV's name")
-        assertTrue(compose.onAllNodesWithText(CONNECT_SAMSUNG).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText(str(R.string.tvsound_connect)).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText("Forget the Samsung TV").performClick()
         compose.waitForIdle()
         assertFalse(graph.settings.value.samsungPaired)
@@ -233,17 +230,17 @@ class TvAppsScreenshotTest {
         graph.tv.showLinkForPreview(PlaybackLinkStatus.NEEDS_CONNECT)
         compose.onNodeWithText("Connect").performScrollTo()
         shot("63-settings-tv-whats-playing-steps")
-        for (step in WHATS_PLAYING_STEPS) assertNotCut(compose.onNodeWithText(step, substring = true), "Step: ${step.take(30)}")
-        assertNotCut(compose.onNodeWithText(whatsPlayingStatus(PlaybackLinkStatus.NEEDS_CONNECT)), "The status")
+        for (step in WHATS_PLAYING_STEPS.map { str(it) }) assertNotCut(compose.onNodeWithText(step, substring = true), "Step: ${step.take(30)}")
+        assertNotCut(compose.onNodeWithText(str(whatsPlayingStatus(PlaybackLinkStatus.NEEDS_CONNECT))), "The status")
 
         for (status in listOf(PlaybackLinkStatus.WAITING_FOR_APPROVAL, PlaybackLinkStatus.NOT_AVAILABLE)) {
             graph.tv.showLinkForPreview(status)
             compose.waitForIdle()
-            assertNotCut(compose.onNodeWithText(whatsPlayingStatus(status)), "The status $status")
+            assertNotCut(compose.onNodeWithText(str(whatsPlayingStatus(status))), "The status $status")
         }
-        assertEquals("Waiting for you to allow it on the TV", whatsPlayingStatus(PlaybackLinkStatus.WAITING_FOR_APPROVAL))
-        assertEquals("Not available: turn on network debugging on the TV", whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE))
-        compose.onNodeWithText(whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE)).performScrollTo()
+        assertEquals("Waiting for you to allow it on the TV", str(whatsPlayingStatus(PlaybackLinkStatus.WAITING_FOR_APPROVAL)))
+        assertEquals("Not available: turn on network debugging on the TV", str(whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE)))
+        compose.onNodeWithText(str(whatsPlayingStatus(PlaybackLinkStatus.NOT_AVAILABLE))).performScrollTo()
         shot("63-settings-tv-whats-playing-not-available")
 
         graph.settings.update { it.copy(tvPlaybackLinkApproved = true) }

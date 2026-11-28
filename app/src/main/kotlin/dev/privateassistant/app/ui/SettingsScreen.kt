@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.DiagnosticsReport
 import dev.privateassistant.app.routines.AndroidDnd
 import dev.privateassistant.core.DeviceKind
@@ -62,14 +65,15 @@ import java.time.ZoneId
  */
 @Composable
 fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (SettingsSection) -> Unit, onVoiceSettingChanged: () -> Unit, onRunSetup: () -> Unit) {
+    val context = LocalContext.current
     val health = rememberHealth(graph)
-    val needs = needsYou(health, rememberDndRequest(graph))
+    val needs = needsYou(context, health, rememberDndRequest(graph))
     // Back from a page returns to its group, from a group to Overview, and from Overview to Home.
     val back = section.back
     BackHandler(enabled = back != null) { if (back != null) onSection(back) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
         Column(Modifier.width(300.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp).semantics { heading() })
+            Text(stringResource(R.string.settingsscreen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp).semantics { heading() })
             for (g in SettingsGroup.entries) {
                 GroupTab(g, selected = section.group == g, count = if (g == SettingsGroup.OVERVIEW) needs.size else 0) { onSection(g.page) }
             }
@@ -80,7 +84,7 @@ fun SettingsScreen(graph: AppGraph, section: SettingsSection, onSection: (Settin
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(Dim.Pad)) {
                 if (back != null && !section.isGroupPage) BackLink(section.group.title) { onSection(back) }
                 Text(
-                    if (section == SettingsSection.STATUS) overviewHeading(needs) else section.title,
+                    if (section == SettingsSection.STATUS) overviewHeading(context, needs) else section.title,
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -131,12 +135,12 @@ private fun SettingsPage(
         SettingsSection.WEATHER -> {
             WeatherSetup(graph, compact = true)
             // The weather's degrees are the one Units choice, also on its own page under Display.
-            SubHeading("Units")
+            SubHeading(stringResource(R.string.settingsscreen_units))
             UnitsOptions(graph)
         }
         SettingsSection.UNITS -> {
             UnitsOptions(graph)
-            SubHeading("Clock")
+            SubHeading(stringResource(R.string.settingsscreen_clock))
             ClockOptions(graph)
         }
 
@@ -188,18 +192,18 @@ private fun OverviewPage(graph: AppGraph, health: List<HealthItem>, needs: List<
         }
         Spacer(Modifier.height(8.dp))
     }
-    Text("At a glance", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.settingsscreen_at_a_glance), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, modifier = Modifier.semantics { heading() })
     val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
     val next by graph.routines.nextRun.collectAsStateWithLifecycle()
     val clock = LocalClockFormat.current
     val routinesTile = GlanceTile(
-        "Routines",
-        routinesGlance(routines.count { it.enabled }, routines.size),
-        next?.let { "Next: " + clock.dayAndClock(it.atZone(ZoneId.systemDefault())) },
+        SettingsSection.ROUTINES.title,
+        routinesGlance(context, routines.count { it.enabled }, routines.size),
+        next?.let { stringResource(R.string.settingsscreen_routines_next, clock.dayAndClock(it.atZone(ZoneId.systemDefault()))) },
         SettingsSection.ROUTINES,
         attention = false,
     )
-    val tiles = glanceTiles(health) + routinesTile
+    val tiles = glanceTiles(context, health) + routinesTile
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (row in tiles.chunked(3)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -236,7 +240,7 @@ private fun GlanceTileView(tile: GlanceTile, modifier: Modifier, onClick: () -> 
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = "Open ${tile.name}", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.settingsscreen_open, tile.name), onClick = onClick)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -255,27 +259,28 @@ private fun YourHomePage(graph: AppGraph, health: List<HealthItem>, onSection: (
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
-    val lights = health.firstOrNull { it.name == "Lights" }
-    val tv = health.firstOrNull { it.name == "TV" }
+    val context = LocalContext.current
+    val lights = health.firstOrNull { it.section == SettingsSection.LIGHTS }
+    val tv = health.firstOrNull { it.section == SettingsSection.TV }
     val rooms = roomsOf(devices, settings.home.hiddenOnHome).size
     val tvApps = settings.home.tvApps.count { !it.hidden }
     RowGroup {
-        NavRow("Rooms", when (rooms) { 0 -> "No lights yet"; 1 -> "1 room"; else -> "$rooms rooms" }) { onSection(SettingsSection.ROOMS) }
+        NavRow(SettingsSection.ROOMS.title, if (rooms == 0) stringResource(R.string.settingsscreen_rooms_none) else pluralStringResource(R.plurals.settingsscreen_rooms, rooms, rooms)) { onSection(SettingsSection.ROOMS) }
         RowGap()
         // Lights that don't answer: said here in neutral words, as on Overview, never as a warning.
-        NavRow("Lights", lights?.glance, hint = lights?.detail?.takeUnless { lights.ok || lights.notSetUp }) { onSection(SettingsSection.LIGHTS) }
+        NavRow(SettingsSection.LIGHTS.title, lights?.glanceText(context), hint = lights?.detail?.takeUnless { lights.ok || lights.notSetUp }) { onSection(SettingsSection.LIGHTS) }
         RowGap()
-        NavRow("TV", listOfNotNull(settings.tvName.takeIf { settings.tvPaired }, tv?.glance).joinToString(" · ")) { onSection(SettingsSection.TV) }
+        NavRow(SettingsSection.TV.title, listOfNotNull(settings.tvName.takeIf { settings.tvPaired }, tv?.glanceText(context)).joinToString(" · ")) { onSection(SettingsSection.TV) }
         RowGap()
-        NavRow("TV apps", when (tvApps) { 0 -> "None yet"; 1 -> "1 app"; else -> "$tvApps apps" }) { onSection(SettingsSection.TV_APPS) }
+        NavRow(SettingsSection.TV_APPS.title, if (tvApps == 0) stringResource(R.string.settingsscreen_tv_apps_none) else pluralStringResource(R.plurals.settingsscreen_tv_apps, tvApps, tvApps)) { onSection(SettingsSection.TV_APPS) }
         RowGap()
-        NavRow("Routines", routinesGlance(routines.count { it.enabled }, routines.size)) { onSection(SettingsSection.ROUTINES) }
+        NavRow(SettingsSection.ROUTINES.title, routinesGlance(context, routines.count { it.enabled }, routines.size)) { onSection(SettingsSection.ROUTINES) }
         RowGap()
-        NavRow("This tablet's room", settings.home.defaultRoom ?: "Whole home", hint = "Used when you don't name a room") { onSection(SettingsSection.TABLET_ROOM) }
+        NavRow(SettingsSection.TABLET_ROOM.title, settings.home.defaultRoom ?: stringResource(R.string.settingsscreen_whole_home), hint = stringResource(R.string.settingsscreen_tablet_room_hint)) { onSection(SettingsSection.TABLET_ROOM) }
         RowGap()
         // The household's measures (the kitchen answers and the weather's degrees, also on the Weather page) and its
         // clock: 24-hour or 12-hour, on screen and spoken. Formats, like Android's own "Language & region".
-        NavRow("Units and clock", "${settings.home.measurement.word} · ${clockSummary(settings.clockFormat, short = true)}", hint = UNITS_HINT) { onSection(SettingsSection.UNITS) }
+        NavRow(SettingsSection.UNITS.title, "${settings.home.measurement.word} · ${clockSummary(settings.clockFormat, short = true)}", hint = UNITS_HINT) { onSection(SettingsSection.UNITS) }
     }
 }
 
@@ -286,16 +291,13 @@ private fun TabletRoomPage(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val rooms = devices.filter { it.kind == DeviceKind.LIGHT }.mapNotNull { it.room }.distinct()
-    Note("“Turn on the lights” with no room named means this room.")
+    Note(stringResource(R.string.settingsscreen_tablet_room_note))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (room in listOf<String?>(null) + rooms) {
-            ChoiceChip(room ?: "Whole home", settings.home.defaultRoom == room, { graph.settings.update { it.copy(home = it.home.copy(defaultRoom = room)) } })
+            ChoiceChip(room ?: stringResource(R.string.settingsscreen_whole_home), settings.home.defaultRoom == room, { graph.settings.update { it.copy(home = it.home.copy(defaultRoom = room)) } })
         }
     }
 }
-
-/** Settings → Voice → "Listen for a follow-up": what it does, in one line. */
-const val FOLLOW_UP_HINT = "After an answer, keeps listening a few seconds so you can ask more without the wake phrase."
 
 /** Voice: the switch with its state, then the wake phrase and speech, each a row that opens its page. */
 @Composable
@@ -304,24 +306,25 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
     VoiceSetup(graph, onVoiceSettingChanged, compact = true)
     if (!settings.voiceEnabled || !graph.voice.hasMicPermission()) return
     RowGroup {
-        SwitchRow("Listen for the wake phrase", settings.wakeWordEnabled, "Off: the microphone is used only after you tap it.") { on ->
+        SwitchRow(stringResource(R.string.settingsscreen_wake_switch), settings.wakeWordEnabled, stringResource(R.string.settingsscreen_wake_switch_hint)) { on ->
             graph.settings.update { it.copy(wakeWordEnabled = on) }
         }
         RowGap()
-        SwitchRow("Listen for a follow-up", settings.followUpEnabled, FOLLOW_UP_HINT) { on ->
+        // Settings → Voice → "Listen for a follow-up": what it does, in one line.
+        SwitchRow(stringResource(R.string.settingsscreen_follow_up), settings.followUpEnabled, stringResource(R.string.settingsscreen_follow_up_hint)) { on ->
             graph.settings.update { it.copy(followUpEnabled = on) }
         }
         RowGap()
-        NavRow("Wake phrase", "“${settings.wakePhrase.replaceFirstChar { it.uppercase() }}”", hint = "And how easily it wakes") { onSection(SettingsSection.WAKE_PHRASE) }
+        NavRow(SettingsSection.WAKE_PHRASE.title, stringResource(R.string.shared_b_quoted, settings.wakePhrase.replaceFirstChar { it.uppercase() }), hint = stringResource(R.string.settingsscreen_wake_phrase_hint)) { onSection(SettingsSection.WAKE_PHRASE) }
         RowGap()
         val taught by graph.wakeTeacher.profile.collectAsStateWithLifecycle()
-        NavRow("Teach it your voice", when {
-            taught == null -> "Not yet"
-            taught?.current == true -> "Taught"
-            else -> "Teach it again"
-        }, hint = "If it doesn't wake when you say it") { onSection(SettingsSection.TEACH_WAKE) }
+        NavRow(SettingsSection.TEACH_WAKE.title, when {
+            taught == null -> stringResource(R.string.settingsscreen_teach_not_yet)
+            taught?.current == true -> stringResource(R.string.settingsscreen_teach_taught)
+            else -> stringResource(R.string.settingsscreen_teach_again)
+        }, hint = stringResource(R.string.settingsscreen_teach_hint)) { onSection(SettingsSection.TEACH_WAKE) }
         RowGap()
-        NavRow("Speech", speechSummary(graph), hint = "Recognition, the answering voice, interrupting it") { onSection(SettingsSection.SPEECH) }
+        NavRow(SettingsSection.SPEECH.title, speechSummary(graph), hint = stringResource(R.string.settingsscreen_speech_hint)) { onSection(SettingsSection.SPEECH) }
     }
     RowGroup {
         SwitchRow(HEARD_LOG_TITLE, settings.keepHeardLog, HEARD_LOG_HINT) { on ->
@@ -331,7 +334,7 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
         if (settings.keepHeardLog) {
             val heard by graph.heardLog.entries.collectAsStateWithLifecycle()
             RowGap()
-            NavRow("What I heard", heardSummary(heard.size), hint = "What it heard, what it chose and what it did") { onSection(SettingsSection.HEARD) }
+            NavRow(SettingsSection.HEARD.title, heardSummary(heard.size), hint = stringResource(R.string.settingsscreen_heard_hint)) { onSection(SettingsSection.HEARD) }
         }
     }
 }
@@ -340,12 +343,12 @@ private fun VoicePage(graph: AppGraph, onVoiceSettingChanged: () -> Unit, onSect
 @Composable
 private fun DisplayPage(graph: AppGraph, onSection: (SettingsSection) -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    SubHeading("Theme")
+    SubHeading(stringResource(R.string.settingsscreen_theme))
     val night = Palettes.all.firstOrNull { it.key == settings.nightTheme && !it.isLight } ?: Palettes.Midnight
     // Automatic first (no palette of its own), then each theme.
     PictureChoices(listOf<Palette?>(null) + Palettes.all) { palette, modifier ->
         if (palette == null) {
-            ThemeSwatch("Automatic", Palettes.Paper, night, settings.theme == Palettes.AUTO, modifier) {
+            ThemeSwatch(stringResource(R.string.settingsscreen_theme_automatic), Palettes.Paper, night, settings.theme == Palettes.AUTO, modifier) {
                 graph.settings.update { it.copy(theme = Palettes.AUTO) }
             }
         } else {
@@ -355,17 +358,18 @@ private fun DisplayPage(graph: AppGraph, onSection: (SettingsSection) -> Unit) {
             }
         }
     }
-    Note("Automatic is light in daylight and dark when it gets dark.")
+    Note(stringResource(R.string.settingsscreen_theme_automatic_note))
     Spacer(Modifier.height(8.dp))
-    val place = settings.home.locationName ?: "No location"
+    val place = settings.home.locationName ?: stringResource(R.string.settingsscreen_no_location)
     RowGroup {
-        NavRow("Home layout", HomeLayout.fromKey(settings.homeLayout).label, hint = "What Home puts first") { onSection(SettingsSection.HOME_LAYOUT) }
+        NavRow(SettingsSection.HOME_LAYOUT.title, HomeLayout.fromKey(settings.homeLayout).label, hint = stringResource(R.string.settingsscreen_home_layout_hint)) { onSection(SettingsSection.HOME_LAYOUT) }
         RowGap()
-        NavRow("Voice feedback", VoiceFeedbackStyle.fromKey(settings.voiceFeedback).label, hint = "How the screen shows a request") { onSection(SettingsSection.VOICE_FEEDBACK) }
+        NavRow(SettingsSection.VOICE_FEEDBACK.title, VoiceFeedbackStyle.fromKey(settings.voiceFeedback).label, hint = stringResource(R.string.settingsscreen_voice_feedback_hint)) { onSection(SettingsSection.VOICE_FEEDBACK) }
         RowGap()
-        NavRow("Screen saver", rememberScreenSaverStatus().word(), hint = "What the tablet shows when idle") { onSection(SettingsSection.SCREEN_SAVER) }
+        NavRow(SettingsSection.SCREEN_SAVER.title, rememberScreenSaverStatus().word(), hint = stringResource(R.string.settingsscreen_screen_saver_hint)) { onSection(SettingsSection.SCREEN_SAVER) }
         RowGap()
-        NavRow("Weather", "$place · ${if (settings.home.measurement == MeasurementSystem.US) "°F" else "°C"}") { onSection(SettingsSection.WEATHER) }
+        // The unit symbols stay as they are in every language.
+        NavRow(SettingsSection.WEATHER.title, "$place · ${if (settings.home.measurement == MeasurementSystem.US) "°F" else "°C"}") { onSection(SettingsSection.WEATHER) }
     }
 }
 
@@ -382,17 +386,20 @@ private fun TabletPage(graph: AppGraph, health: List<HealthItem>, onSection: (Se
         RowGap()
         DndAccessValueRow(graph)
         RowGap()
-        NavRow("PIN for Settings", if (secure) "Screen lock" else if (settings.pinHash == null) "Off" else "On") { onSection(SettingsSection.PIN) }
+        NavRow(
+            SettingsSection.PIN.title,
+            stringResource(if (secure) R.string.settingsscreen_pin_screen_lock else if (settings.pinHash == null) R.string.settingsscreen_pin_off else R.string.settingsscreen_pin_on),
+        ) { onSection(SettingsSection.PIN) }
         RowGap()
-        NavRow("Privacy", "On this tablet", hint = "What uses the internet, and why") { onSection(SettingsSection.PRIVACY) }
+        NavRow(SettingsSection.PRIVACY.title, stringResource(R.string.settingsscreen_privacy_value), hint = stringResource(R.string.settingsscreen_privacy_hint)) { onSection(SettingsSection.PRIVACY) }
         RowGap()
-        NavRow("Downloads", downloadsSummary(graph), hint = "Speech models, voice, fast language model") { onSection(SettingsSection.DOWNLOADS) }
+        NavRow(SettingsSection.DOWNLOADS.title, downloadsSummary(graph), hint = stringResource(R.string.settingsscreen_downloads_hint)) { onSection(SettingsSection.DOWNLOADS) }
     }
     RowGroup {
-        NavRow("Advanced", null, hint = "Language model, assistant check, news feed, updates") { onSection(SettingsSection.ADVANCED) }
+        NavRow(SettingsSection.ADVANCED.title, null, hint = stringResource(R.string.settingsscreen_advanced_hint)) { onSection(SettingsSection.ADVANCED) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuietButton("Run setup again", onClick = onRunSetup)
+        QuietButton(stringResource(R.string.settingsscreen_run_setup), onClick = onRunSetup)
         ShareDiagnosticsButton(graph, health)
         QuietButton(TabletSettings.LABEL) { TabletSettings.open(context) }
     }
@@ -407,7 +414,7 @@ private fun ShareDiagnosticsButton(graph: AppGraph, health: List<HealthItem>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    QuietButton(if (busy) "Preparing…" else "Share diagnostics", enabled = !busy) {
+    QuietButton(stringResource(if (busy) R.string.settingsscreen_diagnostics_preparing else R.string.settingsscreen_diagnostics_share), enabled = !busy) {
         busy = true
         val rows = health.map { Triple(it.name, it.state.name.lowercase().replace('_', ' '), it.detail) }
         scope.launch {

@@ -1,5 +1,7 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.ui.HealthItem
 import dev.privateassistant.app.ui.Palettes
 import dev.privateassistant.app.ui.SettingsSection
@@ -30,12 +32,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** The rules behind the minimal Home and idle screens, without rendering anything. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class HomeLogicTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     private val dim = setOf(Capability.ON_OFF, Capability.DIM)
     private fun light(n: Int, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
         Device("l$n", "Light $n", DeviceKind.LIGHT, dim, DeviceState(online = online, on = on, level = level), room = room)
@@ -147,9 +157,9 @@ class HomeLogicTest {
     fun silentLightsAreReportedInSettingsButNeverAsAHomeFault() {
         val silent = HealthItem("Lights", HealthItem.State.PROBLEM, "No signal from Wardrobe. Check the wall switch.", SettingsSection.LIGHTS, "Details", showOnHome = false)
         assertTrue(silent.isProblem)
-        assertNull(homeFault(listOf(silent), lightsUnreachable = false))
+        assertNull(homeFault(context, listOf(silent), lightsUnreachable = false))
         val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
-        val fault = homeFault(listOf(silent, mic), lightsUnreachable = false)!!
+        val fault = homeFault(context, listOf(silent, mic), lightsUnreachable = false)!!
         // Only the fault Home shows is counted: no "And 1 more" pointing at the silent light.
         assertEquals("This app is not allowed to use the microphone.", fault.text)
         assertEquals(SettingsSection.VOICE, fault.section)
@@ -173,32 +183,32 @@ class HomeLogicTest {
         val units = listOf(light(1, "Bedroom", false, online = false), light(2, "Hall", false))
         val allSilent = units.map { it.copy(state = it.state.copy(online = false)) }
         for (item in listOf(
-            lightsHealth(DriverStatus.CONNECTED, units, hasPermission = true, bluetoothOn = true, error = null),
-            lightsHealth(DriverStatus.CONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
-            lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
+            lightsHealth(context, DriverStatus.CONNECTED, units, hasPermission = true, bluetoothOn = true, error = null),
+            lightsHealth(context, DriverStatus.CONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
+            lightsHealth(context, DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = true, error = null),
         )) {
             assertTrue(item.detail, item.isProblem)
             assertFalse(item.detail, item.showOnHome)
             assertTrue(outsideSettings(listOf(item)).isEmpty())
         }
         // Problems only the household can fix on the tablet itself are still shown.
-        assertTrue(lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = false, error = null).showOnHome)
-        assertTrue(lightsHealth(DriverStatus.DISCONNECTED, allSilent, hasPermission = false, bluetoothOn = true, error = null).showOnHome)
-        assertEquals(HealthItem.State.WORKING, lightsHealth(DriverStatus.CONNECTED, units.map { it.copy(state = it.state.copy(online = true)) }, true, true, null).state)
+        assertTrue(lightsHealth(context, DriverStatus.DISCONNECTED, allSilent, hasPermission = true, bluetoothOn = false, error = null).showOnHome)
+        assertTrue(lightsHealth(context, DriverStatus.DISCONNECTED, allSilent, hasPermission = false, bluetoothOn = true, error = null).showOnHome)
+        assertEquals(HealthItem.State.WORKING, lightsHealth(context, DriverStatus.CONNECTED, units.map { it.copy(state = it.state.copy(online = true)) }, true, true, null).state)
     }
 
     @Test
     fun aFaultIsOneLineAndAWholeOutageCollapsesToLightsUnreachable() {
         val ok = HealthItem("TV", HealthItem.State.WORKING, "Connected.", SettingsSection.TV, "Open")
         val bluetooth = HealthItem("Lights", HealthItem.State.PROBLEM, "Bluetooth is turned off on this tablet.", SettingsSection.LIGHTS, "Fix")
-        assertNull(homeFault(listOf(ok), lightsUnreachable = false))
-        val down = homeFault(listOf(bluetooth, ok), lightsUnreachable = true)!!
+        assertNull(homeFault(context, listOf(ok), lightsUnreachable = false))
+        val down = homeFault(context, listOf(bluetooth, ok), lightsUnreachable = true)!!
         assertEquals("Lights unreachable. Bluetooth is turned off on this tablet.", down.text)
         assertEquals("Fix", down.action)
         assertEquals(SettingsSection.LIGHTS, down.section)
         val homeScreen = HealthItem("Home screen", HealthItem.State.PROBLEM, "Another app is the tablet's home screen.", SettingsSection.TABLET, "Change")
         val mic = HealthItem("Voice", HealthItem.State.PROBLEM, "This app is not allowed to use the microphone.", SettingsSection.VOICE, "Fix")
-        val two = homeFault(listOf(homeScreen, mic), lightsUnreachable = false)!!
+        val two = homeFault(context, listOf(homeScreen, mic), lightsUnreachable = false)!!
         assertEquals("Another app is the tablet's home screen. And 1 more.", two.text)
         assertEquals("Details", two.action)
         assertEquals(SettingsSection.STATUS, two.section)
@@ -248,27 +258,27 @@ class HomeLogicTest {
         val now = millis(15, 0)
         val cached = Forecast(report, millis(9, 5))
         for (item in listOf(
-            weatherHealth(hasLocation = false, placeName = null, forecast = null, failed = false, nowMillis = now, zone = utc),
-            weatherHealth(true, "Madrid", forecast = null, failed = false, nowMillis = now, zone = utc),
-            weatherHealth(true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc),
-            weatherHealth(true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc),
-            weatherHealth(true, "Madrid", forecast = cached, failed = false, nowMillis = now, zone = utc),
+            weatherHealth(context, hasLocation = false, placeName = null, forecast = null, failed = false, nowMillis = now, zone = utc),
+            weatherHealth(context, true, "Madrid", forecast = null, failed = false, nowMillis = now, zone = utc),
+            weatherHealth(context, true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc),
+            weatherHealth(context, true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc),
+            weatherHealth(context, true, "Madrid", forecast = cached, failed = false, nowMillis = now, zone = utc),
         )) {
             assertFalse(item.detail, item.showOnHome)
             assertTrue(outsideSettings(listOf(item)).isEmpty())
-            assertNull(homeFault(listOf(item), lightsUnreachable = false))
+            assertNull(homeFault(context, listOf(item), lightsUnreachable = false))
         }
         // Settings → Status still says what is wrong, and how old the forecast on show is.
-        val failing = weatherHealth(true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc)
+        val failing = weatherHealth(context, true, "Madrid", forecast = null, failed = true, nowMillis = now, zone = utc)
         assertTrue(failing.isProblem)
         assertTrue(failing.detail, failing.detail.contains("Can't reach the weather service"))
-        val stale = weatherHealth(true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc)
+        val stale = weatherHealth(context, true, "Madrid", forecast = cached, failed = true, nowMillis = now, zone = utc)
         assertTrue(stale.detail, stale.detail.contains("Last forecast at 09:05"))
-        val ok = weatherHealth(true, "Madrid", forecast = Forecast(report, millis(14, 40)), failed = false, nowMillis = now, zone = utc)
+        val ok = weatherHealth(context, true, "Madrid", forecast = Forecast(report, millis(14, 40)), failed = false, nowMillis = now, zone = utc)
         assertTrue(ok.ok)
         assertTrue(ok.detail, ok.detail.contains("Madrid"))
         assertTrue(ok.detail, ok.detail.contains("Last forecast at 14:40"))
-        assertEquals(HealthItem.State.NOT_SET_UP, weatherHealth(false, null, null, false, now, utc).state)
+        assertEquals(HealthItem.State.NOT_SET_UP, weatherHealth(context, false, null, null, false, now, utc).state)
     }
 
     @Test

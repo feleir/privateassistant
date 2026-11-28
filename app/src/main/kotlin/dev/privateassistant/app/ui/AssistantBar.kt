@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -50,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.voice.VoicePhase
 
 /** The slim bar's height while idle, listening or working. */
@@ -123,6 +126,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     }
 
     val motion = rememberMotion()
+    val micName = stringResource(micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled, interrupts))
     Box(
         modifier
             .fillMaxWidth()
@@ -144,12 +148,12 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     .clip(CircleShape)
                     .background(if (listening || working) Ink.Assistant else Ink.Raised)
                     .focusRing(28.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (interrupts) STOP_AND_LISTEN else if (busy) "Stop" else "Talk") {
+                    .clickable(role = Role.Button, onClickLabel = stringResource(if (interrupts) R.string.voicefeedback_stop_and_listen else if (busy) R.string.assistantbar_stop else R.string.assistantbar_talk)) {
                         if (interrupts) graph.voice.interrupt()
                         else if (busy) graph.voice.cancel() else if (phase == VoicePhase.OFF && !settings.voiceEnabled) onTurnOnVoice() else graph.voice.listenNow()
                     }
                     // Its name says what a tap does now (WCAG 1.1.1, 4.1.2); the glyph alone is not a name.
-                    .semantics { contentDescription = micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled, interrupts) },
+                    .semantics { contentDescription = micName },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -172,38 +176,38 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                         value = typed,
                         onValueChange = { typed = it },
                         modifier = Modifier.fillMaxWidth().focusRequester(field),
-                        placeholder = { Text("Type a request") },
+                        placeholder = { Text(stringResource(R.string.assistantbar_type_a_request)) },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
-                        trailingIcon = { IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send") } },
+                        trailingIcon = { IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.assistantbar_send)) } },
                         shape = RoundedCornerShape(Dim.ControlRadius),
                     )
                     listening -> {
-                        Text("Listening…", style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1)
+                        Text(stringResource(R.string.assistantbar_listening), style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1)
                         if (voice.notice != null) Text(voice.notice!!, style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     working && voice.preparing -> {
                         // A cold start of the language model: not stuck, and not the usual short wait.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Default.HourglassTop, contentDescription = null, tint = Ink.Assistant, modifier = Modifier.size(28.dp))
-                            Text("Getting ready…", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                            Text(stringResource(R.string.assistantbar_getting_ready), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
                         }
                         Text(
-                            "The assistant is starting up, about 40 seconds. Then: “${voice.heard}”",
+                            stringResource(R.string.assistantbar_starting_up, voice.heard),
                             style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     working -> {
-                        Text("“${voice.heard}”", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (voice.slow) "Still working on it…" else "Working on it…", style = MaterialTheme.typography.bodySmall, color = Ink.Assistant)
+                        Text(stringResource(R.string.shared_b_quoted, voice.heard), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(if (voice.slow) R.string.assistantbar_still_working else R.string.assistantbar_working), style = MaterialTheme.typography.bodySmall, color = Ink.Assistant)
                     }
                     voice.notice != null -> {
-                        // A mishear is ordinary, not an alarm: plain text, no red, and an example to follow.
+                        // A mishear is ordinary, not an alarm: plain text, no red, and an example to follow. The notice is the pipeline's own words.
                         Text(voice.notice!!, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (voice.heard.isNotEmpty()) "Heard: “${voice.heard}”. Try: “turn off the kitchen”." else "Try: “turn off the kitchen” or “set a timer for ten minutes”.",
+                            if (voice.heard.isNotEmpty()) stringResource(R.string.assistantbar_heard_try, voice.heard) else stringResource(R.string.assistantbar_try),
                             style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -212,23 +216,23 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                         if (followUp) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LevelMeter(voice.level, height = 24.dp)
-                                Text(FOLLOW_UP_CUE, style = MaterialTheme.typography.bodySmall, color = Ink.Assistant, maxLines = 1)
+                                Text(stringResource(R.string.voicefeedback_follow_up_cue), style = MaterialTheme.typography.bodySmall, color = Ink.Assistant, maxLines = 1)
                             }
                         } else {
-                            Text("You said: “${voice.heard}”", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.assistantbar_you_said, voice.heard), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     phase == VoicePhase.OFF -> {
-                        Text(if (settings.voiceEnabled) "Microphone off" else "Voice is off", style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                        Text(voice.problem ?: "Tap Type to write a request instead.", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(if (settings.voiceEnabled) R.string.assistantbar_microphone_off else R.string.assistantbar_voice_off), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        Text(voice.problem ?: stringResource(R.string.assistantbar_tap_type), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     wakeArmed -> {
-                        Text("Say “${settings.wakePhrase.replaceFirstChar { it.uppercase() }}”", style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                        if (showExample) Text("For example: “turn off the kitchen” or “set a timer for ten minutes”.", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.assistantbar_say_wake_phrase, settings.wakePhrase.replaceFirstChar { it.uppercase() }), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        if (showExample) Text(stringResource(R.string.assistantbar_example_two), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     else -> {
-                        Text("Tap the microphone to talk", style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                        if (showExample) Text("For example: “turn off the kitchen”.", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1)
+                        Text(stringResource(R.string.assistantbar_tap_to_talk), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        if (showExample) Text(stringResource(R.string.assistantbar_example_one), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1)
                     }
                 }
             }
@@ -236,13 +240,13 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
             when {
                 listening -> {
                     LevelMeter(voice.level)
-                    OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text("Cancel") }
+                    OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_cancel)) }
                 }
-                working || speaking -> OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text("Stop") }
+                working || speaking -> OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_stop)) }
                 // Stops listening for a follow-up and puts the answer away.
-                followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text("Close") }
-                voice.notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text("Try again") }
-                hasResult -> OutlinedButton(onClick = { graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text("OK") }
+                followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_close)) }
+                voice.notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_try_again)) }
+                hasResult -> OutlinedButton(onClick = { graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_ok)) }
                 else -> {
                     // The microphone's state in words, always: trust depends on it.
                     MicState(on = voice.micActive && phase != VoicePhase.OFF)
@@ -252,13 +256,13 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                             .clip(RoundedCornerShape(Dim.ControlRadius))
                             .background(Ink.Raised)
                             .focusRing()
-                            .clickable(role = Role.Button, onClickLabel = if (typing) "Close typing" else "Type a request") { typing = !typing }
+                            .clickable(role = Role.Button, onClickLabel = stringResource(if (typing) R.string.assistantbar_close_typing else R.string.assistantbar_type_a_request)) { typing = !typing }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Default.Keyboard, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(24.dp))
-                        Text(if (typing) "Close" else "Type", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(if (typing) R.string.assistantbar_close else R.string.assistantbar_type), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -268,11 +272,12 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
 }
 
 /** The round button's name for TalkBack: what a tap does now. */
-fun micButtonName(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): String = when {
-    interrupts -> "Stop the assistant and listen"
-    busy -> "Stop the assistant"
-    voiceOff -> "Turn on voice"
-    else -> "Talk to the assistant"
+@StringRes
+fun micButtonName(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): Int = when {
+    interrupts -> R.string.assistantbar_mic_interrupt
+    busy -> R.string.assistantbar_mic_stop
+    voiceOff -> R.string.assistantbar_mic_turn_on
+    else -> R.string.assistantbar_mic_talk
 }
 
 /** "Mic on" with a filled dot, "Mic off" with a hollow one: words first, the dot only repeats them. */
@@ -281,7 +286,7 @@ private fun MicState(on: Boolean) {
     if (on) MicDot(textColor = Ink.TextSecondary, small = true)
     else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(12.dp).clip(CircleShape).border(2.dp, Ink.TextSecondary, CircleShape))
-        Text("Mic off", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+        Text(stringResource(R.string.assistantbar_mic_off), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
 }
 
@@ -304,6 +309,6 @@ private fun LevelMeter(level: Float, height: androidx.compose.ui.unit.Dp = 56.dp
 fun MicDot(color: Color = Ink.Assistant, textColor: Color = Ink.Text, small: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(12.dp).clip(CircleShape).background(color))
-        Text("Mic on", style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall, color = textColor)
+        Text(stringResource(R.string.assistantbar_mic_on), style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall, color = textColor)
     }
 }

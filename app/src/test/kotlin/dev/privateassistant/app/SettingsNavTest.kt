@@ -1,5 +1,7 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.ui.HealthItem
 import dev.privateassistant.app.ui.NeedsYou
 import dev.privateassistant.app.ui.SettingsGroup
@@ -19,12 +21,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The Settings structure: five groups, where every old page now lives, Back, and what Overview puts first. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SettingsNavTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     @Test
     fun fiveGroupsInTheOrderTheNavShowsThem() {
-        assertEquals(listOf("Overview", "Your home", "Voice", "Display", "Tablet & privacy"), SettingsGroup.entries.map { it.title })
+        assertEquals(listOf("Overview", "Your home", "Voice", "Display", "Tablet & privacy"), SettingsGroup.entries.map { context.getString(it.titleRes) })
         // Each group opens on its own page, and that page is the one section that names the group.
         for (g in SettingsGroup.entries) {
             assertEquals(g, g.page.group)
@@ -71,7 +81,7 @@ class SettingsNavTest {
 
     @Test
     fun pageTitlesAreUniqueSoEachRowNamesOnePage() {
-        val titles = SettingsSection.entries.map { it.title }
+        val titles = SettingsSection.entries.map { context.getString(it.titleRes) }
         assertEquals(titles.size, titles.toSet().size)
     }
 
@@ -84,7 +94,7 @@ class SettingsNavTest {
 
     @Test
     fun overviewPutsRealFaultsThenPermissionRequestsFirst() {
-        val needs = needsYou(listOf(wardrobe, mic, tv), doNotDisturbFor = "Goodnight")
+        val needs = needsYou(context, listOf(wardrobe, mic, tv), doNotDisturbFor = "Goodnight")
         assertEquals(2, needs.size)
         assertEquals("Voice", needs[0].title)
         assertEquals(NeedsYou.Kind.FAULT, needs[0].kind)
@@ -100,11 +110,11 @@ class SettingsNavTest {
     /** Lights that don't answer are a Settings-only matter, and even there informational: never an action card. */
     @Test
     fun silentLightsAreNeverAnActionCard() {
-        assertTrue(needsYou(listOf(wardrobe, tv), doNotDisturbFor = null).isEmpty())
-        val silent = lightsHealth(DriverStatus.CONNECTED, listOf(light(1, true), light(2, false)), hasPermission = true, bluetoothOn = true, error = null)
-        assertTrue(needsYou(listOf(silent), null).isEmpty())
+        assertTrue(needsYou(context, listOf(wardrobe, tv), doNotDisturbFor = null).isEmpty())
+        val silent = lightsHealth(context, DriverStatus.CONNECTED, listOf(light(1, true), light(2, false)), hasPermission = true, bluetoothOn = true, error = null)
+        assertTrue(needsYou(context, listOf(silent), null).isEmpty())
         // The glance tile still says so, in neutral words.
-        val tile = glanceTiles(listOf(silent)).single()
+        val tile = glanceTiles(context, listOf(silent)).single()
         assertEquals("1 of 2 answering", tile.value)
         assertEquals(silent.detail, tile.detail)
         assertFalse(tile.attention)
@@ -112,7 +122,7 @@ class SettingsNavTest {
 
     @Test
     fun glanceTilesShowAValueAndOnlyExplainWhatIsNotWorking() {
-        val tiles = glanceTiles(listOf(tv, mic, wardrobe))
+        val tiles = glanceTiles(context, listOf(tv, mic, wardrobe))
         assertEquals("Connected", tiles[0].value)
         assertNull("a working row needs no sentence", tiles[0].detail)
         assertEquals(SettingsSection.TV, tiles[0].section)
@@ -123,24 +133,24 @@ class SettingsNavTest {
         assertFalse(tiles[2].attention)
         // Not set up: the value says so, with no sentence repeating it.
         val weather = HealthItem("Weather", HealthItem.State.NOT_SET_UP, "No location yet.", SettingsSection.WEATHER, "Set up", glance = "No location")
-        assertNull(glanceTiles(listOf(weather)).single().detail)
+        assertNull(glanceTiles(context, listOf(weather)).single().detail)
         // No "Open ›" or "Working" labels repeated per row: the value is the state.
         assertTrue(tiles.none { it.value.contains("›") || it.value == "Working" })
     }
 
     @Test
     fun theOverviewHeadingSaysHowThingsAre() {
-        assertEquals("Everything is working", overviewHeading(emptyList()))
-        val one = needsYou(listOf(mic), null)
-        assertEquals("1 thing needs you", overviewHeading(one))
-        assertEquals("2 things need you", overviewHeading(needsYou(listOf(mic), "Goodnight")))
+        assertEquals("Everything is working", overviewHeading(context, emptyList()))
+        val one = needsYou(context, listOf(mic), null)
+        assertEquals("1 thing needs you", overviewHeading(context, one))
+        assertEquals("2 things need you", overviewHeading(context, needsYou(context, listOf(mic), "Goodnight")))
     }
 
     @Test
     fun routinesInAWord() {
-        assertEquals("None yet", routinesGlance(on = 0, total = 0))
-        assertEquals("2 of 3 on", routinesGlance(on = 2, total = 3))
-        assertEquals("All 3 on", routinesGlance(on = 3, total = 3))
-        assertEquals("All off", routinesGlance(on = 0, total = 3))
+        assertEquals("None yet", routinesGlance(context, on = 0, total = 0))
+        assertEquals("2 of 3 on", routinesGlance(context, on = 2, total = 3))
+        assertEquals("All 3 on", routinesGlance(context, on = 3, total = 3))
+        assertEquals("All off", routinesGlance(context, on = 0, total = 3))
     }
 }

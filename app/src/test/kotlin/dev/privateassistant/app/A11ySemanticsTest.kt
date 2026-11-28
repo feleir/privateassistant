@@ -58,6 +58,9 @@ class A11ySemanticsTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** A string resource's English text (docs/I18N-PLAN.md, step 0.3), as the screen shows it. */
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
     private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
@@ -98,8 +101,8 @@ class A11ySemanticsTest {
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "what is umami", reply = "Wikipedia says: umami is one of the five basic tastes.", micActive = true))
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Stop the assistant and listen").assert(hasClickAction())
-        assertEquals("Stop the assistant", micButtonName(busy = true, voiceOff = false, interrupts = false))
-        assertEquals("Turn on voice", micButtonName(busy = false, voiceOff = true))
+        assertEquals("Stop the assistant", str(micButtonName(busy = true, voiceOff = false, interrupts = false)))
+        assertEquals("Turn on voice", str(micButtonName(busy = false, voiceOff = true)))
     }
 
     @Test
@@ -110,15 +113,15 @@ class A11ySemanticsTest {
         compose.onNodeWithText("Settings").performClick()
         // Every page, reached as a person would: its group in the list, then (for a page in a group) its row.
         for (section in SettingsSection.entries) {
-            compose.onAllNodesWithText(section.group.title)[0].performClick()
+            compose.onAllNodesWithText(str(section.group.titleRes))[0].performClick()
             compose.waitForIdle()
             if (!section.isGroupPage) {
-                compose.onNodeWithText(section.title).performClick()
+                compose.onNodeWithText(str(section.titleRes)).performClick()
                 compose.waitForIdle()
             }
             // "Settings" and the page's own title at least; TalkBack users jump between them.
             val headings = compose.onAllNodes(isHeading()).fetchSemanticsNodes().size
-            assertTrue("${section.title} has $headings headings", headings >= 2)
+            assertTrue("${str(section.titleRes)} has $headings headings", headings >= 2)
         }
         compose.onAllNodesWithText("Tablet & privacy")[0].performClick()
         compose.onNodeWithText("Privacy").performClick()

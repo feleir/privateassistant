@@ -1,5 +1,7 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -58,6 +60,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.LightActivity
 import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Command
@@ -90,11 +95,14 @@ import kotlin.math.roundToInt
  * state and uses the same panels (room, remote, forecast, alarms and lists) and the same fault line;
  * only what is large and where it sits differs.
  */
-enum class HomeLayout(val key: String, val label: String, val description: String) {
-    CLASSIC("classic", "Rooms first", "Large room cards with brightness on each, the clock in a column beside them."),
-    CLOCK_FIRST("clock_first", "Clock first", "A large clock with what is happening now under it; the lights as a short list beside it, brightness one tap away."),
-    BANDS("bands", "Bands", "The clock across the top, today's timers and lists under it, the rooms as one row of small tiles at the bottom."),
+enum class HomeLayout(val key: String, @StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
+    CLASSIC("classic", R.string.homelayouts_classic, R.string.homelayouts_classic_description),
+    CLOCK_FIRST("clock_first", R.string.homelayouts_clock_first, R.string.homelayouts_clock_first_description),
+    BANDS("bands", R.string.homelayouts_bands, R.string.homelayouts_bands_description),
     ;
+
+    val label: String @Composable get() = stringResource(labelRes)
+    val description: String @Composable get() = stringResource(descriptionRes)
 
     companion object {
         // What the owner chose from the three; the others stay one choice away in Settings.
@@ -125,7 +133,7 @@ internal object HomeGeometry {
  * words ("Lights · 3 on", "TV · off", "Listening"). There is deliberately no warning state: real faults
  * are the fault line's job ([homeFault]), and lights that don't answer are never a problem on Home.
  */
-data class StatusChip(val kind: Kind, val text: String) {
+data class StatusChip(val kind: Kind, val text: String, /** For [Kind.VOICE]: the microphone is open ("Listening", "Mic on"). */ val micOn: Boolean = false) {
     enum class Kind { LIGHTS, TV, VOICE }
 }
 
@@ -134,6 +142,7 @@ data class StatusChip(val kind: Kind, val text: String) {
  * answer ([Room.lit]); with none answering the chip just says "Lights", never "not answering".
  */
 fun connectionChips(
+    context: Context,
     lightsStatus: DriverStatus,
     rooms: List<Room>,
     tv: Device?,
@@ -142,35 +151,42 @@ fun connectionChips(
     wakeWord: Boolean,
     micActive: Boolean,
 ): List<StatusChip> {
+    fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
     val lit = rooms.sumOf { it.lit.size }
     val lights = when {
-        rooms.isEmpty() && lightsStatus == DriverStatus.NOT_CONFIGURED -> "Lights · not set up"
-        lightsStatus == DriverStatus.CONNECTING && lit == 0 -> "Lights · connecting…"
-        rooms.isNotEmpty() && lightsDown(rooms) -> "Lights"
-        lit > 0 -> "Lights · $lit on"
-        else -> "Lights · off"
+        rooms.isEmpty() && lightsStatus == DriverStatus.NOT_CONFIGURED -> str(R.string.homelayouts_chip_lights_not_set_up)
+        lightsStatus == DriverStatus.CONNECTING && lit == 0 -> str(R.string.homelayouts_chip_lights_connecting)
+        rooms.isNotEmpty() && lightsDown(rooms) -> str(R.string.homelayouts_chip_lights)
+        lit > 0 -> context.resources.getQuantityString(R.plurals.homelayouts_chip_lights_on, lit, lit)
+        else -> str(R.string.homelayouts_chip_lights_off)
     }
     val tvText = when {
-        tv == null || tvStatus == DriverStatus.NOT_CONFIGURED -> "TV · not paired"
-        tvStatus == DriverStatus.ERROR -> "TV · pair again"
-        tvStatus == DriverStatus.CONNECTING -> "TV · connecting…"
-        // "TV · Netflix · paused · muted": playback only when the TV's debugging link reads it.
-        tvStatus == DriverStatus.CONNECTED && tv.state.on == true ->
-            listOfNotNull("TV", tv.state.currentApp ?: "on", playbackWord(tv.state.playback), "muted".takeIf { tv.state.muted == true }).joinToString(" · ")
-        tvStatus == DriverStatus.CONNECTED && tv.state.on == null -> "TV · checking…"
+        tv == null || tvStatus == DriverStatus.NOT_CONFIGURED -> str(R.string.homelayouts_chip_tv_not_paired)
+        tvStatus == DriverStatus.ERROR -> str(R.string.homelayouts_chip_tv_pair_again)
+        tvStatus == DriverStatus.CONNECTING -> str(R.string.homelayouts_chip_tv_connecting)
+        // "TV · Netflix · paused · muted": playback only when the TV's debugging link reads it. The app's name is the TV's own.
+        tvStatus == DriverStatus.CONNECTED && tv.state.on == true -> str(
+            R.string.homelayouts_chip_tv_on,
+            listOfNotNull(
+                tv.state.currentApp ?: str(R.string.homelayouts_chip_tv_on_word),
+                playbackWord(tv.state.playback),
+                str(R.string.homelayouts_chip_tv_muted).takeIf { tv.state.muted == true },
+            ).joinToString(" · "),
+        )
+        tvStatus == DriverStatus.CONNECTED && tv.state.on == null -> str(R.string.homelayouts_chip_tv_checking)
         // A box in standby often leaves the network: that is simply "off".
-        else -> "TV · off"
+        else -> str(R.string.homelayouts_chip_tv_off)
     }
     val voice = when {
-        !voiceEnabled -> "Voice · off"
-        micActive && wakeWord -> "Listening"
-        micActive -> "Mic on"
-        else -> "Mic off"
+        !voiceEnabled -> str(R.string.homelayouts_chip_voice_off)
+        micActive && wakeWord -> str(R.string.homelayouts_chip_listening)
+        micActive -> str(R.string.homelayouts_chip_mic_on)
+        else -> str(R.string.homelayouts_chip_mic_off)
     }
     return listOf(
         StatusChip(StatusChip.Kind.LIGHTS, lights),
         StatusChip(StatusChip.Kind.TV, tvText),
-        StatusChip(StatusChip.Kind.VOICE, voice),
+        StatusChip(StatusChip.Kind.VOICE, voice, micOn = voiceEnabled && micActive),
     )
 }
 
@@ -178,15 +194,16 @@ fun connectionChips(
  * The weather line under the date when there is no forecast to show. The weather lives there only,
  * not in the strip, so with no place set this line is also the way to set one.
  */
-fun weatherMissingText(hasLocation: Boolean): String = if (hasLocation) "Weather unavailable" else "Weather · not set up"
+fun weatherMissingText(context: Context, hasLocation: Boolean): String =
+    context.getString(if (hasLocation) R.string.homelayouts_weather_unavailable else R.string.homelayouts_weather_not_set_up)
 
 /**
  * A room's state for a compact row or tile: "On 80%", "2 of 3 on", "Off", "Turning on…", or
  * "Unavailable" / "Connecting…" when it can't be switched. Never "No signal": that is for Settings.
  */
-fun roomRowState(room: Room, activity: LightActivity, linkDown: Boolean, connecting: Boolean): String = when {
-    linkDown -> if (connecting) "Connecting…" else "Unavailable"
-    room.allSilent -> "Unavailable"
+fun roomRowState(context: Context, room: Room, activity: LightActivity, linkDown: Boolean, connecting: Boolean): String = when {
+    linkDown -> context.getString(if (connecting) R.string.homelayouts_room_connecting else R.string.homelayouts_room_unavailable)
+    room.allSilent -> context.getString(R.string.homelayouts_room_unavailable)
     else -> lightStatus(room.summary, activity)
 }
 
@@ -226,17 +243,18 @@ internal class HomeModel(
     val connecting: Boolean get() = lightsStatus == DriverStatus.CONNECTING
     val lightsOn: Boolean get() = rooms.any { it.anyOn } && !linkDown
 
-    fun chips(): List<StatusChip> = connectionChips(lightsStatus, rooms, tv, tvStatus, voiceEnabled, wakeWord, micActive)
+    fun chips(context: Context): List<StatusChip> = connectionChips(context, lightsStatus, rooms, tv, tvStatus, voiceEnabled, wakeWord, micActive)
 
     /** What TalkBack says a tap on a chip does, matching [open]. */
-    fun openLabel(kind: StatusChip.Kind): String = when (kind) {
-        StatusChip.Kind.LIGHTS -> "Open lights settings"
+    @StringRes
+    fun openLabel(kind: StatusChip.Kind): Int = when (kind) {
+        StatusChip.Kind.LIGHTS -> R.string.homelayouts_open_lights_settings
         StatusChip.Kind.TV -> when {
-            showTvStrip -> "Open the remote"
-            tvButton != null -> "Turn the TV on"
-            else -> "Open TV settings"
+            showTvStrip -> R.string.homelayouts_open_remote
+            tvButton != null -> R.string.homelayouts_turn_tv_on
+            else -> R.string.homelayouts_open_tv_settings
         }
-        StatusChip.Kind.VOICE -> "Open voice settings"
+        StatusChip.Kind.VOICE -> R.string.homelayouts_open_voice_settings
     }
 
     /** What tapping a chip does: the place that explains it, or for the TV the obvious action. */
@@ -304,7 +322,7 @@ private fun ClockFirstWide(m: HomeModel, now: LocalDateTime, hasNow: Boolean) {
             }
             // Acting side: how things are, the scenes, then the rooms as a short list.
             Column(Modifier.weight(HomeGeometry.ClockFirstActing).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                ConnectionStrip(m.chips(), m::open, m::openLabel)
+                ConnectionStrip(m.chips(LocalContext.current), m::open, m::openLabel)
                 ScenesAndRooms(m)
             }
         }
@@ -321,7 +339,7 @@ private fun ClockFirstUpright(m: HomeModel, now: LocalDateTime, hasNow: Boolean)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
         m.fault?.let { fault -> FaultLine(fault) { m.onOpenSettings(fault.section) } }
         ClockFace(now, m, large = true)
-        ConnectionStrip(m.chips(), m::open, m::openLabel)
+        ConnectionStrip(m.chips(LocalContext.current), m::open, m::openLabel)
         if (hasNow) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { HappeningNow(m) }
         else TimeAndListsPane(m.graph, onOpen = m.onAgenda)
         ScenesAndRooms(m)
@@ -375,7 +393,7 @@ internal fun BandsHome(m: HomeModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            ConnectionStrip(m.chips(), m::open, m::openLabel, Modifier.weight(1f))
+            ConnectionStrip(m.chips(LocalContext.current), m::open, m::openLabel, Modifier.weight(1f))
             // With nothing on today, alarms and lists stay one quiet link away.
             if (today == 0) Box(Modifier.widthIn(max = 280.dp)) { TimeAndListsPane(m.graph, onOpen = m.onAgenda) }
         }
@@ -414,22 +432,22 @@ private fun WeatherBlock(m: HomeModel, now: LocalDateTime) {
         m.hasLocation -> WeatherUnavailable()
         else -> Box(
             Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).focusRing()
-                .clickable(role = Role.Button, onClickLabel = "Open weather settings") { m.onOpenSettings(SettingsSection.WEATHER) },
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.homelayouts_open_weather_settings)) { m.onOpenSettings(SettingsSection.WEATHER) },
             contentAlignment = Alignment.CenterStart,
-        ) { Text(weatherMissingText(hasLocation = false), style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
+        ) { Text(weatherMissingText(LocalContext.current, hasLocation = false), style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
     }
 }
 
 /** The connection strip: neutral ink, a hairline edge, the normal state in words. Never a warning colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConnectionStrip(chips: List<StatusChip>, onOpen: (StatusChip.Kind) -> Unit, clickLabel: (StatusChip.Kind) -> String, modifier: Modifier = Modifier) {
+private fun ConnectionStrip(chips: List<StatusChip>, onOpen: (StatusChip.Kind) -> Unit, clickLabel: (StatusChip.Kind) -> Int, modifier: Modifier = Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (chip in chips) {
             val icon: ImageVector = when (chip.kind) {
                 StatusChip.Kind.LIGHTS -> Icons.Outlined.Lightbulb
                 StatusChip.Kind.TV -> Icons.Default.Tv
-                StatusChip.Kind.VOICE -> if (chip.text == "Listening" || chip.text == "Mic on") Icons.Default.Mic else Icons.Default.MicOff
+                StatusChip.Kind.VOICE -> if (chip.micOn) Icons.Default.Mic else Icons.Default.MicOff
             }
             val shape = RoundedCornerShape(Dim.ControlRadius)
             Row(
@@ -438,7 +456,7 @@ private fun ConnectionStrip(chips: List<StatusChip>, onOpen: (StatusChip.Kind) -
                     .clip(shape)
                     .border(1.dp, Ink.Hairline, shape)
                     .focusRing()
-                    .clickable(role = Role.Button, onClickLabel = clickLabel(chip.kind)) { onOpen(chip.kind) }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(clickLabel(chip.kind))) { onOpen(chip.kind) }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -459,11 +477,11 @@ private fun SceneChips(m: HomeModel) {
             ChoiceChip(scene.name, scene.id == m.activeScene, { m.graph.act(scene.id, Command.Activate) }, icon = SceneIcons.forScene(scene.name), height = Dim.Touch, outlined = false)
         }
         // With the TV known to be off, the one touch path to switching it on (as in Classic's scene row).
-        m.tvButton?.let { TonalButton(Icons.Default.Tv, "TV", "Turn the TV on", it, Dim.Touch) }
+        m.tvButton?.let { TonalButton(Icons.Default.Tv, stringResource(R.string.homelayouts_tv), stringResource(R.string.homelayouts_turn_tv_on), it, Dim.Touch) }
         if (m.lightsOn || m.undoAvailable) {
             TonalButton(
                 if (m.undoAvailable) Icons.AutoMirrored.Filled.Undo else Icons.Default.PowerSettingsNew,
-                if (m.undoAvailable) "Turn lights back on" else "All lights off",
+                stringResource(if (m.undoAvailable) R.string.homelayouts_lights_back_on else R.string.homelayouts_all_lights_off),
                 null,
                 m.onAllOff,
                 Dim.Touch,
@@ -512,7 +530,8 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
     val switchable = !m.linkDown && !room.allSilent
     val on = room.anyOn && switchable
     val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
-    val state = roomRowState(room, activity, m.linkDown, m.connecting)
+    val state = roomRowState(LocalContext.current, room, activity, m.linkDown, m.connecting)
+    val openRoom = stringResource(R.string.homelayouts_open_room, room.name)
     val accent = litAccent
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.ControlRadius)
@@ -525,13 +544,13 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
             .drawBehind { if (on) drawRect(accent, size = Size(8.dp.toPx(), size.height)) }
             .voicePulse(pulse, Dim.ControlRadius)
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = "Open ${room.name}") { m.onOpenRoom(room) }
+            .clickable(role = Role.Button, onClickLabel = openRoom) { m.onOpenRoom(room) }
             .padding(start = if (stacked) 20.dp else 24.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (stacked) 8.dp else 16.dp),
     ) {
         val ink = if (switchable) Ink.Text else Ink.TextSecondary
-        val words = if (failed != null) "Didn't respond" else state
+        val words = if (failed != null) stringResource(R.string.homelayouts_room_failed) else state
         val stateInk = if (on || failed != null) Ink.Text else Ink.TextSecondary
         if (stacked) {
             // Two across: the name over its state, the picture left out so the name keeps its width.
@@ -588,7 +607,8 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
     val switchable = !m.linkDown && !room.allSilent
     val on = room.anyOn && switchable
     val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
-    val state = roomRowState(room, activity, m.linkDown, m.connecting)
+    val state = roomRowState(LocalContext.current, room, activity, m.linkDown, m.connecting)
+    val openRoom = stringResource(R.string.homelayouts_open_room, room.name)
     val accent = litAccent
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.CardRadius)
@@ -605,12 +625,14 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
             .combinedClickable(
                 enabled = switchable,
                 role = if (failed != null) Role.Button else Role.Switch,
-                onClickLabel = when {
-                    failed != null -> "Send it again"
-                    on -> "Turn off"
-                    else -> "Turn on"
-                },
-                onLongClickLabel = "Open ${room.name}",
+                onClickLabel = stringResource(
+                    when {
+                        failed != null -> R.string.homelayouts_send_again
+                        on -> R.string.homelayouts_turn_off
+                        else -> R.string.homelayouts_turn_on
+                    },
+                ),
+                onLongClickLabel = openRoom,
                 onLongClick = { m.onOpenRoom(room) },
             ) {
                 if (failed != null) m.graph.lightRequests.retry(failed.failures) else room.send(m.graph, Command.SetPower(!on))
@@ -630,8 +652,8 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
                     .size(Dim.Touch)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .focusRing()
-                    .clickable(role = Role.Button, onClickLabel = "Open ${room.name}") { m.onOpenRoom(room) }
-                    .semantics { contentDescription = "Open ${room.name}" },
+                    .clickable(role = Role.Button, onClickLabel = openRoom) { m.onOpenRoom(room) }
+                    .semantics { contentDescription = openRoom },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(32.dp)) }
         }
@@ -640,7 +662,7 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, end = 12.dp)) {
             if (switchable && failed == null) LightSwitch(on)
             Text(
-                if (failed != null) "Didn't respond · Retry" else state,
+                if (failed != null) stringResource(R.string.homelayouts_room_failed_retry) else state,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (on || failed != null) Ink.Text else Ink.TextSecondary,
                 maxLines = 1,
@@ -663,6 +685,7 @@ private fun LightSwitch(on: Boolean) {
 
 @Composable
 private fun RetryButton(name: String, onRetry: () -> Unit) {
+    val retryName = stringResource(R.string.homelayouts_retry_room, name)
     Box(
         Modifier
             .heightIn(min = Dim.Touch)
@@ -670,11 +693,11 @@ private fun RetryButton(name: String, onRetry: () -> Unit) {
             .clip(RoundedCornerShape(Dim.ControlRadius))
             .background(Ink.Raised)
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = "Send it again", onClick = onRetry)
-            .semantics { contentDescription = "Retry $name" }
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.homelayouts_send_again), onClick = onRetry)
+            .semantics { contentDescription = retryName }
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
-    ) { Text("Retry", style = MaterialTheme.typography.titleMedium, color = Ink.Text) }
+    ) { Text(stringResource(R.string.homelayouts_retry), style = MaterialTheme.typography.titleMedium, color = Ink.Text) }
 }
 
 /** The assistant's blue, once, round the row or tile it just changed (as Classic's cards do). */
