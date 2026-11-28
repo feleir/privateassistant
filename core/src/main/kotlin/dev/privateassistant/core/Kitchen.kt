@@ -5,12 +5,13 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /*
- * Built-in kitchen tools: unit conversions and cooking times, from small tables in this file. Deterministic, no
- * network, never a model's guess. Only 9 of 40 kitchen questions got a useful Wikipedia summary, and none of the
- * cooking times or conversions did (docs/MODEL-PLAN.md, "General questions with a Wikipedia lookup").
+ * Built-in kitchen tools: unit conversions, cooking times and food safety, from small tables in this file.
+ * Deterministic, no network, never a model's guess. Only 9 of 40 kitchen questions got a useful Wikipedia summary, and
+ * none of the cooking times or conversions did (docs/MODEL-PLAN.md, "General questions with a Wikipedia lookup"); no
+ * key-less online source has safe temperatures or storage times (docs/LOOKUP-SOURCES.md).
  *
- * FunctionGemma does not know these tools yet: the app registers them (AppGraph), and the next training round (data
- * v3) teaches them. Until then nothing calls them.
+ * FunctionGemma learned `convert_units` and `cooking_time` in data v3. `food_safety` is registered (AppGraph) but no
+ * model knows it yet: data v5 teaches it (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
  */
 
 /**
@@ -444,10 +445,328 @@ class CookingTimeTool(private val measurement: () -> MeasurementSystem = { Measu
     }
 }
 
+/**
+ * Food safety for common foods, from a small table: the safe inside temperature to cook or reheat a food to, how long
+ * it keeps in the fridge and the freezer, and how long it may stay out of the fridge. Every fact is the US government's
+ * (public domain), read from this Mac on 28 November 2026. The official pages refused automated requests (HTTP 403), so
+ * they were read from the Internet Archive's copies of 23 November 2026:
+ * - **Temperatures:** USDA FSIS, "Safe Minimum Internal Temperature Chart",
+ *   https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart
+ *   (last updated 14 April 2025), and its fuller copy at FoodSafety.gov, "Cook to a Safe Minimum Internal Temperature",
+ *   https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures (last reviewed 21 November 2024):
+ *   egg dishes, rabbit and venison, poultry sausage, and the visual checks for fish, shellfish and eggs. Reheating
+ *   leftovers and the 2-hour rule: USDA FSIS, "Leftovers and Food Safety",
+ *   https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety
+ *   (last updated 31 July 2020). The °C are FoodSafety.gov's own conversions, rounded (FSIS gives 62.8 °C for 145 °F).
+ * - **Storage times:** USDA FoodKeeper data, https://www.fsis.usda.gov/shared/data/EN/foodkeeper.json (data version
+ *   128; listed at https://catalog.data.gov/dataset/fsis-foodkeeper-data, CC0, updated 22 January 2025; the Archive's
+ *   copy of 2 July 2025). Fridge times are at 4 °C (40 °F) or below, from purchase for raw foods. Freezer times are
+ *   for quality only: food kept frozen at -18 °C (0 °F) stays safe indefinitely (FoodSafety.gov, "Cold Food Storage
+ *   Chart", https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts, last reviewed 19 September 2023).
+ *   Where FoodKeeper has two rows for one food, the table takes the row with the shorter fridge time: cooked rice is
+ *   "leftovers without meat (such as cooked vegetables, rice or potatoes)", 3 to 4 days, not "cooked rice", 4 to 6
+ *   days; live mussels, clams and oysters 1 to 2 days, not 5 to 10. FoodKeeper has no opened-milk time, only the
+ *   carton's date, and that is what is said.
+ *
+ * Only the units follow the household's [MeasurementSystem]; the facts stay the USDA's. Where UK guidance differs
+ * (Food Standards Agency, "Cooking your food" and "How to chill, freeze and defrost food safely", gov.uk, read 28
+ * November 2026): the FSA checks doneness as steaming hot, with the middle at 70 °C for 2 minutes or 75 °C for 30
+ * seconds, rather than one temperature per food; it says reheat leftovers only once, eat them within 2 days (48 hours),
+ * and cook pork and burgers through (only whole cuts of beef and lamb may be pink). These answers say the USDA's
+ * 74 °C, 3 to 4 days and 63 °C for pork; a UK or EU language pack may want the FSA's facts instead (an owner's call).
+ *
+ * Every spoken sentence and alias is in this object, so it can move to the English language pack (docs/I18N-PLAN.md).
+ * FoodKeeper is also published in Spanish (https://www.fsis.usda.gov/shared/data/ES/foodkeeper.json, not read), for a
+ * Spanish pack. Each measure is written "[metric|US]" as in [CookingTimes].
+ */
+object FoodSafety {
+    /** What a question can be about, as the tool's `about` enum declares them. */
+    val QUESTIONS = listOf("temperature", "fridge", "freezer", "left_out")
+
+    /** Words for a question that normalise a value the model gave ("refrigerator" is the fridge). */
+    private val QUESTION_ALIASES = mapOf(
+        "temp" to "temperature", "temperatures" to "temperature", "cooking" to "temperature", "cook" to "temperature", "cooked" to "temperature",
+        "reheat" to "temperature", "reheating" to "temperature", "internal temperature" to "temperature", "safe temperature" to "temperature",
+        "refrigerator" to "fridge", "refrigerated" to "fridge", "chilled" to "fridge", "in the fridge" to "fridge",
+        "frozen" to "freezer", "freeze" to "freezer", "freezing" to "freezer", "in the freezer" to "freezer",
+        "left out" to "left_out", "out" to "left_out", "room temperature" to "left_out", "sitting out" to "left_out", "counter" to "left_out", "out of the fridge" to "left_out",
+    )
+
+    /**
+     * One food: [name] as spoken in the general sentences, then a sentence per question, each null when the sources
+     * have nothing. [leftOut] is the 2-hour rule ([twoHours]) unless the food has its own sentence or none.
+     */
+    class Food(
+        val key: String,
+        val name: String,
+        val aliases: Set<String>,
+        val temperature: String?,
+        val fridge: String?,
+        val freezer: String?,
+        val leftOut: String? = twoHours(name),
+    )
+
+    /** [fahrenheit] as "[metric|US]": FoodSafety.gov's °C, rounded (145 °F is 63 °C, 160 °F 71 °C, 165 °F 74 °C). */
+    private fun t(fahrenheit: Int): String {
+        val celsius = ((fahrenheit - 32) * 5.0 / 9).roundToLong()
+        return "[$celsius degrees Celsius|$fahrenheit degrees Fahrenheit]"
+    }
+
+    private val POULTRY = t(165)
+    private val WHOLE_CUT = t(145)
+    private val MINCED = t(160)
+    private val REHEAT = t(165)
+    private const val REST = "then let the meat rest for at least 3 minutes"
+    private const val FISH = "or until it is no longer see-through and flakes easily with a fork"
+
+    /** USDA FSIS: perishable food goes in the fridge within 2 hours, 1 hour above 90 °F; otherwise thrown away. */
+    private fun twoHours(name: String) =
+        "Don't leave $name out of the fridge for more than 2 hours, or 1 hour when it's above ${t(90)}. Throw away any left out longer."
+
+    private fun reheat(what: String) = "Reheat $what to $REHEAT all the way through."
+
+    val foods = listOf(
+        // Poultry: 165 °F (FSIS). FoodKeeper: raw 1 to 2 days; frozen pieces 9 months, whole birds 12, ducks 6.
+        Food(
+            "chicken", "raw chicken", setOf("raw chicken", "chicken breast", "chicken breasts", "chicken thighs", "chicken legs", "chicken wings", "chicken pieces", "poultry"),
+            "Cook chicken to $POULTRY in the thickest part.", "Raw chicken keeps 1 to 2 days in the fridge.", "Raw chicken pieces keep 9 months in the freezer for best quality.",
+        ),
+        Food(
+            "whole_chicken", "raw chicken", setOf("whole chicken", "a whole chicken"),
+            "Cook a whole chicken to $POULTRY in the thickest part of the thigh.", "A raw whole chicken keeps 1 to 2 days in the fridge.", "A raw whole chicken keeps a year in the freezer for best quality.",
+        ),
+        Food(
+            "turkey", "raw turkey", setOf("whole turkey", "turkey breast", "raw turkey"),
+            "Cook turkey to $POULTRY in the thickest part.", "Raw turkey keeps 1 to 2 days in the fridge.", "A raw whole turkey keeps a year in the freezer for best quality, turkey pieces 9 months.",
+        ),
+        Food(
+            "duck", "raw duck", setOf("goose", "duck breast", "raw duck"),
+            "Cook duck and goose to $POULTRY inside.", "Raw duck keeps 1 to 2 days in the fridge.", "Raw duck keeps 6 months in the freezer for best quality.",
+        ),
+        Food(
+            "ground_poultry", "minced chicken or turkey", setOf("ground poultry", "ground chicken", "ground turkey", "minced chicken", "minced turkey", "chicken mince", "turkey mince", "chicken burgers", "turkey burgers"),
+            "Cook minced chicken or turkey to $POULTRY all the way through.", "Raw minced chicken or turkey keeps 1 to 2 days in the fridge.", "Raw minced chicken or turkey keeps 3 to 4 months in the freezer for best quality.",
+        ),
+        Food(
+            "stuffing", "stuffing", setOf("dressing"),
+            "Stuffing cooked inside a bird must reach $POULTRY in its middle.", null, null,
+        ),
+        // Ground meat and sausage: 160 °F (FSIS; poultry sausage 165 °F, FoodSafety.gov). FoodKeeper: raw 1 to 2 days.
+        Food(
+            "ground_meat", "minced meat", setOf("ground meat", "minced", "mince", "minced meat", "minced beef", "beef mince", "ground beef", "ground pork", "ground lamb", "pork mince", "lamb mince", "burgers", "burger", "hamburger", "hamburgers", "meatballs"),
+            "Cook minced meat, burgers and meatballs to $MINCED all the way through.", "Raw minced meat keeps 1 to 2 days in the fridge.", "Raw minced meat keeps 3 to 4 months in the freezer for best quality.",
+        ),
+        Food(
+            "sausages", "raw sausages", setOf("sausage", "raw sausages", "bangers"),
+            "Cook raw sausages to $MINCED inside, or $POULTRY for chicken or turkey sausages.", "Raw sausages keep 1 to 2 days in the fridge.", "Raw sausages keep 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "game", "rabbit or venison", setOf("rabbit", "venison", "deer"),
+            "Cook rabbit and venison to $MINCED inside.", null, null,
+        ),
+        // Steaks, chops and roasts: 145 °F and a 3-minute rest (FSIS). FoodKeeper: raw 3 to 5 days, frozen 4 to 12 months.
+        Food(
+            "beef", "raw beef", setOf("steak", "steaks", "beef steak", "roast beef", "beef joint", "joint of beef", "raw beef"),
+            "Cook beef steaks, chops and roasts to $WHOLE_CUT inside, $REST.", "Raw beef steaks and roasts keep 3 to 5 days in the fridge.", "Raw beef keeps 4 to 12 months in the freezer for best quality.",
+        ),
+        Food(
+            "lamb", "raw lamb", setOf("lamb chops", "leg of lamb", "lamb joint", "lamb steaks", "raw lamb"),
+            "Cook lamb steaks, chops and roasts to $WHOLE_CUT inside, $REST.", "Raw lamb keeps 3 to 5 days in the fridge.", "Raw lamb keeps 4 to 12 months in the freezer for best quality.",
+        ),
+        Food(
+            "pork", "raw pork", setOf("pork chops", "pork chop", "pork loin", "pork joint", "roast pork", "pork tenderloin", "pork ribs", "ribs", "raw pork"),
+            "Cook pork steaks, chops and roasts to $WHOLE_CUT inside, $REST.", "Raw pork keeps 3 to 5 days in the fridge.", "Raw pork keeps 4 to 12 months in the freezer for best quality.",
+        ),
+        Food(
+            "raw_ham", "raw ham", setOf("raw ham", "uncooked ham", "fresh ham", "gammon", "gammon joint", "gammon steak"),
+            "Cook raw ham or gammon to $WHOLE_CUT inside, $REST.", "Uncooked ham or gammon keeps 1 week in the fridge.", "Uncooked ham or gammon keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "ham", "cooked ham", setOf("cooked ham", "sliced ham", "precooked ham", "spiral ham"),
+            "Reheat a cooked ham to $REHEAT; one packaged in a USDA-inspected plant needs only ${t(140)}.", "Sliced cooked ham keeps 3 to 4 days in the fridge, a whole cooked ham 1 week.", "Cooked ham keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "bacon", "bacon", setOf("rashers", "streaky bacon"),
+            null, "Bacon keeps 1 week in the fridge, opened or not.", "Bacon keeps 1 month in the freezer for best quality.",
+        ),
+        Food(
+            "deli_meat", "sliced deli meat", setOf("deli meat", "deli meats", "lunch meat", "luncheon meat", "cold cuts", "cooked meats", "sliced meat"),
+            null, "Sliced deli meat keeps 3 to 5 days in the fridge once opened or sliced at the counter, an unopened pack 2 weeks.", "Deli meat keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        // Fish 145 °F or flaking; shellfish by sight (FoodSafety.gov). FoodKeeper: raw 1 to 2 days; lean 6 to 8 months frozen, fatty 2 to 3.
+        Food(
+            "fish", "raw fish", setOf("white fish", "cod", "haddock", "hake", "plaice", "sole", "halibut", "pollock", "tilapia", "sea bass", "raw fish", "fish fillet"),
+            "Cook fish to $WHOLE_CUT inside, $FISH.", "Raw fish keeps 1 to 2 days in the fridge.", "Raw white fish such as cod keeps 6 to 8 months in the freezer for best quality.",
+        ),
+        Food(
+            "salmon", "raw salmon", setOf("salmon fillet", "tuna", "mackerel", "trout", "oily fish", "fatty fish", "raw salmon"),
+            "Cook salmon and other oily fish to $WHOLE_CUT inside, $FISH.", "Raw salmon keeps 1 to 2 days in the fridge.", "Raw salmon and other oily fish keep 2 to 3 months in the freezer for best quality.",
+        ),
+        Food(
+            "prawns", "raw prawns", setOf("prawn", "shrimp", "shrimps", "king prawns", "lobster", "crab", "scallops", "shellfish"),
+            "Cook prawns, lobster, crab and scallops until the flesh is pearly or white and opaque.", "Raw prawns keep 1 to 3 days in the fridge.", "Raw prawns keep 6 to 18 months in the freezer for best quality.",
+        ),
+        Food(
+            "mussels", "live mussels", setOf("mussel", "clams", "oysters", "cockles"),
+            "Cook mussels, clams and oysters until their shells open.", "Live mussels, clams and oysters keep 1 to 2 days in the fridge.", "Mussels, clams and oysters keep 2 to 3 months in the freezer for best quality.",
+        ),
+        // Eggs: firm, egg dishes 160 °F (FoodSafety.gov). FoodKeeper: in shell 3 to 5 weeks; beaten, frozen 12 months.
+        Food(
+            "eggs", "eggs", setOf("egg", "raw eggs", "fresh eggs", "an egg"),
+            "Cook eggs until the yolk and white are firm, and egg dishes to $MINCED.", "Eggs keep 3 to 5 weeks in the fridge, in their shells.", "Don't freeze eggs in their shells. Beaten, they keep 12 months in the freezer.",
+        ),
+        Food(
+            "hard_boiled_eggs", "hard-boiled eggs", setOf("hard boiled eggs", "hard-boiled egg", "hard boiled egg", "boiled eggs", "boiled egg"),
+            null, "Hard-boiled eggs keep 1 week in the fridge.", "Don't freeze hard-boiled eggs.",
+        ),
+        Food(
+            "egg_dishes", "egg dishes", setOf("egg dish", "quiche", "frittata", "omelette", "omelet", "scrambled eggs"),
+            "Cook egg dishes such as quiche and frittata to $MINCED in the middle.", "Egg dishes keep 3 to 4 days in the fridge.", "Egg dishes keep 2 to 3 months in the freezer for best quality.",
+        ),
+        // Cooked food: reheat to 165 °F, sauces and soups to a rolling boil (FSIS). FoodKeeper's leftover rows.
+        Food(
+            "leftovers", "leftovers", setOf("leftover", "cooked food", "cooked meat", "takeaway", "takeout", "left overs", "cooked leftovers"),
+            "Reheat leftovers to $REHEAT all the way through, and bring sauces, soups and gravy to a rolling boil.", "Leftovers keep 3 to 4 days in the fridge.", "Leftovers with meat, fish or egg keep 2 to 3 months in the freezer for best quality.",
+        ),
+        Food(
+            "cooked_chicken", "cooked chicken", setOf("cooked chicken", "roasted chicken leftovers", "rotisserie chicken", "chicken leftovers", "cooked turkey", "leftover chicken"),
+            reheat("cooked chicken"), "Cooked chicken keeps 3 to 4 days in the fridge.", "Cooked chicken keeps 4 to 6 months in the freezer for best quality.",
+        ),
+        Food(
+            "cooked_rice", "cooked rice", setOf("cooked rice", "rice", "leftover rice", "fried rice"),
+            reheat("cooked rice"), "Cooked rice keeps 3 to 4 days in the fridge.", "Cooked rice keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "cooked_pasta", "cooked pasta", setOf("cooked pasta", "pasta", "leftover pasta", "spaghetti", "noodles"),
+            reheat("cooked pasta"), "Cooked pasta keeps 3 to 5 days in the fridge.", "Cooked pasta keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "cooked_fish", "cooked fish", setOf("cooked fish", "leftover fish", "cooked salmon", "cooked prawns", "cooked shellfish"),
+            reheat("cooked fish"), "Cooked fish keeps 3 to 4 days in the fridge.", "Cooked fish keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "cooked_vegetables", "cooked vegetables", setOf("cooked vegetables", "cooked veg", "cooked potatoes", "mashed potatoes", "mash", "roast potatoes"),
+            reheat("cooked vegetables"), "Cooked vegetables and potatoes keep 3 to 4 days in the fridge.", "Cooked vegetables and potatoes keep 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "soup", "soup", setOf("soups", "stew", "stews"),
+            "Reheat soups and stews to a rolling boil.", "Soups and stews keep 3 to 4 days in the fridge.", "Soups and stews keep 2 to 3 months in the freezer for best quality.",
+        ),
+        Food(
+            "casserole", "casseroles", setOf("casseroles", "lasagne", "lasagna", "pasta bake", "shepherd's pie", "cottage pie"),
+            "Cook casseroles to $REHEAT in the middle, and reheat them to the same.", "Casseroles keep 3 to 4 days in the fridge.", null,
+        ),
+        Food(
+            "pizza", "pizza", setOf("leftover pizza", "pizza slices"),
+            reheat("leftover pizza"), "Leftover pizza keeps 3 to 4 days in the fridge.", "Leftover pizza keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        // Dairy and bread (FoodKeeper).
+        Food(
+            "milk", "milk", setOf("opened milk", "semi skimmed milk", "skimmed milk", "whole milk", "a pint of milk"),
+            null, "Keep milk in the fridge and use it by the date on the carton.", "Milk keeps 3 months in the freezer for best quality.",
+        ),
+        Food(
+            "butter", "butter", setOf("salted butter", "unsalted butter"),
+            null, "Butter keeps 1 to 2 months in the fridge.", "Butter keeps 6 to 9 months in the freezer for best quality.", leftOut = null,
+        ),
+        Food(
+            "hard_cheese", "hard cheese", setOf("cheese", "cheddar", "parmesan", "swiss cheese", "block of cheese"),
+            null, "Hard cheese such as cheddar keeps 6 months in the fridge unopened, and 3 to 4 weeks once opened.", "Hard cheese keeps 6 months in the freezer for best quality.", leftOut = null,
+        ),
+        Food(
+            "soft_cheese", "soft cheese", setOf("brie", "camembert", "goat's cheese", "goats cheese", "goat cheese"),
+            null, "Soft cheese such as brie keeps 1 to 2 weeks in the fridge.", "Soft cheese keeps 6 months in the freezer for best quality.",
+        ),
+        Food(
+            "yogurt", "yogurt", setOf("yoghurt", "yogurts", "yoghurts"),
+            null, "Yogurt keeps 1 to 2 weeks in the fridge.", "Yogurt keeps 1 to 2 months in the freezer for best quality.",
+        ),
+        Food(
+            "bread", "bread", setOf("loaf", "a loaf", "sliced bread", "rolls", "bread rolls"),
+            null, "Shop-bought bread keeps 2 to 3 weeks in the fridge.", "Bread keeps 3 to 5 months in the freezer for best quality.",
+            leftOut = "Shop-bought bread keeps 14 to 18 days at room temperature.",
+        ),
+    )
+
+    /** The keys, in the order the tool declares them. */
+    val keys: List<String> = foods.map { it.key }
+
+    fun find(name: String?): Food? {
+        val n = name?.trim()?.lowercase()?.replace('_', ' ')?.takeIf { it.isNotEmpty() } ?: return null
+        return foods.firstOrNull { it.key.replace('_', ' ') == n } ?: foods.firstOrNull { n in it.aliases }
+    }
+
+    /** [about] as one of [QUESTIONS], or null when it is none of them (then everything known is said). */
+    fun question(about: String?): String? {
+        val a = about?.trim()?.lowercase()?.replace('-', ' ')?.takeIf { it.isNotEmpty() } ?: return null
+        return a.replace(' ', '_').takeIf { it in QUESTIONS } ?: QUESTION_ALIASES[a]
+    }
+
+    /** What [food] has for [question], in [system]'s measures; null when the table has nothing. */
+    fun sentence(food: Food, question: String, system: MeasurementSystem): String? {
+        val s = when (question) {
+            "temperature" -> food.temperature
+            "fridge" -> food.fridge
+            "freezer" -> food.freezer
+            else -> food.leftOut
+        } ?: return null
+        return MEASURE.replace(s) { m -> m.groupValues[if (system == MeasurementSystem.US) 2 else 1] }
+    }
+
+    /** With no question: the temperature, then the fridge and freezer times, as far as the table has them. */
+    fun everything(food: Food, system: MeasurementSystem): String =
+        listOf("temperature", "fridge", "freezer").mapNotNull { sentence(food, it, system) }.joinToString(" ")
+
+    /** The sentences for what the table lacks. */
+    fun missing(food: Food, question: String): String = when (question) {
+        "temperature" -> "I don't have a safe cooking temperature for ${food.name}."
+        "fridge" -> "I don't have a fridge time for ${food.name}."
+        "freezer" -> "I don't have a freezer time for ${food.name}."
+        else -> "I don't have a time out of the fridge for ${food.name}."
+    }
+
+    fun unknownFood(asked: String) =
+        "I don't have food safety advice for $asked. I know meat, poultry, fish, eggs, leftovers, dairy and bread."
+
+    const val WHICH_FOOD = "Which food do you mean?"
+
+    private val MEASURE = Regex("""\[([^|\]]+)\|([^]]+)]""")
+}
+
+/** Safe cooking temperatures and storage times ([FoodSafety]), with temperatures in the household's [measurement]. */
+class FoodSafetyTool(private val measurement: () -> MeasurementSystem = { MeasurementSystem.METRIC }) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Food safety from a built-in USDA table: the safe inside temperature to cook or reheat a food to, how long it " +
+            "keeps in the fridge or the freezer, and how long it may stay out of the fridge.",
+        schema {
+            string("food", "The food", required = true, enum = FoodSafety.keys)
+            string(
+                "about",
+                "What is asked: temperature (cooking or reheating), fridge, freezer, or left_out (out of the fridge); leave out when it is not said",
+                enum = FoodSafety.QUESTIONS,
+            )
+        },
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val asked = args.str("food") ?: return ToolResult(false, FoodSafety.WHICH_FOOD)
+        val food = FoodSafety.find(asked) ?: return ToolResult(false, FoodSafety.unknownFood(asked))
+        val system = measurement()
+        val question = FoodSafety.question(args.str("about")) ?: return ToolResult(true, FoodSafety.everything(food, system))
+        val sentence = FoodSafety.sentence(food, question, system) ?: return ToolResult(false, FoodSafety.missing(food, question))
+        return ToolResult(true, sentence)
+    }
+
+    companion object {
+        const val NAME = "food_safety"
+    }
+}
+
 /** The kitchen tools, as the app registers them, reading the household's [measurement] at each call. */
 object KitchenTools {
     fun all(measurement: () -> MeasurementSystem = { MeasurementSystem.METRIC }): List<Tool> =
-        listOf(ConvertUnitsTool(measurement), CookingTimeTool(measurement))
+        listOf(ConvertUnitsTool(measurement), CookingTimeTool(measurement), FoodSafetyTool(measurement))
 }
 
 private fun String.cap(): String = replaceFirstChar { it.uppercase() }

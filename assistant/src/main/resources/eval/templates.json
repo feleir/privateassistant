@@ -6965,6 +6965,196 @@
   "expectNothing": true
  },
  {
+  "category": "kitchen",
+  "say": "what temperature does pork need to reach inside",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "pork",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what's the safe temperature for burgers",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "ground_meat",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what internal temperature should salmon reach",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "salmon",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how hot should leftovers be when I reheat them",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "leftovers",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "is raw chicken still ok after two days in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "chicken",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long does cooked rice keep in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_rice",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long do eggs last in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "eggs",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long is opened milk good for in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "milk",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many days does leftover pizza keep in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "pizza",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long can I keep mince in the freezer",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "ground_meat",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long will soup keep in the freezer",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "soup",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "can I leave cooked rice out overnight",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_rice",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "I've put the chicken in the freezer",
+  "expectNothing": true
+ },
+ {
+  "category": "kitchen",
+  "say": "is it safe to eat raw cookie dough",
+  "expectNothing": true
+ },
+ {
   "category": "except",
   "say": "turn off every light apart from the kitchen",
   "expect": [

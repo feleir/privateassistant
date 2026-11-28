@@ -245,6 +245,28 @@ The ask-and-nothing losses are questions or declines now passed on to the langua
 `TvNamedLightsTest` ("turn off the TV lights" is the TV group's lights). Two variants that also added acknowledgement
 templates were trained and discarded: each moved "dim the lamp" below the threshold.
 
+### Food-safety questions (for iteration 13; not trained yet, 28 November)
+
+FunctionGemma learns a third kitchen tool, `food_safety`, in data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5
+(pending)"). Its questions are about safe cooking temperatures and how long food keeps in the fridge, in the freezer
+or left out. The kitchen tools were handled the same way: the command model has **no kitchen intent** and must
+pass these questions on as `other`. Iteration 12 passes on all 48 whole questions tried, including the 14 new
+built-in cases: none was read as a timer, the weather, a list or a light. `FoodSafetyUnderstandingTest` keeps 20 of
+them, none of which is a built-in case or a template. "Defrost the freezer" stays a to-do item, as its templates say.
+**Terse phrasings are the gap:** of 32 short ones tried, 6 were answered as the weather, with the food taken as the
+place: "safe temperature for a burger", "safe temperature for chicken", "safe temperature for turkey", "safe
+temperature for salmon", "temperature for pork" and "pork temperature". The other 26 were passed on ("how hot should
+chicken be", "chicken temperature", "rice in the fridge").
+
+For the next round, `templates.FOOD_SAFETY_OTHER` (13 templates: "how long does X keep in the fridge", "what
+temperature should X be cooked to", "is it safe to reheat X", "can I leave X out overnight", and the terse "safe
+temperature for X" and "X temperature"…) gives 600 `other`
+sentences. Like `EXCEPT_OTHER`, they are **added on top from their own random stream** (`generate.py`,
+`FOOD_SAFETY_COUNT`, seed + 13), so every other sentence stays the same, and `FOOD_SAFETY_COUNT = 0` gives iteration
+12's data exactly. They are there so that "fridge", "freezer", "temperature" and "how long" stay `other` as the timer,
+weather and list templates grow. Measure that round on the built-in cases (now 483 templates) and the usual sets
+before shipping. Adding templates has moved unrelated commands before ("dim the lamp", iteration 12).
+
 ### Lights named like the TV (iteration 11, 27 November)
 
 **Report.** "Turn off the TV lights" sometimes turned off the TV. The owner's home has a Casambi group and

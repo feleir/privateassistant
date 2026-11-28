@@ -173,8 +173,9 @@ class AppGraph(context: Context) {
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers, timeAndLists.agenda), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
-            // Unit conversions and cooking times (core/Kitchen.kt). The command model does not call them; FunctionGemma
-            // v3 (ModelCatalog.COMMAND) learned them in data v3, so the short prompt, which names no tools, does not list them.
+            // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
+            // FunctionGemma learned the first two in data v3 and learns food_safety in data v5, so the short prompt, which
+            // names no tools, does not list them. All three only answer: they change nothing in the home.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 

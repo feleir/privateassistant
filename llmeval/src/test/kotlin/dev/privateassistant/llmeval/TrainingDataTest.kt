@@ -112,13 +112,46 @@ class TrainingDataTest {
         repeat(80) {
             val (devices, config) = gen.home()
             for (ex in gen.examples(devices, config)) for (call in ex.calls) {
-                if (call.name != "convert_units" && call.name != "cooking_time") continue
+                if (call.name !in setOf("convert_units", "cooking_time", "food_safety")) continue
                 val result = kotlinx.coroutines.runBlocking { tools.invoke(call) }
                 assertTrue(result.ok, "${ex.say} -> $call: ${result.message}")
                 checked++
             }
         }
         assertTrue(checked > 200, "checked $checked")
+    }
+
+    /**
+     * Data v5: `food_safety`, which no model knows yet. Every food of the table and every question (and none) is taught,
+     * each call is one the tool answers, and the questions a tool now answers are no longer `chat`.
+     */
+    @Test
+    fun foodSafetyTeachesEveryFoodAndQuestionAndTheToolAnswersThem() {
+        val gen = TrainingData(Random(29))
+        val tool = dev.privateassistant.core.FoodSafetyTool()
+        val foods = HashSet<String>()
+        val abouts = HashSet<String?>()
+        var calls = 0
+        repeat(300) {
+            val (devices, config) = gen.home()
+            for (ex in gen.examples(devices, config)) {
+                if (ex.kind == "recipe" || ex.kind == "general" || ex.kind == "knowledge") {
+                    assertTrue(listOf("reheat", "freeze", "fridge", "temperature should").none { it in ex.say }, "a tool answers \"${ex.say}\" now")
+                }
+                for (call in ex.calls) {
+                    if (call.name != "food_safety") continue
+                    assertEquals("food_safety", ex.kind)
+                    val result = kotlinx.coroutines.runBlocking { tool.invoke(call.args) }
+                    assertTrue(result.ok, "${ex.say} -> $call: ${result.message}")
+                    foods += call.args.str("food")!!
+                    abouts += call.args.str("about")
+                    calls++
+                }
+            }
+        }
+        assertEquals(dev.privateassistant.core.FoodSafety.keys.toSet(), foods)
+        assertEquals(dev.privateassistant.core.FoodSafety.QUESTIONS.toSet() + setOf(null), abouts)
+        assertTrue(calls > 400, "checked $calls")
     }
 
     @Test

@@ -300,7 +300,7 @@ class KitchenTest {
         val foods = t.parameters["properties"]!!.jsonObject["food"]!!.jsonObject["enum"]!!.jsonArray.map { (it as JsonPrimitive).content }
         assertEquals(CookingTimes.keys, foods)
         assertEquals(listOf("food"), (t.parameters["required"] as JsonArray).map { it.jsonPrimitive.content })
-        assertEquals(listOf("convert_units", "cooking_time"), KitchenTools.all().map { it.spec.name })
+        assertEquals(listOf("convert_units", "cooking_time", "food_safety"), KitchenTools.all().map { it.spec.name })
     }
 
     @Test

@@ -18,6 +18,8 @@ import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.ConvertUnitsTool
 import dev.privateassistant.core.CookingTimeTool
+import dev.privateassistant.core.FoodSafety
+import dev.privateassistant.core.FoodSafetyTool
 import dev.privateassistant.core.Ingredients
 import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.Device
@@ -692,6 +694,7 @@ class TrainingData(private val random: Random) {
         out += doNothingV3(lights, groups, scenes, hasTv)
         // Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
         out += tvNamedLights(devices)
+        out += foodSafety()
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -1658,6 +1661,168 @@ class TrainingData(private val random: Random) {
         Triple("lentils", null, "red lentils"), Triple("lentils", null, "lentils"),
     )
 
+    // ---- data v5: food safety ------------------------------------------------------
+
+    /**
+     * Data v5: [FoodSafetyTool] (`food_safety`), which no model knows yet. The food is the table's key whatever it is
+     * called ("mince", "ground beef" and "burgers" are `ground_meat`; bare "chicken" is raw chicken, "rice" cooked rice);
+     * `about` only when the words say it: how hot to cook or reheat (`temperature`, also "is it safe to eat pink pork",
+     * "how do I know when chicken is cooked"), the fridge, the freezer, or out of the fridge (`left_out`). "How long do
+     * leftovers keep" with no place is the fridge. Asked for "food safety tips" with nothing more, `about` is left out
+     * and the tool says all it knows. Next to them: a food the table lacks gets a spoken `ask(...)` sentence, never
+     * another food; remarks about the fridge are `none`; "how long does chicken take" stays `cooking_time`.
+     */
+    private fun foodSafety(): List<Example> {
+        val out = ArrayList<Example>()
+        fun call(food: String, about: String?) = listOf(ToolCall(FoodSafetyTool.NAME, jsonArgs("food" to food, "about" to about)))
+        repeat(if (random.nextBoolean()) 3 else 2) {
+            val r = random.nextInt(100)
+            val about = when {
+                r < 30 -> "temperature"
+                r < 60 -> "fridge"
+                r < 80 -> "freezer"
+                r < 92 -> "left_out"
+                else -> null
+            }
+            val candidates = safetyFoods.filter { (key, _) ->
+                val food = FoodSafety.find(key)!!
+                when (about) {
+                    "temperature" -> food.temperature != null
+                    "fridge" -> food.fridge != null
+                    "freezer" -> food.freezer != null
+                    "left_out" -> food.leftOut != null && key != "bread"
+                    else -> true
+                }
+            }
+            val (key, forms) = candidates.pick()
+            val f = forms.pick()
+            val plural = f.endsWith("s") && !f.endsWith("ss")
+            val does = if (plural) "do" else "does"
+            val isAre = if (plural) "are" else "is"
+            val thatHas = if (plural) "that have" else "that's"
+            val itHas = if (plural) "they've" else "it's"
+            val itIs = if (plural) "they're" else "it's"
+            val cooked = key.startsWith("cooked_") || key in setOf("leftovers", "soup", "casserole", "pizza", "ham")
+            val say = when (about) {
+                "temperature" -> if (cooked) listOf(
+                    "is it safe to reheat $f", "can I reheat $f", "how hot should I reheat $f", "what temperature should I reheat $f to",
+                    "how do I reheat $f safely", "can you reheat $f", "what temperature should reheated $f reach", "how hot does reheated $f need to be",
+                    "is it ok to warm up $f again", "what's the safe temperature for reheating $f",
+                ).pick() else (listOf(
+                    "what temperature should $f be cooked to", "what's the safe temperature for $f", "how hot $does $f need to be inside",
+                    "what internal temperature should $f reach", "safe internal temperature for $f", "what should the thermometer say for $f",
+                    "how do I know when $f $isAre cooked through", "what temperature do I cook $f to", "how hot should $f be in the middle",
+                    "what's the minimum temperature for $f", "what temperature makes $f safe to eat", "how do I know $f $isAre safe to eat",
+                ) + if (key in setOf("chicken", "pork", "ground_meat", "ground_poultry", "sausages", "turkey")) listOf(
+                    "is it safe to eat $f that $isAre a bit pink", "can I eat $f if $itIs still pink", "$isAre pink $f safe", "is it ok if $f $isAre pink in the middle",
+                ) else emptyList()).pick()
+                "fridge" -> (listOf(
+                    "how long $does $f keep in the fridge", "how long $isAre $f good for in the fridge", "how many days $does $f last in the fridge",
+                    "how long can I keep $f in the fridge", "how long will $f last in the fridge", "$isAre $f still ok after three days in the fridge",
+                    "$isAre $f still good after a week in the fridge", "how long can $f stay in the fridge", "when $does $f go off in the fridge",
+                    "how long $isAre $f safe in the fridge", "is it safe to eat $f $thatHas been in the fridge for four days", "how long $does $f last in the refrigerator",
+                ) + if (key != "bread" && key != "butter") listOf("how long $does $f keep", "how long $does $f last", "how long $isAre $f good for") else emptyList()).pick()
+                "freezer" -> listOf(
+                    "how long can I freeze $f", "how long $does $f keep in the freezer", "how long $isAre frozen $f good for", "can I freeze $f",
+                    "how long will $f last in the freezer", "$isAre $f still ok after six months in the freezer", "how long can $f stay frozen",
+                    "is it safe to eat $f $thatHas been frozen for a year", "how long can I keep $f in the freezer", "is it ok to freeze $f",
+                ).pick()
+                "left_out" -> listOf(
+                    "can I leave $f out overnight", "how long can $f sit out", "is it safe to eat $f left out overnight", "how long can $f be left out of the fridge",
+                    "$isAre $f ok after being left out all night", "how long can $f stay at room temperature", "can $f be left out",
+                    "$isAre $f safe if $itHas been out for a few hours", "how long can I leave $f on the counter", "$does $f need to go in the fridge straight away",
+                ).pick()
+                else -> listOf(
+                    "food safety tips for $f", "how do I handle $f safely", "food safety advice for $f", "tell me how to keep $f safe",
+                    "what do I need to know about $f and food safety", "is there any food safety advice for $f",
+                ).pick()
+            }
+            out += Example("food_safety", say, call(key, about))
+        }
+        // Everyday wordings, several of which were `chat` until v5.
+        if (random.nextInt(3) == 0) {
+            val (food, about, say) = listOf(
+                Triple("chicken", "temperature", "how do I know when chicken is cooked"), Triple("cooked_rice", "freezer", "can I freeze cooked rice"),
+                Triple("cooked_rice", "temperature", "is it safe to reheat rice"), Triple("cooked_rice", "left_out", "is it ok to eat rice that was left out overnight"),
+                Triple("chicken", "temperature", "is chicken safe if it's a little pink in the middle"), Triple("pork", "temperature", "can pork be a bit pink"),
+                Triple("ground_meat", "temperature", "can I eat a burger medium rare"), Triple("leftovers", "fridge", "how long do leftovers last"),
+                Triple("leftovers", "freezer", "how long can I keep leftovers frozen"), Triple("eggs", "fridge", "do eggs go off in the fridge"),
+                Triple("milk", "fridge", "how long is milk good for once it's opened"), Triple("ground_meat", "fridge", "I bought mince on Monday, is it still ok in the fridge"),
+                Triple("chicken", "freezer", "is chicken that's been in the freezer for a year safe"), Triple("turkey", "temperature", "what temperature should the turkey be when it's done"),
+                Triple("soup", "temperature", "how do I reheat soup safely"), Triple("cooked_chicken", "fridge", "how long will a roast chicken keep in the fridge once it's cooked"),
+                Triple("hard_boiled_eggs", "fridge", "how long do boiled eggs keep"), Triple("fish", "temperature", "how do I know when fish is cooked"),
+                Triple("salmon", "fridge", "fresh salmon, how long in the fridge"), Triple("beef", "temperature", "what temperature is a steak safe at"),
+                Triple("casserole", "fridge", "how long will the lasagne keep in the fridge"), Triple("pizza", "left_out", "is pizza left out overnight safe to eat"),
+                Triple("stuffing", "temperature", "how hot does the stuffing need to get"), Triple("prawns", "temperature", "how can I tell if prawns are cooked"),
+                Triple("mussels", "temperature", "how do I know if mussels are cooked"), Triple("leftovers", "temperature", "how do I reheat leftovers safely"),
+                Triple("ground_meat", "freezer", "how long can mince stay in the freezer"), Triple("cooked_rice", "fridge", "is three day old rice ok to eat"),
+            ).pick()
+            out += Example("food_safety", say, call(food, about))
+        }
+        // A food the table lacks: say so (spoken as written), never pick another food.
+        if (random.nextInt(4) == 0) {
+            out += Example("kitchen_missing", listOf(
+                "how long does hummus keep in the fridge", "can I freeze cucumber", "how long do strawberries last in the fridge", "what temperature should tofu be cooked to",
+                "how long does an opened bottle of wine keep", "how long do bananas last", "can I freeze mayonnaise", "how long does jam keep once opened",
+                "how long does orange juice keep in the fridge", "is it safe to eat sushi from yesterday", "how long does cake keep", "can I freeze avocados",
+                "how long do apples keep in the fridge", "how long does honey last", "how long does ketchup keep once it's open", "can I freeze lettuce",
+            ).pick(), emptyList(), MISSING_SAFETY, compact = CompactFormat.ask(MISSING_SAFETY))
+        }
+        // Talk about the fridge and freezer that asks for nothing.
+        if (random.nextInt(4) == 0) {
+            out += Example("kitchen_remark", listOf(
+                "the leftovers are in the fridge", "I've frozen the rest of the soup", "the milk's gone off", "the freezer's full again", "I'm defrosting the chicken for tomorrow",
+                "the eggs are in the fridge door", "we threw the old rice away", "the meat thermometer's in the drawer", "the fridge is making a funny noise",
+                "I've put the leftovers in a tub", "there's a lasagne in the freezer", "I always forget to defrost the mince",
+            ).pick(), emptyList(), "Okay.", compact = CompactFormat.NOTHING)
+        }
+        return out
+    }
+
+    /** Foods for [FoodSafetyTool]: the table's key and how people say it. */
+    private val safetyFoods: List<Pair<String, List<String>>> = listOf(
+        "chicken" to listOf("chicken", "raw chicken", "chicken breasts", "chicken thighs", "chicken wings", "a chicken breast"),
+        "whole_chicken" to listOf("a whole chicken", "a whole raw chicken"),
+        "turkey" to listOf("turkey", "a turkey", "turkey breast", "the turkey"),
+        "duck" to listOf("duck", "duck breast", "a duck", "goose"),
+        "ground_poultry" to listOf("chicken mince", "turkey mince", "minced turkey", "ground turkey", "ground chicken", "turkey burgers"),
+        "stuffing" to listOf("stuffing", "the stuffing in the turkey", "stuffing inside a chicken"),
+        "ground_meat" to listOf("mince", "minced beef", "beef mince", "ground beef", "burgers", "a burger", "meatballs", "pork mince", "lamb mince", "hamburgers"),
+        "sausages" to listOf("sausages", "pork sausages", "raw sausages", "a sausage"),
+        "game" to listOf("rabbit", "venison"),
+        "beef" to listOf("steak", "a steak", "beef", "roast beef", "a beef joint", "a joint of beef", "beef steaks"),
+        "lamb" to listOf("lamb", "lamb chops", "a leg of lamb", "lamb steaks"),
+        "pork" to listOf("pork", "pork chops", "a pork chop", "pork loin", "roast pork", "a pork joint", "pork tenderloin"),
+        "raw_ham" to listOf("gammon", "a gammon joint", "raw ham", "uncooked ham"),
+        "ham" to listOf("cooked ham", "sliced ham", "ham", "a cooked ham"),
+        "bacon" to listOf("bacon", "a pack of bacon", "opened bacon"),
+        "deli_meat" to listOf("deli meat", "sliced turkey from the deli", "lunch meat", "cold cuts", "sliced chicken from the deli"),
+        "fish" to listOf("fish", "cod", "haddock", "white fish", "fish fillets", "a cod fillet", "sea bass", "tilapia"),
+        "salmon" to listOf("salmon", "a salmon fillet", "tuna steaks", "mackerel", "trout"),
+        "prawns" to listOf("prawns", "raw prawns", "shrimp", "king prawns", "scallops", "crab", "lobster"),
+        "mussels" to listOf("mussels", "clams", "oysters"),
+        "eggs" to listOf("eggs", "an egg", "raw eggs", "fresh eggs"),
+        "hard_boiled_eggs" to listOf("hard boiled eggs", "boiled eggs", "a hard-boiled egg"),
+        "egg_dishes" to listOf("quiche", "a quiche", "frittata", "an omelette", "egg dishes", "scrambled eggs"),
+        "leftovers" to listOf("leftovers", "leftover food", "last night's leftovers", "the leftovers", "takeaway", "a takeaway", "cooked food"),
+        "cooked_chicken" to listOf("cooked chicken", "leftover chicken", "roast chicken leftovers", "a rotisserie chicken", "leftover turkey"),
+        "cooked_rice" to listOf("cooked rice", "rice", "leftover rice", "fried rice"),
+        "cooked_pasta" to listOf("cooked pasta", "leftover pasta", "leftover spaghetti"),
+        "cooked_fish" to listOf("cooked fish", "leftover fish", "cooked salmon"),
+        "cooked_vegetables" to listOf("cooked vegetables", "cooked veg", "leftover potatoes", "mashed potato", "roast potatoes", "leftover veg"),
+        "soup" to listOf("soup", "homemade soup", "stew", "a stew", "leftover soup", "chicken soup"),
+        "casserole" to listOf("casserole", "a casserole", "lasagne", "a lasagne", "shepherd's pie", "cottage pie", "a pasta bake"),
+        "pizza" to listOf("pizza", "leftover pizza", "pizza slices"),
+        "milk" to listOf("milk", "opened milk", "a pint of milk", "an open carton of milk"),
+        "butter" to listOf("butter"),
+        "hard_cheese" to listOf("cheddar", "cheese", "parmesan", "a block of cheese"),
+        "soft_cheese" to listOf("brie", "camembert", "goat's cheese", "soft cheese"),
+        "yogurt" to listOf("yogurt", "yoghurt", "an opened yogurt"),
+        "bread" to listOf("bread", "a loaf of bread", "sliced bread"),
+    )
+
+    private val MISSING_SAFETY = "I don't have food safety advice for that. I know meat, poultry, fish, eggs, leftovers, dairy and bread."
+
     /**
      * General questions go to `chat` (in the app, the Wikipedia lookup), including ones that use a tool's words
      * ("how long is a marathon", "what's 20 pounds in euros", "how do LED bulbs work") and recipes.
@@ -1668,10 +1833,10 @@ class TrainingData(private val random: Random) {
         if (random.nextBoolean()) out += Example("general", GENERAL_TOOL_WORDS.pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
         if (random.nextBoolean()) out += Example("recipe", listOf(
             "how do I make pancakes", "what can I make with chicken and rice", "how do you make a white sauce", "give me a recipe for banana bread",
-            "what goes well with salmon", "can I freeze cooked rice", "how do I make gravy", "what's in a carbonara", "how do you make scrambled eggs fluffy",
-            "what's a good vegetarian dinner", "how do I make a sponge cake", "what spices go in a curry", "how do I make pizza dough", "is it safe to reheat rice",
+            "what goes well with salmon", "how do I make gravy", "what's in a carbonara", "how do you make scrambled eggs fluffy",
+            "what's a good vegetarian dinner", "how do I make a sponge cake", "what spices go in a curry", "how do I make pizza dough",
             "what can I use instead of eggs in baking", "how do I stop pasta sticking", "what's the difference between baking soda and baking powder",
-            "how do you make shortbread", "what wine goes with steak", "how do I know when chicken is cooked",
+            "how do you make shortbread", "what wine goes with steak",
         ).pick(), emptyList(), "Let me look that up.", compact = CompactFormat.CHAT)
         return out
     }
@@ -1794,7 +1959,6 @@ class TrainingData(private val random: Random) {
         "what's the chemical symbol for gold" to "The chemical symbol for gold is Au.",
         "who was the first person on the moon" to "Neil Armstrong was the first person on the moon, in 1969.",
         "what's the longest river in Africa" to "The Nile is the longest river in Africa.",
-        "what temperature should I cook chicken to" to "Chicken should reach 75 degrees Celsius inside.",
         "give me a fun fact" to "Octopuses have three hearts.",
         "what's a good name for a cat" to "How about Pepper or Miso?",
         "how many players are on a football team" to "A football team has eleven players on the pitch.",

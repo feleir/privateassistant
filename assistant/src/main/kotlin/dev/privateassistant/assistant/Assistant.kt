@@ -10,6 +10,7 @@ import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.ConvertUnitsTool
 import dev.privateassistant.core.CookingTimeTool
+import dev.privateassistant.core.FoodSafetyTool
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -535,7 +536,7 @@ class Assistant(
             LightsTool.NAME, SceneTool.NAME, TvTool.NAME, TvAppTool.NAME, RunRoutineTool.NAME,
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
             // Their sentences are the whole answer, from fixed tables.
-            ConvertUnitsTool.NAME, CookingTimeTool.NAME,
+            ConvertUnitsTool.NAME, CookingTimeTool.NAME, FoodSafetyTool.NAME,
         )
 
         /** What a request the command model could not place gets when no language model can take it. */

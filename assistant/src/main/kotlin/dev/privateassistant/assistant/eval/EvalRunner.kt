@@ -369,7 +369,7 @@ class EvalRunner(
     companion object {
         private val SCHEDULING_TOOLS = setOf(TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val AGENDA_TOOLS = setOf(AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
-        private val KITCHEN_TOOLS = setOf("convert_units", "cooking_time")
+        private val KITCHEN_TOOLS = setOf("convert_units", "cooking_time", "food_safety")
         private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME)
         private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
 

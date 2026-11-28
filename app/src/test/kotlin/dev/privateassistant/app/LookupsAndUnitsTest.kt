@@ -164,6 +164,7 @@ class LookupsAndUnitsTest {
         graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, firstUseAtMillis = 1L, roomTaps = 1) }
         assertEquals(MeasurementSystem.METRIC, graph.settings.value.home.measurement)
         assertEquals("1 cup is 250 millilitres.", said("convert_units", "amount" to "1", "from" to "cup", "to" to "millilitre"))
+        assertEquals("Cook chicken to 74 degrees Celsius in the thickest part.", said("food_safety", "food" to "chicken", "about" to "temperature"))
         show()
         compose.onNodeWithText("Settings").performClick()
         compose.onAllNodesWithText("Your home")[0].performClick()
@@ -179,6 +180,7 @@ class LookupsAndUnitsTest {
         assertEquals(MeasurementSystem.US, graph.settings.value.home.measurement)
         assertEquals("1 cup is 240 millilitres.", said("convert_units", "amount" to "1", "from" to "cup", "to" to "millilitre"))
         assertEquals("A salmon fillet takes 12 to 15 minutes in the oven at 400 degrees Fahrenheit.", said("cooking_time", "food" to "salmon"))
+        assertEquals("Cook chicken to 165 degrees Fahrenheit in the thickest part.", said("food_safety", "food" to "chicken", "about" to "temperature"))
         // A unit the user names wins whatever the setting.
         assertEquals("350 degrees Fahrenheit is about 177 degrees Celsius.", said("convert_units", "amount" to "350", "from" to "fahrenheit", "to" to "celsius"))
     }
