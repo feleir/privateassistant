@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -50,8 +51,9 @@ class Speaker(
     private val rate: () -> Float = { 1.0f },
 ) {
     private val lock = Mutex()
-    private var neural: OfflineTts? = null
-    private var neuralDir: String? = null
+
+    /** The natural voice loaded (about 60–80 MB for a medium Piper voice), at most one. Only under [lock]. */
+    private val neural = VoiceSlot(load = ::loadVits, release = { it.release() }, log = { Log.i(TAG, it) })
     private var track: AudioTrack? = null
     private var system: TextToSpeech? = null
     private var systemReady: CompletableDeferred<Boolean>? = null
@@ -190,28 +192,63 @@ class Speaker(
     /** The natural voice in [voiceDir], loaded once; another voice chosen (or heard) since is released first. */
     private suspend fun neuralTts(voiceDir: File): OfflineTts? {
         val dir = voiceDir.takeIf { it.isDirectory } ?: return null
-        return neural?.takeIf { neuralDir == dir.path } ?: withContext(Dispatchers.Default) {
-            val loadStart = System.nanoTime()
-            neural?.release()
-            neural = null
-            neuralDir = null
-            val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return@withContext null
-            OfflineTts(
-                config = OfflineTtsConfig(
-                    model = OfflineTtsModelConfig(
-                        vits = OfflineTtsVitsModelConfig(
-                            model = model.path,
-                            tokens = File(dir, "tokens.txt").path,
-                            dataDir = File(dir, "espeak-ng-data").path,
-                        ),
-                        numThreads = 2,
+        // On the thread that loads: a cancelled caller still leaves the voice in the slot, never loaded and lost.
+        return withContext(Dispatchers.Default) { neural.get(dir) }
+    }
+
+    private fun loadVits(dir: File): OfflineTts? {
+        val model = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull() ?: return null
+        return OfflineTts(
+            config = OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    vits = OfflineTtsVitsModelConfig(
+                        model = model.path,
+                        tokens = File(dir, "tokens.txt").path,
+                        dataDir = File(dir, "espeak-ng-data").path,
                     ),
+                    numThreads = 2,
                 ),
-            ).also {
-                neural = it
-                neuralDir = dir.path
-                Log.i(TAG, "Voice ${dir.name} loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
+            ),
+        )
+    }
+
+    /**
+     * Makes [route] ready before its first answer (AppGraph, while voice is on): a natural voice is loaded, at low
+     * priority, replacing any other; a tablet voice releases the natural one and starts Android's engine, which only
+     * binds to its service. Under the speaking lock, so an answer that comes meanwhile waits for the load it would
+     * otherwise do itself.
+     */
+    suspend fun preload(route: SpeechRoute) {
+        when (route) {
+            is SpeechRoute.Natural -> lock.withLock {
+                val dir = route.dir.takeIf { it.isDirectory } ?: return
+                withContext(Dispatchers.Default) {
+                    val tid = Process.myTid()
+                    val priority = Process.getThreadPriority(tid)
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                    try {
+                        neural.get(dir, preload = true)
+                    } finally {
+                        Process.setThreadPriority(priority)
+                    }
+                }
             }
+            is SpeechRoute.Tablet -> {
+                releaseVoice()
+                val start = System.nanoTime()
+                val existed = synchronized(this) { systemReady != null }
+                if (systemEngine() != null && !existed) Log.i(TAG, "Tablet voice engine ready in ${(System.nanoTime() - start) / 1_000_000} ms")
+            }
+        }
+    }
+
+    /** Releases the natural voice and the parts made ahead in it (voice turned off): the next answer loads it again. */
+    suspend fun releaseVoice() {
+        lock.withLock {
+            val had = neural.dir
+            withContext(Dispatchers.Default) { neural.clear() }
+            kept.clear()
+            if (had != null) Log.i(TAG, "Voice ${File(had).name} released")
         }
     }
 

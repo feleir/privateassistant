@@ -341,6 +341,11 @@ Settings → Voice → Speech → **Spoken answers** lists every voice. Unit tes
    from across the kitchen.
 6. Settings → Tablet & privacy → **Share diagnostics**: the Voice line says
    `answering voice=natural:tts-cori (speaks: Cori, speed 1.0)`. `adb logcat -s Speaker` never shows the spoken text.
+7. **Preloaded voice**: restart the app with voice on and Cori chosen. About 3 s later `adb logcat -s Speaker`
+   shows `Voice vits-piper-en_GB-cori-medium preloaded in N ms`, and the first answer logs no `Voice … loaded in N ms`
+   (that line means the answer loaded the voice itself). Choose Norman: `Voice vits-piper-en_US-norman-medium
+   preloaded …`. Turn voice off: `Voice vits-piper-en_US-norman-medium released`. With a tablet voice chosen:
+   `Tablet voice engine ready in N ms`. Unit test: `VoicePreloadTest`.
 
 ## Streaming answers into speech
 
