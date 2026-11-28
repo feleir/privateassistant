@@ -30,6 +30,7 @@ import dev.privateassistant.app.voice.AndroidSpeech
 import dev.privateassistant.app.voice.HeardLog
 import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.Speaker
+import dev.privateassistant.app.voice.keepVoiceLoaded
 import dev.privateassistant.app.voice.SpeakingSpeed
 import dev.privateassistant.app.voice.speechRoute
 import dev.privateassistant.app.voice.voiceChoice
@@ -406,6 +407,7 @@ class AppGraph(context: Context) {
         models.removeRetired()
         keepCommandTierLoaded()
         keepTalkerLoaded()
+        keepVoicePreloaded()
         home.addDriver(casambi)
         home.addDriver(tv)
         casambi.start()
@@ -500,6 +502,20 @@ class AppGraph(context: Context) {
                         android.util.Log.w("Talker", "Loading the talker failed: ${e.javaClass.simpleName}")
                     }
                 }
+        }
+    }
+
+    /**
+     * The answering voice is loaded while voice is on, in the background a few seconds after it is wanted, so the
+     * first answer after a start does not wait for it (2.8 s for Cori on the tablet). A voice chosen in Settings
+     * replaces it; voice off releases it (docs/SPEECH.md, "Voices").
+     */
+    private fun keepVoicePreloaded() {
+        scope.launch {
+            val wanted = combine(settings.settings.map { it.voiceEnabled to it.voiceChoice }, models.states) { (on, choice), _ ->
+                if (on) speechRoute(choice, models::isReady, models::path, languageModels) else null
+            }
+            keepVoiceLoaded(wanted, VOICE_PRELOAD_SETTLE_MILLIS, speaker::preload, speaker::releaseVoice) { android.util.Log.w("Speaker", it) }
         }
     }
 
@@ -698,6 +714,9 @@ class AppGraph(context: Context) {
 
     private companion object {
         const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
+
+        /** The answering voice is preloaded this long after it is wanted: after the start's own work, and after quick changes in the voice list. */
+        const val VOICE_PRELOAD_SETTLE_MILLIS = 3_000L
 
         /** The talker is warmed on the wake word at most this often: within it, it was just used and is still in memory. */
         const val TALKER_WARM_EVERY_MILLIS = 2 * 60_000L

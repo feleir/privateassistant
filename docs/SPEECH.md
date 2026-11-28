@@ -12,6 +12,10 @@ short:
   voice restarts by itself, and the app can be the tablet's digital assistant.
 - **Interrupting:** while it talks, a voice, the wake phrase or a tap stops it and starts listening (on by default).
 - **Voices:** Piper voices made on the tablet, with Cori (public domain) bundled; Lessac is gone for licence reasons.
+  While voice is on, the chosen natural voice is loaded in the background, at low priority, 3 s after start or after
+  a new choice (`Speaker.preload`), so the first answer does not wait the 2.8 s Cori takes to load. It holds the one
+  voice model (about 60–80 MB) until voice is turned off or a tablet voice is chosen; a tablet voice only starts
+  Android's engine early.
 
 ---
 
