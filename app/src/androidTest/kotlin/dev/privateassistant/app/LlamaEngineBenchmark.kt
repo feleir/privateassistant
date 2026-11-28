@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.privateassistant.assistant.ModelLookupAnswerer
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.eval.ReplyCases
 import dev.privateassistant.llamacpp.LlamaCppEngine
@@ -163,7 +164,7 @@ class LlamaEngineBenchmark {
         for (i in 0 until qs.length()) {
             val q = qs.getJSONObject(i)
             val text = q.optString("extract").trim().ifEmpty { "(no article found)" }
-            val g = e.generate(LOOKUP_PROMPT, "Question: ${q.getString("q")}\nText: $text", maxTokens = 80)
+            val g = e.generate(LOOKUP_PROMPT, "${ModelLookupAnswerer.QUESTION} ${q.getString("q")}\n${ModelLookupAnswerer.TEXT} $text", maxTokens = 80)
             first += g.firstTextMillis
             total += g.totalMillis
             out.put(JSONObject().put("id", q.getString("id")).put("q", q.getString("q")).put("answer", g.text)
@@ -224,8 +225,7 @@ class LlamaEngineBenchmark {
     private fun <T : Comparable<T>> p90(xs: List<T>): T = xs.sorted()[xs.size * 9 / 10]
 
     companion object {
-        /** The lookup prompt measured with llama-server (scratchpad wikisyn.py), so the numbers compare. */
-        val LOOKUP_PROMPT = "You are the voice assistant on a kitchen tablet. Answer the question in at most two short spoken sentences, " +
-            "using only the text given. If the text does not answer the question, say \"The article doesn't say.\" No lists, no markdown."
+        /** The lookup prompt measured with llama-server (scratchpad wikisyn.py), so the numbers compare: the app's own. */
+        val LOOKUP_PROMPT: String get() = ModelLookupAnswerer.INSTRUCTIONS
     }
 }

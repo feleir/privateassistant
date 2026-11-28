@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.i18n.Prompts
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
@@ -118,48 +119,48 @@ class ModelReplyWriter(
         runCatching { e.newSession(system(), emptyList()).use { it.send(request(WARM_UP)) } }
     }
 
+    /**
+     * The labels of a request ([render]) and the failure mark of [plain]. They are the same in every language and not
+     * in the language pack (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)"): the talker learned them as structure,
+     * [clean] reads them back from what it writes, and every pack's `reply.system` uses them in its examples.
+     */
+    object Labels {
+        const val REQUEST = "Request:"
+        const val RESULTS = "Results:"
+        const val DONE = "done:"
+        const val FAILED = "failed:"
+        const val REPLY = "Reply:"
+        const val FAILED_MARK = "(Failed)"
+
+        /** How each example in `reply.system` begins; [clean] drops a second example the model goes on to write. */
+        const val EXAMPLE = "Example:"
+    }
+
     companion object {
-        // TODO(0.6b): this prompt, plain() and render()'s labels move to lang/<tag>/prompts.properties once the talker
-        //  training round is done: finetune/talker_data.py reads SYSTEM_PROMPT from this file.
+        /**
+         * Fixed, so an engine processes it once and reuses it (no clock, no names): the language pack's `reply.system`,
+         * whose examples use [Labels]. talker-v1 was trained on the English text.
+         */
+        val SYSTEM_PROMPT: String get() = Prompts.current.replySystem()
 
-        /** Fixed, so an engine processes it once and reuses it (no clock, no names). */
-        val SYSTEM_PROMPT: String = """
-            You are the voice of a home assistant. Tell the user what happened in one or two short, natural spoken sentences, as the assistant ("I've...", "The kitchen is off").
-            Use only the facts in the results: keep every name, number and time exactly as given, and add nothing. If something failed, say so kindly. No lists, no markdown.
-
-            Example:
-            Request: kitchen off and a timer for ten minutes
-            Results:
-            done: Kitchen off.
-            done: Timer set for 10 minutes.
-            Reply: The kitchen is off, and your timer is set for 10 minutes.
-
-            Example:
-            Request: turn on the TV and the floor lamp
-            Results:
-            failed: The TV isn't reachable.
-            done: Floor Lamp on.
-            Reply: The Floor Lamp is on, but I couldn't reach the TV.
-        """.trimIndent()
+        /** [Prompting.PLAIN]: the pack's `reply.plain`, with what the user said and the report on one line, no examples. */
+        fun plain(input: ReplyInput): String = Prompts.current.replyPlain(
+            input.request.trim(),
+            input.steps.joinToString(" ") { (if (it.ok) "" else Labels.FAILED_MARK + " ") + it.message.trim() },
+        )
 
         /** The request and results as the model reads them, in the shape of [SYSTEM_PROMPT]'s examples. */
-        /** [Prompting.PLAIN]: the instruction, what the user said and the report on one line, no examples. */
-        fun plain(input: ReplyInput): String = buildString {
-            append("A home assistant has just done what the user asked. Rewrite its report as one or two short, friendly sentences to say aloud, ")
-            append("speaking as the assistant. Keep every name, number and time exactly as written and add nothing. ")
-            append("If something failed, say so kindly. Answer with the sentences only.\n\n")
-            append("The user said: \"").append(input.request.trim()).append("\"\n")
-            append("Report: ").append(input.steps.joinToString(" ") { (if (it.ok) "" else "(Failed) ") + it.message.trim() })
-        }
-
         fun render(input: ReplyInput): String = buildString {
-            append("Request: ").append(input.request.trim()).append('\n')
-            append("Results:\n")
-            for (s in input.steps) append(if (s.ok) "done: " else "failed: ").append(s.message.trim()).append('\n')
-            append("Reply:")
+            append(Labels.REQUEST).append(' ').append(input.request.trim()).append('\n')
+            append(Labels.RESULTS).append('\n')
+            for (s in input.steps) append(if (s.ok) Labels.DONE else Labels.FAILED).append(' ').append(s.message.trim()).append('\n')
+            append(Labels.REPLY)
         }
 
-        /** A model may repeat the "Reply:" label, quote its answer or start a second example; only the reply is kept. */
+        /**
+         * A model may repeat the "Reply:" label, quote its answer or start a second example; only the reply is kept. The
+         * labels it looks for are [Labels]'s, written out in the patterns.
+         */
         fun clean(raw: String): String {
             var t = raw.trim()
             // A model that first repeats the results and then answers: the answer is what follows "Reply:".

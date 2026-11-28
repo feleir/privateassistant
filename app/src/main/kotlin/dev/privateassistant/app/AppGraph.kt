@@ -41,6 +41,7 @@ import dev.privateassistant.assistant.Assistant
 import dev.privateassistant.assistant.CompactFormat
 import dev.privateassistant.assistant.GeneralQuestions
 import dev.privateassistant.assistant.LazyUnderstanding
+import dev.privateassistant.assistant.Article
 import dev.privateassistant.assistant.ModelLookupAnswerer
 import dev.privateassistant.assistant.ModelReplyWriter
 import dev.privateassistant.assistant.ModelUnderstanding
@@ -498,7 +499,7 @@ class AppGraph(context: Context) {
         if (now - talkerWarmedAt < TALKER_WARM_EVERY_MILLIS) return
         talkerWarmedAt = now
         scope.launch {
-            runCatching { talker.generate(ModelLookupAnswerer.INSTRUCTIONS, "Question: hello\nText: hello", maxTokens = 1) }
+            runCatching { talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1) }
         }
     }
 

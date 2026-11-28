@@ -30,7 +30,7 @@ import kotlin.test.fail
  * - **0.4** `replies.properties`: [everyPackHasTheDefaultPacksReplies] (keys, and placeholders by the formatter's parser);
  * - **0.6** `values.json`, `guards.json`, `lookup.json`, `speech.json`: [everyPackHasTheDefaultPacksWordsAndPrompts]
  *   (the same tables, none empty) and [everyPackLoadsThroughItsReaders] (the shapes [Words] reads, and the keys they
- *   name); **0.6b** `prompts.properties`, in the first test once English has it;
+ *   name); **0.6b** `prompts.properties`, in the first test (the same keys, each parsing with English's placeholders);
  * - **0.7** model specs (`models.<role>` in `pack.properties`) and the command model's folder (`nlu`):
  *   [everyPackNamesAModelForEachRoleTheDefaultPackHas]; that the ids are in `ModelCatalog` with the pack's language
  *   is checked in `:app` (ModelCatalogTest.everyModelAPackNamesIsInTheCatalogInThePacksLanguage).
@@ -121,11 +121,20 @@ class LanguagePackTest {
                 }
             }
         }
-        val prompts = default.properties(PackFile.PROMPTS) ?: return // TODO(0.6b): until lang/en/prompts.properties exists.
+        // 0.6b: the prompts. The same keys as English's, none blank, each parsing with the formatter ([Prompts.load]) and
+        // having English's placeholders, all plain values (a prompt has no plural or select).
+        val prompts = default.properties(PackFile.PROMPTS) ?: fail("${default.tag} has no ${PackFile.PROMPTS.fileName}")
+        val expected = Prompts.load(default)
         for (pack in packs) {
             val own = pack.properties(PackFile.PROMPTS) ?: fail("${pack.tag} has no ${PackFile.PROMPTS.fileName}")
             assertEquals(prompts.keys.sorted(), own.keys.sorted(), "${pack.tag}'s prompts")
             for ((key, text) in own) assertTrue(text.isNotBlank(), "${pack.tag}: $key is blank")
+            val parsed = Prompts.load(pack)
+            for (key in prompts.keys) {
+                val placeholders = parsed.message(key)!!.placeholders
+                assertEquals(expected.message(key)!!.placeholders, placeholders, "${pack.tag}: $key's placeholders")
+                assertTrue(placeholders.values.all { it == ReplyFormat.Kind.PLAIN }, "${pack.tag}: $key has a plural or select")
+            }
         }
     }
 

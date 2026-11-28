@@ -19,6 +19,8 @@ import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.i18n.Languages
+import dev.privateassistant.core.i18n.Prompts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -129,6 +131,21 @@ class PromptsGoldenTest {
         for ((name, text) in all) {
             val golden = javaClass.getResource("/prompts/$name.txt")!!.readBytes().toString(Charsets.UTF_8)
             assertEquals(golden, text, "$name differs from its golden copy (rendered into ${out.absolutePath}/$name.txt)")
+        }
+    }
+
+    /**
+     * The labels the code writes and reads back are the same in every language (not in the pack), so a translated
+     * `reply.system` must show its examples with them, as the requests the talker then reads are written.
+     */
+    @Test
+    fun everyPacksReplyExamplesUseTheFixedLabels() {
+        val labels = ModelReplyWriter.Labels
+        for (pack in Languages.all) {
+            val system = Prompts.of(pack).replySystem()
+            for (label in listOf(labels.EXAMPLE, labels.REQUEST, labels.RESULTS, labels.DONE, labels.FAILED, labels.REPLY)) {
+                assertTrue(system.lines().any { it.startsWith(label) }, "${pack.tag}: reply.system's examples have no line starting \"$label\"")
+            }
         }
     }
 }

@@ -25,6 +25,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.i18n.Prompts
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.jsonArgs
 import dev.privateassistant.core.str
@@ -460,8 +461,8 @@ class Assistant(
         }
         // A reply built from external text is not repeated to the model in later requests either.
         val answer = when {
-            tracker.untrusted -> "(I read out the result of ${tracker.actions.filter { tools.isUntrusted(it.first.name) }.joinToString { it.first.name }}.)"
-            tracker.outside -> "(I read out an answer looked up online.)"
+            tracker.untrusted -> readOutNote(tracker.actions.filter { tools.isUntrusted(it.first.name) }.map { it.first.name })
+            tracker.outside -> readOutNote(null)
             else -> reply.text
         }
         if (reply.route != AssistantReply.Route.UNAVAILABLE) {
@@ -571,46 +572,50 @@ class Assistant(
             text.replace(Regex("[*_#`]+"), "").replace(Regex("\\s+"), " ").trim()
 
         /**
-         * The current time, given with each request rather than in the instructions so those can be reused. The pattern
-         * is model input, so it stays as the models were trained on; the day and month names are in the household's
-         * language ([ClockFormat.locale], English as before).
+         * The current time, given with each request rather than in the instructions so those can be reused: the language
+         * pack's `command.time` with the date written in its `command.time_pattern` ("Now: Saturday 28 November 2026,
+         * 18:25" in English, which FunctionGemma was trained on); the day and month names are in the household's language
+         * ([ClockFormat.locale], English as before).
          */
-        // TODO(0.6b): the "Now:" label and this pattern move to lang/<tag>/prompts.properties with the prompts.
-        fun timePreamble(now: LocalDateTime): String =
-            "Now: " + now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", ClockFormat.current.locale))
+        fun timePreamble(now: LocalDateTime): String {
+            val prompts = Prompts.current
+            return prompts.commandTime(now.format(DateTimeFormatter.ofPattern(prompts.commandTimePattern(), ClockFormat.current.locale)))
+        }
+
+        /**
+         * What the model reads in the history in place of a reply built from outside text, which is never given back to
+         * it: the names of the [untrusted] tools whose result was read out, or for none, a looked-up answer.
+         */
+        fun readOutNote(untrusted: List<String>?): String =
+            if (untrusted != null) Prompts.current.commandReadOutResult(untrusted.joinToString()) else Prompts.current.commandReadOutLookup()
 
         /**
          * Fixed instructions: they change only when devices are added, removed or renamed, never
          * with the clock or device state, so an engine can process them once and reuse them.
          * [tvApps] are the household's TV app names ([TvApps.promptNames]), in an order that does not change with use.
+         *
+         * The instructions are the language pack's `command.system`. The home's names follow on lines whose labels
+         * ([CompactFormat.Labels]) are the same in every language: FunctionGemma's short prompt is those lines.
          */
-        // TODO(0.6b): FunctionGemma's instructions move to lang/<tag>/prompts.properties (PackFile.PROMPTS) once the
-        //  talker training round that reads them from here (finetune/talker_data.py) is done.
         fun systemPrompt(devices: List<Device>, tvApps: List<String> = emptyList()): String {
             val lights = devices.filter { it.kind == DeviceKind.LIGHT }
             val groups = devices.filter { it.kind == DeviceKind.LIGHT_GROUP }.map { it.name }
             val rooms = lights.mapNotNull { it.room }.distinct()
             val scenes = devices.filter { it.kind == DeviceKind.SCENE }.map { it.name }
             val hasTv = devices.any { it.kind == DeviceKind.TV }
-            fun list(items: List<String>) = items.take(40).joinToString(", ")
+            fun StringBuilder.line(label: String, items: List<String>) {
+                if (items.isNotEmpty()) append(label).append(' ').append(items.take(40).joinToString(", ")).append('\n')
+            }
             return buildString {
                 // Wording measured with llmeval on Gemma 4 E2B (docs/LLM-EVAL.md, variant v4): each sentence
                 // answers a failure seen with the earlier text. Change it only with a new measurement.
-                append("You are a home assistant running privately on a tablet. ")
-                append("You are heard through a speaker: answer in one or two short plain sentences, no lists, no markdown. ")
-                append("You answer general questions, tell jokes and chat from your own knowledge, with no tool. ")
-                append("To change something in the home, call a tool; never claim to have done something without calling one, and if a tool fails, say so briefly. ")
-                append("Act on what the user asks or describes without checking the state first: too dark means on or brighter, too bright means dimmer (not off), leaving a room means off. ")
-                append("Call only the tools the request needs. ")
-                append("Only lights, rooms, groups and scenes listed below exist: if a request names anything else, or says \"it\" or \"them\" when nothing was controlled before, call no tool and say so or ask which one. ")
-                append("For general questions, chat or anything no tool covers, answer from your own knowledge without a tool, and say when you are unsure. ")
-                append("A request starts with the current time and may include the last exchanges; \"it\" or \"them\" means what was controlled last.\n")
-                if (lights.isNotEmpty()) append("Lights: ").append(list(lights.map { it.name })).append('\n')
-                if (groups.isNotEmpty()) append("Light groups: ").append(list(groups)).append('\n')
-                if (rooms.isNotEmpty()) append("Rooms: ").append(list(rooms)).append('\n')
-                if (scenes.isNotEmpty()) append("Scenes: ").append(list(scenes)).append('\n')
-                append(if (hasTv) "There is one TV.\n" else "There is no TV.\n")
-                if (hasTv && tvApps.isNotEmpty()) append("TV apps: ").append(list(tvApps)).append('\n')
+                append(Prompts.current.commandSystem()).append('\n')
+                line(CompactFormat.Labels.LIGHTS, lights.map { it.name })
+                line(CompactFormat.Labels.GROUPS, groups)
+                line(CompactFormat.Labels.ROOMS, rooms)
+                line(CompactFormat.Labels.SCENES, scenes)
+                append(if (hasTv) CompactFormat.Labels.ONE_TV else CompactFormat.Labels.NO_TV).append('\n')
+                if (hasTv) line(CompactFormat.Labels.TV_APPS, tvApps)
             }
         }
     }

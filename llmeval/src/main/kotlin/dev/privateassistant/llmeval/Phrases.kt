@@ -35,7 +35,9 @@ class SaidUnit(val key: String, val one: String, val many: List<String>)
  * - Spoken answers are what the app would say; the compact format's `ask(...)` sentences are questions back.
  * - Every list must be non-empty.
  *
- * The prompts stay in the Kotlin sources until phase 0.6b (`TODO(0.6b)` there).
+ * The prompts are not phrases: the generator renders them through the app's own code ([Assistant.systemPrompt],
+ * [CompactFormat.shortPrompt], [Assistant.timePreamble], [LlmPrompt.firstTurn]), in the language pack that `--language`
+ * chooses (`lang/<tag>/prompts.properties`, phase 0.6b).
  */
 abstract class Phrases(protected val draw: Draw) {
     protected val random: Random get() = draw.random

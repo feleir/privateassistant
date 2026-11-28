@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
+import dev.privateassistant.core.i18n.Prompts
 import dev.privateassistant.core.i18n.Say
 
 /**
@@ -39,7 +40,7 @@ class CompactEngine(
         private set
 
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
-        val names = systemPrompt.lines().filter { line -> NAME_LINES.any { line.startsWith(it) } }.joinToString("\n")
+        val names = systemPrompt.lines().filter { line -> CompactFormat.NAME_LINES.any { line.startsWith(it) } }.joinToString("\n")
         specs = tools
         val prompt = when (style) {
             Style.FULL -> CompactCalls.instructions(tools, names)
@@ -110,10 +111,7 @@ class CompactEngine(
          */
         val GENERAL_QUESTIONS_OFF_REPLY: String get() = Say.Assistant.noQuestions()
 
-        private val NAME_LINES = listOf("Lights:", "Light groups:", "Rooms:", "Scenes:", "There is", "TV apps:")
-
-        internal const val CHAT_PROMPT =
-            "You are a home assistant running privately on a tablet. You are heard through a speaker: answer in one or two short " +
-                "plain sentences, no lists, no markdown. Answer from your own knowledge and say when you are unsure."
+        /** A chat model's instructions for a `chat` hand-over: the language pack's `chat.system`. */
+        val CHAT_PROMPT: String get() = Prompts.current.chatSystem()
     }
 }
