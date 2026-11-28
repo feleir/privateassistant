@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 
 /**
- * The launcher's policies (UX-TIER1-AUDIT §4 #1, #3, #6; LCH-01 to LCH-04, LCH-10, LCH-12): what Home
+ * The launcher's policies (docs/TESTING.md, "Home key, reboot and power cut"): what Home
  * resets and where a return lands, one brightness policy for the dashboard and the screen saver, bar icons for the palette, the home-app request order,
  * and the system alarm set again after a reboot.
  */

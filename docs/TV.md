@@ -10,24 +10,7 @@ The tablet talks to the household's Android TV box (a Xiaomi TV Box, "MiTV-AFKR0
 | Does | every key, app launch, the box's volume, text, power | nothing: one read-only command (below) | volume up, volume down, mute; an exact volume over UPnP |
 | Can't know | whether anything is playing | anything the app does not put in its media session | what the soundbar does, if UPnP reports the TV's own speaker |
 
-Control goes over the remote protocol, except volume and mute, which go to the Samsung while it is paired and answering. The debugging link exists only because the remote protocol never reports playback.
-
-## The debugging link: the command allowlist
-
-The debugging link has shell rights on the TV, so what it may run is fixed in code: `TvReadCommand` in `androidtv/.../playback/TvShell.kt` has one entry, and `DadbTvShell` checks the text again before it goes out.
-
-| Command | Why |
-|---|---|
-| `dumpsys media_session` | Lists each media session: its app, `active`, `PlaybackState {state=…, position=…, updated=…}` and metadata |
-
-Nothing else is ever sent: no key events, installs, file copies, settings or other shells. Tests pin this (`TvShellTest`): the allowlist is exactly that line, the real dadb client opens nothing but `shell,v2,raw:dumpsys media_session` against a fake adbd, and only `TvShell.kt` imports dadb and calls nothing on it but `shell()`. dadb is an `implementation` dependency of `androidtv`, so the app module cannot reach it at all. Mute is not read here: the remote protocol's mute flag matches the TV's own (`dumpsys audio`, checked on the box).
-
-## What the app does with it
-
-- **Home** (every layout's TV card, Clock first's TV line, the remote panel): playing or loading shows **Pause** and sends the PAUSE key; paused, stopped or nothing playing shows **Play** and sends PLAY. Only when the state is not known (the link is off or not set up) is it the combined **Play/pause** sending the toggle. After a tap the button shows the expected state at once; the next reading confirms it, and if the TV never follows the key the real state is back after 4 s. The line reads "TV · Netflix · paused", "· playing" or "· loading", and "· muted" when the TV is muted; Mute becomes **Unmute** while muted.
-- **Assistant** (`control_tv` in `core/.../HomeTools.kt`): with the state known, "pause" on a paused TV answers "It's already paused." without sending anything ("It's already playing.", "Nothing is playing on the TV." likewise); otherwise the discrete key is sent and the reply waits up to 3 s for the TV to report the change: "Paused." only if it did, else "I pressed pause, but the TV is still playing." The toggle becomes the key that is needed. With the state unknown, keys and replies are as before. `home_status` says "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix.", "… Nothing is playing.", "It's muted." Which tool to call stays with the models; only the tool's execution uses the state.
-- **Stop on apps that can't stop**: each session advertises its actions (`actions=` in the dump, PlaybackState.ACTION_*). YouTube (382) and Netflix (1049468) don't offer stop and ignore the key; Prime Video does. When the app in front offers no stop, "stop the TV" pauses it instead: "Paused. YouTube can only pause, not stop." This is read from the TV, not a list of apps. Fixtures: `androidtv/src/test/resources/media_session/android11-{netflix,youtube}-{playing,paused}.txt` (27 November, the household's box; YouTube's title replaced).
-- **The session that matters** (`MediaSessions.nowPlaying`): the TV's current app's session (an active one with a state first); else the most recently updated playing one (music behind the home screen). State 0 on the app in front reads as stopped: after Stop, Prime Video stays in front with state 0 (seen on the box). Titles that only name the app ("PrimeVideo") are dropped.
+Control goes over the remote protocol, except volume and mute, which go to the Samsung while it is paired and answering. The debugging link exists only because the remote protocol never reports playback. Where each part is checked on the tablet, and what was found, is at the end: [On-device test](#on-device-test-ducking-and-tv-sound) and [Results for this TV](#results-for-this-tv).
 
 ## Switching the TV off with the box (HDMI-CEC)
 
@@ -41,11 +24,30 @@ adb -s <box>:5555 shell settings put global hdmi_control_auto_device_off_enabled
 
 (or on the box: Settings → Device preferences → Inputs → HDMI-CEC → "Device auto power off", wording varies). After it, "turn off the TV" from the tablet sent the box to sleep and the box sent `<Standby>` to the TV: both went off. Side effect: whenever the box sleeps on its own (its idle timer), the TV goes off too. Set it back to 0 to undo. A reset box needs this again; the app cannot set it (its link to the box is read-only, `dumpsys media_session` only).
 
-## Polling
+## The debugging link ("What's playing")
+
+### The command allowlist
+
+The debugging link has shell rights on the TV, so what it may run is fixed in code: `TvReadCommand` in `androidtv/.../playback/TvShell.kt` has one entry, and `DadbTvShell` checks the text again before it goes out.
+
+| Command | Why |
+|---|---|
+| `dumpsys media_session` | Lists each media session: its app, `active`, `PlaybackState {state=…, position=…, updated=…}` and metadata |
+
+Nothing else is ever sent: no key events, installs, file copies, settings or other shells. Tests pin this (`TvShellTest`): the allowlist is exactly that line, the real dadb client opens nothing but `shell,v2,raw:dumpsys media_session` against a fake adbd, and only `TvShell.kt` imports dadb and calls nothing on it but `shell()`. dadb is an `implementation` dependency of `androidtv`, so the app module cannot reach it at all. Mute is not read here: the remote protocol's mute flag matches the TV's own (`dumpsys audio`, checked on the box).
+
+### What the app does with it
+
+- **Home** (every layout's TV card, Clock first's TV line, the remote panel): playing or loading shows **Pause** and sends the PAUSE key; paused, stopped or nothing playing shows **Play** and sends PLAY. Only when the state is not known (the link is off or not set up) is it the combined **Play/pause** sending the toggle. After a tap the button shows the expected state at once; the next reading confirms it, and if the TV never follows the key the real state is back after 4 s. The line reads "TV · Netflix · paused", "· playing" or "· loading", and "· muted" when the TV is muted; Mute becomes **Unmute** while muted.
+- **Assistant** (`control_tv` in `core/.../HomeTools.kt`): with the state known, "pause" on a paused TV answers "It's already paused." without sending anything ("It's already playing.", "Nothing is playing on the TV." likewise); otherwise the discrete key is sent and the reply waits up to 3 s for the TV to report the change: "Paused." only if it did, else "I pressed pause, but the TV is still playing." The toggle becomes the key that is needed. With the state unknown, keys and replies are as before. `home_status` says "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix.", "… Nothing is playing.", "It's muted." Which tool to call stays with the models; only the tool's execution uses the state.
+- **Stop on apps that can't stop**: each session advertises its actions (`actions=` in the dump, PlaybackState.ACTION_*). YouTube (382) and Netflix (1049468) don't offer stop and ignore the key; Prime Video does. When the app in front offers no stop, "stop the TV" pauses it instead: "Paused. YouTube can only pause, not stop." This is read from the TV, not a list of apps. Fixtures: `androidtv/src/test/resources/media_session/android11-{netflix,youtube}-{playing,paused}.txt` (27 November, the household's box; YouTube's title replaced).
+- **The session that matters** (`MediaSessions.nowPlaying`): the TV's current app's session (an active one with a state first); else the most recently updated playing one (music behind the home screen). State 0 on the app in front reads as stopped: after Stop, Prime Video stays in front with state 0 (seen on the box). Titles that only name the app ("PrimeVideo") are dropped.
+
+### Polling
 
 Only while the remote protocol is connected and says the TV is on; stopped as soon as it is off. Every 2.5 s while the app is in front or the assistant is listening, every 15 s otherwise, every 0.5 s for 4 s after a play, pause, stop, next or previous key. One connection is kept open between reads.
 
-## Setup (Settings → TV → What's playing)
+### Setup (Settings → TV → What's playing)
 
 Off until set up. The steps, as the app shows them:
 
@@ -55,9 +57,9 @@ Off until set up. The steps, as the app shows them:
 
 The tablet's key is generated once and kept in the app's private storage (`files/drivers/tv-link/adbkey`). "Disconnect and forget the key" turns the link off and deletes it; Developer options → "Revoke USB debugging authorizations" removes it from the TV too.
 
-Android 11's pairing-code **Wireless debugging** (TLS, `_adb-tls-pairing._tcp`) is not supported: dadb has no TLS transport. The household's box offers classic network debugging on port 5555 (seen on 26 November 2026), which is what this uses. A TLS transport would be another `TvShell`.
+Android 11's pairing-code **Wireless debugging** (TLS, `_adb-tls-pairing._tcp`) is not supported: dadb has no TLS transport. The household's box offers classic network debugging on port 5555, which is what this uses. A TLS transport would be another `TvShell`.
 
-## Failure modes
+### Failure modes
 
 All quiet: playback goes back to "not known" (the plain Play/pause button and today's replies), and Settings says why.
 
@@ -75,7 +77,7 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 
 ## Ducking: the box's own volume while listening
 
-While the assistant listens, the box's own music volume (STREAM_MUSIC, 0..15) is lowered and then put back. It used to send the mute key. The box's volume is what the room hears through the TV and the soundbar: on 26 November 2026, with Netflix playing, 15 → 9 for 3 s was clearly quieter, the owner said. The box reports its level, maximum and mute over the remote protocol (`remote_set_volume_level`, `AndroidTvRemote.volumeInfo`, which matched `dumpsys audio` on the box), and its volume keys change STREAM_MUSIC (`adjustSuggestedStreamVolume` in its `dumpsys audio`). So this needs nothing from the Samsung and is exact.
+While the assistant listens, the box's own music volume (STREAM_MUSIC, 0..15) is lowered and then put back. The box's volume is what the room hears through the TV and the soundbar: on 26 November 2026, with Netflix playing, 15 → 9 for 3 s was clearly quieter, the owner said. The box reports its level, maximum and mute over the remote protocol (`remote_set_volume_level`, `AndroidTvRemote.volumeInfo`, which matched `dumpsys audio` on the box), and its volume keys change STREAM_MUSIC (`adjustSuggestedStreamVolume` in its `dumpsys audio`). So this needs nothing from the Samsung and is exact.
 
 - **How far:** to 60 % of the level (`TvRules.DUCK_FRACTION`), and at least 2 steps down (`DUCK_MIN_STEPS`): 15 → 9, 10 → 6, 5 → 3, 3 → 1. A share rather than a fixed number of steps keeps a quiet TV from going silent and a loud one from staying loud. 15 → 9 is the step the owner tried.
 - **How:** volume keys, one at a time, each waiting for the box to report the new level (`AndroidTvRemote.setVolume`). Lowering from 15 takes about six key presses; the box shows its volume bar meanwhile.
@@ -145,6 +147,10 @@ Tests: `SsdpTest` (the M-SEARCH, answers in the shape Samsung TVs give them in `
 
 A key burst that breaks after the first key has gone out is not repeated on the box: the reply says "The TV didn't respond."
 
+## Privacy
+
+The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
+
 ## On-device test: ducking and TV sound
 
 With the owner, the box and the Samsung on, the soundbar on, and Netflix playing. A laptop with `adb logcat -s TvController SamsungSound` helps but is not needed.
@@ -165,14 +171,14 @@ With the owner, the box and the Samsung on, the soundbar on, and Netflix playing
 
 With the TV on, and `adb logcat -s SamsungSound` if a laptop is at hand. The router's DHCP client list (or the TV's Network Status) shows the TV's address; the steps never need it typed.
 
-1. **The update keeps the pairing.** Install over the version paired tonight and open the app. Within a few seconds "Connected — volume and mute go to the TV" as before, with no search (the log has no `Search:` line), and `adb shell run-as dev.privateassistant.app --user 10 cat files/settings.json | grep samsung` now has `"samsungId": "uuid:…"` and `"samsungModel": "QE85Q60AAUXXN"`.
+1. **An update keeps the pairing.** Install over a build that was paired before ids were kept (before 27 November 2026) and open the app. Within a few seconds "Connected — volume and mute go to the TV" as before, with no search (the log has no `Search:` line), and `adb shell run-as dev.privateassistant.app --user 10 cat files/settings.json | grep samsung` now has `"samsungId": "uuid:…"` and `"samsungModel": "QE85Q60AAUXXN"`.
 2. **The list.** Forget the Samsung TV, then leave Settings → TV and open it again. "Samsung Q60AA 85 · QE85Q60AAUXXN" is listed within about 3 s (log: `Search: n SSDP answer(s) (urn:…)`; write down which targets it answered and whether mDNS found it). Choose it, Allow on the TV: Connected. "Look again" searches again; "Enter its address" shows the address field.
 3. **A new address.** In the router, give the TV another address (change its DHCP reservation, or remove it and restart the TV so it takes a new lease). The next reading at the old address fails, which starts a search (log: `The TV moved to a new address (FAILURE); the token works` and `The Samsung TV moved to a new address; kept`); a volume request meanwhile goes to the box. Within a minute (30 s readings with the app in the background), "Connected" again without asking, `samsungHost` in settings is the new address, and "turn the TV volume up" moves the soundbar. Opening Settings → TV also finds it at once.
 4. **The token there.** If, after step 3, Settings says "The TV no longer allows this tablet…", the TV did not take the token at the new address: write that down here (it would mean this TV ties tokens to the address after all). Connect the Samsung TV, Allow, and it works again.
 5. **Another device at the old address.** If something else can be given the TV's old address (a laptop or phone with a fixed address), do so after step 3 with the TV off at the wall, then restart the app. Settings says "The TV isn't answering…" and volume goes to the box: no keys go to the other device (`adb logcat` shows `another device has its address`). Switch the TV on: it is found at its address again.
 6. **Off for the night.** Switch the TV off with its remote and leave it for 10 minutes: the log shows one search when it stops answering, then one about 2 minutes later and one about 4 minutes after that (the gaps double, up to 30 minutes), not more. Switch it on: Connected within 30 s (2.5 s with the app in front), with no search.
 
-Write the answers to 2, 3 and 4 here, with the date.
+Write the answers to 2, 3 and 4 in "Results for this TV", with the date.
 
 ## Results for this TV
 
@@ -180,7 +186,3 @@ Samsung Q60AA 85" (QE85Q60AAUXXN, Tizen 2021), soundbar on ARC.
 
 - **26 November 2026:** paired over `wss://…:8002` with `TokenAuthSupport`; volume and mute keys work. `GetVolume` 32, `GetMute` 0.
 - **27 November 2026:** the app learnt `SamsungSound: Learnt: UPnP volume follows the keys=false, mute=null`. The TV's UPnP volume is the TV speakers', not the soundbar's: the keys change the soundbar and UPnP's reading stays where it was. So Home and the assistant show the Samsung's volume as unknown, and "set the TV volume to 20" is refused ("The TV can only turn the sound up or down, not to a number."), as designed. Whether mute follows its key is not known yet (`mute=null`: learnt only from a mute key press with a reading before and after; on-device test step 7). The owner had to type the TV's address, which can change on this network; finding it by SSDP and following it by id (above) is the answer to that, pending the on-device test.
-
-## Privacy
-
-The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.

@@ -138,7 +138,7 @@ class Assistant(
     private val onVeto: (ToolCall, String) -> Unit = { _, _ -> },
     /**
      * After a round of home actions that all succeeded, speak the tools' own confirmations instead
-     * of asking the model for a reply (docs/model-research/proposals-v2.md §0, about 40% of a command's
+     * of asking the model for a reply (that reply took about 40% of a command's
      * time). False always asks the model, for comparing the two in evaluation.
      */
     private val skipReplyAfterActions: Boolean = true,

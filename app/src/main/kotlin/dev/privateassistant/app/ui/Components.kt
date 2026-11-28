@@ -331,7 +331,7 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
     val close: () -> Unit = { if (motion) shown.targetState = false else latestClose() }
     // Gone once it has slid out.
     LaunchedEffect(shown.isIdle, shown.currentState) { if (shown.isIdle && !shown.currentState && !shown.targetState) latestClose() }
-    // System Back closes the panel, one level at a time, as "Done" does (UX-CRITIQUE-M3 #5).
+    // System Back closes the panel, one level at a time, as "Done" does (docs/UX.md).
     BackHandler(onBack = close)
     // A lighter veil over a light theme: the same black would turn the page behind it muddy.
     val veil = if (Ink.palette.isLight) Color(0x59000000) else Color(0x99000000)
