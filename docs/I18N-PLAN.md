@@ -816,7 +816,7 @@ Silero VAD is language-independent: "trained on huge corpora that include over 6
 
 | Option | Size | Licence | Spanish quality | Verdict |
 |---|---|---|---|---|
-| **Android on-device recogniser** (Android System Intelligence on this tablet, SPEECH.md) | the system's language pack | Google's, on the tablet | best tested for English here | **First choice.** `checkRecognitionSupport` and `triggerModelDownload` are API 33 (https://developer.android.com/reference/android/speech/SpeechRecognizer). **Whether ASI on this Fire tablet offers es-ES or es-US is unverified.** It needs a 15-minute test on the tablet: log the installed, pending and supported lists for `es-ES` and `es-US` |
+| **Android on-device recogniser** (Android System Intelligence on this tablet, SPEECH.md) | the system's language pack | Google's, on the tablet | best tested for English here | **First choice.** `checkRecognitionSupport` and `triggerModelDownload` are API 33 (https://developer.android.com/reference/android/speech/SpeechRecognizer). **Seen on 28 November:** the tablet's on-device recogniser lists es-ES and es-US among its downloadable language packs. Its own log line, `LanguagePackConfigImpl: Loaded languagepack (LP) flag value … es-ES3000, … es-ES3054, es-US3054, … es-ES3056, es-US3056`, was printed when the app started. Not yet installed or tried: `checkRecognitionSupport` / `triggerModelDownload` for `es-ES` is still the test to run when Spanish starts |
 | **NVIDIA FastConformer es** (`sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8`) | 107 MB int8 | CC-BY-4.0 | WER 4.99 (Common Voice 12), 3.76 (MLS), for what appears to be `nvidia/stt_es_fastconformer_hybrid_large_pc` (mapping unverified) | **Offline fallback for Spanish**, a download (https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models, https://huggingface.co/nvidia/stt_es_fastconformer_hybrid_large_pc). Speed on the MT8189 to be measured |
 | NVIDIA Canary-180M-flash (en, es, de, fr) | 154 MB int8 | CC-BY-4.0 | MLS 3.17, CV16 4.90 | Interesting for **bilingual** households: one model for both languages (https://huggingface.co/nvidia/canary-180m-flash). Whether sherpa-onnx's Canary needs the source language up front is to check |
 | Moonshine streaming tiny-es / small-es | 27M / 113M parameters | MIT | macro WER 6.1 / about 4.7 | Ideal size, but released for Moonshine's own runtime (`.ort`), **not converted for sherpa-onnx** (https://huggingface.co/moonshine-ai/moonshine-streaming-tiny-es). Watch for a conversion |
@@ -1248,7 +1248,7 @@ Docs stay in English. A translated README is not worth its upkeep.
 ### Recommended first step
 
 1. **Answer questions 1–3.** They decide the wake word, the voice and whether the models are trained bilingual.
-2. **The 15-minute tablet check (2.1):** does the Fire tablet's recogniser offer Spanish? This one fact decides
+2. **The 15-minute tablet check (2.1):** does the Fire tablet's recogniser offer Spanish? (It lists es-ES as downloadable, seen 28 November; still to install and try.) This one fact decides
    whether phase 2 is small or needs the offline recogniser as the main engine.
 3. **Phase 0.1 and 0.2 now:**
    - the accent fix, which helps today if any room or light has an accented name;
