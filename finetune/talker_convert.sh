@@ -14,20 +14,24 @@ out=${2:?out.gguf}
 T=${TALKER_DIR:-$HOME/.cache/privateassistant-finetune/talker}
 SRC=${LLAMA_SRC:-$T/llama.cpp/llama.cpp-b12756}
 PY=${CONVERT_PY:-$T/gguf-venv/bin/python}
+# Config and tokenizer are the base model's, which LoRA leaves unchanged: transformers 5 (training) re-saves
+# tokenizer_config.json in a form the converter's transformers 4.57 cannot read ("'list' object has no attribute 'keys'").
+BASE_FILES=${BASE_FILES:-$(ls -d "$HOME"/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/* | head -1)}
 tmp=$(mktemp -d "$T/convert-XXXX")
 trap 'rm -rf "$tmp"' EXIT
-"$PY" - "$merged" "$tmp" <<'EOF'
+"$PY" - "$merged" "$tmp" "$BASE_FILES" <<'EOF'
 import json, os, shutil, sys
 import torch
 from safetensors.torch import load_file, save_file
-src, dst = sys.argv[1], sys.argv[2]
-cfg = json.load(open(os.path.join(src, "config.json")))
+src, dst, base = sys.argv[1], sys.argv[2], sys.argv[3]
+for f in os.listdir(base):
+    if not f.endswith((".safetensors", ".index.json")) and not f.startswith("."):
+        shutil.copy(os.path.join(base, f), dst)
+cfg = json.load(open(os.path.join(dst, "config.json")))
 tensors = {}
 for f in sorted(os.listdir(src)):
     if f.endswith(".safetensors"):
         tensors.update(load_file(os.path.join(src, f)))
-    elif not os.path.isdir(os.path.join(src, f)) and not f.endswith(".index.json"):
-        shutil.copy(os.path.join(src, f), dst)
 head, emb = tensors.get("lm_head.weight"), tensors.get("model.embed_tokens.weight")
 if head is not None and cfg.get("tie_word_embeddings") and torch.equal(head, emb):
     del tensors["lm_head.weight"]
