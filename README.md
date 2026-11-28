@@ -252,7 +252,7 @@ Each request writes one log line with what answered and the tool names, never wh
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
 | Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets |
 | FunctionGemma 270M, our fine-tune v4 (data v4) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
-| Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 1 (`talker-v1.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads (reads ~90–105, writes ~24 tokens a second on the tablet) | `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd` | **Not hosted.** Optional, copied by hand ([below](#installing-the-models-that-are-not-hosted)) |
+| Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 2 (`talker-v2.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads (reads ~90–105, writes ~24 tokens a second on the tablet) | `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **Not hosted.** Optional, copied by hand ([below](#installing-the-models-that-are-not-hosted)) |
 | Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
 | Piper Norman (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices; Alba and Northern English were fine-tuned from Lessac (research-only recordings) | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |
 
@@ -569,7 +569,7 @@ adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 
 At start the app finds a file of the pinned size without a marker, checks its SHA-256 once, and then treats it as
 installed (`ModelManager.adoptCopied`). A different file is reported in Settings and not used. Check with
-`adb logcat -s CommandTier Assistant`. The talker (`talker-v1.gguf`, our fine-tune, not hosted either) is copied the
+`adb logcat -s CommandTier Assistant`. The talker (`talker-v2.gguf`, our fine-tune, not hosted either) is copied the
 same way to `files/models/talker.gguf` (marker `.talker.ready`); see TESTING.md, "Installing the talker".
 
 ### Test

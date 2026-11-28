@@ -8,6 +8,7 @@ LookupGuard (llmeval --check-replies / --check-lookups), and finetune/talker_dat
   llama-server -m Qwen3-8B-Q4_K_M.gguf -ngl 99 -c 16384 -np 4 --port 8199 --jinja
   python3 -I finetune/talker_teacher.py replies   URL CASES.jsonl OUT.jsonl      # 3 replies per reply case
   python3 -I finetune/talker_teacher.py questions URL ARTICLES.jsonl OUT.jsonl   # questions an article answers and doesn't
+  python3 -I finetune/talker_teacher.py numbers   URL ARTICLES.jsonl OUT.jsonl   # round 2: questions answered by a number in the text
   python3 -I finetune/talker_teacher.py judge     URL PAIRS.jsonl OUT.jsonl      # does this text answer this question; answer
 
 Requests run 4 at a time (the server's slots). Output is appended and the script resumes where it stopped.
@@ -54,6 +55,13 @@ Questions are casual and spoken (lower case is fine in questions), about THIS ar
 
 Answer with JSON: {"answered": [{"q": "...", "a": "..."}, ...], "not_answered": ["...", ...]}"""
 
+NUMBER_SYSTEM = """You help build test questions for the voice assistant on a kitchen tablet. It looks questions up on Wikipedia and answers only from the article's summary.
+
+Given an article summary that states numbers, write "answered": 3 questions a person might ask out loud whose answer is a number THIS summary states (how many, how much, how long, how big, how tall, how far, how old, what year, what percentage), each with a short spoken answer: one sentence, at most 25 words, that gives the number exactly as the summary writes it (digits stay digits, words stay words), with its unit, and uses only facts stated in the summary. Start the answer with the fact itself; never mention "the article", "the text" or "the summary". Write answers as proper sentences: a capital letter at the start, and names exactly as the summary writes them.
+Questions are casual and spoken (lower case is fine), about THIS article's subject, and name the subject (never "it" or "this"). Each asks for a different number. Do not copy the summary's first words into the question, and do not reuse wording from these instructions.
+
+Answer with JSON: {"answered": [{"q": "...", "a": "..."}, ...]}"""
+
 JUDGE_SYSTEM = """You check answers for the voice assistant on a kitchen tablet. It may only answer from the given text, a Wikipedia summary.
 Decide whether the text answers the question directly. It counts only if the text itself states the answer; your own knowledge does not count, and a text about something else does not count.
 If it does, write the answer in one or two short spoken sentences (at most 30 words), using only facts the text states, mostly in its words, starting with the fact itself; never mention "the article" or "the text". Keep names and numbers exactly as written.
@@ -64,6 +72,9 @@ REPLY_SCHEMA = {"type": "object", "properties": {"replies": {"type": "array", "i
 QUESTION_SCHEMA = {"type": "object", "properties": {
     "answered": {"type": "array", "items": {"type": "object", "properties": {"q": {"type": "string"}, "a": {"type": "string"}}, "required": ["q", "a"]}, "minItems": 1, "maxItems": 3},
     "not_answered": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3}}, "required": ["answered", "not_answered"]}
+NUMBER_SCHEMA = {"type": "object", "properties": {
+    "answered": {"type": "array", "items": {"type": "object", "properties": {"q": {"type": "string"}, "a": {"type": "string"}}, "required": ["q", "a"]}, "minItems": 1, "maxItems": 3}},
+    "required": ["answered"]}
 JUDGE_SCHEMA = {"type": "object", "properties": {"answers": {"type": "boolean"}, "answer": {"type": "string"}}, "required": ["answers"]}
 
 MAX_TEXT_CHARS = 1200
@@ -135,6 +146,11 @@ def main():
             user = f"Title: {r['title']}\nSummary: {shorten(r['extract'])}"
             res = chat(url, QUESTION_SYSTEM, [], user, QUESTION_SCHEMA, 0.7, 600)
             return dict(r, answered=res.get("answered", []), not_answered=res.get("not_answered", []))
+    elif mode == "numbers":  # round 2: questions whose answer is a number the text states
+        def work(r):
+            user = f"Title: {r['title']}\nSummary: {shorten(r['extract'])}"
+            res = chat(url, NUMBER_SYSTEM, [], user, NUMBER_SCHEMA, 0.7, 500)
+            return dict(r, answered=res.get("answered", []), not_answered=[])
     elif mode == "judge":
         def work(r):
             user = f"Question: {r['question']}\nText: {shorten(r['extract'])}"

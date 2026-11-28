@@ -106,10 +106,11 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   Since 28 November each state file's name starts with its generation (llama.cpp tag, model file name, size and date,
   context size; `StateFiles`), and computing a new state deletes the files of every other generation: on the tablet
   the four b12756 / untrained-Qwen files (53 MB) were removed at the first start with v1.1.0 and talker-v1.
-- **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`: our fine-tune `talker-v1.gguf` ("The fine-tune,
-  round 1" below), 639,446,976 bytes, SHA-256 `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd`. It
+- **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`: our fine-tune `talker-v2.gguf` ("The fine-tune,
+  round 2" below), 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b`. It
   is not hosted anywhere and must not be uploaded, so it is copied onto the tablet by hand (TESTING.md, "Installing the
-  talker"). It replaced Qwen's untrained `Qwen3-0.6B-Q8_0.gguf` (commit `23749fe`, `9465e63a…bb031`, a download).
+  talker"). It replaced round 1's `talker-v1.gguf` (the same size, `deec01cc…a2cd`), which replaced Qwen's untrained
+  `Qwen3-0.6B-Q8_0.gguf` (commit `23749fe`, `9465e63a…bb031`, a download).
 - **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
   Settings → Tablet & privacy → Privacy) or "Word replies with the talker" is on. Unloaded when neither is on. Both
   instruction prompts are processed once ever (about 2.3 s) and then restored from files in under 0.1 s after a
@@ -292,6 +293,7 @@ What this means on the tablet:
   - So it is on for lookups now, untrained.
 - **Round 1 of the fine-tune** (below) clears the reply bar and the right-answers bar for lookups, but not the
   lookups' invention bar.
+- **Round 2** (below) clears every bar, the invention bar included, and is the file the app pins.
 
 **The fine-tune** (LoRA on Qwen3-0.6B, the recipe used for FunctionGemma, trained on the M2):
 - **Data**, two jobs, in the exact prompts the app sends (`ModelReplyWriter.SYSTEM_PROMPT` and `render`,
@@ -311,6 +313,8 @@ What this means on the tablet:
 - If Qwen misses the reply bar, the same data goes to LFM2.5-1.2B, and the better of the two is kept.
 
 ## The fine-tune, round 1 (27–28 November 2026)
+
+**Replaced by round 2** (`talker-v2.gguf`, "The fine-tune, round 2" below) on 28 November 2026.
 
 **Shipped (28 November 2026):** `ModelCatalog.TALKER` is `notHosted("talker-v1.gguf")`, pinned to the SHA-256 and
 size in the table below, installed by hand as `files/models/talker.gguf`. A tablet that still holds Qwen's file shows
@@ -466,6 +470,8 @@ trained on. Counts:
 
 ### Round 2, for the lookup invention bar
 
+Done: "The fine-tune, round 2" below.
+
 The misses are questions meeting a related page that holds a plausible name or sentence. The data has only 95 such
 declines; most declines are the same subject (740) or another category (400).
 
@@ -498,7 +504,165 @@ Done on 28 November 2026 ("Shipped" above), except the tablet run at the end.
 
 **Reproduce:** `finetune/README.md`, "The talker" (every command, with the seeds). The run's files are under
 `~/.cache/privateassistant-finetune/talker/`: `data/`, `runs/talker-v1.gguf`, `runs/talker-v1/` (merged weights and
-the step-100…400 adapters) and `eval/`.
+the final adapter; the step adapters were deleted) and `eval/`.
+
+## The fine-tune, round 2 (28 November 2026)
+
+**Shipped (28 November 2026):** `ModelCatalog.TALKER` is `notHosted("talker-v2.gguf")`, 639,446,976 bytes, SHA-256
+`6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b`, installed by hand as `files/models/talker.gguf`
+(TESTING.md, "Installing the talker"). It has round 1's size, so the app tells them apart by hash: a tablet holding
+`talker-v1.gguf` shows "The talker model in models/talker.gguf is an earlier version, so it is not used" until the new
+file is copied over it. The saved instruction states are keyed by the file's size and date, so they are recomputed once
+(2.3 s).
+
+**Recommendation: ship `talker-v2.gguf` in place of `talker-v1.gguf`.**
+- **It clears every bar, the invention bar included.** On the 31 fixture questions the text doesn't answer, it says
+  something other than the decline 0.3 times in 3 runs (v1: 3.0; bar: at most 1).
+- **The other bars hold:**
+  - replies 119 of 125, as v1;
+  - right answers 8.7 of 9, as v1;
+  - estimated tablet reply 90th percentile 1.79 s, under 2 s.
+- **On the app's new top-3 flow (the replay), it keeps v1's right answers and halves the rest.**
+  - Right: 11.7 of 42, as v1, with 4 gained and 4 lost (question × run).
+  - Other text spoken: 4.0 against 9.0.
+  - Wrong facts: 0.3 against 1.0.
+- **What it costs:** on the generated dev split it answers 207 of 234 answerable questions against v1's 215. Several of
+  the 15 it newly declines have weak labels: v1's answer there didn't answer the question either ("The film
+  was released in 1933." for "how long was the film").
+
+| | **talker-v1** (round 1) | **talker-v2** (round 2) | Bar |
+|---|---|---|---|
+| File | `talker-v1.gguf`, 639,446,976 bytes, `deec01cc…a2cd` | **`talker-v2.gguf`, 639,446,976 bytes**, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | |
+| **`ReplyCases` passing `ReplyGuard`** | 119 (95 reworded) | **119** (95 reworded) | at least 110 of 125 |
+| … by category: single, combined, failure, partial, lookup, ask | 30, 25, 16, 14, 23, 11 | 30, 25, 15, 14, 23, 12 | |
+| **Tablet reply time, estimated: median / 90th percentile** | 1.03 / 1.70 s | **1.05 / 1.79 s** | under 2 s |
+| 200 generated dev replies passing (reworded) | 188 (156) | 194 (157) | |
+| **Fixture: answerable right, of 9** (mean of 3 runs) | 8.7 (8, 9, 9) | **8.7** (8, 9, 9) | at least 8 |
+| Fixture: exact "The article doesn't say." on the 31 it doesn't answer | 26.7 | 30.7 | |
+| **Fixture: spoken answers on those 31** | 3.0 | **0.3** | at most 1 |
+| Fixture: refused by the guard on those 31, so the summary is read | 1.3 | 0.0 | |
+| Decline worded other than the exact sentence | 0 (fixture 120, round 1 dev 276, new dev 604, replay 453) | 0 (fixture 120, new dev 604, replay 453) | |
+| Answer tokens, median / 90th percentile (fixture) | 7 / 19 | 7 / 14 | |
+| 604 generated dev lookups (new text): answered of 234 / declined correctly of 370 / wrong answers spoken | 215 / 342 / 27 | **207 / 356 / 14** | |
+| … wrong answers spoken on a same-name page (72), search hit (59), same subject (140), broader page (13) | 14, 8, 4, 1 | 2, 6, 5, 1 | |
+| … number questions answered, of 44 | 39 | 39 | |
+| **Replay of the 42 questions (`LookupReplayTest`, ranked top 3): right** | 11.7 | **11.7** (4 gained, 4 lost) | no more lost than gained |
+| … other text spoken / of it, wrong facts | 9.0 / 1.0 | **4.0 / 0.3** | |
+
+How to read it:
+- **Fixture, replies, timing:** measured exactly as round 1 ("How to read it" above), with the same files and seeds.
+  The reply times are `finetune/talker_latency.py`'s tablet estimate.
+- **Dev split:** 604 lookups that are never trained on, in the new text:
+  - round 1's 40 dev titles, rewritten;
+  - one new subject in ten.
+  v1 was scored on the same rows (round 1's own dev split had the old, longer text).
+- **Replay:** v2's answers to every candidate of the saved top-3 responses (`llmeval/tools/general-questions-talker-v2-answers.jsonl`,
+  made by `finetune/talker_evaluate.sh`), replayed by `LookupReplayTest` through the app's `WikipediaSearch`,
+  `LookupRanking`, `ModelLookupAnswerer` and `LookupGuard`. "Right" holds the key of each question (patterns in
+  `finetune/talker_score.py`, `REPLAY_KEYS`). They reproduce v1's 11.7 and 9.0 from docs/LOOKUP-SOURCES.md.
+- **Decline variants:** `LookupGuard` takes only the exact sentence as a decline. A variant such as "The text doesn't
+  mention…" is checked as an answer, and can be spoken.
+  - `talker_score.py` counts any answer that reads like a decline (`DECLINE_VARIANT`, for the report only; the
+    guard has no phrase list).
+  - talker-v1 already wrote none. Round 1's targets were all the exact sentence, and so are round 2's 1,807.
+  - `talker_data.py` also drops any answer target that talks about the text ("The text doesn't mention…").
+
+**Gained and lost on the replay:**
+- **Gained:**
+  - "how many ounces in a pound": "A pound is divided into 16 avoirdupois ounces.", 2 runs;
+  - "how many continents": "up to seven or as few as four";
+  - the cup's 240 millilitres, once.
+- **Lost:**
+  - "what language do they speak in Brazil": declined once on "Languages of Brazil";
+  - al dente: once "it cannot be overcooked" (the text's own sentence, but not the key);
+  - the cup and the pound: once each (said without the number).
+- **No longer said** (each a sentence of a page that doesn't answer):
+  - the boiled egg's "cooked by immersion in boiling water" (2 runs);
+  - "Blanching is a cooking technique…" and "Cooking, also known as cookery…" (3);
+  - "Boiling occurs when…";
+  - "The ocean … covers approximately 70.8% of Earth" (2);
+  - KFC rice's "prepared in a rice cooker";
+  - "Baz Luhrmann wrote Romeo and Juliet" (2 of its 3).
+
+**What it still gets wrong:**
+- **Fixture:**
+  - "The superlative, tallest mountain is often used when what is meant is highest mountain.", once in 3 runs;
+  - "A cup is equal to one-half US pint." without the millilitres, once.
+- **Replay:**
+  - "Baz Luhrmann wrote Romeo and Juliet." once in 3 (the only wrong fact);
+  - the tallest-mountain sentence, 2 of 3;
+  - KFC rice's chicken stock, 2 of 3;
+  - "Ten miles is a distance of ten miles." (2) and the 10-mile run's "intermediate distance" (1);
+  - "Sky blue", once.
+- **Dev:** most of its 14 wrong answers are a sentence of a related page holding a question word:
+  - "The two most common types of modern steel girder bridges are plate and box." for strainers;
+  - "Visnagar is a municipality." for "how long has Visnagar been a municipality".
+
+### Method
+
+As round 1 ("Method" above), on the new data:
+- **Base and recipe:**
+  - base `Qwen/Qwen3-0.6B` at `c1899de`;
+  - LoRA r 32, alpha 64, dropout 0.05, all seven projections;
+  - lr 2e-4, cosine after a 5% warm-up, 2 epochs of 16 rows (batch 4 × 4), bucket 32, eager attention, float32 on MPS;
+  - the loss on the answer and `<|im_end|>` only.
+- **Training:** 5,085 rows, 636 steps, 16.0 s a step, 2 h 50 min, 3.5–4.9 GB of MPS memory (shorter texts than round 1's).
+- **Format:** unchanged. `ModelLookupAnswerer.INSTRUCTIONS` + `request` and `ModelReplyWriter.SYSTEM_PROMPT` + `render`
+  in `ChatFormat.CHATML_NO_THINK`, read from the Kotlin sources. The lookup instructions are byte-identical to round 1's.
+- **Conversion:** llama.cpp b12756's `convert_hf_to_gguf.py` through `talker_convert.sh`, `--outtype q8_0`: 310 tensors,
+  639,446,976 bytes. llama.cpp v1.1.0 in the app loads b12756 files.
+- **Checkpoint:** the final weights. They clear every bar, so no step was picked, and the step adapters were deleted.
+
+### Data
+
+Every target is checked by the app's own `LookupGuard` (`llmeval --check-lookups`), and every decline is exactly
+"The article doesn't say.". Nothing from the fixture, the 51 saved top-3 responses' pages or `ReplyCases` is trained
+on, and questions too close to a fixture question are dropped (round 1's rule). The reply data is round 1's, unchanged.
+
+| | Rows | How |
+|---|---|---|
+| Replies, acknowledgements | **1,238 + 240** | round 1's, unchanged |
+| **The text** | | Every lookup text is now the intro's first paragraph without brackets, as `WikipediaSearch.introText` makes it, from the same dump shards (20231101.en, 0, 1, 3, 17; 539,237 intros). Median request 713 characters, against round 1's 958. |
+| Round 1's lookups, rewritten | | 1,706 declines kept (the first paragraph is part of the lead that didn't answer); 277 answers whose text is unchanged; 956 answers on a shorter text judged again: 758 answers (round 1's answer only when its own words are in the new text, else the judge's), 188 declines (the judge finds none and round 1's answer is not in the text), 10 dropped; 136 dropped (no intro in the dump, or failing the guard in round 1). |
+| Same name, another thing | | 260 subjects with a page of the same name: a film or other adaptation ("Animal Farm (1954 film)"), a company, product or game ("Natta Company", "Aardvark-Vanaheim", "The Chinese Restaurant"). The subject's questions on that page: 86 answers, 884 declines, 105 dropped. |
+| Broader page | | 130 more subjects, and the 260, paired with the page the first sentence names ("Sea snail", "Chile", "Bridge"; "City" and the like at most 3 times): 1 answer, 97 declines. |
+| Local search | | 900 questions whose best of a local BM25 top 3, ranked as `LookupRanking` ranks (ported to Python), is not their own page: 158 answers, 694 declines. |
+| Number questions | | 200 articles whose intro holds numbers; the teacher writes 3 questions answered by a number in the text, every one judged; the teacher's numbers must be the judge's ("17–22% ABV" for a text's 17–25% takes the judge's answer). 564 answers. |
+| The subjects' own pages | | 1,166 answers (one in six judged), 726 declines on the same subject (judged). |
+| **Lookups trained on** | **3,607** | capped per kind for balance: answers 1,800 (own page 700, re-judged 507, number 356, search 164, same name 72, broader 1); declines 1,807 (same name 550, search 450, same subject 400, re-judged 173, another category 150, broader 84) |
+| **Total** | **5,085** | |
+| Dev, never trained on | 604 lookups (234 answers, 370 declines); round 1's 200 dev replies | |
+
+How a related page is labelled (`talker_round2.py assemble`), from the judge ("does this text answer this question?")
+and the answer the subject's own page gives:
+- **Answer:** the judge answers, and its answer agrees with the own page's (at least half its words).
+- **Decline:** the judge finds no answer, or answers otherwise ("A fazenda is a surname…" for "what is a fazenda"),
+  and the own page's answer is not in the text. This is the "Baz Luhrmann wrote Romeo and Juliet" case.
+- **Dropped:** a bare "what is X" answered otherwise. "What is tutti frutti" on the TV series' page is answered by that
+  page, and the question alone cannot tell which was meant.
+
+The teacher was round 1's: Qwen3-4B Q4_K_M (`bc64014`, SHA-256 `7485fe6f…34fdf5`), in llama-server on Metal under the
+GPU lock, thinking off, JSON schema output. It took:
+- 390 articles' questions in 35 min;
+- 200 articles' number questions in 11 min;
+- 4,842 judge calls in 92 min.
+
+### What the app needs to use it
+
+- **The pin:** `ModelCatalog.TALKER` is `notHosted("talker-v2.gguf")` with the hash above (`ModelCatalogTest`).
+- **Installing it:** copy the file onto the tablet by hand ("From file", or adb: TESTING.md). It is never uploaded.
+- **Nothing else:** no new prompt, and the same engine settings.
+- **Still to do on the tablet:**
+  - run `LlamaEngineBenchmark#replies` and `#lookup` with `-e model talker-v2.gguf`. It has v1's architecture and size,
+    so the reading and writing speeds are v1's;
+  - switch "Word replies with the talker" on by default if the reply 90th percentile is under 2 s.
+
+**Reproduce:** finetune/README.md, "The talker", round 2. The run's files are under
+`~/.cache/privateassistant-finetune/talker/`:
+- `data/r2-*` and `data/talker-train-r2.jsonl`;
+- `runs/talker-v2.gguf`;
+- `runs/talker-v2/` (merged weights and the final adapter);
+- `eval/talker-v2-*` and `eval/v1-r2dev-*`.
 
 ## Costs to keep in mind
 
