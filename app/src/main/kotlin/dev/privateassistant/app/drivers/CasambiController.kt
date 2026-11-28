@@ -422,8 +422,6 @@ class CasambiController(
         return if (max > min) min..max else null
     }
 
-    // i18n 0.4: spoken. The CommandException messages below are the lights tool's result, said by the assistant (and shown
-    // after a tap); they move to the replies catalogue with the other driver errors.
     override suspend fun execute(deviceId: String, command: Command) {
         if (client.connectionState.value != CasambiConnectionState.CONNECTED) throw CommandException(Say.Driver.lightsUnreachable())
         val parts = deviceId.split(':')

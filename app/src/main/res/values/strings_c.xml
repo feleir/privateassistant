@@ -120,7 +120,7 @@
     <string name="spokenvoice_speed_fastest_words">The fastest it goes</string>
 
     <!-- voice/VoiceController.kt: why voice cannot listen, and a request that did not work; shown in the assistant bar
-         and in setup. The problems that stop a tap are also said aloud (i18n 0.4 moves the spoken copy). -->
+         and in setup. The problems that stop a tap are also said aloud; those are the replies catalogue's (voice.*). -->
     <!-- %1$s: the wake phrase that was set; %2$s: the standard one used instead. -->
     <string name="voicecontroller_bad_wake_phrase">“%1$s” can\'t be used as a wake phrase; using “%2$s”.</string>
     <string name="voicecontroller_mic_unavailable">Microphone is unavailable</string>

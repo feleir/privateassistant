@@ -506,9 +506,6 @@ class TvController(
         }
     }
 
-    // i18n 0.4: spoken. The CommandException messages in this driver are the TV tools' results, said by the assistant (and
-    // shown after a tap); they move to the replies catalogue with the other driver errors.
-
     /** Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way. */
     private suspend fun boxSound(op: SoundOp) = duck.exclusive {
         val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())

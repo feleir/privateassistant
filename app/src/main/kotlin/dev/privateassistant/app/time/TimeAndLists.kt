@@ -125,7 +125,6 @@ class TimeAndLists(private val context: Context, private val scope: CoroutineSco
             // Timers and alarms say what rang between tones; a reminder chimes once and is read out.
             if (r.kind == RingKind.REMINDER) speaker.alarm()
             delay(1_700)
-            // i18n 0.4: spoken.
             val sentence = when (r.kind) {
                 RingKind.ALARM -> r.detail?.let { Say.Ring.alarmNowLabel(ClockWords.hm(agenda.now()), it) } ?: Say.Ring.alarmNow(ClockWords.hm(agenda.now()))
                 else -> r.spoken

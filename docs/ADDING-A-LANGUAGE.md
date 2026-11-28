@@ -75,7 +75,7 @@ fails on any other file, so a README or notes file cannot live there.
 | File | Read by | What it holds |
 |---|---|---|
 | `pack.properties` | `LanguagePack.load` | Identity, models, command-model folder |
-| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say (514 keys) |
+| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core builds for a screen (544 keys) |
 | `values.json` | `Words.values` | Number, clock, duration, day and date words, slot values, name fillers, kitchen aliases, the reminders' "my" → "your" |
 | `guards.json` | `Words.guards` | `ReplyGuard`'s, `LookupGuard`'s and `ActionVeto`'s words |
 | `lookup.json` | `Words.lookup` | The lookup ranking's function words and endings, the summary's abbreviations and "may refer to" |
@@ -114,9 +114,9 @@ The ids are examples: choose your own, and add each one to `ModelCatalog` (§2.4
 #### `replies.properties`
 
 Every sentence the app says: tool results, questions back, the voice loop's notices, driver errors, kitchen tables,
-weather words, the teach-the-wake-word texts. The keys and their placeholders are declared in
-`core/.../i18n/Say.kt`; the syntax is `ReplyFormat` (`core/.../i18n/ReplyFormat.kt`). Keep every key and every
-placeholder name.
+weather words, the teach-the-wake-word texts, the Routines screen's descriptions (`routine_screen.*`). The keys and
+their placeholders are declared in `core/.../i18n/Say.kt`; the syntax is `ReplyFormat` (`core/.../i18n/ReplyFormat.kt`).
+Keep every key and every placeholder name.
 
 - `{name}`: a value the code passes. A whole number is written without a fraction; a fraction with the language's
   decimal separator ("2,5").
@@ -630,7 +630,6 @@ English behaviour must not change (generated training data and `:assistant:eval`
 
 | Gap | Where |
 |---|---|
-| **`RoutineText` builds the Routines screen's text in English in `core`** ("Every day", "Weekdays", "Mon", "At sunset", "Voice only", the steps' descriptions, the day chips). It is not marked, and `HardcodedTextTest` cannot see it because the literals are in `core` | `core/.../Routines.kt` (`object RoutineText`, from line 281), used by `app/.../ui/RoutinesScreen.kt` |
 | Left literal in 0.3, each marked `i18n 0.3: left literal` with its reason: `weatherLine`, `forecastTime`, `weatherAsOf` ("Rain", "yesterday", "as of") | `app/.../ui/HomeScreen.kt` (line 280) |
 | `onLine` | `app/.../ui/AmbientScreen.kt` (line 49) |
 | `taughtSummary`, with a hand-made plural | `app/.../ui/TeachWake.kt` (line 115) |
@@ -644,9 +643,6 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | The PIN pad lower-cases a sentence and capitalises its first letter | `app/.../ui/PinPad.kt` (line 184) |
 | Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 810), `app/.../drivers/AndroidBleTransport.kt` (lines 125, 161, 174) |
 | No language row in Settings or the first-run wizard; screens follow the tablet's language, not `HomeConfig.language` | I18N-PLAN.md phase 1.2 |
-
-The comments `i18n 0.4: spoken` in `CasambiController.kt`, `TvController.kt` (line 509), `TimeAndLists.kt` and
-`VoiceController.kt` are stale: those sentences already come from `replies.properties`.
 
 **Voice and speech**
 

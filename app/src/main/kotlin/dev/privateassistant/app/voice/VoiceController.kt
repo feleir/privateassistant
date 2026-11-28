@@ -229,8 +229,7 @@ class VoiceController(
     @Synchronized
     fun start() {
         if (running) return
-        // i18n 0.4: spoken too. These problems are shown, and listenNow says the one that stops a tap; the spoken copy
-        // moves to the replies catalogue.
+        // These problems are shown, and listenNow says the one that stops a tap.
         val problem = when {
             !hasMicPermission() -> Say.Voice.noMic()
             missingModel() != null -> when {
