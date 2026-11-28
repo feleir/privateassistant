@@ -42,6 +42,9 @@ class DisplayChoicesScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** A string resource's English text (docs/I18N-PLAN.md, step 0.3), as the screen shows it. */
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
     private fun open(page: String, theme: String, layout: HomeLayout = HomeLayout.CLOCK_FIRST, feedback: VoiceFeedbackStyle = VoiceFeedbackStyle.WASH) {
@@ -91,12 +94,12 @@ class DisplayChoicesScreenshotTest {
 
     private fun homeLayout(theme: String) {
         open("Home layout", theme)
-        assertCards(HomeLayout.entries.map { it.label }, HomeLayout.entries.map { it.description }, HomeLayout.CLOCK_FIRST.label)
+        assertCards(HomeLayout.entries.map { str(it.labelRes) }, HomeLayout.entries.map { str(it.descriptionRes) }, str(HomeLayout.CLOCK_FIRST.labelRes))
         shot("87-settings-home-layout-$theme")
-        compose.onNodeWithText(HomeLayout.BANDS.label).performClick()
+        compose.onNodeWithText(str(HomeLayout.BANDS.labelRes)).performClick()
         compose.waitForIdle()
         assertEquals("bands", graph.settings.value.homeLayout)
-        compose.onNodeWithText(HomeLayout.BANDS.description).assertExists()
+        compose.onNodeWithText(str(HomeLayout.BANDS.descriptionRes)).assertExists()
     }
 
     private fun voiceFeedback(theme: String) {

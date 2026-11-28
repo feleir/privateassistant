@@ -61,6 +61,9 @@ class HomeLayoutsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** A string resource's English text (docs/I18N-PLAN.md, step 0.3), as the screen shows it. */
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
     /** Behaves like real lights for power and brightness, so a shot shows the result of a tap. */
@@ -501,7 +504,7 @@ class HomeLayoutsScreenshotTest {
         compose.onNodeWithText("Clock first").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("clock_first", graph.settings.value.homeLayout)
-        compose.onNodeWithText(HomeLayout.CLOCK_FIRST.description).performScrollTo()
+        compose.onNodeWithText(str(HomeLayout.CLOCK_FIRST.descriptionRes)).performScrollTo()
         shot(HomeLayout.CLOCK_FIRST, "settings-choice")
     }
 }

@@ -205,4 +205,58 @@
     <string name="settingsscreen_run_setup">Run setup again</string>
     <string name="settingsscreen_diagnostics_preparing">Preparing…</string>
     <string name="settingsscreen_diagnostics_share">Share diagnostics</string>
+
+    <!-- ui/HomeLayouts.kt: the three Home layouts, the connection strip and the rooms' rows and tiles. -->
+    <string name="homelayouts_classic">Rooms first</string>
+    <string name="homelayouts_classic_description">Large room cards with brightness on each, the clock in a column beside them.</string>
+    <string name="homelayouts_clock_first">Clock first</string>
+    <string name="homelayouts_clock_first_description">A large clock with what is happening now under it; the lights as a short list beside it, brightness one tap away.</string>
+    <string name="homelayouts_bands">Bands</string>
+    <string name="homelayouts_bands_description">The clock across the top, today\'s timers and lists under it, the rooms as one row of small tiles at the bottom.</string>
+    <string name="homelayouts_chip_lights_not_set_up">Lights · not set up</string>
+    <string name="homelayouts_chip_lights_connecting">Lights · connecting…</string>
+    <string name="homelayouts_chip_lights">Lights</string>
+    <!-- %d lights are on. -->
+    <plurals name="homelayouts_chip_lights_on">
+        <item quantity="one">Lights · %d on</item>
+        <item quantity="other">Lights · %d on</item>
+    </plurals>
+    <string name="homelayouts_chip_lights_off">Lights · off</string>
+    <string name="homelayouts_chip_tv_not_paired">TV · not paired</string>
+    <string name="homelayouts_chip_tv_pair_again">TV · pair again</string>
+    <string name="homelayouts_chip_tv_connecting">TV · connecting…</string>
+    <!-- %1$s: the app on the TV (or homelayouts_chip_tv_on_word), then whether it plays and is muted, joined by " · ". -->
+    <string name="homelayouts_chip_tv_on">TV · %1$s</string>
+    <string name="homelayouts_chip_tv_on_word">on</string>
+    <string name="homelayouts_chip_tv_muted">muted</string>
+    <string name="homelayouts_chip_tv_checking">TV · checking…</string>
+    <string name="homelayouts_chip_tv_off">TV · off</string>
+    <string name="homelayouts_chip_voice_off">Voice · off</string>
+    <string name="homelayouts_chip_listening">Listening</string>
+    <string name="homelayouts_chip_mic_on">Mic on</string>
+    <string name="homelayouts_chip_mic_off">Mic off</string>
+    <string name="homelayouts_weather_unavailable">Weather unavailable</string>
+    <string name="homelayouts_weather_not_set_up">Weather · not set up</string>
+    <string name="homelayouts_room_connecting">Connecting…</string>
+    <string name="homelayouts_room_unavailable">Unavailable</string>
+    <!-- What TalkBack says a tap on a strip chip does. -->
+    <string name="homelayouts_open_lights_settings">Open lights settings</string>
+    <string name="homelayouts_open_remote">Open the remote</string>
+    <string name="homelayouts_turn_tv_on">Turn the TV on</string>
+    <string name="homelayouts_open_tv_settings">Open TV settings</string>
+    <string name="homelayouts_open_voice_settings">Open voice settings</string>
+    <string name="homelayouts_open_weather_settings">Open weather settings</string>
+    <string name="homelayouts_tv">TV</string>
+    <string name="homelayouts_lights_back_on">Turn lights back on</string>
+    <string name="homelayouts_all_lights_off">All lights off</string>
+    <!-- %1$s is the room's name. -->
+    <string name="homelayouts_open_room">Open %1$s</string>
+    <string name="homelayouts_room_failed">Didn\'t respond</string>
+    <string name="homelayouts_room_failed_retry">Didn\'t respond · Retry</string>
+    <string name="homelayouts_send_again">Send it again</string>
+    <string name="homelayouts_turn_off">Turn off</string>
+    <string name="homelayouts_turn_on">Turn on</string>
+    <string name="homelayouts_retry">Retry</string>
+    <!-- %1$s is the room's name. -->
+    <string name="homelayouts_retry_room">Retry %1$s</string>
 </resources>

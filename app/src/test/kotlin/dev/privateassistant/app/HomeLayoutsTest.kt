@@ -1,5 +1,7 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.ui.HomeLayout
 import dev.privateassistant.app.ui.PlayPause
@@ -20,9 +22,17 @@ import dev.privateassistant.core.DriverStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The choice of Home layout and the words of the quiet connection strip, without rendering anything. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class HomeLayoutsTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     private val dim = setOf(Capability.ON_OFF, Capability.DIM)
 
     private fun light(n: Int, room: String, on: Boolean, level: Float = 0.8f, online: Boolean = true) =
@@ -39,7 +49,7 @@ class HomeLayoutsTest {
         voiceEnabled: Boolean = true,
         wakeWord: Boolean = true,
         micActive: Boolean = true,
-    ): List<StatusChip> = connectionChips(lightsStatus, roomsOf(lights), tvDevice, tvStatus, voiceEnabled, wakeWord, micActive)
+    ): List<StatusChip> = connectionChips(context, lightsStatus, roomsOf(lights), tvDevice, tvStatus, voiceEnabled, wakeWord, micActive)
 
     private fun text(kind: StatusChip.Kind, list: List<StatusChip>) = list.single { it.kind == kind }.text
 
@@ -136,8 +146,8 @@ class HomeLayoutsTest {
     @Test
     fun theStripLeavesTheWeatherToTheLineUnderTheDate() {
         assertEquals(listOf(StatusChip.Kind.LIGHTS, StatusChip.Kind.TV, StatusChip.Kind.VOICE), chips().map { it.kind })
-        assertEquals("Weather unavailable", weatherMissingText(hasLocation = true))
-        assertEquals("Weather · not set up", weatherMissingText(hasLocation = false))
+        assertEquals("Weather unavailable", weatherMissingText(context, hasLocation = true))
+        assertEquals("Weather · not set up", weatherMissingText(context, hasLocation = false))
     }
 
     @Test
@@ -151,12 +161,12 @@ class HomeLayoutsTest {
             ),
         ).associateBy { it.name }
         val settled = dev.privateassistant.app.LightActivity.Settled
-        assertEquals("On 80%", roomRowState(rooms.getValue("Kitchen"), settled, linkDown = false, connecting = false))
-        assertEquals("2 of 3 on", roomRowState(rooms.getValue("Living Room"), settled, linkDown = false, connecting = false))
-        assertEquals("Off", roomRowState(rooms.getValue("Hall"), settled, linkDown = false, connecting = false))
-        assertEquals("Unavailable", roomRowState(rooms.getValue("Garage"), settled, linkDown = false, connecting = false))
-        assertEquals("Unavailable", roomRowState(rooms.getValue("Hall"), settled, linkDown = true, connecting = false))
-        assertEquals("Connecting…", roomRowState(rooms.getValue("Hall"), settled, linkDown = true, connecting = true))
-        assertEquals("Turning on…", roomRowState(rooms.getValue("Hall"), dev.privateassistant.app.LightActivity.Pending(true), linkDown = false, connecting = false))
+        assertEquals("On 80%", roomRowState(context, rooms.getValue("Kitchen"), settled, linkDown = false, connecting = false))
+        assertEquals("2 of 3 on", roomRowState(context, rooms.getValue("Living Room"), settled, linkDown = false, connecting = false))
+        assertEquals("Off", roomRowState(context, rooms.getValue("Hall"), settled, linkDown = false, connecting = false))
+        assertEquals("Unavailable", roomRowState(context, rooms.getValue("Garage"), settled, linkDown = false, connecting = false))
+        assertEquals("Unavailable", roomRowState(context, rooms.getValue("Hall"), settled, linkDown = true, connecting = false))
+        assertEquals("Connecting…", roomRowState(context, rooms.getValue("Hall"), settled, linkDown = true, connecting = true))
+        assertEquals("Turning on…", roomRowState(context, rooms.getValue("Hall"), dev.privateassistant.app.LightActivity.Pending(true), linkDown = false, connecting = false))
     }
 }
