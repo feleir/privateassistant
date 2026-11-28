@@ -278,8 +278,8 @@ llmeval/build/install/llmeval/bin/llmeval --print-prompts build/prompts [--langu
 ```
 
 Each file is the exact text, UTF-8, with no new line added (`PromptFilesTest` checks them against the golden copies
-the app's tests hold; the reply prompt is byte for byte what `kotlin_reply_prompt` read). **The switch in
-`talker_data.py`**, once the talker round's copy is merged: replace the two `kotlin_*_prompt()` functions and calls with
+the app's tests hold; the reply prompt is byte for byte what `kotlin_reply_prompt` read). **Done (28 November):** `talker_data.py` reads `TALKER_PROMPTS` (default `build/prompts`, written by the command above);
+both prompts are byte for byte what rounds 1 and 2 trained on. The switch was: replace the two `kotlin_*_prompt()` functions and calls with
 
 ```python
 PROMPTS = os.environ.get("TALKER_PROMPTS", os.path.join(ROOT, "build/prompts"))  # llmeval --print-prompts DIR

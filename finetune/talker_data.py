@@ -16,7 +16,7 @@ user turn, an empty think block) and the answer it should write, ending with <|i
   python3 -I finetune/talker_data.py ack-cases OUT.jsonl                      # acknowledgement inputs for --check-replies
   python3 -I finetune/talker_data.py merge OUT.jsonl IN.jsonl ...             # shuffle into one training file
 
-The instruction texts are read from the Kotlin sources, so they cannot drift from the app's.
+The instruction texts are the app's own, written by `llmeval --print-prompts`, so they cannot drift from it.
 """
 import json
 import os
@@ -29,25 +29,21 @@ ROOT = os.path.join(HERE, "..")
 DECLINE = "The article doesn't say."
 
 
-def kotlin_reply_prompt():
-    src = open(os.path.join(ROOT, "assistant/src/main/kotlin/dev/privateassistant/assistant/ReplyWriter.kt")).read()
-    body = src.split('val SYSTEM_PROMPT: String = """', 1)[1].split('""".trimIndent()', 1)[0]
-    lines = body.split("\n")
-    lines = lines[1:-1] if not lines[0].strip() else lines
-    indent = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
-    return "\n".join(l[indent:] if l.strip() else "" for l in lines).strip("\n")
+# The app's exact instruction texts, written by `llmeval --print-prompts DIR` (finetune/README.md, "The prompts"):
+# since i18n step 0.6b they are put together from lang/<tag>/prompts.properties, not Kotlin literals.
+PROMPTS = os.environ.get("TALKER_PROMPTS", os.path.join(ROOT, "build/prompts"))
 
 
-def kotlin_lookup_prompt():
-    src = open(os.path.join(ROOT, "assistant/src/main/kotlin/dev/privateassistant/assistant/LookupAnswers.kt")).read()
-    expr = src.split("const val INSTRUCTIONS = ", 1)[1].split("\n\n", 1)[0]
-    parts = re.findall(r'"((?:[^"\\]|\\.)*)"', expr)
-    text = "".join(parts).replace('\\"', '"')
-    return text.replace("$DECLINE", DECLINE)
+def app_prompt(name):
+    path = os.path.join(PROMPTS, name)
+    if not os.path.isfile(path):
+        sys.exit(f"{path} is missing: run ./gradlew -q :llmeval:installDist && "
+                 f"llmeval/build/install/llmeval/bin/llmeval --print-prompts {PROMPTS} (or set TALKER_PROMPTS)")
+    return open(path, encoding="utf-8").read()
 
 
-REPLY_SYSTEM = kotlin_reply_prompt()
-LOOKUP_SYSTEM = kotlin_lookup_prompt()
+REPLY_SYSTEM = app_prompt("reply.system.txt")
+LOOKUP_SYSTEM = app_prompt("lookup.system.txt")
 
 
 def chatml(system, user):

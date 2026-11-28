@@ -493,26 +493,28 @@ To reproduce the Mac measurements: `voice-lab/make_audio.py`, `evaluate.py` and 
 
 ### 4. The talker (Qwen3-0.6B)
 
-The talker is our LoRA fine-tune of Qwen3-0.6B, `talker-v1.gguf` (Q8_0, 639,446,976 bytes, SHA-256 `deec01cc…a2cd`,
+The talker is our LoRA fine-tune of Qwen3-0.6B, `talker-v2.gguf` (Q8_0, 639,446,976 bytes, SHA-256 `6ebaac3f…920b`,
 not hosted; installed by hand as in [docs/TESTING.md](docs/TESTING.md), "Installing the talker"). It does two jobs, in
 the exact prompts the app sends: it words Wikipedia answers (`ModelLookupAnswerer`), and, if "Word replies with the
 talker" is switched on, the replies to commands (`ModelReplyWriter`). Every answer is checked by `LookupGuard` or
 `ReplyGuard`, and the fixed sentence is said when a check fails. The record, method and commands are in
-[docs/TALKER.md](docs/TALKER.md) ("The fine-tune, round 1") and [finetune/README.md](finetune/README.md) ("The talker").
+[docs/TALKER.md](docs/TALKER.md) ("The fine-tune, round 1" and "round 2") and [finetune/README.md](finetune/README.md) ("The talker").
 
 <!-- TALKER-RESULTS: the latest round's results; round 2 adds its own row. -->
-| Round 1 (27–28 November), against the bars | Untrained Qwen | talker-v1 |
-|---|---|---|
-| Replies passing `ReplyGuard`, of 125 (bar 110) | 68 | **119** |
-| Lookups right, of the 9 answerable (bar 8) | 4.0 | **8.7** |
-| Wrong answers spoken on the 31 unanswerable (bar at most 1) | 1.0 | 3.0, **missed** |
-| Reply time, median / 90th percentile (estimated; bar 2 s) | 1.13 / 1.63 s | 1.03 / 1.70 s |
+| Against the bars | Untrained Qwen | talker-v1 (round 1, 27–28 Nov) | **talker-v2** (round 2, 28 Nov) |
+|---|---|---|---|
+| Replies passing `ReplyGuard`, of 125 (bar 110) | 68 | 119 | **119** |
+| Lookups right, of the 9 answerable (bar 8) | 4.0 | 8.7 | **8.7** |
+| Wrong answers spoken on the 31 unanswerable (bar at most 1) | 1.0 | 3.0, missed | **0.3** |
+| Reply time, 90th percentile (estimated; bar 2 s) | 1.63 s | 1.70 s | **1.79 s** |
+| Top-3 lookup replay, 42 questions: right / wrong facts | – | 11.7 / 1.0 | **11.7 / 0.3** |
 
 Data: 3,871 rows (replies from the real tools on random homes, acknowledgements, lookup answers and declines from
 Wikimedia's dump), every target checked by the app's guards, written by a local Qwen3-4B teacher. Training: LoRA r 32,
 2 epochs, about 2 h 52 min on the M2. Conversion: llama.cpp b12756's converter (the app runs v1.1.0, which loads it).
-"Word replies with the talker" stays off by default until a tablet run confirms the 90th percentile. Round 2 targets
-the missed bar: more related-but-wrong pages that must be declined, and the text format of the top-3 lookups.
+Round 2 (5,085 rows, 2 h 50 min) moved the lookups to the text the app now sends (the top-3 intro's first paragraph)
+and added related-but-wrong pages to decline and number questions; it passes every bar. "Word replies with the talker"
+stays off by default until a tablet run confirms the 90th percentile.
 <!-- /TALKER-RESULTS -->
 
 ## Build, install, test, release
