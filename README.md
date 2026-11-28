@@ -32,7 +32,7 @@ alarms, lists, routines, voice, FunctionGemma and the talker. Measured or tried 
 | What | Result | Doc |
 |---|---|---|
 | Speech recognition | Android's on-device recogniser misheard 2.2–3.3 % of words, Moonshine Tiny 5.5–6.0 %, at about 290 ms a request | [SPEECH.md](docs/SPEECH.md) |
-| FunctionGemma | 0.37 s a command (measured with the v2 file; v4 has the same layout) | [MODEL-PLAN.md](docs/MODEL-PLAN.md) |
+| Command model, FunctionGemma | 38 ms a sentence for the command model; 0.5 s median a request for FunctionGemma v4 | [MODEL-PLAN.md](docs/MODEL-PLAN.md) |
 | The talker (talker-v2) | Replies: median 1.11 s, 90th percentile 1.82 s, 118 of 125 pass `ReplyGuard`. Lookups: first word after 1.14 s | [TALKER.md](docs/TALKER.md) |
 | Echo while it talks | The tablet's echo canceller removes its own voice almost completely; the wake phrase over an answer works | [SPEECH.md](docs/SPEECH.md) |
 | TV apps | The Xiaomi box opens Netflix and YouTube by link, not by `market://launch` | [TV.md](docs/TV.md) |
@@ -420,7 +420,8 @@ adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 The talker goes the same way, with its own file name and marker. At start the app finds a file of the pinned size
 without a marker, checks its SHA-256 once, and then treats it as installed (`ModelManager.adoptCopied`). A different
 file is reported in Settings and not used. Without adb: Settings → Tablet & privacy → Downloads → the model →
-**From file**. Checks after installing are in [docs/TESTING.md](docs/TESTING.md), "Installing the models by hand".
+**From file**. Checks after installing are in [docs/TESTING.md](docs/TESTING.md), "Installing the command tier" and
+"Installing the talker".
 
 ### Test
 
@@ -480,11 +481,11 @@ networks.
 
 | Doc | What it covers |
 |---|---|
-| [docs/MODEL-PLAN.md](docs/MODEL-PLAN.md) | The language models: the current stack and why, every measurement on the Mac and the tablet, and each training round |
+| [docs/MODEL-PLAN.md](docs/MODEL-PLAN.md) | The language models: the current stack, the bars, then each round's measurements |
 | [docs/NLU.md](docs/NLU.md) | The command model: design, intents, retraining, evaluation, results |
-| [docs/LLM-EVAL.md](docs/LLM-EVAL.md) | The language-model evaluation harness and FunctionGemma's training format |
+| [docs/LLM-EVAL.md](docs/LLM-EVAL.md) | The `llmeval` harness |
 | [finetune/README.md](finetune/README.md) | FunctionGemma and talker training and conversion commands, version pins |
-| [docs/TALKER.md](docs/TALKER.md) | The talker: why Qwen3-0.6B, how it runs, its guards, streaming into speech, the fine-tune rounds |
+| [docs/TALKER.md](docs/TALKER.md) | The talker: how it runs, its checks, streaming into speech, and its two fine-tune rounds |
 | [docs/LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md) | General-question sources compared (Wikipedia, DuckDuckGo, Wikidata, paid search, offline Kiwix) and measured |
 | [docs/SPEECH.md](docs/SPEECH.md) | Speech: recognition, robustness, interrupting, and the voices |
 | [docs/WAKE-WORD.md](docs/WAKE-WORD.md) | The wake word, teaching it a voice, and the measurements behind it |

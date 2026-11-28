@@ -50,12 +50,22 @@ adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
 ## Installing the models by hand
 
 FunctionGemma and the talker are our own fine-tunes. They are not hosted anywhere (never upload them), so their
-Download buttons in Settings say "This file is not available for download yet". Copy them in from the laptop:
+Download buttons in Settings say "This file is not available for download yet". Copy them in from the laptop, as
+below. On a tablet without adb, Settings → Tablet & privacy → Downloads → the model → **From file** does the same from
+a copy on the tablet.
 
-| Model | File (pinned in) | On the owner's Mac | On the tablet |
-|---|---|---|---|
-| FunctionGemma v4, four prefill sizes | `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256 `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` (`ModelCatalog.COMMAND`) | `~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/` | `files/models/command.litertlm`, marker `.command.ready` |
-| The talker, talker-v2 | `talker-v2.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` (`ModelCatalog.TALKER`) | `~/.cache/privateassistant-finetune/talker/runs/` | `files/models/talker.gguf`, marker `.talker.ready` |
+No marker is needed. At start the app finds a file of the pinned size without one, checks its SHA-256 once in the
+background (a few seconds), writes the marker and treats it as installed (`ModelManager.adoptCopied`). A different
+file is reported in Settings ("…is not the expected fast language model…, so it is not used") and left in place. An
+earlier version (FunctionGemma v3 or v2, talker-v1 or Qwen's untrained file) is reported the same way until the new
+file is copied over it.
+
+### Installing the command tier
+
+FunctionGemma v4 with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
+`bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` (pinned in `ModelCatalog.COMMAND`). On the owner's
+Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/`. It needs a build with data v4's code (the
+`reply` answer and the veto for "every room but").
 
 ```sh
 F=~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
@@ -67,17 +77,7 @@ adb shell am force-stop --user 10 dev.privateassistant.app
 adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
 ```
 
-For the talker, the same with `F=~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`, `talker.gguf` and
-`.talker.ready`. On a tablet without adb, Settings → Tablet & privacy → Downloads → the model → **From file** does
-the same from a copy on the tablet.
-
-No marker is needed. At start the app finds a file of the pinned size without one, checks its SHA-256 once in the
-background (a few seconds), writes the marker and treats it as installed. A different file is reported in Settings
-("…is not the expected fast language model…, so it is not used") and left in place. An earlier version (FunctionGemma
-v3 or v2, talker-v1 or Qwen's untrained file) is reported the same way until the new file is copied over it.
-FunctionGemma v4 needs a build with data v4's code (the `reply` answer and the veto for "every room but").
-
-**Check FunctionGemma:**
+Then check:
 
 - `adb logcat -s CommandTier Assistant`: `Language model loaded on CPU, context 1024` (tag `CommandTier`) a few
   seconds after start, before any request. If the runtime refuses a file whose checksum is right (a bad conversion),
@@ -96,11 +96,27 @@ FunctionGemma v4 needs a build with data v4's code (the `reply` answer and the v
 - To remove it: Settings → Remove, or delete `files/models/command.litertlm` and `files/models/.command.ready` and
   restart the app.
 
-**Check the talker.** It loads only while it has a job: "Look things up online" on, or Settings → Tablet & privacy →
-Advanced → "Word replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …`:
-`COMPUTED` the first time with a new file, `FILE` after a restart (the processed instructions are saved in
-`files/llama-state`, keyed by the file's size and date). A general question with lookups on is answered
-"Wikipedia says: …" in the talker's words, or "Sorry, I couldn't find an answer to that."
+### Installing the talker
+
+talker-v2: `talker-v2.gguf`, 639,446,976 bytes, SHA-256
+`6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` (pinned in `ModelCatalog.TALKER`). On the owner's
+Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`.
+
+```sh
+F=~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf
+shasum -a 256 $F
+adb push $F /data/local/tmp/talker.gguf
+adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
+adb shell rm /data/local/tmp/talker.gguf
+adb shell am force-stop --user 10 dev.privateassistant.app
+adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+```
+
+It loads only while it has a job: "Look things up online" on, or Settings → Tablet & privacy → Advanced → "Word
+replies with the talker" on. Then `adb logcat -s Talker` shows `Loaded in … ms; instructions …`: `COMPUTED` the first
+time with a new file, `FILE` after a restart (the processed instructions are saved in `files/llama-state`, keyed by
+the file's size and date). A general question with lookups on is answered "Wikipedia says: …" in the talker's words,
+or "Sorry, I couldn't find an answer to that."
 
 ## First-run walk-through
 
@@ -134,7 +150,7 @@ Then on Home:
 - Install FunctionGemma ([above](#installing-the-models-by-hand)) and ask `make it cosy in the living room`.
 - Settings → Overview should say "Everything is working".
 
-## Measuring
+## Measuring the assistant
 
 **In the app.** Settings → Tablet & privacy → Advanced → **Check the assistant** runs about 180 test requests against
 a copy of your home (nothing is switched) and reports how many are right and how long they take. **Simple commands
