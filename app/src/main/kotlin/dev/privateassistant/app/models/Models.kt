@@ -64,6 +64,11 @@ data class ModelSpec(
      * and ModelCatalogTest checks that each has that pack's language and that no other model lacks one.
      */
     val language: String = Languages.DEFAULT_TAG,
+    /**
+     * For an archive: the only files kept from it, by name inside its folder; empty keeps everything. Whisper's archives
+     * hold full-precision graphs and test recordings beside the int8 graphs the app runs.
+     */
+    val keep: List<String> = emptyList(),
 ) {
     /** False for a file that is not hosted anywhere yet ([ModelCatalog.notHosted]): it is installed from a file only. */
     val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
@@ -107,6 +112,40 @@ data class NaturalVoice(
     fun lineage(context: Context): String? = lineageRes?.let { context.getString(it) }
 }
 
+/** How sherpa-onnx runs an offline recogniser: which of its model configurations, and which files in the folder. */
+enum class RecogniserFamily {
+    /** Moonshine: preprocessor, encoder and two decoders. */
+    MOONSHINE,
+
+    /** Whisper: `<prefix>-encoder.int8.onnx`, `<prefix>-decoder.int8.onnx`, `<prefix>-tokens.txt`. */
+    WHISPER,
+
+    /** NVIDIA NeMo transducer (Parakeet TDT): encoder, decoder and joiner, `model_type = nemo_transducer`. */
+    NEMO_TRANSDUCER,
+
+    /** icefall zipformer transducer: modified beam search, so it can be biased with hotwords. */
+    ZIPFORMER_TRANSDUCER,
+}
+
+/**
+ * An offline recogniser the app can transcribe with ([dev.privateassistant.app.voice.Transcriber]): its download,
+ * how it is run, its product name ("Whisper base.en", the same in every language) and its licence, which Settings →
+ * Voice → Speech shows beside it. [prefix] is Whisper's file-name prefix; [hotwords] says it is biased with the home's
+ * names. [whisperTail] is how many 10 ms frames of silence sherpa-onnx gives Whisper's encoder after the request: 3,000
+ * is Whisper's own 30 s window, the only setting at which tiny.en and base.en stopped repeating a short command
+ * ("Open Netflix Open Netflix …") on the tablet; small.en was as accurate at 50, sherpa-onnx's recommendation, and
+ * 2.5 times faster (docs/SPEECH.md, "More recognisers, measured").
+ */
+data class OfflineRecogniser(
+    val spec: ModelSpec,
+    val family: RecogniserFamily,
+    val name: String,
+    @StringRes val licenceRes: Int,
+    val prefix: String = "",
+    val hotwords: Boolean = false,
+    val whisperTail: Int = 0,
+)
+
 /** Whether a voice is a woman's or a man's, as its row says it. */
 enum class VoiceSex(@StringRes val wordRes: Int) {
     FEMALE(R.string.models_voice_female),
@@ -140,6 +179,75 @@ object ModelCatalog {
         ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, false,
         sha256 = "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e", sizeBytes = 250_807_309L,
     )
+
+    // Advanced recognisers (docs/SPEECH.md, "More recognisers, measured"): optional downloads from k2-fsa's asr-models
+    // release, used only when chosen in Settings -> Voice -> Speech. Pinned by the archive's SHA-256 (28 November 2026);
+    // only the int8 graphs and the tokens are unpacked ([ModelSpec.keep]). Licences from each model's own card.
+
+    /** OpenAI Whisper tiny.en, int8. Licence: MIT (openai/whisper). 104 MB unpacked. */
+    val STT_WHISPER_TINY = whisper("stt-whisper-tiny", "tiny.en", R.string.models_stt_whisper_tiny_title, 118, "2bd6cf965c8bb3e068ef9fa2191387ee63a9dfa2a4e37582a8109641c20005dd", 118_071_777L)
+
+    /** OpenAI Whisper base.en, int8. Licence: MIT. 161 MB unpacked. */
+    val STT_WHISPER_BASE = whisper("stt-whisper-base", "base.en", R.string.models_stt_whisper_base_title, 209, "475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542", 208_576_005L)
+
+    /** OpenAI Whisper small.en, int8. Licence: MIT. 375 MB unpacked. */
+    val STT_WHISPER_SMALL = whisper("stt-whisper-small", "small.en", R.string.models_stt_whisper_small_title, 636, "0cdba2b8aaab69e04847f3427cc9709574112e67913a1a84b7fec3a8729faa9a", 635_693_775L)
+
+    /** Hugging Face's distil-whisper distil-small.en, int8. Licence: MIT (distil-whisper/distil-small.en). 299 MB unpacked. */
+    val STT_WHISPER_DISTIL = whisper("stt-whisper-distil-small", "distil-small.en", R.string.models_stt_whisper_distil_title, 454, "1483a4ddd62ea2e892a366262740f4dd5e24fc6effecbdf277c5b2d34600f7f1", 453_710_017L)
+
+    /**
+     * NVIDIA Parakeet TDT 0.6B v2, int8, English. Licence: CC BY 4.0 (the archive's README and nvidia/parakeet-tdt-0.6b-v2):
+     * attribution to NVIDIA, which the README table and Settings give. 661 MB unpacked. v3 (25 languages, Spanish among
+     * them) is the same size and layout, `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`, for a Spanish pack later.
+     */
+    val STT_PARAKEET = ModelSpec(
+        "stt-parakeet", R.string.models_stt_parakeet_title, R.string.models_stt_parakeet_purpose,
+        "$SHERPA/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", 482, false,
+        sha256 = "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714", sizeBytes = 482_440_461L,
+        keep = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+    )
+
+    /**
+     * icefall's zipformer transducer trained on GigaSpeech (10,000 hours of podcasts and YouTube), the same tokens as the
+     * wake model, decoded with hotwords: the home's names (sherpa-onnx's contextual biasing). Licence: Apache 2.0 (the
+     * archive's README). The int8 encoder and joiner with the full-precision decoder (2 MB), as sherpa-onnx's own
+     * examples run it; 74 MB unpacked. The archive has no `bpe.vocab`, which hotwords need: it is written from
+     * `bpe.model` the first time ([dev.privateassistant.app.voice.Transcriber]).
+     */
+    val STT_ZIPFORMER = ModelSpec(
+        "stt-zipformer", R.string.models_stt_zipformer_title, R.string.models_stt_zipformer_purpose,
+        "$SHERPA/asr-models/sherpa-onnx-zipformer-gigaspeech-2023-12-12.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-zipformer-gigaspeech-2023-12-12", 310, false,
+        sha256 = "a1e475bc1eec748c14ad2c73caf3a218d32c92d570bbba53c6a576331769758e", sizeBytes = 310_495_365L,
+        keep = listOf("encoder-epoch-30-avg-1.int8.onnx", "decoder-epoch-30-avg-1.onnx", "joiner-epoch-30-avg-1.int8.onnx", "tokens.txt", "bpe.model"),
+    )
+
+    private fun whisper(id: String, name: String, @StringRes title: Int, mb: Int, sha256: String, bytes: Long) = ModelSpec(
+        id, title, R.string.models_stt_whisper_purpose,
+        "$SHERPA/asr-models/sherpa-onnx-whisper-$name.tar.bz2",
+        ModelKind.ARCHIVE, "sherpa-onnx-whisper-$name", mb, false,
+        sha256 = sha256, sizeBytes = bytes,
+        keep = listOf("$name-encoder.int8.onnx", "$name-decoder.int8.onnx", "$name-tokens.txt"),
+    )
+
+    /**
+     * Every offline recogniser and how sherpa-onnx runs it: Moonshine Tiny (bundled) and Base, the defaults, then the
+     * advanced choices. [OfflineRecogniser.name] is a product name, the same in every language.
+     */
+    val recognisers: List<OfflineRecogniser> by lazy {
+        listOf(
+            OfflineRecogniser(STT, RecogniserFamily.MOONSHINE, "Moonshine Tiny", R.string.models_licence_mit),
+            OfflineRecogniser(STT_BETTER, RecogniserFamily.MOONSHINE, "Moonshine Base", R.string.models_licence_mit),
+            OfflineRecogniser(STT_WHISPER_TINY, RecogniserFamily.WHISPER, "Whisper tiny.en", R.string.models_licence_mit, prefix = "tiny.en", whisperTail = 3000),
+            OfflineRecogniser(STT_WHISPER_BASE, RecogniserFamily.WHISPER, "Whisper base.en", R.string.models_licence_mit, prefix = "base.en", whisperTail = 3000),
+            OfflineRecogniser(STT_WHISPER_SMALL, RecogniserFamily.WHISPER, "Whisper small.en", R.string.models_licence_mit, prefix = "small.en", whisperTail = 50),
+            OfflineRecogniser(STT_WHISPER_DISTIL, RecogniserFamily.WHISPER, "Whisper distil-small.en", R.string.models_licence_mit, prefix = "distil-small.en", whisperTail = 1000),
+            OfflineRecogniser(STT_PARAKEET, RecogniserFamily.NEMO_TRANSDUCER, "Parakeet TDT 0.6B v2", R.string.models_licence_cc_by_nvidia),
+            OfflineRecogniser(STT_ZIPFORMER, RecogniserFamily.ZIPFORMER_TRANSDUCER, "Zipformer GigaSpeech", R.string.models_licence_apache, hotwords = true),
+        )
+    }
     /**
      * The bundled natural voice, Piper "cori" (medium): Bryce Beattie's voice trained from scratch on Cori Samuel's
      * LibriVox recordings (about 24 hours), British English. Licence: public domain, from the MODEL_CARD in this archive
@@ -252,7 +360,10 @@ object ModelCatalog {
         sha256 = "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826", sizeBytes = 300_822_656L,
     )
 
-    val all = listOf(WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN)
+    val all = listOf(
+        WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN,
+        STT_WHISPER_TINY, STT_WHISPER_BASE, STT_WHISPER_SMALL, STT_WHISPER_DISTIL, STT_PARAKEET, STT_ZIPFORMER,
+    )
 
     /** [ModelSpec.language] of a model every language uses. */
     const val ANY_LANGUAGE = "any"
@@ -318,8 +429,16 @@ class LanguageModels private constructor(val pack: LanguagePack) {
     /** Voice detection, the same for every language. */
     val vad: ModelSpec = ModelCatalog.VAD
 
-    /** The offline recognisers: the bundled one first, then optional ones, the preferred first. */
+    /**
+     * The offline recognisers: the bundled one first, then the larger one used once it is installed, then the advanced
+     * choices, used only when chosen in Settings ([recogniser]).
+     */
     val speech: List<ModelSpec> = role(ModelRole.SPEECH)
+
+    /** [speech] with how each is run, in the same order. */
+    val recognisers: List<OfflineRecogniser> = speech.map { spec ->
+        ModelCatalog.recognisers.firstOrNull { it.spec == spec } ?: throw IllegalArgumentException("${pack.tag}: ${spec.id} is not an offline recogniser")
+    }
 
     /** What the voice needs before it can listen: the wake word, voice detection and the bundled recogniser. */
     val voiceModels: List<ModelSpec> = listOf(wake, vad, speech.first())
@@ -342,8 +461,15 @@ class LanguageModels private constructor(val pack: LanguagePack) {
     val all: List<ModelSpec> = ModelRole.entries.flatMap { pack.models[it].orEmpty() }.toSet()
         .let { ids -> ModelCatalog.all.filter { it.language == ModelCatalog.ANY_LANGUAGE || it.id in ids } }
 
-    /** The recogniser to transcribe with: the preferred optional one once it is installed, else the bundled one. */
-    fun recogniser(isReady: (ModelSpec) -> Boolean): ModelSpec = speech.drop(1).firstOrNull(isReady) ?: speech.first()
+    /**
+     * The recogniser to transcribe with: the one chosen in Settings → Voice → Speech ([chosen], a model id) once it is
+     * installed; otherwise, as before there was a choice, the second of [speech] (Moonshine Base) once it is installed,
+     * else the bundled one. An advanced recogniser that is downloaded but not chosen is never used.
+     */
+    fun recogniser(chosen: String? = null, isReady: (ModelSpec) -> Boolean): OfflineRecogniser {
+        recognisers.firstOrNull { it.spec.id == chosen }?.takeIf { isReady(it.spec) }?.let { return it }
+        return recognisers.getOrNull(1)?.takeIf { isReady(it.spec) } ?: recognisers.first()
+    }
 
     override fun toString(): String = "LanguageModels(${pack.tag})"
 
@@ -712,7 +838,7 @@ class ModelManager(
             ModelKind.ARCHIVE -> {
                 report(ModelState.Downloading(null, unpacking = true))
                 try {
-                    unpack(downloaded)
+                    unpack(downloaded, spec.keep)
                     if (!target.isDirectory) throw IOException(text.get(R.string.models_archive_missing, spec.dirName))
                 } catch (e: CancellationException) {
                     target.deleteRecursively()
@@ -874,7 +1000,7 @@ class ModelManager(
         }
     }
 
-    private suspend fun unpack(archive: File) {
+    private suspend fun unpack(archive: File, keep: List<String>) {
         val rootPath = root.canonicalFile.toPath()
         TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered(1 shl 16))).use { tar ->
             while (true) {
@@ -884,8 +1010,10 @@ class ModelManager(
                 // Never write outside the models directory, whatever the archive says.
                 if (!out.toPath().startsWith(rootPath)) throw IOException(text.get(R.string.models_unsafe_path))
                 when {
-                    entry.isDirectory -> out.mkdirs()
+                    // With a list of files to keep, folders are made for the kept files only.
+                    entry.isDirectory -> if (keep.isEmpty()) out.mkdirs()
                     entry.isSymbolicLink || entry.isLink -> {}
+                    keep.isNotEmpty() && out.name !in keep -> {}
                     else -> {
                         out.parentFile?.mkdirs()
                         out.outputStream().use { tar.copyTo(it, 1 shl 16) }

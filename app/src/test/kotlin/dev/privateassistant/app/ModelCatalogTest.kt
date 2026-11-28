@@ -109,14 +109,22 @@ class ModelCatalogTest {
         val en = LanguageModels.of(Languages.DEFAULT)
         assertEquals(ModelCatalog.all, en.all)
         assertEquals(listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT), en.voiceModels)
-        assertEquals(listOf(ModelCatalog.STT, ModelCatalog.STT_BETTER), en.speech)
+        assertEquals(listOf(ModelCatalog.STT, ModelCatalog.STT_BETTER), en.speech.take(2))
+        assertEquals(ModelCatalog.recognisers, en.recognisers)
         assertEquals(ModelCatalog.naturalVoices, en.voices)
         assertSame(ModelCatalog.TTS, en.defaultVoice.spec)
         assertSame(ModelCatalog.COMMAND, en.command)
         assertSame(ModelCatalog.TALKER, en.talker)
         // The larger recogniser once it is installed, as before.
-        assertSame(ModelCatalog.STT, en.recogniser { false })
-        assertSame(ModelCatalog.STT_BETTER, en.recogniser { it === ModelCatalog.STT_BETTER })
+        assertSame(ModelCatalog.STT, en.recogniser { false }.spec)
+        assertSame(ModelCatalog.STT_BETTER, en.recogniser { it === ModelCatalog.STT_BETTER }.spec)
+        // An advanced recogniser is used only when chosen, and only once installed; a downloaded one is not used unasked.
+        assertSame(ModelCatalog.STT, en.recogniser { it === ModelCatalog.STT_WHISPER_BASE }.spec)
+        assertSame(ModelCatalog.STT_WHISPER_BASE, en.recogniser("stt-whisper-base") { true }.spec)
+        assertSame(ModelCatalog.STT_BETTER, en.recogniser("stt-whisper-base") { it !== ModelCatalog.STT_WHISPER_BASE }.spec)
+        assertSame(ModelCatalog.STT, en.recogniser("no-such-model") { it === ModelCatalog.STT }.spec)
+        // Tiny can be chosen over an installed Base.
+        assertSame(ModelCatalog.STT, en.recogniser("stt") { true }.spec)
         // Only the default language's speech models come with the app.
         assertTrue(en.voiceModels.all { it.bundled } && en.defaultVoice.spec.bundled)
         assertEquals("nlu/en", Languages.DEFAULT.nluAssets)
@@ -180,5 +188,36 @@ class ModelCatalogTest {
         assertEquals(null, ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.lineage(context))
         // A tablet that unpacked Lessac before has its 78 MB deleted at start, marker and any half download with it.
         for (f in listOf("vits-piper-en_US-lessac-medium", ".tts.ready", "tts.part", "tts.part.meta")) assertTrue(f, f in ModelCatalog.retiredFiles)
+    }
+
+    /**
+     * The offline recognisers (docs/SPEECH.md, "More recognisers, measured"): every one an official sherpa-onnx archive
+     * from k2-fsa's asr-models release, optional except the bundled Tiny, with a licence an Apache-2.0 app may use and
+     * pass on (no non-commercial or research-only weights), and only the files it runs unpacked.
+     */
+    @Test
+    fun offlineRecognisersAreOfficialArchivesWithFreeLicences() {
+        val all = ModelCatalog.recognisers
+        assertEquals(all.map { it.spec }.toSet().size, all.size)
+        assertSame(ModelCatalog.STT, all.single { it.spec.bundled }.spec)
+        for (r in all) {
+            assertTrue(r.spec.id, r.spec in ModelCatalog.all)
+            assertTrue(r.spec.url, r.spec.url == "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${r.spec.dirName}.tar.bz2")
+            if (!r.spec.bundled) assertFalse(r.spec.id, r.spec.required)
+            val licence = context.getString(r.licenceRes)
+            assertTrue(r.spec.id, licence.isNotBlank())
+            assertFalse(r.spec.id, "NC" in licence || "non-commercial" in licence.lowercase() || "research" in licence.lowercase())
+        }
+        for (r in all.filter { it.family == dev.privateassistant.app.models.RecogniserFamily.WHISPER }) {
+            assertEquals(r.spec.id, listOf("${r.prefix}-encoder.int8.onnx", "${r.prefix}-decoder.int8.onnx", "${r.prefix}-tokens.txt"), r.spec.keep)
+            assertEquals("MIT", context.getString(r.licenceRes))
+            // Whisper's encoder gets some silence after the request, at most its 30 s window (3,000 frames).
+            assertTrue(r.spec.id, r.whisperTail in 50..3000)
+        }
+        // tiny.en and base.en repeat short commands unless given their full window (docs/SPEECH.md).
+        for (spec in listOf(ModelCatalog.STT_WHISPER_TINY, ModelCatalog.STT_WHISPER_BASE)) assertEquals(3000, all.single { it.spec === spec }.whisperTail)
+        assertEquals(listOf(ModelCatalog.STT_ZIPFORMER), all.filter { it.hotwords }.map { it.spec })
+        assertTrue("bpe.model" in ModelCatalog.STT_ZIPFORMER.keep)
+        assertTrue("NVIDIA" in context.getString(all.single { it.spec === ModelCatalog.STT_PARAKEET }.licenceRes))
     }
 }

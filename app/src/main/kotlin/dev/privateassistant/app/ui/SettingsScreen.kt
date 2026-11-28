@@ -148,7 +148,8 @@ private fun SettingsPage(
         SettingsSection.PIN -> PinSettings(graph)
         SettingsSection.PRIVACY -> PrivacyPage(graph)
         SettingsSection.DOWNLOADS -> DownloadsPage(graph)
-        SettingsSection.ADVANCED -> AdvancedPage(graph)
+        SettingsSection.ADVANCED -> AdvancedPage(graph, onSection)
+        SettingsSection.SPEECH_TEST -> SpeechTestPage(graph)
     }
 }
 

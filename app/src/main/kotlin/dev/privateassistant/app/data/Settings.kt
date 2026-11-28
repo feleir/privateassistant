@@ -84,6 +84,13 @@ data class AppSettings(
     val speechRate: Float = 1.0f,
     /** Which recogniser turns speech into text, a [dev.privateassistant.app.voice.SpeechEngine] key. Both run on the tablet. */
     val speechEngine: String = dev.privateassistant.app.voice.SpeechEngine.DEFAULT.key,
+    /**
+     * The offline recogniser chosen under Settings → Voice → Speech → Other recognisers (a model id: Whisper, Parakeet,
+     * the zipformer, or Moonshine Tiny or Base); empty for the automatic choice, Moonshine Base once it is installed and
+     * Tiny until then ([dev.privateassistant.app.models.LanguageModels.recogniser]). It recognises when "open source" is
+     * chosen above it, and whenever Android's recogniser fails.
+     */
+    val offlineSpeech: String = "",
     /** How the screen shows the assistant listening, working and answering: a [dev.privateassistant.app.ui.VoiceFeedbackStyle] key. */
     val voiceFeedback: String = dev.privateassistant.app.ui.VoiceFeedbackStyle.DEFAULT.key,
     /**

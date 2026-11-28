@@ -53,7 +53,18 @@ class WakePhraseTokenizer private constructor(private val scores: Map<String, Fl
 
         /** Reads the `pieces` of a serialized SentencePiece model (a protobuf). */
         fun load(model: ByteArray): WakePhraseTokenizer {
-            val scores = HashMap<String, Float>()
+            // Type 1 is a normal piece; control and unknown pieces never appear in text.
+            val scores = pieces(model).filter { it.type == 1 }.associate { it.text to it.score }
+            require(scores.isNotEmpty()) { "Not a SentencePiece model" }
+            return WakePhraseTokenizer(scores)
+        }
+
+        /** One entry of a SentencePiece model's vocabulary: [type] 1 is normal, 2 unknown, 3 control. */
+        data class Piece(val text: String, val score: Float, val type: Int)
+
+        /** Every piece of a serialized SentencePiece model, in the model's order (a piece's id is its index). */
+        fun pieces(model: ByteArray): List<Piece> {
+            val out = ArrayList<Piece>()
             forEachField(model, 0, model.size) { field, wire, start, length ->
                 if (field == 1 && wire == 2) {
                     var piece: String? = null
@@ -66,14 +77,17 @@ class WakePhraseTokenizer private constructor(private val scores: Map<String, Fl
                             f == 3 && w == 0 -> type = l
                         }
                     }
-                    // Type 1 is a normal piece; control and unknown pieces never appear in text.
-                    val p = piece
-                    if (p != null && type == 1) scores[p] = score
+                    piece?.let { out += Piece(it, score, type) }
                 }
             }
-            require(scores.isNotEmpty()) { "Not a SentencePiece model" }
-            return WakePhraseTokenizer(scores)
+            return out
         }
+
+        /**
+         * The model's vocabulary as sherpa-onnx reads it for hotwords (`bpe.vocab`): one `piece<TAB>score` line per
+         * piece, in the model's order, as sherpa-onnx's `scripts/export_bpe_vocab.py` writes it with SentencePiece.
+         */
+        fun vocabFile(model: ByteArray): String = pieces(model).joinToString("") { "${it.text}\t${it.score}\n" }
 
         /** Calls [visit] with (field, wireType, valueStart, lengthOrVarintValue) for each field in a protobuf message. */
         private inline fun forEachField(b: ByteArray, from: Int, to: Int, visit: (Int, Int, Int, Int) -> Unit) {

@@ -12,12 +12,15 @@ data class Transcript(
     val engine: SpeechEngine,
     val alternatives: List<Hypothesis> = listOf(Hypothesis(text)),
     val androidError: Int? = null,
+    /** Which offline recogniser answered ("Whisper base.en"), when it was ours; null for Android's or when not known. */
+    val model: String? = null,
 )
 
 /**
  * Sends one utterance to the chosen engine. Android's recogniser is used only when chosen and ready;
- * when it fails on an utterance (no match, busy, language pack gone, no answer in time) Moonshine
- * recognises the same audio, so a request is never lost to the choice of engine.
+ * when it fails on an utterance (no match, busy, language pack gone, no answer in time) our offline
+ * recogniser (Moonshine, or the one chosen in Settings) recognises the same audio, so a request is never
+ * lost to the choice of engine.
  *
  * Plain Kotlin around three functions, so the routing is unit-tested without a recogniser.
  */
@@ -28,6 +31,8 @@ class SpeechRouter(
     private val moonshine: (FloatArray) -> String,
     /** Told about each Android failure, e.g. to check the language pack again; called on the caller's thread. */
     private val onAndroidFailed: (error: Int) -> Unit = {},
+    /** The name of the offline recogniser [moonshine] runs ("Moonshine Tiny", "Whisper base.en"), for the heard list. */
+    private val offlineName: () -> String? = { null },
 ) {
     suspend fun transcribe(audio: FloatArray): Transcript {
         var failed: Int? = null
@@ -40,7 +45,8 @@ class SpeechRouter(
                 }
             }
         }
-        return Transcript(moonshine(audio), SpeechEngine.MOONSHINE, androidError = failed)
+        val text = moonshine(audio)
+        return Transcript(text, SpeechEngine.MOONSHINE, androidError = failed, model = offlineName())
     }
 
     companion object {

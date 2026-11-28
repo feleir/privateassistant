@@ -85,24 +85,28 @@ class HeardLog(val file: File, private val enabled: () -> Boolean, private val c
         /** One request's entry. [reply] is null when handling it failed; [endedQuietly] when a follow-up was not a request. */
         fun entry(
             at: Long, heard: List<Hypothesis>, chosen: Int, engine: SpeechEngine, androidError: Int?,
-            followUp: Boolean, reply: AssistantReply?, endedQuietly: Boolean,
+            followUp: Boolean, reply: AssistantReply?, endedQuietly: Boolean, model: String? = null,
         ) = HeardEntry(
             at = at,
             heard = heard.map { it.text },
             confidences = heard.map { it.confidence },
             chosen = chosen,
-            engine = engineLabel(engine, androidError),
+            engine = engineLabel(engine, androidError, model),
             followUp = followUp,
             outcome = outcome(reply, endedQuietly),
         )
 
         /** Nothing was recognised ("Didn't catch that"). */
-        fun nothing(at: Long, engine: SpeechEngine, androidError: Int?, followUp: Boolean) =
-            HeardEntry(at, emptyList(), emptyList(), -1, engineLabel(engine, androidError), followUp, "nothing recognised")
+        fun nothing(at: Long, engine: SpeechEngine, androidError: Int?, followUp: Boolean, model: String? = null) =
+            HeardEntry(at, emptyList(), emptyList(), -1, engineLabel(engine, androidError, model), followUp, "nothing recognised")
 
-        fun engineLabel(engine: SpeechEngine, androidError: Int?): String = when (engine) {
+        /** [model] names our offline recogniser when known ("Whisper base.en"); "Moonshine" otherwise, as before. */
+        fun engineLabel(engine: SpeechEngine, androidError: Int?, model: String? = null): String = when (engine) {
             SpeechEngine.ANDROID -> "Android"
-            SpeechEngine.MOONSHINE -> if (androidError == null) "Moonshine" else "Moonshine (Android: ${errorName(androidError)}, error $androidError)"
+            SpeechEngine.MOONSHINE -> {
+                val name = model ?: "Moonshine"
+                if (androidError == null) name else "$name (Android: ${errorName(androidError)}, error $androidError)"
+            }
         }
 
         private fun errorName(code: Int): String = when (code) {

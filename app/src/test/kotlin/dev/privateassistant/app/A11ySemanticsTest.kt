@@ -115,8 +115,10 @@ class A11ySemanticsTest {
         for (section in SettingsSection.entries) {
             compose.onAllNodesWithText(str(section.group.titleRes))[0].performClick()
             compose.waitForIdle()
-            if (!section.isGroupPage) {
-                compose.onNodeWithText(str(section.titleRes)).performClick()
+            // A page behind another page (Advanced's speech test) is reached through it.
+            val path = generateSequence(section) { it.parent?.takeIf { p -> !p.isGroupPage } }.toList().reversed()
+            if (!section.isGroupPage) for (page in path) {
+                compose.onNodeWithText(str(page.titleRes)).performClick()
                 compose.waitForIdle()
             }
             // "Settings" and the page's own title at least; TalkBack users jump between them.
