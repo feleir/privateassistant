@@ -787,6 +787,15 @@ For data v5: routine words in questions and statements ("what time do I have to 
 up", "a new day"), long except-lists in big homes, invented timer and reminder actions, and a new blind set (sets 2
 and 3 are now used for two decisions each).
 
+**Measured on the tablet (28 November, `DeviceBenchmark#languageModel`, 60 built-in cases, MT8189, CPU).**
+- *FunctionGemma alone* (every request to the model): 60 of 60 right; a median of 0.5 s a request, the slowest tenth over 0.6 s.
+  - Load 0.5 s, and 1.1 s to the first reply with its instructions.
+  - It reads 418 tokens/s and writes 35 tokens/s, with the first word after 0.3 s.
+  - The process's RSS goes from 653 MB to 1,887 MB, peak 1,932 MB.
+  - Thermal status 0.
+- *Whole stack* on the same 60: the command model answers all 60 (median 38 ms, all right), so FunctionGemma is not called; RSS is 1,618 MB.
+- Speed and memory match fg-v3 (same architecture and file layout), as expected.
+
 **Re-scored with the shipped command model (28 November).** The table above was taken with the command model as it was
 before the merge (iteration 12 without iteration 11's TV-names templates). The same fg-v4 file, scored the same way
 with tablet-bringup's command model (iteration 12 on the merged templates), whole stack, right / wrong actions:
