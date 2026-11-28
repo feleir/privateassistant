@@ -342,4 +342,57 @@
     <string name="voicefeedback_follow_up_described">Listening for a follow-up</string>
     <!-- Seconds so far while the assistant gets ready. -->
     <string name="voicefeedback_seconds">%d s</string>
+
+    <!--
+      ui/SpokenAnswers.kt: Settings → Voice → Speech → Spoken answers. All of it is on screen; nothing here is spoken.
+      Voice names, licences and speeds come from the voice catalogue (models/Models.kt, voice/SpokenVoice.kt).
+    -->
+    <string name="spokenanswers_interrupt_hint">Stop it mid-answer to ask something else: by voice, or by tapping the screen.</string>
+    <string name="spokenanswers_interrupt_by_speaking">By speaking</string>
+    <string name="spokenanswers_interrupt_by_wake_phrase">Only by the wake phrase</string>
+    <string name="spokenanswers_interrupt_speaking_words">Start talking and it stops at once; what you say is your next request. The TV or someone else talking nearby can stop it too.</string>
+    <string name="spokenanswers_interrupt_wake_words">It stops when you say the wake phrase over it, or tap the screen.</string>
+    <string name="spokenanswers_interrupt_wake_off_words">The wake phrase is off, so only a tap on the screen stops it.</string>
+    <!-- %1$s is the voice's licence; %1$d / %2$d are sizes in MB. -->
+    <string name="spokenanswers_bundled">Comes with the app · %1$s</string>
+    <string name="spokenanswers_downloaded">Downloaded · %1$d MB · %2$s</string>
+    <string name="spokenanswers_verifying">Checking the download…</string>
+    <string name="spokenanswers_unpacking">Unpacking…</string>
+    <string name="spokenanswers_downloading">Downloading… %1$d of %2$d MB</string>
+    <!-- %1$s: why it stopped. -->
+    <string name="spokenanswers_download_stopped">The download stopped: %1$s</string>
+    <string name="spokenanswers_missing">%1$d MB download · %2$s</string>
+    <string name="spokenanswers_title">Spoken answers</string>
+    <string name="spokenanswers_natural">Natural voices</string>
+    <string name="spokenanswers_natural_note">Made by this tablet itself. Extra voices are downloaded once, from GitHub.</string>
+    <string name="spokenanswers_hear_it">Hear it</string>
+    <string name="spokenanswers_cancel">Cancel</string>
+    <string name="spokenanswers_try_again">Try again</string>
+    <string name="spokenanswers_download">Download</string>
+    <!-- %1$s: the voices' names, joined by spokenanswers_and. -->
+    <string name="spokenanswers_lessac_note">Licences are those of each voice\'s recordings. %1$s were trained from Lessac, whose recordings are licensed for research use only: fine on this tablet, not to be passed on.</string>
+    <string name="spokenanswers_and">" and "</string>
+    <string name="spokenanswers_tablet">Tablet voices</string>
+    <string name="spokenanswers_tablet_note">Android\'s own voices. Only those that work without the internet are offered, so what the assistant says stays on this tablet.</string>
+    <plurals name="spokenanswers_online_not_offered">
+        <item quantity="one">%d voice that needs the internet is not offered: it would send what the assistant says off the tablet.</item>
+        <item quantity="other">%d voices that need the internet are not offered: they would send what the assistant says off the tablet.</item>
+    </plurals>
+    <plurals name="spokenanswers_not_installed">
+        <item quantity="one">%d more is not installed yet.</item>
+        <item quantity="other">%d more are not installed yet.</item>
+    </plurals>
+    <string name="spokenanswers_open_android">Open Android\'s voice settings</string>
+    <string name="spokenanswers_open_android_why">To install more voices. Choose ones that work offline.</string>
+    <string name="spokenanswers_speed">Speaking speed</string>
+    <!-- %1$s: the chosen speed in words. -->
+    <string name="spokenanswers_speed_note">%1$s. Slower is easier to follow from across the room; it applies to every voice, and to long answers as they are read.</string>
+    <string name="spokenanswers_while_it_talks">While it talks</string>
+    <string name="spokenanswers_interrupt">Let me interrupt it</string>
+    <string name="spokenanswers_looking">Looking for the tablet\'s voices…</string>
+    <string name="spokenanswers_default_voice">Android\'s default voice</string>
+    <string name="spokenanswers_none_offline">None of Android\'s voices works without the internet</string>
+    <!-- %1$s: the voice Android uses now. -->
+    <string name="spokenanswers_default_now">Now %1$s</string>
+    <string name="spokenanswers_default_whichever">Whichever voice Android uses</string>
 </resources>
