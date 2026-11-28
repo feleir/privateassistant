@@ -127,6 +127,80 @@ class AcknowledgementTest {
         assertEquals(ACKNOWLEDGEMENT_REPLY, ModelReplyWriter(null).draft(input).text)
     }
 
+    /** The talker as the app runs it: what it was asked (instructions, request), and how long it takes to answer. */
+    private class Talker(private val answer: String, private val millis: Long = 0) : LlmEngine {
+        override val isAvailable = true
+        val asked = ArrayList<Triple<String, List<ToolSpec>, String>>()
+        override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>) = object : LlmSession {
+            override suspend fun send(userText: String, preamble: String?): LlmTurn {
+                asked += Triple(systemPrompt, tools, userText)
+                kotlinx.coroutines.delay(millis)
+                return LlmTurn(answer)
+            }
+            override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
+            override fun close() {}
+        }
+    }
+
+    /**
+     * The fine-tuned talker (`talker-v1.gguf`, docs/TALKER.md "The fine-tune, round 1") was trained on acknowledgements
+     * as `finetune/talker_data.py ack-cases` writes them: [ModelReplyWriter.SYSTEM_PROMPT] as the instructions and
+     * `Request: <what was said>\nResults:\nReply:` as the request, with no results. With "Word replies with the talker"
+     * on, FunctionGemma's `reply` reaches it in exactly that form, and its trained answers are spoken.
+     */
+    @Test
+    fun withTheTalkerOnAnAcknowledgementReachesItInTheTrainedForm() = runTest {
+        for (trained in listOf("You're welcome.", "You're very welcome.", "You're welcome, any time.")) {
+            val rig = Rig(this)
+            runCurrent()
+            val talker = Talker(trained)
+            val command = OneLine(CompactFormat.REPLY)
+            val engine = CompactEngine(command, CompactEngine.Style.SHORT, chatEngine = null, questions = noLookup)
+            val reply = Assistant(rig.home, rig.tools, engine, useUnderstanding = false, replyWriter = { ModelReplyWriter(talker) }).handle("Thanks a lot!")
+            assertEquals(trained, reply.text)
+            assertEquals(AssistantReply.Outcome.REPLIED, reply.outcome)
+            val (system, tools, request) = talker.asked.single()
+            assertEquals(ModelReplyWriter.SYSTEM_PROMPT, system)
+            assertTrue(tools.isEmpty())
+            assertEquals("Request: Thanks a lot!\nResults:\nReply:", request)
+            assertEquals(1, command.sessions)
+            assertTrue(rig.lights.log.isEmpty())
+        }
+    }
+
+    /** A late talker, a refused answer or no talker file: the fixed "You're welcome.", never an empty template. */
+    @Test
+    fun withTheTalkerOnItsFallbackIsYoureWelcome() = runTest {
+        val unavailable = object : LlmEngine {
+            override val isAvailable = false
+            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession = error("not installed")
+        }
+        for (talker in listOf(Talker("You're welcome.", millis = 60_000), Talker("Your timer is set."), Talker(""), unavailable)) {
+            val rig = Rig(this)
+            runCurrent()
+            val engine = CompactEngine(OneLine(CompactFormat.REPLY), CompactEngine.Style.SHORT, chatEngine = null, questions = noLookup)
+            val writer = ModelReplyWriter(talker, budgetMillis = 2_000)
+            val reply = Assistant(rig.home, rig.tools, engine, useUnderstanding = false, replyWriter = { writer }).handle("cheers")
+            assertEquals("You're welcome.", reply.text, "$talker")
+            assertEquals(AssistantReply.Outcome.REPLIED, reply.outcome)
+        }
+    }
+
+    /** "Word replies with the talker" off (no reply writer): FunctionGemma's `reply` is said as the fixed sentence, the talker is not asked. */
+    @Test
+    fun withTheTalkerOffTheTalkerIsNotAsked() = runTest {
+        val rig = Rig(this)
+        runCurrent()
+        val talker = Talker("Any time.")
+        val engine = CompactEngine(OneLine(CompactFormat.REPLY), CompactEngine.Style.SHORT, chatEngine = null, questions = noLookup)
+        val writer = ModelReplyWriter(talker)
+        val on = false
+        val reply = Assistant(rig.home, rig.tools, engine, useUnderstanding = false, replyWriter = { writer.takeIf { on } }).handle("thanks")
+        assertEquals("You're welcome.", reply.text)
+        assertEquals(AssistantReply.Outcome.REPLIED, reply.outcome)
+        assertTrue(talker.asked.isEmpty())
+    }
+
     /** With nothing in the input, the guard lets a short courtesy through and nothing that claims or asks anything. */
     @Test
     fun theGuardOnAnAcknowledgementReply() {

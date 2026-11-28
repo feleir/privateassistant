@@ -38,8 +38,29 @@ class ModelCatalogTest {
         assertTrue(spec.sizeBytes == 300_822_656L)
         assertTrue(spec.sha256 == "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826")
         assertTrue(spec.url.endsWith("functiongemma-home-v4-mp"))
-        assertTrue(ModelCatalog.all.filter { it !== spec }.all { it.hosted })
+        // Our two fine-tunes are the only files not hosted anywhere.
+        assertEquals(setOf(ModelCatalog.COMMAND, ModelCatalog.TALKER), ModelCatalog.all.filter { !it.hosted }.toSet())
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
+    }
+
+    /**
+     * The talker (docs/TALKER.md, "The fine-tune, round 1") is our fine-tune of Qwen3-0.6B, `talker-v1.gguf`, in place
+     * of Qwen's untrained file: not hosted anywhere (installed from a file only), still optional, still installed as
+     * `talker.gguf`, and pinned so that Qwen's file (639,446,688 bytes, `9465e63a…`) is not taken for it.
+     */
+    @Test
+    fun theTalkerIsTheRoundOneFineTuneAndIsNotHosted() {
+        val spec = ModelCatalog.TALKER
+        assertTrue(spec in ModelCatalog.all)
+        assertFalse(spec.hosted)
+        assertFalse(spec.required)
+        assertFalse(spec.bundled)
+        assertEquals(ModelCatalog.notHosted("talker-v1.gguf"), spec.url)
+        assertEquals("talker.gguf", spec.dirName)
+        assertEquals(639_446_976L, spec.sizeBytes)
+        assertEquals("deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", spec.sha256)
+        assertFalse(spec.sha256 == "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031")
+        assertTrue(spec.purpose, "fine-tuned" in spec.purpose)
     }
 
     @Test
