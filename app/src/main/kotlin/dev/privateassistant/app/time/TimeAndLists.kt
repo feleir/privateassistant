@@ -59,7 +59,7 @@ class FileTextStore(private val file: File) : TextStore {
  * Everything is in `files/time/`, separate from the settings.
  */
 class TimeAndLists(private val context: Context, private val scope: CoroutineScope, val timers: TimerManager) {
-    val agenda = Agenda(scope, timers, FileTextStore(File(dir(context), "agenda.json")))
+    val agenda = Agenda(scope, timers, FileTextStore(File(dir(context), "agenda.json")), clock = dev.privateassistant.app.AppClock::millis)
     val lists = ListBook(FileTextStore(File(dir(context), "lists.json")))
 
     /** For the tool registry, beside TimerTool. */

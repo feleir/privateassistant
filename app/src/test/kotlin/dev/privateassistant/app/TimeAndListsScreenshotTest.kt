@@ -118,7 +118,7 @@ class TimeAndListsScreenshotTest {
     }
 
     private fun ring(kind: RingKind, title: String, detail: String? = null) {
-        val now = System.currentTimeMillis()
+        val now = AppClock.millis()
         agenda.showRingingForPreview(Ringing(kind, title, detail, now, now))
     }
 

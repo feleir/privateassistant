@@ -476,9 +476,9 @@ fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
     val agenda = graph.timeAndLists.agenda
     val ringing by agenda.ringing.collectAsStateWithLifecycle()
     val first = ringing.firstOrNull() ?: return
-    val now by produceState(LocalDateTime.now()) {
+    val now by produceState(dev.privateassistant.app.AppClock.now()) {
         while (true) {
-            value = LocalDateTime.now()
+            value = dev.privateassistant.app.AppClock.now()
             delay(1000L * (60 - value.second).coerceAtLeast(1))
         }
     }

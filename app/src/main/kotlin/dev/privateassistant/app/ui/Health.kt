@@ -110,7 +110,7 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         placeName = settings.home.locationName,
         forecast = weather?.let { report -> weatherFetchedAt?.let { Forecast(report, it) } },
         failed = weatherFailed,
-        nowMillis = System.currentTimeMillis(),
+        nowMillis = dev.privateassistant.app.AppClock.millis(),
     )
     val homeItem = if (context.isDefaultHome()) HealthItem("Home screen", W, "This app is the tablet's home screen.", SettingsSection.TABLET, "Open", glance = "This app")
     else HealthItem("Home screen", BAD, "Another app is the tablet's home screen. Voice cannot start after a restart unless this is the home screen.", SettingsSection.TABLET, "Change", glance = "Another app")

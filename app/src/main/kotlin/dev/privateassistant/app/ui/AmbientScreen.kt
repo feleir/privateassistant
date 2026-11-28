@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.core.Device
@@ -41,7 +42,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Night is 22:00–07:00: the idle screen is dimmer and warmer so it does not light a dark room. */
-fun isNight(time: LocalDateTime = LocalDateTime.now()): Boolean = time.hour >= 22 || time.hour < 7
+fun isNight(time: LocalDateTime = AppClock.now()): Boolean = time.hour >= 22 || time.hour < 7
 
 /** "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is. */
 fun onLine(devices: List<Device>, hiddenOnHome: Set<String> = emptySet()): String? {
@@ -68,9 +69,9 @@ fun ScreenSaverContent(graph: AppGraph, nightOverride: Boolean? = null, onBright
 }
 
 @Composable
-private fun minuteClock() = produceState(LocalDateTime.now()) {
+private fun minuteClock() = produceState(AppClock.now()) {
     while (true) {
-        value = LocalDateTime.now()
+        value = AppClock.now()
         delay(1000L * (60 - value.second).coerceAtLeast(1))
     }
 }
@@ -126,7 +127,7 @@ fun AmbientScreen(graph: AppGraph, nightOverride: Boolean? = null, onWake: (() -
             for (timer in timers) {
                 val left by produceState(0L, timer.id) {
                     while (true) {
-                        value = ((timer.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+                        value = ((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0)
                         delay(500)
                     }
                 }

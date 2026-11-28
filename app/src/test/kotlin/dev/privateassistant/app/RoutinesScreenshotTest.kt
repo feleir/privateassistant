@@ -166,7 +166,7 @@ class RoutinesScreenshotTest {
         compose.onNodeWithText("Lights").performClick()
         compose.onNodeWithText("No button presses have reached this tablet", substring = true).performScrollTo()
         shot("43-status-no-switch-presses-midnight")
-        val base = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 21, 4, 10) }.timeInMillis
+        val base = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 21, 4, 10); set(Calendar.MILLISECOND, 0) }.timeInMillis
         graph.routines.showPressForPreview(SwitchPress(12, "Hall switch", 2, SwitchPress.PRESS, base))
         graph.routines.showPressForPreview(SwitchPress(12, "Hall switch", 2, SwitchPress.RELEASE, base + 300))
         graph.routines.showPressForPreview(SwitchPress(7, "Kitchen switch", 1, SwitchPress.HOLD, base + 65_000))

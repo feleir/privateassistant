@@ -100,10 +100,10 @@ fun AppRoot(
     val gate = lockGate ?: remember { LockGate.none() }
     val themeSettings by graph.settings.settings.collectAsStateWithLifecycle()
     val forecast by graph.weather.collectAsStateWithLifecycle()
-    val now by produceState(java.time.LocalDateTime.now()) {
+    val now by produceState(dev.privateassistant.app.AppClock.now()) {
         while (true) {
             delay(60_000)
-            value = java.time.LocalDateTime.now()
+            value = dev.privateassistant.app.AppClock.now()
         }
     }
     val today = forecast?.days?.firstOrNull { it.date == now.toLocalDate() }

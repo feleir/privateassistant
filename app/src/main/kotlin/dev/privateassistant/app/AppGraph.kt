@@ -141,10 +141,10 @@ class AppGraph(context: Context) {
     val allowedHosts: Set<String>
         get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
 
-    private val http = AllowlistHttp({ allowedHosts })
+    private val http = AllowlistHttp({ if (App.offline) emptySet() else allowedHosts })
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
-    val timers = TimerManager(scope, TimeAndLists.timerStore(context))
+    val timers = TimerManager(scope, TimeAndLists.timerStore(context), clock = AppClock::millis)
     // Alarms, reminders, shopping and to-do lists (app/time/), and the tools for them.
     val timeAndLists = TimeAndLists(context, scope, timers)
     val location = LocationDetector(context, weatherProvider)
@@ -171,7 +171,7 @@ class AppGraph(context: Context) {
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
-            TimerTool(timers, timeAndLists.agenda), TimeTool(), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
             // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
             // FunctionGemma learned the first two in data v3 and learns food_safety in data v5, so the short prompt, which
@@ -225,7 +225,7 @@ class AppGraph(context: Context) {
         answerer = lookupAnswerer,
         search = WikipediaSearch(
             AllowlistHttp(
-                { setOf(WikipediaSearch.HOST) },
+                { if (App.offline) emptySet() else setOf(WikipediaSearch.HOST) },
                 userAgent = "PrivateAssistant/${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"} (Android home assistant)",
                 timeoutMillis = 2_500,
             ),
@@ -248,7 +248,7 @@ class AppGraph(context: Context) {
 
     val assistant = Assistant(
         // Readings made while choosing among the recogniser's alternatives are reused for the request itself.
-        home, tools, llm, understanding = RecentReadings(understanding),
+        home, tools, llm, now = AppClock::now, understanding = RecentReadings(understanding),
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
         replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The target only, never the sentence: diagnostics must not carry transcripts.
@@ -273,7 +273,7 @@ class AppGraph(context: Context) {
     private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))
 
     /** Settings → Voice → "Keep a list of what I heard": off by default; in the no-backup folder, never copied off the tablet. */
-    val heardLog = HeardLog(File(context.noBackupFilesDir, "heard/heard.json"), enabled = { settings.value.keepHeardLog })
+    val heardLog = HeardLog(File(context.noBackupFilesDir, "heard/heard.json"), enabled = { settings.value.keepHeardLog }, clock = AppClock::millis)
 
     val voice = VoiceController(
         context, settings, models, speaker, scope,
@@ -495,14 +495,14 @@ class AppGraph(context: Context) {
                     }
                     // What was kept from before a restart, or nothing for a new place: never another place's weather.
                     // A few kilobytes, read at once (like the settings) so a restart never shows a blank first.
-                    showForecast(weatherCache.load(lat, lon, fahrenheit, System.currentTimeMillis()))
+                    showForecast(weatherCache.load(lat, lon, fahrenheit, AppClock.millis()))
                     _weatherFailed.value = false
                     var failures = 0
                     while (true) {
                         val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: "home"
-                        val attemptAt = System.currentTimeMillis()
+                        val attemptAt = AppClock.millis()
                         try {
-                            val forecast = Forecast(weatherProvider.forecast(Place(name, lat, lon), fahrenheit), System.currentTimeMillis())
+                            val forecast = Forecast(weatherProvider.forecast(Place(name, lat, lon), fahrenheit), AppClock.millis())
                             showForecast(forecast)
                             if (failures > 0) android.util.Log.i("Weather", "Forecast received after $failures failed attempts")
                             failures = 0
@@ -517,7 +517,7 @@ class AppGraph(context: Context) {
                         }
                         val woken = withTimeoutOrNull(WeatherSchedule.delayAfter(failures)) {
                             networkBack.first {
-                                WeatherSchedule.refreshOnNetwork(failures, _weatherFetchedAt.value, attemptAt, System.currentTimeMillis())
+                                WeatherSchedule.refreshOnNetwork(failures, _weatherFetchedAt.value, attemptAt, AppClock.millis())
                             }
                         } != null
                         if (woken) delay(WeatherSchedule.NETWORK_SETTLE_MILLIS)
@@ -641,7 +641,7 @@ class AppGraph(context: Context) {
     }
 
     /** For previews and screenshot tests only. */
-    fun showWeatherForPreview(report: WeatherReport?, fetchedAtMillis: Long = System.currentTimeMillis(), failed: Boolean = false) {
+    fun showWeatherForPreview(report: WeatherReport?, fetchedAtMillis: Long = AppClock.millis(), failed: Boolean = false) {
         weatherPreview = true
         showForecast(report?.let { Forecast(it, fetchedAtMillis) })
         _weatherFailed.value = failed

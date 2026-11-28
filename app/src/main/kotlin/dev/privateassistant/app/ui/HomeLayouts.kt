@@ -254,9 +254,9 @@ internal class HomeModel(
 /** The time, re-read at the start of each minute. */
 @Composable
 private fun rememberMinute(): LocalDateTime {
-    val now by produceState(LocalDateTime.now()) {
+    val now by produceState(dev.privateassistant.app.AppClock.now()) {
         while (true) {
-            value = LocalDateTime.now()
+            value = dev.privateassistant.app.AppClock.now()
             delay(1000L * (60 - value.second).coerceAtLeast(1))
         }
     }

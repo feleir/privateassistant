@@ -14,4 +14,13 @@ open class App : Application() {
         // come back without anyone opening the app.
         graph.voiceRestart.afterProcessStart()
     }
+
+    companion object {
+        /**
+         * For the JVM tests only (TestApp): the weather, place and Wikipedia lookups are refused, as with no network, so
+         * a screenshot never shows the real weather or a town found from the computer's time zone.
+         */
+        @Volatile
+        var offline = false
+    }
 }

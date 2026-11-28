@@ -117,7 +117,7 @@ class ScreenSaverTest {
         val controller = Robolectric.buildService(ClockDream::class.java).create()
         val dream = controller.get()
         dream.onDreamingStarted()
-        graph.timeAndLists.agenda.showRingingForPreview(Ringing(RingKind.ALARM, "Alarm", null, System.currentTimeMillis(), System.currentTimeMillis()))
+        graph.timeAndLists.agenda.showRingingForPreview(Ringing(RingKind.ALARM, "Alarm", null, AppClock.millis(), AppClock.millis()))
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val started = shadowOf(app).nextStartedActivity
         assertNotNull("the dream did not hand over to the app", started)
@@ -136,7 +136,7 @@ class ScreenSaverTest {
         compose.waitForIdle()
         assertEquals(ScreenBrightness.IDLE_NIGHT, levels.last())
         // The time, in 24-hour form, is the one thing always shown.
-        val time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        val time = AppClock.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
         compose.onNodeWithText(time).assertExists()
     }
 
