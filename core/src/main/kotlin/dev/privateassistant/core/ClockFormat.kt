@@ -40,7 +40,7 @@ enum class ClockStyle(val key: String) {
  *
  * [tabletUses24Hour] answers for [ClockStyle.TABLET]: on the tablet it asks Android; on the JVM, where there is no
  * Android, it is whatever a test passes, and 24-hour by default. [pack] is the household's language
- * (docs/I18N-PLAN.md §2.5): its [locale] writes the am/pm marker, the day and month names and the decimal separator,
+ * (docs/ADDING-A-LANGUAGE.md §2.1, the word tables): its [locale] writes the am/pm marker, the day and month names and the decimal separator,
  * and its `values.json` holds the date patterns ([dev.privateassistant.core.i18n.DatePatterns]). English writes
  * exactly what the app always wrote.
  */

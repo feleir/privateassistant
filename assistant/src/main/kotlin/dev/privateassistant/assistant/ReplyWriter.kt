@@ -121,7 +121,7 @@ class ModelReplyWriter(
 
     /**
      * The labels of a request ([render]) and the failure mark of [plain]. They are the same in every language and not
-     * in the language pack (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)"): the talker learned them as structure,
+     * in the language pack (docs/ADDING-A-LANGUAGE.md §2.1, `prompts.properties`; phase 0.6b): the talker learned them as structure,
      * [clean] reads them back from what it writes, and every pack's `reply.system` uses them in its examples.
      */
     object Labels {

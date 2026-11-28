@@ -69,7 +69,7 @@ object CompactFormat {
 
     /**
      * The short prompt's first line. Like [Labels], it is the same in every language and not in the language pack
-     * (docs/I18N-PLAN.md §2.5, "Done (phase 0.6b)"): FunctionGemma learned it as a trigger; it names the answer format,
+     * (docs/ADDING-A-LANGUAGE.md §2.1, `prompts.properties`; phase 0.6b): FunctionGemma learned it as a trigger; it names the answer format,
      * whose words (`none`, `ask(…)`, `chat`, the tools and their values) are the same in every language; and
      * [CompactEngine.isCommandPrompt] reads it back. A new language's FunctionGemma is trained on the same frame, with the
      * household's names, requests and time line in its own language.

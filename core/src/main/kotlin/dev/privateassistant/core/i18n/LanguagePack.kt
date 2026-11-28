@@ -5,10 +5,9 @@ import java.util.Locale
 import java.util.Properties
 
 /**
- * The files a language pack may hold, all under `lang/<tag>/` in `core`'s resources (docs/I18N-PLAN.md §2.1). Only
- * [PACK] exists after phase 0.2; each other file is added for English by the step named, and then every pack needs it
- * (`LanguagePackTest` checks that). Read them with [LanguagePack.text] and
- * [LanguagePack.properties]; everything is UTF-8.
+ * The files a language pack holds, all under `lang/<tag>/` in `core`'s resources (docs/ADDING-A-LANGUAGE.md
+ * §2.1). English has every one of them, so every pack needs them all (`LanguagePackTest` checks that). Read them
+ * with [LanguagePack.text] and [LanguagePack.properties]; everything is UTF-8.
  */
 enum class PackFile(val fileName: String) {
     /** The pack's identity and where its models are: [LanguagePack.KEYS]. */
@@ -16,12 +15,12 @@ enum class PackFile(val fileName: String) {
 
     /**
      * Phase 0.4: every sentence the tools and the assistant say, `key=text` with `{name}`, `{n, plural, …}` and
-     * `{x, select, …}` placeholders (§2.4), read by `core/.../i18n/Replies.kt` through [LanguagePack.properties].
+     * `{x, select, …}` placeholders (docs/ADDING-A-LANGUAGE.md §2.1), read by `core/.../i18n/Replies.kt` through [LanguagePack.properties].
      */
     REPLIES("replies.properties"),
 
     /**
-     * Phase 0.6: words that turn a value the model already picked out into data (§2.5): number and clock words,
+     * Phase 0.6: words that turn a value the model already picked out into data (docs/ADDING-A-LANGUAGE.md §2.1): number and clock words,
      * durations, days, date patterns, slot values, name fillers, kitchen aliases, the reminders' "my" to "your". One
      * JSON object; each top-level key is one table. Its shape is [ValueWords], read through [Words].
      */
@@ -68,7 +67,7 @@ enum class ModelRole(val key: String) {
 /**
  * One language: its identity here, its data in `lang/<tag>/` ([PackFile]). There is one pack per language and one model
  * set per pack, and a tablet uses one pack at a time, the one [dev.privateassistant.core.HomeConfig.language] names
- * ([Languages.of]). Packs are made by [Languages] from [PackFile.PACK]; see docs/I18N-PLAN.md §2.
+ * ([Languages.of]). Packs are made by [Languages] from [PackFile.PACK]; see docs/ADDING-A-LANGUAGE.md §1 and §2.
  *
  * What later steps read from here:
  * - **0.3** (screens): nothing; Android picks `values-<lang>/strings.xml` from the app locale, set from [locale] in 1.2.

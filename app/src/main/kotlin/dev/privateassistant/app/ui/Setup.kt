@@ -357,7 +357,7 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
-    // The language's wake word, voice detection and bundled recogniser (docs/I18N-PLAN.md §2.6).
+    // The language's wake word, voice detection and bundled recogniser (docs/ADDING-A-LANGUAGE.md §2.4).
     val speechModels = graph.languageModels.voiceModels
     val mic = rememberPermissionRequest(Manifest.permission.RECORD_AUDIO) {
         graph.settings.update { it.copy(voiceEnabled = true) }

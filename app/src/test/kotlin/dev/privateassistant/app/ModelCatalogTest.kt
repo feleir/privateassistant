@@ -82,7 +82,7 @@ class ModelCatalogTest {
     }
 
     /**
-     * Phase 0.7 (docs/I18N-PLAN.md §2.6; decision 10, one model set per language): every id a language pack names
+     * Phase 0.7 (docs/ADDING-A-LANGUAGE.md §2.4–2.6; decision 10 in docs/I18N-PLAN.md, one model set per language): every id a language pack names
      * (`models.<role>` in its pack.properties) is in the catalog and marked with that pack's language; every model in
      * the catalog is a pack's or shared by every language (voice detection only); and English's set is exactly the
      * models the app chose before the catalog was keyed by language, in the same order.

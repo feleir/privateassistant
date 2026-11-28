@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Every sentence the tools and the assistant say, in one language: a pack's `lang/<tag>/replies.properties`
- * ([PackFile.REPLIES]), parsed by [ReplyFormat] (docs/I18N-PLAN.md §2.4). Code says a reply through its typed key in
+ * ([PackFile.REPLIES]), parsed by [ReplyFormat] (docs/ADDING-A-LANGUAGE.md §2.1, `replies.properties`). Code says a reply through its typed key in
  * [Say] (`Say.Lights.notFound(name)`), which formats it with [current].
  *
  * A reply a pack lacks is said in the default pack's words (English), so a half-done translation never leaves the

@@ -486,9 +486,9 @@ networks.
 | [finetune/README.md](finetune/README.md) | FunctionGemma and talker training and conversion commands, version pins |
 | [docs/TALKER.md](docs/TALKER.md) | The talker: why Qwen3-0.6B, how it runs, its guards, streaming into speech, the fine-tune rounds |
 | [docs/LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md) | General-question sources compared (Wikipedia, DuckDuckGo, Wikidata, paid search, offline Kiwix) and measured |
-| [docs/SPEECH.md](docs/SPEECH.md) | Speech recognition, voices and their licences, interrupting, follow-ups, the tablet's assistant role |
+| [docs/SPEECH.md](docs/SPEECH.md) | Speech: recognition, robustness, interrupting, and the voices |
 | [docs/WAKE-WORD.md](docs/WAKE-WORD.md) | The wake word, teaching it a voice, and the measurements behind it |
-| [docs/I18N-PLAN.md](docs/I18N-PLAN.md) | The owner's decisions on languages, what phase 0 built, and the phases left |
+| [docs/I18N-PLAN.md](docs/I18N-PLAN.md) | Languages: the owner's decisions, what phase 0 built, the models for Spanish, and the remaining phases |
 | [docs/ADDING-A-LANGUAGE.md](docs/ADDING-A-LANGUAGE.md) | How to add a language: the pack's files, string resources, models to train, evaluation, licences |
 | [docs/TV.md](docs/TV.md) | The TV box's two links, the Samsung TV's sound, ducking, setup, failure modes, on-device tests |
 | [docs/LIGHT-PROVIDERS.md](docs/LIGHT-PROVIDERS.md) | Adding a lights provider today, and the design for a registry and several networks |

@@ -111,14 +111,14 @@ class AppGraph(context: Context) {
     val settings = SettingsStore(File(context.filesDir, "settings.json"))
 
     /**
-     * The household's language pack, read at start (docs/I18N-PLAN.md §2.1): the replies the tools and the assistant
+     * The household's language pack, read at start (docs/ADDING-A-LANGUAGE.md §1 and §2.1): the replies the tools and the assistant
      * say ([Replies.current], §2.4), the word tables (Words.current, §2.5), the locale dates and decimals are written in
      * ([ClockFormat]) and the recogniser's tag. English is the only pack so far.
      */
     private val language = Languages.of(settings.value.home.language).also { Languages.use(it) }
 
     /**
-     * The household language's models (docs/I18N-PLAN.md §2.6): the ids its pack.properties lists, from [ModelCatalog],
+     * The household language's models (docs/ADDING-A-LANGUAGE.md §2.4–2.6): the ids its pack.properties lists, from [ModelCatalog],
      * with voice detection. Every model the app downloads, checks or loads is chosen through this.
      */
     val languageModels = LanguageModels.of(language)

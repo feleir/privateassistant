@@ -58,7 +58,7 @@ data class ModelSpec(
     /** Shipped inside the app and unpacked on first start, so no download is needed. */
     val bundled: Boolean = false,
     /**
-     * The language the model is for (docs/I18N-PLAN.md §2.6; the owner's decision 10, one model set per language): a
+     * The language the model is for (docs/ADDING-A-LANGUAGE.md §2.4; the owner's decision 10 in docs/I18N-PLAN.md, one model set per language): a
      * language pack's BCP 47 tag, or [ModelCatalog.ANY_LANGUAGE] for a model every language uses (voice detection).
      * The default pack's (English) unless given: a pack lists its own ids (`models.<role>` in its pack.properties),
      * and ModelCatalogTest checks that each has that pack's language and that no other model lacks one.
@@ -300,7 +300,7 @@ object ModelCatalog {
 }
 
 /**
- * One language pack's models (docs/I18N-PLAN.md §2.6; the owner's decision 10: one model set per language, installed
+ * One language pack's models (docs/ADDING-A-LANGUAGE.md §2.4; the owner's decision 10 in docs/I18N-PLAN.md: one model set per language, installed
  * when the language is chosen): the [ModelCatalog] ids its pack.properties lists per role (`models.<role>`, the default
  * first), with the models every language shares. The app picks and checks its models through this: the Downloads
  * page, the voice, the wake word, the recogniser, the command tier and the talker. [of] the household's pack

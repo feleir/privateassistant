@@ -3,7 +3,7 @@ package dev.privateassistant.core.i18n
 import java.util.Locale
 
 /**
- * The registry of language packs (docs/I18N-PLAN.md §2.1). English is the only one for now. Adding a language means a
+ * The registry of language packs (docs/ADDING-A-LANGUAGE.md §2.2). English is the only one for now. Adding a language means a
  * folder `core/src/main/resources/lang/<tag>/` with the same files as English's (`LanguagePackTest` says which are
  * missing), one tag in [TAGS], and its models.
  */
