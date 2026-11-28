@@ -551,6 +551,15 @@ Settings → Display → Home layout and Voice feedback show each choice as a ca
 3. Switch Theme to Paper and back to Midnight: the pictures follow the theme.
 4. With TalkBack on, each card says its name, what it does, and "selected" on the chosen one.
 
+## Clock format and news feed
+
+Settings → Your home → Units and clock and Settings → Tablet & privacy → Advanced → News feed. Unit tests: `ClockFormatTest` and `NewsFeedsTest` (core), the 12-hour alarm and reminder sentences in `TimeAndListsTest`, `ClockAndNewsSettingsTest` (app: "Like the tablet" follows Android's switch, the page changes every clock and core's sentences, a picked feed's host is allowed, a stored address not in the list shows as Custom; `docs/ux/proposed/90-*.png`). The JVM tests run on a tablet set to 24-hour (`app/src/test/.../TestApp.kt`), so screenshots keep their clocks.
+
+1. Settings → Your home → Units and clock: "Like the tablet (…)" is chosen and names the tablet's own setting. Choose 12-hour: Home's clock reads "7:05 PM" with the marker smaller; the screen saver, an alarm in Alarms and lists, Routines' times and "Next:" follow.
+2. Ask "what time is it?" and set an alarm by voice: the answers say "PM"/"AM". Choose 24-hour: they say "19:05".
+3. Choose Like the tablet, change the tablet's own 24-hour switch in Android's settings, come back: the clock follows within a minute.
+4. Advanced → News feed: BBC News is chosen. Pick El País and ask for the news: Spanish headlines. Privacy lists `feeds.elpais.com`. Choose "Custom address…", type an https feed, Save: it shows as Custom when you come back.
+
 ## Goodnight and Do Not Disturb
 
 Goodnight turns on Android's Do Not Disturb ("alarms only") until 07:00, puts the bedroom at 20 % warm, fades every other light that is on from its own level to off over 5 minutes, and switches the TV off. Unit tests: `GoodnightTest` (core), `RoutineStoreTest` (the upgrade of an untouched old Goodnight).
