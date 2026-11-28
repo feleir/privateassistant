@@ -54,8 +54,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Settings: five groups in the list on the left ([SettingsGroup]), the open page on the right. A group's
@@ -136,7 +134,11 @@ private fun SettingsPage(
             SubHeading("Units")
             UnitsOptions(graph)
         }
-        SettingsSection.UNITS -> UnitsOptions(graph)
+        SettingsSection.UNITS -> {
+            UnitsOptions(graph)
+            SubHeading("Clock")
+            ClockOptions(graph)
+        }
 
         SettingsSection.TABLET -> TabletPage(graph, health, onSection, onRunSetup)
         SettingsSection.PIN -> PinSettings(graph)
@@ -189,10 +191,11 @@ private fun OverviewPage(graph: AppGraph, health: List<HealthItem>, needs: List<
     Text("At a glance", style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, modifier = Modifier.semantics { heading() })
     val routines by graph.routines.store.routines.collectAsStateWithLifecycle()
     val next by graph.routines.nextRun.collectAsStateWithLifecycle()
+    val clock = LocalClockFormat.current
     val routinesTile = GlanceTile(
         "Routines",
         routinesGlance(routines.count { it.enabled }, routines.size),
-        next?.let { "Next: " + DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH).format(it.atZone(ZoneId.systemDefault())) },
+        next?.let { "Next: " + clock.dayAndClock(it.atZone(ZoneId.systemDefault())) },
         SettingsSection.ROUTINES,
         attention = false,
     )
@@ -270,8 +273,9 @@ private fun YourHomePage(graph: AppGraph, health: List<HealthItem>, onSection: (
         RowGap()
         NavRow("This tablet's room", settings.home.defaultRoom ?: "Whole home", hint = "Used when you don't name a room") { onSection(SettingsSection.TABLET_ROOM) }
         RowGap()
-        // The household's measures: the kitchen answers and the weather's degrees (also on the Weather page).
-        NavRow("Units", settings.home.measurement.word, hint = "Cups, oven temperatures, weights, weather") { onSection(SettingsSection.UNITS) }
+        // The household's measures (the kitchen answers and the weather's degrees, also on the Weather page) and its
+        // clock: 24-hour or 12-hour, on screen and spoken. Formats, like Android's own "Language & region".
+        NavRow("Units and clock", "${settings.home.measurement.word} · ${clockSummary(settings.clockFormat, short = true)}", hint = UNITS_HINT) { onSection(SettingsSection.UNITS) }
     }
 }
 

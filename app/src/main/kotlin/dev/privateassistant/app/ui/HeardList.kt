@@ -27,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Settings → Voice → "Keep a list of what I heard (on this tablet only)". */
@@ -74,7 +73,6 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
 
 @Composable
 private fun HeardRow(e: HeardEntry) {
@@ -83,7 +81,7 @@ private fun HeardRow(e: HeardEntry) {
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val time = TIME.format(Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()))
+        val time = LocalClockFormat.current.dateAndClock(Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()))
         Text(listOfNotNull(time, "follow-up".takeIf { e.followUp }, e.engine).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
         if (e.chosen in e.heard.indices) {
             Text(said(e.chosen), style = MaterialTheme.typography.titleMedium)

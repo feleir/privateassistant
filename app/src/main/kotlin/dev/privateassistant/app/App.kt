@@ -2,7 +2,8 @@ package dev.privateassistant.app
 
 import android.app.Application
 
-class App : Application() {
+/** Open only for the JVM tests' TestApp, which sets the test tablet's clock first. */
+open class App : Application() {
     lateinit var graph: AppGraph
         private set
 

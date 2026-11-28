@@ -69,7 +69,6 @@ import dev.privateassistant.core.whenPhrase
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -419,8 +418,10 @@ private fun AlarmRow(alarm: Alarm, description: String, onDays: (Set<DayOfWeek>)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Default.Alarm, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(32.dp))
             Column(Modifier.weight(1f)) {
-                Text(ClockWords.hm(alarm.hour, alarm.minute), style = MaterialTheme.typography.headlineLarge)
-                Text(listOfNotNull(alarm.label, description.substringAfter(' ', "").ifEmpty { null }).joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+                val time = ClockWords.hm(alarm.hour, alarm.minute)
+                Text(time, style = MaterialTheme.typography.headlineLarge)
+                // The description after its time ("7:00 AM on weekdays" → "on weekdays", "7:10, snoozed" → "snoozed").
+                Text(listOfNotNull(alarm.label, description.removePrefix(time).trimStart(',', ' ').ifEmpty { null }).joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
             }
             OutlinedButton(onClick = onDelete, modifier = Modifier.height(Dim.Touch)) { Text("Delete") }
         }
@@ -449,9 +450,11 @@ private fun AlarmRow(alarm: Alarm, description: String, onDays: (Set<DayOfWeek>)
 private fun NewAlarm(onAdd: (Int, Int) -> Unit) {
     var hour by remember { mutableIntStateOf(7) }
     var minute by remember { mutableIntStateOf(0) }
+    val clock = LocalClockFormat.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StepButton("−", "Earlier hour", { hour = (hour + 23) % 24 })
-        Text("%02d".format(hour), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+        // "07", or "7 AM" in 12-hour, which needs the room for its marker.
+        Text(clock.hour(hour), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(if (clock.uses24Hour) 48.dp else 112.dp), textAlign = TextAlign.Center, maxLines = 1)
         StepButton("+", "Later hour", { hour = (hour + 1) % 24 })
         Text(":", style = MaterialTheme.typography.headlineLarge)
         StepButton("−", "Five minutes earlier", { minute = (minute + 55) % 60 })
@@ -500,7 +503,7 @@ fun RingingOverlay(graph: AppGraph, night: Boolean = isNight()) {
         val heroInk = if (night) Color(0xFFE0B27A) else Ink.Timer
         val softInk = if (night) Color(0xFFB8935F) else Ink.TextSecondary
         Text(
-            now.format(DateTimeFormatter.ofPattern("HH:mm")),
+            LocalClockFormat.current.clock(now),
             style = MaterialTheme.typography.headlineMedium,
             color = softInk,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = Dim.Pad),

@@ -144,6 +144,11 @@ data class AppSettings(
     val nightTheme: String = "midnight",
     /** How Home is laid out: a [dev.privateassistant.app.ui.HomeLayout] key. Rooms first until the owner picks another. */
     val homeLayout: String = dev.privateassistant.app.ui.HomeLayout.DEFAULT.key,
+    /**
+     * Settings → Your home → Units and clock: a [dev.privateassistant.core.ClockStyle] key, "tablet" (like the tablet, the default),
+     * "24" or "12". Every clock on screen and every time it says follows it ([dev.privateassistant.core.ClockFormat]).
+     */
+    val clockFormat: String = dev.privateassistant.core.ClockStyle.DEFAULT.key,
     /** How many times a room card has been tapped; the "Tap the card" hint retires after the first tap. */
     val roomTaps: Int = 0,
     /**

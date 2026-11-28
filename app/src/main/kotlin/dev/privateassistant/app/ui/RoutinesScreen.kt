@@ -61,11 +61,8 @@ import dev.privateassistant.core.except
 import dev.privateassistant.core.int
 import dev.privateassistant.core.str
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 /** Settings → Routines: the list, or the editor for one routine. */
@@ -111,7 +108,7 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         BigButton("Add a routine") { onEdit("r-" + UUID.randomUUID().toString().take(8)) }
-        next?.let { Note("Next automatic run: " + DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH).format(it.atZone(ZoneId.systemDefault()))) }
+        next?.let { Note("Next automatic run: " + LocalClockFormat.current.dayAndClock(it.atZone(ZoneId.systemDefault()))) }
     }
     if (!graph.routines.exactAlarmsAllowed && routines.any { r -> r.enabled && r.triggers.any { it !is RoutineTrigger.WallSwitch } }) {
         Problem("Android is not letting this app set exact alarms, so timed routines may start several minutes late while the tablet sleeps.")
@@ -336,7 +333,7 @@ private fun StepPicker(
                 Stepper("Over", "$minutes min", { minutes = if (minutes <= 5) (minutes - 1).coerceAtLeast(1) else minutes - 5 }, { minutes = if (minutes < 5) minutes + 1 else (minutes + 5).coerceAtMost(120) }, minutes > 1, minutes < 120)
             }
             StepKind.DND_ON -> {
-                Stepper("Hour", "%02d".format(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
+                Stepper("Hour", LocalClockFormat.current.hour(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
                 Stepper("Minute", "%02d".format(dndMinute), { dndMinute = (dndMinute + 55) % 60 / 5 * 5 }, { dndMinute = (dndMinute / 5 * 5 + 5) % 60 })
                 Note("The tablet stays quiet until ${RoutineText.clock(dndHour, dndMinute)}. Alarms and timers still ring. It ends earlier when an alarm rings or a routine turns it off.")
                 dndAccess()
@@ -394,7 +391,7 @@ private fun TriggerPicker(graph: AppGraph, draft: Routine, onChange: (Routine) -
         null -> if (kind == TriggerKind.SWITCH) SwitchBinder(graph, null) { set(it) }
         else Note("Runs only when you say one of its phrases or ask for it by name.")
         is RoutineTrigger.AtTime -> {
-            Stepper("Hour", "%02d".format(trigger.hour), { set(trigger.copy(hour = (trigger.hour + 23) % 24)) }, { set(trigger.copy(hour = (trigger.hour + 1) % 24)) })
+            Stepper("Hour", LocalClockFormat.current.hour(trigger.hour), { set(trigger.copy(hour = (trigger.hour + 23) % 24)) }, { set(trigger.copy(hour = (trigger.hour + 1) % 24)) })
             Stepper("Minute", "%02d".format(trigger.minute), { set(trigger.copy(minute = (trigger.minute + 55) % 60 / 5 * 5)) }, { set(trigger.copy(minute = (trigger.minute / 5 * 5 + 5) % 60)) })
             DayChips(trigger.days) { set(trigger.copy(days = it)) }
         }
@@ -534,8 +531,8 @@ fun SwitchPressesSection(graph: AppGraph) {
         MoreInfo("A press should appear here within a second. Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.")
         return
     }
-    val time = remember { SimpleDateFormat("HH:mm:ss", Locale.ENGLISH) }
-    for (p in presses) PressRow(p, time.format(Date(p.atMillis)))
+    val clock = LocalClockFormat.current
+    for (p in presses) PressRow(p, clock.clockWithSeconds(Instant.ofEpochMilli(p.atMillis).atZone(ZoneId.systemDefault())))
 }
 
 @Composable

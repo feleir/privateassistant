@@ -32,7 +32,7 @@ enum class SettingsSection(val title: String, val group: SettingsGroup, val isGr
     TV_APPS("TV apps", SettingsGroup.HOME),
     ROUTINES("Routines", SettingsGroup.HOME),
     TABLET_ROOM("This tablet's room", SettingsGroup.HOME),
-    UNITS("Units", SettingsGroup.HOME),
+    UNITS("Units and clock", SettingsGroup.HOME),
 
     VOICE("Voice", SettingsGroup.VOICE, isGroupPage = true),
     WAKE_PHRASE("Wake phrase", SettingsGroup.VOICE),

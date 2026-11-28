@@ -359,7 +359,7 @@ internal fun BandsHome(m: HomeModel) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
             val large = maxHeight >= 200.dp
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dim.Pad * 2)) {
-                Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, color = Ink.Text, maxLines = 1)
+                ClockText(now, if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, Ink.Text)
                 Column(Modifier.weight(1f, fill = false).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     WeatherBlock(m, now)
@@ -395,7 +395,7 @@ internal fun BandsHome(m: HomeModel) {
 @Composable
 private fun ClockFace(now: LocalDateTime, m: HomeModel, large: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, color = Ink.Text, maxLines = 1)
+        ClockText(now, if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, Ink.Text)
         Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         WeatherBlock(m, now)
@@ -410,7 +410,7 @@ private fun ClockFace(now: LocalDateTime, m: HomeModel, large: Boolean) {
 private fun WeatherBlock(m: HomeModel, now: LocalDateTime) {
     val weather = m.weather
     when {
-        weather != null -> WeatherNowRow(weather, weatherAsOf(m.weatherFetchedAt, now.millis()), m.onForecast)
+        weather != null -> WeatherNowRow(weather, weatherAsOf(m.weatherFetchedAt, now.millis(), clock = LocalClockFormat.current), m.onForecast)
         m.hasLocation -> WeatherUnavailable()
         else -> Box(
             Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).focusRing()

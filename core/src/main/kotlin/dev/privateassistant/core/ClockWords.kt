@@ -221,8 +221,8 @@ object ClockWords {
         return date.atTime(hour, minute).atZone(after.zone)
     }
 
-    /** "7:00", "18:30". Spoken and shown the same way as the clock on the home screen. */
-    fun hm(hour: Int, minute: Int): String = "%d:%02d".format(hour, minute)
+    /** A time in a sentence, spoken and shown: "7:00", "18:30", or "7:00 AM" in 12-hour ([ClockFormat.time]). */
+    fun hm(hour: Int, minute: Int): String = ClockFormat.current.time(hour, minute)
 
     fun hm(at: ZonedDateTime): String = hm(at.hour, at.minute)
 

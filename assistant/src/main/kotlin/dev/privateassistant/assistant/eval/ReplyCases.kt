@@ -4,6 +4,8 @@ import dev.privateassistant.assistant.ReplyInput
 import dev.privateassistant.assistant.ReplyStep
 import dev.privateassistant.core.Agenda
 import dev.privateassistant.core.AlarmTool
+import dev.privateassistant.core.ClockFormat
+import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
@@ -49,7 +51,9 @@ import java.time.ZoneOffset
  * results are exactly the messages the app speaks today. Weather has no network here, so its sentences come
  * from [WeatherTool.speak] on fixed forecasts, and the weather service's failure is its own message.
  *
- * The clock is fixed (Wednesday 25 November 2026, 18:00 UTC), so alarms and reminders read the same every run.
+ * The clock is fixed (Wednesday 25 November 2026, 18:00 UTC), so alarms and reminders read the same every run. "What time
+ * is it" answers in 12-hour ("It's 6:00 PM."), as the cases were written, whatever Settings → Your home → Units and clock says;
+ * alarms and reminders use the default [ClockFormat] (24-hour off the tablet).
  */
 object ReplyCases {
     @Serializable
@@ -77,7 +81,7 @@ object ReplyCases {
         val tools = ToolRegistry(
             listOf(
                 LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(timers, agenda),
-                TimeTool { NOW }, AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
+                TimeTool({ ClockFormat(ClockStyle.H12) }) { NOW }, AlarmTool(agenda), ReminderTool(agenda), ListTool(ListBook()),
             ),
         )
 
