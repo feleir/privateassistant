@@ -154,6 +154,7 @@ class SmallModelBenchmark {
         is CompactCalls.Parsed.Calls -> p.calls.joinToString("; ") { it.name + it.args.toString() }
         CompactCalls.Parsed.Nothing -> "nothing"
         CompactCalls.Parsed.Chat -> "chat"
+        CompactCalls.Parsed.Reply -> "reply"
         is CompactCalls.Parsed.Ask -> "ask"
         is CompactCalls.Parsed.Invalid -> "malformed (${p.why})"
     }
