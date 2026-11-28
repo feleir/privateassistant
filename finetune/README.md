@@ -146,6 +146,27 @@ finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact4-dev.j
 # then train.py as in round 3 with --data .../compact4-train.jsonl --out .../runs/fg-v4, and convert with --prefill 32,64,128,256
 ```
 
+**Round 5 (v5, 28 November):** the round 3 and 4 command exactly, on data v5. Data v5 adds lights named like the TV,
+`food_safety`, routine words that run no routine, long except-lists, schema-only timer and reminder actions, numbers
+for devices the home lacks, and remarks as `none`. The TV-names test set is held out too:
+
+```
+H="eval-blind/blind-eval.json eval-blind2/blind2-eval.json eval-blind3/blind3-eval.json nlu/data/tv-names-test.json"
+finetune/generate_data.sh 24000 ~/.cache/privateassistant-finetune/compact5-train.jsonl 1 --format compact $H
+finetune/generate_data.sh 1500 ~/.cache/privateassistant-finetune/compact5-dev.jsonl 2 --format compact $H
+# under the GPU lock: train.py as in round 3 with --data .../compact5-train.jsonl --out .../runs/fg-v5
+# (runs/start-fg-v5.sh), then dev_eval on the v5 and v4 dev splits and
+~/.cache/privateassistant-convert-venv/bin/python finetune/convert_functiongemma.py --model ~/.cache/privateassistant-finetune/runs/fg-v5 \
+    --out ~/.cache/privateassistant-finetune/runs/fg-v5-litertlm-mp --name functiongemma-home --prefill 32,64,128,256
+# score fg-v4 and fg-v5 the same way, with this branch's command model (iteration 13) in front
+~/.cache/privateassistant-finetune/runs/score-fg-v5-main.sh fg-v5 ~/.cache/privateassistant-finetune/runs/fg-v5-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+```
+
+Measured: 13.1 s a step, 2 h 44 min, 4.2–4.4 GB of MPS memory, 10.2 GB peak footprint. Conversion took 1.3 minutes,
+8.8 GB peak, and gave 300,822,656 bytes. The run is `runs/chain-fg-v5.sh`: dev_eval and conversion under the lock,
+then scoring. fg-v5 is better on its dev split but not on blind sets 2 and 3 combined, so it was not shipped. Results:
+docs/MODEL-PLAN.md, "FunctionGemma data v5".
+
 When another job trains on the same Mac's MPS (the talker), take the shared lock around every MPS run:
 `until mkdir ~/.cache/privateassistant-finetune/gpu.lock 2>/dev/null; do sleep 60; done` and `rm -rf` it afterwards.
 Results: docs/MODEL-PLAN.md, "FunctionGemma data v4".
