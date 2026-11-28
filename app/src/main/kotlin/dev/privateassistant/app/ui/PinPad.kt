@@ -27,22 +27,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.Pin
 import dev.privateassistant.app.diag.PinSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** What to do when the PIN is forgotten; shown wherever the PIN is asked for or set. */
-const val FORGOTTEN_PIN =
-    "Forgotten the PIN? In the tablet's own settings open Apps → Home → Storage → Clear data. " +
-        "That also removes the lights, the TV pairing and the rest of the setup."
 
 /**
  * Big digits on 56 dp keys. [onSubmit] gets the digits once OK is pressed; the pad clears itself
@@ -51,11 +50,14 @@ const val FORGOTTEN_PIN =
 @Composable
 fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey: Any = Unit, enabled: Boolean = true) {
     var digits by remember(resetKey) { mutableStateOf("") }
+    val digitsEntered = pluralStringResource(R.plurals.pinpad_digits_entered, digits.length, digits.length)
+    val deleteLabel = stringResource(R.string.pinpad_delete)
+    val okLabel = stringResource(R.string.pinpad_ok)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         // Dots only: the digits are never shown or read aloud, just how many have been typed.
         Row(
-            Modifier.height(32.dp).semantics { contentDescription = "${digits.length} digits entered" },
+            Modifier.height(32.dp).semantics { contentDescription = digitsEntered },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -72,7 +74,7 @@ fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey
                         "OK" -> digits.length >= Pin.MIN_LENGTH
                         else -> digits.length < Pin.MAX_LENGTH
                     }
-                    val label = when (key) { "⌫" -> "Delete"; "OK" -> "OK"; else -> key }
+                    val label = when (key) { "⌫" -> deleteLabel; "OK" -> okLabel; else -> key }
                     Box(
                         Modifier
                             .size(width = 88.dp, height = Dim.Touch)
@@ -89,7 +91,7 @@ fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            key,
+                            if (key == "OK") okLabel else key,
                             style = if (key == "OK") MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
                             color = when {
                                 key == "OK" && keyEnabled -> Ink.Background
@@ -108,6 +110,7 @@ fun PinPad(title: String, message: String?, onSubmit: (String) -> Unit, resetKey
 @Composable
 private fun rememberPinCheck(graph: AppGraph, onCorrect: () -> Unit): Triple<String?, Int, (String) -> Unit> {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -115,7 +118,8 @@ private fun rememberPinCheck(graph: AppGraph, onCorrect: () -> Unit): Triple<Str
         if (busy) return@submit
         val wait = PinSession.waitMillis()
         if (wait > 0) {
-            message = "Too many tries. Wait ${(wait + 999) / 1000} seconds."
+            val seconds = ((wait + 999) / 1000).toInt()
+            message = context.resources.getQuantityString(R.plurals.pinpad_too_many_tries, seconds, seconds)
             attempt++
             return@submit
         }
@@ -130,7 +134,7 @@ private fun rememberPinCheck(graph: AppGraph, onCorrect: () -> Unit): Triple<Str
                 onCorrect()
             } else {
                 PinSession.recordFailure()
-                message = "That is not the PIN. Try again."
+                message = context.getString(R.string.pinpad_wrong)
                 attempt++
             }
         }
@@ -144,7 +148,7 @@ private fun rememberPinCheck(graph: AppGraph, onCorrect: () -> Unit): Triple<Str
  * unlock guards [what] instead ([LockPolicy]), and the PIN is only the fallback for a tablet without one.
  */
 @Composable
-fun PinGate(graph: AppGraph, enabled: Boolean = true, what: String = "Settings", content: @Composable () -> Unit) {
+fun PinGate(graph: AppGraph, enabled: Boolean = true, what: String = stringResource(R.string.pinpad_what_settings), content: @Composable () -> Unit) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     var unlocked by remember { mutableStateOf(settings.pinHash == null || PinSession.isUnlocked()) }
     DisposableEffect(Unit) { onDispose { PinSession.extendIfUnlocked() } }
@@ -154,8 +158,8 @@ fun PinGate(graph: AppGraph, enabled: Boolean = true, what: String = "Settings",
     }
     val (message, attempt, submit) = rememberPinCheck(graph) { unlocked = true }
     Column(Modifier.fillMaxSize().padding(Dim.Pad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dim.Gap, Alignment.CenterVertically)) {
-        PinPad("Enter the PIN to open $what", message, submit, resetKey = attempt)
-        Box(Modifier.width(560.dp)) { Note(FORGOTTEN_PIN) }
+        PinPad(stringResource(R.string.pinpad_enter_to_open, what), message, submit, resetKey = attempt)
+        Box(Modifier.width(560.dp)) { Note(stringResource(R.string.pinpad_forgotten)) }
     }
 }
 
@@ -177,9 +181,10 @@ fun PinConfirmButton(graph: AppGraph, label: String, question: String, confirmLa
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text(question) },
-            text = { PinPad("Enter the PIN to $confirmLabel".lowercase().replaceFirstChar { it.uppercase() }, message, submit, resetKey = attempt) },
+            // i18n 0.3: lowercased as before ("Enter the pin to remove"); a language whose words keep capitals needs another way.
+            text = { PinPad(stringResource(R.string.pinpad_enter_to, confirmLabel).lowercase().replaceFirstChar { it.uppercase() }, message, submit, resetKey = attempt) },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.pinpad_cancel)) } },
         )
     }
 }
@@ -196,41 +201,40 @@ fun PinSettings(graph: AppGraph) {
     var saved by remember { mutableStateOf(false) }
 
     val secure = LocalDeviceSecure.current
+    val different = stringResource(R.string.pinpad_different)
     Note(
-        when {
-            secure -> "The tablet's screen lock protects Settings now; this PIN is used only without it." + if (settings.pinHash == null) "" else " A PIN is set."
-            settings.pinHash == null -> "Optional. Settings and Apps ask for it, then stay open for five minutes."
-            else -> "Set. Settings and Apps ask for it, then stay open for five minutes."
-        },
+        stringResource(
+            when {
+                secure -> if (settings.pinHash == null) R.string.pinpad_screen_lock else R.string.pinpad_screen_lock_pin_set
+                settings.pinHash == null -> R.string.pinpad_optional
+                else -> R.string.pinpad_set
+            },
+        ),
     )
-    MoreInfo(
-        "With a PIN, opening Settings or Apps and removing the lights, the TV or a download ask for it. " +
-            "A screen lock set in Android's settings does this instead, and keeps the dashboard usable over the lock screen: " +
-            "there only the dashboard, voice and alarms work.",
-    )
-    if (saved) Text("PIN saved.", style = MaterialTheme.typography.bodyMedium, color = Ink.Timer)
+    MoreInfo(stringResource(R.string.pinpad_more_info))
+    if (saved) Text(stringResource(R.string.pinpad_saved), style = MaterialTheme.typography.bodyMedium, color = Ink.Timer)
     if (!setting) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            QuietButton(if (settings.pinHash == null) "Set a PIN" else "Change PIN") { setting = true; first = null; message = null; saved = false }
+            QuietButton(stringResource(if (settings.pinHash == null) R.string.pinpad_set_a_pin else R.string.pinpad_change)) { setting = true; first = null; message = null; saved = false }
             if (settings.pinHash != null) {
-                PinConfirmButton(graph, "Remove PIN", "Remove the PIN? Anyone at the tablet can then open Settings.", "Remove") {
+                PinConfirmButton(graph, stringResource(R.string.pinpad_remove_pin), stringResource(R.string.pinpad_remove_question), stringResource(R.string.pinpad_remove)) {
                     graph.settings.update { it.copy(pinHash = null) }
                     saved = false
                 }
             }
         }
-        if (settings.pinHash != null) Note(FORGOTTEN_PIN)
+        if (settings.pinHash != null) Note(stringResource(R.string.pinpad_forgotten))
         return
     }
     // Changing an existing PIN happens inside Settings, which was already unlocked with the old one.
     PinPad(
-        if (first == null) "Choose a PIN of 4 to 8 digits" else "Type the same PIN again",
+        stringResource(if (first == null) R.string.pinpad_choose else R.string.pinpad_again),
         message,
         onSubmit = { pin ->
             val chosen = first
             when {
                 chosen == null -> { first = pin; message = null; attempt++ }
-                chosen != pin -> { first = null; message = "The two PINs were different. Start again."; attempt++ }
+                chosen != pin -> { first = null; message = different; attempt++ }
                 else -> scope.launch {
                     val hash = withContext(Dispatchers.Default) { Pin.hash(pin) }
                     graph.settings.update { it.copy(pinHash = hash) }
@@ -243,6 +247,6 @@ fun PinSettings(graph: AppGraph) {
         },
         resetKey = attempt,
     )
-    TextButton(onClick = { setting = false; first = null; message = null }) { Text("Cancel") }
-    Note(FORGOTTEN_PIN)
+    TextButton(onClick = { setting = false; first = null; message = null }) { Text(stringResource(R.string.pinpad_cancel)) }
+    Note(stringResource(R.string.pinpad_forgotten))
 }

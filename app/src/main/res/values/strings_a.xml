@@ -314,4 +314,141 @@
     <string name="settingstech_skip_command_model">Skip the command model</string>
     <string name="settingstech_skip_command_model_hint">Every request goes to the language model. Takes much longer.</string>
     <string name="settingstech_share_report">Share report</string>
+
+    <!-- ui/PinPad.kt: the PIN pad, the PIN gate and Settings → Tablet & privacy → PIN for Settings -->
+    <string name="pinpad_forgotten">Forgotten the PIN? In the tablet\'s own settings open Apps → Home → Storage → Clear data. That also removes the lights, the TV pairing and the rest of the setup.</string>
+    <!-- TalkBack: how many digits have been typed (never the digits). -->
+    <plurals name="pinpad_digits_entered">
+        <item quantity="one">%1$d digit entered</item>
+        <item quantity="other">%1$d digits entered</item>
+    </plurals>
+    <string name="pinpad_delete">Delete</string>
+    <string name="pinpad_ok">OK</string>
+    <plurals name="pinpad_too_many_tries">
+        <item quantity="one">Too many tries. Wait %1$d second.</item>
+        <item quantity="other">Too many tries. Wait %1$d seconds.</item>
+    </plurals>
+    <string name="pinpad_wrong">That is not the PIN. Try again.</string>
+    <!-- What the PIN gate opens when no other name is given; pinpad_enter_to_open's %1$s. -->
+    <string name="pinpad_what_settings">Settings</string>
+    <!-- %1$s: what the PIN opens, "Settings" or "Apps". -->
+    <string name="pinpad_enter_to_open">Enter the PIN to open %1$s</string>
+    <!-- %1$s: the confirming button's label, e.g. "Remove". The app lowercases the whole sentence and capitalises its first letter. -->
+    <string name="pinpad_enter_to">Enter the PIN to %1$s</string>
+    <string name="pinpad_cancel">Cancel</string>
+    <string name="pinpad_screen_lock">The tablet\'s screen lock protects Settings now; this PIN is used only without it.</string>
+    <string name="pinpad_screen_lock_pin_set">The tablet\'s screen lock protects Settings now; this PIN is used only without it. A PIN is set.</string>
+    <string name="pinpad_optional">Optional. Settings and Apps ask for it, then stay open for five minutes.</string>
+    <string name="pinpad_set">Set. Settings and Apps ask for it, then stay open for five minutes.</string>
+    <string name="pinpad_more_info">With a PIN, opening Settings or Apps and removing the lights, the TV or a download ask for it. A screen lock set in Android\'s settings does this instead, and keeps the dashboard usable over the lock screen: there only the dashboard, voice and alarms work.</string>
+    <string name="pinpad_saved">PIN saved.</string>
+    <string name="pinpad_set_a_pin">Set a PIN</string>
+    <string name="pinpad_change">Change PIN</string>
+    <string name="pinpad_remove_pin">Remove PIN</string>
+    <string name="pinpad_remove_question">Remove the PIN? Anyone at the tablet can then open Settings.</string>
+    <string name="pinpad_remove">Remove</string>
+    <string name="pinpad_choose">Choose a PIN of 4 to 8 digits</string>
+    <string name="pinpad_again">Type the same PIN again</string>
+    <string name="pinpad_different">The two PINs were different. Start again.</string>
+
+    <!-- ui/HeardList.kt: Settings → Voice → What I heard -->
+    <string name="heardlist_log_title">Keep a list of what I heard (on this tablet only)</string>
+    <!-- %1$d: how many requests the list keeps (HeardLog.MAX). -->
+    <plurals name="heardlist_log_hint">
+        <item quantity="one">The last %1$d request, to see how your voice is heard. Switching it off deletes the list.</item>
+        <item quantity="other">The last %1$d requests, to see how your voice is heard. Switching it off deletes the list.</item>
+    </plurals>
+    <string name="heardlist_nothing_yet">Nothing yet</string>
+    <plurals name="heardlist_requests">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
+    <!-- %1$s: the switch's title, heardlist_log_title. -->
+    <string name="heardlist_off">The list is off. Switch on “%1$s” on the Voice page.</string>
+    <string name="heardlist_intro">Newest first. It stays on this tablet: it is not backed up, and a diagnostics report has it only if you share it from here.</string>
+    <string name="heardlist_empty">Nothing yet. Say the wake phrase and a request.</string>
+    <string name="heardlist_clear">Clear the list</string>
+    <string name="heardlist_clear_question">Delete the list of what it heard?</string>
+    <string name="heardlist_delete">Delete</string>
+    <!-- %1$s: what the recogniser heard, as said. -->
+    <string name="heardlist_quoted">“%1$s”</string>
+    <string name="heardlist_follow_up">follow-up</string>
+    <!-- %1$s: the other things heard, a list of quoted sentences. -->
+    <string name="heardlist_also_heard">Also heard: %1$s</string>
+    <string name="heardlist_chosen_over">Chosen over: %1$s</string>
+    <string name="heardlist_nothing_recognised">Nothing recognised</string>
+    <string name="heardlist_preparing">Preparing…</string>
+    <string name="heardlist_share">Share diagnostics with this list</string>
+
+    <!-- ui/TeachWake.kt: Settings → Voice → Teach it your voice. The prompts during recording come from TeachUi. -->
+    <!-- %1$s: the wake phrase. -->
+    <string name="teachwake_quoted">“%1$s”</string>
+    <!-- %1$s: the quoted wake phrase (teachwake_quoted); %2$d: how many times it is said. -->
+    <plurals name="teachwake_intro">
+        <item quantity="one">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d time, then a few words. It takes about two minutes.</item>
+        <item quantity="other">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d times, then a few words. It takes about two minutes.</item>
+    </plurals>
+    <string name="teachwake_start">Start</string>
+    <string name="teachwake_teach_again">Teach it again</string>
+    <string name="teachwake_keep_recordings">Keep the recordings on this tablet</string>
+    <string name="teachwake_keep_recordings_hint">Teaching it again then adds to them. They never leave the tablet.</string>
+    <string name="teachwake_reset">Reset to standard</string>
+    <string name="teachwake_reset_question">Forget how you say it and listen only for the standard phrase?</string>
+    <string name="teachwake_reset_confirm">Reset</string>
+    <string name="teachwake_delete_recordings">Delete my recordings</string>
+    <string name="teachwake_delete_question">Delete your recordings? What it learnt from them stays.</string>
+    <string name="teachwake_delete">Delete</string>
+    <string name="teachwake_sensitivity_note">The Sensitivity slider under Wake phrase still works: it moves the bar up or down from what it learnt.</string>
+    <!-- %1$s: which take, as TeachUi writes it ("3 of 6"). -->
+    <string name="teachwake_take">Take %1$s</string>
+    <string name="teachwake_listening">Listening…</string>
+    <!-- TalkBack: the level bar while recording. -->
+    <string name="teachwake_loudness">How loud it hears you</string>
+    <string name="teachwake_tap_finished">Tap when you\'ve finished</string>
+    <string name="teachwake_speak_note">Speak from where you usually stand, in your normal voice. It stops by itself when you pause.</string>
+    <string name="teachwake_redo">Say the last one again</string>
+    <string name="teachwake_skip">Skip</string>
+    <string name="teachwake_stop">Stop</string>
+    <string name="teachwake_working">Working out how you say it…</string>
+    <string name="teachwake_working_note">This takes up to a minute. You can leave this page; it carries on.</string>
+    <string name="teachwake_done">Done</string>
+    <string name="teachwake_try_again">Try again</string>
+
+    <!-- ui/RoomEditor.kt: Settings → Rooms -->
+    <string name="roomeditor_no_lights">No lights yet. Once the lights are set up, their Casambi groups appear here as rooms.</string>
+    <string name="roomeditor_intro">Each room is a card on Home. Tick the lights that belong in a room; a light is in one room at a time. Saying a room\'s name works it too.</string>
+    <string name="roomeditor_hidden_from_home">Hidden from Home</string>
+    <string name="roomeditor_add_room">Add room</string>
+    <string name="roomeditor_hidden_note">Ticked lights are not shown on Home or the idle screen. They still answer to voice and routines, and “All lights off” still turns them off.</string>
+    <!-- %1$s: the room the light is in. -->
+    <string name="roomeditor_in_room">In %1$s</string>
+    <string name="roomeditor_in_room_hidden">In %1$s · Hidden from Home</string>
+    <string name="roomeditor_room_empty">No lights yet. Tick the ones that belong here; a room with no lights is not shown.</string>
+    <string name="roomeditor_room_hidden">Hidden from Home.</string>
+    <!-- %1$d: lights in the room (always more than %2$d); %2$d: how many of them are hidden from Home. -->
+    <plurals name="roomeditor_lights_some_hidden">
+        <item quantity="one">%1$d light, %2$d hidden from Home.</item>
+        <item quantity="other">%1$d lights, %2$d hidden from Home.</item>
+    </plurals>
+    <plurals name="roomeditor_lights_shown">
+        <item quantity="one">%1$d light, shown on Home.</item>
+        <item quantity="other">%1$d lights, shown on Home.</item>
+    </plurals>
+    <string name="roomeditor_room_name">Room name</string>
+    <string name="roomeditor_save">Save</string>
+    <string name="roomeditor_cancel">Cancel</string>
+    <string name="roomeditor_rename">Rename</string>
+    <string name="roomeditor_show_on_home">Show on Home</string>
+    <string name="roomeditor_hide_from_home">Hide from Home</string>
+    <string name="roomeditor_delete_room">Delete room</string>
+    <!-- %1$s: the room's name. -->
+    <string name="roomeditor_delete_question">Delete %1$s? Its lights go back to their Casambi groups.</string>
+    <string name="roomeditor_delete">Delete</string>
+    <string name="roomeditor_lights_in">Lights in %1$s</string>
+    <!-- %1$s: roomeditor_in_room or roomeditor_in_room_hidden. -->
+    <string name="roomeditor_no_group">%1$s · In no Casambi group: tick it in another room to move it</string>
+    <string name="roomeditor_add_a_room">Add a room</string>
+    <string name="roomeditor_add">Add</string>
+    <string name="roomeditor_then_tick">Then tick the lights that belong in it.</string>
+    <string name="roomeditor_own_card">Or give one light a card of its own</string>
 </resources>

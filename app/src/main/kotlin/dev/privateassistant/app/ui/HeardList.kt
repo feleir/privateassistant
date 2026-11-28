@@ -15,10 +15,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.DiagnosticsReport
 import dev.privateassistant.app.voice.HeardEntry
 import dev.privateassistant.app.voice.HeardLog
@@ -29,17 +32,19 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/** Settings → Voice → "Keep a list of what I heard (on this tablet only)". */
+/**
+ * Settings → Voice → "Keep a list of what I heard (on this tablet only)".
+ * i18n 0.3: kept as constants for SettingsScreen.kt and HeardListScreenshotTest; the same text is
+ * R.string.heardlist_log_title and R.plurals.heardlist_log_hint. Remove these once both read the resources.
+ */
 const val HEARD_LOG_TITLE = "Keep a list of what I heard (on this tablet only)"
 
 const val HEARD_LOG_HINT = "The last ${HeardLog.MAX} requests, to see how your voice is heard. Switching it off deletes the list."
 
 /** The Voice page's row for the list, while it is kept: how many it holds. */
-fun heardSummary(count: Int): String = when (count) {
-    0 -> "Nothing yet"
-    1 -> "1 request"
-    else -> "$count requests"
-}
+@Composable
+fun heardSummary(count: Int): String =
+    if (count == 0) stringResource(R.string.heardlist_nothing_yet) else pluralStringResource(R.plurals.heardlist_requests, count, count)
 
 /**
  * Settings → Voice → What I heard: the kept requests, newest first, each with what was acted on, what else the
@@ -51,12 +56,12 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val entries by graph.heardLog.entries.collectAsStateWithLifecycle()
     if (!settings.keepHeardLog) {
-        Note("The list is off. Switch on “$HEARD_LOG_TITLE” on the Voice page.")
+        Note(stringResource(R.string.heardlist_off, stringResource(R.string.heardlist_log_title)))
         return
     }
-    Note("Newest first. It stays on this tablet: it is not backed up, and a diagnostics report has it only if you share it from here.")
+    Note(stringResource(R.string.heardlist_intro))
     if (entries.isEmpty()) {
-        Note("Nothing yet. Say the wake phrase and a request.")
+        Note(stringResource(R.string.heardlist_empty))
     } else {
         RowGroup {
             entries.forEachIndexed { i, e ->
@@ -67,7 +72,7 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (entries.isNotEmpty()) {
-            ConfirmButton("Clear the list", "Delete the list of what it heard?", "Delete", quiet = true) { graph.heardLog.clear() }
+            ConfirmButton(stringResource(R.string.heardlist_clear), stringResource(R.string.heardlist_clear_question), stringResource(R.string.heardlist_delete), quiet = true) { graph.heardLog.clear() }
             ShareWithHeardButton(graph, health)
         }
     }
@@ -76,22 +81,23 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
 
 @Composable
 private fun HeardRow(e: HeardEntry) {
-    fun said(i: Int) = "“${e.heard[i]}”" + (e.confidences.getOrNull(i)?.let { " (%.2f)".format(Locale.ROOT, it) } ?: "")
+    val quoted = stringResource(R.string.heardlist_quoted)
+    fun said(i: Int) = quoted.format(e.heard[i]) + (e.confidences.getOrNull(i)?.let { " (%.2f)".format(Locale.ROOT, it) } ?: "")
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val time = LocalClockFormat.current.dateAndClock(Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()))
-        Text(listOfNotNull(time, "follow-up".takeIf { e.followUp }, e.engine).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+        Text(listOfNotNull(time, stringResource(R.string.heardlist_follow_up).takeIf { e.followUp }, e.engine).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
         if (e.chosen in e.heard.indices) {
             Text(said(e.chosen), style = MaterialTheme.typography.titleMedium)
             val others = e.heard.indices.filter { it != e.chosen }
             if (others.isNotEmpty()) {
-                val which = if (e.chosen == 0) "Also heard" else "Chosen over"
-                Text("$which: " + others.joinToString(", ") { said(it) }, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+                val list = others.joinToString(", ") { said(it) }
+                Text(stringResource(if (e.chosen == 0) R.string.heardlist_also_heard else R.string.heardlist_chosen_over, list), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
             }
         } else {
-            Text("Nothing recognised", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.heardlist_nothing_recognised), style = MaterialTheme.typography.titleMedium)
         }
         Text(e.outcome.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
     }
@@ -103,7 +109,7 @@ private fun ShareWithHeardButton(graph: AppGraph, health: List<HealthItem>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    QuietButton(if (busy) "Preparing…" else "Share diagnostics with this list", enabled = !busy) {
+    QuietButton(stringResource(if (busy) R.string.heardlist_preparing else R.string.heardlist_share), enabled = !busy) {
         busy = true
         val rows = health.map { Triple(it.name, it.state.name.lowercase().replace('_', ' '), it.detail) }
         scope.launch {
