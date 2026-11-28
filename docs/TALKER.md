@@ -103,6 +103,9 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   The same speed within the noise (±1–9 between repetitions). v1.1.0 loads `talker-v1.gguf` and answers from the
   text ("Lima is the capital and largest city of Peru."). The saved instruction states are keyed by the llama.cpp
   tag, so after the update they are computed once more (about 2.3 s) instead of being read from a b12756 file.
+  Since 28 November each state file's name starts with its generation (llama.cpp tag, model file name, size and date,
+  context size; `StateFiles`), and computing a new state deletes the files of every other generation: on the tablet
+  the four b12756 / untrained-Qwen files (53 MB) were removed at the first start with v1.1.0 and talker-v1.
 - **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`: our fine-tune `talker-v1.gguf` ("The fine-tune,
   round 1" below), 639,446,976 bytes, SHA-256 `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd`. It
   is not hosted anywhere and must not be uploaded, so it is copied onto the tablet by hand (TESTING.md, "Installing the

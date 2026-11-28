@@ -137,7 +137,7 @@ class LlamaCppEngine(
 
     /** Deletes the saved instruction states of every model (they are rebuilt on the next request). */
     suspend fun forgetSavedStates() = runner.exclusive {
-        stateDir.listFiles { f -> f.name.startsWith(STATE_PREFIX) }?.forEach { it.delete() }
+        stateDir.listFiles { f -> f.name.startsWith(StateFiles.PREFIX) }?.forEach { it.delete() }
         Unit
     }
 
@@ -255,7 +255,8 @@ class LlamaCppEngine(
         resident = null
         val toks = tokens(format.prefix(system), addSpecial = true, parseSpecial = true)
         val header = stateHeader(toks)
-        val file = File(stateDir, STATE_PREFIX + hex(header).takeLast(32) + ".bin")
+        val generation = stateGeneration()
+        val file = File(stateDir, StateFiles.name(generation, header))
         if (file.isFile) {
             val blob = LlamaNative.blobLoad(file.absolutePath, header)
             if (blob != 0L) {
@@ -277,9 +278,16 @@ class LlamaCppEngine(
         prefixes[system] = Prefix(toks, blob)
         resident = system
         stateDir.mkdirs()
+        // States made for another model file or llama.cpp can never be read again: delete them, not keep them.
+        stateDir.list()?.let { names -> StateFiles.stale(names.toList(), generation).forEach { File(stateDir, it).delete() } }
         val tmp = File(stateDir, file.name + ".tmp")
         if (LlamaNative.blobSave(blob, tmp.absolutePath, header)) tmp.renameTo(file) else tmp.delete()
         return PrefixInfo(PrefixSource.COMPUTED, toks.size, ms(), LlamaNative.blobSize(blob))
+    }
+
+    private fun stateGeneration(): String {
+        val f = modelFile()
+        return StateFiles.generation(LLAMA_CPP_TAG, f?.name, f?.length() ?: 0L, f?.lastModified() ?: 0L, config.contextTokens)
     }
 
     /** Ties a saved state to this model file, these settings, this llama.cpp and these exact tokens. */
@@ -359,7 +367,6 @@ class LlamaCppEngine(
         /** The llama.cpp release this module is built and measured with (also in build.gradle.kts). */
         const val LLAMA_CPP_TAG = "v1.1.0"
         private const val STATE_VERSION = 1
-        private const val STATE_PREFIX = "llama-prefix-"
         private val MAGIC = "PALLAMA1".toByteArray()
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
