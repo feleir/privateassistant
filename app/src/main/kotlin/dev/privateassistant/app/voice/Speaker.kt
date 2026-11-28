@@ -116,7 +116,7 @@ class Speaker(
         lock.withLock {
             runCatching { audio.requestAudioFocus(speechFocus) }
             try {
-                val spoken = route is SpeechRoute.Natural && runCatching { speakNeural(text, route.dir) }
+                val spoken = route is SpeechRoute.Natural && failuresOnly { speakNeural(text, route.dir) }
                     // Only the type: the message could quote the reply.
                     .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
                     .getOrDefault(false)
@@ -366,12 +366,12 @@ class Speaker(
 
         override suspend fun prepare(text: String) {
             val dir = naturalDir ?: return
-            runCatching { natural(text, dir, keep = true) }
+            failuresOnly { natural(text, dir, keep = true) }
         }
 
         override suspend fun make(text: String): SpeechQueue.Part {
             naturalDir?.let { dir ->
-                val made = runCatching { natural(text, dir, keep = false) }
+                val made = failuresOnly { natural(text, dir, keep = false) }
                     // Only the type: the message could quote the answer.
                     .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
                     .getOrNull()
