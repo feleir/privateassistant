@@ -493,34 +493,26 @@ To reproduce the Mac measurements: `voice-lab/make_audio.py`, `evaluate.py` and 
 
 ### 4. The talker (Qwen3-0.6B)
 
-The talker is Qwen's own Q8_0 file, used untrained for Wikipedia answers (its answers are checked, and the summary is
-read when they fail) and switched off for replies, because untrained only 71 of 125 replies pass `ReplyGuard`. The
-decision record and the plan are in [docs/TALKER.md](docs/TALKER.md).
+The talker is our LoRA fine-tune of Qwen3-0.6B, `talker-v1.gguf` (Q8_0, 639,446,976 bytes, SHA-256 `deec01cc…a2cd`,
+not hosted; installed by hand as in [docs/TESTING.md](docs/TESTING.md), "Installing the talker"). It does two jobs, in
+the exact prompts the app sends: it words Wikipedia answers (`ModelLookupAnswerer`), and, if "Word replies with the
+talker" is switched on, the replies to commands (`ModelReplyWriter`). Every answer is checked by `LookupGuard` or
+`ReplyGuard`, and the fixed sentence is said when a check fails. The record, method and commands are in
+[docs/TALKER.md](docs/TALKER.md) ("The fine-tune, round 1") and [finetune/README.md](finetune/README.md) ("The talker").
 
-**The plan**, from TALKER.md:
+<!-- TALKER-RESULTS: the latest round's results; round 2 adds its own row. -->
+| Round 1 (27–28 November), against the bars | Untrained Qwen | talker-v1 |
+|---|---|---|
+| Replies passing `ReplyGuard`, of 125 (bar 110) | 68 | **119** |
+| Lookups right, of the 9 answerable (bar 8) | 4.0 | **8.7** |
+| Wrong answers spoken on the 31 unanswerable (bar at most 1) | 1.0 | 3.0, **missed** |
+| Reply time, median / 90th percentile (estimated; bar 2 s) | 1.13 / 1.63 s | 1.03 / 1.70 s |
 
-- LoRA on Qwen3-0.6B, the same `finetune/train.py` used for FunctionGemma, trained on the M2.
-- Data for two jobs, in the exact prompts the app sends: `ModelReplyWriter.SYSTEM_PROMPT` with `render`, and
-  `ModelLookupAnswerer.INSTRUCTIONS` with `request`.
-  - Replies: tool results → natural replies that pass `ReplyGuard`, covering failures, questions back, lists of alarms
-    and multi-step requests.
-  - Lookups: question and summary → a grounded answer, or "The article doesn't say." when the summary doesn't answer
-    (including unrelated top hits). Every target is checked by `LookupGuard`.
-  - Nothing from the evaluation sets is trained on.
-- The bar to switch replies on: at least 110 of the 125 `ReplyCases` pass `ReplyGuard`, most of them reworded, and the
-  90th percentile under 2 s on the tablet.
-- The bar for lookups: at least 8 of the 9 answerable fixture questions right, at most 1 invented of 40, and a first
-  word no slower than now (1.2 s).
-- If Qwen misses the reply bar, the same data goes to LFM2.5-1.2B and the better of the two is kept.
-- The fine-tune will not be hosted; it replaces `ModelCatalog.TALKER` and is installed by hand like FunctionGemma.
-
-Scoring tools that already exist: `llmeval --writer FILE.gguf` for the reply cases (`assistant/.../eval/ReplyCases.kt`)
-and `llmeval/tools/general_questions.py` with `general-questions.json` for lookups.
-
-<!-- TALKER-RESULTS: replace this block when the talker fine-tune is done. -->
-> **Talker fine-tune results: pending.** Another round is in progress. Record here: the data counts, the exact
-> training and conversion commands, `ReplyCases` and lookup scores against the bars above, the tablet's speed and
-> memory, the new file's SHA-256, and whether "Word replies with the talker" is now on by default.
+Data: 3,871 rows (replies from the real tools on random homes, acknowledgements, lookup answers and declines from
+Wikimedia's dump), every target checked by the app's guards, written by a local Qwen3-4B teacher. Training: LoRA r 32,
+2 epochs, about 2 h 52 min on the M2. Conversion: llama.cpp b12756's converter (the app runs v1.1.0, which loads it).
+"Word replies with the talker" stays off by default until a tablet run confirms the 90th percentile. Round 2 targets
+the missed bar: more related-but-wrong pages that must be declined, and the text format of the top-3 lookups.
 <!-- /TALKER-RESULTS -->
 
 ## Build, install, test, release
