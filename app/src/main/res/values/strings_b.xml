@@ -259,4 +259,87 @@
     <string name="homelayouts_retry">Retry</string>
     <!-- %1$s is the room's name. -->
     <string name="homelayouts_retry_room">Retry %1$s</string>
+
+    <!-- ui/AssistantBar.kt: the assistant bar on every screen. -->
+    <string name="assistantbar_stop">Stop</string>
+    <string name="assistantbar_talk">Talk</string>
+    <string name="assistantbar_type_a_request">Type a request</string>
+    <string name="assistantbar_send">Send</string>
+    <string name="assistantbar_listening">Listening…</string>
+    <string name="assistantbar_getting_ready">Getting ready…</string>
+    <!-- %1$s is what was heard. -->
+    <string name="assistantbar_starting_up">The assistant is starting up, about 40 seconds. Then: “%1$s”</string>
+    <string name="assistantbar_still_working">Still working on it…</string>
+    <string name="assistantbar_working">Working on it…</string>
+    <!-- %1$s is what was heard. -->
+    <string name="assistantbar_heard_try">Heard: “%1$s”. Try: “turn off the kitchen”.</string>
+    <string name="assistantbar_try">Try: “turn off the kitchen” or “set a timer for ten minutes”.</string>
+    <!-- %1$s is what was heard. -->
+    <string name="assistantbar_you_said">You said: “%1$s”</string>
+    <string name="assistantbar_microphone_off">Microphone off</string>
+    <string name="assistantbar_voice_off">Voice is off</string>
+    <string name="assistantbar_tap_type">Tap Type to write a request instead.</string>
+    <!-- %1$s is the wake phrase. -->
+    <string name="assistantbar_say_wake_phrase">Say “%1$s”</string>
+    <string name="assistantbar_example_two">For example: “turn off the kitchen” or “set a timer for ten minutes”.</string>
+    <string name="assistantbar_tap_to_talk">Tap the microphone to talk</string>
+    <string name="assistantbar_example_one">For example: “turn off the kitchen”.</string>
+    <string name="assistantbar_cancel">Cancel</string>
+    <string name="assistantbar_close">Close</string>
+    <string name="assistantbar_try_again">Try again</string>
+    <string name="assistantbar_ok">OK</string>
+    <string name="assistantbar_close_typing">Close typing</string>
+    <string name="assistantbar_type">Type</string>
+    <!-- The round button's name for TalkBack. -->
+    <string name="assistantbar_mic_interrupt">Stop the assistant and listen</string>
+    <string name="assistantbar_mic_stop">Stop the assistant</string>
+    <string name="assistantbar_mic_turn_on">Turn on voice</string>
+    <string name="assistantbar_mic_talk">Talk to the assistant</string>
+    <string name="assistantbar_mic_off">Mic off</string>
+    <string name="assistantbar_mic_on">Mic on</string>
+
+    <!-- ui/VoiceFeedback.kt: the four ways the screen shows a voice request, and the words it shows. -->
+    <string name="voicefeedback_edge">Edge glow</string>
+    <string name="voicefeedback_edge_description">The dashboard dims and a light runs round the edge of the screen, moving with your voice.</string>
+    <string name="voicefeedback_wash">Full screen</string>
+    <string name="voicefeedback_wash_description">The whole screen turns the assistant\'s colour, with a large orb that moves with your voice.</string>
+    <string name="voicefeedback_spotlight">Spotlight</string>
+    <string name="voicefeedback_spotlight_description">The screen darkens and a large card rises from the microphone button.</string>
+    <string name="voicefeedback_bar">Bar only</string>
+    <string name="voicefeedback_bar_description">Only the assistant bar at the bottom of the screen changes.</string>
+    <string name="voicefeedback_listening">Listening…</string>
+    <string name="voicefeedback_still_working">Still working on it…</string>
+    <string name="voicefeedback_one_moment">One moment…</string>
+    <string name="voicefeedback_getting_ready">Getting ready…</string>
+    <!-- What TalkBack says when the state changes; %1$s is what was heard. -->
+    <string name="voicefeedback_announce_listening">Listening</string>
+    <string name="voicefeedback_announce_heard">Heard: %1$s. Working on it.</string>
+    <string name="voicefeedback_announce_working">Working on it</string>
+    <string name="voicefeedback_announce_still_working">Still working on: %1$s</string>
+    <string name="voicefeedback_announce_preparing">Getting ready. The assistant is starting up.</string>
+    <!-- %1$s: the first sentence of what went wrong, without its full stop. -->
+    <string name="voicefeedback_say_it_again_after">%1$s. Say it again.</string>
+    <string name="voicefeedback_working">Working on it…</string>
+    <string name="voicefeedback_preparing">The assistant is starting up. The first request after a pause takes a little longer.</string>
+    <!-- %1$s is what was heard. -->
+    <string name="voicefeedback_you_said">You said: “%1$s”</string>
+    <!-- %1$s: what to do (voicefeedback_say_it_again, or the rest of the notice). -->
+    <string name="voicefeedback_missed_example">%1$s For example: “set a timer for ten minutes”.</string>
+    <string name="voicefeedback_say_it_again">Say it again.</string>
+    <!-- %1$s is the wake phrase. -->
+    <string name="voicefeedback_problem">Say “%1$s” to try again, or tap Type to write it.</string>
+    <string name="voicefeedback_pane">Assistant</string>
+    <!-- A long answer's page: %1$d of %2$d. -->
+    <string name="voicefeedback_page_tap">%1$d of %2$d · tap for more</string>
+    <string name="voicefeedback_page">%1$d of %2$d</string>
+    <string name="voicefeedback_close">Close</string>
+    <string name="voicefeedback_try_again">Try again</string>
+    <string name="voicefeedback_stop">Stop</string>
+    <!-- The button (and what a tap on the answer does) while the tablet talks with "Let me interrupt it" on. -->
+    <string name="voicefeedback_stop_and_listen">Stop and listen</string>
+    <!-- The words under an answer while the microphone is open for a follow-up. -->
+    <string name="voicefeedback_follow_up_cue">Listening for a follow-up…</string>
+    <string name="voicefeedback_follow_up_described">Listening for a follow-up</string>
+    <!-- Seconds so far while the assistant gets ready. -->
+    <string name="voicefeedback_seconds">%d s</string>
 </resources>

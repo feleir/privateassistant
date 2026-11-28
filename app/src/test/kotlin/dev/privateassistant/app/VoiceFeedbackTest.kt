@@ -1,8 +1,9 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.ui.VoiceFeedbackStyle
 import dev.privateassistant.app.ui.VoiceStage
-import dev.privateassistant.app.ui.FOLLOW_UP_CUE
 import dev.privateassistant.app.ui.announcement
 import dev.privateassistant.app.ui.headline
 import dev.privateassistant.app.ui.lingerMillis
@@ -23,9 +24,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The voice feedback's state model, shared by the three directions (docs/ux/VOICE-FEEDBACK.md). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class VoiceFeedbackTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     @Test
     fun everyPhaseMapsToOneStage() {
         assertNull(voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, micActive = true)))
@@ -49,10 +58,10 @@ class VoiceFeedbackTest {
     @Test
     fun theWordsSayWhatToDo() {
         val missed = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again."))!!
-        assertEquals("Didn't catch that", headline(missed))
-        assertTrue(subline(missed, "hey computer")!!.startsWith("Say it again."))
+        assertEquals("Didn't catch that", headline(context, missed))
+        assertTrue(subline(context, missed, "hey computer")!!.startsWith("Say it again."))
         val problem = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Voice isn't available right now."))!!
-        assertTrue(subline(problem, "hey computer")!!.contains("Hey computer"))
+        assertTrue(subline(context, problem, "hey computer")!!.contains("Hey computer"))
     }
 
     @Test
@@ -106,14 +115,14 @@ class VoiceFeedbackTest {
         val v = voiceViewOf(window)!!
         // Still the answer, readable, with the voice level for a quieter listening cue.
         assertEquals(VoiceStage.ANSWER, v.stage)
-        assertEquals("Twelve degrees and cloudy.", headline(v))
+        assertEquals("Twelve degrees and cloudy.", headline(context, v))
         assertTrue(v.followUp)
         assertEquals(0.4f, v.level)
         // Not busy: a tap anywhere or Close ends it, rather than the Stop of a request in progress.
         assertTrue(!v.busy)
         // TalkBack is not read the answer a second time when the window opens.
-        assertEquals("Twelve degrees and cloudy.", announcement(v))
-        assertEquals("Listening for a follow-up…", FOLLOW_UP_CUE)
+        assertEquals("Twelve degrees and cloudy.", announcement(context, v))
+        assertEquals("Listening for a follow-up…", context.getString(R.string.voicefeedback_follow_up_cue))
         val done = voiceViewOf(window.copy(reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", false)))!!
         assertEquals(VoiceStage.DONE, done.stage)
         assertTrue(done.followUp)

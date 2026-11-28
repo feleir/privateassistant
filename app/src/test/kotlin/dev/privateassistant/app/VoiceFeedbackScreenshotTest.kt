@@ -37,9 +37,7 @@ import dev.privateassistant.core.Ringing
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
-import dev.privateassistant.app.ui.FOLLOW_UP_CUE
 import dev.privateassistant.app.ui.INTERRUPT_HINT
-import dev.privateassistant.app.ui.STOP_AND_LISTEN
 import dev.privateassistant.app.ui.label
 import dev.privateassistant.app.ui.words
 import dev.privateassistant.app.voice.pipeline.InterruptBy
@@ -312,7 +310,7 @@ class VoiceFeedbackScreenshotTest {
 
     /** The cue's words, wherever they are drawn (the overlay and the bar may both show them). */
     private fun cueNotCut() {
-        val cues = compose.onAllNodesWithText(FOLLOW_UP_CUE, useUnmergedTree = true)
+        val cues = compose.onAllNodesWithText(str(R.string.voicefeedback_follow_up_cue), useUnmergedTree = true)
         val n = cues.fetchSemanticsNodes().size
         assertTrue("the follow-up cue is on screen", n > 0)
         for (i in 0 until n) assertNotCut(cues[i], "The follow-up cue")
@@ -358,7 +356,7 @@ class VoiceFeedbackScreenshotTest {
         // ...and once nobody has spoken, it closes quietly: no notice, and the confirmation goes as usual.
         voice(kitchenOff.copy(phase = VoicePhase.IDLE))
         advance(400)
-        assertEquals("the cue goes with the window", 0, compose.onAllNodesWithText(FOLLOW_UP_CUE, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("the cue goes with the window", 0, compose.onAllNodesWithText(str(R.string.voicefeedback_follow_up_cue), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithText("hear anything", substring = true).fetchSemanticsNodes().size)
         advance(1_500)
         assertEquals(0, overlays())
@@ -458,17 +456,17 @@ class VoiceFeedbackScreenshotTest {
         val talking = VoiceUiState(phase = VoicePhase.SPEAKING, heard = "what is umami", reply = LONG_ANSWER, micActive = true)
         voice(talking)
         advance(600)
-        assertNotCut(compose.onNodeWithText(STOP_AND_LISTEN, useUnmergedTree = true), STOP_AND_LISTEN)
+        assertNotCut(compose.onNodeWithText(str(R.string.voicefeedback_stop_and_listen), useUnmergedTree = true), str(R.string.voicefeedback_stop_and_listen))
         // A tap interrupts now, so the page count no longer offers "tap for more".
         assertTrue(compose.onAllNodesWithText("tap for more", substring = true).fetchSemanticsNodes().isEmpty())
         assertTrue("Stop is still offered", compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isNotEmpty())
         shot("70-voice-wash-interrupt-paper")
-        compose.onNodeWithText(STOP_AND_LISTEN).assert(hasClickAction())
+        compose.onNodeWithText(str(R.string.voicefeedback_stop_and_listen)).assert(hasClickAction())
 
         graph.settings.update { it.copy(interruptEnabled = false) }
         voice(talking)
         advance(600)
-        assertTrue(compose.onAllNodesWithText(STOP_AND_LISTEN).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText(str(R.string.voicefeedback_stop_and_listen)).fetchSemanticsNodes().isEmpty())
         assertTrue("Stop is still offered", compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isNotEmpty())
     }
 

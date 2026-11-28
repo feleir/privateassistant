@@ -104,15 +104,15 @@ class DisplayChoicesScreenshotTest {
 
     private fun voiceFeedback(theme: String) {
         open("Voice feedback", theme)
-        val labels = VoiceFeedbackStyle.entries.map { it.label }
-        assertCards(labels, VoiceFeedbackStyle.entries.map { it.description }, VoiceFeedbackStyle.WASH.label)
+        val labels = VoiceFeedbackStyle.entries.map { str(it.labelRes) }
+        assertCards(labels, VoiceFeedbackStyle.entries.map { str(it.descriptionRes) }, str(VoiceFeedbackStyle.WASH.labelRes))
         // The recommended one says so, on its card and to a screen reader.
         compose.onNodeWithText("Recommended").assertExists()
         shot("87-settings-voice-feedback-$theme")
-        compose.onNodeWithText(VoiceFeedbackStyle.SPOTLIGHT.label).performClick()
+        compose.onNodeWithText(str(VoiceFeedbackStyle.SPOTLIGHT.labelRes)).performClick()
         compose.waitForIdle()
         assertEquals("spotlight", graph.settings.value.voiceFeedback)
-        compose.onNodeWithText(VoiceFeedbackStyle.SPOTLIGHT.description).assertExists()
+        compose.onNodeWithText(str(VoiceFeedbackStyle.SPOTLIGHT.descriptionRes)).assertExists()
     }
 
     @Test fun homeLayoutMidnight() = homeLayout("midnight")
@@ -124,7 +124,7 @@ class DisplayChoicesScreenshotTest {
     @Test
     fun voiceFeedbackOverRoomsFirst() {
         open("Voice feedback", "dusk", layout = HomeLayout.CLASSIC, feedback = VoiceFeedbackStyle.EDGE)
-        assertCards(VoiceFeedbackStyle.entries.map { it.label }, VoiceFeedbackStyle.entries.map { it.description }, VoiceFeedbackStyle.EDGE.label)
+        assertCards(VoiceFeedbackStyle.entries.map { str(it.labelRes) }, VoiceFeedbackStyle.entries.map { str(it.descriptionRes) }, str(VoiceFeedbackStyle.EDGE.labelRes))
         shot("87-settings-voice-feedback-rooms-first-dusk")
     }
 
@@ -137,7 +137,7 @@ class DisplayChoicesScreenshotTest {
         assertEquals(4, cards.size)
         val tops = cards.map { it.boundsInRoot.top }.distinct()
         assertTrue("The cards wrap onto more than one row: $tops", tops.size > 1)
-        compose.onNodeWithText(VoiceFeedbackStyle.BAR.label).performScrollTo()
+        compose.onNodeWithText(str(VoiceFeedbackStyle.BAR.labelRes)).performScrollTo()
         shot("87-settings-voice-feedback-narrow")
     }
 }

@@ -1,5 +1,7 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -66,7 +68,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import dev.privateassistant.app.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -97,12 +102,15 @@ import dev.privateassistant.core.Text
  * How the screen shows a voice request, chosen in Settings → Display → Voice feedback. All four read the same
  * [VoiceView]; only the drawing differs. The assistant bar is there in every case.
  */
-enum class VoiceFeedbackStyle(val key: String, val label: String, val description: String) {
-    EDGE("edge", "Edge glow", "The dashboard dims and a light runs round the edge of the screen, moving with your voice."),
-    WASH("wash", "Full screen", "The whole screen turns the assistant's colour, with a large orb that moves with your voice."),
-    SPOTLIGHT("spotlight", "Spotlight", "The screen darkens and a large card rises from the microphone button."),
-    BAR("bar", "Bar only", "Only the assistant bar at the bottom of the screen changes."),
+enum class VoiceFeedbackStyle(val key: String, @StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
+    EDGE("edge", R.string.voicefeedback_edge, R.string.voicefeedback_edge_description),
+    WASH("wash", R.string.voicefeedback_wash, R.string.voicefeedback_wash_description),
+    SPOTLIGHT("spotlight", R.string.voicefeedback_spotlight, R.string.voicefeedback_spotlight_description),
+    BAR("bar", R.string.voicefeedback_bar, R.string.voicefeedback_bar_description),
     ;
+
+    val label: String @Composable get() = stringResource(labelRes)
+    val description: String @Composable get() = stringResource(descriptionRes)
 
     companion object {
         // The owner's choice (25 November): the whole screen, visible from across the kitchen.
@@ -129,7 +137,7 @@ data class VoiceView(
     val level: Float = 0f,
     /** The tablet is saying the reply out loud. */
     val speaking: Boolean = false,
-    /** The answer has been said and the microphone is open for a follow-up ([FOLLOW_UP_CUE]); [level] is the voice. */
+    /** The answer has been said and the microphone is open for a follow-up ("Listening for a follow-up…"); [level] is the voice. */
     val followUp: Boolean = false,
 ) {
     val busy: Boolean get() = stage == VoiceStage.LISTENING || stage == VoiceStage.HEARD || stage == VoiceStage.WORKING || stage == VoiceStage.PREPARING
@@ -153,6 +161,7 @@ fun voiceViewOf(s: VoiceUiState): VoiceView? = when {
 }
 
 /** "Didn't catch that", "I didn't hear anything": nothing went wrong, it just needs saying again. */
+// i18n 0.4: spoken. Reads the voice pipeline's English notice; it moves with the replies catalogue.
 fun isMishear(notice: String): Boolean = notice.contains("catch", ignoreCase = true) || notice.contains("hear anything", ignoreCase = true)
 
 /**
@@ -167,22 +176,22 @@ fun lingerMillis(stage: VoiceStage, spoken: Boolean = true, followUp: Boolean = 
     else -> null
 }
 
-/** The large words for each state: one thing to read first. */
-fun headline(v: VoiceView): String = when (v.stage) {
-    VoiceStage.LISTENING -> "Listening…"
-    VoiceStage.HEARD -> "“${v.heard}”"
-    VoiceStage.WORKING -> if (v.slow) "Still working on it…" else "One moment…"
-    VoiceStage.PREPARING -> "Getting ready…"
+/** The large words for each state: one thing to read first. The reply and the notice are the pipeline's own words. */
+fun headline(context: Context, v: VoiceView): String = when (v.stage) {
+    VoiceStage.LISTENING -> context.getString(R.string.voicefeedback_listening)
+    VoiceStage.HEARD -> context.getString(R.string.shared_b_quoted, v.heard)
+    VoiceStage.WORKING -> context.getString(if (v.slow) R.string.voicefeedback_still_working else R.string.voicefeedback_one_moment)
+    VoiceStage.PREPARING -> context.getString(R.string.voicefeedback_getting_ready)
     VoiceStage.DONE, VoiceStage.ANSWER -> v.reply
     VoiceStage.MISSED, VoiceStage.PROBLEM -> firstSentence(v.notice ?: "")
 }
 
 /** What TalkBack says when the state changes. */
-fun announcement(v: VoiceView): String = when (v.stage) {
-    VoiceStage.LISTENING -> "Listening"
-    VoiceStage.HEARD -> "Heard: ${v.heard}. Working on it."
-    VoiceStage.WORKING -> if (v.heard.isEmpty()) "Working on it" else "Still working on: ${v.heard}"
-    VoiceStage.PREPARING -> "Getting ready. The assistant is starting up."
+fun announcement(context: Context, v: VoiceView): String = when (v.stage) {
+    VoiceStage.LISTENING -> context.getString(R.string.voicefeedback_announce_listening)
+    VoiceStage.HEARD -> context.getString(R.string.voicefeedback_announce_heard, v.heard)
+    VoiceStage.WORKING -> if (v.heard.isEmpty()) context.getString(R.string.voicefeedback_announce_working) else context.getString(R.string.voicefeedback_announce_still_working, v.heard)
+    VoiceStage.PREPARING -> context.getString(R.string.voicefeedback_announce_preparing)
     VoiceStage.DONE, VoiceStage.ANSWER -> v.reply
     VoiceStage.MISSED, VoiceStage.PROBLEM -> v.notice ?: ""
 }
@@ -198,14 +207,17 @@ private fun afterFirstSentence(text: String): String? {
 }
 
 /** The smaller line under the headline: what to do next, or what was heard. */
-fun subline(v: VoiceView, wakePhrase: String): String? = when (v.stage) {
-    VoiceStage.LISTENING -> v.notice?.let { firstSentence(it) + ". Say it again." }
-    VoiceStage.HEARD -> "Working on it…"
+fun subline(context: Context, v: VoiceView, wakePhrase: String): String? = when (v.stage) {
+    VoiceStage.LISTENING -> v.notice?.let { context.getString(R.string.voicefeedback_say_it_again_after, firstSentence(it)) }
+    VoiceStage.HEARD -> context.getString(R.string.voicefeedback_working)
     VoiceStage.WORKING -> null
-    VoiceStage.PREPARING -> "The assistant is starting up. The first request after a pause takes a little longer."
-    VoiceStage.DONE, VoiceStage.ANSWER -> v.heard.takeIf { it.isNotEmpty() }?.let { "You said: “$it”" }
-    VoiceStage.MISSED -> (afterFirstSentence(v.notice ?: "") ?: "Say it again.") + " For example: “set a timer for ten minutes”."
-    VoiceStage.PROBLEM -> afterFirstSentence(v.notice ?: "") ?: "Say “${wakePhrase.replaceFirstChar { it.uppercase() }}” to try again, or tap Type to write it."
+    VoiceStage.PREPARING -> context.getString(R.string.voicefeedback_preparing)
+    VoiceStage.DONE, VoiceStage.ANSWER -> v.heard.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.voicefeedback_you_said, it) }
+    VoiceStage.MISSED -> context.getString(
+        R.string.voicefeedback_missed_example,
+        afterFirstSentence(v.notice ?: "") ?: context.getString(R.string.voicefeedback_say_it_again),
+    )
+    VoiceStage.PROBLEM -> afterFirstSentence(v.notice ?: "") ?: context.getString(R.string.voicefeedback_problem, wakePhrase.replaceFirstChar { it.uppercase() })
 }
 
 // The voice feedback's type, all from TypeScale: read from across the kitchen.
@@ -354,10 +366,11 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
     ) {
         val v = shown ?: last.value ?: return@AnimatedVisibility
         val current by rememberUpdatedState(v)
+        val pane = stringResource(R.string.voicefeedback_pane)
         Box(
             Modifier
                 .fillMaxSize()
-                .semantics { paneTitle = "Assistant" }
+                .semantics { paneTitle = pane }
                 // A tap anywhere stops the assistant (and, while it talks with "Let me interrupt it" on, listens at once),
                 // turns a long answer's page or puts the result away. It also keeps a tap meant for the assistant from
                 // reaching a light switch underneath.
@@ -495,10 +508,12 @@ fun VoiceTexts(
     maxHeight: Dp = 420.dp,
 ) {
     val textAlign = if (align == Alignment.Start) TextAlign.Start else TextAlign.Center
+    val context = LocalContext.current
+    val announced = announcement(context, v)
     Column(
         modifier.semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
-            contentDescription = announcement(v)
+            contentDescription = announced
         },
         horizontalAlignment = align,
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -506,19 +521,22 @@ fun VoiceTexts(
         when (v.stage) {
             VoiceStage.DONE -> FittedText(v.reply, DoneStyles, color, textAlign, maxHeight)
             VoiceStage.ANSWER -> PagedText(v.reply, actions.pages, color, textAlign, maxHeight, actions.motion)
-            VoiceStage.HEARD -> FittedText(headline(v), HeardStyles, color, textAlign, maxHeight - 60.dp)
-            else -> Text(headline(v), style = VoiceStatusStyle, color = color, textAlign = textAlign, maxLines = 2)
+            VoiceStage.HEARD -> FittedText(headline(context, v), HeardStyles, color, textAlign, maxHeight - 60.dp)
+            else -> Text(headline(context, v), style = VoiceStatusStyle, color = color, textAlign = textAlign, maxLines = 2)
         }
         // What was heard stays readable from across the room while the assistant works on it.
         if ((v.stage == VoiceStage.WORKING || v.stage == VoiceStage.PREPARING) && v.heard.isNotEmpty()) {
-            Text("“${v.heard}”", style = VoiceTranscriptStyle, color = color, textAlign = textAlign, maxLines = 2)
+            Text(stringResource(R.string.shared_b_quoted, v.heard), style = VoiceTranscriptStyle, color = color, textAlign = textAlign, maxLines = 2)
         }
-        val sub = subline(v, actions.wakePhrase)
+        val sub = subline(context, v, actions.wakePhrase)
         if (sub != null) Text(sub, style = VoiceHintStyle, color = secondary, textAlign = textAlign, maxLines = 2, modifier = Modifier.widthIn(max = 900.dp))
         if (v.stage == VoiceStage.ANSWER && actions.pages.count > 1) {
             // While it talks with "Let me interrupt it" on, a tap interrupts it instead; the pages turn by themselves.
             val tapTurns = !(v.speaking && actions.interrupts)
-            Text("${actions.pages.page + 1} of ${actions.pages.count}" + if (tapTurns) " · tap for more" else "", style = VoiceHintStyle, color = secondary)
+            Text(
+                stringResource(if (tapTurns) R.string.voicefeedback_page_tap else R.string.voicefeedback_page, actions.pages.page + 1, actions.pages.count),
+                style = VoiceHintStyle, color = secondary,
+            )
         }
     }
 }
@@ -642,17 +660,17 @@ fun VoiceButtons(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modif
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (v.followUp) {
             FollowUpCue(v, actions, Modifier.padding(end = 16.dp))
-            VoicePill("Close", Icons.Default.Close, actions.close, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_close), Icons.Default.Close, actions.close, container, content)
         } else if (v.stage == VoiceStage.MISSED || v.stage == VoiceStage.PROBLEM) {
-            VoicePill("Try again", Icons.Default.Mic, actions.tryAgain, container, content)
-            VoicePill("Close", Icons.Default.Close, actions.close, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_try_again), Icons.Default.Mic, actions.tryAgain, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_close), Icons.Default.Close, actions.close, container, content)
         } else if (v.speaking && actions.interrupts) {
-            VoicePill(STOP_AND_LISTEN, Icons.Default.Mic, actions.interrupt, container, content)
-            VoicePill("Stop", Icons.Default.Stop, actions.stop, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_stop_and_listen), Icons.Default.Mic, actions.interrupt, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_stop), Icons.Default.Stop, actions.stop, container, content)
         } else if (v.busy || v.speaking) {
-            VoicePill("Stop", Icons.Default.Stop, actions.stop, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_stop), Icons.Default.Stop, actions.stop, container, content)
         } else {
-            VoicePill("Close", Icons.Default.Close, actions.close, container, content)
+            VoicePill(stringResource(R.string.voicefeedback_close), Icons.Default.Close, actions.close, container, content)
         }
     }
 }
@@ -676,25 +694,20 @@ private fun VoicePill(label: String, icon: ImageVector, onClick: () -> Unit, con
     }
 }
 
-/** The button (and what a tap on the answer does) while the tablet talks with "Let me interrupt it" on. */
-const val STOP_AND_LISTEN = "Stop and listen"
-
-/** The words under an answer while the microphone is open for a follow-up. */
-const val FOLLOW_UP_CUE = "Listening for a follow-up…"
-
 /**
  * The calm cue under an answer while the microphone is open for a follow-up: a small level meter that moves with
- * the voice (in steps when motion is off) and [FOLLOW_UP_CUE]. Quieter than listening after the wake phrase, so
+ * the voice (in steps when motion is off) and "Listening for a follow-up…". Quieter than listening after the wake phrase, so
  * the answer stays the thing to read. TalkBack hears it once when it appears; the answer is not read again.
  */
 @Composable
 fun FollowUpCue(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modifier, color: Color = Ink.Assistant, text: Color = Ink.TextSecondary) {
     if (!v.followUp) return
     val level = rememberVoiceLevel(v.level, actions.motion)
+    val described = stringResource(R.string.voicefeedback_follow_up_described)
     Row(
         modifier.semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
-            contentDescription = "Listening for a follow-up"
+            contentDescription = described
         },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -705,7 +718,7 @@ fun FollowUpCue(v: VoiceView, actions: VoiceActions, modifier: Modifier = Modifi
                 Box(Modifier.size(width = 7.dp, height = (7 + 29 * (level * weight).coerceIn(0f, 1f)).dp).clip(RoundedCornerShape(4.dp)).background(color))
             }
         }
-        Text(FOLLOW_UP_CUE, style = VoiceHintStyle, color = text, maxLines = 1)
+        Text(stringResource(R.string.voicefeedback_follow_up_cue), style = VoiceHintStyle, color = text, maxLines = 1)
     }
 }
 
@@ -728,6 +741,6 @@ fun PreparingBar(progress: Float, seconds: Int, color: Color, track: Color, modi
         Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(track)) {
             Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(16.dp).clip(RoundedCornerShape(8.dp)).background(color))
         }
-        Text("$seconds s", style = VoiceHintStyle.copy(fontFeatureSettings = "tnum"), color = Ink.TextSecondary)
+        Text(stringResource(R.string.voicefeedback_seconds, seconds), style = VoiceHintStyle.copy(fontFeatureSettings = "tnum"), color = Ink.TextSecondary)
     }
 }
