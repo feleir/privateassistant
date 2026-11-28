@@ -3,6 +3,7 @@ package dev.privateassistant.app.drivers
 import android.util.Log
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.core.CommandException
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.samsungtv.FileTokenStore
 import dev.privateassistant.samsungtv.FoundSamsungTv
 import dev.privateassistant.samsungtv.PairResult
@@ -328,7 +329,7 @@ class SamsungSoundController(
                 SoundOp.Mute -> s.pressMute()
                 is SoundOp.SetLevel ->
                     if (!s.setVolume(Math.round(op.fraction * RenderingControl.MAX_VOLUME))) {
-                        throw CommandException("The TV can only turn the sound up or down, not to a number.")
+                        throw CommandException(Say.Driver.tvSoundSteps())
                     }
             }
         } catch (e: SamsungUnreachableException) {
@@ -336,7 +337,7 @@ class SamsungSoundController(
         } catch (e: SamsungNotAllowedException) {
             throw SoundUnavailable("The Samsung TV no longer allows this tablet", e)
         } catch (e: SamsungProtocolException) {
-            throw CommandException("The TV didn't respond.", e)
+            throw CommandException(Say.Driver.tvNoResponse(), e)
         }
     }
 

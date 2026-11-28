@@ -23,6 +23,7 @@ import dev.privateassistant.core.Playback
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
@@ -501,7 +502,7 @@ class TvController(
 
     /** Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way. */
     private suspend fun boxSound(op: SoundOp) = duck.exclusive {
-        val r = remote?.takeIf { it.isConnected } ?: throw CommandException("The TV isn't reachable.")
+        val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())
         try {
             when (op) {
                 is SoundOp.Adjust -> repeat(kotlin.math.abs(op.steps)) {
@@ -510,12 +511,12 @@ class TvController(
                 }
                 SoundOp.Mute -> r.sendKey(KeyCode.VOLUME_MUTE)
                 is SoundOp.SetLevel -> {
-                    val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException("The TV doesn't report its volume.")
-                    if (!r.setVolume(Math.round(op.fraction * max))) throw CommandException("The TV volume didn't change.")
+                    val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException(Say.Driver.tvNoVolume())
+                    if (!r.setVolume(Math.round(op.fraction * max))) throw CommandException(Say.Driver.tvVolumeUnchanged())
                 }
             }
         } catch (e: AndroidTvException) {
-            throw CommandException("The TV didn't respond.", e)
+            throw CommandException(Say.Driver.tvNoResponse(), e)
         }
     }
 
@@ -590,7 +591,7 @@ class TvController(
     override suspend fun execute(deviceId: String, command: Command) {
         // Volume and mute: the Samsung while it is paired and answering, else the box (docs/TV.md).
         TvRules.soundOp(command)?.let { return router.run(it) }
-        val r = remote?.takeIf { it.isConnected } ?: throw CommandException("The TV isn't reachable.")
+        val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())
         try {
             when (command) {
                 is Command.SetPower -> if (r.isOn.value != command.on) r.sendKey(KeyCode.POWER)
@@ -602,7 +603,7 @@ class TvController(
                 }
                 is Command.LaunchApp -> {
                     val launch = TvRules.launch(command.app, settings.value.home.tvApps)
-                        ?: throw CommandException("I don't see ${command.app} on the TV. Say the app's name as it appears, or add it in Settings under TV.")
+                        ?: throw CommandException(Say.TvApp.notFound(command.app))
                     // Not learned here: only once the TV reports it as its current app is it known to be
                     // installed under that package (a catalog package can be wrong for this TV).
                     val already = launch.packageName != null && r.currentApp.value == launch.packageName
@@ -610,10 +611,10 @@ class TvController(
                     if (!already) checkLaunch(r, launch)
                 }
                 is Command.TypeText -> r.sendText(command.text)
-                else -> throw CommandException("The TV can't do that.")
+                else -> throw CommandException(Say.Driver.tvCant())
             }
         } catch (e: AndroidTvException) {
-            throw CommandException("The TV didn't respond.", e)
+            throw CommandException(Say.Driver.tvNoResponse(), e)
         }
     }
 

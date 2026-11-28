@@ -30,6 +30,7 @@ import dev.privateassistant.casambi.WrongPasswordException
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
@@ -418,13 +419,13 @@ class CasambiController(
     }
 
     override suspend fun execute(deviceId: String, command: Command) {
-        if (client.connectionState.value != CasambiConnectionState.CONNECTED) throw CommandException("The lights aren't reachable right now.")
+        if (client.connectionState.value != CasambiConnectionState.CONNECTED) throw CommandException(Say.Driver.lightsUnreachable())
         val parts = deviceId.split(':')
-        val number = parts.getOrNull(2)?.toIntOrNull() ?: throw CommandException("Unknown light $deviceId")
+        val number = parts.getOrNull(2)?.toIntOrNull() ?: throw CommandException(Say.Driver.unknownLight(deviceId))
         val device = _devices.value.firstOrNull { it.id == deviceId }
         try {
             if (parts[1] == "scene") {
-                if (command is Command.Activate) client.activateScene(number) else throw CommandException("A scene can only be activated.")
+                if (command is Command.Activate) client.activateScene(number) else throw CommandException(Say.Driver.sceneOnly())
                 return
             }
             val target: CasambiTarget = if (parts[1] == "group") CasambiTarget.Group(number) else CasambiTarget.Unit(number)
@@ -443,12 +444,12 @@ class CasambiController(
                     client.setColorTemperature(target, kelvin)
                 }
                 is Command.SetColor -> client.setRgb(target, Rgb((command.rgb shr 16) and 0xFF, (command.rgb shr 8) and 0xFF, command.rgb and 0xFF))
-                else -> throw CommandException("Lights can't do that.")
+                else -> throw CommandException(Say.Driver.lightsCant())
             }
         } catch (e: CasambiException) {
-            throw CommandException("The lights didn't respond.", e)
+            throw CommandException(Say.Driver.lightsNoResponse(), e)
         } catch (e: IOException) {
-            throw CommandException("The lights didn't respond.", e)
+            throw CommandException(Say.Driver.lightsNoResponse(), e)
         }
     }
 
