@@ -230,6 +230,7 @@ class LiteRtLlmEngine(
         // Only for the screen ("Getting ready…"): a load from storage takes 30-45 s on the tablet.
         _loading.value = true
         val backends = if (gpu) listOf(Backend.GPU(), Backend.CPU()) else listOf(Backend.CPU())
+        cacheDir.mkdirs()
         var last: Throwable? = null
         for (backend in backends) {
             // A bounded context keeps memory and the worst-case answer time in check; if the model
@@ -242,6 +243,8 @@ class LiteRtLlmEngine(
                     engine = candidate
                     loadedKey = key
                     _loading.value = false
+                    // The caches of a model since replaced are never read again (LiteRtCache).
+                    runCatching { LiteRtCache.deleteStale(cacheDir, listOf(file)) }
                     return candidate
                 } catch (t: Throwable) {
                     Log.w(tag, "Loading on ${backend.javaClass.simpleName} with context ${maxTokens ?: "default"} failed", t)

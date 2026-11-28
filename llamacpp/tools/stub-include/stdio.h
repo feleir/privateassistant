@@ -15,3 +15,4 @@ int fprintf(FILE *f, const char *fmt, ...);
 int vfprintf(FILE *f, const char *fmt, va_list ap);
 int snprintf(char *dst, size_t n, const char *fmt, ...);
 int vsnprintf(char *dst, size_t n, const char *fmt, va_list ap);
+char *fgets(char *dst, int n, FILE *f);

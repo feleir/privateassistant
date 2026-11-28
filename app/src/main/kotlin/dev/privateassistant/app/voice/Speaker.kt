@@ -189,6 +189,21 @@ class Speaker(
         }
     }
 
+    /**
+     * After teaching: the natural voice [synthesize] loaded is released when it is not the one that answers (the
+     * bundled voice borrowed while a tablet voice is chosen, 110–150 MB, docs/MEMORY.md S2). The answering voice stays.
+     */
+    suspend fun releaseBorrowedVoice() {
+        val answering = (resolve(chosen()) as? SpeechRoute.Natural)?.dir?.path
+        lock.withLock {
+            val had = neural.dir
+            if (withContext(Dispatchers.Default) { neural.releaseUnless(answering) }) {
+                kept.clear()
+                Log.i(TAG, "Voice ${had?.let { File(it).name }} released after teaching")
+            }
+        }
+    }
+
     /** The natural voice in [voiceDir], loaded once; another voice chosen (or heard) since is released first. */
     private suspend fun neuralTts(voiceDir: File): OfflineTts? {
         val dir = voiceDir.takeIf { it.isDirectory } ?: return null

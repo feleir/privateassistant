@@ -16,7 +16,7 @@
 # Needs: Apple clang (any clang with the AArch64 target), rust-lld (rustup's, used as ld.lld), a JDK for jni.h.
 # libc is reached through the few declarations in stub-include/, so only C functions bionic has had since API 23
 # may be used in pa_llama.c (malloc, calloc, realloc, free, memcpy, memcmp, strlen, snprintf, fopen, fread,
-# fwrite, fclose, fputs, stderr).
+# fwrite, fclose, fputs, fgets, strchr, strcspn, strtoul, madvise, stderr).
 set -e
 SRC=$1; PRE=$2; LIBC=$3; OUT=$4
 [ -n "$OUT" ] || { sed -n '2,20p' "$0"; exit 2; }

@@ -41,6 +41,16 @@ internal class VoiceSlot<T : Any>(
         return voice
     }
 
+    /**
+     * Releases the voice held unless it is the one in [keepDir] (the answering voice's folder; null when a tablet voice
+     * answers): a voice borrowed for something else is not kept. True if one was released.
+     */
+    fun releaseUnless(keepDir: String?): Boolean {
+        if (held == null || dir == keepDir) return false
+        clear()
+        return true
+    }
+
     /** Releases the voice held, if any. */
     fun clear() {
         val voice = held ?: return

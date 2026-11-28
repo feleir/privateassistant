@@ -18,6 +18,7 @@ import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.PlaybackGuess
 import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
+import dev.privateassistant.app.llm.LiteRtCache
 import dev.privateassistant.app.llm.LiteRtLlmEngine
 import dev.privateassistant.app.models.LanguageModels
 import dev.privateassistant.app.models.ModelCatalog
@@ -213,7 +214,8 @@ class AppGraph(context: Context) {
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(languageModels.command).takeIf { models.isReady(languageModels.command) } },
-        cacheDir = context.cacheDir,
+        // Its 273 MB weight cache in the no-backup folder, which Android does not clear (a rebuild peaks at ~1 GB).
+        cacheDir = LiteRtCache.dir(context.noBackupFilesDir),
         // Measured on the CPU only.
         useGpu = { false },
         scope = scope,
@@ -408,6 +410,8 @@ class AppGraph(context: Context) {
         // Models no longer used (Gemma 4 E2B, the old reply writer's Gemma 3 270M and the Lessac voice): their files,
         // if a tablet still has them, are deleted (ModelCatalog.retiredFiles).
         models.removeRetired()
+        // LiteRT-LM's caches were kept in the cache folder before they moved to the no-backup one (LiteRtCache).
+        scope.launch(Dispatchers.IO) { runCatching { LiteRtCache.deleteAll(context.cacheDir) } }
         keepCommandTierLoaded()
         keepTalkerLoaded()
         keepVoicePreloaded()

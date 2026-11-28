@@ -30,7 +30,7 @@ import java.io.File
  * time: `am instrument --user 10 -w -e class dev.privateassistant.app.LlamaEngineBenchmark#replies -e model NAME.gguf
  * dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner`. Never `connectedAndroidTest`.
  *
- * Arguments: `model`, `threads`, `ctx`, `ubatch`, `mmap` true|false (each the app's own setting by default), `limit`,
+ * Arguments: `model`, `threads`, `ctx`, `ubatch`, `mmap` and `drop` true|false (each the app's own setting by default), `limit`,
  * `prompting` system|plain, `fresh` true (delete saved instruction states first), `libs` apk|DIR. The app's own talker
  * is held unloaded meanwhile ([AppTalker]), so only this one is in memory.
  * Results: instrumentation status lines, logcat tag `LlamaBench`, and `files/bench/llama-<test>.txt`.
@@ -73,6 +73,7 @@ class LlamaEngineBenchmark {
             ubatchTokens = args.getString("ubatch")?.toIntOrNull() ?: app.ubatchTokens,
             threads = args.getString("threads")?.toIntOrNull() ?: app.threads,
             mmap = args.getString("mmap")?.toBooleanStrictOrNull() ?: app.mmap,
+            dropMapped = args.getString("drop")?.toBooleanStrictOrNull() ?: app.dropMapped,
         )
         val e = LlamaCppEngine({ file }, File(context.filesDir, "models/bench/llama-state"), config, libs)
         report("model ${file.name} (${file.length() / 1_000_000} MB); $config; libraries ${libs?.path ?: "APK"}")
@@ -95,7 +96,7 @@ class LlamaEngineBenchmark {
         val t0 = SystemClock.elapsedRealtime()
         val first = e.load()
         report("load, first in this process: ${SystemClock.elapsedRealtime() - t0} ms (engine ${first.millis} ms) — ${first.description}, " +
-            "${first.parameters / 1_000_000}M parameters, ${first.bytes / 1_000_000} MB, ${first.format}, recurrent ${first.recurrent}, hybrid ${first.hybrid}")
+            "${first.parameters / 1_000_000}M parameters, ${first.bytes / 1_000_000} MB, ${first.format}, recurrent ${first.recurrent}, hybrid ${first.hybrid}; mapped pages dropped ${first.droppedBytes / 1_000_000} MB")
         report("after load: ${memory()}")
         e.unload()
         report("after unload: ${memory()}")
