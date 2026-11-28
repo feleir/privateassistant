@@ -1,5 +1,7 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.ui.failureMessage
 import dev.privateassistant.app.ui.lightStateDescription
 import dev.privateassistant.app.ui.lightStatus
@@ -23,9 +25,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Requested against reported light state: shown at once, confirmed by the report, reverted and retried when it doesn't take. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class LightRequestsTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     private val caps = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
     private fun light(id: String, on: Boolean, level: Float = 0.8f, online: Boolean = true, kelvin: Int? = null, room: String = "Kitchen") =
         Device(id, id, DeviceKind.LIGHT, caps, DeviceState(online = online, on = on, level = level, colorTempK = kelvin), room = room)
@@ -153,22 +163,22 @@ class LightRequestsTest {
 
     @Test
     fun theCardSaysWhatIsHappeningInWords() {
-        assertEquals("Turning on…", lightStatus("On 80%", LightActivity.Pending(turningOn = true)))
-        assertEquals("Turning off…", lightStatus("Off", LightActivity.Pending(turningOn = false)))
+        assertEquals("Turning on…", lightStatus(context, "On 80%", LightActivity.Pending(turningOn = true)))
+        assertEquals("Turning off…", lightStatus(context, "Off", LightActivity.Pending(turningOn = false)))
         // A brightness step shows the level asked for, which the summary already carries.
-        assertEquals("On 60%", lightStatus("On 60%", LightActivity.Pending(turningOn = null)))
+        assertEquals("On 60%", lightStatus(context, "On 60%", LightActivity.Pending(turningOn = null)))
         // After a failure the status is the reported state again; TalkBack hears the failure first.
         val failure = LightFailure(1, "a", Command.SetPower(true), setOf("a"), "Hall")
-        assertEquals("Off", lightStatus("Off", LightActivity.Failed(listOf(failure))))
-        assertEquals("Didn't respond. Still off", lightStateDescription("Off", failed = true))
-        assertEquals("Didn't respond. Still 1 of 2 on", lightStateDescription("1 of 2 on", failed = true))
-        assertEquals("Turning on…", lightStateDescription("Turning on…", failed = false))
+        assertEquals("Off", lightStatus(context, "Off", LightActivity.Failed(listOf(failure))))
+        assertEquals("Didn't respond. Still off", lightStateDescription(context, "Off", failed = true))
+        assertEquals("Didn't respond. Still 1 of 2 on", lightStateDescription(context, "1 of 2 on", failed = true))
+        assertEquals("Turning on…", lightStateDescription(context, "Turning on…", failed = false))
     }
 
     @Test
     fun aSnackbarIsOnlyForAFailureNoCardShows() {
         val failure = LightFailure(1, "a", Command.SetPower(true), setOf("a"), "Hall")
-        assertEquals("Hall didn't respond", failureMessage(failure))
+        assertEquals("Hall didn't respond", failureMessage(context, failure))
         assertFalse(needsMessage(failure, homeShown = true, hiddenOnHome = emptySet()))
         assertTrue(needsMessage(failure, homeShown = false, hiddenOnHome = emptySet()))
         assertTrue(needsMessage(failure, homeShown = true, hiddenOnHome = setOf("a")))

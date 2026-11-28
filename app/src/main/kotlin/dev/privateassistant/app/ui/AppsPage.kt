@@ -3,6 +3,8 @@ package dev.privateassistant.app.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.LauncherApp
 import dev.privateassistant.core.Text
 
@@ -56,10 +58,13 @@ object AppsPage {
  * unlock like any other app ([Destination.OTHER_APP]); Android's Settings keeps its own PIN prompts.
  */
 object TabletSettings {
-    // i18n 0.3: TODO(0.3-B) LABEL and DESCRIPTION stay constants until AppsScreen.kt and SettingsScreen.kt (batch B) are
-    // merged, which read them, as AppsPageTest and TvAppsScreenshotTest do.
-    const val LABEL = "Tablet settings"
-    const val DESCRIPTION = "Open the tablet's settings"
+    /** Its name on the Apps page and in Settings → Tablet & privacy. */
+    @StringRes
+    val LABEL: Int = R.string.appspage_tablet_settings
+
+    /** What TalkBack says its button does. */
+    @StringRes
+    val DESCRIPTION: Int = R.string.appspage_tablet_settings_description
 
     /** Words someone may type looking for Android's Settings. */
     private val WORDS = listOf("tablet", "settings", "tabletsettings", "android", "androidsettings", "system", "wifi", "bluetooth")

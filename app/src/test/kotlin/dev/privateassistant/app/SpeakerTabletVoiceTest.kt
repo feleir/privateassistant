@@ -38,9 +38,9 @@ class SpeakerTabletVoiceTest {
     @Test
     fun theChosenVoiceIsSetForEachAnswer() {
         val tts = engine(gba, sfg)
-        assertTrue(Speaker.applyTabletVoice(tts, "en-gb-x-gba-local"))
+        assertTrue(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, "en-gb-x-gba-local"))
         assertEquals(gba, shadowOf(tts).currentVoice)
-        assertTrue(Speaker.applyTabletVoice(tts, "en-us-x-sfg-local"))
+        assertTrue(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, "en-us-x-sfg-local"))
         assertEquals(sfg, shadowOf(tts).currentVoice)
     }
 
@@ -48,16 +48,16 @@ class SpeakerTabletVoiceTest {
     @Test
     fun aVoiceThatNeedsTheInternetIsNeverSet() {
         val tts = engine(online, gba)
-        assertTrue(Speaker.applyTabletVoice(tts, "en-us-x-iol-network"))
+        assertTrue(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, "en-us-x-iol-network"))
         assertEquals(gba, shadowOf(tts).currentVoice)
-        assertTrue(Speaker.applyTabletVoice(tts, null))
+        assertTrue(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, null))
         assertEquals(gba, shadowOf(tts).currentVoice)
     }
 
     @Test
     fun withOnlyVoicesThatNeedTheInternetTheTabletVoiceStaysSilent() {
         val tts = engine(online, notInstalled)
-        assertFalse(Speaker.applyTabletVoice(tts, null))
+        assertFalse(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, null))
         assertNull(shadowOf(tts).currentVoice)
     }
 
@@ -65,14 +65,14 @@ class SpeakerTabletVoiceTest {
     @Test
     fun anEngineWithoutAVoiceListGetsTheLanguage() {
         val tts = engine()
-        assertTrue(Speaker.applyTabletVoice(tts, "en-gb-x-gba-local"))
+        assertTrue(Speaker.applyTabletVoice(ApplicationProvider.getApplicationContext(), tts, "en-gb-x-gba-local"))
         assertEquals(Locale.US, shadowOf(tts).currentLanguage)
     }
 
     @Test
     fun theEnginesVoicesAreListedWithWhatTheyNeed() {
         val tts = engine(gba, online, notInstalled)
-        val list = Speaker.tabletVoicesOf(tts)
+        val list = Speaker.tabletVoicesOf(ApplicationProvider.getApplicationContext(), tts)
         assertEquals(listOf("en-gb-x-gba-local"), list.offered.map { it.name })
         assertEquals(1, list.online)
         assertEquals(1, list.notInstalled)

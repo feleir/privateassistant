@@ -472,7 +472,7 @@ private fun NewAlarm(onAdd: (Int, Int) -> Unit) {
         StepButton("+", stringResource(R.string.timelists_later_hour), { hour = (hour + 1) % 24 })
         Text(":", style = MaterialTheme.typography.headlineLarge)
         StepButton("−", stringResource(R.string.timelists_five_earlier), { minute = (minute + 55) % 60 })
-        Text("%02d".format(minute), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+        Text(minute.toString().padStart(2, '0'), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
         StepButton("+", stringResource(R.string.timelists_five_later), { minute = (minute + 5) % 60 })
         Spacer(Modifier.weight(1f))
         Button(onClick = { onAdd(hour, minute) }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_add_alarm)) }

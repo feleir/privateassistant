@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,10 +84,10 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
                     LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_quieter), { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
                     LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_louder), { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
                 }
-                LabeledButton(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+                LabeledButton(muteIcon(tv.state.muted), muteLabel(LocalContext.current, tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
             }
         }
-        val button = playPause(shownPlayback(graph, tv.state.playback))
+        val button = playPause(LocalContext.current, shownPlayback(graph, tv.state.playback))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledButton(Icons.Default.SkipPrevious, stringResource(R.string.remote_previous), { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
             LabeledButton(Icons.Default.FastRewind, stringResource(R.string.remote_rewind), { key(TvKey.REWIND) }, Modifier.weight(1f))

@@ -1,5 +1,6 @@
 package dev.privateassistant.app.models
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
@@ -60,18 +61,19 @@ data class ModelSpec(
 
 /**
  * A Piper voice the answers can be spoken in. Its name and region come from the voice's own Piper name, which
- * sherpa-onnx keeps as the folder (`vits-piper-en_GB-cori-medium`: region en_GB, voice "cori"); [name] and [accent]
- * replace them where those words read badly. [sex] is not in Piper's metadata, so the catalog says it. [licence] is
- * the licence of the voice's recordings, from its model card; [lineage] says what the model was trained from when that
- * has a licence of its own to know about. Both are shown in Settings → Voice → Speech (docs/SPEECH.md, "Voice licences").
+ * sherpa-onnx keeps as the folder (`vits-piper-en_GB-cori-medium`: region en_GB, voice "cori"); [name] and [accentRes]
+ * replace them where those words read badly ([name] is a voice's name, the same in every language). [sex] is not in
+ * Piper's metadata, so the catalog says it. [licenceRes] is the licence of the voice's recordings, from its model card;
+ * [lineageRes] says what the model was trained from when that has a licence of its own to know about. Both are shown in
+ * Settings → Voice → Speech (docs/SPEECH.md, "Voice licences"). The words are string resources: read them with a context.
  */
 data class NaturalVoice(
     val spec: ModelSpec,
-    val sex: String,
+    val sex: VoiceSex,
     val name: String? = null,
-    val accent: String? = null,
-    val licence: String,
-    val lineage: String? = null,
+    @StringRes val accentRes: Int? = null,
+    @StringRes val licenceRes: Int,
+    @StringRes val lineageRes: Int? = null,
 ) {
     private val parts = spec.dirName.removePrefix("vits-piper-").split('-')
 
@@ -82,10 +84,23 @@ data class NaturalVoice(
     val displayName: String
         get() = name ?: parts.getOrNull(1).orEmpty().split('_').joinToString(" ").replaceFirstChar { it.uppercase() }
 
-    val accentWords: String get() = accent ?: englishAccent(java.util.Locale.forLanguageTag(locale.replace('_', '-')))
+    fun accentWords(context: Context): String =
+        accentRes?.let { context.getString(it) } ?: englishAccent(context, java.util.Locale.forLanguageTag(locale.replace('_', '-')))
 
     /** "Cori · British English, female". */
-    val title: String get() = "$displayName · $accentWords, $sex"
+    fun title(context: Context): String = context.getString(R.string.models_voice_title, displayName, accentWords(context), context.getString(sex.wordRes))
+
+    /** "Public domain", "CC BY 4.0". */
+    fun licence(context: Context): String = context.getString(licenceRes)
+
+    /** "built on Lessac, a research-only voice"; null when there is nothing to say. */
+    fun lineage(context: Context): String? = lineageRes?.let { context.getString(it) }
+}
+
+/** Whether a voice is a woman's or a man's, as its row says it. */
+enum class VoiceSex(@StringRes val wordRes: Int) {
+    FEMALE(R.string.models_voice_female),
+    MALE(R.string.models_voice_male),
 }
 
 object ModelCatalog {
@@ -169,17 +184,21 @@ object ModelCatalog {
         sha256 = "2bb2c1e709f58c11f17c693b3b38f500e110e7f54f2651774ec48b8d41f12c55", sizeBytes = 67_210_490L,
     )
 
-    // i18n 0.3: TODO(0.3-B) the voices' words below (sex, accent, licence, lineage, [NaturalVoice.title]) stay literal
-    // until SpokenAnswers.kt (batch B) is merged: it reads them as plain strings outside composition, as do
-    // ModelCatalogTest and SpokenVoiceTest. Licence names (CC BY 4.0) stay literal anyway.
-    private const val FROM_LESSAC = "built on Lessac, a research-only voice"
-
-    /** The voices Settings → Voice → Speech offers, the bundled one first. */
+    /**
+     * The voices Settings → Voice → Speech offers, the bundled one first. "Northern English" is the voice's name (Piper's
+     * northern_english_male), kept as it is; the licence names (CC BY 4.0) are not translated either.
+     */
     val naturalVoices = listOf(
-        NaturalVoice(TTS, "female", licence = "Public domain"),
-        NaturalVoice(TTS_NORMAN, "male", licence = "Public domain"),
-        NaturalVoice(TTS_ALBA, "female", accent = "Scottish English", licence = "CC BY 4.0", lineage = FROM_LESSAC),
-        NaturalVoice(TTS_NORTHERN, "male", name = "Northern English", licence = "CC BY-SA 4.0", lineage = FROM_LESSAC),
+        NaturalVoice(TTS, VoiceSex.FEMALE, licenceRes = R.string.models_licence_public_domain),
+        NaturalVoice(TTS_NORMAN, VoiceSex.MALE, licenceRes = R.string.models_licence_public_domain),
+        NaturalVoice(
+            TTS_ALBA, VoiceSex.FEMALE, accentRes = R.string.models_accent_scottish,
+            licenceRes = R.string.models_licence_cc_by, lineageRes = R.string.models_voice_from_lessac,
+        ),
+        NaturalVoice(
+            TTS_NORTHERN, VoiceSex.MALE, name = "Northern English",
+            licenceRes = R.string.models_licence_cc_by_sa, lineageRes = R.string.models_voice_from_lessac,
+        ),
     )
     /**
      * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 1 (`talker-v1.gguf`, "The

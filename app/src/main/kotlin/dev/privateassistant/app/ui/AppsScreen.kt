@@ -422,7 +422,7 @@ private fun TabletSettingsButton(onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) {
         Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(TabletSettings.LABEL)
+        Text(stringResource(TabletSettings.LABEL))
     }
 }
 
@@ -436,14 +436,14 @@ private fun TabletSettingsResult(onClick: () -> Unit) {
             .background(Ink.Card)
             .cardEdge()
             .focusRing(Dim.CardRadius)
-            .clickable(role = Role.Button, onClickLabel = TabletSettings.DESCRIPTION, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(TabletSettings.DESCRIPTION), onClick = onClick)
             .padding(horizontal = 32.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Icon(Icons.Outlined.Settings, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(40.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(TabletSettings.LABEL, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(TabletSettings.LABEL), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.appsscreen_tablet_settings_detail), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
         }
     }

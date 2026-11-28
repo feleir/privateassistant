@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.models.ModelCatalog
-import dev.privateassistant.app.ui.HEARD_LOG_TITLE
 import dev.privateassistant.app.voice.HeardEntry
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
@@ -80,12 +79,12 @@ class HeardListScreenshotTest {
     fun offByDefaultThenAPageOfWhatItHeard() {
         populate("midnight")
         show()
-        compose.onNodeWithText(HEARD_LOG_TITLE).performScrollTo().assertIsOff()
+        compose.onNodeWithText(app.getString(R.string.heardlist_log_title)).performScrollTo().assertIsOff()
         assertTrue(compose.onAllNodesWithText("What I heard").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText(HEARD_LOG_TITLE).performClick()
+        compose.onNodeWithText(app.getString(R.string.heardlist_log_title)).performClick()
         compose.waitForIdle()
         assertTrue(graph.settings.value.keepHeardLog)
-        compose.onNodeWithText(HEARD_LOG_TITLE).assertIsOn()
+        compose.onNodeWithText(app.getString(R.string.heardlist_log_title)).assertIsOn()
         fill()
         compose.onNodeWithText("What I heard").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("5 requests").assertIsDisplayed()

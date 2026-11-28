@@ -127,12 +127,12 @@ class HomeLayoutsTest {
     fun thePlayButtonFollowsThePlaybackState() {
         // The owner's rule: playing (or about to) shows Pause; paused, stopped or nothing playing shows Play; only an unknown
         // state shows the combined button, which sends the toggle.
-        for (p in listOf(Playback.PLAYING, Playback.BUFFERING)) assertEquals(PlayPause("Pause", TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED), playPause(p))
-        for (p in listOf(Playback.PAUSED, Playback.STOPPED)) assertEquals(PlayPause("Play", TvKey.PLAY, PlayPause.Look.PLAY, after = Playback.PLAYING), playPause(p))
-        assertEquals(PlayPause("Play/pause", TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null), playPause(null))
-        assertEquals("Unmute", muteLabel(true))
-        assertEquals("Mute", muteLabel(false))
-        assertEquals("Mute", muteLabel(null))
+        for (p in listOf(Playback.PLAYING, Playback.BUFFERING)) assertEquals(PlayPause("Pause", TvKey.PAUSE, PlayPause.Look.PAUSE, after = Playback.PAUSED), playPause(context, p))
+        for (p in listOf(Playback.PAUSED, Playback.STOPPED)) assertEquals(PlayPause("Play", TvKey.PLAY, PlayPause.Look.PLAY, after = Playback.PLAYING), playPause(context, p))
+        assertEquals(PlayPause("Play/pause", TvKey.PLAY_PAUSE, PlayPause.Look.BOTH, after = null), playPause(context, null))
+        assertEquals("Unmute", muteLabel(context, true))
+        assertEquals("Mute", muteLabel(context, false))
+        assertEquals("Mute", muteLabel(context, null))
     }
 
     @Test

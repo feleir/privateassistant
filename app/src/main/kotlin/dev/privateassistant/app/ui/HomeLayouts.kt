@@ -169,7 +169,7 @@ fun connectionChips(
             R.string.homelayouts_chip_tv_on,
             listOfNotNull(
                 tv.state.currentApp ?: str(R.string.homelayouts_chip_tv_on_word),
-                playbackWord(tv.state.playback),
+                playbackWord(context, tv.state.playback),
                 str(R.string.homelayouts_chip_tv_muted).takeIf { tv.state.muted == true },
             ).joinToString(" · "),
         )
@@ -204,7 +204,7 @@ fun weatherMissingText(context: Context, hasLocation: Boolean): String =
 fun roomRowState(context: Context, room: Room, activity: LightActivity, linkDown: Boolean, connecting: Boolean): String = when {
     linkDown -> context.getString(if (connecting) R.string.homelayouts_room_connecting else R.string.homelayouts_room_unavailable)
     room.allSilent -> context.getString(R.string.homelayouts_room_unavailable)
-    else -> lightStatus(room.summary, activity)
+    else -> lightStatus(context, room.summary(context), activity)
 }
 
 /** Everything the alternative layouts draw from, gathered once by [HomeScreen]. */
@@ -530,8 +530,10 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
     val switchable = !m.linkDown && !room.allSilent
     val on = room.anyOn && switchable
     val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
-    val state = roomRowState(LocalContext.current, room, activity, m.linkDown, m.connecting)
-    val openRoom = stringResource(R.string.homelayouts_open_room, room.name)
+    val context = LocalContext.current
+    val state = roomRowState(context, room, activity, m.linkDown, m.connecting)
+    val title = room.title
+    val openRoom = stringResource(R.string.homelayouts_open_room, title)
     val accent = litAccent
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.ControlRadius)
@@ -555,23 +557,23 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
         if (stacked) {
             // Two across: the name over its state, the picture left out so the name keeps its width.
             Column(Modifier.weight(1f)) {
-                Text(room.name, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             Icon(RoomIcons.forRoom(room.name, m.roomIcons).image, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
-            Text(room.name, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1)
         }
         when {
-            failed != null -> RetryButton(room.name) { m.graph.lightRequests.retry(failed.failures) }
+            failed != null -> RetryButton(title) { m.graph.lightRequests.retry(failed.failures) }
             switchable -> Box(
                 Modifier
                     .size(width = if (stacked) 72.dp else 88.dp, height = Dim.Touch)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .focusRing()
                     .toggleable(value = on, role = Role.Switch) { room.send(m.graph, Command.SetPower(it)) }
-                    .semantics { contentDescription = room.name; stateDescription = state },
+                    .semantics { contentDescription = title; stateDescription = state },
                 contentAlignment = Alignment.Center,
             ) { LightSwitch(on) }
             else -> Spacer(Modifier.width(12.dp))
@@ -607,8 +609,10 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
     val switchable = !m.linkDown && !room.allSilent
     val on = room.anyOn && switchable
     val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
-    val state = roomRowState(LocalContext.current, room, activity, m.linkDown, m.connecting)
-    val openRoom = stringResource(R.string.homelayouts_open_room, room.name)
+    val context = LocalContext.current
+    val state = roomRowState(context, room, activity, m.linkDown, m.connecting)
+    val title = room.title
+    val openRoom = stringResource(R.string.homelayouts_open_room, title)
     val accent = litAccent
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.CardRadius)
@@ -638,7 +642,7 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
                 if (failed != null) m.graph.lightRequests.retry(failed.failures) else room.send(m.graph, Command.SetPower(!on))
             }
             .semantics {
-                stateDescription = lightStateDescription(state, failed != null)
+                stateDescription = lightStateDescription(context, state, failed != null)
                 if (switchable && failed == null) toggleableState = ToggleableState(on)
                 if (failed != null) liveRegion = LiveRegionMode.Polite
             }
@@ -658,7 +662,7 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(32.dp)) }
         }
         Spacer(Modifier.weight(1f))
-        Text(room.name, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 12.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, end = 12.dp)) {
             if (switchable && failed == null) LightSwitch(on)
             Text(

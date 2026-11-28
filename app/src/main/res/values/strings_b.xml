@@ -511,6 +511,8 @@
     <!-- %1$s: why it stopped. -->
     <string name="spokenanswers_download_stopped">The download stopped: %1$s</string>
     <string name="spokenanswers_missing">%1$d MB download · %2$s</string>
+    <!-- A voice's licence and what it was built on. %1$s: the licence, e.g. "CC BY 4.0"; %2$s: models_voice_from_lessac. -->
+    <string name="spokenanswers_licence_and_lineage">%1$s, %2$s</string>
     <string name="spokenanswers_title">Spoken answers</string>
     <string name="spokenanswers_natural">Natural voices</string>
     <string name="spokenanswers_natural_note">Made by this tablet itself. Extra voices are downloaded once, from GitHub.</string>

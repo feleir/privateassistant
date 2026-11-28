@@ -1,12 +1,23 @@
 package dev.privateassistant.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.models.VoiceSex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ModelCatalogTest {
+    /** The app's own string resources (docs/I18N-PLAN.md, step 0.3), so the words below are the screen's. */
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     /** The language model download failed on a real tablet because its content server was not recognised. */
     @Test
     fun downloadsMayFollowTheirSitesToContentServersAndNowhereElse() {
@@ -89,11 +100,12 @@ class ModelCatalogTest {
             assertFalse(v.spec.id, v.spec.required)
             assertTrue(v.spec.url, v.spec.url.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_"))
             assertTrue(v.spec.url, v.spec.url.endsWith("/${v.spec.dirName}.tar.bz2"))
-            assertTrue(v.spec.id, v.licence.isNotBlank())
-            assertFalse(v.spec.id, "NC" in v.licence || "non-commercial" in v.licence.lowercase() || "research" in v.licence.lowercase())
+            val licence = v.licence(context)
+            assertTrue(v.spec.id, licence.isNotBlank())
+            assertFalse(v.spec.id, "NC" in licence || "non-commercial" in licence.lowercase() || "research" in licence.lowercase())
         }
         val kinds = voices.map { it.locale to it.sex }.toSet()
-        for (kind in listOf("en_US" to "male", "en_GB" to "female", "en_GB" to "male")) assertTrue("$kind", kind in kinds)
+        for (kind in listOf("en_US" to VoiceSex.MALE, "en_GB" to VoiceSex.FEMALE, "en_GB" to VoiceSex.MALE)) assertTrue("$kind", kind in kinds)
     }
 
     /**
@@ -107,17 +119,17 @@ class ModelCatalogTest {
         val bundled = ModelCatalog.naturalVoices.single { it.spec.bundled }
         assertEquals("Cori", bundled.displayName)
         assertEquals("en_GB", bundled.locale)
-        assertEquals("Public domain", bundled.licence)
-        assertEquals(null, bundled.lineage)
+        assertEquals("Public domain", bundled.licence(context))
+        assertEquals(null, bundled.lineage(context))
         assertTrue(ModelCatalog.all.none { "lessac" in it.dirName || "lessac" in it.url })
         val build = java.io.File("build.gradle.kts").readText()
         assertFalse("the APK still packs Lessac", "lessac" in build)
         assertTrue("the APK packs ${bundled.spec.dirName}", "tts-models/${bundled.spec.dirName}.tar.bz2" in build)
         for (name in listOf("Alba", "Northern English")) {
             val v = ModelCatalog.naturalVoices.single { it.displayName == name }
-            assertTrue(name, v.lineage.orEmpty().contains("Lessac"))
+            assertTrue(name, v.lineage(context).orEmpty().contains("Lessac"))
         }
-        assertEquals(null, ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.lineage)
+        assertEquals(null, ModelCatalog.naturalVoices.single { it.displayName == "Norman" }.lineage(context))
         // A tablet that unpacked Lessac before has its 78 MB deleted at start, marker and any half download with it.
         for (f in listOf("vits-piper-en_US-lessac-medium", ".tts.ready", "tts.part", "tts.part.meta")) assertTrue(f, f in ModelCatalog.retiredFiles)
     }

@@ -67,6 +67,7 @@ class SpokenAnswersScreenshotTest {
         }
         graph.speaker.showTabletVoicesForPreview(
             TabletVoices.of(
+                app,
                 listOf(
                     TabletVoice("en-gb-x-gba-local", Locale.UK, 400, needsNetwork = false),
                     TabletVoice("en-us-x-sfg-local", Locale.US, 500, needsNetwork = false),
@@ -119,7 +120,7 @@ class SpokenAnswersScreenshotTest {
         shot("88-settings-spoken-answers-midnight")
 
         for (v in ModelCatalog.naturalVoices) {
-            assertNotCut(compose.onNodeWithText(v.title, useUnmergedTree = true).performScrollTo(), v.title)
+            assertNotCut(compose.onNodeWithText(v.title(app), useUnmergedTree = true).performScrollTo(), v.title(app))
         }
         // Each state says what it is: on the tablet, downloading, not downloaded, stopped.
         assertTrue(exists("Comes with the app", substring = true))
@@ -159,15 +160,15 @@ class SpokenAnswersScreenshotTest {
         compose.waitForIdle()
         assertEquals(VoiceChoice.Tablet("en-gb-x-gba-local"), graph.settings.value.voiceChoice)
 
-        compose.onNodeWithText(norman.title).performScrollTo().performClick()
+        compose.onNodeWithText(norman.title(app)).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("a voice that is not downloaded cannot be chosen", VoiceChoice.Tablet("en-gb-x-gba-local"), graph.settings.value.voiceChoice)
 
-        compose.onNodeWithText(ModelCatalog.naturalVoices.first().title).performScrollTo().performClick()
+        compose.onNodeWithText(ModelCatalog.naturalVoices.first().title(app)).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(VoiceChoice.Natural(ModelCatalog.TTS.id), graph.settings.value.voiceChoice)
 
-        compose.onNodeWithText(SpeakingSpeed.SLOWER.label).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(SpeakingSpeed.SLOWER.labelRes)).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(SpeakingSpeed.SLOWER.rate, graph.settings.value.speechRate)
 
@@ -183,8 +184,8 @@ class SpokenAnswersScreenshotTest {
         populate("midnight")
         graph.models.showStateForPreview(northern.spec, ModelState.Missing)
         show()
-        compose.onNodeWithText(ModelCatalog.naturalVoices.first().title).performScrollTo().assertIsSelected()
-        compose.onNodeWithText(northern.title).performScrollTo().assertIsNotSelected()
+        compose.onNodeWithText(ModelCatalog.naturalVoices.first().title(app)).performScrollTo().assertIsSelected()
+        compose.onNodeWithText(northern.title(app)).performScrollTo().assertIsNotSelected()
         compose.onAllNodesWithText("Voice")[0].performClick()
         compose.waitForIdle()
         assertTrue(exists("Moonshine · Cori"))

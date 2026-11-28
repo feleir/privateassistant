@@ -32,14 +32,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/**
- * Settings → Voice → "Keep a list of what I heard (on this tablet only)".
- * i18n 0.3: kept as constants for SettingsScreen.kt and HeardListScreenshotTest; the same text is
- * R.string.heardlist_log_title and R.plurals.heardlist_log_hint. Remove these once both read the resources.
- */
-const val HEARD_LOG_TITLE = "Keep a list of what I heard (on this tablet only)"
+/** Settings → Voice → "Keep a list of what I heard (on this tablet only)": the switch's title. */
+@Composable
+fun heardLogTitle(): String = stringResource(R.string.heardlist_log_title)
 
-const val HEARD_LOG_HINT = "The last ${HeardLog.MAX} requests, to see how your voice is heard. Switching it off deletes the list."
+/** What the switch keeps, under its title. */
+@Composable
+fun heardLogHint(): String = pluralStringResource(R.plurals.heardlist_log_hint, HeardLog.MAX, HeardLog.MAX)
 
 /** The Voice page's row for the list, while it is kept: how many it holds. */
 @Composable
@@ -56,7 +55,7 @@ fun HeardPage(graph: AppGraph, health: List<HealthItem>) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val entries by graph.heardLog.entries.collectAsStateWithLifecycle()
     if (!settings.keepHeardLog) {
-        Note(stringResource(R.string.heardlist_off, stringResource(R.string.heardlist_log_title)))
+        Note(stringResource(R.string.heardlist_off, heardLogTitle()))
         return
     }
     Note(stringResource(R.string.heardlist_intro))

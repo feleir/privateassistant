@@ -1,8 +1,12 @@
 package dev.privateassistant.app.ui
 
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.LightActivity
 import dev.privateassistant.app.LightFailure
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
@@ -11,14 +15,22 @@ import dev.privateassistant.core.HomeConfig
 import kotlin.math.roundToInt
 
 /**
- * The card for lights that are in no room.
- *
- * i18n 0.3: TODO(0.3-B) this name and the words below ([Room.summary], [lightStatus], [lightStateDescription],
- * [failureMessage]) stay literal until HomeLayouts.kt (batch B) is merged: it reads them outside composition, and
- * HomeLogicTest, LightRequestsTest and RoomEditsTest call them as plain JVM tests. [OTHER_LIGHTS] is also kept as a
- * room's name in the household's rooms.
+ * The card for lights that are in no room, as a key: what they are grouped under, what a room icon chosen for that
+ * card is saved under ([HomeConfig.roomIcons]) and what the room editor compares names with. It is never shown:
+ * [roomTitle] shows it as rooms_other_lights. Kept as these words, so icons saved before step 0.3 still match.
  */
 const val OTHER_LIGHTS = "Other lights"
+
+/** A room's name as shown: the household's (or Casambi's) name as it is, and [OTHER_LIGHTS] in words. */
+fun roomTitle(context: Context, name: String): String = if (name == OTHER_LIGHTS) context.getString(R.string.rooms_other_lights) else name
+
+/** [roomTitle] in a composable. */
+@Composable
+fun roomTitle(name: String): String = if (name == OTHER_LIGHTS) stringResource(R.string.rooms_other_lights) else name
+
+/** The room's name as shown ([roomTitle]); [Room.name] stays the key. */
+val Room.title: String
+    @Composable get() = roomTitle(name)
 
 /** The lowest brightness Home sends: below it a light looks off, and "off" is the switch's job. */
 const val MIN_LEVEL = 0.05f
@@ -38,13 +50,12 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
     val statusShowsLevel: Boolean get() = anyOn && lit.size == answering.size && canDim
 
     /** The room in words, always shown: "Off", "On 80%", "1 of 2 on", "No signal". */
-    val summary: String
-        get() = when {
-            allSilent -> "No signal"
-            !anyOn -> "Off"
-            lit.size == answering.size -> if (canDim) "On ${(level * 100).roundToInt()}%" else "On"
-            else -> "${lit.size} of ${answering.size} on"
-        }
+    fun summary(context: Context): String = when {
+        allSilent -> context.getString(R.string.rooms_no_signal)
+        !anyOn -> context.getString(R.string.rooms_off)
+        lit.size == answering.size -> if (canDim) context.getString(R.string.rooms_on_percent, (level * 100).roundToInt()) else context.getString(R.string.rooms_on)
+        else -> context.getString(R.string.rooms_some_on, lit.size, answering.size)
+    }
 
     /** What a command to the whole room goes to: the Casambi group when it is exactly this room's lights, otherwise each light. */
     val targets: List<String> get() = group?.let { listOf(it.id) } ?: lights.map { it.id }
@@ -79,15 +90,15 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
  * switch, otherwise [summary] ("On 60%"), which already shows the brightness or tone just asked for.
  * After a failure it is the reported state again; "Didn't respond" is said beside it ([lightStateDescription]).
  */
-fun lightStatus(summary: String, activity: LightActivity): String = when ((activity as? LightActivity.Pending)?.turningOn) {
-    true -> "Turning on…"
-    false -> "Turning off…"
+fun lightStatus(context: Context, summary: String, activity: LightActivity): String = when ((activity as? LightActivity.Pending)?.turningOn) {
+    true -> context.getString(R.string.rooms_turning_on)
+    false -> context.getString(R.string.rooms_turning_off)
     null -> summary
 }
 
 /** What TalkBack reads as the state: the status, led by the failure when a command didn't take ("Didn't respond. Still off"). */
-fun lightStateDescription(status: String, failed: Boolean): String =
-    if (failed) "Didn't respond. Still ${status.replaceFirstChar { it.lowercase() }}" else status
+fun lightStateDescription(context: Context, status: String, failed: Boolean): String =
+    if (failed) context.getString(R.string.rooms_didnt_respond_still, status.replaceFirstChar { it.lowercase() }) else status
 
 /**
  * Whether a failed light command also needs a snackbar: only when no Home card shows it, because
@@ -97,7 +108,7 @@ fun needsMessage(failure: LightFailure, homeShown: Boolean, hiddenOnHome: Set<St
     !homeShown || failure.lights.all { it in hiddenOnHome }
 
 /** The snackbar's words for [failure], naming the room or light: "Kitchen didn't respond". */
-fun failureMessage(failure: LightFailure): String = "${failure.label} didn't respond"
+fun failureMessage(context: Context, failure: LightFailure): String = context.getString(R.string.rooms_didnt_respond, roomTitle(context, failure.label))
 
 /**
  * Home's cards: lights grouped by their room (the driver's, or the owner's from [HomeConfig.rooms]),
