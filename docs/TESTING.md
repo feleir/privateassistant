@@ -134,13 +134,21 @@ port 8190) and reads each server's PSS, anonymous and file-backed memory and swa
 The server only answers what the laptop sends, never the home. Score on the tablet's CPU with the laptop's harness:
 
 ```
-llmeval/tools/tablet-llama.sh install llama-b12756          # once: the unpacked llama-*-bin-android-arm64.tar.gz
+llmeval/tools/tablet-llama.sh install llama-b12774          # once: the unpacked llama-*-bin-android-arm64.tar.gz (v1.1.0)
 llmeval/tools/tablet-llama.sh push fg-v2-q8_0.gguf
 llmeval/tools/tablet-llama.sh start fg-v2-q8_0.gguf 1024
 llmeval/tools/tablet-llama.sh sample 900 mem.txt &           # memory every 3 s
 ./gradlew :llmeval:run --args="--model fg-v2-q8_0.gguf --format short --llama-url http://127.0.0.1:8190 --out ..."
 llmeval/tools/tablet-llama.sh stop; llmeval/tools/tablet-llama.sh uninstall
 ```
+
+llama.cpp's release v1.1.0, the app's pin, has no binaries of its own: they are on build b12774, the same commit.
+For a speed check that leaves the app's files alone (e.g. before moving the pin), `WHERE=tmp` runs everything as the
+shell user in `/data/local/tmp/pa-llama-bench`. Copy the app's talker there with
+`adb shell "run-as dev.privateassistant.app --user 10 cat files/models/talker.gguf > /data/local/tmp/pa-llama-bench/talker.gguf"`,
+then `WHERE=tmp llmeval/tools/tablet-llama.sh bench talker.gguf -ub 64` (CPU, 2 threads, the app's ubatch), and
+`adb shell rm -r /data/local/tmp/pa-llama-bench` afterwards. The v1.1.0 against b12756 numbers are in TALKER.md,
+"How it runs in the app".
 
 `llmeval/tools/kv_restore.py` measures saving the processed instructions to a file and restoring them after a
 restart (start the server with `--slot-save-path DIR`). `kv_save_instructions.py` saves the state exactly at the end

@@ -15,7 +15,7 @@ plugins {
  * how its tablet benchmark ran. -Pllamacpp.src=DIR builds from a local llama.cpp checkout at the same tag instead
  * of downloading the tarball.
  */
-val ndkPinned = "29.0.14206865" // what llama.cpp's own Android release build of b12756 uses
+val ndkPinned = "29.0.14206865" // what llama.cpp's own Android release build of v1.1.0 uses (unchanged since b12756)
 val sdkDir: String? = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties")
     .takeIf { it.isFile }?.let { f -> Properties().apply { f.inputStream().use { load(it) } }.getProperty("sdk.dir") }
 val nativeBuild: Boolean = (findProperty("llamacpp.native") as String?)?.toBoolean()

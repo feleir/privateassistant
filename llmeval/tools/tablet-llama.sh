@@ -2,11 +2,14 @@
 # llama.cpp on the tablet, inside the app's sandbox (run-as, user 10), for the measurements in
 # docs/MODEL-PLAN.md, "Replacing Gemma 4: resident models". Nothing here touches a light or the TV: the
 # server only answers the requests you send it (llmeval --llama-url, kv_restore.py, curl).
+# WHERE=tmp runs everything as the shell user in /data/local/tmp/pa-llama-bench instead, leaving the app's files
+# alone (for a quick llama-bench; `adb shell rm -r /data/local/tmp/pa-llama-bench` afterwards).
 #
 # Set up once (official build from https://github.com/ggml-org/llama.cpp/releases, CPU only):
-#   gh release download b12756 --repo ggml-org/llama.cpp -p 'llama-b12756-bin-android-arm64.tar.gz'
-#   tar xzf llama-b12756-bin-android-arm64.tar.gz
-#   llmeval/tools/tablet-llama.sh install llama-b12756
+#   gh release download b12774 --repo ggml-org/llama.cpp -p 'llama-b12774-bin-android-arm64.tar.gz'
+#   tar xzf llama-b12774-bin-android-arm64.tar.gz
+#   llmeval/tools/tablet-llama.sh install llama-b12774
+# (Release v1.1.0, the app's pin, carries no binaries: they are on build b12774, the same commit.)
 #
 #   tablet-llama.sh install DIR            copy llama-server, llama-bench and their .so files into files/models/bench/llama
 #   tablet-llama.sh push LOCAL.gguf        copy a model there (through /data/local/tmp, removed afterwards)
@@ -25,12 +28,18 @@
 # ANDROID_SERIAL must name the tablet (Wi-Fi adb: `adb mdns services`).
 set -e
 ADB=${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}
-RA="run-as dev.privateassistant.app --user 10"
-D=files/models/bench/llama
+if [ "$WHERE" = tmp ]; then RA=""; D=/data/local/tmp/pa-llama-bench
+else RA="run-as dev.privateassistant.app --user 10"; D=files/models/bench/llama; fi
 PORT=${PORT:-8190}
 THREADS=${THREADS:-2}
 case "$1" in
 install)
+  if [ -z "$RA" ]; then
+    $ADB shell mkdir -p $D
+    $ADB push "$2"/llama-server "$2"/llama-bench "$2"/*.so $D/ | tail -1
+    $ADB shell chmod 755 $D/llama-server $D/llama-bench
+    exit
+  fi
   $ADB shell mkdir -p /data/local/tmp/pa-llama
   $ADB push "$2"/llama-server "$2"/llama-bench "$2"/*.so /data/local/tmp/pa-llama/ | tail -1
   $ADB shell "$RA sh -c 'mkdir -p $D && cp /data/local/tmp/pa-llama/* $D/ && chmod 755 $D/llama-server $D/llama-bench'"
@@ -38,6 +47,7 @@ install)
   ;;
 push)
   n=$(basename "$2")
+  if [ -z "$RA" ]; then $ADB push "$2" $D/"$n" | tail -1; exit; fi
   $ADB shell mkdir -p /data/local/tmp/pa-llama
   $ADB push "$2" /data/local/tmp/pa-llama/"$n" | tail -1
   $ADB shell "$RA cp /data/local/tmp/pa-llama/$n $D/$n"
@@ -74,6 +84,6 @@ sample)
   while [ "$(date +%s)" -lt "$end" ]; do "$0" mem >> "$3"; sleep 3; done
   ;;
 *)
-  sed -n '2,26p' "$0"; exit 2
+  sed -n '2,28p' "$0"; exit 2
   ;;
 esac

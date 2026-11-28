@@ -11,8 +11,10 @@ project(pa_llama C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
-set(LLAMA_CPP_TAG "b12756" CACHE STRING "llama.cpp release tag")
-set(LLAMA_CPP_SHA256 "acd7c13618d8422b478e8a17b108d29cc4af9b5cbb8130d4891f8908e511f1f5" CACHE STRING "SHA-256 of the tag's tarball")
+# The pin is a plain variable, not a cache entry: a cache entry keeps the value of the first configure, so an existing
+# .cxx directory would go on building the old tag after the pin moves. (v1.1.0 is the same commit as build b12774.)
+set(LLAMA_CPP_TAG "v1.1.0")
+set(LLAMA_CPP_SHA256 "370603b8d973f4c02cd68ff2b815859c0f71878a57075cf2758015ceb7fc7990") # SHA-256 of the tag's tarball
 set(LLAMA_CPP_SRC "" CACHE PATH "llama.cpp source at LLAMA_CPP_TAG (empty: download the tarball)")
 set(PA_CPU_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "GGML_CPU_ARM_ARCH")
 
