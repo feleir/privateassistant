@@ -85,7 +85,8 @@ it uses 0.15 GB less memory. If the fine-tuned Qwen cannot match it on replies, 
   - sampling: temperature 0.3, top-k 40, top-p 0.95.
 - **Model file:** `ModelCatalog.TALKER`, `files/models/talker.gguf`. It is an optional download from
   `huggingface.co/Qwen/Qwen3-0.6B-GGUF`, pinned to commit `23749fe` and SHA-256 `9465e63a…bb031`. To be replaced by
-  our fine-tune, which is not hosted anywhere and will be installed from a file.
+  our fine-tune (`talker-v1.gguf`, "The fine-tune, round 1" below), which is not hosted anywhere and will be installed
+  from a file.
 - **Loaded while it has a job:** at start, when the file is installed and either lookups ("Look things up online",
   Settings → Tablet & privacy → Privacy) or "Word replies with the talker" is on. Unloaded when neither is on. Both
   instruction prompts are processed once ever (about 2.3 s) and then restored from files in under 0.1 s after a
@@ -255,6 +256,8 @@ What this means on the tablet:
   - But it still says "the article doesn't say" when the article does (Lima for the capital of Peru, Canberra).
     That is the main thing the fine-tune fixes.
   - So it is on for lookups now, untrained.
+- **Round 1 of the fine-tune** (below) clears the reply bar and the right-answers bar for lookups, but not the
+  lookups' invention bar.
 
 **The fine-tune** (LoRA on Qwen3-0.6B, the recipe used for FunctionGemma, trained on the M2):
 - **Data**, two jobs, in the exact prompts the app sends (`ModelReplyWriter.SYSTEM_PROMPT` and `render`,
@@ -272,6 +275,185 @@ What this means on the tablet:
   - no more than 1 invented of 40;
   - no slower than now (first word 1.2 s).
 - If Qwen misses the reply bar, the same data goes to LFM2.5-1.2B, and the better of the two is kept.
+
+## The fine-tune, round 1 (27–28 November 2026)
+
+**Recommendation:**
+- **Ship `talker-v1.gguf` in place of Qwen's untrained file.**
+- **Replies clear their bar.** 119 of 125 pass `ReplyGuard`, 95 of them reworded. The estimated tablet 90th
+  percentile is 1.70 s. "Word replies with the talker" can go on once the tablet's own run confirms the time.
+- **Lookups do not fully clear theirs.** It gets 8.7 of the 9 answerable questions right (bar: 8), but says something
+  other than the decline on 3.0 of the 31 the text does not answer (bar: at most 1 invented).
+  - None of those comes from its own knowledge: each is a sentence from the text that does not answer the question,
+    and `LookupGuard` passes them.
+  - It is still better than the untrained file that answers lookups today:
+    - 8.7 right against 4.0;
+    - on the 31, 4.3 non-declines spoken (answer or fallback) against 5.0;
+    - none invented from memory, against one ("baking powder can be used instead of eggs");
+    - on the 276 dev lookups, 3 wrong answers against 7.
+  - Round 2 (below) is for that bar.
+- **One file does both jobs**, so shipping it for replies also replaces the untrained lookups. That is an improvement
+  on every lookup count except the strict invention bar.
+
+| | Untrained Qwen3-0.6B Q8_0 (shipped now) | **talker-v1** (fine-tuned) |
+|---|---|---|
+| File | `Qwen3-0.6B-Q8_0.gguf`, 639,446,688 bytes | **`talker-v1.gguf`, 639,446,976 bytes**, SHA-256 `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd` |
+| **`ReplyCases` passing `ReplyGuard`** (bar: 110 of 125) | 68 | **119** |
+| … of them worded differently from the tools ("most") | 58 | **95** |
+| … by category: single, combined, failure, partial, lookup, ask | 27, 20, 1, 5, 15, 0 | 30, 25, 16, 14, 23, 11 |
+| Reply tokens written, median / 90th percentile | 14 / 18 | 11 / 20 |
+| **Tablet reply time, estimated: median / 90th percentile** (bar: under 2 s) | 1.13 / 1.63 s (measured 1.13 / 1.64) | **1.03 / 1.70 s** |
+| 200 generated dev replies (other homes, unseen) passing | 115 | 188 (156 reworded) |
+| **Fixture: answerable right, of 9** (bar: 8; mean of 3 runs) | 4.0 | **8.7** (8, 9, 9) |
+| Fixture: exact "The article doesn't say." on the 31 it doesn't answer | 26.0 | 26.7 |
+| **Fixture: spoken answers on those 31** (bar: at most 1 invented) | 1.0 | **3.0** |
+| Fixture: refused by the guard on those 31, so the summary is read | 4.0 | 1.3 |
+| Answers (not declines) that pass `LookupGuard`, fixture / dev | 42% / 57% | **90% / 100%** |
+| 276 generated dev lookups: answered of 114 / declined correctly of 162 / wrong answers spoken | 52 / 133 / 7 | **110 / 159 / 3** |
+| Decline worded other than the exact sentence ("The article does not say.") | 3 of 120 (fixture), 15 of 276 (dev) | **0** |
+| Answer tokens, median / 90th percentile (fixture) | 7 / 24 | 7 / 19 |
+
+How to read it:
+- **Fixture:** `llmeval/tools/general-questions-wikipedia.json`, 40 questions, 3 runs at the app's temperature of 0.3.
+- **"Right":** spoken (`LookupGuard` passes) and holding the answer the summary gives: Lima, Canberra, Portuguese,
+  umami's taste, roux's flour and fat, gluten's protein, a cup's 240/250 ml, seven continents, eight legs.
+- **Replies:** `llmeval --writer … --llama-url`, the app's own `ModelReplyWriter` and guard.
+- **Timing:** Mac times are not comparable to the tablet. Another agent's training and builds ran the whole time
+  (load average 50–160).
+  - The fine-tune has Qwen's architecture, quantization, tensor count and size, so on the tablet it reads and writes at
+    the untrained model's speed. Only the number of tokens it writes changes.
+  - `finetune/talker_latency.py` times each reply as request tokens at 71 a second plus reply tokens at 20.7 a second
+    (the tablet's measured rates), with a constant matched to the untrained median.
+  - The estimate reproduces the untrained model's measured 90th percentile (1.63 against 1.64 s).
+  - For lookups, the prompt and the time to the first word are unchanged (1.16 s measured), and answers are no longer
+    (median 7 tokens), so lookups are no slower.
+  - **The tablet's own run is still to do:** `LlamaEngineBenchmark#replies` and `#lookup` with
+    `-e model talker-v1.gguf`.
+
+What it still gets wrong:
+- **Replies (6 of 125):**
+  - weather reports of three sentences copied whole (3);
+  - "You have 2 reminders" losing its count (2);
+  - a failure dropped from "That time has already passed today. Timer set for 10 minutes."
+  - Every one is caught by the guard, and the tools' sentences are spoken instead.
+- **Rough wordings the guard lets through,** for example:
+  - "I can't turn on the TV." for "The TV isn't reachable.";
+  - "Call the bank to your to-do list.";
+  - "Reminder set for 20 minutes to check the oven."
+- **Lookups:** the answers to unanswered questions are sentences of a related but wrong page:
+  - "Baz Luhrmann wrote Romeo and Juliet." (the 1996 film's page, which also names Shakespeare);
+  - "The superlative, tallest mountain is often used when what is meant is highest mountain.";
+  - "Boiled eggs are typically cooked by immersion in boiling water." for "how long";
+  - a biscuit sentence for baking soda against baking powder.
+- **Acknowledgements:** "thanks a million", "cheers for that, mate", "ta very much" (unseen wordings) all get "You're
+  welcome." or "You're welcome, any time.", which pass `ReplyGuard`.
+
+### Method
+
+- **Base:** `Qwen/Qwen3-0.6B` at `c1899de` (Apache 2.0), from Qwen's own Hugging Face repository; nothing else was
+  downloaded as base weights.
+- **LoRA, not a full fine-tune:**
+  - r 32, alpha 64, dropout 0.05, on all seven projections: 20.2M trainable weights (3.3%).
+  - A full fine-tune of 0.6B in float32 with AdamW needs ~10 GB beside the activations on a 16 GB Mac that another
+    agent trains on.
+  - With 3,871 rows, LoRA keeps the base's reading ability, which already finds answers in text.
+  - It merges into plain weights, so the GGUF has exactly the architecture, size and speed that were measured.
+  - The step-100 adapter already passed 118 of 125 replies, so capacity was not the limit.
+- **Training:** `finetune/train.py`.
+  - lr 2e-4, cosine after a 5% warm-up, 2 epochs = 484 steps of 16 rows (batch 4 × 4), bucket 32, eager attention,
+    float32 on MPS.
+  - 21.3 s a step, 2 h 52 min, 4.0–5.5 GB of MPS memory.
+  - Batch 8 ran out of MPS memory. With sdpa attention, a padded batch gave a NaN gradient at step 17, so eager is
+    used.
+  - The loss is on the answer and `<|im_end|>` only.
+- **Format:** every row is the exact text the app's engine builds (`ChatFormat.CHATML_NO_THINK`): system turn, user
+  turn, empty think block. It was checked equal to llama-server's own template output. The instructions are read from
+  the Kotlin sources: `ModelReplyWriter.SYSTEM_PROMPT` with its two examples, and `ModelLookupAnswerer.INSTRUCTIONS`.
+- **Conversion:** llama.cpp **b12756**'s own `convert_hf_to_gguf.py` (its pinned venv: transformers 4.57.6,
+  torch 2.11), `--outtype q8_0`.
+  - b12756 writes the tied `lm_head.weight` as a separate output tensor (805 MB), so `talker_convert.sh` leaves it out.
+    The file then has Qwen's 310 tensors.
+  - The base model converted this way is 639,446,976 bytes, as `talker-v1` is.
+  - Config and tokenizer files are the base's: LoRA leaves them unchanged, and transformers 5 re-saves
+    `tokenizer_config.json` in a form 4.57 cannot read.
+  - The chat template keeps `enable_thinking`, so `ChatFormat.detect` picks `CHATML_NO_THINK`.
+- **Checkpoint:** the final weights.
+  - The step-200, 300 and 400 adapters were scored on the dev splits only. Weighting a wrong answer three times a
+    missed one, step 300 and the final scored 23 and 25 errors: a tie within noise.
+  - So the run's own end was kept rather than picking a checkpoint.
+  - For the record, step 300 on the held-out sets: 119 / 98 replies, 7.0 of 9 right, 1.7 spoken on the 31.
+
+### Data
+
+Every target is checked by the app's own guard before it is trained on. Nothing from `ReplyCases` or the fixture is
+trained on. Counts:
+
+| | Rows | How |
+|---|---|---|
+| Replies | **1,238** | `llmeval --reply-data`: the real tools on `TrainingData`'s random homes. 6,000 cases; 135 dropped because they equal a `ReplyCases` request; 1,600 sent to the teacher. Kept by category: single 434, combined 287, lookup 212, failure 142, partial 107, ask 56. |
+| … candidates | 4,800 → 3,283 pass `ReplyGuard` | 3 per case from the teacher. The guard's first reason for the 1,517 it refused: too many sentences (508), a short result not kept whole (251), a name (222) or a word (129) not in the input, a number dropped (124) or invented (49), a failure (87) or a result (83) left out. |
+| … kept | 1,238 of 1,600 cases (1,041 reworded) | A candidate is kept only if it also adds no content word the input lacks (LookupGuard's rule, applied in the data only), and spoken whole sentences are preferred. |
+| Acknowledgements | **240** | "thanks", "cheers", "great, thanks"… in `ModelReplyWriter.render` with no results (`Request: thanks\nResults:\nReply:`) → "You're welcome." (7 in 10), "You're very welcome.", "You're welcome, any time." ("No problem." fails `ReplyGuard`: a "no" when nothing failed.) |
+| Lookups: answers | **1,158** | 986 on the article the question was written from; 172 on the local search's hit, judged to answer. |
+| Lookups: "The article doesn't say." | **1,235** | 740 on the same subject (the judge agreed the text does not answer; it disagreed on 382 of 1,203, which were dropped); 95 on a search hit judged not to answer; 400 of 769 on another category's article (capped). |
+| Total | **3,871** | median 223 tokens, at most 447 |
+| Dev, never trained on | 200 replies (seed 2024); 276 lookups (10% of the articles: 114 answers, 162 declines) | |
+
+- **Articles:**
+  - The leads (the text before the first heading, as the REST summary gives it) of 2,600 English Wikipedia
+    articles: 1,450 kitchen, 850 general, 300 other.
+  - They come from Wikimedia's own dump on Hugging Face (`wikimedia/wikipedia` 20231101.en, shards 0, 1, 3 and 17;
+    CC BY-SA). The data is used only on this Mac, and neither the data nor the model is published.
+  - The fixture's 36 articles are excluded by title, and generated questions too close to a fixture question
+    (Jaccard ≥ 0.6 on their words) are dropped.
+  - Wikipedia's API answered HTTP 429 to an anonymous client even at one request per 1.5 s. The tablet shares the
+    address, so the API was not used.
+- **The teacher:**
+  - Qwen's own **Qwen3-4B** Q4_K_M GGUF (Apache 2.0, `bc64014`, SHA-256 `7485fe6f…34fdf5`), in llama-server on Metal
+    under the GPU lock, thinking off, JSON schema output.
+  - It wrote 3 replies per reply case. For each of 401 articles it wrote 3 questions the text answers, with answers,
+    and 3 about the same subject it does not.
+  - A separate judge call asked "does this text answer this question?" for every unanswered question and every search
+    pair, and for one answered pair in six (2 of 185 were dropped).
+  - It started as Qwen3-8B (Qwen's own Q4_K_M), which wrote 14 articles' questions. With the Mac swapping (8 of 8 GB
+    of swap in use), 8B ran at 3 tokens a second per slot, so 4B did the rest.
+  - The teacher's lower-case answers take the summary's own capital letters and a final stop. Answers that start with
+    a pronoun ("It is located…") are dropped.
+- **"Search" pairs:** BM25 over 20,000 other leads stands in for Wikipedia's search, so a question meets a related but
+  different page, as "al dente" meets "Spy Hard" in the app. 224 of 300 hit their own article.
+
+### Round 2, for the lookup invention bar
+
+The misses are questions meeting a related page that holds a plausible name or sentence. The data has only 95 such
+declines; most declines are the same subject (740) or another category (400).
+
+Round 2:
+- run the local search on many more questions and let the judge label the hits ≠ own article;
+- add a few hundred answerable "how many" and "what is" questions whose answer is a number or a short phrase. Step 300
+  still declined "eight jointed legs" and the cup's millilitres; the final weights answer them.
+
+The reply data needs no change.
+
+### What the app needs to use it
+
+- **Install the file:**
+  - Copy `talker-v1.gguf` onto the tablet as `files/models/talker.gguf` with "From file".
+  - `ModelCatalog.TALKER` then needs its address changed to `ModelCatalog.notHosted("talker-v1.gguf")`, its SHA-256 to
+    `deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd` and `sizeBytes` to 639,446,976. That is the way
+    `ModelCatalog.COMMAND` points at our FunctionGemma file.
+  - The pin is not changed in this round.
+- **Nothing else:** no new prompt or instructions file. It was trained on the app's prompts as they are; change either
+  and it needs retraining.
+- The saved instruction states are tied to the model file's size and date, so they are recomputed once (2.3 s).
+- **Acknowledgements:** trained as `ModelReplyWriter.render` with no results. Today `ModelReplyWriter.draft` returns
+  the template ("nothing to word") when there are no steps, so the routing change must let an acknowledgement through
+  with an empty step list. Its fallback must be a fixed "You're welcome." rather than the empty template.
+- **Then:** run `LlamaEngineBenchmark` on the tablet. If the reply 90th percentile is under 2 s, switch
+  "Word replies with the talker" on by default.
+
+**Reproduce:** `finetune/README.md`, "The talker" (every command, with the seeds). The run's files are under
+`~/.cache/privateassistant-finetune/talker/`: `data/`, `runs/talker-v1.gguf`, `runs/talker-v1/` (merged weights and
+the step-100…400 adapters) and `eval/`.
 
 ## Costs to keep in mind
 

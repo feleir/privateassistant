@@ -150,6 +150,96 @@ When another job trains on the same Mac's MPS (the talker), take the shared lock
 `until mkdir ~/.cache/privateassistant-finetune/gpu.lock 2>/dev/null; do sleep 60; done` and `rm -rf` it afterwards.
 Results: docs/MODEL-PLAN.md, "FunctionGemma data v4".
 
+## The talker: Qwen3-0.6B for replies and Wikipedia answers (GGUF, llama.cpp)
+
+The talker (docs/TALKER.md) is fine-tuned on its two jobs in the exact text the app's llama.cpp engine sends
+(`ChatFormat.CHATML_NO_THINK`: `ModelReplyWriter.SYSTEM_PROMPT` + `render`, `ModelLookupAnswerer.INSTRUCTIONS` +
+`request`), and shipped as a GGUF Q8_0 like Qwen's own file. Results and reasoning: docs/TALKER.md, "The fine-tune".
+
+| File | What it does |
+|---|---|
+| `llmeval --reply-data N --out F` | Reply-writer inputs from the real tools on `TrainingData`'s random homes: singles, two or three requests together, failures (lights not responding, TV unreachable, vetoes), questions back, status, lists, alarms, reminders, weather and kitchen answers. Requests equal to a `ReplyCases` request are dropped. |
+| `llmeval --check-replies F --out F` / `--check-lookups` | The app's `ReplyGuard` / `LookupGuard` on every candidate target, after the app's own `clean`. |
+| `talker_wiki.py` | Article leads from Wikimedia's dump (`wikimedia/wikipedia` 20231101.en on Hugging Face, CC BY-SA), with a kitchen / general / other topic; the fixture's articles are never used. A local BM25 search over the leads stands in for the app's Wikipedia search. (The API returned HTTP 429 to anonymous clients even at one request per 1.5 s, and the tablet shares the address.) |
+| `talker_teacher.py`, `talker_teacher.sh` | A local teacher, Qwen's own Qwen3-4B GGUF (Apache 2.0; `TEACHER=` another GGUF, e.g. Qwen3-8B, which wrote the first 14 articles' questions) in llama-server on Metal under the GPU lock: 3 reply candidates per case; 3 answered and 3 unanswered questions per article; a judge ("does this text answer this question?"). |
+| `talker_pairs.py` | Question + text pairs and their labels: own (answer), nearmiss (same subject, decline only when the judge agrees), other (another category's article, decline), search (the local search's top hit, labelled by the judge); recases the teacher's lower-case answers from the summary. |
+| `talker_data.py` | The training rows (`prompt`, `target` ending in `<|im_end|>`) read by `train.py`; the instruction texts are read from the Kotlin sources. Acknowledgements ("thanks") get "You're welcome." with no results. |
+| `talker_train.sh` | `train.py` LoRA under the GPU lock, then `talker_convert.sh`. |
+| `talker_convert.sh` | Merged checkpoint → GGUF Q8_0 with llama.cpp b12756's `convert_hf_to_gguf.py`; leaves out the tied `lm_head.weight`, so the file has Qwen's 310 tensors and size. |
+| `talker_eval.py`, `talker_score.py`, `talker_evaluate.sh` | The app's prompts and sampler through llama-server's raw `/completion`; the fixture (3 runs), `ReplyCases` (`llmeval --writer --llama-url`), and the dev splits, scored by the app's guards. |
+
+```
+T=~/.cache/privateassistant-finetune/talker; D=$T/data
+# tools: llama.cpp b12756 for macOS (llama-server, the converter's source) and the converter's own pinned venv
+gh release download b12756 --repo ggml-org/llama.cpp -p 'llama-b12756-bin-macos-arm64.tar.gz' -D $T/llama.cpp
+mkdir -p $T/llama.cpp/bin && tar xzf $T/llama.cpp/llama-b12756-bin-macos-arm64.tar.gz -C $T/llama.cpp/bin
+curl -L https://github.com/ggml-org/llama.cpp/archive/refs/tags/b12756.tar.gz | tar xz -C $T/llama.cpp
+"$(~/.local/bin/uv python find --managed-python 3.12)" -m venv $T/gguf-venv
+$T/gguf-venv/bin/pip install -r $T/llama.cpp/llama.cpp-b12756/requirements/requirements-convert_hf_to_gguf.txt
+"$(~/.local/bin/uv python find --managed-python 3.12)" -m venv $T/data-venv && $T/data-venv/bin/pip install pyarrow
+# the teacher: Qwen/Qwen3-4B-GGUF at bc64014, SHA-256 7485fe6f…34fdf5
+curl -L -o $T/teacher/Qwen3-4B-Q4_K_M.gguf https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+
+# 1. reply inputs (train seed 11, dev seed 2024) and acknowledgements
+./gradlew :llmeval:installDist
+llmeval/build/install/llmeval/bin/llmeval --reply-data 6000 --seed 11 --out $D/reply-cases.jsonl
+llmeval/build/install/llmeval/bin/llmeval --reply-data 400 --seed 2024 --out $D/reply-dev-cases.jsonl && head -200 $D/reply-dev-cases.jsonl > $D/reply-dev200.jsonl
+#    (1,600 of the 6,000 went to the teacher: single 650, combined 650, failure 250, partial 300, lookup 350, ask 200, shuffled, first 1,600)
+python3 -I finetune/talker_data.py ack-cases $D/ack-cases.jsonl
+llmeval/build/install/llmeval/bin/llmeval --check-replies $D/ack-cases.jsonl --out $D/ack-checked.jsonl
+
+# 2. article leads: shards 0 and 1 (the oldest, best-known pages) and 3 and 17 of 20231101.en
+for i in 00000 00001 00003 00017; do curl -L -o $T/wiki-dump/train-$i.parquet \
+  https://huggingface.co/datasets/wikimedia/wikipedia/resolve/b04c8d1ceb2f5cd4588862100d08de323dccfbaa/20231101.en/train-$i-of-00041.parquet; done
+$T/data-venv/bin/python -I finetune/talker_wiki.py dump $D/wiki-a.jsonl $T/wiki-dump/train-0000{0,1}.parquet --kitchen 900 --general 850 --other 200
+$T/data-venv/bin/python -I finetune/talker_wiki.py dump $D/wiki-b.jsonl $T/wiki-dump/train-000{03,17}.parquet --kitchen 550 --general 0 --other 100
+#    (merged into wiki-articles.jsonl with ids w00000…, .corpus files concatenated; 650 of them, kitchen 650 /
+#    general 450 / other 150 shuffled, went to the teacher, which was stopped after 401)
+
+# 3. the teacher, under the GPU lock (questions -> pairs -> judge -> replies)
+TEACHER=$T/teacher/Qwen3-4B-Q4_K_M.gguf CTX=8192 finetune/talker_teacher.sh \
+    questions $D/wiki-questions-in650.jsonl $D/wiki-questions-out.jsonl \
+    sh "python3 -I finetune/talker_pairs.py pairs $D/wiki-questions-out.jsonl $D/pairs-all.jsonl --random-share 0.35 &&
+        python3 -I finetune/talker_pairs.py to-search $D/wiki-questions-out.jsonl $D/search-in.jsonl --count 300 &&
+        python3 -I finetune/talker_wiki.py local-search $D/wiki-articles.jsonl $D/search-in.jsonl $D/search-out.jsonl &&
+        python3 -I finetune/talker_pairs.py searched $D/search-out.jsonl $D/pairs-search.jsonl &&
+        python3 -I finetune/talker_pairs.py judge-in $D/pairs-all.jsonl $D/pairs-search.jsonl $D/judge-in.jsonl" - \
+    judge $D/judge-in.jsonl $D/judge-out.jsonl \
+    replies $D/reply-teacher-in2400.jsonl $D/reply-teacher-out.jsonl
+
+# 4. checked targets -> training rows
+python3 -I finetune/talker_pairs.py assemble $D/pairs-all.jsonl $D/pairs-search.jsonl $D/judge-out.jsonl $D/lookups.jsonl
+llmeval/build/install/llmeval/bin/llmeval --check-lookups $D/lookups.jsonl --out $D/lookups-checked.jsonl
+python3 -I finetune/talker_data.py lookups $D/lookups-checked.jsonl $D/lookup-train.jsonl $D/lookup-dev.jsonl --max-other 400
+llmeval/build/install/llmeval/bin/llmeval --check-replies $D/reply-teacher-out.jsonl --out $D/reply-checked.jsonl
+python3 -I finetune/talker_data.py replies $D/reply-checked.jsonl $D/reply-train.jsonl
+python3 -I finetune/talker_data.py replies $D/ack-checked.jsonl $D/ack-train.jsonl
+python3 -I finetune/talker_data.py merge $D/talker-train.jsonl $D/reply-train.jsonl $D/ack-train.jsonl $D/lookup-train.jsonl
+
+# 5. LoRA r 32 / alpha 64, all projections, lr 2e-4 cosine, 2 epochs of 16 rows, eager attention (with sdpa a
+#    padded batch gave a NaN gradient), batch 4 (8 ran out of MPS memory); then GGUF Q8_0
+finetune/talker_train.sh $D/talker-train.jsonl $T/runs/talker-v1
+
+# 6. evaluation on the Mac (CPU llama-server, context 1536, ubatch 64), the untrained file as the baseline
+finetune/talker_evaluate.sh ~/.cache/privateassistant/models/Qwen3-0.6B-Q8_0.gguf base
+finetune/talker_evaluate.sh $T/runs/talker-v1.gguf talker-v1
+~/.cache/privateassistant-finetune-venv/bin/python finetune/talker_latency.py $T/eval/writer-base/writer-cases.json $T/eval/writer-talker-v1/writer-cases.json
+# a step-N adapter: merge on the CPU, then convert
+~/.cache/privateassistant-finetune-venv/bin/python finetune/talker_merge.py --base Qwen/Qwen3-0.6B \
+    --adapter $T/runs/talker-v1/step-300/adapter --out $T/runs/talker-v1/step-300/merged
+finetune/talker_convert.sh $T/runs/talker-v1/step-300/merged $T/runs/talker-v1/step-300.gguf
+```
+
+**Measured, round 1 (27–28 November), on the M2:**
+- **Teacher:** with the Mac swapping (another agent's training, wake-word training and builds), Qwen3-8B Q4_K_M ran at
+  3.3 tokens a second per slot (4 slots). Qwen3-4B ran at 4.8, which comes to:
+  - 401 articles' questions: 1 h;
+  - 1,688 judge calls: 45 min;
+  - 1,600 reply cases: 55 min.
+- **Training:** 3,871 rows, 484 steps, 21.3 s a step, 2 h 52 min, 4.0–5.5 GB of MPS memory.
+- **Conversion:** under a minute; 639,446,976 bytes.
+- **Results:** docs/TALKER.md, "The fine-tune, round 1".
+
 ## Commands
 
 ```
