@@ -36,21 +36,33 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.core.NewsFeeds
 
-private val STEPS = listOf("Welcome", "Lights", "TV", "Voice", "Looking things up", "Weather", "Home screen", "Ready")
+/** The steps' names, in order. */
+private val STEPS = listOf(
+    R.string.onboarding_step_welcome,
+    R.string.onboarding_step_lights,
+    R.string.onboarding_step_tv,
+    R.string.onboarding_step_voice,
+    R.string.onboarding_step_lookup,
+    R.string.onboarding_step_weather,
+    R.string.onboarding_step_home_screen,
+    R.string.onboarding_step_ready,
+)
 
-private val LIGHTS = STEPS.indexOf("Lights")
-private val TV = STEPS.indexOf("TV")
-private val VOICE = STEPS.indexOf("Voice")
-private val WEATHER = STEPS.indexOf("Weather")
-private val HOME_SCREEN = STEPS.indexOf("Home screen")
+private val LIGHTS = STEPS.indexOf(R.string.onboarding_step_lights)
+private val TV = STEPS.indexOf(R.string.onboarding_step_tv)
+private val VOICE = STEPS.indexOf(R.string.onboarding_step_voice)
+private val WEATHER = STEPS.indexOf(R.string.onboarding_step_weather)
+private val HOME_SCREEN = STEPS.indexOf(R.string.onboarding_step_home_screen)
 
 /** The "Look things up online" step: after voice, so the question it asks follows "Talk to it, or don't". */
-val LOOKUP_STEP = STEPS.indexOf("Looking things up")
+val LOOKUP_STEP = STEPS.indexOf(R.string.onboarding_step_lookup)
 
 /**
  * First run, one thing per screen. Nothing is asked before it is explained,
@@ -87,7 +99,7 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
 
     Column(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp)) {
         Text(
-            if (step in 1 until last && !only) "Step $step of ${last - 1} · ${STEPS[step]}" else STEPS[step],
+            if (step in 1 until last && !only) stringResource(R.string.onboarding_step_of, step, last - 1, stringResource(STEPS[step])) else stringResource(STEPS[step]),
             style = MaterialTheme.typography.titleSmall,
             color = Ink.TextSecondary,
         )
@@ -97,79 +109,80 @@ fun OnboardingScreen(graph: AppGraph, onVoiceSettingChanged: () -> Unit, startAt
         Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             when (step) {
                 0 -> {
-                    StepTitle("A private assistant for your home")
-                    Text(PRIVACY_STATEMENT, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-                    Text("The internet is used only for:", style = MaterialTheme.typography.titleMedium)
+                    StepTitle(stringResource(R.string.onboarding_welcome_title))
+                    val lookUpTitle = stringResource(R.string.setup_look_up_online_title)
+                    Text(stringResource(R.string.setup_privacy_statement, lookUpTitle), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+                    Text(stringResource(R.string.onboarding_internet_used_for), style = MaterialTheme.typography.titleMedium)
                     for (line in listOf(
-                        "Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)",
-                        "News headlines when you ask for them (${NewsFeeds.DEFAULT.name} unless you pick another in Settings)",
-                        "Casambi, once, to fetch your lights' keys",
-                        "General questions, looked up on Wikipedia, only while “$LOOK_UP_ONLINE_TITLE” is on (a later step asks)",
-                        "Downloads you start yourself, such as a more accurate speech model",
-                        "Checking for updates, only when you press that button (GitHub)",
+                        stringResource(R.string.onboarding_internet_weather),
+                        stringResource(R.string.onboarding_internet_news, NewsFeeds.DEFAULT.name),
+                        stringResource(R.string.onboarding_internet_casambi),
+                        stringResource(R.string.onboarding_internet_lookup, lookUpTitle),
+                        stringResource(R.string.onboarding_internet_downloads),
+                        stringResource(R.string.onboarding_internet_updates),
                     )) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-                    Note("Setup takes a few minutes. You can skip any step and come back to it in Settings.")
+                    Note(stringResource(R.string.onboarding_welcome_note))
                 }
                 LIGHTS -> {
-                    StepTitle("Find your lights")
+                    StepTitle(stringResource(R.string.onboarding_lights_title))
                     LightsSetup(graph)
                 }
                 TV -> {
-                    StepTitle("Pair your TV")
+                    StepTitle(stringResource(R.string.onboarding_tv_title))
                     TvSetup(graph)
                 }
                 VOICE -> {
-                    StepTitle("Talk to it, or don't")
+                    StepTitle(stringResource(R.string.onboarding_voice_title))
                     VoiceSetup(graph, onVoiceSettingChanged)
                 }
                 LOOKUP_STEP -> {
-                    StepTitle(LOOK_UP_ONLINE_TITLE)
+                    StepTitle(stringResource(R.string.setup_look_up_online_title))
                     LookupSetup(graph)
                 }
                 WEATHER -> {
-                    StepTitle("Weather")
+                    StepTitle(stringResource(R.string.onboarding_step_weather))
                     WeatherSetup(graph)
-                    SubHeading("Units")
+                    SubHeading(stringResource(R.string.onboarding_units))
                     UnitsOptions(graph)
                 }
                 HOME_SCREEN -> {
-                    StepTitle("Home screen")
+                    StepTitle(stringResource(R.string.onboarding_step_home_screen))
                     HomeScreenSetup()
                     AssistantSetup()
                 }
                 else -> {
-                    StepTitle("Ready")
+                    StepTitle(stringResource(R.string.onboarding_step_ready))
                     for (item in rememberHealth(graph)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Icon(if (item.ok) Icons.Default.Check else Icons.Default.RadioButtonUnchecked, contentDescription = if (item.ok) "Done" else "Not done", tint = if (item.ok) Ink.Timer else if (item.isProblem) Ink.Alert else Ink.TextSecondary, modifier = Modifier.size(28.dp))
+                            Icon(if (item.ok) Icons.Default.Check else Icons.Default.RadioButtonUnchecked, contentDescription = stringResource(if (item.ok) R.string.onboarding_done else R.string.onboarding_not_done), tint = if (item.ok) Ink.Timer else if (item.isProblem) Ink.Alert else Ink.TextSecondary, modifier = Modifier.size(28.dp))
                             Column {
                                 Text(item.name, style = MaterialTheme.typography.titleMedium)
                                 Note(item.detail)
                             }
                         }
                     }
-                    Note("Anything left can be finished later in Settings.")
+                    Note(stringResource(R.string.onboarding_ready_note))
                 }
             }
         }
         ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (step > 0 && !only) QuietButton("Back") { step-- }
+            if (step > 0 && !only) QuietButton(stringResource(R.string.onboarding_back)) { step-- }
             Spacer(Modifier.weight(1f))
             when {
-                only -> BigButton("Done") {
+                only -> BigButton(stringResource(R.string.onboarding_done)) {
                     leave()
                     onDone()
                 }
-                step == 0 -> BigButton("Start") { step++ }
-                step == last -> BigButton("Go to the dashboard", onClick = onDone)
+                step == 0 -> BigButton(stringResource(R.string.onboarding_start)) { step++ }
+                step == last -> BigButton(stringResource(R.string.onboarding_go_to_dashboard), onClick = onDone)
                 // An unfinished step offers only a quiet skip, so it never competes with the step's own button.
-                done -> BigButton("Next") {
+                done -> BigButton(stringResource(R.string.onboarding_next)) {
                     leave()
                     step++
                 }
-                else -> QuietButton("Skip for now") { step++ }
+                else -> QuietButton(stringResource(R.string.onboarding_skip)) { step++ }
             }
         }
     }

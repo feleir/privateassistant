@@ -35,10 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.HomeConfig
@@ -59,7 +62,7 @@ fun RoomsPage(graph: AppGraph) {
     // Lights as Casambi reports them, in Casambi's order.
     val lights = reported.filter { it.kind == DeviceKind.LIGHT && it.id !in cfg.hiddenDeviceIds }
     if (lights.isEmpty()) {
-        Note("No lights yet. Once the lights are set up, their Casambi groups appear here as rooms.")
+        Note(stringResource(R.string.roomeditor_no_lights))
         return
     }
     fun edit(transform: (HomeConfig) -> HomeConfig) = graph.settings.update { it.copy(home = transform(it.home)) }
@@ -70,11 +73,11 @@ fun RoomsPage(graph: AppGraph) {
     var selected by remember { mutableStateOf(names.first()) }
     if (selected != HIDDEN && selected != ADD && selected !in names) selected = names.first()
 
-    Note("Each room is a card on Home. Tick the lights that belong in a room; a light is in one room at a time. Saying a room's name works it too.")
+    Note(stringResource(R.string.roomeditor_intro))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (name in names) ChoiceChip(name, selected == name, { selected = name })
-        ChoiceChip("Hidden from Home", selected == HIDDEN, { selected = HIDDEN }, icon = Icons.Default.VisibilityOff)
-        ChoiceChip("Add room", selected == ADD, { selected = ADD }, icon = Icons.Default.Add)
+        ChoiceChip(stringResource(R.string.roomeditor_hidden_from_home), selected == HIDDEN, { selected = HIDDEN }, icon = Icons.Default.VisibilityOff)
+        ChoiceChip(stringResource(R.string.roomeditor_add_room), selected == ADD, { selected = ADD }, icon = Icons.Default.Add)
     }
     HorizontalDivider(color = Ink.Hairline)
 
@@ -84,10 +87,10 @@ fun RoomsPage(graph: AppGraph) {
             selected = name
         }
         HIDDEN -> {
-            Text("Hidden from Home", style = MaterialTheme.typography.headlineSmall)
-            Note("Ticked lights are not shown on Home or the idle screen. They still answer to voice and routines, and “All lights off” still turns them off.")
+            Text(stringResource(R.string.roomeditor_hidden_from_home), style = MaterialTheme.typography.headlineSmall)
+            Note(stringResource(R.string.roomeditor_hidden_note))
             for (light in ticksFirst(HIDDEN, lights) { it.id in cfg.hiddenOnHome }) {
-                CheckRow(light.name, "In ${RoomEdits.roomName(cfg, light)}", light.id in cfg.hiddenOnHome) { hide ->
+                CheckRow(light.name, stringResource(R.string.roomeditor_in_room, RoomEdits.roomName(cfg, light)), light.id in cfg.hiddenOnHome) { hide ->
                     edit { RoomEdits.setHidden(it, listOf(light.id), hide) }
                 }
             }
@@ -125,46 +128,46 @@ private fun RoomDetail(
     Text(room, style = MaterialTheme.typography.headlineSmall)
     Note(
         when {
-            members.isEmpty() -> "No lights yet. Tick the ones that belong here; a room with no lights is not shown."
-            hiddenCount == members.size -> "Hidden from Home."
-            hiddenCount > 0 -> "${members.size} lights, $hiddenCount hidden from Home."
-            members.size == 1 -> "1 light, shown on Home."
-            else -> "${members.size} lights, shown on Home."
+            members.isEmpty() -> stringResource(R.string.roomeditor_room_empty)
+            hiddenCount == members.size -> stringResource(R.string.roomeditor_room_hidden)
+            hiddenCount > 0 -> pluralStringResource(R.plurals.roomeditor_lights_some_hidden, members.size, members.size, hiddenCount)
+            else -> pluralStringResource(R.plurals.roomeditor_lights_shown, members.size, members.size)
         },
     )
     BackHandler(enabled = renaming) { renaming = false; newName = room }
     if (renaming) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Room name") }, singleLine = true, modifier = Modifier.weight(1f))
-            BigButton("Save", enabled = newName.isNotBlank()) {
+            OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text(stringResource(R.string.roomeditor_room_name)) }, singleLine = true, modifier = Modifier.weight(1f))
+            BigButton(stringResource(R.string.roomeditor_save), enabled = newName.isNotBlank()) {
                 val to = newName.trim()
                 onEdit { RoomEdits.rename(it, lights, room, to) }
                 renaming = false
                 onRenamed(room, to)
             }
-            QuietButton("Cancel") { renaming = false; newName = room }
+            QuietButton(stringResource(R.string.roomeditor_cancel)) { renaming = false; newName = room }
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuietButton("Rename") { renaming = true }
+            QuietButton(stringResource(R.string.roomeditor_rename)) { renaming = true }
             if (members.isNotEmpty()) {
                 val hidden = hiddenCount == members.size
-                QuietButton(if (hidden) "Show on Home" else "Hide from Home") { onEdit { RoomEdits.setHidden(it, members.map { m -> m.id }, !hidden) } }
+                QuietButton(stringResource(if (hidden) R.string.roomeditor_show_on_home else R.string.roomeditor_hide_from_home)) { onEdit { RoomEdits.setHidden(it, members.map { m -> m.id }, !hidden) } }
             }
             if (own || members.isEmpty()) {
-                ConfirmButton("Delete room", "Delete $room? Its lights go back to their Casambi groups.", "Delete") {
+                ConfirmButton(stringResource(R.string.roomeditor_delete_room), stringResource(R.string.roomeditor_delete_question, room), stringResource(R.string.roomeditor_delete)) {
                     onEdit { RoomEdits.delete(it, room) }
                     onDeleted(room)
                 }
             }
         }
     }
-    SubHeading("Lights in $room")
+    SubHeading(stringResource(R.string.roomeditor_lights_in, room))
     for (light in ticksFirst(room, lights) { RoomEdits.roomName(cfg, it) == room }) {
         val inRoom = RoomEdits.roomName(cfg, light) == room
-        val where = "In ${RoomEdits.roomName(cfg, light)}" + if (light.id in cfg.hiddenOnHome) " · Hidden from Home" else ""
+        val name = RoomEdits.roomName(cfg, light)
+        val where = if (light.id in cfg.hiddenOnHome) stringResource(R.string.roomeditor_in_room_hidden, name) else stringResource(R.string.roomeditor_in_room, name)
         val canLeave = !inRoom || RoomEdits.canTakeOut(cfg, light, room)
-        CheckRow(light.name, if (canLeave) where else "$where · In no Casambi group: tick it in another room to move it", inRoom, enabled = canLeave) { tick ->
+        CheckRow(light.name, if (canLeave) where else stringResource(R.string.roomeditor_no_group, where), inRoom, enabled = canLeave) { tick ->
             onEdit { if (tick) RoomEdits.move(it, light, room) else RoomEdits.takeOut(it, light, room) }
         }
     }
@@ -174,14 +177,14 @@ private fun RoomDetail(
 @Composable
 private fun AddRoom(lights: List<Device>, names: List<String>, onAdd: (String, Device?) -> Unit) {
     var name by remember { mutableStateOf("") }
-    Text("Add a room", style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.roomeditor_add_a_room), style = MaterialTheme.typography.headlineSmall)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Room name") }, singleLine = true, modifier = Modifier.weight(1f))
-        BigButton("Add", enabled = name.isNotBlank()) { onAdd(name.trim(), null) }
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.roomeditor_room_name)) }, singleLine = true, modifier = Modifier.weight(1f))
+        BigButton(stringResource(R.string.roomeditor_add), enabled = name.isNotBlank()) { onAdd(name.trim(), null) }
     }
-    Note("Then tick the lights that belong in it.")
+    Note(stringResource(R.string.roomeditor_then_tick))
     HorizontalDivider(color = Ink.Hairline)
-    SubHeading("Or give one light a card of its own")
+    SubHeading(stringResource(R.string.roomeditor_own_card))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (light in lights.filter { it.name !in names }) ChoiceChip(light.name, false, { onAdd(light.name, light) })
     }

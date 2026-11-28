@@ -38,11 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.annotation.StringRes
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.drivers.SwitchPress
 import dev.privateassistant.app.routines.AndroidDnd
 import dev.privateassistant.app.routines.ButtonBinding
@@ -76,7 +80,7 @@ fun RoutinesPage(graph: AppGraph) {
     if (id == null) {
         RoutineList(graph, routines) { editing = it }
     } else {
-        val routine = routines.firstOrNull { it.id == id } ?: Routine(id, "New routine")
+        val routine = routines.firstOrNull { it.id == id } ?: Routine(id, stringResource(R.string.routinesscreen_new_routine))
         RoutineEditor(graph, routine, isNew = routines.none { it.id == id }) { editing = null }
     }
 }
@@ -84,20 +88,24 @@ fun RoutinesPage(graph: AppGraph) {
 @Composable
 private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (String) -> Unit) {
     val next by graph.routines.nextRun.collectAsStateWithLifecycle()
-    Note("A routine does several things at once: by voice, at a time, at sunrise or sunset, or from a button on a wall switch.")
+    Note(stringResource(R.string.routinesscreen_intro))
     DndAccessRow(graph)
     for (r in routines) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
-                .clickable(onClickLabel = "Change ${r.name}") { onEdit(r.id) }.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                .clickable(onClickLabel = stringResource(R.string.routinesscreen_change_routine, r.name)) { onEdit(r.id) }.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(r.name, style = MaterialTheme.typography.titleMedium)
                 Text(RoutineText.triggers(r), style = MaterialTheme.typography.bodyMedium)
-                val say = r.phrases.take(2).joinToString(" or ") { "“$it”" }
-                Note(listOfNotNull(say.takeIf { it.isNotEmpty() }?.let { "Say $it" }, r.steps.joinToString(", ") { RoutineText.step(it) }.ifEmpty { "No steps yet" }).joinToString(" · "))
+                val say = when (r.phrases.size) {
+                    0 -> null
+                    1 -> stringResource(R.string.routinesscreen_say_one, r.phrases[0])
+                    else -> stringResource(R.string.routinesscreen_say_two, r.phrases[0], r.phrases[1])
+                }
+                Note(listOfNotNull(say, r.steps.joinToString(", ") { RoutineText.step(it) }.ifEmpty { stringResource(R.string.routinesscreen_no_steps) }).joinToString(" · "))
             }
             // Its own touch target, so turning a routine off never opens the editor by mistake.
             Box(
@@ -107,23 +115,27 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        BigButton("Add a routine") { onEdit("r-" + UUID.randomUUID().toString().take(8)) }
-        next?.let { Note("Next automatic run: " + LocalClockFormat.current.dayAndClock(it.atZone(ZoneId.systemDefault()))) }
+        BigButton(stringResource(R.string.routinesscreen_add_routine)) { onEdit("r-" + UUID.randomUUID().toString().take(8)) }
+        next?.let { Note(stringResource(R.string.routinesscreen_next_run, LocalClockFormat.current.dayAndClock(it.atZone(ZoneId.systemDefault())))) }
     }
     if (!graph.routines.exactAlarmsAllowed && routines.any { r -> r.enabled && r.triggers.any { it !is RoutineTrigger.WallSwitch } }) {
-        Problem("Android is not letting this app set exact alarms, so timed routines may start several minutes late while the tablet sleeps.")
+        Problem(stringResource(R.string.routinesscreen_no_exact_alarms))
     }
     Problem(graph.routines.store.problem)
 }
 
-private enum class StepKind(val label: String) {
-    ALL_OFF("All lights off"), ROOM("A room"), SCENE("A scene"), TV_OFF("TV off"), FADE("Fade a room"),
-    DND_ON("Do Not Disturb until…"), DND_OFF("Turn off Do Not Disturb"),
+private enum class StepKind(@StringRes val label: Int) {
+    ALL_OFF(R.string.routinesscreen_step_all_off), ROOM(R.string.routinesscreen_step_room), SCENE(R.string.routinesscreen_step_scene),
+    TV_OFF(R.string.routinesscreen_step_tv_off), FADE(R.string.routinesscreen_step_fade),
+    DND_ON(R.string.routinesscreen_step_dnd_on), DND_OFF(R.string.routinesscreen_step_dnd_off),
 }
 /** The target of "All lights except…". */
 private const val ALL = "all"
 
-private enum class TriggerKind(val label: String) { VOICE("Voice only"), TIME("At a time"), SUNRISE("At sunrise"), SUNSET("At sunset"), SWITCH("Wall switch") }
+private enum class TriggerKind(@StringRes val label: Int) {
+    VOICE(R.string.routinesscreen_trigger_voice), TIME(R.string.routinesscreen_trigger_time), SUNRISE(R.string.routinesscreen_trigger_sunrise),
+    SUNSET(R.string.routinesscreen_trigger_sunset), SWITCH(R.string.routinesscreen_trigger_switch),
+}
 
 private fun kindOf(t: RoutineTrigger?) = when (t) {
     null -> TriggerKind.VOICE
@@ -147,27 +159,27 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
     var ranSummary by remember { mutableStateOf<String?>(null) }
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuietButton("‹ All routines") { graph.routines.stopListening(); onClose() }
-        Text(if (isNew) "New routine" else original.name, style = MaterialTheme.typography.headlineSmall)
+        QuietButton(stringResource(R.string.routinesscreen_all_routines)) { graph.routines.stopListening(); onClose() }
+        Text(if (isNew) stringResource(R.string.routinesscreen_new_routine) else original.name, style = MaterialTheme.typography.headlineSmall)
     }
-    OutlinedTextField(value = draft.name, onValueChange = { draft = draft.copy(name = it) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = draft.name, onValueChange = { draft = draft.copy(name = it) }, label = { Text(stringResource(R.string.routinesscreen_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-    SubHeading("Say")
-    if (draft.phrases.isEmpty()) Note("No words yet. It can still be run by name: “run the ${draft.name.lowercase()} routine”.")
+    SubHeading(stringResource(R.string.routinesscreen_say))
+    if (draft.phrases.isEmpty()) Note(stringResource(R.string.routinesscreen_no_words, draft.name.lowercase()))
     else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (p in draft.phrases) RemovableChip("“$p”", "Remove $p") { draft = draft.copy(phrases = draft.phrases - p) }
+        for (p in draft.phrases) RemovableChip(stringResource(R.string.routinesscreen_quoted, p), stringResource(R.string.routinesscreen_remove_phrase, p)) { draft = draft.copy(phrases = draft.phrases - p) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(value = newPhrase, onValueChange = { newPhrase = it }, label = { Text("Add words to say") }, singleLine = true, modifier = Modifier.weight(1f))
-        QuietButton("Add", enabled = newPhrase.isNotBlank()) {
+        OutlinedTextField(value = newPhrase, onValueChange = { newPhrase = it }, label = { Text(stringResource(R.string.routinesscreen_add_words)) }, singleLine = true, modifier = Modifier.weight(1f))
+        QuietButton(stringResource(R.string.routinesscreen_add), enabled = newPhrase.isNotBlank()) {
             draft = draft.copy(phrases = (draft.phrases + newPhrase.trim().lowercase()).distinct())
             newPhrase = ""
         }
     }
-    Note("Exactly these words run it. Words that already work a light, a scene or the TV keep doing that.")
+    Note(stringResource(R.string.routinesscreen_words_note))
 
     HorizontalDivider(color = Ink.Hairline)
-    SubHeading("Steps, in order")
+    SubHeading(stringResource(R.string.routinesscreen_steps))
     draft.steps.forEachIndexed { i, step ->
         if (editingStep == i) {
             StepPicker(step, rooms, lights, scenes, dndAccess = { DndAccessRow(graph, always = true) }, onDone = { s -> draft = draft.copy(steps = draft.steps.toMutableList().also { it[i] = s }); editingStep = null }, onCancel = { editingStep = null })
@@ -176,33 +188,36 @@ private fun RoutineEditor(graph: AppGraph, original: Routine, isNew: Boolean, on
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised).padding(start = 20.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${i + 1}.  ${RoutineText.step(step)}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-                TextButton(onClick = { editingStep = i }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text("Change") }
-                TextButton(onClick = { draft = draft.copy(steps = draft.steps.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text("Remove") }
+                Text(stringResource(R.string.routinesscreen_numbered_step, i + 1, RoutineText.step(step)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                TextButton(onClick = { editingStep = i }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.routinesscreen_change)) }
+                TextButton(onClick = { draft = draft.copy(steps = draft.steps.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.routinesscreen_remove)) }
             }
         }
     }
     if (editingStep == draft.steps.size) {
         StepPicker(null, rooms, lights, scenes, dndAccess = { DndAccessRow(graph, always = true) }, onDone = { s -> draft = draft.copy(steps = draft.steps + s); editingStep = null }, onCancel = { editingStep = null })
     } else if (editingStep == null) {
-        QuietButton("Add a step") { editingStep = draft.steps.size }
+        QuietButton(stringResource(R.string.routinesscreen_add_step)) { editingStep = draft.steps.size }
     }
 
     HorizontalDivider(color = Ink.Hairline)
-    SubHeading("When")
+    SubHeading(stringResource(R.string.routinesscreen_when))
     TriggerPicker(graph, draft) { draft = it }
 
     HorizontalDivider(color = Ink.Hairline)
-    ToggleRow("On", draft.enabled, "When off, it runs only if asked for by name (“run the ${draft.name.lowercase()} routine”) or with Run now.") { draft = draft.copy(enabled = it) }
+    ToggleRow(stringResource(R.string.routinesscreen_on), draft.enabled, stringResource(R.string.routinesscreen_on_hint, draft.name.lowercase())) { draft = draft.copy(enabled = it) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        BigButton("Save", enabled = draft.name.isNotBlank()) {
+        BigButton(stringResource(R.string.routinesscreen_save), enabled = draft.name.isNotBlank()) {
             graph.routines.store.put(draft.copy(name = draft.name.trim()))
             graph.routines.stopListening()
             onClose()
         }
-        QuietButton("Run now", enabled = draft.steps.isNotEmpty()) { scope.launch { ranSummary = graph.routines.runNow(draft).summary } }
-        QuietButton("Cancel") { graph.routines.stopListening(); onClose() }
-        if (!isNew) ConfirmButton("Delete", "Delete ${original.name}?", "Delete") { graph.routines.store.remove(original.id); onClose() }
+        QuietButton(stringResource(R.string.routinesscreen_run_now), enabled = draft.steps.isNotEmpty()) { scope.launch { ranSummary = graph.routines.runNow(draft).summary } }
+        QuietButton(stringResource(R.string.routinesscreen_cancel)) { graph.routines.stopListening(); onClose() }
+        if (!isNew) {
+            val delete = stringResource(R.string.routinesscreen_delete)
+            ConfirmButton(delete, stringResource(R.string.routinesscreen_delete_question, original.name), delete) { graph.routines.store.remove(original.id); onClose() }
+        }
     }
     ranSummary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
 }
@@ -224,9 +239,9 @@ private fun RemovableChip(label: String, removeLabel: String, onRemove: () -> Un
 private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit, minusEnabled: Boolean = true, plusEnabled: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(120.dp))
-        StepButton("−", "Less $label", onMinus, enabled = minusEnabled)
+        StepButton("−", stringResource(R.string.routinesscreen_less, label), onMinus, enabled = minusEnabled)
         Text(value, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.widthIn(min = 120.dp).padding(horizontal = 8.dp))
-        StepButton("+", "More $label", onPlus, enabled = plusEnabled)
+        StepButton("+", stringResource(R.string.routinesscreen_more, label), onPlus, enabled = plusEnabled)
     }
 }
 
@@ -270,26 +285,29 @@ private fun StepPicker(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (k in StepKind.entries) ChoiceChip(k.label, kind == k, { kind = k })
+            for (k in StepKind.entries) ChoiceChip(stringResource(k.label), kind == k, { kind = k })
         }
         @Composable
         fun roomChips() {
             val allBut = room == ALL
-            Text("Which lights", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.routinesscreen_which_lights), style = MaterialTheme.typography.bodyLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceChip("This room", room == null, { room = null; except = emptyList() })
-                ChoiceChip("All lights except…", allBut, { room = ALL })
+                ChoiceChip(stringResource(R.string.routinesscreen_this_room), room == null, { room = null; except = emptyList() })
+                ChoiceChip(stringResource(R.string.routinesscreen_all_except), allBut, { room = ALL })
                 for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights && it != ALL })).distinct()) ChoiceChip(r, room == r, { room = r; except = emptyList() })
             }
             if (allBut) {
                 // Several rooms may be left out: each chip turns on and off on its own.
-                Text("Leave out", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.routinesscreen_leave_out), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (r in (rooms + except).distinct()) ChoiceChip(r, r in except, { except = if (r in except) except - r else except + r })
                 }
-                Note(if (except.isEmpty()) "Nothing left out yet: every light." else "Every light except ${except.joinToString(" and ")}.")
+                Note(
+                    if (except.isEmpty()) stringResource(R.string.routinesscreen_nothing_left_out)
+                    else stringResource(R.string.routinesscreen_every_light_except, except.joinToString(stringResource(R.string.routinesscreen_and))),
+                )
             } else if (lights.isNotEmpty()) {
-                Text("Or one light", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.routinesscreen_or_one_light), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { room = l; except = emptyList() })
                 }
@@ -299,51 +317,54 @@ private fun StepPicker(
             StepKind.ROOM -> {
                 roomChips()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceChip("On", on, { on = true })
-                    ChoiceChip("Off", !on, { on = false })
+                    ChoiceChip(stringResource(R.string.routinesscreen_on), on, { on = true })
+                    ChoiceChip(stringResource(R.string.routinesscreen_off), !on, { on = false })
                 }
                 if (on) {
-                    Stepper("Brightness", brightness?.let { "$it%" } ?: "As it was",
+                    Stepper(stringResource(R.string.routinesscreen_brightness), brightness?.let { stringResource(R.string.routinesscreen_percent, it) } ?: stringResource(R.string.routinesscreen_as_it_was),
                         onMinus = { brightness = brightness?.let { if (it <= 10) null else it - 10 } },
                         onPlus = { brightness = ((brightness ?: 0) + 10).coerceAtMost(100) },
                         minusEnabled = brightness != null, plusEnabled = (brightness ?: 0) < 100)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        for ((key, label) in listOf(null to "Tone as it was", "warm" to "Warm", "neutral" to "Neutral", "cool" to "Cool", "daylight" to "Daylight")) {
-                            ChoiceChip(label, white == key, { white = key })
+                        for ((key, label) in listOf(
+                            null to R.string.routinesscreen_tone_as_it_was, "warm" to R.string.routinesscreen_warm, "neutral" to R.string.routinesscreen_neutral,
+                            "cool" to R.string.routinesscreen_cool, "daylight" to R.string.routinesscreen_daylight,
+                        )) {
+                            ChoiceChip(stringResource(label), white == key, { white = key })
                         }
                     }
                 }
             }
             StepKind.SCENE -> {
-                if (scenes.isEmpty() && scene == null) Note("No scenes have been found in the lights yet.")
+                if (scenes.isEmpty() && scene == null) Note(stringResource(R.string.routinesscreen_no_scenes))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (s in (scenes + listOfNotNull(scene)).distinct()) ChoiceChip(s, scene == s, { scene = s })
                 }
             }
             StepKind.FADE -> {
                 roomChips()
-                Text("Start from", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.routinesscreen_start_from), style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceChip("Current level", fromCurrent, { fromCurrent = true })
-                    ChoiceChip("A set level", !fromCurrent, { fromCurrent = false })
+                    ChoiceChip(stringResource(R.string.routinesscreen_current_level), fromCurrent, { fromCurrent = true })
+                    ChoiceChip(stringResource(R.string.routinesscreen_set_level), !fromCurrent, { fromCurrent = false })
                 }
-                if (fromCurrent) Note("Each light fades from where it is now. Lights that are off stay off.")
-                else Stepper("From", "$from%", { from = if (from <= 10) 1 else from - 10 }, { from = if (from == 1) 10 else (from + 10).coerceAtMost(100) }, from > 1, from < 100)
-                Stepper("To", if (to == 0) "Off" else "$to%", { to = (to - 10).coerceAtLeast(0) }, { to = (to + 10).coerceAtMost(100) }, to > 0, to < 100)
-                Stepper("Over", "$minutes min", { minutes = if (minutes <= 5) (minutes - 1).coerceAtLeast(1) else minutes - 5 }, { minutes = if (minutes < 5) minutes + 1 else (minutes + 5).coerceAtMost(120) }, minutes > 1, minutes < 120)
+                if (fromCurrent) Note(stringResource(R.string.routinesscreen_fade_from_current))
+                else Stepper(stringResource(R.string.routinesscreen_from), stringResource(R.string.routinesscreen_percent, from), { from = if (from <= 10) 1 else from - 10 }, { from = if (from == 1) 10 else (from + 10).coerceAtMost(100) }, from > 1, from < 100)
+                Stepper(stringResource(R.string.routinesscreen_to), if (to == 0) stringResource(R.string.routinesscreen_off) else stringResource(R.string.routinesscreen_percent, to), { to = (to - 10).coerceAtLeast(0) }, { to = (to + 10).coerceAtMost(100) }, to > 0, to < 100)
+                Stepper(stringResource(R.string.routinesscreen_over), pluralStringResource(R.plurals.routinesscreen_minutes_short, minutes, minutes), { minutes = if (minutes <= 5) (minutes - 1).coerceAtLeast(1) else minutes - 5 }, { minutes = if (minutes < 5) minutes + 1 else (minutes + 5).coerceAtMost(120) }, minutes > 1, minutes < 120)
             }
             StepKind.DND_ON -> {
-                Stepper("Hour", LocalClockFormat.current.hour(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
-                Stepper("Minute", "%02d".format(dndMinute), { dndMinute = (dndMinute + 55) % 60 / 5 * 5 }, { dndMinute = (dndMinute / 5 * 5 + 5) % 60 })
-                Note("The tablet stays quiet until ${RoutineText.clock(dndHour, dndMinute)}. Alarms and timers still ring. It ends earlier when an alarm rings or a routine turns it off.")
+                Stepper(stringResource(R.string.routinesscreen_hour), LocalClockFormat.current.hour(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
+                Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(dndMinute), { dndMinute = (dndMinute + 55) % 60 / 5 * 5 }, { dndMinute = (dndMinute / 5 * 5 + 5) % 60 })
+                Note(stringResource(R.string.routinesscreen_dnd_note, RoutineText.clock(dndHour, dndMinute)))
                 dndAccess()
             }
-            StepKind.DND_OFF -> Note("Ends the Do Not Disturb a routine turned on. If someone turned it on by hand, it stays on.")
+            StepKind.DND_OFF -> Note(stringResource(R.string.routinesscreen_dnd_off_note))
             StepKind.ALL_OFF, StepKind.TV_OFF -> {}
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val ready = kind != StepKind.SCENE || scene != null
-            BigButton(if (initial == null) "Add this step" else "Keep this step", enabled = ready) {
+            BigButton(stringResource(if (initial == null) R.string.routinesscreen_add_this_step else R.string.routinesscreen_keep_this_step), enabled = ready) {
                 val leftOut = if (room == ALL) except else emptyList()
                 onDone(
                     when (kind) {
@@ -357,7 +378,7 @@ private fun StepPicker(
                     },
                 )
             }
-            QuietButton("Cancel", onClick = onCancel)
+            QuietButton(stringResource(R.string.routinesscreen_cancel), onClick = onCancel)
         }
     }
 }
@@ -371,7 +392,7 @@ private fun TriggerPicker(graph: AppGraph, draft: Routine, onChange: (Routine) -
     fun set(t: RoutineTrigger?) = onChange(draft.copy(triggers = listOfNotNull(t)))
     val kind = if (trigger == null && choosingSwitch) TriggerKind.SWITCH else kindOf(trigger)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (k in TriggerKind.entries) ChoiceChip(k.label, kind == k, {
+        for (k in TriggerKind.entries) ChoiceChip(stringResource(k.label), kind == k, {
             if (k != kind) {
                 if (kind == TriggerKind.SWITCH) graph.routines.stopListening()
                 choosingSwitch = k == TriggerKind.SWITCH
@@ -389,24 +410,28 @@ private fun TriggerPicker(graph: AppGraph, draft: Routine, onChange: (Routine) -
     }
     when (trigger) {
         null -> if (kind == TriggerKind.SWITCH) SwitchBinder(graph, null) { set(it) }
-        else Note("Runs only when you say one of its phrases or ask for it by name.")
+        else Note(stringResource(R.string.routinesscreen_voice_only_note))
         is RoutineTrigger.AtTime -> {
-            Stepper("Hour", LocalClockFormat.current.hour(trigger.hour), { set(trigger.copy(hour = (trigger.hour + 23) % 24)) }, { set(trigger.copy(hour = (trigger.hour + 1) % 24)) })
-            Stepper("Minute", "%02d".format(trigger.minute), { set(trigger.copy(minute = (trigger.minute + 55) % 60 / 5 * 5)) }, { set(trigger.copy(minute = (trigger.minute / 5 * 5 + 5) % 60)) })
+            Stepper(stringResource(R.string.routinesscreen_hour), LocalClockFormat.current.hour(trigger.hour), { set(trigger.copy(hour = (trigger.hour + 23) % 24)) }, { set(trigger.copy(hour = (trigger.hour + 1) % 24)) })
+            Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(trigger.minute), { set(trigger.copy(minute = (trigger.minute + 55) % 60 / 5 * 5)) }, { set(trigger.copy(minute = (trigger.minute / 5 * 5 + 5) % 60)) })
             DayChips(trigger.days) { set(trigger.copy(days = it)) }
         }
         is RoutineTrigger.Sun -> {
-            Stepper("Offset", RoutineText.offset(trigger.event, trigger.offsetMinutes),
+            Stepper(stringResource(R.string.routinesscreen_offset), RoutineText.offset(trigger.event, trigger.offsetMinutes),
                 { set(trigger.copy(offsetMinutes = (trigger.offsetMinutes - 5).coerceAtLeast(-180))) },
                 { set(trigger.copy(offsetMinutes = (trigger.offsetMinutes + 5).coerceAtMost(180))) })
             DayChips(trigger.days) { set(trigger.copy(days = it)) }
             val location = graph.settings.settings.collectAsStateWithLifecycle().value.home.latitude
-            if (location == null) Problem("Sunrise and sunset need the weather location (This tablet → Weather).")
+            if (location == null) Problem(stringResource(R.string.routinesscreen_needs_location))
         }
         is RoutineTrigger.WallSwitch -> SwitchBinder(graph, trigger) { set(it) }
     }
     if (draft.steps.any { it is RoutineStep.Fade } && (trigger is RoutineTrigger.AtTime || trigger is RoutineTrigger.Sun)) {
-        ToggleRow("Finish the fade at this time", draft.fadeEndsAtTrigger, if (draft.fadeEndsAtTrigger) "It starts ${draft.leadMinutes} minutes earlier, so the light is fully up on time." else "The fade starts at this time.") {
+        ToggleRow(
+            stringResource(R.string.routinesscreen_finish_fade),
+            draft.fadeEndsAtTrigger,
+            if (draft.fadeEndsAtTrigger) pluralStringResource(R.plurals.routinesscreen_starts_earlier, draft.leadMinutes, draft.leadMinutes) else stringResource(R.string.routinesscreen_fade_starts_now),
+        ) {
             onChange(draft.copy(fadeEndsAtTrigger = it))
         }
     }
@@ -419,8 +444,8 @@ private fun DayChips(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
         for (d in 1..7) ChoiceChip(RoutineText.dayName(d), d in days, { onChange(if (d in days) days - d else days + d) })
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((label, set) in listOf("Every day" to RoutineTrigger.EVERY_DAY, "Weekdays" to RoutineTrigger.WEEKDAYS, "Weekends" to RoutineTrigger.WEEKENDS)) {
-            ChoiceChip(label, days == set, { onChange(set) })
+        for ((label, set) in listOf(R.string.routinesscreen_every_day to RoutineTrigger.EVERY_DAY, R.string.routinesscreen_weekdays to RoutineTrigger.WEEKDAYS, R.string.routinesscreen_weekends to RoutineTrigger.WEEKENDS)) {
+            ChoiceChip(stringResource(label), days == set, { onChange(set) })
         }
     }
 }
@@ -436,23 +461,23 @@ private fun SwitchBinder(graph: AppGraph, bound: RoutineTrigger.WallSwitch?, onB
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.ListeningFill).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Press the button on the wall switch now", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
-                Text("Listening for ${b.secondsLeft} more seconds. A short press and holding the button are told apart.", style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+                Text(stringResource(R.string.routinesscreen_press_now_title), style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
+                Text(pluralStringResource(R.plurals.routinesscreen_listening_for, b.secondsLeft, b.secondsLeft), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
                 LinearProgressIndicator(progress = { b.secondsLeft / 30f }, modifier = Modifier.fillMaxWidth(), color = Ink.Assistant)
-                QuietButton("Stop listening") { graph.routines.stopListening() }
+                QuietButton(stringResource(R.string.routinesscreen_stop_listening)) { graph.routines.stopListening() }
             }
         }
         else -> {
             if (bound != null) {
-                Text("Heard: ${bound.unitName}, button ${bound.button}", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.routinesscreen_heard_button, bound.unitName, bound.button), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceChip("Short press", bound.action == RoutineTrigger.SHORT_PRESS, { onBind(bound.copy(action = RoutineTrigger.SHORT_PRESS)) })
-                    ChoiceChip("Hold", bound.action == RoutineTrigger.LONG_PRESS, { onBind(bound.copy(action = RoutineTrigger.LONG_PRESS)) })
+                    ChoiceChip(stringResource(R.string.routinesscreen_short_press), bound.action == RoutineTrigger.SHORT_PRESS, { onBind(bound.copy(action = RoutineTrigger.SHORT_PRESS)) })
+                    ChoiceChip(stringResource(R.string.routinesscreen_hold), bound.action == RoutineTrigger.LONG_PRESS, { onBind(bound.copy(action = RoutineTrigger.LONG_PRESS)) })
                 }
             }
-            if (b == ButtonBinding.NothingHeard) Problem("No button press reached the tablet in 30 seconds. Check that the lights are connected; Settings → Your home → Lights lists every press that arrives.")
-            QuietButton(if (bound == null) "Press the button now" else "Choose another button") { graph.routines.listenForButton() }
-            Note("The button keeps doing whatever it does in the Casambi app as well.")
+            if (b == ButtonBinding.NothingHeard) Problem(stringResource(R.string.routinesscreen_nothing_heard))
+            QuietButton(stringResource(if (bound == null) R.string.routinesscreen_press_now else R.string.routinesscreen_choose_another)) { graph.routines.listenForButton() }
+            Note(stringResource(R.string.routinesscreen_button_keeps_working))
         }
     }
 }
@@ -478,11 +503,17 @@ fun DndAccessRow(graph: AppGraph, always: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Allow Do Not Disturb access", style = MaterialTheme.typography.titleMedium)
-            val who = if (always) "This step" else routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name ?: "A routine"
-            Note("$who turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.")
+            Text(stringResource(R.string.routinesscreen_allow_dnd), style = MaterialTheme.typography.titleMedium)
+            val named = routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name
+            Note(
+                when {
+                    always -> stringResource(R.string.routinesscreen_dnd_why_step)
+                    named != null -> stringResource(R.string.routinesscreen_dnd_why_named, named)
+                    else -> stringResource(R.string.routinesscreen_dnd_why_a_routine)
+                },
+            )
         }
-        BigButton("Allow") { AndroidDnd.openAccessSettings(context) }
+        BigButton(stringResource(R.string.routinesscreen_allow)) { AndroidDnd.openAccessSettings(context) }
     }
 }
 
@@ -499,7 +530,7 @@ fun rememberDndRequest(graph: AppGraph): String? {
         onPauseOrDispose {}
     }
     if (granted || !graph.routines.usesDoNotDisturb(routines)) return null
-    return routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name ?: "A routine"
+    return routines.firstOrNull { graph.routines.usesDoNotDisturb(listOf(it)) }?.name ?: stringResource(R.string.routinesscreen_a_routine)
 }
 
 /** Settings → Tablet & privacy: Do Not Disturb access as a value, or the button that asks for it. */
@@ -514,9 +545,9 @@ fun DndAccessValueRow(graph: AppGraph) {
     }
     val needed = graph.routines.usesDoNotDisturb(routines)
     when {
-        granted -> ValueRow("Do Not Disturb access", "Allowed", "Lets routines silence the tablet overnight.")
-        needed -> ValueRow("Do Not Disturb access", null, "A routine silences the tablet overnight.") { BigButton("Allow") { AndroidDnd.openAccessSettings(context) } }
-        else -> ValueRow("Do Not Disturb access", null, "Not needed by any routine yet.") { QuietButton("Allow") { AndroidDnd.openAccessSettings(context) } }
+        granted -> ValueRow(stringResource(R.string.routinesscreen_dnd_access), stringResource(R.string.routinesscreen_allowed), stringResource(R.string.routinesscreen_dnd_allowed_hint))
+        needed -> ValueRow(stringResource(R.string.routinesscreen_dnd_access), null, stringResource(R.string.routinesscreen_dnd_needed_hint)) { BigButton(stringResource(R.string.routinesscreen_allow)) { AndroidDnd.openAccessSettings(context) } }
+        else -> ValueRow(stringResource(R.string.routinesscreen_dnd_access), null, stringResource(R.string.routinesscreen_dnd_not_needed_hint)) { QuietButton(stringResource(R.string.routinesscreen_allow)) { AndroidDnd.openAccessSettings(context) } }
     }
 }
 
@@ -525,10 +556,10 @@ fun DndAccessValueRow(graph: AppGraph) {
 fun SwitchPressesSection(graph: AppGraph) {
     val presses by graph.routines.recentPresses.collectAsStateWithLifecycle()
     HorizontalDivider(color = Ink.Hairline)
-    SubHeading("Wall switches")
+    SubHeading(stringResource(R.string.routinesscreen_wall_switches))
     if (presses.isEmpty()) {
-        Note("No button presses have reached this tablet yet. Press one on a Casambi wall switch to check.")
-        MoreInfo("A press should appear here within a second. Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.")
+        Note(stringResource(R.string.routinesscreen_no_presses))
+        MoreInfo(stringResource(R.string.routinesscreen_no_presses_more))
         return
     }
     val clock = LocalClockFormat.current
@@ -543,7 +574,7 @@ private fun PressRow(p: SwitchPress, at: String) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(Modifier.size(12.dp).clip(CircleShape).background(Ink.Text))
-        Text("${p.unitName}, button ${p.button}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.routinesscreen_unit_button, p.unitName, p.button), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(PressClassifier.describe(p.action), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
         Text(at, style = MaterialTheme.typography.bodyMedium)
     }

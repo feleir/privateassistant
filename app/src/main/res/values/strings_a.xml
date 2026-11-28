@@ -1,0 +1,681 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Screen text (i18n step 0.3), one of several files so that parallel work does not conflict; strings.xml holds the
+    app's name. Keys start with the file that uses them. Spoken replies are not here: they go to the replies catalogue
+    (0.4). Keep the typographic characters as they are: ’ … — · “ ”.
+-->
+<resources>
+    <!-- ui/Setup.kt: the pieces of setup, each both a first-run step and a page of Settings -->
+    <string name="setup_open_tablet_settings">Open tablet settings</string>
+    <string name="setup_blocked_bluetooth">Bluetooth is blocked for this app. Allow it in the tablet\'s settings.</string>
+    <string name="setup_blocked_microphone">The microphone is blocked for this app. Allow it in the tablet\'s settings.</string>
+    <string name="setup_blocked_notifications">Notifications is blocked for this app. Allow it in the tablet\'s settings.</string>
+    <string name="setup_blocked_location">Location is blocked for this app. Allow it in the tablet\'s settings.</string>
+    <string name="setup_connecting">Connecting…</string>
+    <string name="setup_cancel">Cancel</string>
+    <string name="setup_remove">Remove</string>
+    <string name="setup_download">Download</string>
+    <string name="setup_on">On</string>
+    <string name="setup_off">Off</string>
+    <!-- The value of the Home screen and Assistant rows when this app holds the role. -->
+    <string name="setup_this_app">This app</string>
+
+    <!-- Lights -->
+    <!-- The network's name until Casambi gives it one. -->
+    <string name="setup_lights_network">Casambi network</string>
+    <plurals name="setup_lights_connected">
+        <item quantity="one">Connected · %1$d light</item>
+        <item quantity="other">Connected · %1$d lights</item>
+    </plurals>
+    <string name="setup_lights_not_connected">Not connected. Trying again automatically.</string>
+    <string name="setup_lights_bluetooth_removed">Bluetooth permission was removed.</string>
+    <string name="setup_lights_allow_bluetooth">Allow Bluetooth</string>
+    <string name="setup_lights_bluetooth_off">Bluetooth is turned off on this tablet.</string>
+    <string name="setup_lights_bluetooth_settings">Open Bluetooth settings</string>
+    <string name="setup_lights_no_signal_from">No signal from:</string>
+    <!-- %1$s: a light's name; %2$s: its room. -->
+    <string name="setup_lights_light_in_room">%1$s (%2$s)</string>
+    <string name="setup_lights_no_signal_note">A light with no signal usually has its wall switch off or has lost power.</string>
+    <string name="setup_lights_reconnect">Reconnect</string>
+    <string name="setup_lights_remove">Remove this network</string>
+    <!-- %1$s: the network's name. -->
+    <string name="setup_lights_remove_question">Remove %1$s? Its lights disappear from the tablet until you add it again.</string>
+    <string name="setup_lights_remove_question_unnamed">Remove this network? Its lights disappear from the tablet until you add it again.</string>
+    <string name="setup_lights_intro">The tablet talks to your lights directly over Bluetooth. The internet is used once, to fetch the network\'s keys from Casambi.</string>
+    <string name="setup_lights_allow_bluetooth_to_find">Allow Bluetooth to find lights</string>
+    <string name="setup_lights_bluetooth_off_cannot_find">Bluetooth is turned off on this tablet. Lights can\'t be found until it is on.</string>
+    <string name="setup_lights_found_one">Found one network nearby.</string>
+    <!-- Shown for two or more: one is setup_lights_found_one. -->
+    <plurals name="setup_lights_found">
+        <item quantity="one">Found %1$d Casambi light nearby. Choose one and enter its network\'s password: the network\'s name shows once it is accepted.</item>
+        <item quantity="other">Found %1$d Casambi lights nearby. Choose one and enter its network\'s password: the network\'s name shows once it is accepted.</item>
+    </plurals>
+    <string name="setup_lights_looking">Looking for lights nearby…</string>
+    <string name="setup_lights_none_found">No Casambi network found nearby. Move the tablet closer to a light.</string>
+    <string name="setup_lights_search_again">Search again</string>
+    <string name="setup_lights_password">Network password (from the Casambi app)</string>
+    <string name="setup_lights_add_network">Add network</string>
+
+    <!-- TV -->
+    <!-- The TV's name until it gives one. -->
+    <string name="setup_tv">TV</string>
+    <string name="setup_tv_connected">Connected</string>
+    <string name="setup_tv_refused">The TV no longer accepts this tablet.</string>
+    <string name="setup_tv_not_answering">Not answering. Trying again automatically.</string>
+    <string name="setup_tv_remove">Remove this TV</string>
+    <!-- %1$s: the TV's name. -->
+    <string name="setup_tv_remove_question">Remove %1$s? You will need its on-screen code to pair again.</string>
+    <string name="setup_tv_remove_question_unnamed">Remove this TV? You will need its on-screen code to pair again.</string>
+    <string name="setup_tv_intro">Works with Android TV and Google TV boxes on the same Wi-Fi. The TV must be on.</string>
+    <string name="setup_tv_enter_code">Enter the code shown on the TV.</string>
+    <string name="setup_tv_code">Code</string>
+    <string name="setup_tv_pair">Pair</string>
+    <string name="setup_tv_none_found">No TV found on the network.</string>
+    <string name="setup_tv_looking">Looking for TVs on the network…</string>
+    <string name="setup_tv_address">TV\'s network address, e.g. 192.168.1.40</string>
+    <string name="setup_tv_enter_address">Enter its address instead</string>
+
+    <!-- Voice -->
+    <string name="setup_voice_intro">Speech is recognised on this tablet. No audio or transcript is stored or leaves it.</string>
+    <string name="setup_voice_assistant">Voice assistant</string>
+    <string name="setup_voice_off_short">Off. Touch and typing still work.</string>
+    <string name="setup_voice_off">Voice is off. Touch and typing work without it.</string>
+    <string name="setup_voice_turn_on">Turn on voice</string>
+    <string name="setup_voice_needs_mic_short">Needs the microphone.</string>
+    <string name="setup_voice_ready_short">Ready. Speech stays on this tablet.</string>
+    <string name="setup_voice_not_working">Not working right now.</string>
+    <string name="setup_voice_getting_ready_short">Getting ready…</string>
+    <string name="setup_voice_needs_models_short">Needs speech models.</string>
+    <string name="setup_voice_needs_mic">Voice needs the microphone.</string>
+    <string name="setup_voice_allow_mic">Allow the microphone</string>
+    <string name="setup_voice_notifications_short">Allow notifications so voice keeps working while another app is open.</string>
+    <string name="setup_voice_notifications">Android shows a small “assistant is listening” notice while voice is on. Allow notifications so voice keeps working when another app is open.</string>
+    <string name="setup_voice_allow_notifications">Allow notifications</string>
+    <string name="setup_voice_ready">Voice is ready. Nothing needs downloading.</string>
+    <string name="setup_voice_getting_ready">Getting voice ready…</string>
+    <!-- %1$d: megabytes downloaded so far; %2$d: megabytes in all. -->
+    <string name="setup_voice_downloading">Downloading speech models: %1$d of %2$d MB</string>
+    <string name="setup_voice_downloading_note">This continues in the background. Voice starts by itself when it finishes.</string>
+    <!-- %1$s: why it stopped, from the downloader. -->
+    <string name="setup_voice_download_stopped">The download stopped: %1$s</string>
+    <!-- %1$d: megabytes. -->
+    <string name="setup_voice_needs_models">Voice needs speech models: %1$d MB, downloaded once.</string>
+    <string name="setup_voice_retry_download">Try the download again</string>
+    <string name="setup_voice_download">Download %1$d MB</string>
+
+    <!-- Wake phrase -->
+    <string name="setup_wake_use_phrase">Use this phrase</string>
+    <string name="setup_wake_letters_only">Use letters and spaces only.</string>
+    <string name="setup_wake_any_phrase">Any English phrase works; longer ones are heard more reliably.</string>
+    <string name="setup_wake_sensitivity">Sensitivity</string>
+    <string name="setup_wake_strict">Strict</string>
+    <string name="setup_wake_sensitive">Sensitive</string>
+    <string name="setup_wake_sensitivity_note">More sensitive hears you from further away, and wakes by mistake more often.</string>
+
+    <!-- Speech recognition. "Moonshine" is the recogniser's product name and stays as it is. -->
+    <string name="setup_speech_android_short">Android on-device</string>
+    <string name="setup_speech_recognition">Speech recognition</string>
+    <string name="setup_speech_android">Android on-device (recommended if available)</string>
+    <string name="setup_speech_moonshine">Moonshine (open source)</string>
+    <string name="setup_speech_both_local">Both recognise your words on this tablet. No audio is sent anywhere.</string>
+    <string name="setup_speech_ready">Android\'s recogniser is ready; Moonshine steps in if it ever fails.</string>
+    <string name="setup_speech_checking">Checking Android\'s recogniser…</string>
+    <string name="setup_speech_unknown">Android doesn\'t say whether it is ready; Moonshine steps in when it fails.</string>
+    <string name="setup_speech_downloading">Android is downloading its English speech pack. Moonshine is used until then.</string>
+    <string name="setup_speech_pack">Android\'s English speech pack</string>
+    <string name="setup_speech_pack_hint">Downloaded once from Google; no audio is sent. Moonshine until then.</string>
+    <string name="setup_speech_not_supported">Android\'s recogniser here has no English, so Moonshine is used.</string>
+    <string name="setup_speech_not_available">This tablet has no on-device recogniser from Android, so Moonshine is used.</string>
+
+    <!-- Units -->
+    <string name="setup_units_metric">Metric (250 ml cup, grams, °C)</string>
+    <string name="setup_units_us">US (240 ml cup, ounces, °F)</string>
+    <string name="setup_units_metric_short">Metric</string>
+    <string name="setup_units_us_short">US</string>
+    <string name="setup_units_note">Used for the weather, and for cups, oven temperatures and weights in the assistant\'s answers. A unit you name, as in “350 Fahrenheit in Celsius”, is always used.</string>
+
+    <!-- Looking things up -->
+    <string name="setup_lookup_intro">The assistant can answer a general question, such as “how tall is Everest?”, by looking it up on Wikipedia.</string>
+    <string name="setup_lookup_on_means">On: only the words of your question are sent over the internet to Wikipedia, never your name or anything about your home, and the answer is read from the article.</string>
+    <string name="setup_lookup_off_means">Off: the assistant says it can\'t look things up, and nothing leaves the tablet.</string>
+    <string name="setup_lookup_note">Lights, the TV, timers and lists never depend on this. You can change it later in Settings → Tablet &amp; privacy → Privacy.</string>
+    <!-- The switch for general questions by lookup: Settings → Tablet & privacy → Privacy, and the wizard's step. -->
+    <string name="setup_look_up_online_title">Look things up online</string>
+    <string name="setup_look_up_online_hint">Answers general questions from Wikipedia. Only the words of the question are sent, never names or home details. Off: nothing leaves the tablet.</string>
+
+    <!-- Weather -->
+    <string name="setup_weather_no_location">No location yet.</string>
+    <!-- %1$s: the town. -->
+    <string name="setup_weather_shown_for_guessed">Weather is shown for %1$s, guessed from the tablet\'s time zone.</string>
+    <string name="setup_weather_shown_for">Weather is shown for %1$s.</string>
+    <string name="setup_weather_intro">To get a forecast, the position of your town is sent to the weather service (Open-Meteo). A town you type is also sent there once, to look up where it is.</string>
+    <string name="setup_weather_town">Town or city</string>
+    <string name="setup_weather_use_town">Use this town</string>
+    <string name="setup_weather_unreachable">Couldn\'t reach the weather service. Check the internet connection.</string>
+    <string name="setup_weather_not_found">Couldn\'t find that place.</string>
+    <string name="setup_weather_use_tablet_location">Use this tablet\'s location instead</string>
+    <string name="setup_weather_approximate">Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet\'s own location service, run by Amazon or Google, which may use nearby Wi-Fi networks.</string>
+    <!-- %1$s: setup_weather_approximate. -->
+    <string name="setup_weather_more_info">The position of your town is sent to the weather service (Open-Meteo); a town you type is sent there once, to look up where it is. %1$s</string>
+
+    <!-- Home screen. “Home” is this app's name in Android's lists (app_name). -->
+    <string name="setup_home_by_hand">This tablet did not open its home-app setting. Open the tablet\'s Settings, then Apps, Default apps, Home app, and choose “Home”.</string>
+    <string name="setup_home_is_home">This app is the tablet\'s home screen.</string>
+    <string name="setup_home_is_home_note">To check, press the tablet\'s Home button: the dashboard should come back. If another home screen appears instead, the tablet has overridden the choice; set it again here.</string>
+    <string name="setup_home_make_why">Make this the home screen so the tablet always returns here, also after a restart.</string>
+    <string name="setup_home_make_how">Android asks whether to use “Home” as the home app, or opens its list of home apps to choose it from. Your other apps stay available under Apps.</string>
+    <string name="setup_home_make">Make this the home screen</string>
+    <string name="setup_home_row">Home screen</string>
+    <string name="setup_home_row_is_home">The Home button always comes back here.</string>
+    <string name="setup_home_row_other">Another app. Voice can\'t start after a restart.</string>
+
+    <!-- The tablet's assistant -->
+    <string name="setup_assistant_by_hand">This tablet did not open its assistant setting. Open the tablet\'s Settings, then Apps, Default apps, Digital assistant app, and choose “Home”.</string>
+    <string name="setup_assistant_why">As the tablet\'s assistant, pressing and holding Home (or the assist gesture) opens this assistant listening, and after an update or a restart the wake phrase comes back without the screen coming on.</string>
+    <string name="setup_assistant_how">Android opens its “Digital assistant app” setting: choose “Home” there. Only one app can be the assistant.</string>
+    <string name="setup_assistant_title">The tablet\'s assistant</string>
+    <string name="setup_assistant_is_assistant">This app is the tablet\'s assistant.</string>
+    <string name="setup_assistant_is_assistant_note">To check, press and hold Home: the assistant should start listening.</string>
+    <string name="setup_assistant_make">Make this the tablet\'s assistant</string>
+    <string name="setup_assistant_row">Assistant</string>
+    <string name="setup_assistant_row_bound">Press and hold Home to talk.</string>
+    <string name="setup_assistant_row_not_bound">Android has not started its assistant service yet.</string>
+    <string name="setup_assistant_row_other">Competes for the microphone.</string>
+    <string name="setup_assistant_row_none">None. Voice may need the screen after a restart.</string>
+    <!-- %1$s: the other assistant app's name. -->
+    <string name="setup_assistant_other_holder">%1$s is the tablet\'s assistant. It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed. Make this the assistant, or turn off %1$s\'s hands-free setting.</string>
+    <string name="setup_assistant_other_hotword">Another app is listening for its own wake word right now, sharing the microphone with this app. Turn off its hands-free setting.</string>
+
+    <!-- The privacy statement: the wizard's first step and Settings → Tablet & privacy → Privacy. %1$s: setup_look_up_online_title. -->
+    <string name="setup_privacy_statement">What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, except while “%1$s” is on: then the words of a general question you ask, and nothing else, are sent to Wikipedia. There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. With “What\'s playing” on (Settings → TV), the tablet also reads whether the TV is playing or paused, over the TV\'s debugging connection on your home network: it reads only that, and nothing leaves the house. A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, and “use this tablet\'s location” goes through the tablet\'s own location service, run by Amazon or Google. The tablet\'s own software, including Alexa, sends its own data whatever this app does; turn off Alexa hands-free in the tablet\'s settings.</string>
+
+    <!-- ui/Onboarding.kt: the first-run steps -->
+    <string name="onboarding_step_welcome">Welcome</string>
+    <string name="onboarding_step_lights">Lights</string>
+    <string name="onboarding_step_tv">TV</string>
+    <string name="onboarding_step_voice">Voice</string>
+    <string name="onboarding_step_lookup">Looking things up</string>
+    <string name="onboarding_step_weather">Weather</string>
+    <string name="onboarding_step_home_screen">Home screen</string>
+    <string name="onboarding_step_ready">Ready</string>
+    <!-- %1$d: this step; %2$d: how many steps; %3$s: the step's name. -->
+    <string name="onboarding_step_of">Step %1$d of %2$d · %3$s</string>
+    <string name="onboarding_welcome_title">A private assistant for your home</string>
+    <string name="onboarding_internet_used_for">The internet is used only for:</string>
+    <string name="onboarding_internet_weather">Weather, for your town, and for any place you ask about (“weather in Paris” sends “Paris” to Open-Meteo)</string>
+    <!-- %1$s: the default news publisher's name. -->
+    <string name="onboarding_internet_news">News headlines when you ask for them (%1$s unless you pick another in Settings)</string>
+    <string name="onboarding_internet_casambi">Casambi, once, to fetch your lights\' keys</string>
+    <!-- %1$s: the switch's title, setup_look_up_online_title. -->
+    <string name="onboarding_internet_lookup">General questions, looked up on Wikipedia, only while “%1$s” is on (a later step asks)</string>
+    <string name="onboarding_internet_downloads">Downloads you start yourself, such as a more accurate speech model</string>
+    <string name="onboarding_internet_updates">Checking for updates, only when you press that button (GitHub)</string>
+    <string name="onboarding_welcome_note">Setup takes a few minutes. You can skip any step and come back to it in Settings.</string>
+    <string name="onboarding_lights_title">Find your lights</string>
+    <string name="onboarding_tv_title">Pair your TV</string>
+    <string name="onboarding_voice_title">Talk to it, or don\'t</string>
+    <string name="onboarding_units">Units</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_not_done">Not done</string>
+    <string name="onboarding_ready_note">Anything left can be finished later in Settings.</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_start">Start</string>
+    <string name="onboarding_go_to_dashboard">Go to the dashboard</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_skip">Skip for now</string>
+
+    <!-- ui/SettingsTechnical.kt: Settings → Tablet & privacy → Privacy, Downloads and Advanced -->
+    <string name="settingstech_what_uses_internet">What uses the internet</string>
+    <string name="settingstech_internet_weather">Weather: the position of your town, its name if you typed one, and the name of any place you ask about, such as “weather in Paris”</string>
+    <!-- %1$s: the news publisher's name, or settingstech_feed_you_entered. -->
+    <string name="settingstech_internet_news">News headlines: %1$s, chosen under Advanced. Fetched only when you ask for the news</string>
+    <string name="settingstech_feed_you_entered">the feed you entered</string>
+    <!-- In place of the list of addresses, when there are none. -->
+    <string name="settingstech_hosts_none">none</string>
+    <!-- %1$s: the switch's title, setup_look_up_online_title; %2$s: settingstech_on or settingstech_off. -->
+    <string name="settingstech_internet_lookup">General questions, only with “%1$s” on (%2$s): the words of the question, nothing about you or your home</string>
+    <string name="settingstech_on">on</string>
+    <string name="settingstech_off">off</string>
+    <string name="settingstech_internet_lights">Lights: once, when a Casambi network is added, to fetch its keys</string>
+    <string name="settingstech_internet_downloads">Downloads you start: speech models, voice, the reply model</string>
+    <string name="settingstech_internet_downloads_where">github.com, huggingface.co and the download servers they hand over to</string>
+    <!-- %1$s: the GitHub repository, owner/name. -->
+    <string name="settingstech_internet_updates">Check for updates: only when you press the button under Advanced. Asks for the latest release of %1$s</string>
+    <string name="settingstech_internet_location">“Use this tablet\'s location”: Android\'s own location service, run by Amazon or Google, not this app</string>
+    <string name="settingstech_internet_location_where">the tablet\'s operating system</string>
+    <string name="settingstech_refused_note">Weather and news requests are refused by the app itself unless they go to the addresses above. While the microphone is in use, the bar at the bottom of every screen says “Mic on”, and Android shows its own indicator.</string>
+    <string name="settingstech_home_network_only">On your home network only</string>
+    <!-- %1$s: settingstech_on or settingstech_off, whether "What's playing" is on. -->
+    <string name="settingstech_home_network">The TV remote talks to the TV over Wi-Fi. “What\'s playing” (Settings → TV, %1$s) uses the TV\'s debugging connection to run one command, which lists what is playing or paused; it cannot send keys or change anything on the TV, and what it reads stays on this tablet.</string>
+    <!-- settingstech_home_network, and a sentence on TV sound once a Samsung TV is paired. -->
+    <string name="settingstech_home_network_samsung">The TV remote talks to the TV over Wi-Fi. “What\'s playing” (Settings → TV, %1$s) uses the TV\'s debugging connection to run one command, which lists what is playing or paused; it cannot send keys or change anything on the TV, and what it reads stays on this tablet. TV sound (Settings → TV) sends volume and mute to the Samsung TV and reads its volume, over Wi-Fi; to find it when its address changes, it asks the Wi-Fi which Samsung TVs are there.</string>
+    <string name="settingstech_tablet_itself">The tablet itself</string>
+    <string name="settingstech_tablet_software">The tablet\'s own software, from Amazon and including Alexa, sends its own data independently of this app, and this app cannot stop it. Turn off Alexa hands-free in the tablet\'s settings so it is not also listening.</string>
+    <string name="settingstech_no_backups">Nothing from this app is included in the tablet\'s backups or copied to a new device.</string>
+
+    <string name="settingstech_language_model">Language model</string>
+    <string name="settingstech_veto">Only act on lights and scenes you named</string>
+    <string name="settingstech_veto_hint">Stops it guessing which lights you meant; it may ask for the room.</string>
+    <string name="settingstech_talker">Word replies with the talker</string>
+    <string name="settingstech_talker_hint">Joins the tools\' own sentences into a natural reply, about a second later. Needs the talker model download.</string>
+
+    <string name="settingstech_news_feed">News feed</string>
+    <string name="settingstech_custom_address">Custom address…</string>
+    <string name="settingstech_feed_address">Feed address (RSS or Atom, https)</string>
+    <string name="settingstech_save_feed">Save feed</string>
+    <string name="settingstech_feed_note">Headlines are fetched from the feed only when you ask for the news.</string>
+
+    <string name="settingstech_check_updates">Check for updates</string>
+    <!-- %1$s: the installed version's name; %2$d: its version code. -->
+    <string name="settingstech_version">Version %1$s (%2$d). Asks GitHub only when you press the button; nothing installs by itself.</string>
+    <string name="settingstech_repository">GitHub repository (owner/name)</string>
+    <string name="settingstech_checking">Checking…</string>
+    <string name="settingstech_use_default">Use the default</string>
+    <!-- %1$s: the newer release's version. -->
+    <string name="settingstech_newer">Version %1$s is available.</string>
+    <string name="settingstech_open_release">Open the release page</string>
+    <string name="settingstech_up_to_date">Up to date. The latest release is %1$s.</string>
+    <!-- %1$s: the GitHub repository asked, owner/name. -->
+    <string name="settingstech_no_release">GitHub found no release for %1$s. The repository may be private (this check cannot see private ones), misspelt, or have no releases yet.</string>
+
+    <!-- A download's size. -->
+    <string name="settingstech_size_gb">%1$.1f GB</string>
+    <string name="settingstech_size_mb">%1$d MB</string>
+    <string name="settingstech_all_installed">All installed</string>
+    <!-- %1$d: files installed; %2$d: files in all. -->
+    <string name="settingstech_some_installed">%1$d of %2$d installed</string>
+    <!-- Why importing a model file failed, when the chosen file cannot be read. -->
+    <string name="settingstech_cannot_open_file">Cannot open file</string>
+    <string name="settingstech_downloads_note">Fetched once from GitHub and Hugging Face, then used offline.</string>
+    <string name="settingstech_installed">Installed</string>
+    <string name="settingstech_stopped">Stopped</string>
+    <string name="settingstech_remove">Remove</string>
+    <!-- %1$s: the download's title, lowercased. -->
+    <string name="settingstech_remove_question">Remove %1$s? It can be downloaded again.</string>
+    <string name="settingstech_cancel">Cancel</string>
+    <string name="settingstech_from_file">From file</string>
+    <string name="settingstech_retry">Retry</string>
+    <string name="settingstech_download">Download</string>
+    <!-- %1$d: megabytes so far; %2$d: megabytes in all. -->
+    <string name="settingstech_mb_of">%1$d of %2$d MB</string>
+    <string name="settingstech_verifying">Checking the file…</string>
+    <string name="settingstech_unpacking">Unpacking…</string>
+    <string name="settingstech_starting">Starting…</string>
+
+    <string name="settingstech_sample_home">No devices are connected, so a sample home was used.</string>
+    <string name="settingstech_check_assistant">Check the assistant</string>
+    <string name="settingstech_check_assistant_note">About 230 test requests against a copy of your home; lights and the TV are not touched.</string>
+    <!-- %1$d: requests done; %2$d: requests in all. -->
+    <string name="settingstech_progress">%1$d of %2$d</string>
+    <string name="settingstech_stop">Stop</string>
+    <string name="settingstech_simple_only">Simple commands only</string>
+    <string name="settingstech_with_model">With the language model</string>
+    <string name="settingstech_install_model">Install the fast language model under Downloads to test it. That run takes a few minutes.</string>
+    <string name="settingstech_skip_command_model">Skip the command model</string>
+    <string name="settingstech_skip_command_model_hint">Every request goes to the language model. Takes much longer.</string>
+    <string name="settingstech_share_report">Share report</string>
+
+    <!-- ui/PinPad.kt: the PIN pad, the PIN gate and Settings → Tablet & privacy → PIN for Settings -->
+    <string name="pinpad_forgotten">Forgotten the PIN? In the tablet\'s own settings open Apps → Home → Storage → Clear data. That also removes the lights, the TV pairing and the rest of the setup.</string>
+    <!-- TalkBack: how many digits have been typed (never the digits). -->
+    <plurals name="pinpad_digits_entered">
+        <item quantity="one">%1$d digit entered</item>
+        <item quantity="other">%1$d digits entered</item>
+    </plurals>
+    <string name="pinpad_delete">Delete</string>
+    <string name="pinpad_ok">OK</string>
+    <plurals name="pinpad_too_many_tries">
+        <item quantity="one">Too many tries. Wait %1$d second.</item>
+        <item quantity="other">Too many tries. Wait %1$d seconds.</item>
+    </plurals>
+    <string name="pinpad_wrong">That is not the PIN. Try again.</string>
+    <!-- What the PIN gate opens when no other name is given; pinpad_enter_to_open's %1$s. -->
+    <string name="pinpad_what_settings">Settings</string>
+    <!-- %1$s: what the PIN opens, "Settings" or "Apps". -->
+    <string name="pinpad_enter_to_open">Enter the PIN to open %1$s</string>
+    <!-- %1$s: the confirming button's label, e.g. "Remove". The app lowercases the whole sentence and capitalises its first letter. -->
+    <string name="pinpad_enter_to">Enter the PIN to %1$s</string>
+    <string name="pinpad_cancel">Cancel</string>
+    <string name="pinpad_screen_lock">The tablet\'s screen lock protects Settings now; this PIN is used only without it.</string>
+    <string name="pinpad_screen_lock_pin_set">The tablet\'s screen lock protects Settings now; this PIN is used only without it. A PIN is set.</string>
+    <string name="pinpad_optional">Optional. Settings and Apps ask for it, then stay open for five minutes.</string>
+    <string name="pinpad_set">Set. Settings and Apps ask for it, then stay open for five minutes.</string>
+    <string name="pinpad_more_info">With a PIN, opening Settings or Apps and removing the lights, the TV or a download ask for it. A screen lock set in Android\'s settings does this instead, and keeps the dashboard usable over the lock screen: there only the dashboard, voice and alarms work.</string>
+    <string name="pinpad_saved">PIN saved.</string>
+    <string name="pinpad_set_a_pin">Set a PIN</string>
+    <string name="pinpad_change">Change PIN</string>
+    <string name="pinpad_remove_pin">Remove PIN</string>
+    <string name="pinpad_remove_question">Remove the PIN? Anyone at the tablet can then open Settings.</string>
+    <string name="pinpad_remove">Remove</string>
+    <string name="pinpad_choose">Choose a PIN of 4 to 8 digits</string>
+    <string name="pinpad_again">Type the same PIN again</string>
+    <string name="pinpad_different">The two PINs were different. Start again.</string>
+
+    <!-- ui/HeardList.kt: Settings → Voice → What I heard -->
+    <string name="heardlist_log_title">Keep a list of what I heard (on this tablet only)</string>
+    <!-- %1$d: how many requests the list keeps (HeardLog.MAX). -->
+    <plurals name="heardlist_log_hint">
+        <item quantity="one">The last %1$d request, to see how your voice is heard. Switching it off deletes the list.</item>
+        <item quantity="other">The last %1$d requests, to see how your voice is heard. Switching it off deletes the list.</item>
+    </plurals>
+    <string name="heardlist_nothing_yet">Nothing yet</string>
+    <plurals name="heardlist_requests">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
+    <!-- %1$s: the switch's title, heardlist_log_title. -->
+    <string name="heardlist_off">The list is off. Switch on “%1$s” on the Voice page.</string>
+    <string name="heardlist_intro">Newest first. It stays on this tablet: it is not backed up, and a diagnostics report has it only if you share it from here.</string>
+    <string name="heardlist_empty">Nothing yet. Say the wake phrase and a request.</string>
+    <string name="heardlist_clear">Clear the list</string>
+    <string name="heardlist_clear_question">Delete the list of what it heard?</string>
+    <string name="heardlist_delete">Delete</string>
+    <!-- %1$s: what the recogniser heard, as said. -->
+    <string name="heardlist_quoted">“%1$s”</string>
+    <string name="heardlist_follow_up">follow-up</string>
+    <!-- %1$s: the other things heard, a list of quoted sentences. -->
+    <string name="heardlist_also_heard">Also heard: %1$s</string>
+    <string name="heardlist_chosen_over">Chosen over: %1$s</string>
+    <string name="heardlist_nothing_recognised">Nothing recognised</string>
+    <string name="heardlist_preparing">Preparing…</string>
+    <string name="heardlist_share">Share diagnostics with this list</string>
+
+    <!-- ui/TeachWake.kt: Settings → Voice → Teach it your voice. The prompts during recording come from TeachUi. -->
+    <!-- %1$s: the wake phrase. -->
+    <string name="teachwake_quoted">“%1$s”</string>
+    <!-- %1$s: the quoted wake phrase (teachwake_quoted); %2$d: how many times it is said. -->
+    <plurals name="teachwake_intro">
+        <item quantity="one">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d time, then a few words. It takes about two minutes.</item>
+        <item quantity="other">If it doesn\'t wake when you say %1$s, teach it how you say it. You say the phrase %2$d times, then a few words. It takes about two minutes.</item>
+    </plurals>
+    <string name="teachwake_start">Start</string>
+    <string name="teachwake_teach_again">Teach it again</string>
+    <string name="teachwake_keep_recordings">Keep the recordings on this tablet</string>
+    <string name="teachwake_keep_recordings_hint">Teaching it again then adds to them. They never leave the tablet.</string>
+    <string name="teachwake_reset">Reset to standard</string>
+    <string name="teachwake_reset_question">Forget how you say it and listen only for the standard phrase?</string>
+    <string name="teachwake_reset_confirm">Reset</string>
+    <string name="teachwake_delete_recordings">Delete my recordings</string>
+    <string name="teachwake_delete_question">Delete your recordings? What it learnt from them stays.</string>
+    <string name="teachwake_delete">Delete</string>
+    <string name="teachwake_sensitivity_note">The Sensitivity slider under Wake phrase still works: it moves the bar up or down from what it learnt.</string>
+    <!-- %1$s: which take, as TeachUi writes it ("3 of 6"). -->
+    <string name="teachwake_take">Take %1$s</string>
+    <string name="teachwake_listening">Listening…</string>
+    <!-- TalkBack: the level bar while recording. -->
+    <string name="teachwake_loudness">How loud it hears you</string>
+    <string name="teachwake_tap_finished">Tap when you\'ve finished</string>
+    <string name="teachwake_speak_note">Speak from where you usually stand, in your normal voice. It stops by itself when you pause.</string>
+    <string name="teachwake_redo">Say the last one again</string>
+    <string name="teachwake_skip">Skip</string>
+    <string name="teachwake_stop">Stop</string>
+    <string name="teachwake_working">Working out how you say it…</string>
+    <string name="teachwake_working_note">This takes up to a minute. You can leave this page; it carries on.</string>
+    <string name="teachwake_done">Done</string>
+    <string name="teachwake_try_again">Try again</string>
+
+    <!-- ui/RoomEditor.kt: Settings → Rooms -->
+    <string name="roomeditor_no_lights">No lights yet. Once the lights are set up, their Casambi groups appear here as rooms.</string>
+    <string name="roomeditor_intro">Each room is a card on Home. Tick the lights that belong in a room; a light is in one room at a time. Saying a room\'s name works it too.</string>
+    <string name="roomeditor_hidden_from_home">Hidden from Home</string>
+    <string name="roomeditor_add_room">Add room</string>
+    <string name="roomeditor_hidden_note">Ticked lights are not shown on Home or the idle screen. They still answer to voice and routines, and “All lights off” still turns them off.</string>
+    <!-- %1$s: the room the light is in. -->
+    <string name="roomeditor_in_room">In %1$s</string>
+    <string name="roomeditor_in_room_hidden">In %1$s · Hidden from Home</string>
+    <string name="roomeditor_room_empty">No lights yet. Tick the ones that belong here; a room with no lights is not shown.</string>
+    <string name="roomeditor_room_hidden">Hidden from Home.</string>
+    <!-- %1$d: lights in the room (always more than %2$d); %2$d: how many of them are hidden from Home. -->
+    <plurals name="roomeditor_lights_some_hidden">
+        <item quantity="one">%1$d light, %2$d hidden from Home.</item>
+        <item quantity="other">%1$d lights, %2$d hidden from Home.</item>
+    </plurals>
+    <plurals name="roomeditor_lights_shown">
+        <item quantity="one">%1$d light, shown on Home.</item>
+        <item quantity="other">%1$d lights, shown on Home.</item>
+    </plurals>
+    <string name="roomeditor_room_name">Room name</string>
+    <string name="roomeditor_save">Save</string>
+    <string name="roomeditor_cancel">Cancel</string>
+    <string name="roomeditor_rename">Rename</string>
+    <string name="roomeditor_show_on_home">Show on Home</string>
+    <string name="roomeditor_hide_from_home">Hide from Home</string>
+    <string name="roomeditor_delete_room">Delete room</string>
+    <!-- %1$s: the room's name. -->
+    <string name="roomeditor_delete_question">Delete %1$s? Its lights go back to their Casambi groups.</string>
+    <string name="roomeditor_delete">Delete</string>
+    <string name="roomeditor_lights_in">Lights in %1$s</string>
+    <!-- %1$s: roomeditor_in_room or roomeditor_in_room_hidden. -->
+    <string name="roomeditor_no_group">%1$s · In no Casambi group: tick it in another room to move it</string>
+    <string name="roomeditor_add_a_room">Add a room</string>
+    <string name="roomeditor_add">Add</string>
+    <string name="roomeditor_then_tick">Then tick the lights that belong in it.</string>
+    <string name="roomeditor_own_card">Or give one light a card of its own</string>
+
+    <!-- ui/HomeScreen.kt: the dashboard (rooms, weather, timers, the TV strip) -->
+    <!-- TalkBack: the fault line's glyph. -->
+    <string name="homescreen_problem">Problem</string>
+    <string name="homescreen_weather_unavailable">Weather unavailable</string>
+    <string name="homescreen_show_forecast">Show the forecast</string>
+    <!-- A temperature: %1$d degrees. -->
+    <string name="homescreen_degrees">%1$d°</string>
+    <!-- Today's low and high: %1$d to %2$d degrees. -->
+    <string name="homescreen_degrees_range">%1$d–%2$d°</string>
+    <string name="homescreen_percent">%1$d%%</string>
+    <string name="homescreen_forecast">Forecast</string>
+    <string name="homescreen_today">Today</string>
+    <!-- The chance of rain, %1$d per cent. -->
+    <string name="homescreen_rain_chance">Rain %1$d%%</string>
+    <!-- A timer's name when it was given none. -->
+    <string name="homescreen_timer">Timer</string>
+    <string name="homescreen_stop">Stop</string>
+    <string name="homescreen_no_lights_on_home">No lights on Home</string>
+    <string name="homescreen_all_hidden">Every light is hidden from Home. Voice and routines still work them.</string>
+    <string name="homescreen_edit_rooms">Edit rooms</string>
+    <string name="homescreen_found_lights">Found your lights</string>
+    <string name="homescreen_lights_not_set_up">Lights aren\'t set up yet</string>
+    <!-- %1$s: the network's name as Bluetooth gives it. -->
+    <string name="homescreen_found_one">“%1$s” is nearby. Add it with the network password.</string>
+    <!-- Shown for two or more: one is homescreen_found_one. -->
+    <plurals name="homescreen_found_networks">
+        <item quantity="one">%1$d Casambi network is nearby.</item>
+        <item quantity="other">%1$d Casambi networks are nearby.</item>
+    </plurals>
+    <string name="homescreen_add_network">Add your Casambi network to control lights from here.</string>
+    <string name="homescreen_set_up_lights">Set up lights</string>
+    <string name="homescreen_tv">TV</string>
+    <string name="homescreen_turn_tv_on">Turn the TV on</string>
+    <string name="homescreen_lights_back_on">Turn lights back on</string>
+    <string name="homescreen_all_lights_off">All lights off</string>
+    <string name="homescreen_connecting">Connecting…</string>
+    <string name="homescreen_unavailable">Unavailable</string>
+    <string name="homescreen_turn_off">Turn off</string>
+    <string name="homescreen_turn_on">Turn on</string>
+    <!-- %1$s: a room's name. -->
+    <string name="homescreen_open">Open %1$s</string>
+    <string name="homescreen_tap_card_off">Tap the card to turn off</string>
+    <string name="homescreen_tap_on">Tap to turn on</string>
+    <!-- %1$s: a room's or a light's name. -->
+    <string name="homescreen_dim">Dim %1$s</string>
+    <string name="homescreen_brighten">Brighten %1$s</string>
+    <string name="homescreen_brightness">%1$s brightness</string>
+    <string name="homescreen_didnt_respond">Didn\'t respond</string>
+    <string name="homescreen_send_again">Send it again</string>
+    <!-- %1$s: a room's or a light's name. -->
+    <string name="homescreen_retry_name">Retry %1$s</string>
+    <string name="homescreen_retry">Retry</string>
+    <string name="homescreen_change_picture">Change this room\'s picture</string>
+    <!-- %1$s: the picture's name, from RoomIcons. -->
+    <string name="homescreen_picture">Picture: %1$s</string>
+    <string name="homescreen_choose_picture">Choose a picture for this room</string>
+    <string name="homescreen_use_icon">Use the %1$s icon</string>
+    <string name="homescreen_no_signal">No signal</string>
+    <string name="homescreen_off">Off</string>
+    <string name="homescreen_on">On</string>
+    <!-- White tones. -->
+    <string name="homescreen_warm">Warm</string>
+    <string name="homescreen_neutral">Neutral</string>
+    <string name="homescreen_cool">Cool</string>
+    <string name="homescreen_daylight">Daylight</string>
+    <string name="homescreen_not_paired">Not paired yet</string>
+    <string name="homescreen_pair_tv">Pair TV</string>
+    <string name="homescreen_not_answering">Not answering</string>
+    <string name="homescreen_checking">Checking…</string>
+    <string name="homescreen_muted">muted</string>
+    <string name="homescreen_play_or_pause">Play or pause</string>
+    <string name="homescreen_volume_down">Vol −</string>
+    <string name="homescreen_volume_up">Vol +</string>
+    <string name="homescreen_more">More</string>
+    <string name="homescreen_remote">Remote</string>
+    <string name="homescreen_turn_tv_off">Turn TV off</string>
+
+    <!-- ui/RoutinesScreen.kt: Settings → Routines, the routine editor, Do Not Disturb access and wall-switch presses.
+         The triggers and steps in words come from RoutineText (core). -->
+    <!-- A new routine's name until the household types one. -->
+    <string name="routinesscreen_new_routine">New routine</string>
+    <string name="routinesscreen_intro">A routine does several things at once: by voice, at a time, at sunrise or sunset, or from a button on a wall switch.</string>
+    <!-- TalkBack: tapping a routine opens it. %1$s: the routine's name. -->
+    <string name="routinesscreen_change_routine">Change %1$s</string>
+    <!-- %1$s, %2$s: the words that run the routine. -->
+    <string name="routinesscreen_say_one">Say “%1$s”</string>
+    <string name="routinesscreen_say_two">Say “%1$s” or “%2$s”</string>
+    <string name="routinesscreen_no_steps">No steps yet</string>
+    <string name="routinesscreen_add_routine">Add a routine</string>
+    <!-- %1$s: the day and time. -->
+    <string name="routinesscreen_next_run">Next automatic run: %1$s</string>
+    <string name="routinesscreen_no_exact_alarms">Android is not letting this app set exact alarms, so timed routines may start several minutes late while the tablet sleeps.</string>
+
+    <!-- The kinds of step. -->
+    <string name="routinesscreen_step_all_off">All lights off</string>
+    <string name="routinesscreen_step_room">A room</string>
+    <string name="routinesscreen_step_scene">A scene</string>
+    <string name="routinesscreen_step_tv_off">TV off</string>
+    <string name="routinesscreen_step_fade">Fade a room</string>
+    <string name="routinesscreen_step_dnd_on">Do Not Disturb until…</string>
+    <string name="routinesscreen_step_dnd_off">Turn off Do Not Disturb</string>
+    <!-- The kinds of trigger. -->
+    <string name="routinesscreen_trigger_voice">Voice only</string>
+    <string name="routinesscreen_trigger_time">At a time</string>
+    <string name="routinesscreen_trigger_sunrise">At sunrise</string>
+    <string name="routinesscreen_trigger_sunset">At sunset</string>
+    <string name="routinesscreen_trigger_switch">Wall switch</string>
+
+    <string name="routinesscreen_all_routines">‹ All routines</string>
+    <string name="routinesscreen_name">Name</string>
+    <string name="routinesscreen_say">Say</string>
+    <!-- %1$s: the routine's name, lowercased, as it is said. -->
+    <string name="routinesscreen_no_words">No words yet. It can still be run by name: “run the %1$s routine”.</string>
+    <!-- %1$s: words that run the routine. -->
+    <string name="routinesscreen_quoted">“%1$s”</string>
+    <string name="routinesscreen_remove_phrase">Remove %1$s</string>
+    <string name="routinesscreen_add_words">Add words to say</string>
+    <string name="routinesscreen_add">Add</string>
+    <string name="routinesscreen_words_note">Exactly these words run it. Words that already work a light, a scene or the TV keep doing that.</string>
+    <string name="routinesscreen_steps">Steps, in order</string>
+    <!-- %1$d: the step's number; %2$s: the step in words. Two spaces after the number. -->
+    <string name="routinesscreen_numbered_step">"%1$d.  %2$s"</string>
+    <string name="routinesscreen_change">Change</string>
+    <string name="routinesscreen_remove">Remove</string>
+    <string name="routinesscreen_add_step">Add a step</string>
+    <string name="routinesscreen_when">When</string>
+    <string name="routinesscreen_on">On</string>
+    <string name="routinesscreen_off">Off</string>
+    <!-- %1$s: the routine's name, lowercased, as it is said. -->
+    <string name="routinesscreen_on_hint">When off, it runs only if asked for by name (“run the %1$s routine”) or with Run now.</string>
+    <string name="routinesscreen_save">Save</string>
+    <string name="routinesscreen_run_now">Run now</string>
+    <string name="routinesscreen_cancel">Cancel</string>
+    <string name="routinesscreen_delete">Delete</string>
+    <!-- %1$s: the routine's name. -->
+    <string name="routinesscreen_delete_question">Delete %1$s?</string>
+    <!-- TalkBack: the − and + beside a value. %1$s: what it sets, e.g. "Brightness". -->
+    <string name="routinesscreen_less">Less %1$s</string>
+    <string name="routinesscreen_more">More %1$s</string>
+
+    <string name="routinesscreen_which_lights">Which lights</string>
+    <string name="routinesscreen_this_room">This room</string>
+    <string name="routinesscreen_all_except">All lights except…</string>
+    <string name="routinesscreen_leave_out">Leave out</string>
+    <string name="routinesscreen_nothing_left_out">Nothing left out yet: every light.</string>
+    <!-- %1$s: the rooms left out, joined with routinesscreen_and. -->
+    <string name="routinesscreen_every_light_except">Every light except %1$s.</string>
+    <!-- Between the rooms left out: "Kitchen and Hall and Study". Spaces either side. -->
+    <string name="routinesscreen_and">" and "</string>
+    <string name="routinesscreen_or_one_light">Or one light</string>
+    <string name="routinesscreen_brightness">Brightness</string>
+    <string name="routinesscreen_percent">%1$d%%</string>
+    <string name="routinesscreen_as_it_was">As it was</string>
+    <!-- White tones. -->
+    <string name="routinesscreen_tone_as_it_was">Tone as it was</string>
+    <string name="routinesscreen_warm">Warm</string>
+    <string name="routinesscreen_neutral">Neutral</string>
+    <string name="routinesscreen_cool">Cool</string>
+    <string name="routinesscreen_daylight">Daylight</string>
+    <string name="routinesscreen_no_scenes">No scenes have been found in the lights yet.</string>
+    <string name="routinesscreen_start_from">Start from</string>
+    <string name="routinesscreen_current_level">Current level</string>
+    <string name="routinesscreen_set_level">A set level</string>
+    <string name="routinesscreen_fade_from_current">Each light fades from where it is now. Lights that are off stay off.</string>
+    <string name="routinesscreen_from">From</string>
+    <string name="routinesscreen_to">To</string>
+    <string name="routinesscreen_over">Over</string>
+    <!-- How long a fade takes. -->
+    <plurals name="routinesscreen_minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="routinesscreen_hour">Hour</string>
+    <string name="routinesscreen_minute">Minute</string>
+    <!-- %1$s: the time it ends. -->
+    <string name="routinesscreen_dnd_note">The tablet stays quiet until %1$s. Alarms and timers still ring. It ends earlier when an alarm rings or a routine turns it off.</string>
+    <string name="routinesscreen_dnd_off_note">Ends the Do Not Disturb a routine turned on. If someone turned it on by hand, it stays on.</string>
+    <string name="routinesscreen_add_this_step">Add this step</string>
+    <string name="routinesscreen_keep_this_step">Keep this step</string>
+
+    <string name="routinesscreen_voice_only_note">Runs only when you say one of its phrases or ask for it by name.</string>
+    <string name="routinesscreen_offset">Offset</string>
+    <string name="routinesscreen_needs_location">Sunrise and sunset need the weather location (This tablet → Weather).</string>
+    <string name="routinesscreen_finish_fade">Finish the fade at this time</string>
+    <plurals name="routinesscreen_starts_earlier">
+        <item quantity="one">It starts %1$d minute earlier, so the light is fully up on time.</item>
+        <item quantity="other">It starts %1$d minutes earlier, so the light is fully up on time.</item>
+    </plurals>
+    <string name="routinesscreen_fade_starts_now">The fade starts at this time.</string>
+    <string name="routinesscreen_every_day">Every day</string>
+    <string name="routinesscreen_weekdays">Weekdays</string>
+    <string name="routinesscreen_weekends">Weekends</string>
+
+    <string name="routinesscreen_press_now_title">Press the button on the wall switch now</string>
+    <plurals name="routinesscreen_listening_for">
+        <item quantity="one">Listening for %1$d more second. A short press and holding the button are told apart.</item>
+        <item quantity="other">Listening for %1$d more seconds. A short press and holding the button are told apart.</item>
+    </plurals>
+    <string name="routinesscreen_stop_listening">Stop listening</string>
+    <!-- %1$s: the wall switch's name; %2$d: the button's number. -->
+    <string name="routinesscreen_heard_button">Heard: %1$s, button %2$d</string>
+    <string name="routinesscreen_short_press">Short press</string>
+    <string name="routinesscreen_hold">Hold</string>
+    <string name="routinesscreen_nothing_heard">No button press reached the tablet in 30 seconds. Check that the lights are connected; Settings → Your home → Lights lists every press that arrives.</string>
+    <string name="routinesscreen_press_now">Press the button now</string>
+    <string name="routinesscreen_choose_another">Choose another button</string>
+    <string name="routinesscreen_button_keeps_working">The button keeps doing whatever it does in the Casambi app as well.</string>
+
+    <string name="routinesscreen_allow_dnd">Allow Do Not Disturb access</string>
+    <string name="routinesscreen_dnd_why_step">This step turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <!-- %1$s: the routine's name. -->
+    <string name="routinesscreen_dnd_why_named">%1$s turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <string name="routinesscreen_dnd_why_a_routine">A routine turns on Do Not Disturb, so only alarms and timers make a sound until the morning. Android needs your permission once: find this app in the list and switch it on.</string>
+    <string name="routinesscreen_allow">Allow</string>
+    <!-- Overview's action card, when no routine is named. -->
+    <string name="routinesscreen_a_routine">A routine</string>
+    <string name="routinesscreen_dnd_access">Do Not Disturb access</string>
+    <string name="routinesscreen_allowed">Allowed</string>
+    <string name="routinesscreen_dnd_allowed_hint">Lets routines silence the tablet overnight.</string>
+    <string name="routinesscreen_dnd_needed_hint">A routine silences the tablet overnight.</string>
+    <string name="routinesscreen_dnd_not_needed_hint">Not needed by any routine yet.</string>
+    <string name="routinesscreen_wall_switches">Wall switches</string>
+    <string name="routinesscreen_no_presses">No button presses have reached this tablet yet. Press one on a Casambi wall switch to check.</string>
+    <string name="routinesscreen_no_presses_more">A press should appear here within a second. Presses arrive only while the tablet is connected to the lights, and only from Evolution networks.</string>
+    <!-- %1$s: the wall switch's name; %2$d: the button's number. -->
+    <string name="routinesscreen_unit_button">%1$s, button %2$d</string>
+</resources>

@@ -49,12 +49,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.annotation.StringRes
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.assist.AssistantFacts
 import dev.privateassistant.app.assist.assistantRoleRequests
 import dev.privateassistant.app.assist.holdsAssistantRole
@@ -115,12 +119,12 @@ fun ToggleRow(label: String, checked: Boolean, detail: String? = null, onChange:
     }
 }
 
-/** Shown when Android will no longer display its own permission prompt. */
+/** Shown when Android will no longer display its own permission prompt. [message] says which permission, in a sentence. */
 @Composable
-private fun PermissionBlocked(what: String) {
+private fun PermissionBlocked(@StringRes message: Int) {
     val context = LocalContext.current
-    Problem("$what is blocked for this app. Allow it in the tablet's settings.")
-    QuietButton("Open tablet settings") { context.openAppSettings() }
+    Problem(stringResource(message))
+    QuietButton(stringResource(R.string.setup_open_tablet_settings)) { context.openAppSettings() }
 }
 
 @Composable
@@ -150,44 +154,52 @@ fun LightsSetup(graph: AppGraph) {
 
     if (settings.casambiAddress != null) {
         val lights = devices.count { it.kind == DeviceKind.LIGHT }
-        Text(settings.casambiName ?: "Casambi network", style = MaterialTheme.typography.titleLarge)
+        Text(settings.casambiName ?: stringResource(R.string.setup_lights_network), style = MaterialTheme.typography.titleLarge)
         Text(
             when (status) {
-                DriverStatus.CONNECTED -> "Connected · $lights lights"
-                DriverStatus.CONNECTING -> "Connecting…"
-                else -> "Not connected. Trying again automatically."
+                DriverStatus.CONNECTED -> pluralStringResource(R.plurals.setup_lights_connected, lights, lights)
+                DriverStatus.CONNECTING -> stringResource(R.string.setup_connecting)
+                else -> stringResource(R.string.setup_lights_not_connected)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
         Problem(error)
         if (!bluetooth.granted) {
-            Problem("Bluetooth permission was removed.")
-            if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth", onClick = bluetooth.ask)
+            Problem(stringResource(R.string.setup_lights_bluetooth_removed))
+            if (bluetooth.blocked) PermissionBlocked(R.string.setup_blocked_bluetooth) else BigButton(stringResource(R.string.setup_lights_allow_bluetooth), onClick = bluetooth.ask)
         } else if (!bluetoothOn) {
-            Problem("Bluetooth is turned off on this tablet.")
-            QuietButton("Open Bluetooth settings") { context.openBluetoothSettings() }
+            Problem(stringResource(R.string.setup_lights_bluetooth_off))
+            QuietButton(stringResource(R.string.setup_lights_bluetooth_settings)) { context.openBluetoothSettings() }
         }
         val silent = devices.filter { it.kind == DeviceKind.LIGHT && !it.state.online }
         if (status == DriverStatus.CONNECTED && silent.isNotEmpty()) {
-            Text("No signal from:", style = MaterialTheme.typography.titleMedium)
-            for (light in silent) Text("•  ${light.name}" + (light.room?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodyLarge)
-            Note("A light with no signal usually has its wall switch off or has lost power.")
+            Text(stringResource(R.string.setup_lights_no_signal_from), style = MaterialTheme.typography.titleMedium)
+            for (light in silent) {
+                val named = light.room?.let { stringResource(R.string.setup_lights_light_in_room, light.name, it) } ?: light.name
+                Text("•  $named", style = MaterialTheme.typography.bodyLarge)
+            }
+            Note(stringResource(R.string.setup_lights_no_signal_note))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            QuietButton("Reconnect") { graph.casambi.reconnect() }
-            PinConfirmButton(graph, "Remove this network", "Remove ${settings.casambiName ?: "this network"}? Its lights disappear from the tablet until you add it again.", "Remove") { graph.casambi.forget() }
+            QuietButton(stringResource(R.string.setup_lights_reconnect)) { graph.casambi.reconnect() }
+            PinConfirmButton(
+                graph,
+                stringResource(R.string.setup_lights_remove),
+                settings.casambiName?.let { stringResource(R.string.setup_lights_remove_question, it) } ?: stringResource(R.string.setup_lights_remove_question_unnamed),
+                stringResource(R.string.setup_remove),
+            ) { graph.casambi.forget() }
         }
         return
     }
 
-    Note("The tablet talks to your lights directly over Bluetooth. The internet is used once, to fetch the network's keys from Casambi.")
+    Note(stringResource(R.string.setup_lights_intro))
     if (!bluetooth.granted) {
-        if (bluetooth.blocked) PermissionBlocked("Bluetooth") else BigButton("Allow Bluetooth to find lights", onClick = bluetooth.ask)
+        if (bluetooth.blocked) PermissionBlocked(R.string.setup_blocked_bluetooth) else BigButton(stringResource(R.string.setup_lights_allow_bluetooth_to_find), onClick = bluetooth.ask)
         return
     }
     if (!bluetoothOn) {
-        Problem("Bluetooth is turned off on this tablet. Lights can't be found until it is on.")
-        BigButton("Open Bluetooth settings") { context.openBluetoothSettings() }
+        Problem(stringResource(R.string.setup_lights_bluetooth_off_cannot_find))
+        BigButton(stringResource(R.string.setup_lights_bluetooth_settings)) { context.openBluetoothSettings() }
         return
     }
     LaunchedEffect(Unit) { graph.casambi.startScan() }
@@ -195,16 +207,16 @@ fun LightsSetup(graph: AppGraph) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             when {
-                found.size == 1 -> "Found one network nearby."
+                found.size == 1 -> stringResource(R.string.setup_lights_found_one)
                 // Each entry is one light; several can belong to one network, and the Bluetooth name is
                 // not the network's name in the Casambi app, which shows once the password is accepted.
-                found.isNotEmpty() -> "Found ${found.size} Casambi lights nearby. Choose one and enter its network's password: the network's name shows once it is accepted."
-                scanning -> "Looking for lights nearby…"
-                else -> "No Casambi network found nearby. Move the tablet closer to a light."
+                found.isNotEmpty() -> pluralStringResource(R.plurals.setup_lights_found, found.size, found.size)
+                scanning -> stringResource(R.string.setup_lights_looking)
+                else -> stringResource(R.string.setup_lights_none_found)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text("Search again") }
+        if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text(stringResource(R.string.setup_lights_search_again)) }
     }
     for (network in found) {
         ChoiceChip(network.label(found), selected == network.address, { selected = network.address })
@@ -214,13 +226,13 @@ fun LightsSetup(graph: AppGraph) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Network password (from the Casambi app)") },
+            label = { Text(stringResource(R.string.setup_lights_password)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.width(420.dp),
         )
-        BigButton(if (busy) "Connecting…" else "Add network", enabled = !busy && password.isNotEmpty()) {
+        BigButton(stringResource(if (busy) R.string.setup_connecting else R.string.setup_lights_add_network), enabled = !busy && password.isNotEmpty()) {
             busy = true
             setupError = null
             scope.launch {
@@ -249,13 +261,13 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
     var searchedLongEnough by remember { mutableStateOf(false) }
 
     if (settings.tvPaired && settings.tvHost != null) {
-        Text(settings.tvName ?: "TV", style = MaterialTheme.typography.titleLarge)
+        Text(settings.tvName ?: stringResource(R.string.setup_tv), style = MaterialTheme.typography.titleLarge)
         Text(
             when (status) {
-                DriverStatus.CONNECTED -> "Connected"
-                DriverStatus.CONNECTING -> "Connecting…"
-                DriverStatus.ERROR -> "The TV no longer accepts this tablet."
-                else -> "Not answering. Trying again automatically."
+                DriverStatus.CONNECTED -> stringResource(R.string.setup_tv_connected)
+                DriverStatus.CONNECTING -> stringResource(R.string.setup_connecting)
+                DriverStatus.ERROR -> stringResource(R.string.setup_tv_refused)
+                else -> stringResource(R.string.setup_tv_not_answering)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -270,7 +282,12 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
             TvSoundSection(graph)
             HorizontalDivider(color = Ink.Hairline)
         }
-        PinConfirmButton(graph, "Remove this TV", "Remove ${settings.tvName ?: "this TV"}? You will need its on-screen code to pair again.", "Remove") { graph.tv.forget() }
+        PinConfirmButton(
+            graph,
+            stringResource(R.string.setup_tv_remove),
+            settings.tvName?.let { stringResource(R.string.setup_tv_remove_question, it) } ?: stringResource(R.string.setup_tv_remove_question_unnamed),
+            stringResource(R.string.setup_remove),
+        ) { graph.tv.forget() }
         return
     }
 
@@ -285,13 +302,13 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
         delay(20_000)
         searchedLongEnough = true
     }
-    Note("Works with Android TV and Google TV boxes on the same Wi-Fi. The TV must be on.")
+    Note(stringResource(R.string.setup_tv_intro))
 
     if (awaitingCode) {
-        Text("Enter the code shown on the TV.", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.setup_tv_enter_code), style = MaterialTheme.typography.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(6) }, label = { Text("Code") }, singleLine = true, modifier = Modifier.width(180.dp), textStyle = MaterialTheme.typography.headlineSmall)
-            BigButton("Pair", enabled = !busy && code.length == 6) {
+            OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(6) }, label = { Text(stringResource(R.string.setup_tv_code)) }, singleLine = true, modifier = Modifier.width(180.dp), textStyle = MaterialTheme.typography.headlineSmall)
+            BigButton(stringResource(R.string.setup_tv_pair), enabled = !busy && code.length == 6) {
                 busy = true
                 scope.launch {
                     pairError = graph.tv.finishPairing(code)
@@ -300,7 +317,7 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
                     busy = false
                 }
             }
-            TextButton(onClick = { awaitingCode = false; graph.tv.cancelPairing() }) { Text("Cancel") }
+            TextButton(onClick = { awaitingCode = false; graph.tv.cancelPairing() }) { Text(stringResource(R.string.setup_cancel)) }
         }
         Problem(pairError)
         return
@@ -317,16 +334,16 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
     }
     when {
         found.isNotEmpty() -> for (tv in found) QuietButton(tv.name, enabled = !busy) { begin(tv.host, tv.name) }
-        searchedLongEnough -> Text("No TV found on the network.", style = MaterialTheme.typography.bodyLarge)
-        else -> Text("Looking for TVs on the network…", style = MaterialTheme.typography.bodyLarge)
+        searchedLongEnough -> Text(stringResource(R.string.setup_tv_none_found), style = MaterialTheme.typography.bodyLarge)
+        else -> Text(stringResource(R.string.setup_tv_looking), style = MaterialTheme.typography.bodyLarge)
     }
     if (found.isEmpty() && searchedLongEnough || host.isNotEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = host, onValueChange = { host = it.trim() }, label = { Text("TV's network address, e.g. 192.168.1.40") }, singleLine = true, modifier = Modifier.width(420.dp))
-            BigButton("Pair", enabled = !busy && host.isNotEmpty()) { begin(host, null) }
+            OutlinedTextField(value = host, onValueChange = { host = it.trim() }, label = { Text(stringResource(R.string.setup_tv_address)) }, singleLine = true, modifier = Modifier.width(420.dp))
+            BigButton(stringResource(R.string.setup_tv_pair), enabled = !busy && host.isNotEmpty()) { begin(host, null) }
         }
     } else if (found.isEmpty()) {
-        TextButton(onClick = { searchedLongEnough = true }) { Text("Enter its address instead") }
+        TextButton(onClick = { searchedLongEnough = true }) { Text(stringResource(R.string.setup_tv_enter_address)) }
     }
     Problem(pairError)
 }
@@ -359,16 +376,16 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
     val totalMb = SPEECH_MODELS.sumOf { it.sizeMb }
     val ready = states.all { it == ModelState.Ready }
 
-    if (!compact) Note("Speech is recognised on this tablet. No audio or transcript is stored or leaves it.")
+    if (!compact) Note(stringResource(R.string.setup_voice_intro))
     if (!settings.voiceEnabled) {
         if (compact) {
-            RowGroup { SwitchRow("Voice assistant", false, "Off. Touch and typing still work.") { if (!mic.blocked) turnOn() } }
-            if (mic.blocked) PermissionBlocked("The microphone")
+            RowGroup { SwitchRow(stringResource(R.string.setup_voice_assistant), false, stringResource(R.string.setup_voice_off_short)) { if (!mic.blocked) turnOn() } }
+            if (mic.blocked) PermissionBlocked(R.string.setup_blocked_microphone)
             return
         }
-        Text("Voice is off. Touch and typing work without it.", style = MaterialTheme.typography.bodyLarge)
-        if (mic.blocked) PermissionBlocked("The microphone")
-        else BigButton("Turn on voice") { turnOn() }
+        Text(stringResource(R.string.setup_voice_off), style = MaterialTheme.typography.bodyLarge)
+        if (mic.blocked) PermissionBlocked(R.string.setup_blocked_microphone)
+        else BigButton(stringResource(R.string.setup_voice_turn_on)) { turnOn() }
         return
     }
 
@@ -377,36 +394,38 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
         onVoiceSettingChanged()
     }
     if (compact) {
-        val state = when {
-            !mic.granted -> "Needs the microphone."
-            ready && voice.problem == null -> "Ready. Speech stays on this tablet."
-            ready -> "Not working right now."
-            states.any { it is ModelState.Downloading } -> "Getting ready…"
-            else -> "Needs speech models."
-        }
-        RowGroup { SwitchRow("Voice assistant", true, state, off) }
+        val state = stringResource(
+            when {
+                !mic.granted -> R.string.setup_voice_needs_mic_short
+                ready && voice.problem == null -> R.string.setup_voice_ready_short
+                ready -> R.string.setup_voice_not_working
+                states.any { it is ModelState.Downloading } -> R.string.setup_voice_getting_ready_short
+                else -> R.string.setup_voice_needs_models_short
+            },
+        )
+        RowGroup { SwitchRow(stringResource(R.string.setup_voice_assistant), true, state, off) }
     } else {
-        ToggleRow("Voice assistant", true, onChange = off)
+        ToggleRow(stringResource(R.string.setup_voice_assistant), true, onChange = off)
     }
     if (!mic.granted) {
-        Problem("Voice needs the microphone.")
-        if (mic.blocked) PermissionBlocked("The microphone") else BigButton("Allow the microphone", onClick = mic.ask)
+        Problem(stringResource(R.string.setup_voice_needs_mic))
+        if (mic.blocked) PermissionBlocked(R.string.setup_blocked_microphone) else BigButton(stringResource(R.string.setup_voice_allow_mic), onClick = mic.ask)
         return
     }
 
     if (!notifications.granted) {
-        Note(if (compact) "Allow notifications so voice keeps working while another app is open." else "Android shows a small “assistant is listening” notice while voice is on. Allow notifications so voice keeps working when another app is open.")
-        if (notifications.blocked) PermissionBlocked("Notifications") else QuietButton("Allow notifications", onClick = notifications.ask)
+        Note(stringResource(if (compact) R.string.setup_voice_notifications_short else R.string.setup_voice_notifications))
+        if (notifications.blocked) PermissionBlocked(R.string.setup_blocked_notifications) else QuietButton(stringResource(R.string.setup_voice_allow_notifications), onClick = notifications.ask)
     }
 
     when {
         ready -> {
-            if (!compact) Text("Voice is ready. Nothing needs downloading.", style = MaterialTheme.typography.bodyLarge)
+            if (!compact) Text(stringResource(R.string.setup_voice_ready), style = MaterialTheme.typography.bodyLarge)
             Problem(voice.problem)
         }
         // Models that ship inside the app are being unpacked: seconds, not a download.
         states.any { it is ModelState.Downloading && it.unpacking } -> {
-            Text("Getting voice ready…", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.setup_voice_getting_ready), style = MaterialTheme.typography.bodyLarge)
             LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
         }
         states.any { it is ModelState.Downloading } -> {
@@ -417,15 +436,15 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
                     else -> 0.0
                 }
             }
-            Text("Downloading speech models: ${done.toInt()} of $totalMb MB", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.setup_voice_downloading, done.toInt(), totalMb), style = MaterialTheme.typography.bodyLarge)
             LinearProgressIndicator(progress = { (done / totalMb).toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp))
-            Note("This continues in the background. Voice starts by itself when it finishes.")
+            Note(stringResource(R.string.setup_voice_downloading_note))
         }
         else -> {
             val failed = states.filterIsInstance<ModelState.Failed>().firstOrNull()
-            if (failed != null) Problem("The download stopped: ${failed.reason}")
-            Text("Voice needs speech models: $totalMb MB, downloaded once.", style = MaterialTheme.typography.bodyLarge)
-            BigButton(if (failed != null) "Try the download again" else "Download $totalMb MB") { graph.models.downloadRequired() }
+            if (failed != null) Problem(stringResource(R.string.setup_voice_download_stopped, failed.reason))
+            Text(stringResource(R.string.setup_voice_needs_models, totalMb), style = MaterialTheme.typography.bodyLarge)
+            BigButton(if (failed != null) stringResource(R.string.setup_voice_retry_download) else stringResource(R.string.setup_voice_download, totalMb)) { graph.models.downloadRequired() }
         }
     }
 }
@@ -443,22 +462,22 @@ fun WakePhraseOptions(graph: AppGraph) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(value = phrase, onValueChange = { phrase = it }, singleLine = true, isError = !valid, modifier = Modifier.width(320.dp), textStyle = MaterialTheme.typography.bodyLarge)
-        if (valid && phrase.trim().lowercase() != settings.wakePhrase) BigButton("Use this phrase") { save(phrase) }
+        if (valid && phrase.trim().lowercase() != settings.wakePhrase) BigButton(stringResource(R.string.setup_wake_use_phrase)) { save(phrase) }
     }
-    if (!valid) Problem("Use letters and spaces only.")
+    if (!valid) Problem(stringResource(R.string.setup_wake_letters_only))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (suggestion in ModelCatalog.wakePhraseSuggestions) {
             ChoiceChip(suggestion.replaceFirstChar { it.uppercase() }, settings.wakePhrase == suggestion, { save(suggestion) })
         }
     }
-    Note("Any English phrase works; longer ones are heard more reliably.")
+    Note(stringResource(R.string.setup_wake_any_phrase))
 
     // A separate choice: twice the space of the related lines above.
     Box(Modifier.height(16.dp))
-    SubHeading("Sensitivity")
+    SubHeading(stringResource(R.string.setup_wake_sensitivity))
     var sensitivity by remember(settings.wakeSensitivity) { mutableStateOf(1f - settings.wakeSensitivity) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Strict", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+        Text(stringResource(R.string.setup_wake_strict), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
         Slider(
             value = sensitivity,
             onValueChange = { sensitivity = it },
@@ -468,9 +487,9 @@ fun WakePhraseOptions(graph: AppGraph) {
             },
             modifier = Modifier.weight(1f),
         )
-        Text("Sensitive", style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+        Text(stringResource(R.string.setup_wake_sensitive), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
     }
-    Note("More sensitive hears you from further away, and wakes by mistake more often.")
+    Note(stringResource(R.string.setup_wake_sensitivity_note))
 }
 
 /** Settings → Voice → Speech: which recogniser turns speech into text, and the voice that answers. */
@@ -486,23 +505,26 @@ fun SpeechOptions(graph: AppGraph) {
 fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
-    val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) "Android on-device" else "Moonshine"
+    val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) stringResource(R.string.setup_speech_android_short) else MOONSHINE
     val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel()
     return "$engine · $voice"
 }
 
+/** The recogniser's name: a product name, the same in every language. */
+private const val MOONSHINE = "Moonshine"
+
 /** The Units choice in plain words. */
 val MeasurementSystem.label: String
-    get() = when (this) {
-        MeasurementSystem.METRIC -> "Metric (250 ml cup, grams, °C)"
-        MeasurementSystem.US -> "US (240 ml cup, ounces, °F)"
+    @Composable get() = when (this) {
+        MeasurementSystem.METRIC -> stringResource(R.string.setup_units_metric)
+        MeasurementSystem.US -> stringResource(R.string.setup_units_us)
     }
 
 /** The Units choice in a word, for the row that opens it. */
 val MeasurementSystem.word: String
-    get() = when (this) {
-        MeasurementSystem.METRIC -> "Metric"
-        MeasurementSystem.US -> "US"
+    @Composable get() = when (this) {
+        MeasurementSystem.METRIC -> stringResource(R.string.setup_units_metric_short)
+        MeasurementSystem.US -> stringResource(R.string.setup_units_us_short)
     }
 
 /**
@@ -519,7 +541,7 @@ fun UnitsOptions(graph: AppGraph) {
             ChoiceChip(system.label, chosen == system, { graph.settings.update { it.copy(home = it.home.copy(usMeasures = system == MeasurementSystem.US)) } })
         }
     }
-    Note("Used for the weather, and for cups, oven temperatures and weights in the assistant's answers. A unit you name, as in “350 Fahrenheit in Celsius”, is always used.")
+    Note(stringResource(R.string.setup_units_note))
 }
 
 /**
@@ -531,23 +553,16 @@ fun UnitsOptions(graph: AppGraph) {
 fun LookupSetup(graph: AppGraph) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val on = settings.lookupPreselected
-    Text(LOOKUP_STEP_INTRO, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-    for (line in listOf(LOOKUP_STEP_ON, LOOKUP_STEP_OFF)) Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChoiceChip("On", on, { graph.settings.update { it.withLookupChoice(true) } })
-        ChoiceChip("Off", !on, { graph.settings.update { it.withLookupChoice(false) } })
+    Text(stringResource(R.string.setup_lookup_intro), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+    for (line in listOf(stringResource(R.string.setup_lookup_on_means), stringResource(R.string.setup_lookup_off_means))) {
+        Text("•  $line", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
     }
-    Note(LOOKUP_STEP_NOTE)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChoiceChip(stringResource(R.string.setup_on), on, { graph.settings.update { it.withLookupChoice(true) } })
+        ChoiceChip(stringResource(R.string.setup_off), !on, { graph.settings.update { it.withLookupChoice(false) } })
+    }
+    Note(stringResource(R.string.setup_lookup_note))
 }
-
-const val LOOKUP_STEP_INTRO =
-    "The assistant can answer a general question, such as “how tall is Everest?”, by looking it up on Wikipedia."
-const val LOOKUP_STEP_ON =
-    "On: only the words of your question are sent over the internet to Wikipedia, never your name or anything about " +
-        "your home, and the answer is read from the article."
-const val LOOKUP_STEP_OFF = "Off: the assistant says it can't look things up, and nothing leaves the tablet."
-const val LOOKUP_STEP_NOTE =
-    "Lights, the TV, timers and lists never depend on this. You can change it later in Settings → Tablet & privacy → Privacy."
 
 /** Which recogniser turns speech into text, and whether Android's is ready to be used. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -558,27 +573,27 @@ private fun SpeechEngineOptions(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { graph.androidSpeech.refresh() } }
     val chosen = SpeechEngine.fromKey(settings.speechEngine)
-    SubHeading("Speech recognition")
+    SubHeading(stringResource(R.string.setup_speech_recognition))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChoiceChip("Android on-device (recommended if available)", chosen == SpeechEngine.ANDROID, { graph.settings.update { it.copy(speechEngine = SpeechEngine.ANDROID.key) } })
-        ChoiceChip("Moonshine (open source)", chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
+        ChoiceChip(stringResource(R.string.setup_speech_android), chosen == SpeechEngine.ANDROID, { graph.settings.update { it.copy(speechEngine = SpeechEngine.ANDROID.key) } })
+        ChoiceChip(stringResource(R.string.setup_speech_moonshine), chosen == SpeechEngine.MOONSHINE, { graph.settings.update { it.copy(speechEngine = SpeechEngine.MOONSHINE.key) } })
     }
     if (chosen != SpeechEngine.ANDROID) {
-        Note("Both recognise your words on this tablet. No audio is sent anywhere.")
+        Note(stringResource(R.string.setup_speech_both_local))
         return
     }
     when (status) {
-        OnDeviceSpeech.READY -> Note("Android's recogniser is ready; Moonshine steps in if it ever fails.")
-        OnDeviceSpeech.CHECKING -> Note("Checking Android's recogniser…")
-        OnDeviceSpeech.UNKNOWN -> Note("Android doesn't say whether it is ready; Moonshine steps in when it fails.")
-        OnDeviceSpeech.DOWNLOADING -> Note("Android is downloading its English speech pack. Moonshine is used until then.")
+        OnDeviceSpeech.READY -> Note(stringResource(R.string.setup_speech_ready))
+        OnDeviceSpeech.CHECKING -> Note(stringResource(R.string.setup_speech_checking))
+        OnDeviceSpeech.UNKNOWN -> Note(stringResource(R.string.setup_speech_unknown))
+        OnDeviceSpeech.DOWNLOADING -> Note(stringResource(R.string.setup_speech_downloading))
         OnDeviceSpeech.NEEDS_DOWNLOAD -> RowGroup {
-            ValueRow("Android's English speech pack", null, "Downloaded once from Google; no audio is sent. Moonshine until then.") {
-                QuietButton("Download") { graph.androidSpeech.downloadLanguage { scope.launch { runCatching { graph.androidSpeech.refresh() } } } }
+            ValueRow(stringResource(R.string.setup_speech_pack), null, stringResource(R.string.setup_speech_pack_hint)) {
+                QuietButton(stringResource(R.string.setup_download)) { graph.androidSpeech.downloadLanguage { scope.launch { runCatching { graph.androidSpeech.refresh() } } } }
             }
         }
-        OnDeviceSpeech.NOT_SUPPORTED -> Note("Android's recogniser here has no English, so Moonshine is used.")
-        OnDeviceSpeech.NOT_AVAILABLE -> Note("This tablet has no on-device recogniser from Android, so Moonshine is used.")
+        OnDeviceSpeech.NOT_SUPPORTED -> Note(stringResource(R.string.setup_speech_not_supported))
+        OnDeviceSpeech.NOT_AVAILABLE -> Note(stringResource(R.string.setup_speech_not_available))
     }
 }
 
@@ -590,26 +605,28 @@ fun WeatherSetup(graph: AppGraph, compact: Boolean = false) {
     val location = rememberPermissionRequest(Manifest.permission.ACCESS_COARSE_LOCATION) { graph.detectLocation(force = true) }
     var city by rememberSaveable { mutableStateOf("") }
     var cityError by remember { mutableStateOf<String?>(null) }
+    val unreachable = stringResource(R.string.setup_weather_unreachable)
+    val notFound = stringResource(R.string.setup_weather_not_found)
 
     val name = settings.home.locationName
     Text(
         when {
-            name == null -> "No location yet."
-            settings.locationApproximate -> "Weather is shown for $name, guessed from the tablet's time zone."
-            else -> "Weather is shown for $name."
+            name == null -> stringResource(R.string.setup_weather_no_location)
+            settings.locationApproximate -> stringResource(R.string.setup_weather_shown_for_guessed, name)
+            else -> stringResource(R.string.setup_weather_shown_for, name)
         },
         style = MaterialTheme.typography.bodyLarge,
     )
-    if (!compact) Note("To get a forecast, the position of your town is sent to the weather service (Open-Meteo). A town you type is also sent there once, to look up where it is.")
+    if (!compact) Note(stringResource(R.string.setup_weather_intro))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("Town or city") }, singleLine = true, modifier = Modifier.width(320.dp))
-        BigButton("Use this town", enabled = city.isNotBlank()) {
+        OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text(stringResource(R.string.setup_weather_town)) }, singleLine = true, modifier = Modifier.width(320.dp))
+        BigButton(stringResource(R.string.setup_weather_use_town), enabled = city.isNotBlank()) {
             scope.launch {
                 cityError = null
                 val lookup = runCatching { graph.weatherProvider.geocode(city.trim()) }
                 val place = lookup.getOrNull()
-                if (lookup.isFailure) cityError = "Couldn't reach the weather service. Check the internet connection."
-                else if (place == null) cityError = "Couldn't find that place."
+                if (lookup.isFailure) cityError = unreachable
+                else if (place == null) cityError = notFound
                 else {
                     graph.settings.update { it.copy(home = it.home.copy(locationName = place.name, latitude = place.latitude, longitude = place.longitude), locationApproximate = false) }
                     city = ""
@@ -618,10 +635,10 @@ fun WeatherSetup(graph: AppGraph, compact: Boolean = false) {
         }
     }
     Problem(cityError)
-    if (location.blocked) PermissionBlocked("Location")
-    else QuietButton("Use this tablet's location instead") { if (location.granted) graph.detectLocation(force = true) else location.ask() }
-    val approximate = "Asks for approximate location only: accurate to about a kilometre, never an address. Android works it out with the tablet's own location service, run by Amazon or Google, which may use nearby Wi-Fi networks."
-    if (compact) MoreInfo("The position of your town is sent to the weather service (Open-Meteo); a town you type is sent there once, to look up where it is. $approximate")
+    if (location.blocked) PermissionBlocked(R.string.setup_blocked_location)
+    else QuietButton(stringResource(R.string.setup_weather_use_tablet_location)) { if (location.granted) graph.detectLocation(force = true) else location.ask() }
+    val approximate = stringResource(R.string.setup_weather_approximate)
+    if (compact) MoreInfo(stringResource(R.string.setup_weather_more_info, approximate))
     else Note(approximate)
 }
 
@@ -677,19 +694,17 @@ private fun rememberHomeScreen(): HomeScreenState {
     }
 }
 
-private const val HOME_APP_BY_HAND = "This tablet did not open its home-app setting. Open the tablet's Settings, then Apps, Default apps, Home app, and choose “Home”."
-
 @Composable
 fun HomeScreenSetup() {
     val home = rememberHomeScreen()
     if (home.isHome) {
-        Text("This app is the tablet's home screen.", style = MaterialTheme.typography.bodyLarge)
-        Note("To check, press the tablet's Home button: the dashboard should come back. If another home screen appears instead, the tablet has overridden the choice; set it again here.")
+        Text(stringResource(R.string.setup_home_is_home), style = MaterialTheme.typography.bodyLarge)
+        Note(stringResource(R.string.setup_home_is_home_note))
     } else {
-        Text("Make this the home screen so the tablet always returns here, also after a restart.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-        Note("Android asks whether to use “Home” as the home app, or opens its list of home apps to choose it from. Your other apps stay available under Apps.")
-        BigButton("Make this the home screen", onClick = home.make)
-        if (home.failed) Problem(HOME_APP_BY_HAND)
+        Text(stringResource(R.string.setup_home_make_why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+        Note(stringResource(R.string.setup_home_make_how))
+        BigButton(stringResource(R.string.setup_home_make), onClick = home.make)
+        if (home.failed) Problem(stringResource(R.string.setup_home_by_hand))
     }
 }
 
@@ -698,11 +713,11 @@ fun HomeScreenSetup() {
 fun HomeScreenRow() {
     val home = rememberHomeScreen()
     if (home.isHome) {
-        ValueRow("Home screen", "This app", "The Home button always comes back here.")
+        ValueRow(stringResource(R.string.setup_home_row), stringResource(R.string.setup_this_app), stringResource(R.string.setup_home_row_is_home))
     } else {
-        ValueRow("Home screen", null, "Another app. Voice can't start after a restart.") { BigButton("Make this the home screen", onClick = home.make) }
+        ValueRow(stringResource(R.string.setup_home_row), null, stringResource(R.string.setup_home_row_other)) { BigButton(stringResource(R.string.setup_home_make), onClick = home.make) }
     }
-    if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(HOME_APP_BY_HAND) }
+    if (home.failed) Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { Problem(stringResource(R.string.setup_home_by_hand)) }
 }
 
 /** Whether this app is the tablet's assistant, re-checked while shown, what competes with it, and the way to make it so. */
@@ -725,24 +740,20 @@ private fun rememberAssistantRole(): AssistantRoleState {
     }
 }
 
-private const val ASSISTANT_BY_HAND = "This tablet did not open its assistant setting. Open the tablet's Settings, then Apps, Default apps, Digital assistant app, and choose “Home”."
-private const val ASSISTANT_WHY = "As the tablet's assistant, pressing and holding Home (or the assist gesture) opens this assistant listening, and after an update or a restart the wake phrase comes back without the screen coming on."
-private const val ASSISTANT_HOW = "Android opens its “Digital assistant app” setting: choose “Home” there. Only one app can be the assistant."
-
 /** The wizard's part of the home-screen step: make this the tablet's assistant (optional). Nothing on a tablet without the role. */
 @Composable
 fun AssistantSetup() {
     val role = rememberAssistantRole()
     if (!role.facts.roleAvailable) return
-    SubHeading("The tablet's assistant")
+    SubHeading(stringResource(R.string.setup_assistant_title))
     if (role.facts.held) {
-        Text("This app is the tablet's assistant.", style = MaterialTheme.typography.bodyLarge)
-        Note("To check, press and hold Home: the assistant should start listening.")
+        Text(stringResource(R.string.setup_assistant_is_assistant), style = MaterialTheme.typography.bodyLarge)
+        Note(stringResource(R.string.setup_assistant_is_assistant_note))
     } else {
-        Text(ASSISTANT_WHY, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
-        Note(ASSISTANT_HOW)
-        BigButton("Make this the tablet's assistant", onClick = role.make)
-        if (role.failed) Problem(ASSISTANT_BY_HAND)
+        Text(stringResource(R.string.setup_assistant_why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
+        Note(stringResource(R.string.setup_assistant_how))
+        BigButton(stringResource(R.string.setup_assistant_make), onClick = role.make)
+        if (role.failed) Problem(stringResource(R.string.setup_assistant_by_hand))
     }
     AssistantWarnings(role.facts)
 }
@@ -758,16 +769,24 @@ fun AssistantRow() {
     if (!facts.roleAvailable) return
     RowGap()
     when {
-        facts.held -> ValueRow("Assistant", "This app", if (facts.bound) "Press and hold Home to talk." else "Android has not started its assistant service yet.")
-        else -> ValueRow("Assistant", facts.otherHolder, if (facts.otherHolder != null) "Competes for the microphone." else "None. Voice may need the screen after a restart.") {
-            BigButton("Make this the tablet's assistant", onClick = role.make)
+        facts.held -> ValueRow(
+            stringResource(R.string.setup_assistant_row),
+            stringResource(R.string.setup_this_app),
+            stringResource(if (facts.bound) R.string.setup_assistant_row_bound else R.string.setup_assistant_row_not_bound),
+        )
+        else -> ValueRow(
+            stringResource(R.string.setup_assistant_row),
+            facts.otherHolder,
+            stringResource(if (facts.otherHolder != null) R.string.setup_assistant_row_other else R.string.setup_assistant_row_none),
+        ) {
+            BigButton(stringResource(R.string.setup_assistant_make), onClick = role.make)
         }
     }
     val warnings = facts.otherHolder != null || facts.otherHotword || role.failed
     if (warnings) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AssistantWarnings(facts)
-            if (role.failed) Problem(ASSISTANT_BY_HAND)
+            if (role.failed) Problem(stringResource(R.string.setup_assistant_by_hand))
         }
     }
 }
@@ -776,25 +795,13 @@ fun AssistantRow() {
 @Composable
 private fun AssistantWarnings(facts: AssistantFacts) {
     facts.otherHolder?.let {
-        Problem("$it is the tablet's assistant. It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed. Make this the assistant, or turn off $it's hands-free setting.")
+        Problem(stringResource(R.string.setup_assistant_other_holder, it))
     }
     if (facts.otherHotword) {
-        Problem("Another app is listening for its own wake word right now, sharing the microphone with this app. Turn off its hands-free setting.")
+        Problem(stringResource(R.string.setup_assistant_other_hotword))
     }
 }
 
-/** The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy → Privacy, and the wizard's step. */
-const val LOOK_UP_ONLINE_TITLE = "Look things up online"
-const val LOOK_UP_ONLINE_HINT =
-    "Answers general questions from Wikipedia. Only the words of the question are sent, never names or home details. " +
-        "Off: nothing leaves the tablet."
-
-const val PRIVACY_STATEMENT =
-    "What you say is processed on this tablet. No audio or transcript is stored, and none leaves it, except while " +
-        "“$LOOK_UP_ONLINE_TITLE” is on: then the words of a general question you ask, and nothing else, are sent to Wikipedia. " +
-        "There is no account and no analytics. Lights are controlled over Bluetooth and the TV over your own Wi-Fi. " +
-        "With “What's playing” on (Settings → TV), the tablet also reads whether the TV is playing or paused, over the TV's " +
-        "debugging connection on your home network: it reads only that, and nothing leaves the house. " +
-        "A few things do use the internet, listed below: a place you ask about (“weather in Paris”) is sent to the weather service, " +
-        "and “use this tablet's location” goes through the tablet's own location service, run by Amazon or Google. " +
-        "The tablet's own software, including Alexa, sends its own data whatever this app does; turn off Alexa hands-free in the tablet's settings."
+// The switch for general questions by lookup (GeneralQuestions), under Settings → Tablet & privacy → Privacy, and the
+// wizard's step, is R.string.setup_look_up_online_title with R.string.setup_look_up_online_hint; the privacy statement
+// (the wizard's first step and Privacy) is R.string.setup_privacy_statement.
