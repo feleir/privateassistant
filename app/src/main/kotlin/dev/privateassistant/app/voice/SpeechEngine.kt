@@ -1,5 +1,7 @@
 package dev.privateassistant.app.voice
 
+import dev.privateassistant.core.i18n.LanguagePack
+import dev.privateassistant.core.i18n.Languages
 import java.util.Locale
 
 /**
@@ -30,9 +32,13 @@ enum class SpeechEngine(val key: String) {
         fun pick(chosen: SpeechEngine, onDevice: OnDeviceSpeech): SpeechEngine =
             if (chosen == ANDROID && onDevice.usable) ANDROID else MOONSHINE
 
-        /** The tablet's own English if it is set to one, else US English: the assistant only understands English. */
-        fun language(locale: Locale = Locale.getDefault()): String =
-            if (locale.language == "en" && locale.country.isNotEmpty()) "en-${locale.country}" else "en-US"
+        /**
+         * The recogniser's language, from the household's language [pack] ([LanguagePack.recognizerTag]): the tablet's
+         * own region if the tablet is set to that language, else the pack's tag. For English, the only pack so far:
+         * the tablet's English, else US English.
+         */
+        fun language(locale: Locale = Locale.getDefault(), pack: LanguagePack = Languages.DEFAULT): String =
+            pack.recognizerTag(locale)
     }
 }
 

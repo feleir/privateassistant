@@ -18,6 +18,8 @@ import android.util.Log
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.assistant.Hypotheses
 import dev.privateassistant.assistant.Hypothesis
+import dev.privateassistant.core.i18n.LanguagePack
+import dev.privateassistant.core.i18n.Languages
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +71,7 @@ sealed interface AndroidSpeechResult {
  * [SpeechRecognizer] must be used from the main thread: every call to it is posted there. The other
  * methods may be called from any thread.
  */
-class AndroidSpeech(context: Context) {
+class AndroidSpeech(context: Context, pack: LanguagePack = Languages.DEFAULT) {
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { main.post(it) }
@@ -78,8 +80,11 @@ class AndroidSpeech(context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var active: Session? = null
 
-    /** The language asked for: the tablet's English, else US English ([SpeechEngine.language]). */
-    val language: String = SpeechEngine.language()
+    /**
+     * The language asked for, from the household's language [pack] ([SpeechEngine.language]): for English, the tablet's
+     * English, else US English. Fixed for this instance; changing the language at run time is phase 1.2's.
+     */
+    val language: String = SpeechEngine.language(pack = pack)
 
     private val _status = MutableStateFlow(OnDeviceSpeech.CHECKING)
 

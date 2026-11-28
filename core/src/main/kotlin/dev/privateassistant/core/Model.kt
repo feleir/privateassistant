@@ -104,6 +104,13 @@ class CommandException(message: String, cause: Throwable? = null) : Exception(me
 /** User-editable settings that are independent of any one driver. */
 @Serializable
 data class HomeConfig(
+    /**
+     * The household's language, one per tablet (docs/I18N-PLAN.md §2.2): a BCP 47 tag ("en", "es-ES") naming a
+     * [dev.privateassistant.core.i18n.LanguagePack]; read it with [dev.privateassistant.core.i18n.Languages.of]. A
+     * tag with no pack in this version is kept as saved and read as English. English is the only pack so far, and
+     * Settings does not offer the choice yet (phase 1.2).
+     */
+    val language: String = dev.privateassistant.core.i18n.Languages.DEFAULT_TAG,
     /** Room this tablet lives in; "the lights" with no target means this room when set. */
     val defaultRoom: String? = null,
     /**

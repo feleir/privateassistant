@@ -246,8 +246,11 @@ class AppGraph(context: Context) {
         rate = { SpeakingSpeed.spoken(settings.value.speechRate) },
     )
 
-    /** Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice. */
-    val androidSpeech = AndroidSpeech(context)
+    /**
+     * Android's on-device speech recognition, an alternative to Moonshine chosen in Settings → Voice, in the household's
+     * language (read at start; English is the only pack so far).
+     */
+    val androidSpeech = AndroidSpeech(context, dev.privateassistant.core.i18n.Languages.of(settings.value.home.language))
 
     /** The wake phrase as the household says it (Settings → Voice → Teach it your voice); in the no-backup folder, never copied off the tablet. */
     private val wakeStore = PersonalWakeStore(File(context.noBackupFilesDir, "wake"))

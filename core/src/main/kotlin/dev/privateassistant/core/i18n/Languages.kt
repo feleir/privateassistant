@@ -1,0 +1,37 @@
+package dev.privateassistant.core.i18n
+
+import java.util.Locale
+
+/**
+ * The registry of language packs (docs/I18N-PLAN.md §2.1). English is the only one for now. Adding a language means a
+ * folder `core/src/main/resources/lang/<tag>/` with the same files as English's (`LanguagePackTest` says which are
+ * missing), one tag in [TAGS], and its models.
+ */
+object Languages {
+    /** The language of a household that has not chosen one, and of every setting saved before the choice existed. */
+    const val DEFAULT_TAG = "en"
+
+    /** One line per language: the folder name under `lang/`, a canonical BCP 47 tag. */
+    private val TAGS = listOf(DEFAULT_TAG)
+
+    /** Every registered pack, the default first. Read from the resources once, on first use. */
+    val all: List<LanguagePack> by lazy { TAGS.map(LanguagePack::load) }
+
+    val DEFAULT: LanguagePack get() = all.first()
+
+    /**
+     * The pack for [tag]: the one with that tag, else the one for its language ("en-GB" and "en_US" find English).
+     * Null when no pack speaks it, or [tag] is null or not a language tag.
+     */
+    fun find(tag: String?): LanguagePack? {
+        val locale = tag?.trim()?.replace('_', '-')?.let(Locale::forLanguageTag) ?: return null
+        if (locale.language.isEmpty()) return null
+        return all.firstOrNull { it.locale == locale } ?: all.firstOrNull { it.locale.language == locale.language }
+    }
+
+    /**
+     * The pack a household's language setting means: [find], else the default. A tag this version has no pack for
+     * (one saved by a later version, or edited by hand) gives English; the setting itself is left as it is.
+     */
+    fun of(tag: String?): LanguagePack = find(tag) ?: DEFAULT
+}

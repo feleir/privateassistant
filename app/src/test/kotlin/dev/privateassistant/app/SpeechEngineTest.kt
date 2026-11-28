@@ -18,6 +18,7 @@ import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvAppCatalog
+import dev.privateassistant.core.i18n.Languages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -139,6 +140,15 @@ class SpeechEngineTest {
         assertEquals("en-US", SpeechEngine.language(Locale.US))
         // The command model and the replies are English, whatever the tablet's language.
         assertEquals("en-US", SpeechEngine.language(Locale.GERMANY))
+    }
+
+    /** The recogniser's tag comes from the household's language pack; English gives exactly the tags above. */
+    @Test
+    fun recognitionLanguageComesFromThePack() {
+        val english = Languages.of(HomeConfig().language)
+        assertEquals("en-GB", SpeechEngine.language(Locale.UK, english))
+        assertEquals("en-US", SpeechEngine.language(Locale.GERMANY, english))
+        assertEquals(SpeechEngine.language(Locale.UK), SpeechEngine.language(Locale.UK, english))
     }
 
     // --- Biasing phrases
