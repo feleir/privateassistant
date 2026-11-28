@@ -255,7 +255,7 @@ allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatal
 the earlier Gemma 3 270M reply model and the Lessac voice are no longer used; their files are deleted at start
 (`ModelCatalog.retiredFiles`).
 
-Licence notes for a private install that would matter if the app were ever distributed: sherpa-onnx 1.13.8 includes
+Licence notes for distributing the app (the code's own licence is at the [end](#licence)): sherpa-onnx 1.13.8 includes
 eSpeak NG (GPL-3.0). The bundled voice, Cori, is public domain; it replaced Lessac (research licence) on 27 November
 2026. Alba and Northern English were fine-tuned from Lessac, which Settings says beside them.
 
@@ -888,3 +888,11 @@ disconnected fails with a speakable message.
 
 The Casambi and Android TV modules are Kotlin ports of Apache-2.0 projects; see `casambi/NOTICE` and
 `androidtv/NOTICE`.
+
+## Licence
+
+The code in this repository is licensed under the [Apache License 2.0](LICENSE). Model files and voices are not covered
+by it: each keeps its own licence, listed in the model table above. That means Gemma Terms of Use for FunctionGemma and
+our fine-tunes of it, Apache-2.0 for Qwen and our talker fine-tune, and public domain or CC licences for the voices. A
+built APK also contains sherpa-onnx's eSpeak NG (GPL-3.0). Apache-2.0 code can be combined with GPL-3.0, but an APK
+distributed with eSpeak NG inside must meet the GPL-3.0's terms for that part.
