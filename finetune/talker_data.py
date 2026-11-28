@@ -12,6 +12,7 @@ user turn, an empty think block) and the answer it should write, ending with <|i
 
   python3 -I finetune/talker_data.py replies   CHECKED.jsonl OUT.jsonl [--acks N] [--seed 1]
   python3 -I finetune/talker_data.py lookups   CHECKED.jsonl OUT.jsonl DEV_OUT.jsonl [--dev-share 0.1] [--max-other 400] [--seed 1]
+                                               [--caps "answer own 700,decline nearmiss 400"]   # round 2: rows per label and kind
   python3 -I finetune/talker_data.py ack-cases OUT.jsonl                      # acknowledgement inputs for --check-replies
   python3 -I finetune/talker_data.py merge OUT.jsonl IN.jsonl ...             # shuffle into one training file
 
@@ -188,9 +189,11 @@ def question_form(q, rnd):
 
 
 STOP = set("a an the of in on at to for is are was were be by and or what whats how do does did i you can should which who where when why it its s".split())
+META_TALK = re.compile(r"(?i)\b(the article|the text|the summary|the passage)\b|\b(doesn't|does not|isn't|is not|not)\b[^.]{0,30}?"
+                       r"\b(say|says|mention\w*|specif\w*|state[sd]?|provide[sd]?|information)\b")
 
 
-def cmd_lookups(checked, out, dev_out, dev_share=0.1, seed=1, max_other=400):
+def cmd_lookups(checked, out, dev_out, dev_share=0.1, seed=1, max_other=400, caps=()):
     """CHECKED rows: {"id","question","title","extract","candidates":[answer],"verdicts","meta":{"kind","label","judge"...}}
     meta.label is "answer" or "decline"; for an answer the candidate must pass LookupGuard."""
     rnd = random.Random(seed)
@@ -216,6 +219,9 @@ def cmd_lookups(checked, out, dev_out, dev_share=0.1, seed=1, max_other=400):
             continue
         if label == "answer":
             passing = [c for c, v in zip(it["cleaned"], it["verdicts"]) if v == "pass"]
+            # An answer about the text rather than from it ("The text doesn't mention…") is a decline in other words:
+            # never a target. Every decline target is exactly DECLINE, the one sentence LookupGuard takes as a decline.
+            passing = [c for c in passing if not META_TALK.search(c)]
             if not passing:
                 stats["answer dropped (guard)"] = stats.get("answer dropped (guard)", 0) + 1
                 continue
@@ -226,7 +232,8 @@ def cmd_lookups(checked, out, dev_out, dev_share=0.1, seed=1, max_other=400):
         q = question_form(it["question"], rnd)
         text = shorten(it["extract"]) if it["extract"] else "(no article found)"
         r = row("lookup", LOOKUP_SYSTEM, f"Question: {q}\nText: {text}", answer, id=it["id"], label=label, source=m.get("kind"), title=it["title"])
-        is_dev = m.get("source", it["title"]) in dev_titles
+        # Round 2's rows carry their split (talker_round2.py: round 1's dev titles, and one new subject in ten).
+        is_dev = m["split"] == "dev" if "split" in m else m.get("source", it["title"]) in dev_titles
         (dev if is_dev else train).append(r)
         key = f"{'dev' if is_dev else 'train'} {label} {m.get('kind')}"
         stats[key] = stats.get(key, 0) + 1
@@ -237,6 +244,13 @@ def cmd_lookups(checked, out, dev_out, dev_share=0.1, seed=1, max_other=400):
     drop = {id(r) for r in others[max_other:]}
     train = [r for r in train if id(r) not in drop]
     stats["train decline other, after the cap"] = len(others[:max_other])
+    # Round 2: at most N training rows of a label and kind ("answer own 700"), sampled, so the set stays balanced.
+    for label, kind, n in caps:
+        group = [r for r in train if r["label"] == label and r["source"] == kind]
+        rnd.shuffle(group)
+        drop = {id(r) for r in group[n:]}
+        train = [r for r in train if id(r) not in drop]
+        stats[f"train {label} {kind}, after the cap"] = min(n, len(group))
     for path, rows in ((out, train), (dev_out, dev)):
         with open(path, "w") as w:
             for r in rows:
@@ -264,7 +278,8 @@ if __name__ == "__main__":
     elif a[0] == "ack-cases":
         cmd_ack_cases(a[1])
     elif a[0] == "lookups":
-        cmd_lookups(a[1], a[2], a[3], dev_share=opt("--dev-share", 0.1), seed=opt("--seed", 1), max_other=opt("--max-other", 400))
+        cmd_lookups(a[1], a[2], a[3], dev_share=opt("--dev-share", 0.1), seed=opt("--seed", 1), max_other=opt("--max-other", 400),
+                    caps=[(c.split()[0], c.split()[1], int(c.split()[2])) for c in opt("--caps", "").split(",") if c.strip()])
     elif a[0] == "merge":
         cmd_merge(a[1], a[2:])
     elif a[0] == "prompts":
