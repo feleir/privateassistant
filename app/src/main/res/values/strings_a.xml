@@ -451,4 +451,81 @@
     <string name="roomeditor_add">Add</string>
     <string name="roomeditor_then_tick">Then tick the lights that belong in it.</string>
     <string name="roomeditor_own_card">Or give one light a card of its own</string>
+
+    <!-- ui/HomeScreen.kt: the dashboard (rooms, weather, timers, the TV strip) -->
+    <!-- TalkBack: the fault line's glyph. -->
+    <string name="homescreen_problem">Problem</string>
+    <string name="homescreen_weather_unavailable">Weather unavailable</string>
+    <string name="homescreen_show_forecast">Show the forecast</string>
+    <!-- A temperature: %1$d degrees. -->
+    <string name="homescreen_degrees">%1$d°</string>
+    <!-- Today's low and high: %1$d to %2$d degrees. -->
+    <string name="homescreen_degrees_range">%1$d–%2$d°</string>
+    <string name="homescreen_percent">%1$d%%</string>
+    <string name="homescreen_forecast">Forecast</string>
+    <string name="homescreen_today">Today</string>
+    <!-- The chance of rain, %1$d per cent. -->
+    <string name="homescreen_rain_chance">Rain %1$d%%</string>
+    <!-- A timer's name when it was given none. -->
+    <string name="homescreen_timer">Timer</string>
+    <string name="homescreen_stop">Stop</string>
+    <string name="homescreen_no_lights_on_home">No lights on Home</string>
+    <string name="homescreen_all_hidden">Every light is hidden from Home. Voice and routines still work them.</string>
+    <string name="homescreen_edit_rooms">Edit rooms</string>
+    <string name="homescreen_found_lights">Found your lights</string>
+    <string name="homescreen_lights_not_set_up">Lights aren\'t set up yet</string>
+    <!-- %1$s: the network's name as Bluetooth gives it. -->
+    <string name="homescreen_found_one">“%1$s” is nearby. Add it with the network password.</string>
+    <!-- Shown for two or more: one is homescreen_found_one. -->
+    <plurals name="homescreen_found_networks">
+        <item quantity="one">%1$d Casambi network is nearby.</item>
+        <item quantity="other">%1$d Casambi networks are nearby.</item>
+    </plurals>
+    <string name="homescreen_add_network">Add your Casambi network to control lights from here.</string>
+    <string name="homescreen_set_up_lights">Set up lights</string>
+    <string name="homescreen_tv">TV</string>
+    <string name="homescreen_turn_tv_on">Turn the TV on</string>
+    <string name="homescreen_lights_back_on">Turn lights back on</string>
+    <string name="homescreen_all_lights_off">All lights off</string>
+    <string name="homescreen_connecting">Connecting…</string>
+    <string name="homescreen_unavailable">Unavailable</string>
+    <string name="homescreen_turn_off">Turn off</string>
+    <string name="homescreen_turn_on">Turn on</string>
+    <!-- %1$s: a room's name. -->
+    <string name="homescreen_open">Open %1$s</string>
+    <string name="homescreen_tap_card_off">Tap the card to turn off</string>
+    <string name="homescreen_tap_on">Tap to turn on</string>
+    <!-- %1$s: a room's or a light's name. -->
+    <string name="homescreen_dim">Dim %1$s</string>
+    <string name="homescreen_brighten">Brighten %1$s</string>
+    <string name="homescreen_brightness">%1$s brightness</string>
+    <string name="homescreen_didnt_respond">Didn\'t respond</string>
+    <string name="homescreen_send_again">Send it again</string>
+    <!-- %1$s: a room's or a light's name. -->
+    <string name="homescreen_retry_name">Retry %1$s</string>
+    <string name="homescreen_retry">Retry</string>
+    <string name="homescreen_change_picture">Change this room\'s picture</string>
+    <!-- %1$s: the picture's name, from RoomIcons. -->
+    <string name="homescreen_picture">Picture: %1$s</string>
+    <string name="homescreen_choose_picture">Choose a picture for this room</string>
+    <string name="homescreen_use_icon">Use the %1$s icon</string>
+    <string name="homescreen_no_signal">No signal</string>
+    <string name="homescreen_off">Off</string>
+    <string name="homescreen_on">On</string>
+    <!-- White tones. -->
+    <string name="homescreen_warm">Warm</string>
+    <string name="homescreen_neutral">Neutral</string>
+    <string name="homescreen_cool">Cool</string>
+    <string name="homescreen_daylight">Daylight</string>
+    <string name="homescreen_not_paired">Not paired yet</string>
+    <string name="homescreen_pair_tv">Pair TV</string>
+    <string name="homescreen_not_answering">Not answering</string>
+    <string name="homescreen_checking">Checking…</string>
+    <string name="homescreen_muted">muted</string>
+    <string name="homescreen_play_or_pause">Play or pause</string>
+    <string name="homescreen_volume_down">Vol −</string>
+    <string name="homescreen_volume_up">Vol +</string>
+    <string name="homescreen_more">More</string>
+    <string name="homescreen_remote">Remote</string>
+    <string name="homescreen_turn_tv_off">Turn TV off</string>
 </resources>

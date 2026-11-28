@@ -74,6 +74,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.LightActivity
 import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Capability
@@ -266,13 +269,18 @@ internal fun FaultLine(fault: HomeFault, onDetails: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(Icons.Default.Warning, contentDescription = "Problem", tint = Ink.Alert, modifier = Modifier.size(28.dp))
+        Icon(Icons.Default.Warning, contentDescription = stringResource(R.string.homescreen_problem), tint = Ink.Alert, modifier = Modifier.size(28.dp))
         Text(fault.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Button(onClick = onDetails, modifier = Modifier.height(Dim.Touch).widthIn(min = 120.dp)) { Text(fault.action) }
     }
 }
 
-/** "12° Partly cloudy · Rain 30% · 7–14°": the answer to "do I need a coat?" in one line. */
+/**
+ * "12° Partly cloudy · Rain 30% · 7–14°": the answer to "do I need a coat?" in one line.
+ * i18n 0.3: left literal, as are [forecastTime] and [weatherAsOf]: HomeLogicTest calls them as plain JVM tests, without
+ * Android resources, and Health.kt and the screenshot tests call them too. The weather words come from
+ * WeatherProvider (0.4) and the dates use Locale.ENGLISH (0.5); move "Rain", "yesterday" and "as of" with those.
+ */
 fun weatherLine(weather: WeatherReport): String {
     val today = weather.days.firstOrNull()
     val parts = mutableListOf("${weather.now.temperature.roundToInt()}° " + WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() })
@@ -329,7 +337,7 @@ private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForeca
 @Composable
 internal fun WeatherUnavailable() {
     Box(Modifier.fillMaxWidth().heightIn(min = Dim.Touch), contentAlignment = Alignment.CenterStart) {
-        Text("Weather unavailable", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary)
+        Text(stringResource(R.string.homescreen_weather_unavailable), style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary)
     }
 }
 
@@ -344,30 +352,31 @@ internal fun WeatherUnavailable() {
 internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
     val today = weather.days.firstOrNull()
     val line = weatherLine(weather) + (asOf?.let { ", $it" } ?: "")
+    val showForecast = stringResource(R.string.homescreen_show_forecast)
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius))
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = "Show the forecast", onClick = onForecast)
+            .clickable(role = Role.Button, onClickLabel = showForecast, onClick = onForecast)
             .clearAndSetSemantics {
                 contentDescription = line
                 role = Role.Button
-                onClick(label = "Show the forecast") { onForecast(); true }
+                onClick(label = showForecast) { onForecast(); true }
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(WeatherIcons.forCode(weather.now.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(40.dp))
-        Text("${weather.now.temperature.roundToInt()}°", style = MaterialTheme.typography.headlineLarge)
+        Text(stringResource(R.string.homescreen_degrees, weather.now.temperature.roundToInt()), style = MaterialTheme.typography.headlineLarge)
         Column(Modifier.weight(1f)) {
             Text(WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 today?.rainChance?.takeIf { it >= 20 }?.let { chance ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(WeatherIcons.Rain, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(24.dp))
-                        Text("$chance%", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.homescreen_percent, chance), style = MaterialTheme.typography.titleLarge)
                     }
                 }
-                today?.let { Text("${it.min.roundToInt()}–${it.max.roundToInt()}°", style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
+                today?.let { Text(stringResource(R.string.homescreen_degrees_range, it.min.roundToInt(), it.max.roundToInt()), style = MaterialTheme.typography.titleLarge, color = Ink.TextSecondary) }
                 asOf?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) }
             }
         }
@@ -378,7 +387,7 @@ internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: ()
 /** Today and the next three days, one row each; a forecast kept from hours ago says when it is from. */
 @Composable
 private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> Unit) {
-    SidePanel("Forecast", onClose) {
+    SidePanel(stringResource(R.string.homescreen_forecast), onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(weatherLine(weather), style = MaterialTheme.typography.titleLarge)
             asOf?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary) }
@@ -389,16 +398,16 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        if (i == 0) "Today" else day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH),
+                        if (i == 0) stringResource(R.string.homescreen_today) else day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.width(140.dp),
                     )
                     Icon(WeatherIcons.forCode(day.code), contentDescription = null, tint = Ink.Text, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {
                         Text(WeatherProvider.describe(day.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
-                        day.rainChance?.let { Text("Rain $it%", style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary) }
+                        day.rainChance?.let { Text(stringResource(R.string.homescreen_rain_chance, it), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary) }
                     }
-                    Text("${day.min.roundToInt()}–${day.max.roundToInt()}°", style = MaterialTheme.typography.headlineLarge)
+                    Text(stringResource(R.string.homescreen_degrees_range, day.min.roundToInt(), day.max.roundToInt()), style = MaterialTheme.typography.headlineLarge)
                 }
             }
         }
@@ -419,10 +428,10 @@ internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onS
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text((timer.label ?: "Timer").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall, color = Ink.Timer)
+            Text((timer.label ?: stringResource(R.string.homescreen_timer)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall, color = Ink.Timer)
             Text(formatLeft(left), style = MaterialTheme.typography.displayMedium, color = Ink.Timer)
         }
-        Button(onClick = onStop, modifier = Modifier.height(Dim.Touch)) { Text("Stop") }
+        Button(onClick = onStop, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_stop)) }
     }
 }
 
@@ -445,19 +454,19 @@ internal fun LightsSetupPrompt(allHidden: Boolean, found: List<String>, onOpenSe
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (allHidden) {
             SetupPrompt(
-                title = "No lights on Home",
-                detail = "Every light is hidden from Home. Voice and routines still work them.",
-                action = "Edit rooms",
+                title = stringResource(R.string.homescreen_no_lights_on_home),
+                detail = stringResource(R.string.homescreen_all_hidden),
+                action = stringResource(R.string.homescreen_edit_rooms),
             ) { onOpenSettings(SettingsSection.ROOMS) }
         } else {
             SetupPrompt(
-                title = if (found.isNotEmpty()) "Found your lights" else "Lights aren't set up yet",
+                title = stringResource(if (found.isNotEmpty()) R.string.homescreen_found_lights else R.string.homescreen_lights_not_set_up),
                 detail = when {
-                    found.size == 1 -> "“${found.first()}” is nearby. Add it with the network password."
-                    found.isNotEmpty() -> "${found.size} Casambi networks are nearby."
-                    else -> "Add your Casambi network to control lights from here."
+                    found.size == 1 -> stringResource(R.string.homescreen_found_one, found.first())
+                    found.isNotEmpty() -> pluralStringResource(R.plurals.homescreen_found_networks, found.size, found.size)
+                    else -> stringResource(R.string.homescreen_add_network)
                 },
-                action = "Set up lights",
+                action = stringResource(R.string.homescreen_set_up_lights),
             ) { onOpenSettings(SettingsSection.LIGHTS) }
         }
     }
@@ -485,11 +494,11 @@ internal fun SceneRow(
             }
             SideScrollCue(scroll, Modifier.align(Alignment.CenterEnd))
         }
-        if (tvButton != null) TonalButton(Icons.Default.Tv, "TV", "Turn the TV on", tvButton, height)
+        if (tvButton != null) TonalButton(Icons.Default.Tv, stringResource(R.string.homescreen_tv), stringResource(R.string.homescreen_turn_tv_on), tvButton, height)
         if (lightsOn || undoAvailable) {
             TonalButton(
                 if (undoAvailable) Icons.AutoMirrored.Filled.Undo else Icons.Default.PowerSettingsNew,
-                if (undoAvailable) "Turn lights back on" else "All lights off",
+                stringResource(if (undoAvailable) R.string.homescreen_lights_back_on else R.string.homescreen_all_lights_off),
                 null,
                 onAllOff,
                 height,
@@ -573,7 +582,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     // Lights that don't report are listed in Settings, not flagged here: a room where every light is
     // silent says "No signal" in plain words (it can't be switched), one with a silent light says nothing.
     val status = when {
-        unavailable -> if (connecting) "Connecting…" else "Unavailable"
+        unavailable -> stringResource(if (connecting) R.string.homescreen_connecting else R.string.homescreen_unavailable)
         silent -> room.summary
         else -> lightStatus(room.summary, activity)
     }
@@ -583,6 +592,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     // The fill fades between off and on instead of flipping in one frame.
     val fill by animateColorAsState(container, Motion.spec(motion), label = "card fill")
     val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), voiceTurn && motion)
+    val openRoom = stringResource(R.string.homescreen_open, room.name)
     Column(
         modifier
             .clip(shape)
@@ -604,8 +614,8 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
             .combinedClickable(
                 enabled = !silent && !unavailable,
                 role = Role.Switch,
-                onClickLabel = if (on) "Turn off" else "Turn on",
-                onLongClickLabel = "Open ${room.name}",
+                onClickLabel = stringResource(if (on) R.string.homescreen_turn_off else R.string.homescreen_turn_on),
+                onLongClickLabel = openRoom,
                 onLongClick = onOpen,
             ) {
                 if (settings.roomTaps < 1) graph.settings.update { s -> s.copy(roomTaps = s.roomTaps + 1) }
@@ -641,7 +651,7 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                 if (failed == null && !silent && !unavailable && (!on || showHint)) {
                     // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
                     Text(
-                        if (on) "Tap the card to turn off" else "Tap to turn on",
+                        stringResource(if (on) R.string.homescreen_tap_card_off else R.string.homescreen_tap_on),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (on) content else Ink.TextSecondary,
                     )
@@ -653,8 +663,8 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(control)
                     .focusRing()
-                    .clickable(role = Role.Button, onClickLabel = "Open ${room.name}", onClick = onOpen)
-                    .semantics { contentDescription = "Open ${room.name}" },
+                    .clickable(role = Role.Button, onClickLabel = openRoom, onClick = onOpen)
+                    .semantics { contentDescription = openRoom },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = onControl, modifier = Modifier.size(32.dp)) }
         }
@@ -674,17 +684,17 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Brightness goes only to the lit lights, so dimming "1 of 2 on" never lights the other (L6).
-                StepButton("−", "Dim ${room.name}", { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
+                StepButton("−", stringResource(R.string.homescreen_dim, room.name), { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
                 LevelBar(
                     value = room.level,
                     onCommit = { room.sendLevel(graph, it) },
-                    label = "${room.name} brightness",
+                    label = stringResource(R.string.homescreen_brightness, room.name),
                     modifier = Modifier.weight(1f),
                     held = held,
                     // "On 80%" is already written above; a partly lit room's bar still says its level.
                     showValue = !room.statusShowsLevel,
                 )
-                StepButton("+", "Brighten ${room.name}", { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
+                StepButton("+", stringResource(R.string.homescreen_brighten, room.name), { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
             }
         }
     }
@@ -761,8 +771,9 @@ private fun DidntRespond(name: String, ink: Color, container: Color, onContainer
     ) {
         Row(Modifier.heightIn(min = Dim.Touch).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = if (alertGlyph) Ink.Alert else ink, modifier = Modifier.size(28.dp))
-            Text("Didn't respond", style = MaterialTheme.typography.headlineSmall, color = ink)
+            Text(stringResource(R.string.homescreen_didnt_respond), style = MaterialTheme.typography.headlineSmall, color = ink)
         }
+        val retryName = stringResource(R.string.homescreen_retry_name, name)
         Box(
             Modifier
                 .heightIn(min = Dim.Touch)
@@ -770,11 +781,11 @@ private fun DidntRespond(name: String, ink: Color, container: Color, onContainer
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(container)
                 .focusRing()
-                .clickable(role = Role.Button, onClickLabel = "Send it again", onClick = onRetry)
-                .semantics { contentDescription = "Retry $name" }
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.homescreen_send_again), onClick = onRetry)
+                .semantics { contentDescription = retryName }
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("Retry", style = MaterialTheme.typography.titleMedium, color = onContainer) }
+        ) { Text(stringResource(R.string.homescreen_retry), style = MaterialTheme.typography.titleMedium, color = onContainer) }
     }
 }
 
@@ -791,16 +802,16 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
         leading = {
             Box(
                 Modifier.size(Dim.Touch).clip(RoundedCornerShape(Dim.ControlRadius)).background(if (choosing) Ink.Text else Ink.Raised)
-                    .clickable(role = Role.Button, onClickLabel = "Change this room's picture") { choosing = !choosing },
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.homescreen_change_picture)) { choosing = !choosing },
                 contentAlignment = Alignment.Center,
-            ) { Icon(current.image, contentDescription = "Picture: ${current.label}", tint = if (choosing) Ink.Background else Ink.Text, modifier = Modifier.size(32.dp)) }
+            ) { Icon(current.image, contentDescription = stringResource(R.string.homescreen_picture, current.label), tint = if (choosing) Ink.Background else Ink.Text, modifier = Modifier.size(32.dp)) }
         },
     ) {
         val scroll = rememberScrollState()
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 if (choosing) {
-                    Text("Choose a picture for this room", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.homescreen_choose_picture), style = MaterialTheme.typography.titleMedium)
                     IconChoices(current.key) { key ->
                         graph.settings.update { it.copy(home = it.home.copy(roomIcons = it.home.roomIcons + (room.name to key))) }
                         choosing = false
@@ -808,7 +819,7 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
                 }
                 for (light in room.lights) LightRow(light, requests.activity(setOf(light.id)), graph)
                 // Which lights are in which room, and which rooms Home shows, is edited in one place.
-                OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text("Edit rooms") }
+                OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_edit_rooms)) }
             }
             // A light cut off at the foot of the panel must not look like the last one.
             ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
@@ -827,7 +838,7 @@ private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
                     .size(width = 100.dp, height = 76.dp)
                     .clip(RoundedCornerShape(Dim.ControlRadius))
                     .background(if (selected) Ink.Text else Ink.Raised)
-                    .clickable(role = Role.RadioButton, onClickLabel = "Use the ${icon.label} icon") { onChoose(icon.key) }
+                    .clickable(role = Role.RadioButton, onClickLabel = stringResource(R.string.homescreen_use_icon, icon.label)) { onChoose(icon.key) }
                     .semantics { this.selected = selected },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -857,10 +868,10 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
     val held = rememberHeldLevel(level)
     val failed = (activity as? LightActivity.Failed)?.takeIf { online }
     val word = when {
-        !online -> "No signal"
-        !on -> "Off"
-        dims -> "${(held.value * 100).roundToInt()}%"
-        else -> "On"
+        !online -> stringResource(R.string.homescreen_no_signal)
+        !on -> stringResource(R.string.homescreen_off)
+        dims -> stringResource(R.string.homescreen_percent, (held.value * 100).roundToInt())
+        else -> stringResource(R.string.homescreen_on)
     }
     val status = if (online) lightStatus(word, activity) else word
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
@@ -905,9 +916,9 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StepButton("−", "Dim ${light.name}", { held.step(-0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
-                LevelBar(level, { send(Command.SetLevel(it.coerceAtLeast(MIN_LEVEL))) }, "${light.name} brightness", Modifier.weight(1f), held = held, showValue = false)
-                StepButton("+", "Brighten ${light.name}", { held.step(0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
+                StepButton("−", stringResource(R.string.homescreen_dim, light.name), { held.step(-0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
+                LevelBar(level, { send(Command.SetLevel(it.coerceAtLeast(MIN_LEVEL))) }, stringResource(R.string.homescreen_brightness, light.name), Modifier.weight(1f), held = held, showValue = false)
+                StepButton("+", stringResource(R.string.homescreen_brighten, light.name), { held.step(0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
             }
         }
         val range = light.colorTempRangeK ?: (2700..6000)
@@ -918,10 +929,10 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for ((label, kelvin) in listOf("Warm" to 2700, "Neutral" to 4000, "Cool" to 5000, "Daylight" to 6000)) {
+                for ((label, kelvin) in listOf(R.string.homescreen_warm to 2700, R.string.homescreen_neutral to 4000, R.string.homescreen_cool to 5000, R.string.homescreen_daylight to 6000)) {
                     val k = kelvin.coerceIn(range.first, range.last)
                     val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
-                    ChoiceChip(label, selected, { send(Command.SetColorTemp(k)) }, Modifier.weight(1f))
+                    ChoiceChip(stringResource(label), selected, { send(Command.SetColorTemp(k)) }, Modifier.weight(1f))
                 }
             }
         }
@@ -936,10 +947,10 @@ private fun TvNotPaired(onPair: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("TV", style = MaterialTheme.typography.headlineSmall)
-            Text("Not paired yet", style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
+            Text(stringResource(R.string.homescreen_tv), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.homescreen_not_paired), style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
         }
-        OutlinedButton(onClick = onPair, modifier = Modifier.height(Dim.Touch)) { Text("Pair TV") }
+        OutlinedButton(onClick = onPair, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_pair_tv)) }
     }
 }
 
@@ -963,15 +974,15 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val what = when {
-            status == DriverStatus.CONNECTING -> "Connecting…"
-            !connected -> "Not answering"
-            !isOn -> if (tv.state.on == null) "Checking…" else "Off"
+            status == DriverStatus.CONNECTING -> stringResource(R.string.homescreen_connecting)
+            !connected -> stringResource(R.string.homescreen_not_answering)
+            !isOn -> stringResource(if (tv.state.on == null) R.string.homescreen_checking else R.string.homescreen_off)
             // "Netflix · The Crown · paused · muted": the title only while something is on screen.
             else -> listOfNotNull(
-                tv.state.currentApp ?: "On",
+                tv.state.currentApp ?: stringResource(R.string.homescreen_on),
                 tv.state.mediaTitle?.takeIf { shown == Playback.PLAYING || shown == Playback.PAUSED },
                 playbackWord(shown),
-                "muted".takeIf { tv.state.muted == true },
+                stringResource(R.string.homescreen_muted).takeIf { tv.state.muted == true },
             ).joinToString(" · ")
         }
         Text(
@@ -990,7 +1001,7 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
                 .clip(RoundedCornerShape(Dim.ControlRadius))
                 .background(if (ready) Ink.Text else Ink.Raised)
                 .focusRing()
-                .clickable(enabled = ready, role = Role.Button, onClickLabel = if (button.look == PlayPause.Look.BOTH) "Play or pause" else button.label) {
+                .clickable(enabled = ready, role = Role.Button, onClickLabel = if (button.look == PlayPause.Look.BOTH) stringResource(R.string.homescreen_play_or_pause) else button.label) {
                     key(button.key)
                     graph.tvGuess.expect(button.after)
                 }
@@ -1002,15 +1013,15 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             PlayPauseIcon(button.look, ink, 36.dp)
             Text(button.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
         }
-        LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, "Vol −", { key(TvKey.VOLUME_DOWN) }, enabled = ready)
-        LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, "Vol +", { key(TvKey.VOLUME_UP) }, enabled = ready)
+        LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.homescreen_volume_down), { key(TvKey.VOLUME_DOWN) }, enabled = ready)
+        LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.homescreen_volume_up), { key(TvKey.VOLUME_UP) }, enabled = ready)
         Box {
-            LabeledButton(Icons.Default.MoreHoriz, "More", { more = true }, enabled = connected)
+            LabeledButton(Icons.Default.MoreHoriz, stringResource(R.string.homescreen_more), { more = true }, enabled = connected)
             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 for ((icon, label, action) in listOf(
                     Triple(muteIcon(tv.state.muted), muteLabel(tv.state.muted), { key(TvKey.MUTE) }),
-                    Triple(Icons.Default.SettingsRemote, "Remote", onRemote),
-                    Triple(Icons.Default.PowerSettingsNew, "Turn TV off", { graph.act(tv.id, Command.SetPower(false)) }),
+                    Triple(Icons.Default.SettingsRemote, stringResource(R.string.homescreen_remote), onRemote),
+                    Triple(Icons.Default.PowerSettingsNew, stringResource(R.string.homescreen_turn_tv_off), { graph.act(tv.id, Command.SetPower(false)) }),
                 )) {
                     DropdownMenuItem(
                         text = { Text(label, style = MaterialTheme.typography.titleMedium) },
