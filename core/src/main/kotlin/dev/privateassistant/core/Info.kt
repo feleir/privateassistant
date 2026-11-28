@@ -20,9 +20,6 @@ import java.net.URI
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 fun interface HttpFetcher {
@@ -320,8 +317,8 @@ class TimeTool(
     override suspend fun invoke(args: JsonObject): ToolResult {
         val t = now()
         return if (args.str("what")?.lowercase() == "date") {
-            val day = t.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            ToolResult(true, Say.Time.date(day, t.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))))
+            val format = format()
+            ToolResult(true, Say.Time.date(format.weekday(t.dayOfWeek), format.monthDay(t)))
         } else {
             ToolResult(true, Say.Time.now(format().time(t)))
         }

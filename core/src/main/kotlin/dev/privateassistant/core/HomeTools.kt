@@ -2,6 +2,7 @@ package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Reply0
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -107,11 +108,12 @@ class LightsTool(private val home: Home) : Tool {
     /** "Lamp is already off.", "The Bedroom lights are already off.", "All lights are already on." */
     private fun alreadySo(match: EntityResolver.Match, action: String): String {
         val label = match.label
-        // The label is EntityResolver's ("all lights", "Kitchen except Hall"), read here as it builds it.
+        // The label is EntityResolver's: a name, "all lights", or "Kitchen except Hall" (Match.except).
+        val plural = Words.current.values.names.pluralEndings.any { label.endsWith(it, ignoreCase = true) }
         return when {
             match.devices.size == 1 && label == match.devices.single().name -> Say.Lights.alreadyOne(action, label)
-            " except " in label -> Say.Lights.alreadyThose(action)
-            label.endsWith("lights", ignoreCase = true) -> Say.Lights.alreadyPlural(action, label.replaceFirstChar { it.uppercase() })
+            match.except -> Say.Lights.alreadyThose(action)
+            plural -> Say.Lights.alreadyPlural(action, label.replaceFirstChar { it.uppercase() })
             else -> Say.Lights.alreadyNamed(action, label)
         }
     }

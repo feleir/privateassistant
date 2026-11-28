@@ -3,6 +3,7 @@ package dev.privateassistant.assistant
 import dev.privateassistant.core.HttpFetcher
 import dev.privateassistant.core.HttpStatusException
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -126,7 +127,7 @@ class GeneralQuestions(
  */
 class WikipediaSearch(
     private val http: HttpFetcher,
-    private val language: LookupLanguage = LookupLanguage.ENGLISH,
+    private val language: LookupLanguage = LookupLanguage.current,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ArticleSearch {
     @Volatile private var pausedUntil = Long.MIN_VALUE
@@ -241,7 +242,9 @@ object SpokenSummary {
     private const val MIN_CUT_WORDS = 8
 
     private val BRACKETS = Regex("""\s*[(\[][^()\[\]]*[)\]]""")
-    private val ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "mt", "jr", "sr", "vs", "etc", "no", "approx", "ca", "c", "inc", "ltd", "co", "fig")
+
+    /** The language pack's words (`lookup.json` `summary`, through [Words]): abbreviations, and a list of meanings. */
+    private val summaryWords get() = Words.current.lookup.summary
 
     /** The words to speak, or null when the summary answers nothing (empty, or a list of meanings). */
     fun trim(extract: String): String? {
@@ -253,7 +256,7 @@ object SpokenSummary {
         }
         text = text.replace(Regex("\\s+"), " ").replace(Regex("\\s+([,.;:!?])"), "$1").replace(Regex(",\\s*,"), ",").trim()
         if (text.none { it.isLetter() }) return null
-        if (Regex("""\bmay (also )?refer to\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) return null
+        if (Regex("\\b(?:${Words.alternatives(summaryWords.meanings)})\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return null
         val sentences = sentences(text)
         val first = sentences.first()
         val firstWords = words(first)
@@ -266,6 +269,7 @@ object SpokenSummary {
 
     /** Splits at ". ", "! " and "? " before a capital or a digit, except after an abbreviation or an initial. */
     private fun sentences(text: String): List<String> {
+        val abbreviations = summaryWords.abbreviations
         val out = ArrayList<String>()
         var start = 0
         for (i in text.indices) {
@@ -279,7 +283,7 @@ object SpokenSummary {
                 val bare = word.trimStart('(', '"', '“')
                 if (bare.length == 1 && bare[0].isUpperCase()) continue // an initial: "J. K. Rowling"
                 if ('.' in bare) continue // "U.S." or "e.g."
-                if (bare.lowercase() in ABBREVIATIONS) continue
+                if (bare.lowercase() in abbreviations) continue
             }
             out += text.substring(start, i + 1).trim()
             start = i + 2

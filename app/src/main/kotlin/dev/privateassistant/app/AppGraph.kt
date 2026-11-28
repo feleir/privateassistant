@@ -110,12 +110,13 @@ class AppGraph(context: Context) {
 
     /**
      * The household's language pack, read at start (docs/I18N-PLAN.md §2.1): the replies the tools and the assistant
-     * say ([Replies.current], §2.4) and the recogniser's tag. English is the only pack so far.
+     * say ([Replies.current], §2.4), the word tables (Words.current, §2.5), the locale dates and decimals are written in
+     * ([ClockFormat]) and the recogniser's tag. English is the only pack so far.
      */
-    private val language = Languages.of(settings.value.home.language).also { Replies.use(it) }
+    private val language = Languages.of(settings.value.home.language).also { Languages.use(it) }
 
     private fun clockFormatFor(key: String) =
-        ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) })
+        ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) }, pack = language)
 
     private val _clockFormat = MutableStateFlow(clockFormatFor(settings.value.clockFormat))
 

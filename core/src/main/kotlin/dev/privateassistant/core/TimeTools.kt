@@ -1,6 +1,7 @@
 package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
@@ -67,7 +68,7 @@ class AlarmTool(private val agenda: Agenda) : Tool {
         val days = ClockWords.parseDays(args.str("repeat")).orEmpty()
         val day = args.str("day")
         val at = ClockWords.resolve(time, if (days.isEmpty()) day else null, agenda.now(), ClockWords.Prefer.MORNING)
-            ?: return ToolResult(false, if (day != null && "today" in day.lowercase()) Say.When.passedToday() else Say.When.unclear())
+            ?: return ToolResult(false, if (ClockWords.saysToday(day)) Say.When.passedToday() else Say.When.unclear())
         val label = args.str("label")?.takeIf { it.lowercase(Locale.ROOT) !in setOf("alarm", "wake up", "wake-up") }
         agenda.alarms.value.firstOrNull { it.atMillis == at.millis() && it.repeatDays == days }?.let {
             return ToolResult(true, Say.Alarm.already(agenda.describe(it)))
@@ -153,7 +154,7 @@ class ReminderTool(private val agenda: Agenda) : Tool {
         val time = args.str("time")?.let { ClockWords.parseTime(it) } ?: return ToolResult(false, Say.Reminder.whenAsk())
         val day = args.str("day")
         val at = ClockWords.resolve(time, day, now, ClockWords.Prefer.NEXT)
-            ?: return ToolResult(false, if (day != null && "today" in day.lowercase()) Say.When.passedToday() else Say.When.unclear())
+            ?: return ToolResult(false, if (ClockWords.saysToday(day)) Say.When.passedToday() else Say.When.unclear())
         val r = agenda.addReminder(text, at.millis())
         return ToolResult(true, Say.Reminder.at(agenda.whenPhrase(r.atMillis), spoken(text)))
     }
@@ -194,23 +195,22 @@ class ReminderTool(private val agenda: Agenda) : Tool {
 
     companion object {
         const val NAME = "reminder"
-        private val stop = setOf("the", "a", "an", "to", "my", "me", "about", "reminder", "for", "of", "your")
+        /** The words of the language pack's `values.json` `reminders` table ([Words]). */
+        private val table get() = Words.current.values.reminders
 
-        private fun words(s: String) = Text.fold(s).replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotEmpty() && it !in stop }.toSet()
+        private fun words(s: String): Set<String> {
+            val stop = table.stop
+            return Text.fold(s).replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotEmpty() && it !in stop }.toSet()
+        }
 
         /** "to call mum." → "call mum". */
-        fun cleanText(s: String): String = s.trim().trimEnd('.', '!').replace(Regex("^(?:to|that|about|i need to|i have to|i should)\\s+", RegexOption.IGNORE_CASE), "").trim()
+        fun cleanText(s: String): String =
+            s.trim().trimEnd('.', '!').replace(Regex("^(?:${Words.alternatives(table.leadIns)})\\s+", RegexOption.IGNORE_CASE), "").trim()
 
         /** Said back to the person: "call my mum" → "call your mum". */
-        fun spoken(text: String): String = text.split(' ').joinToString(" ") { w ->
-            when (w.lowercase(Locale.ROOT)) {
-                "my" -> "your"
-                "me" -> "you"
-                "i" -> "you"
-                "mine" -> "yours"
-                "myself" -> "yourself"
-                else -> w
-            }
+        fun spoken(text: String): String {
+            val swap = table.swap
+            return text.split(' ').joinToString(" ") { w -> swap[w.lowercase(Locale.ROOT)] ?: w }
         }
     }
 }

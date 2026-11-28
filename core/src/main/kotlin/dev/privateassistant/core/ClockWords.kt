@@ -1,13 +1,12 @@
 package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
-import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** A clock time as it was said: [hour] 0–23, or 1–12 with or without [pm]. */
 data class ClockTime(val hour: Int, val minute: Int, val pm: Boolean? = null) {
@@ -19,22 +18,30 @@ data class ClockTime(val hour: Int, val minute: Int, val pm: Boolean? = null) {
  * Converts values a language model (or the touch UI) has already picked out of a request into
  * times and durations: "seven thirty pm" → 19:30, "in 20 minutes" → 1200 s, "weekdays" → Mon–Fri.
  * These functions never decide what a sentence means; they only convert one value.
+ *
+ * The words are the language pack's (`values.json`: `numbers`, `clock`, `durations`, `days`, through [Words]); the
+ * code is the same for every language.
  */
 object ClockWords {
-    private val units = mapOf(
-        "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7,
-        "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14,
-        "fifteen" to 15, "sixteen" to 16, "seventeen" to 17, "eighteen" to 18, "nineteen" to 19,
-    )
-    private val tens = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50)
+    private val values get() = Words.current.values
+
+    /** The number words, read in [normalize]. */
+    private val units: Map<String, Int> get() = values.numbers.units
+
+    /** A clock's minutes go to 59, so its tens stop at fifty: "sixty" is not read here (as it never was). */
+    private val tens: Map<String, Int> get() = values.numbers.tens.filterValues { it <= 50 }
+
+    private fun alt(words: Collection<String>) = Words.alternatives(words)
 
     /** Lowercase, punctuation to spaces, number words to digits ("twenty five" → "25", "six oh five" → "6 05"). */
     fun normalize(text: String): String {
-        var t = Text.fold(text)
-            .replace(Regex("\\b([ap])\\.? ?m\\b\\.?"), "$1m")
-            .replace("o'clock", " ").replace("oclock", " ").replace("o clock", " ")
-            .replace(Regex("[^\\p{L}0-9 ]"), " ")
-            .replace(Regex("(\\d)(am|pm)\\b"), "$1 $2")
+        val clock = values.clock
+        var t = Text.fold(text).replace(Regex("\\b([ap])\\.? ?m\\b\\.?"), "$1m")
+        for (w in clock.oclock) t = t.replace(w, " ")
+        t = t.replace(Regex("[^\\p{L}0-9 ]"), " ")
+            .replace(Regex("(\\d)(${alt(clock.markers)})\\b"), "$1 $2")
+        val units = units
+        val tens = tens
         val out = ArrayList<String>()
         val tokens = t.split(' ').filter { it.isNotEmpty() }
         var i = 0
@@ -57,7 +64,7 @@ object ClockWords {
         }
         t = out.joinToString(" ")
         // "6 oh 5" → "6 05"
-        t = t.replace(Regex("\\b(?:oh|o) (\\d)\\b"), "0$1")
+        t = t.replace(Regex("\\b(?:${alt(clock.zero)}) (\\d)\\b"), "0$1")
         return t.trim()
     }
 
@@ -75,26 +82,29 @@ object ClockWords {
                 if (value != null) pm = value
             }
         }
-        take("am|in the morning|this morning|morning", false)
-        take("pm|in the afternoon|this afternoon|afternoon|in the evening|this evening|evening|tonight|at night|night", true)
-        take("at|for|around|about|by", null)
+        val clock = values.clock
+        take(alt(clock.am), false)
+        take(alt(clock.pm), true)
+        take(alt(clock.fillers), null)
         t = t.trim().replace(Regex("\\s+"), " ")
         when (t) {
-            "noon", "midday", "12 noon" -> return ClockTime(12, 0, true)
-            "midnight", "12 midnight" -> return ClockTime(0, 0, false)
+            in clock.noon -> return ClockTime(12, 0, true)
+            in clock.midnight -> return ClockTime(0, 0, false)
         }
         val time = Regex("(\\d{1,2})(?: (\\d{2}))?").matchEntire(t)?.let { m ->
             ClockTime(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0)
         } ?: Regex("(\\d{1,2})(\\d{2})").matchEntire(t)?.let { m ->
             ClockTime(m.groupValues[1].toInt(), m.groupValues[2].toInt())
-        } ?: Regex("(half|quarter|\\d{1,2})(?: minutes?)? (past|after|to) (\\d{1,2})").matchEntire(t)?.let { m ->
+        } ?: Regex(
+            "(${alt(clock.half)}|${alt(clock.quarter)}|\\d{1,2})(?: (?:${alt(clock.minute)}))? (${alt(clock.past)}|${alt(clock.to)}) (\\d{1,2})",
+        ).matchEntire(t)?.let { m ->
             val mins = when (m.groupValues[1]) {
-                "half" -> 30
-                "quarter" -> 15
+                in clock.half -> 30
+                in clock.quarter -> 15
                 else -> m.groupValues[1].toInt()
             }
             val h = m.groupValues[3].toInt()
-            if (m.groupValues[2] == "to") ClockTime(if (h == 0) 23 else h - 1, 60 - mins) else ClockTime(h, mins)
+            if (m.groupValues[2] in clock.to) ClockTime(if (h == 0) 23 else h - 1, 60 - mins) else ClockTime(h, mins)
         } ?: return null
         if (time.hour > 23 || time.minute > 59) return null
         return when {
@@ -108,32 +118,24 @@ object ClockWords {
     fun parseDurationSeconds(text: String): Long? {
         // normalize() turns punctuation into spaces; a decimal point ("1.5 hours") is kept.
         var t = " ${normalize(text.replace(Regex("(\\d)\\.(\\d)"), "$1point$2")).replace(Regex("(\\d)point(\\d)"), "$1.$2")} "
-        t = t.replace(" in ", " ")
-            .replace(Regex(" half an? (hour|minute)"), " 0.5 $1")
-            .replace(Regex(" (?:a )?quarter of an hour"), " 15 minutes")
-            .replace(Regex(" an? (hour|minute|second)"), " 1 $1")
-            .replace(Regex(" (\\d+) and a half (hour|minute)s?"), " $1.5 $2")
-            .replace(Regex(" (\\d+) (hour|minute)s? and a half"), " $1.5 $2")
+        val durations = values.durations
+        // The language's phrases into numbers and units ("half an hour" is "0.5 hour"), in order.
+        for ((pattern, replacement) in durations.rewrites) t = t.replace(Regex(pattern), replacement)
         t = t.trim()
         Regex("\\d+").matchEntire(t)?.let { return it.value.toLong() * 60 }
         var total = 0.0
         var found = false
-        for (m in Regex("(\\d+(?:\\.\\d+)?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\\b").findAll(t)) {
+        val unitWords = alt(durations.units.keys.sortedByDescending { it.length })
+        for (m in Regex("(\\d+(?:\\.\\d+)?) ?($unitWords)\\b").findAll(t)) {
             val n = m.groupValues[1].toDouble()
-            total += n * when (m.groupValues[2].first()) {
-                'h' -> 3600
-                'm' -> 60
-                else -> 1
-            }
+            total += n * durations.units.getValue(m.groupValues[2])
             found = true
         }
         return if (found && total > 0) Math.round(total) else null
     }
 
-    private val dayNames: Map<String, DayOfWeek> = DayOfWeek.entries.flatMap { d ->
-        val full = d.getDisplayName(TextStyle.FULL, Locale.ENGLISH).lowercase()
-        listOf(full to d, full + "s" to d, full.take(3) to d)
-    }.toMap() + mapOf("tues" to DayOfWeek.TUESDAY, "weds" to DayOfWeek.WEDNESDAY, "thur" to DayOfWeek.THURSDAY, "thurs" to DayOfWeek.THURSDAY)
+    /** Every word for a day ("monday", "mondays", "mon", "weds"). */
+    private val dayNames: Map<String, DayOfWeek> get() = values.days.byWord
 
     /**
      * Days an alarm repeats on: "daily", "every day", "weekdays", "weekends", or day names such as
@@ -141,11 +143,13 @@ object ClockWords {
      */
     fun parseDays(text: String?): Set<DayOfWeek>? {
         val t = normalize(text ?: return null)
-        if (t.isEmpty() || t in setOf("no", "none", "once", "never", "false")) return null
-        if (Regex("\\b(daily|every day|everyday|each day|all days|every morning)\\b").containsMatchIn(t)) return DayOfWeek.entries.toSet()
+        val days = values.days
+        if (t.isEmpty() || t in days.none) return null
+        if (Regex("\\b(${alt(days.everyDay)})\\b").containsMatchIn(t)) return DayOfWeek.entries.toSet()
         val out = HashSet<DayOfWeek>()
-        if (Regex("\\bweekdays?\\b|\\bworkdays?\\b|monday to friday|mon to fri").containsMatchIn(t)) out += DayOfWeek.entries.take(5)
-        if (Regex("\\bweekends?\\b").containsMatchIn(t)) out += setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+        if (Regex(days.weekdaysPattern).containsMatchIn(t)) out += DayOfWeek.entries.take(5)
+        if (Regex("\\b(${alt(days.weekends)})\\b").containsMatchIn(t)) out += setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+        val dayNames = dayNames
         for (w in t.split(' ')) dayNames[w]?.let { out += it }
         return out.takeIf { it.isNotEmpty() }
     }
@@ -166,11 +170,12 @@ object ClockWords {
      */
     fun resolve(time: ClockTime, day: String?, now: ZonedDateTime, prefer: Prefer): ZonedDateTime? {
         val dayText = day?.let { normalize(it) }?.takeIf { it.isNotEmpty() && it != "null" }
+        val days = values.days
         var t = time
         // "tomorrow morning", "tonight": the day word settles am or pm when the time did not.
         if (t.ambiguous && dayText != null) {
-            if (Regex("\\b(morning)\\b").containsMatchIn(dayText)) t = t.copy(pm = false)
-            if (Regex("\\b(tonight|evening|night|afternoon)\\b").containsMatchIn(dayText)) t = t.copy(pm = true)
+            if (Regex("\\b(${alt(days.morning)})\\b").containsMatchIn(dayText)) t = t.copy(pm = false)
+            if (Regex("\\b(${alt(days.evening)})\\b").containsMatchIn(dayText)) t = t.copy(pm = true)
         }
         val candidates: List<LocalTime> = when {
             t.pm == true -> listOf(LocalTime.of(if (t.hour == 12) 12 else t.hour % 12 + 12, t.minute))
@@ -182,8 +187,8 @@ object ClockWords {
         val today = now.toLocalDate()
         val date: LocalDate? = when {
             dayText == null -> null
-            Regex("\\b(today|tonight|this)\\b").containsMatchIn(dayText) -> today
-            Regex("\\btomorrow\\b").containsMatchIn(dayText) -> today.plusDays(1)
+            Regex("\\b(${alt(days.today)})\\b").containsMatchIn(dayText) -> today
+            Regex("\\b(${alt(days.tomorrow)})\\b").containsMatchIn(dayText) -> today.plusDays(1)
             else -> {
                 Regex("(\\d{4}) (\\d{1,2}) (\\d{1,2})").find(dayText)?.let { m ->
                     runCatching { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) }.getOrNull()
@@ -227,14 +232,17 @@ object ClockWords {
 
     fun hm(at: ZonedDateTime): String = hm(at.hour, at.minute)
 
+    /** Whether [day], as said for an alarm or a reminder, was today: for "That time has already passed today." */
+    fun saysToday(day: String?): Boolean = day != null && values.days.saidToday.any { it in day.lowercase() }
+
     /** "today", "tomorrow", "on Monday" (within a week), else "on 3 December". */
     fun dayPhrase(date: LocalDate, today: LocalDate): String {
         val ahead = ChronoUnit.DAYS.between(today, date)
         return when {
             ahead == 0L -> Say.Days.today()
             ahead == 1L -> Say.Days.tomorrow()
-            ahead in 2..6 -> Say.Days.weekday(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH))
-            else -> Say.Days.date(date.dayOfMonth, date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH))
+            ahead in 2..6 -> Say.Days.weekday(ClockFormat.current.weekday(date.dayOfWeek))
+            else -> Say.Days.date(date.dayOfMonth, ClockFormat.current.month(date.month))
         }
     }
 
@@ -243,7 +251,7 @@ object ClockWords {
         days.size == 7 -> Say.Days.everyDay()
         days == DayOfWeek.entries.take(5).toSet() -> Say.Days.weekdays()
         days == setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) -> Say.Days.weekends()
-        else -> Say.Days.some(joinWords(days.sorted().map { Say.Days.plural(it.getDisplayName(TextStyle.FULL, Locale.ENGLISH)) }))
+        else -> Say.Days.some(joinWords(days.sorted().map { Say.Days.plural(ClockFormat.current.weekday(it)) }))
     }
 
     /** "milk", "milk and eggs", "milk, eggs and bread". */

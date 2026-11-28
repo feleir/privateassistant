@@ -4,6 +4,7 @@ import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
 import dev.privateassistant.core.Text
 import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.i18n.Words
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -18,12 +19,14 @@ import kotlinx.serialization.json.JsonPrimitive
  * be switched off, and every block is reported so its cost can be seen.
  */
 object ActionVeto {
-    private val FILLER = setOf("the", "a", "an", "light", "lights", "lamp", "lamps", "in", "of", "and", "my", "on", "off", "room", "scene", "mode")
-    private val ALL = setOf("all", "every", "everything", "everywhere", "whole", "house", "home")
-    private val HERE = setOf("", "here", "this", "this room")
+    /** The language pack's words for the veto (`guards.json` `veto`, through [Words]). */
+    private val veto get() = Words.current.guards.veto
 
     private fun tokens(s: String) = Text.fold(s).split(Regex("[^\\p{L}0-9']+")).filter { it.isNotEmpty() }
-    private fun words(s: String) = tokens(s).filter { it.length >= 3 && it !in FILLER }
+    private fun words(s: String): List<String> {
+        val filler = veto.filler
+        return tokens(s).filter { it.length >= 3 && it !in filler }
+    }
 
     /** True when [call] may run, given what the user [said]. Calls other than lights and scenes always may. */
     fun allows(call: ToolCall, said: String): Boolean {
@@ -33,8 +36,9 @@ object ActionVeto {
             else -> return true
         }
         val target = (call.args[key] as? JsonPrimitive)?.content?.let(Text::fold)?.trim() ?: return true
-        if (target in HERE) return true
-        if (target.split(' ').any { it in ALL }) return tokens(said).any { it in ALL }
+        val veto = veto
+        if (target.isEmpty() || target in veto.here) return true
+        if (target.split(' ').any { it in veto.all }) return tokens(said).any { it in veto.all }
         val wanted = words(target)
         if (wanted.isEmpty()) return true
         return named(target, said)

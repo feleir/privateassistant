@@ -108,7 +108,7 @@ This is point 1 of the recommendation, without the contact URL, which the owner 
     capitalised words and numbers count against it; lower-case words such as "food" in "Eggs as food" don't.
 - Equal scores keep Wikipedia's order. A candidate with none of the terms is dropped.
 - **The per-language pieces** (function words, endings, the five letters) are English data in one place,
-  `LookupLanguage.ENGLISH`, for the language pack to take over (docs/I18N-PLAN.md). None of them decides intent.
+  `LookupLanguage`, read since i18n 0.6a from the language pack (`lang/en/lookup.json` `ranking`; docs/I18N-PLAN.md §2.5). None of them decides intent.
 - **The two known failures are fixed:**
   - "how can I buy an egg": "Eggs as food" now comes before "Egg, Inc." (the talker then declines all three);
   - "who wrote don quixote": the novel now comes before the 2018 film.

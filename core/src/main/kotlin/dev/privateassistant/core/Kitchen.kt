@@ -1,6 +1,7 @@
 package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -15,9 +16,12 @@ import kotlin.math.roundToLong
  * model knows it yet: data v5 teaches it (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
  *
  * Every sentence, unit name and food name the tools say is in the replies catalogue ([Say.Kitchen], English in
- * lang/en/replies.properties); the tables here keep the facts (sizes, temperatures) and the words that are read
- * (aliases).
+ * lang/en/replies.properties), and the words that are read (aliases, amounts in words) are in the language pack's
+ * `values.json` (`kitchen`, through [Words]); the tables here keep the facts (sizes, temperatures) and the keys.
  */
+
+/** The language pack's kitchen words ([dev.privateassistant.core.i18n.KitchenWords]). */
+private val kitchenWords get() = Words.current.values.kitchen
 
 /**
  * The units [ConvertUnitsTool] knows, with the size of each in millilitres or grams.
@@ -38,28 +42,31 @@ object KitchenUnits {
         val kind: Kind,
         /** Millilitres or grams in one unit; unused for temperatures. The cup's is the US one: see [sizeOf]. */
         val size: Double,
-        val aliases: Set<String>,
         /** Spoken in quarters ("1 and a half cups") rather than as a decimal. */
         val inQuarters: Boolean = false,
     ) {
+        /** Other ways of writing it, in the language pack ("tbsp", "°c"). */
+        val aliases: Set<String> get() = kitchenWords.units[key].orEmpty().toSet()
+
         /** The unit's name for [count] of it ("cup", "cups"), from the catalogue ([Say.Kitchen.unit]). */
         fun name(count: Number): String = Say.Kitchen.unit(key, "count" to count)
     }
 
+    /** In this order: a word two units share is the first's ("c" is a cup; "°c" is Celsius). */
     val units = listOf(
-        Measure("teaspoon", Kind.VOLUME, 5.0, setOf("teaspoons", "tsp", "tsps", "t"), inQuarters = true),
-        Measure("tablespoon", Kind.VOLUME, 15.0, setOf("tablespoons", "tbsp", "tbsps", "tbs", "tbl"), inQuarters = true),
-        Measure("cup", Kind.VOLUME, 240.0, setOf("cups", "c"), inQuarters = true),
-        Measure("fluid_ounce", Kind.VOLUME, 30.0, setOf("fluid ounce", "fluid ounces", "fl oz", "fl. oz", "floz")),
-        Measure("millilitre", Kind.VOLUME, 1.0, setOf("millilitres", "milliliter", "milliliters", "ml", "mls")),
-        Measure("litre", Kind.VOLUME, 1000.0, setOf("litres", "liter", "liters", "l")),
-        Measure("gram", Kind.WEIGHT, 1.0, setOf("grams", "gramme", "grammes", "g", "gr")),
-        Measure("kilogram", Kind.WEIGHT, 1000.0, setOf("kilograms", "kilo", "kilos", "kg", "kgs")),
-        Measure("ounce", Kind.WEIGHT, 28.349523125, setOf("ounces", "oz")),
-        Measure("pound", Kind.WEIGHT, 453.59237, setOf("pounds", "lb", "lbs")),
-        Measure("celsius", Kind.TEMPERATURE, 0.0, setOf("c", "°c", "degrees celsius", "degree celsius", "centigrade", "degrees c")),
-        Measure("fahrenheit", Kind.TEMPERATURE, 0.0, setOf("f", "°f", "degrees fahrenheit", "degree fahrenheit", "degrees f")),
-        Measure("gas_mark", Kind.TEMPERATURE, 0.0, setOf("gas mark", "gas", "mark", "gasmark")),
+        Measure("teaspoon", Kind.VOLUME, 5.0, inQuarters = true),
+        Measure("tablespoon", Kind.VOLUME, 15.0, inQuarters = true),
+        Measure("cup", Kind.VOLUME, 240.0, inQuarters = true),
+        Measure("fluid_ounce", Kind.VOLUME, 30.0),
+        Measure("millilitre", Kind.VOLUME, 1.0),
+        Measure("litre", Kind.VOLUME, 1000.0),
+        Measure("gram", Kind.WEIGHT, 1.0),
+        Measure("kilogram", Kind.WEIGHT, 1000.0),
+        Measure("ounce", Kind.WEIGHT, 28.349523125),
+        Measure("pound", Kind.WEIGHT, 453.59237),
+        Measure("celsius", Kind.TEMPERATURE, 0.0),
+        Measure("fahrenheit", Kind.TEMPERATURE, 0.0),
+        Measure("gas_mark", Kind.TEMPERATURE, 0.0),
     )
 
     /** The keys, in the order the tool declares them. */
@@ -120,16 +127,19 @@ object Ingredients {
     /** The cup [Ingredient.gramsPerCup] is measured in. */
     const val TABLE_CUP_ML = 240.0
 
-    class Ingredient(val key: String, val gramsPerCup: Double, val aliases: Set<String>) {
+    class Ingredient(val key: String, val gramsPerCup: Double) {
         val gramsPerMl: Double get() = gramsPerCup / TABLE_CUP_ML
+
+        /** Other names for it, in the language pack ("plain flour"). */
+        val aliases: Set<String> get() = kitchenWords.ingredients[key].orEmpty().toSet()
     }
 
     val all = listOf(
-        Ingredient("flour", 120.0, setOf("plain flour", "all-purpose flour", "all purpose flour", "white flour", "wheat flour")),
-        Ingredient("sugar", 200.0, setOf("white sugar", "granulated sugar", "caster sugar")),
-        Ingredient("butter", 227.0, setOf("unsalted butter", "salted butter")),
-        Ingredient("rice", 185.0, setOf("white rice", "long grain rice", "long-grain rice", "uncooked rice")),
-        Ingredient("milk", 244.0, setOf("whole milk", "full fat milk", "full-fat milk")),
+        Ingredient("flour", 120.0),
+        Ingredient("sugar", 200.0),
+        Ingredient("butter", 227.0),
+        Ingredient("rice", 185.0),
+        Ingredient("milk", 244.0),
     )
 
     val keys: List<String> = all.map { it.key }
@@ -230,30 +240,34 @@ class ConvertUnitsTool(private val measurement: () -> MeasurementSystem = { Meas
 
 /** Reading and speaking amounts for [ConvertUnitsTool]. */
 internal object Amounts {
-    private val WORDS = mapOf(
-        "zero" to 0.0, "one" to 1.0, "two" to 2.0, "three" to 3.0, "four" to 4.0, "five" to 5.0, "six" to 6.0,
-        "seven" to 7.0, "eight" to 8.0, "nine" to 9.0, "ten" to 10.0, "eleven" to 11.0, "twelve" to 12.0,
-        "half" to 0.5, "quarter" to 0.25, "third" to 1.0 / 3, "three quarters" to 0.75, "three quarter" to 0.75,
-    )
+    /**
+     * Amounts in words: the number words up to twelve (`numbers.units`) and the fractions (`kitchen.fractions`), from
+     * the language pack. Twelve is as far as amounts were ever read in words.
+     */
+    private val words: Map<String, Double>
+        get() = Words.current.values.numbers.units.filterValues { it <= 12 }.mapValues { it.value.toDouble() } + kitchenWords.fractions
 
     /** "2", "1.5", "1,5", "1/2", "1 1/2", "one and a half", "a quarter", "half"; null when it is not an amount. */
     fun parse(text: String): Double? {
+        val numbers = Words.current.values.numbers
+        val words = words
+        fun withoutArticle(s: String): String = numbers.one.fold(s) { t, article -> t.removePrefix("$article ") }
         var s = text.trim().lowercase().replace(Regex("\\s+"), " ")
-        if (s.startsWith("a ") || s.startsWith("an ")) s = s.substringAfter(' ')
+        if (numbers.one.any { s.startsWith("$it ") }) s = s.substringAfter(' ')
         if (s.isEmpty()) return null
         // "one and a half": each side of "and" on its own, its "a" dropped ("a half" is a half, not one and a half).
-        val parts = s.split(" and ").flatMap { side ->
-            val t = side.trim().removePrefix("a ").removePrefix("an ")
-            if (t in WORDS) listOf(t) else t.split(' ')
+        val parts = s.split(*numbers.and.map { " $it " }.toTypedArray()).flatMap { side ->
+            val t = withoutArticle(side.trim())
+            if (t in words) listOf(t) else t.split(' ')
         }
         var total = 0.0
-        for (p in parts) total += part(p) ?: return null
+        for (p in parts) total += part(p, words, numbers.one) ?: return null
         return total
     }
 
-    private fun part(p: String): Double? {
-        WORDS[p]?.let { return it }
-        if (p == "a" || p == "an") return 1.0
+    private fun part(p: String, words: Map<String, Double>, one: List<String>): Double? {
+        words[p]?.let { return it }
+        if (p in one) return 1.0
         Regex("""(\d+)/(\d+)""").matchEntire(p)?.let { m ->
             val d = m.groupValues[2].toDouble()
             return if (d == 0.0) null else m.groupValues[1].toDouble() / d
@@ -315,10 +329,10 @@ internal object Amounts {
 
     private fun close(a: Double, b: Double) = abs(a - b) <= 1e-6 * maxOf(1.0, abs(b))
 
-    /** "240", "2.2", "-40": no trailing zeros. */
+    /** "240", "2.2", "-40": no trailing zeros, and the language's decimal separator ([ClockFormat.decimal]). */
     fun number(v: Double): String {
         val r = (v * 100).roundToLong() / 100.0
-        return if (r == r.roundToLong().toDouble()) r.roundToLong().toString() else r.toString().trimEnd('0').trimEnd('.')
+        return if (r == r.roundToLong().toDouble()) r.roundToLong().toString() else ClockFormat.current.decimal(r.toString().trimEnd('0').trimEnd('.'))
     }
 }
 
@@ -330,33 +344,37 @@ internal object Amounts {
 object CookingTimes {
     /**
      * A food: [key] names its sentences in the catalogue ([Say.Kitchen.cooking]): `<key>` says everything known, and
-     * `<key>.<style>` each of [styles]. [styleAliases] turn other words for a style into one of [styles].
+     * `<key>.<style>` each of [styles]. Its [aliases] and [styleAliases] (other words for a style, each turned into one
+     * of [styles]) are the language pack's (`kitchen.cooking`, `kitchen.cooking_styles`).
      */
-    class Food(val key: String, val aliases: Set<String>, val styles: List<String> = emptyList(), val styleAliases: Map<String, String> = emptyMap()) {
+    class Food(val key: String, val styles: List<String> = emptyList()) {
+        val aliases: Set<String> get() = kitchenWords.cooking[key].orEmpty().toSet()
+        val styleAliases: Map<String, String> get() = kitchenWords.cookingStyles[key].orEmpty()
+
         val general: String get() = Say.Kitchen.cooking(key)
 
         fun style(style: String): String = Say.Kitchen.cooking("$key.$style")
     }
 
     val foods = listOf(
-        Food("egg", setOf("eggs", "boiled egg", "boiled eggs", "an egg"), listOf("soft", "medium", "hard"), mapOf("soft boiled" to "soft", "soft-boiled" to "soft", "runny" to "soft", "jammy" to "medium", "medium boiled" to "medium", "hard boiled" to "hard", "hard-boiled" to "hard")),
-        Food("poached_egg", setOf("poached egg", "poached eggs")),
-        Food("pasta", setOf("spaghetti", "penne", "fusilli", "macaroni", "noodles", "dried pasta", "fresh pasta"), listOf("dried", "fresh"), mapOf("dry" to "dried")),
-        Food("rice", setOf("white rice", "basmati", "basmati rice", "brown rice"), listOf("white", "brown"), mapOf("basmati" to "white")),
-        Food("potatoes", setOf("potato", "boiled potatoes", "baked potato", "jacket potato", "roast potatoes", "new potatoes", "mashed potatoes"), listOf("boiled", "roast", "baked"), mapOf("roasted" to "roast", "jacket" to "baked", "mashed" to "boiled", "boil" to "boiled", "bake" to "baked")),
-        Food("broccoli", setOf("broccoli florets"), listOf("boiled", "steamed")),
-        Food("carrots", setOf("carrot", "sliced carrots")),
-        Food("green_beans", setOf("green beans", "beans", "runner beans")),
-        Food("peas", setOf("frozen peas", "pea")),
-        Food("corn", setOf("corn on the cob", "sweetcorn", "sweet corn")),
-        Food("chicken_breast", setOf("chicken breast", "chicken breasts", "chicken")),
-        Food("whole_chicken", setOf("whole chicken", "roast chicken")),
-        Food("salmon", setOf("salmon fillet", "salmon fillets", "fish")),
-        Food("steak", setOf("steaks"), listOf("rare", "medium", "well_done"), mapOf("well done" to "well_done", "medium rare" to "medium")),
-        Food("quinoa", emptySet()),
-        Food("couscous", setOf("cous cous")),
-        Food("porridge", setOf("oats", "oatmeal", "porridge oats")),
-        Food("lentils", setOf("red lentils", "lentil")),
+        Food("egg", listOf("soft", "medium", "hard")),
+        Food("poached_egg"),
+        Food("pasta", listOf("dried", "fresh")),
+        Food("rice", listOf("white", "brown")),
+        Food("potatoes", listOf("boiled", "roast", "baked")),
+        Food("broccoli", listOf("boiled", "steamed")),
+        Food("carrots"),
+        Food("green_beans"),
+        Food("peas"),
+        Food("corn"),
+        Food("chicken_breast"),
+        Food("whole_chicken"),
+        Food("salmon"),
+        Food("steak", listOf("rare", "medium", "well_done")),
+        Food("quinoa"),
+        Food("couscous"),
+        Food("porridge"),
+        Food("lentils"),
     )
 
     /** The keys, in the order the tool declares them. */
@@ -437,8 +455,9 @@ class CookingTimeTool(private val measurement: () -> MeasurementSystem = { Measu
  * 74 °C, 3 to 4 days and 63 °C for pork; a UK or EU language pack may want the FSA's facts instead (an owner's call).
  *
  * The sentences are in the replies catalogue ([Say.Kitchen.safety]: `<food>.name`, `.temperature`, `.fridge`,
- * `.freezer`, `.left_out`), with the safe temperatures passed in by name ([temperatures]); the aliases stay here, for
- * the language pack's word lists (docs/I18N-PLAN.md, 0.6). FoodKeeper is also published in Spanish
+ * `.freezer`, `.left_out`), with the safe temperatures passed in by name ([temperatures]); the foods'
+ * aliases and the questions' other words are in the language pack's `values.json` (`kitchen.safety`,
+ * `kitchen.safety_questions`). FoodKeeper is also published in Spanish
  * (https://www.fsis.usda.gov/shared/data/ES/foodkeeper.json, not read), for a Spanish pack. Each measure is written
  * "[metric|US]" as in [CookingTimes].
  */
@@ -446,14 +465,11 @@ object FoodSafety {
     /** What a question can be about, as the tool's `about` enum declares them. */
     val QUESTIONS = listOf("temperature", "fridge", "freezer", "left_out")
 
-    /** Words for a question that normalise a value the model gave ("refrigerator" is the fridge). */
-    private val QUESTION_ALIASES = mapOf(
-        "temp" to "temperature", "temperatures" to "temperature", "cooking" to "temperature", "cook" to "temperature", "cooked" to "temperature",
-        "reheat" to "temperature", "reheating" to "temperature", "internal temperature" to "temperature", "safe temperature" to "temperature",
-        "refrigerator" to "fridge", "refrigerated" to "fridge", "chilled" to "fridge", "in the fridge" to "fridge",
-        "frozen" to "freezer", "freeze" to "freezer", "freezing" to "freezer", "in the freezer" to "freezer",
-        "left out" to "left_out", "out" to "left_out", "room temperature" to "left_out", "sitting out" to "left_out", "counter" to "left_out", "out of the fridge" to "left_out",
-    )
+    /**
+     * Words for a question that normalise a value the model gave ("refrigerator" is the fridge): the language pack's
+     * `kitchen.safety_questions`.
+     */
+    private val QUESTION_ALIASES: Map<String, String> get() = kitchenWords.safetyQuestions
 
     /** What a food has for "how long may it stay out of the fridge". */
     enum class LeftOut {
@@ -472,7 +488,10 @@ object FoodSafety {
      * have nothing (the catalogue has no such sentence). [leftOut] is the 2-hour rule ([twoHours]) unless the food has
      * its own sentence or none.
      */
-    class Food(val key: String, val aliases: Set<String>, private val leftOutBy: LeftOut = LeftOut.TWO_HOURS) {
+    class Food(val key: String, private val leftOutBy: LeftOut = LeftOut.TWO_HOURS) {
+        /** Other names for the food, in the language pack (`kitchen.safety`). */
+        val aliases: Set<String> get() = kitchenWords.safety[key].orEmpty().toSet()
+
         val name: String get() = Say.Kitchen.safety("$key.name")
         val temperature: String? get() = said("temperature")
         val fridge: String? get() = said("fridge")
@@ -506,50 +525,50 @@ object FoodSafety {
 
     val foods = listOf(
         // Poultry: 165 °F (FSIS). FoodKeeper: raw 1 to 2 days; frozen pieces 9 months, whole birds 12, ducks 6.
-        Food("chicken", setOf("raw chicken", "chicken breast", "chicken breasts", "chicken thighs", "chicken legs", "chicken wings", "chicken pieces", "poultry")),
-        Food("whole_chicken", setOf("whole chicken", "a whole chicken")),
-        Food("turkey", setOf("whole turkey", "turkey breast", "raw turkey")),
-        Food("duck", setOf("goose", "duck breast", "raw duck")),
-        Food("ground_poultry", setOf("ground poultry", "ground chicken", "ground turkey", "minced chicken", "minced turkey", "chicken mince", "turkey mince", "chicken burgers", "turkey burgers")),
-        Food("stuffing", setOf("dressing")),
+        Food("chicken"),
+        Food("whole_chicken"),
+        Food("turkey"),
+        Food("duck"),
+        Food("ground_poultry"),
+        Food("stuffing"),
         // Ground meat and sausage: 160 °F (FSIS; poultry sausage 165 °F, FoodSafety.gov). FoodKeeper: raw 1 to 2 days.
-        Food("ground_meat", setOf("ground meat", "minced", "mince", "minced meat", "minced beef", "beef mince", "ground beef", "ground pork", "ground lamb", "pork mince", "lamb mince", "burgers", "burger", "hamburger", "hamburgers", "meatballs")),
-        Food("sausages", setOf("sausage", "raw sausages", "bangers")),
-        Food("game", setOf("rabbit", "venison", "deer")),
+        Food("ground_meat"),
+        Food("sausages"),
+        Food("game"),
         // Steaks, chops and roasts: 145 °F and a 3-minute rest (FSIS). FoodKeeper: raw 3 to 5 days, frozen 4 to 12 months.
-        Food("beef", setOf("steak", "steaks", "beef steak", "roast beef", "beef joint", "joint of beef", "raw beef")),
-        Food("lamb", setOf("lamb chops", "leg of lamb", "lamb joint", "lamb steaks", "raw lamb")),
-        Food("pork", setOf("pork chops", "pork chop", "pork loin", "pork joint", "roast pork", "pork tenderloin", "pork ribs", "ribs", "raw pork")),
-        Food("raw_ham", setOf("raw ham", "uncooked ham", "fresh ham", "gammon", "gammon joint", "gammon steak")),
-        Food("ham", setOf("cooked ham", "sliced ham", "precooked ham", "spiral ham")),
-        Food("bacon", setOf("rashers", "streaky bacon")),
-        Food("deli_meat", setOf("deli meat", "deli meats", "lunch meat", "luncheon meat", "cold cuts", "cooked meats", "sliced meat")),
+        Food("beef"),
+        Food("lamb"),
+        Food("pork"),
+        Food("raw_ham"),
+        Food("ham"),
+        Food("bacon"),
+        Food("deli_meat"),
         // Fish 145 °F or flaking; shellfish by sight (FoodSafety.gov). FoodKeeper: raw 1 to 2 days; lean 6 to 8 months frozen, fatty 2 to 3.
-        Food("fish", setOf("white fish", "cod", "haddock", "hake", "plaice", "sole", "halibut", "pollock", "tilapia", "sea bass", "raw fish", "fish fillet")),
-        Food("salmon", setOf("salmon fillet", "tuna", "mackerel", "trout", "oily fish", "fatty fish", "raw salmon")),
-        Food("prawns", setOf("prawn", "shrimp", "shrimps", "king prawns", "lobster", "crab", "scallops", "shellfish")),
-        Food("mussels", setOf("mussel", "clams", "oysters", "cockles")),
+        Food("fish"),
+        Food("salmon"),
+        Food("prawns"),
+        Food("mussels"),
         // Eggs: firm, egg dishes 160 °F (FoodSafety.gov). FoodKeeper: in shell 3 to 5 weeks; beaten, frozen 12 months.
-        Food("eggs", setOf("egg", "raw eggs", "fresh eggs", "an egg")),
-        Food("hard_boiled_eggs", setOf("hard boiled eggs", "hard-boiled egg", "hard boiled egg", "boiled eggs", "boiled egg")),
-        Food("egg_dishes", setOf("egg dish", "quiche", "frittata", "omelette", "omelet", "scrambled eggs")),
+        Food("eggs"),
+        Food("hard_boiled_eggs"),
+        Food("egg_dishes"),
         // Cooked food: reheat to 165 °F, sauces and soups to a rolling boil (FSIS). FoodKeeper's leftover rows.
-        Food("leftovers", setOf("leftover", "cooked food", "cooked meat", "takeaway", "takeout", "left overs", "cooked leftovers")),
-        Food("cooked_chicken", setOf("cooked chicken", "roasted chicken leftovers", "rotisserie chicken", "chicken leftovers", "cooked turkey", "leftover chicken")),
-        Food("cooked_rice", setOf("cooked rice", "rice", "leftover rice", "fried rice")),
-        Food("cooked_pasta", setOf("cooked pasta", "pasta", "leftover pasta", "spaghetti", "noodles")),
-        Food("cooked_fish", setOf("cooked fish", "leftover fish", "cooked salmon", "cooked prawns", "cooked shellfish")),
-        Food("cooked_vegetables", setOf("cooked vegetables", "cooked veg", "cooked potatoes", "mashed potatoes", "mash", "roast potatoes")),
-        Food("soup", setOf("soups", "stew", "stews")),
-        Food("casserole", setOf("casseroles", "lasagne", "lasagna", "pasta bake", "shepherd's pie", "cottage pie")),
-        Food("pizza", setOf("leftover pizza", "pizza slices")),
+        Food("leftovers"),
+        Food("cooked_chicken"),
+        Food("cooked_rice"),
+        Food("cooked_pasta"),
+        Food("cooked_fish"),
+        Food("cooked_vegetables"),
+        Food("soup"),
+        Food("casserole"),
+        Food("pizza"),
         // Dairy and bread (FoodKeeper).
-        Food("milk", setOf("opened milk", "semi skimmed milk", "skimmed milk", "whole milk", "a pint of milk")),
-        Food("butter", setOf("salted butter", "unsalted butter"), leftOutBy = LeftOut.NONE),
-        Food("hard_cheese", setOf("cheese", "cheddar", "parmesan", "swiss cheese", "block of cheese"), leftOutBy = LeftOut.NONE),
-        Food("soft_cheese", setOf("brie", "camembert", "goat's cheese", "goats cheese", "goat cheese")),
-        Food("yogurt", setOf("yoghurt", "yogurts", "yoghurts")),
-        Food("bread", setOf("loaf", "a loaf", "sliced bread", "rolls", "bread rolls"), leftOutBy = LeftOut.OWN),
+        Food("milk"),
+        Food("butter", leftOutBy = LeftOut.NONE),
+        Food("hard_cheese", leftOutBy = LeftOut.NONE),
+        Food("soft_cheese"),
+        Food("yogurt"),
+        Food("bread", leftOutBy = LeftOut.OWN),
     )
 
     /** The keys, in the order the tool declares them. */

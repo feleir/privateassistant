@@ -1,0 +1,12 @@
+{
+  "ranking": {
+    "function_words": ["what", "whats", "which", "who", "whom", "whose", "why", "how", "when", "where", "is", "are", "was", "were", "be", "been", "being", "am", "do", "does", "did", "done", "doing", "can", "could", "should", "would", "will", "shall", "may", "might", "must", "have", "has", "had", "get", "gets", "got", "i", "me", "my", "we", "our", "us", "you", "your", "it", "its", "they", "them", "their", "he", "him", "she", "his", "her", "this", "that", "these", "those", "there", "here", "a", "an", "the", "some", "any", "of", "in", "on", "at", "to", "for", "from", "by", "with", "about", "into", "onto", "over", "under", "than", "as", "and", "or", "but", "if", "so", "not", "no", "mean", "means", "meaning", "long", "many", "much", "far", "take", "takes", "know", "tell", "say", "called", "like"],
+    "endings": ["ing", "ed", "es", "s", "e"],
+    "min_stem": 3,
+    "same_prefix": 5
+  },
+  "summary": {
+    "abbreviations": ["mr", "mrs", "ms", "dr", "st", "mt", "jr", "sr", "vs", "etc", "no", "approx", "ca", "c", "inc", "ltd", "co", "fig"],
+    "meanings": ["may refer to", "may also refer to"]
+  }
+}

@@ -86,8 +86,6 @@ import dev.privateassistant.core.WeatherReport
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -379,7 +377,7 @@ internal fun BandsHome(m: HomeModel) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dim.Pad * 2)) {
                 ClockText(now, if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, Ink.Text)
                 Column(Modifier.weight(1f, fill = false).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(LocalClockFormat.current.longDate(now), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     WeatherBlock(m, now)
                 }
             }
@@ -414,7 +412,7 @@ internal fun BandsHome(m: HomeModel) {
 private fun ClockFace(now: LocalDateTime, m: HomeModel, large: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ClockText(now, if (large) IdleClockStyle else MaterialTheme.typography.displayLarge, Ink.Text)
-        Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(LocalClockFormat.current.longDate(now), style = MaterialTheme.typography.headlineMedium, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         WeatherBlock(m, now)
     }

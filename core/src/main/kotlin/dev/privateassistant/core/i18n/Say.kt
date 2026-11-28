@@ -51,6 +51,12 @@ object Say {
         val setToKelvin = key<String, Number>("set_to_kelvin", "name", "kelvin")
         val toggled = key<String>("toggled", "name")
         val on = key<String>("on", "name")
+
+        /** The label of every light (`EntityResolver`), said in the sentences above as their {label} or {name}. */
+        val labelAll = key("label_all")
+
+        /** A label with lights left out: [names] are the rooms, groups or lights left out, joined by `list.and`. */
+        val labelExcept = key<String, String>("label_except", "label", "names")
     }
 
     /** `activate_scene`. */
@@ -451,9 +457,36 @@ object Say {
         val lightsNoResponse = key("lights_no_response")
     }
 
+    /**
+     * "Teach it your voice" (app/.../voice/wake/TeachFlow.kt): the steps' prompts and retry notices, shown on the
+     * teach screen. [phrase] is the wake phrase as shown ("Hey computer"), [word] its last word ("Computer" on its own,
+     * "computer" in the sentence), [sentence] the sentence to say ([sentence] itself).
+     */
+    object Teach : ReplyGroup("teach") {
+        val sayPhrase = key<String>("say_phrase", "phrase")
+        val tapPhrase = key<String>("tap_phrase", "phrase")
+        val sayWord = key<String>("say_word", "word")
+        val tapWord = key<String>("tap_word", "word")
+
+        /** The sentence with the last word in it, said in the user's own voice and recorded as a negative. */
+        val sentence = key<String>("sentence", "word")
+        val saySentence = key<String>("say_sentence", "sentence")
+        val tapSentence = key<String>("tap_sentence", "sentence")
+        val sayAnything = key("say_anything")
+        val tapAnything = key("tap_anything")
+        val progress = key<Number, Number>("progress", "take", "takes")
+        val almostDone = key("almost_done")
+        val nothingHeard = key("nothing_heard")
+        val tooLong = key<String>("too_long", "phrase")
+        val againWord = key<String>("again_word", "word")
+        val againSentence = key<String>("again_sentence", "sentence")
+        val againAnything = key("again_anything")
+        val soundedLike = key<String, String>("sounded_like", "phrase", "again")
+    }
+
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
         Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
-        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver,
+        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver, Teach,
     )
 }
