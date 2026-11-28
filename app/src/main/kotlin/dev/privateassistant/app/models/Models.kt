@@ -1,6 +1,10 @@
 package dev.privateassistant.app.models
 
 import android.content.res.AssetManager
+import android.content.res.Resources
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.app.voice.englishAccent
 import kotlinx.coroutines.CancellationException
@@ -34,8 +38,10 @@ enum class ModelKind { ARCHIVE, FILE }
  */
 data class ModelSpec(
     val id: String,
-    val title: String,
-    val purpose: String,
+    /** Its name on the Downloads page, e.g. "Wake word". */
+    @StringRes val titleRes: Int,
+    /** What it is for, under its name. */
+    @StringRes val purposeRes: Int,
     val url: String,
     val kind: ModelKind,
     val dirName: String,
@@ -86,24 +92,24 @@ object ModelCatalog {
     private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 
     val WAKE = ModelSpec(
-        "wake", "Wake word", "Listens for the wake phrase",
+        "wake", R.string.models_wake_title, R.string.models_wake_purpose,
         "$SHERPA/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
         ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", 17, true,
         sha256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a", sizeBytes = 17_626_723L, bundled = true,
     )
     val VAD = ModelSpec(
-        "vad", "Voice detection", "Detects when you start and stop speaking",
+        "vad", R.string.models_vad_title, R.string.models_vad_purpose,
         "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true,
         sha256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", sizeBytes = 643_854L, bundled = true,
     )
     val STT = ModelSpec(
-        "stt", "Speech recognition", "Moonshine Tiny, English. Fast",
+        "stt", R.string.models_stt_title, R.string.models_stt_purpose,
         "$SHERPA/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2",
         ModelKind.ARCHIVE, "sherpa-onnx-moonshine-tiny-en-int8", 105, true,
         sha256 = "d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2", sizeBytes = 107_600_538L, bundled = true,
     )
     val STT_BETTER = ModelSpec(
-        "stt-better", "More accurate speech recognition", "Moonshine Base, English. Optional: mishears less, answers a little slower",
+        "stt-better", R.string.models_stt_better_title, R.string.models_stt_better_purpose,
         "$SHERPA/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2",
         ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, false,
         sha256 = "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e", sizeBytes = 250_807_309L,
@@ -119,7 +125,7 @@ object ModelCatalog {
      * public-domain model, pinned by hash.
      */
     val TTS = ModelSpec(
-        "tts-cori", "Cori voice", "Natural voice, British English, female. Public-domain recordings (LibriVox). Comes with the app",
+        "tts-cori", R.string.models_tts_cori_title, R.string.models_tts_cori_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-cori-medium.tar.bz2",
         ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", 67, false,
         sha256 = "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b", sizeBytes = 67_257_412L, bundled = true,
@@ -132,7 +138,7 @@ object ModelCatalog {
 
     /** Piper "norman" (medium): trained from scratch on LibriVox recordings. Licence: public domain. */
     val TTS_NORMAN = ModelSpec(
-        "tts-norman", "Norman voice", "Natural voice, American English, male. Public-domain recordings (LibriVox)",
+        "tts-norman", R.string.models_tts_norman_title, R.string.models_tts_norman_purpose,
         "$SHERPA/tts-models/vits-piper-en_US-norman-medium.tar.bz2",
         ModelKind.ARCHIVE, "vits-piper-en_US-norman-medium", 67, false,
         sha256 = "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8", sizeBytes = 67_203_672L,
@@ -145,7 +151,7 @@ object ModelCatalog {
      * with that said beside it (docs/SPEECH.md, "Voice licences").
      */
     val TTS_ALBA = ModelSpec(
-        "tts-alba", "Alba voice", "Natural voice, Scottish English, female. Recordings CC BY 4.0, University of Edinburgh",
+        "tts-alba", R.string.models_tts_alba_title, R.string.models_tts_alba_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-alba-medium.tar.bz2",
         ModelKind.ARCHIVE, "vits-piper-en_GB-alba-medium", 67, false,
         sha256 = "fcd45962906933eec4431d3688f7d74aaac8713c87c6717f91fd3b23463aa1a1", sizeBytes = 67_212_349L,
@@ -157,12 +163,15 @@ object ModelCatalog {
      * voice, as Alba. The only British male Piper voice with an open licence.
      */
     val TTS_NORTHERN = ModelSpec(
-        "tts-northern-male", "Northern English voice", "Natural voice, British English, male. Recordings CC BY-SA 4.0, OpenSLR 83",
+        "tts-northern-male", R.string.models_tts_northern_male_title, R.string.models_tts_northern_male_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-northern_english_male-medium.tar.bz2",
         ModelKind.ARCHIVE, "vits-piper-en_GB-northern_english_male-medium", 67, false,
         sha256 = "2bb2c1e709f58c11f17c693b3b38f500e110e7f54f2651774ec48b8d41f12c55", sizeBytes = 67_210_490L,
     )
 
+    // i18n 0.3: TODO(0.3-B) the voices' words below (sex, accent, licence, lineage, [NaturalVoice.title]) stay literal
+    // until SpokenAnswers.kt (batch B) is merged: it reads them as plain strings outside composition, as do
+    // ModelCatalogTest and SpokenVoiceTest. Licence names (CC BY 4.0) stay literal anyway.
     private const val FROM_LESSAC = "built on Lessac, a research-only voice"
 
     /** The voices Settings → Voice → Speech offers, the bundled one first. */
@@ -187,7 +196,7 @@ object ModelCatalog {
      * or by copying it to `files/models/talker.gguf` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val TALKER = ModelSpec(
-        "talker", "Talker model", "Qwen3-0.6B, fine-tuned for this assistant. Optional: words Wikipedia answers, and replies if you switch that on",
+        "talker", R.string.models_talker_title, R.string.models_talker_purpose,
         notHosted("talker-v1.gguf"),
         ModelKind.FILE, "talker.gguf", 639, false,
         sha256 = "deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", sizeBytes = 639_446_976L,
@@ -206,7 +215,7 @@ object ModelCatalog {
      * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
      */
     val COMMAND = ModelSpec(
-        "command", "Fast language model", "FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can't, in under half a second",
+        "command", R.string.models_command_title, R.string.models_command_purpose,
         notHosted("functiongemma-home-v4-mp"),
         ModelKind.FILE, "command.litertlm", 301, false,
         sha256 = "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826", sizeBytes = 300_822_656L,
@@ -219,11 +228,9 @@ object ModelCatalog {
 
     /**
      * A placeholder download address for a file with no download yet (our own fine-tune, not to be uploaded to a
-     * third party): Download fails at once with [NOT_HOSTED_REASON] and makes no request.
+     * third party): Download fails at once with "not available for download yet" (models_not_hosted) and makes no request.
      */
     fun notHosted(name: String): String = NOT_HOSTED + name
-
-    const val NOT_HOSTED_REASON = "This file is not available for download yet. Install it with From file, or copy it onto the tablet."
 
     /**
      * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]), each with its marker and
@@ -255,6 +262,22 @@ object ModelCatalog {
     }
 }
 
+/**
+ * The words of a download that stopped, from the app's string resources ([of]): the reasons in [ModelState.Failed] are
+ * shown on the Downloads page and in setup.
+ */
+interface ModelText {
+    fun get(@StringRes id: Int, vararg args: Any): String
+    fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String
+
+    companion object {
+        fun of(resources: Resources): ModelText = object : ModelText {
+            override fun get(id: Int, vararg args: Any): String = resources.getString(id, *args)
+            override fun plural(id: Int, count: Int, vararg args: Any): String = resources.getQuantityString(id, count, *args)
+        }
+    }
+}
+
 sealed interface ModelState {
     data object Missing : ModelState
     /** [verifying]: the checksum of the finished file is being checked. */
@@ -282,6 +305,7 @@ private class AssetManagerBundle(private val am: AssetManager) : BundledAssets {
  * that does not match is deleted and refused.
  *
  * @param appVersionCode the app's version code; bundled models are unpacked again when it changes.
+ * @param text the words of a failed download ([ModelText.of] the app's resources).
  * @param bundle, specs, allowHost, requireHttps for tests only.
  */
 class ModelManager(
@@ -289,6 +313,7 @@ class ModelManager(
     private val scope: CoroutineScope,
     assets: AssetManager? = null,
     private val appVersionCode: Long,
+    private val text: ModelText,
     private val bundle: BundledAssets? = assets?.let { AssetManagerBundle(it) },
     private val specs: List<ModelSpec> = ModelCatalog.all,
     private val allowHost: (String?) -> Boolean = ModelCatalog::isDownloadHost,
@@ -375,13 +400,13 @@ class ModelManager(
                 val size = file.length()
                 val earlier = earlierPin(spec)
                 if (size != spec.sizeBytes) {
-                    set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, sizeDetail(size, spec.sizeBytes))))
+                    set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, sizeDetail(size, spec.sizeBytes, text))))
                     continue
                 }
                 set(spec, ModelState.Downloading(null, verifying = true))
                 try {
                     if (sha256(file) != spec.sha256) {
-                        set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, "its checksum is different")))
+                        set(spec, ModelState.Failed(if (earlier) earlierReason(spec) else copiedReason(spec, text.get(R.string.models_checksum_different))))
                         continue
                     }
                     writeSmall(marker(spec), "download:${spec.sha256}")
@@ -390,14 +415,14 @@ class ModelManager(
                     set(spec, ModelState.Missing)
                     throw e
                 } catch (e: Exception) {
-                    set(spec, ModelState.Failed("Could not check ${file.name}: ${e.message ?: e.javaClass.simpleName}"))
+                    set(spec, ModelState.Failed(text.get(R.string.models_could_not_check, file.name, e.message ?: e.javaClass.simpleName)))
                 }
             }
         }
     }
 
     private fun copiedReason(spec: ModelSpec, detail: String) =
-        "The file copied to models/${spec.dirName} is not the expected ${spec.title.lowercase()} ($detail), so it is not used."
+        text.get(R.string.models_copied_not_expected, spec.dirName, text.get(spec.titleRes).lowercase(), detail)
 
     /** The file was installed by the app for another pin of this model: its marker holds that file's hash. */
     private fun earlierPin(spec: ModelSpec): Boolean {
@@ -405,10 +430,10 @@ class ModelManager(
         return text.startsWith("download:") && text.removePrefix("download:") != spec.sha256
     }
 
-    private fun earlierReason(spec: ModelSpec): String {
-        val how = if (spec.hosted) "Remove it and download the new one" else "Install the new one with From file, or copy it onto the tablet"
-        return "The ${spec.title.lowercase()} in models/${spec.dirName} is an earlier version, so it is not used. $how."
-    }
+    private fun earlierReason(spec: ModelSpec): String = text.get(
+        if (spec.hosted) R.string.models_earlier_version_download else R.string.models_earlier_version_from_file,
+        text.get(spec.titleRes).lowercase(), spec.dirName,
+    )
 
     private fun set(spec: ModelSpec, state: ModelState) = _states.update { it + (spec.id to state) }
 
@@ -441,14 +466,14 @@ class ModelManager(
                     staging.deleteRecursively()
                     copyAsset(am, "$ASSET_ROOT/${spec.dirName}", staging)
                     target.deleteRecursively()
-                    if (!staging.renameTo(target)) throw IOException("Could not move ${spec.dirName} into place")
+                    if (!staging.renameTo(target)) throw IOException(text.get(R.string.models_could_not_move, spec.dirName))
                     writeSmall(marker(spec), bundledMarker())
                     set(spec, ModelState.Ready)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     staging.deleteRecursively()
-                    set(spec, ModelState.Failed("Could not unpack: ${e.message ?: e.javaClass.simpleName}"))
+                    set(spec, ModelState.Failed(text.get(R.string.models_could_not_unpack_bundled, e.message ?: e.javaClass.simpleName)))
                 }
             }
         }
@@ -480,7 +505,7 @@ class ModelManager(
             set(spec, t, ModelState.Downloading(0f))
             val part = partFile(spec)
             try {
-                if (!spec.hosted) throw IOException(ModelCatalog.NOT_HOSTED_REASON)
+                if (!spec.hosted) throw IOException(text.get(R.string.models_not_hosted))
                 fetch(spec, spec.url, part, t) { set(spec, t, ModelState.Downloading(it)) }
                 set(spec, t, ModelState.Downloading(null, verifying = true))
                 verify(spec, part, imported = false)
@@ -553,7 +578,7 @@ class ModelManager(
                 set(spec, ModelState.Missing)
                 throw e
             } catch (e: Exception) {
-                set(spec, ModelState.Failed(e.message ?: "Import failed"))
+                set(spec, ModelState.Failed(e.message ?: text.get(R.string.models_import_failed)))
             } finally {
                 tmp.delete()
             }
@@ -570,15 +595,14 @@ class ModelManager(
         file.delete()
         metaFile(spec).delete()
         val detail = if (size != spec.sizeBytes) {
-            sizeDetail(size, spec.sizeBytes)
+            sizeDetail(size, spec.sizeBytes, text)
         } else {
-            "its checksum is different"
+            text.get(R.string.models_checksum_different)
         }
-        val what = spec.title.lowercase()
         throw IOException(
             when {
-                imported -> "That file is not the expected $what ($detail), so it was not installed."
-                else -> "The download was damaged ($detail). It was deleted; try again."
+                imported -> text.get(R.string.models_import_not_expected, text.get(spec.titleRes).lowercase(), detail)
+                else -> text.get(R.string.models_download_damaged, detail)
             },
         )
     }
@@ -588,12 +612,12 @@ class ModelManager(
         val target = path(spec)
         target.deleteRecursively()
         when (spec.kind) {
-            ModelKind.FILE -> if (!downloaded.renameTo(target)) throw IOException("Could not store ${spec.title}")
+            ModelKind.FILE -> if (!downloaded.renameTo(target)) throw IOException(text.get(R.string.models_could_not_store, text.get(spec.titleRes)))
             ModelKind.ARCHIVE -> {
                 report(ModelState.Downloading(null, unpacking = true))
                 try {
                     unpack(downloaded)
-                    if (!target.isDirectory) throw IOException("Archive did not contain ${spec.dirName}")
+                    if (!target.isDirectory) throw IOException(text.get(R.string.models_archive_missing, spec.dirName))
                 } catch (e: CancellationException) {
                     target.deleteRecursively()
                     throw e
@@ -602,7 +626,7 @@ class ModelManager(
                     target.deleteRecursively()
                     downloaded.delete()
                     metaFile(spec).delete()
-                    throw IOException("Could not unpack ${spec.title}: ${e.message ?: e.javaClass.simpleName}", e)
+                    throw IOException(text.get(R.string.models_could_not_unpack, text.get(spec.titleRes), e.message ?: e.javaClass.simpleName), e)
                 }
                 downloaded.delete()
             }
@@ -651,10 +675,10 @@ class ModelManager(
         var restarts = 0
         var hops = 0
         while (true) {
-            if (++hops > 8) throw IOException("Too many redirects")
+            if (++hops > 8) throw IOException(text.get(R.string.models_too_many_redirects))
             val uri = URI(current)
             val hostOk = allowHost(uri.host)
-            if ((requireHttps && uri.scheme != "https") || !hostOk) throw IOException("Download host not allowed: ${uri.host}")
+            if ((requireHttps && uri.scheme != "https") || !hostOk) throw IOException(text.get(R.string.models_host_not_allowed, "${uri.host}"))
             val conn = uri.toURL().openConnection() as HttpURLConnection
             t.connection = conn
             if (t.cancelled) {
@@ -681,14 +705,14 @@ class ModelManager(
                 }
                 when (code) {
                     in 300..399 -> {
-                        current = uri.resolve(conn.getHeaderField("Location") ?: throw IOException("Bad redirect")).toString()
+                        current = uri.resolve(conn.getHeaderField("Location") ?: throw IOException(text.get(R.string.models_bad_redirect))).toString()
                         continue
                     }
                     416 -> {
                         // Nothing after what we hold. The checksum decides whether it is complete;
                         // a damaged copy is deleted there, so the next attempt starts over.
                         if (have > 0) return
-                        throw IOException("HTTP 416")
+                        throw IOException("HTTP 416") // i18n 0.3: left literal, a protocol status
                     }
                     200, 206 -> {
                         val resumed = code == 206
@@ -699,7 +723,7 @@ class ModelManager(
                             if (range == null || range.first != have || !sameEntity) {
                                 // Not a continuation of what we hold: start the file again.
                                 discardPart(spec, part)
-                                if (++restarts > 2) throw IOException("The server's partial answers don't fit together.")
+                                if (++restarts > 2) throw IOException(text.get(R.string.models_partial_mismatch))
                                 current = url
                                 hops = 0
                                 continue
@@ -741,10 +765,10 @@ class ModelManager(
                             if (t.cancelled) throw CancellationException("Cancelled")
                             throw e
                         }
-                        if (done < total || done < spec.sizeBytes) throw IOException("The download was interrupted. Try again to continue it.")
+                        if (done < total || done < spec.sizeBytes) throw IOException(text.get(R.string.models_interrupted))
                         return
                     }
-                    401, 403 -> throw IOException("The server refused the download (HTTP $code). Import the file instead.")
+                    401, 403 -> throw IOException(text.get(R.string.models_refused, code))
                     else -> throw IOException("HTTP $code")
                 }
             } finally {
@@ -762,7 +786,7 @@ class ModelManager(
                 val entry = tar.nextEntry ?: break
                 val out = File(root, entry.name).canonicalFile
                 // Never write outside the models directory, whatever the archive says.
-                if (!out.toPath().startsWith(rootPath)) throw IOException("Unsafe path in archive")
+                if (!out.toPath().startsWith(rootPath)) throw IOException(text.get(R.string.models_unsafe_path))
                 when {
                     entry.isDirectory -> out.mkdirs()
                     entry.isSymbolicLink || entry.isLink -> {}
@@ -780,14 +804,20 @@ class ModelManager(
     companion object {
         private const val ASSET_ROOT = "models"
 
-        private fun describeSize(bytes: Long): String = if (bytes >= 10L shl 20) "${bytes shr 20} MB" else "$bytes bytes"
+        private fun describeSize(bytes: Long, text: ModelText): String =
+            if (bytes >= 10L shl 20) text.get(R.string.models_size_mb, bytes shr 20) else bytes(bytes, text, grouped = false)
 
-        private fun bytes(n: Long): String = "%,d bytes".format(java.util.Locale.ROOT, n)
+        /**
+         * "639,446,688 bytes". The plural is chosen by the number, capped at the largest Int (English says "bytes" for
+         * any large number); the digits are grouped as before, the locale's own grouping waiting for step 0.5.
+         */
+        private fun bytes(n: Long, text: ModelText, grouped: Boolean = true): String =
+            text.plural(R.plurals.models_size_bytes, n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), if (grouped) "%,d".format(java.util.Locale.ROOT, n) else n.toString())
 
         /** "it is 609 MB, the expected file is 286 MB"; in bytes when both round to the same ("639,446,688 bytes"). */
-        internal fun sizeDetail(actual: Long, expected: Long): String {
-            val (a, e) = describeSize(actual) to describeSize(expected)
-            return if (a == e) "it is ${bytes(actual)}, the expected file is ${bytes(expected)}" else "it is $a, the expected file is $e"
+        internal fun sizeDetail(actual: Long, expected: Long, text: ModelText): String {
+            val (a, e) = describeSize(actual, text) to describeSize(expected, text)
+            return if (a == e) text.get(R.string.models_size_detail, bytes(actual, text), bytes(expected, text)) else text.get(R.string.models_size_detail, a, e)
         }
 
         /** `bytes start-end/total` → (start, end, total); total is -1 when the server writes `*`. */

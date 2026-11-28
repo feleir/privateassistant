@@ -43,6 +43,11 @@ data class HeardEntry(
  * device transfer copies; nothing here writes to the log; a diagnostics report includes the list only when the person
  * sharing it presses "Share diagnostics with this list" on its page.
  */
+/*
+ * i18n 0.3: left literal. The engine and outcome words are written into the list when a request is heard and kept in
+ * heard.json, so the list (and the diagnostics it is shared in) shows them as they were written; translating them means
+ * keeping a code and wording it on the page.
+ */
 class HeardLog(val file: File, private val enabled: () -> Boolean, private val clock: () -> Long = System::currentTimeMillis) {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(HeardEntry.serializer())

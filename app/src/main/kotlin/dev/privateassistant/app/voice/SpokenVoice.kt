@@ -1,5 +1,7 @@
 package dev.privateassistant.app.voice
 
+import android.content.Context
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelSpec
@@ -72,9 +74,9 @@ fun speechRoute(choice: VoiceChoice, isReady: (ModelSpec) -> Boolean, path: (Mod
 }
 
 /** The answering voice in a few words, for Settings → Voice: "Cori", "Android's voice", "Android's GBA voice". */
-fun SpeechRoute.shortLabel(): String = when (this) {
-    is SpeechRoute.Natural -> ModelCatalog.naturalVoices.firstOrNull { it.spec == spec }?.displayName ?: spec.title
-    is SpeechRoute.Tablet -> if (name == null) "Android's voice" else "Android's ${tabletVoiceShortName(name)} voice"
+fun SpeechRoute.shortLabel(context: Context): String = when (this) {
+    is SpeechRoute.Natural -> ModelCatalog.naturalVoices.firstOrNull { it.spec == spec }?.displayName ?: context.getString(spec.titleRes)
+    is SpeechRoute.Tablet -> if (name == null) context.getString(R.string.spokenvoice_android) else context.getString(R.string.spokenvoice_android_named, tabletVoiceShortName(name))
 }
 
 /** The peak level natural speech is played at ([levelled]): Lessac's own, the bundled voice until November 2026. */
@@ -102,6 +104,9 @@ fun levelled(samples: FloatArray): FloatArray {
  * voice, for every part of a streamed answer too. Measured with Cori (docs/SPEECH.md, "Speaking speed"): recognised
  * about as well as at normal up to 1.5; at 1.7 the errors doubled, so the steps stop at 1.5.
  */
+// i18n 0.3: TODO(0.3-B) the speeds' labels and words, [englishAccent], [tabletVoiceShortName] and [TabletVoice]'s title and
+// quality words stay literal until SpokenAnswers.kt (batch B) is merged: it reads them as plain strings, as SpokenVoiceTest
+// does as a plain JVM test.
 enum class SpeakingSpeed(val rate: Float, val label: String, val words: String) {
     SLOWEST(0.8f, "0.8×", "Much slower than normal"),
     SLOWER(0.9f, "0.9×", "A little slower than normal"),

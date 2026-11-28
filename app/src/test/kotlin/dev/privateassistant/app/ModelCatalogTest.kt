@@ -60,7 +60,7 @@ class ModelCatalogTest {
         assertEquals(639_446_976L, spec.sizeBytes)
         assertEquals("deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd", spec.sha256)
         assertFalse(spec.sha256 == "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031")
-        assertTrue(spec.purpose, "fine-tuned" in spec.purpose)
+        assertEquals(R.string.models_talker_purpose, spec.purposeRes)
     }
 
     @Test

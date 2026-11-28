@@ -117,7 +117,7 @@ class ClockAndNewsSettingsTest {
     fun homeIn12Hour() {
         show { it.copy(clockFormat = "12") }
         compose.waitForIdle()
-        val marker = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("a", java.util.Locale.ENGLISH))
+        val marker = AppClock.now().format(java.time.format.DateTimeFormatter.ofPattern("a", java.util.Locale.ENGLISH))
         // The big clock is read as one time, its marker included.
         assertTrue(compose.onAllNodesWithContentDescription(marker, substring = true).fetchSemanticsNodes().isNotEmpty())
         shot("90-home-clock-12-hour")

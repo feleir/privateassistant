@@ -35,7 +35,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
-import java.time.ZonedDateTime
 
 /**
  * The launcher's policies (UX-TIER1-AUDIT §4 #1, #3, #6; LCH-01 to LCH-04, LCH-10, LCH-12): what Home
@@ -229,7 +228,7 @@ class LauncherPolicyTest {
     fun bootSetsTheAlarmAgain() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val manager = app.getSystemService(AlarmManager::class.java)
-        val alarm = graph.timeAndLists.agenda.addAlarm(ZonedDateTime.now().plusHours(3))
+        val alarm = graph.timeAndLists.agenda.addAlarm(graph.timeAndLists.agenda.now().plusHours(3))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(alarm.atMillis, dueAlarms(manager).single().triggerAtTime)
 
@@ -245,7 +244,7 @@ class LauncherPolicyTest {
     fun bootIgnoresOtherBroadcasts() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val manager = app.getSystemService(AlarmManager::class.java)
-        graph.timeAndLists.agenda.addAlarm(ZonedDateTime.now().plusHours(3))
+        graph.timeAndLists.agenda.addAlarm(graph.timeAndLists.agenda.now().plusHours(3))
         shadowOf(Looper.getMainLooper()).idle()
         for (a in dueAlarms(manager)) manager.cancel(a.operation!!)
         BootReceiver().onReceive(app, Intent("something.else"))

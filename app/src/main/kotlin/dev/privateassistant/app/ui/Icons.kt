@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bathtub
@@ -31,11 +32,21 @@ import androidx.compose.material.icons.outlined.Thunderstorm
 import androidx.compose.material.icons.outlined.Umbrella
 import androidx.compose.material.icons.outlined.WbCloudy
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import dev.privateassistant.app.R
 import dev.privateassistant.core.Text
 
-/** An icon a room can have, with the words in a room's name that suggest it. */
-class RoomIcon(val key: String, val label: String, val image: ImageVector, vararg val hints: String)
+/**
+ * An icon a room can have, with the words in a room's name that suggest it. The hints are English words matched against
+ * the room's own name (i18n 0.6: a language's room words go with its value words).
+ */
+class RoomIcon(val key: String, @StringRes val labelRes: Int, val image: ImageVector, vararg val hints: String) {
+    /** Its name in the room's icon chooser. */
+    val label: String
+        @Composable get() = stringResource(labelRes)
+}
 
 /**
  * Icons make rooms recognisable before their names are read. Each room gets
@@ -46,20 +57,20 @@ object RoomIcons {
     // Order matters: the first entry with a matching word wins, so "Master bathroom" must meet
     // bath before bed, and words that describe whose room it is ("master", "guest", "family") are not hints.
     val all = listOf(
-        RoomIcon("light", "Light", Icons.Default.Lightbulb),
-        RoomIcon("kitchen", "Kitchen", Icons.Default.Countertops, "kitchen", "cook", "pantry"),
-        RoomIcon("bath", "Bathroom", Icons.Default.Bathtub, "bath", "shower", "toilet", "wc", "ensuite", "washroom", "cloak"),
-        RoomIcon("laundry", "Laundry", Icons.Default.LocalLaundryService, "laundry", "utility", "washing"),
-        RoomIcon("sofa", "Living room", Icons.Default.Weekend, "living", "lounge", "sitting", "sofa", "tv", "den", "snug"),
-        RoomIcon("dining", "Dining", Icons.Default.Restaurant, "dining", "dinner", "breakfast"),
-        RoomIcon("child", "Children", Icons.Default.ChildCare, "kid", "child", "nursery", "baby", "play"),
-        RoomIcon("bed", "Bedroom", Icons.Default.Bed, "bed", "sleep"),
-        RoomIcon("stairs", "Stairs", Icons.Default.Stairs, "stair", "upstairs", "downstairs", "landing"),
-        RoomIcon("hall", "Hall", Icons.Default.DoorFront, "hall", "entrance", "entry", "corridor", "porch", "lobby", "door"),
-        RoomIcon("office", "Office", Icons.Default.Computer, "office", "study", "desk"),
-        RoomIcon("garage", "Garage", Icons.Default.Garage, "garage", "workshop", "basement", "cellar", "store"),
-        RoomIcon("terrace", "Terrace", Icons.Default.Deck, "terrace", "patio", "deck", "balcony", "veranda"),
-        RoomIcon("garden", "Garden", Icons.Default.Yard, "garden", "yard", "outdoor", "outside", "lawn"),
+        RoomIcon("light", R.string.icons_light, Icons.Default.Lightbulb),
+        RoomIcon("kitchen", R.string.icons_kitchen, Icons.Default.Countertops, "kitchen", "cook", "pantry"),
+        RoomIcon("bath", R.string.icons_bathroom, Icons.Default.Bathtub, "bath", "shower", "toilet", "wc", "ensuite", "washroom", "cloak"),
+        RoomIcon("laundry", R.string.icons_laundry, Icons.Default.LocalLaundryService, "laundry", "utility", "washing"),
+        RoomIcon("sofa", R.string.icons_living_room, Icons.Default.Weekend, "living", "lounge", "sitting", "sofa", "tv", "den", "snug"),
+        RoomIcon("dining", R.string.icons_dining, Icons.Default.Restaurant, "dining", "dinner", "breakfast"),
+        RoomIcon("child", R.string.icons_children, Icons.Default.ChildCare, "kid", "child", "nursery", "baby", "play"),
+        RoomIcon("bed", R.string.icons_bedroom, Icons.Default.Bed, "bed", "sleep"),
+        RoomIcon("stairs", R.string.icons_stairs, Icons.Default.Stairs, "stair", "upstairs", "downstairs", "landing"),
+        RoomIcon("hall", R.string.icons_hall, Icons.Default.DoorFront, "hall", "entrance", "entry", "corridor", "porch", "lobby", "door"),
+        RoomIcon("office", R.string.icons_office, Icons.Default.Computer, "office", "study", "desk"),
+        RoomIcon("garage", R.string.icons_garage, Icons.Default.Garage, "garage", "workshop", "basement", "cellar", "store"),
+        RoomIcon("terrace", R.string.icons_terrace, Icons.Default.Deck, "terrace", "patio", "deck", "balcony", "veranda"),
+        RoomIcon("garden", R.string.icons_garden, Icons.Default.Yard, "garden", "yard", "outdoor", "outside", "lawn"),
     )
 
     fun byKey(key: String?): RoomIcon? = all.firstOrNull { it.key == key }

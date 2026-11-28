@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -70,6 +71,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
+import dev.privateassistant.app.R
 import dev.privateassistant.app.ScreenWake
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,10 +102,10 @@ fun AppRoot(
     val gate = lockGate ?: remember { LockGate.none() }
     val themeSettings by graph.settings.settings.collectAsStateWithLifecycle()
     val forecast by graph.weather.collectAsStateWithLifecycle()
-    val now by produceState(java.time.LocalDateTime.now()) {
+    val now by produceState(dev.privateassistant.app.AppClock.now()) {
         while (true) {
             delay(60_000)
-            value = java.time.LocalDateTime.now()
+            value = dev.privateassistant.app.AppClock.now()
         }
     }
     val today = forecast?.days?.firstOrNull { it.date == now.toLocalDate() }
@@ -130,6 +132,7 @@ fun AppRoot(
         LaunchedEffect(Unit) { graph.messages.collect { if (!snackbar.isShowing(it)) snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
         // A light command that didn't take is shown on its card. Only where no card shows it (another
         // screen, or a light hidden from Home) does it need a message: naming the light, with Retry.
+        val retry = stringResource(R.string.approot_retry)
         LaunchedEffect(Unit) {
             graph.lightRequests.failed.collect { failure ->
                 val homeShown = nav.screen == Screen.HOME && graph.settings.value.onboardingDone && !nav.rerunSetup
@@ -137,7 +140,7 @@ fun AppRoot(
                 val text = failureMessage(failure)
                 if (snackbar.isShowing(text)) return@collect
                 launch {
-                    val result = snackbar.showSnackbar(text, actionLabel = "Retry", duration = SnackbarDuration.Long)
+                    val result = snackbar.showSnackbar(text, actionLabel = retry, duration = SnackbarDuration.Long)
                     if (result == SnackbarResult.ActionPerformed) graph.lightRequests.retry(listOf(failure))
                 }
             }
@@ -196,7 +199,7 @@ fun AppRoot(
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { CompositionLocalProvider(LocalDeviceSecure provides lock.deviceSecure) {
                 when {
                     // Setup shows network passwords and pairs the TV: not over the lock screen.
-                    setupBlocked -> UnlockToContinue(if (settings.onboardingDone) "continue setting up" else "set it up") {
+                    setupBlocked -> UnlockToContinue(stringResource(if (settings.onboardingDone) R.string.lockgate_unlock_to_continue_setup else R.string.lockgate_unlock_to_set_up)) {
                         gate.open(Destination.SETUP, pinSet, beforeUnlock = { nav.leaving() }) {}
                     }
                     onboarding -> OnboardingScreen(graph, onVoiceSettingChanged) {
@@ -214,7 +217,7 @@ fun AppRoot(
                                 when (screen) {
                                     Screen.HOME -> HomeScreen(graph) { go(Screen.SETTINGS, it) }
                                     // Without a screen lock, a PIN (when set) guards Apps and Settings for five minutes at a time.
-                                    Screen.APPS -> PinGate(graph, enabled = pinApplies, what = "Apps") {
+                                    Screen.APPS -> PinGate(graph, enabled = pinApplies, what = stringResource(Screen.APPS.label)) {
                                         AppsScreen(graph) { launch -> gate.open(Destination.OTHER_APP, pinSet, go = launch) }
                                     }
                                     Screen.SETTINGS -> PinGate(graph, enabled = pinApplies) { SettingsScreen(graph, nav.section, { nav.section = it }, onVoiceSettingChanged) { nav.rerunSetup = true } }
@@ -256,6 +259,7 @@ private fun Rail(current: Screen, locked: Set<Screen>, onSelect: (Screen) -> Uni
     ) {
         for (s in Screen.entries) {
             val selected = s == current
+            val lockedWord = stringResource(R.string.approot_locked)
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -266,7 +270,7 @@ private fun Rail(current: Screen, locked: Set<Screen>, onSelect: (Screen) -> Uni
                     .clickable(role = Role.Tab) { onSelect(s) }
                     .semantics {
                         this.selected = selected
-                        if (s in locked) stateDescription = "Locked"
+                        if (s in locked) stateDescription = lockedWord
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -291,7 +295,7 @@ private fun Rail(current: Screen, locked: Set<Screen>, onSelect: (Screen) -> Uni
                         )
                     }
                 }
-                Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp))
+                Text(stringResource(s.label), style = MaterialTheme.typography.labelSmall, color = if (selected) Ink.Text else Ink.TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp))
                 Box(Modifier.padding(top = 4.dp).width(28.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink.Text else Ink.Background))
             }
         }

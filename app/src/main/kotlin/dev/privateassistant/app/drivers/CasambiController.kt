@@ -9,8 +9,10 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.SystemClock
 import android.util.Log
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.casambi.AuthenticationFailedException
@@ -62,14 +64,14 @@ data class FoundNetwork(val name: String, val address: String, val rssi: Int) {
      * advertise the same one. Then the label adds the signal and the address's last four digits,
      * which stay the same while the list re-sorts by signal.
      */
-    fun label(all: List<FoundNetwork>): String {
+    fun label(all: List<FoundNetwork>, resources: Resources): String {
         if (all.count { it.name == name } < 2) return name
         val signal = when {
-            rssi >= -65 -> "strong"
-            rssi >= -80 -> "medium"
-            else -> "weak"
+            rssi >= -65 -> R.string.casambi_signal_strong
+            rssi >= -80 -> R.string.casambi_signal_medium
+            else -> R.string.casambi_signal_weak
         }
-        return "$name · $signal signal · ${address.filter { it != ':' }.takeLast(4)}"
+        return resources.getString(signal, name, address.filter { it != ':' }.takeLast(4))
     }
 }
 
@@ -162,13 +164,13 @@ class CasambiController(
         if (loop?.isActive == true) return
         if (!hasPermission()) {
             _status.value = DriverStatus.ERROR
-            _error.value = "Bluetooth permission is needed."
+            _error.value = context.getString(R.string.casambi_permission_needed)
             return
         }
         loop = scope.launch {
             if (!runCatching { client.loadCached(address) }.getOrDefault(false)) {
                 _status.value = DriverStatus.ERROR
-                _error.value = "The saved network is incomplete. Remove it and add it again."
+                _error.value = context.getString(R.string.casambi_saved_incomplete)
                 return@launch
             }
             var backoff = 3_000L
@@ -230,7 +232,7 @@ class CasambiController(
                 }
             }
         }
-        throw failure ?: IOException("No light of this network was found nearby.")
+        throw failure ?: IOException(context.getString(R.string.casambi_none_nearby))
     }
 
     /**
@@ -352,12 +354,13 @@ class CasambiController(
         }
     }
 
+    /** What setup shows when adding the network failed. */
     private fun describe(e: Throwable): String = when (e) {
-        is WrongPasswordException -> "Wrong network password."
-        is NetworkNotFoundException -> "Casambi doesn't know this network. Check its sharing settings in the Casambi app."
-        is CloudUnreachableException -> "Couldn't reach Casambi's servers. Internet is needed the first time."
-        is CasambiException -> e.message ?: "The lights didn't respond."
-        is IOException -> e.message ?: "Bluetooth problem."
+        is WrongPasswordException -> context.getString(R.string.casambi_wrong_password)
+        is NetworkNotFoundException -> context.getString(R.string.casambi_network_unknown)
+        is CloudUnreachableException -> context.getString(R.string.casambi_cloud_unreachable)
+        is CasambiException -> e.message ?: context.getString(R.string.casambi_no_response)
+        is IOException -> e.message ?: context.getString(R.string.casambi_bluetooth_problem)
         else -> e.message ?: e.javaClass.simpleName
     }
 
@@ -417,6 +420,8 @@ class CasambiController(
         return if (max > min) min..max else null
     }
 
+    // i18n 0.4: spoken. The CommandException messages below are the lights tool's result, said by the assistant (and shown
+    // after a tap); they move to the replies catalogue with the other driver errors.
     override suspend fun execute(deviceId: String, command: Command) {
         if (client.connectionState.value != CasambiConnectionState.CONNECTED) throw CommandException("The lights aren't reachable right now.")
         val parts = deviceId.split(':')
@@ -459,14 +464,14 @@ class CasambiController(
     fun startScan() {
         if (scanCallback != null || !hasPermission()) return
         val scanner = context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: run {
-            _error.value = "Bluetooth is turned off."
+            _error.value = context.getString(R.string.casambi_bluetooth_off)
             return
         }
         _found.value = emptyList()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val (node, name) = record(result) ?: return
-                val entry = FoundNetwork(name ?: "Casambi network", node.address, result.rssi)
+                val entry = FoundNetwork(name ?: context.getString(R.string.casambi_network_default), node.address, result.rssi)
                 _found.update { list -> (list.filterNot { it.address == entry.address } + entry).sortedByDescending { it.rssi } }
             }
 

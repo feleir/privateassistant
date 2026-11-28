@@ -1,10 +1,12 @@
 package dev.privateassistant.app
 
+import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.models.BundledAssets
 import dev.privateassistant.app.models.ModelKind
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.app.models.ModelText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,9 +36,17 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ModelManagerTest {
     @get:Rule val tmp = TemporaryFolder()
+
+    /** The reasons in the app's own words (Robolectric reads the string resources). */
+    private val text = ModelText.of(ApplicationProvider.getApplicationContext<android.content.Context>().resources)
 
     private val content = Random(7).nextBytes(300_000)
     private val other = Random(8).nextBytes(300_000)
@@ -58,10 +68,10 @@ class ModelManagerTest {
     private val url get() = "http://127.0.0.1:${server.localPort}/model.bin"
 
     private fun spec(id: String = "llm", bytes: ByteArray = content, kind: ModelKind = ModelKind.FILE, url: String = this.url) =
-        ModelSpec(id, "Language model", "", url, kind, "$id.bin", 1, false, sha256 = sha(bytes), sizeBytes = bytes.size.toLong())
+        ModelSpec(id, R.string.models_talker_title, R.string.models_talker_purpose, url, kind, "$id.bin", 1, false, sha256 = sha(bytes), sizeBytes = bytes.size.toLong())
 
     private fun manager(spec: ModelSpec, version: Long = 1, bundle: BundledAssets? = null) = ModelManager(
-        File(tmp.root, "models"), scope, null, appVersionCode = version, bundle = bundle,
+        File(tmp.root, "models"), scope, null, appVersionCode = version, text = text, bundle = bundle,
         specs = listOf(spec), allowHost = { it == "127.0.0.1" }, requireHttps = false,
     )
 
@@ -267,7 +277,7 @@ class ModelManagerTest {
 
     @Test
     fun bundledModelsUnpackOncePerAppVersion() = run {
-        val s = ModelSpec("wake", "Wake word", "", url, ModelKind.ARCHIVE, "wake-model", 1, true, sha256 = "x", sizeBytes = 1, bundled = true)
+        val s = ModelSpec("wake", R.string.models_wake_title, R.string.models_wake_purpose, url, ModelKind.ARCHIVE, "wake-model", 1, true, sha256 = "x", sizeBytes = 1, bundled = true)
         val bundle = FakeBundle(mapOf("models/wake-model/a.onnx" to byteArrayOf(1), "models/wake-model/b.txt" to byteArrayOf(2)))
         val m = manager(s, version = 5, bundle = bundle)
         val first = m.installBundled()
@@ -369,10 +379,10 @@ class ModelManagerTest {
     /** Qwen's file and the fine-tune differ by 288 bytes: "609 MB, the expected file is 609 MB" would say nothing. */
     @Test
     fun sizesThatLookTheSameInMegabytesAreGivenInBytes() {
-        val detail = ModelManager.sizeDetail(639_446_688L, 639_446_976L)
+        val detail = ModelManager.sizeDetail(639_446_688L, 639_446_976L, text)
         assertTrue(detail, "639,446,688 bytes" in detail && "639,446,976 bytes" in detail)
-        assertEquals("it is 609 MB, the expected file is 286 MB", ModelManager.sizeDetail(639_446_688L, 300_822_656L))
-        assertEquals("it is 1000 bytes, the expected file is 300000 bytes", ModelManager.sizeDetail(1000L, 300_000L))
+        assertEquals("it is 609 MB, the expected file is 286 MB", ModelManager.sizeDetail(639_446_688L, 300_822_656L, text))
+        assertEquals("it is 1000 bytes, the expected file is 300000 bytes", ModelManager.sizeDetail(1000L, 300_000L, text))
     }
 
     /**
@@ -418,7 +428,7 @@ class ModelManagerTest {
      */
     @Test
     fun aDownloadedVoiceThatIsNowBundledIsNotUnpackedAgain() = run {
-        val s = ModelSpec("tts-cori", "Cori voice", "", url, ModelKind.ARCHIVE, "cori-voice", 1, false, sha256 = "abc", sizeBytes = 1, bundled = true)
+        val s = ModelSpec("tts-cori", R.string.models_tts_cori_title, R.string.models_tts_cori_purpose, url, ModelKind.ARCHIVE, "cori-voice", 1, false, sha256 = "abc", sizeBytes = 1, bundled = true)
         val dir = File(tmp.root, "models").apply { mkdirs() }
         File(dir, "cori-voice/cori.onnx").apply { parentFile.mkdirs(); writeText("downloaded") }
         File(dir, ".tts-cori.ready").writeText("download:abc")

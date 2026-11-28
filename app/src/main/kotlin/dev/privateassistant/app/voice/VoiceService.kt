@@ -27,11 +27,11 @@ class VoiceService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Voice assistant", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.voiceservice_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Assistant is listening")
-            .setContentText("Audio stays on this tablet.")
+            .setContentTitle(getString(R.string.voiceservice_listening_title))
+            .setContentText(getString(R.string.voiceservice_listening_text))
             .setSmallIcon(R.drawable.ic_mic)
             .setContentIntent(open)
             .setOngoing(true)

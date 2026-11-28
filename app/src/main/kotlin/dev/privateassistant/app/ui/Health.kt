@@ -133,7 +133,7 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         placeName = settings.home.locationName,
         forecast = weather?.let { report -> weatherFetchedAt?.let { Forecast(report, it) } },
         failed = weatherFailed,
-        nowMillis = System.currentTimeMillis(),
+        nowMillis = dev.privateassistant.app.AppClock.millis(),
     )
     val homeItem = if (context.isDefaultHome()) HealthItem(homeName, W, str(R.string.health_home_this_app_detail), SettingsSection.TABLET, open, glance = str(R.string.health_home_this_app))
     else HealthItem(homeName, BAD, str(R.string.health_home_other_app_detail), SettingsSection.TABLET, str(R.string.health_action_change), glance = str(R.string.health_home_other_app))

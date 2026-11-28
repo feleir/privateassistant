@@ -2,6 +2,7 @@ package dev.privateassistant.app.voice.wake
 
 import android.content.Context
 import android.util.Log
+import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
@@ -96,7 +97,7 @@ class WakeTeacher(
         val phrase = settings.value.wakePhrase
         job = scope.launch {
             if (!voice.beginTeaching()) {
-                _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice isn't available right now.")
+                _ui.value = TeachUi(notice = voice.state.value.problem ?: context.getString(R.string.waketeacher_unavailable))
                 return@launch
             }
             val f = TeachFlow(phrase).also { flow = it }
@@ -129,7 +130,7 @@ class WakeTeacher(
                     }
                     if (audio == null && action == null && !voice.recordingTakes) {
                         // The voice loop stopped (switched off, or the microphone failed): nothing more can be recorded.
-                        _ui.value = TeachUi(notice = voice.state.value.problem ?: "Voice stopped, so nothing was changed.")
+                        _ui.value = TeachUi(notice = voice.state.value.problem ?: context.getString(R.string.waketeacher_stopped))
                         return@launch
                     }
                     when (action) {
@@ -233,7 +234,7 @@ class WakeTeacher(
             }
         }
         if (outcome == null) {
-            _ui.value = TeachUi(stage = TeachUi.Stage.RESULT, result = "“$phrase” can't be used as a wake phrase, so nothing was changed.")
+            _ui.value = TeachUi(stage = TeachUi.Stage.RESULT, result = context.getString(R.string.waketeacher_bad_phrase, phrase))
             return
         }
         withContext(Dispatchers.IO) {

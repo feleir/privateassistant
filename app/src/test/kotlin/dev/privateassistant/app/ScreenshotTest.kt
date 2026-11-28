@@ -713,9 +713,9 @@ class ScreenshotTest {
         populate()
         allOnline()
         graph.settings.update { it.copy(home = it.home.copy(locationName = "Madrid", latitude = 40.4168, longitude = -3.7038)) }
-        val fetched = System.currentTimeMillis() - 5 * 3_600_000L
+        val fetched = AppClock.millis() - 5 * 3_600_000L
         graph.showWeatherForPreview(graph.weather.value, fetchedAtMillis = fetched, failed = true)
-        return weatherAsOf(fetched, System.currentTimeMillis())!!
+        return weatherAsOf(fetched, AppClock.millis())!!
     }
 
     @Test

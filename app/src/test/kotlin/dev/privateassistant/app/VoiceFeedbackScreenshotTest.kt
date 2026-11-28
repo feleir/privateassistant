@@ -250,7 +250,7 @@ class VoiceFeedbackScreenshotTest {
         assertEquals(0, overlays())
         voice(VoiceUiState(phase = VoicePhase.LISTENING, micActive = true, level = 0.3f))
         assertEquals(1, overlays())
-        val now = System.currentTimeMillis()
+        val now = AppClock.millis()
         graph.timeAndLists.agenda.showRingingForPreview(Ringing(RingKind.ALARM, "Alarm", null, now, now))
         advance(600)
         assertEquals("the ringing screen comes first", 0, overlays())

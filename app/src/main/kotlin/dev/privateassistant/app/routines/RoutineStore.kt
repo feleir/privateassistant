@@ -29,6 +29,8 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
     /** Why the routines were not loaded from the main file, or why the last save failed; null when all went well. */
+    // i18n 0.3: left literal: the store has no Android context and RoutineStoreTest runs it as a plain JVM test. Shown on
+    // the Routines page; it could become a reason code the page words.
     var problem: String? = null
         private set
 

@@ -91,6 +91,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.LightActivity
@@ -255,7 +256,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
         if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
         if (forecastOpen && weather != null) {
-            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, System.currentTimeMillis(), clock = LocalClockFormat.current)) { forecastOpen = false }
+            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, AppClock.millis(), clock = LocalClockFormat.current)) { forecastOpen = false }
         }
     }
 }
@@ -310,9 +311,9 @@ fun weatherAsOf(fetchedAtMillis: Long?, nowMillis: Long, zone: ZoneId = ZoneId.s
 
 @Composable
 private fun ClockBlock(weather: WeatherReport?, fetchedAtMillis: Long?, onForecast: () -> Unit) {
-    val now by produceState(LocalDateTime.now()) {
+    val now by produceState(AppClock.now()) {
         while (true) {
-            value = LocalDateTime.now()
+            value = AppClock.now()
             delay(1000L * (60 - value.second).coerceAtLeast(1))
         }
     }
@@ -417,9 +418,9 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
 /** A running timer is read from the hob, so it is the largest thing after the clock. Shown only while it runs. */
 @Composable
 internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onStop: () -> Unit) {
-    val left by produceState(((timer.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0), timer.id) {
+    val left by produceState(((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0), timer.id) {
         while (true) {
-            value = ((timer.endsAtMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+            value = ((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0)
             delay(500)
         }
     }

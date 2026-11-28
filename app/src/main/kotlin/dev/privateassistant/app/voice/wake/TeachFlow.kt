@@ -13,6 +13,9 @@ class TeachFlow(phrase: String, takes: Int = WakeTraining.TAKES) {
     /** [tap]: the big button that starts the take (TapTake), saying what to say once it is tapped. */
     class Step(val kind: Kind, val prompt: String, val tap: String, val skippable: Boolean = false)
 
+    // i18n 0.3: left literal: the prompts, the step count and the retry notices are shown on the teach screen, but
+    // TeachFlowTest runs this flow as a plain JVM test. The sentences are also what the teacher records (0.6).
+
     private val shown = phrase.trim().replaceFirstChar { it.uppercase() }
     private val last = phrase.trim().split(Regex("\\s+")).last().lowercase()
     private val lastShown = last.replaceFirstChar { it.uppercase() }

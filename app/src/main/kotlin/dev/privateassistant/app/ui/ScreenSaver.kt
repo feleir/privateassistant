@@ -16,8 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.privateassistant.app.ClockDream
+import dev.privateassistant.app.R
 import kotlinx.coroutines.delay
 
 enum class ScreenSaverStatus { ON, OFF, OTHER, UNKNOWN }
@@ -68,12 +70,15 @@ fun rememberScreenSaverStatus(): ScreenSaverStatus {
     return status
 }
 
-fun ScreenSaverStatus.word(): String = when (this) {
-    ScreenSaverStatus.ON -> "On"
-    ScreenSaverStatus.OFF -> "Off"
-    ScreenSaverStatus.OTHER -> "Another one"
-    ScreenSaverStatus.UNKNOWN -> "Can't tell"
-}
+@Composable
+fun ScreenSaverStatus.word(): String = stringResource(
+    when (this) {
+        ScreenSaverStatus.ON -> R.string.screensaver_on
+        ScreenSaverStatus.OFF -> R.string.screensaver_off
+        ScreenSaverStatus.OTHER -> R.string.screensaver_another_one
+        ScreenSaverStatus.UNKNOWN -> R.string.screensaver_cant_tell
+    },
+)
 
 /** Settings → Display → Screen saver: whether the clock is the screen saver, and the way to Android's setting. */
 @Composable
@@ -90,23 +95,21 @@ fun ScreenSaverSetup() {
     }
     RowGroup {
         ValueRow(
-            "Private Assistant clock",
-            if (status == ScreenSaverStatus.OTHER) "Another is chosen" else status.word(),
-            when (status) {
-                ScreenSaverStatus.ON -> if (charging == false) "Android starts it only while docked." else "The time, weather and what is on, when idle."
-                ScreenSaverStatus.UNKNOWN -> "Check in Android's screen saver settings."
-                else -> "Choose it in Android's screen saver settings."
-            },
+            stringResource(R.string.dream_name),
+            if (status == ScreenSaverStatus.OTHER) stringResource(R.string.screensaver_another_chosen) else status.word(),
+            stringResource(
+                when (status) {
+                    ScreenSaverStatus.ON -> if (charging == false) R.string.screensaver_docked_only else R.string.screensaver_what_it_shows
+                    ScreenSaverStatus.UNKNOWN -> R.string.screensaver_check
+                    else -> R.string.screensaver_choose
+                },
+            ),
         )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuietButton("Open screen saver settings") {
+        QuietButton(stringResource(R.string.screensaver_open_settings)) {
             ScreenSaver.settingsIntents().firstOrNull { runCatching { context.startActivity(it) }.isSuccess }
         }
     }
-    MoreInfo(
-        "After Android's screen timeout the tablet shows the time, the weather, what is on and the next alarm, dimmer at night. " +
-            "A touch brings the dashboard back; so do the wake phrase and a ringing alarm. From 22:00 to 07:00 the dashboard is dimmer too. " +
-            "For a tablet that is always plugged in, choose “While charging” in Android's setting.",
-    )
+    MoreInfo(stringResource(R.string.screensaver_about))
 }

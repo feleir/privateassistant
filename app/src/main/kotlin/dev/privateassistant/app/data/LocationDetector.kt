@@ -27,6 +27,7 @@ class LocationDetector(private val context: Context, private val weather: Weathe
     data class Result(val place: Place, val approximate: Boolean)
 
     companion object {
+        // i18n 0.3: left literal: it is the saved place name meaning "measured here", compared as a value.
         const val HERE = "this tablet's location"
     }
 

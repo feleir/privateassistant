@@ -185,7 +185,7 @@ private fun UpdateCheckSection(graph: AppGraph) {
         }
         is UpdateCheck.Result.UpToDate -> Text(stringResource(R.string.settingstech_up_to_date, r.latest), style = MaterialTheme.typography.bodyLarge, color = Ink.Timer)
         UpdateCheck.Result.NotFound -> Problem(stringResource(R.string.settingstech_no_release, repo))
-        is UpdateCheck.Result.Failed -> Problem(r.reason)
+        is UpdateCheck.Result.Failed -> Problem(stringResource(r.reason, *r.args.toTypedArray()))
         null -> {}
     }
 }
@@ -225,9 +225,9 @@ internal fun DownloadsPage(graph: AppGraph) {
                 is ModelState.Failed -> stringResource(R.string.settingstech_stopped)
                 ModelState.Missing -> null
             }
-            ValueRow("${spec.title} · ${spec.size()}", value, spec.purpose) {
+            ValueRow("${stringResource(spec.titleRes)} · ${spec.size()}", value, stringResource(spec.purposeRes)) {
                 when (state) {
-                    ModelState.Ready -> PinConfirmButton(graph, stringResource(R.string.settingstech_remove), stringResource(R.string.settingstech_remove_question, spec.title.lowercase()), stringResource(R.string.settingstech_remove), quiet = true) { graph.models.delete(spec) }
+                    ModelState.Ready -> PinConfirmButton(graph, stringResource(R.string.settingstech_remove), stringResource(R.string.settingstech_remove_question, stringResource(spec.titleRes).lowercase()), stringResource(R.string.settingstech_remove), quiet = true) { graph.models.delete(spec) }
                     is ModelState.Downloading -> TextButton(onClick = { graph.models.cancel(spec) }) { Text(stringResource(R.string.settingstech_cancel)) }
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { importing = spec; picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.settingstech_from_file)) }

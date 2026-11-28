@@ -10,7 +10,6 @@ import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.assist.AssistEntry
 import dev.privateassistant.app.assist.AssistantFacts
 import dev.privateassistant.app.assist.AssistantLink
-import dev.privateassistant.app.assist.assistantHealth
 import dev.privateassistant.app.assist.assistantRoleRequests
 import dev.privateassistant.app.ui.HealthItem
 import dev.privateassistant.app.ui.SettingsSection
@@ -34,6 +33,9 @@ import org.xmlpull.v1.XmlPullParser
 @Config(sdk = [35])
 class AssistantRoleTest {
     private val app get() = ApplicationProvider.getApplicationContext<App>()
+
+    /** The status row in the app's words, outside composition. */
+    private fun assistantHealth(facts: AssistantFacts) = dev.privateassistant.app.assist.assistantHealth(facts, app.resources)
 
     // --- What the status says (pure)
 

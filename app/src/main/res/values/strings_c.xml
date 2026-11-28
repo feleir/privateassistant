@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Screen text (i18n step 0.3), batch C: the downloads, the voice and lights controllers' messages, notifications and
+    the smaller screens and parts. One of several files so that parallel work does not conflict; strings.xml holds the
+    app's name. Keys start with the file that uses them. Spoken replies are not here: they go to the replies catalogue
+    (0.4). Keep the typographic characters as they are: ’ … — · “ ” ×.
+-->
+<resources>
+    <!-- models/Models.kt: the Downloads page (Settings → Tablet & privacy → Downloads), each model's name and purpose -->
+    <string name="models_wake_title">Wake word</string>
+    <string name="models_wake_purpose">Listens for the wake phrase</string>
+    <string name="models_vad_title">Voice detection</string>
+    <string name="models_vad_purpose">Detects when you start and stop speaking</string>
+    <string name="models_stt_title">Speech recognition</string>
+    <string name="models_stt_purpose">Moonshine Tiny, English. Fast</string>
+    <string name="models_stt_better_title">More accurate speech recognition</string>
+    <string name="models_stt_better_purpose">Moonshine Base, English. Optional: mishears less, answers a little slower</string>
+    <string name="models_tts_cori_title">Cori voice</string>
+    <string name="models_tts_cori_purpose">Natural voice, British English, female. Public-domain recordings (LibriVox). Comes with the app</string>
+    <string name="models_tts_norman_title">Norman voice</string>
+    <string name="models_tts_norman_purpose">Natural voice, American English, male. Public-domain recordings (LibriVox)</string>
+    <string name="models_tts_alba_title">Alba voice</string>
+    <string name="models_tts_alba_purpose">Natural voice, Scottish English, female. Recordings CC BY 4.0, University of Edinburgh</string>
+    <string name="models_tts_northern_male_title">Northern English voice</string>
+    <string name="models_tts_northern_male_purpose">Natural voice, British English, male. Recordings CC BY-SA 4.0, OpenSLR 83</string>
+    <string name="models_talker_title">Talker model</string>
+    <string name="models_talker_purpose">Qwen3-0.6B, fine-tuned for this assistant. Optional: words Wikipedia answers, and replies if you switch that on</string>
+    <string name="models_command_title">Fast language model</string>
+    <string name="models_command_purpose">FunctionGemma 270M, fine-tuned for this assistant. Answers most requests the command model can\'t, in under half a second</string>
+
+    <!-- Why a download, an import or a copied file was not used, shown under the model -->
+    <string name="models_not_hosted">This file is not available for download yet. Install it with From file, or copy it onto the tablet.</string>
+    <!-- One of the details in brackets of models_copied_not_expected, models_import_not_expected and models_download_damaged. -->
+    <string name="models_checksum_different">its checksum is different</string>
+    <!-- %1$s, %2$s: the size of the file found and of the expected one, e.g. "609 MB", "639,446,688 bytes". -->
+    <string name="models_size_detail">it is %1$s, the expected file is %2$s</string>
+    <!-- %1$d: whole megabytes. -->
+    <string name="models_size_mb">%1$d MB</string>
+    <!-- %1$s: the number of bytes, already written with its digit grouping. -->
+    <plurals name="models_size_bytes">
+        <item quantity="one">%1$s byte</item>
+        <item quantity="other">%1$s bytes</item>
+    </plurals>
+    <!-- %1$s: the folder or file under models/; %2$s: the model's name, lowercased; %3$s: models_size_detail or models_checksum_different. -->
+    <string name="models_copied_not_expected">The file copied to models/%1$s is not the expected %2$s (%3$s), so it is not used.</string>
+    <!-- %1$s: the model's name, lowercased; %2$s: its folder or file under models/. -->
+    <string name="models_earlier_version_download">The %1$s in models/%2$s is an earlier version, so it is not used. Remove it and download the new one.</string>
+    <string name="models_earlier_version_from_file">The %1$s in models/%2$s is an earlier version, so it is not used. Install the new one with From file, or copy it onto the tablet.</string>
+    <!-- %1$s: the file's name; %2$s: the system's error. -->
+    <string name="models_could_not_check">Could not check %1$s: %2$s</string>
+    <!-- %1$s: the folder's name. -->
+    <string name="models_could_not_move">Could not move %1$s into place</string>
+    <!-- %1$s: the system's error, or models_could_not_move. -->
+    <string name="models_could_not_unpack_bundled">Could not unpack: %1$s</string>
+    <string name="models_import_failed">Import failed</string>
+    <!-- %1$s: the model's name, lowercased; %2$s: models_size_detail or models_checksum_different. -->
+    <string name="models_import_not_expected">That file is not the expected %1$s (%2$s), so it was not installed.</string>
+    <!-- %1$s: models_size_detail or models_checksum_different. -->
+    <string name="models_download_damaged">The download was damaged (%1$s). It was deleted; try again.</string>
+    <!-- %1$s: the model's name. -->
+    <string name="models_could_not_store">Could not store %1$s</string>
+    <!-- %1$s: the folder the archive should hold. -->
+    <string name="models_archive_missing">Archive did not contain %1$s</string>
+    <!-- %1$s: the model's name; %2$s: the system's error. -->
+    <string name="models_could_not_unpack">Could not unpack %1$s: %2$s</string>
+    <string name="models_too_many_redirects">Too many redirects</string>
+    <!-- %1$s: the host name. -->
+    <string name="models_host_not_allowed">Download host not allowed: %1$s</string>
+    <string name="models_bad_redirect">Bad redirect</string>
+    <string name="models_partial_mismatch">The server\'s partial answers don\'t fit together.</string>
+    <string name="models_interrupted">The download was interrupted. Try again to continue it.</string>
+    <!-- %1$d: the HTTP status, 401 or 403. -->
+    <string name="models_refused">The server refused the download (HTTP %1$d). Import the file instead.</string>
+    <string name="models_unsafe_path">Unsafe path in archive</string>
+
+    <!-- diag/DiagnosticsReport.kt: sharing the report (the report itself stays in English, like a log) -->
+    <string name="diag_share_subject">Private Assistant diagnostics</string>
+    <string name="diag_share_title">Share diagnostics</string>
+
+    <!-- voice/SpokenVoice.kt: the answering voice in a few words, in Settings → Voice -->
+    <string name="spokenvoice_android">Android\'s voice</string>
+    <!-- %1$s: the voice's short name, e.g. "GBA". -->
+    <string name="spokenvoice_android_named">Android\'s %1$s voice</string>
+
+    <!-- voice/VoiceController.kt: why voice cannot listen, and a request that did not work; shown in the assistant bar
+         and in setup. The problems that stop a tap are also said aloud (i18n 0.4 moves the spoken copy). -->
+    <string name="voicecontroller_mic_permission">Microphone permission is needed.</string>
+    <string name="voicecontroller_getting_ready">Voice is getting ready. Try again in a moment.</string>
+    <string name="voicecontroller_still_downloading">Speech models are still downloading.</string>
+    <string name="voicecontroller_needs_models">Voice needs its speech models. Download them in Settings.</string>
+    <string name="voicecontroller_unavailable">Voice isn\'t available right now.</string>
+    <string name="voicecontroller_went_wrong">Something went wrong. Try again.</string>
+    <!-- %1$s: the wake phrase that was set; %2$s: the standard one used instead. -->
+    <string name="voicecontroller_bad_wake_phrase">“%1$s” can\'t be used as a wake phrase; using “%2$s”.</string>
+    <string name="voicecontroller_mic_unavailable">Microphone is unavailable</string>
+    <!-- A mishearing: the voice feedback recognises it by "hear anything" (VoiceFeedback.isMishear). -->
+    <string name="voicecontroller_heard_nothing">I didn\'t hear anything.</string>
+    <!-- A mishearing: the voice feedback recognises it by "catch" (VoiceFeedback.isMishear). -->
+    <string name="voicecontroller_didnt_catch">Didn\'t catch that. Say it again.</string>
+    <!-- %1$s: the error. -->
+    <string name="voicecontroller_stopped">Voice stopped: %1$s</string>
+
+    <!-- drivers/CasambiController.kt: the lights' setup and their problems -->
+    <!-- A network found more than once: %1$s its name, %2$s the last four digits of its address. -->
+    <string name="casambi_signal_strong">%1$s · strong signal · %2$s</string>
+    <string name="casambi_signal_medium">%1$s · medium signal · %2$s</string>
+    <string name="casambi_signal_weak">%1$s · weak signal · %2$s</string>
+    <!-- A found network's name until Casambi gives it one. -->
+    <string name="casambi_network_default">Casambi network</string>
+    <string name="casambi_permission_needed">Bluetooth permission is needed.</string>
+    <string name="casambi_saved_incomplete">The saved network is incomplete. Remove it and add it again.</string>
+    <string name="casambi_none_nearby">No light of this network was found nearby.</string>
+    <string name="casambi_wrong_password">Wrong network password.</string>
+    <string name="casambi_network_unknown">Casambi doesn\'t know this network. Check its sharing settings in the Casambi app.</string>
+    <string name="casambi_cloud_unreachable">Couldn\'t reach Casambi\'s servers. Internet is needed the first time.</string>
+    <string name="casambi_no_response">The lights didn\'t respond.</string>
+    <string name="casambi_bluetooth_problem">Bluetooth problem.</string>
+    <string name="casambi_bluetooth_off">Bluetooth is turned off.</string>
+
+    <!-- drivers/AndroidBleTransport.kt: Bluetooth errors, shown when adding the lights fails -->
+    <string name="ble_discovery_failed">Service discovery could not start</string>
+    <!-- %1$d: Android's status code. -->
+    <string name="ble_connection_lost">Bluetooth connection lost (status %1$d)</string>
+    <!-- %1$d: Android's status code. -->
+    <string name="ble_operation_failed">Bluetooth operation failed (status %1$d)</string>
+    <string name="ble_not_connected">Not connected</string>
+    <string name="ble_refused">Bluetooth refused the operation</string>
+    <string name="ble_no_bluetooth">This device has no Bluetooth</string>
+    <string name="ble_off">Bluetooth is turned off</string>
+    <string name="ble_could_not_open">Could not open a Bluetooth connection</string>
+    <!-- %1$s: the error. -->
+    <string name="ble_could_not_connect">Could not connect to the light: %1$s</string>
+
+    <!-- assist/AssistantRole.kt: the Assistant row in Settings → Tablet & privacy and in setup -->
+    <string name="assistantrole_name">Assistant</string>
+    <!-- %1$s: the other assistant app's name. -->
+    <string name="assistantrole_other_holder">%1$s is the tablet\'s assistant. It listens for its own wake word and competes with this app for the microphone, so the wake phrase may be missed.</string>
+    <string name="assistantrole_other_hotword">Another app is listening for its own wake word, so it shares the microphone with this app. Turn off its hands-free setting.</string>
+    <string name="assistantrole_held_bound">This app is the tablet\'s assistant: the assist gesture opens it, and voice comes back by itself after an update or a restart.</string>
+    <string name="assistantrole_held_waiting">This app is the tablet\'s assistant, but Android has not started its assistant service, so only the assist gesture works; after a restart the screen may come on to start voice.</string>
+    <string name="assistantrole_none">No app is the tablet\'s assistant. As the assistant, this app opens with the assist gesture and voice comes back after an update without the screen coming on.</string>
+    <string name="assistantrole_change">Change</string>
+    <string name="assistantrole_open">Open</string>
+    <string name="assistantrole_set_up">Set up</string>
+    <string name="assistantrole_this_app">This app</string>
+    <string name="assistantrole_this_app_shared">This app · microphone shared</string>
+    <string name="assistantrole_shared">Microphone shared</string>
+    <string name="assistantrole_glance_none">None</string>
+
+    <!-- voice/VoiceService.kt and voice/VoiceRestart.kt: the voice notifications -->
+    <string name="voiceservice_channel">Voice assistant</string>
+    <string name="voiceservice_listening_title">Assistant is listening</string>
+    <string name="voiceservice_listening_text">Audio stays on this tablet.</string>
+    <string name="voicerestart_paused_title">The wake phrase is not being listened for</string>
+    <string name="voicerestart_paused_text">Tap to open the assistant: Android lets it use the microphone again once it is on screen.</string>
+
+    <!-- diag/UpdateCheck.kt: Settings → Tablet & privacy → Advanced → Check for updates -->
+    <!-- %1$s: what was typed as the repository. -->
+    <string name="updatecheck_bad_name">“%1$s” is not a repository name. Use the form owner/name.</string>
+    <string name="updatecheck_unreadable">GitHub\'s answer could not be read.</string>
+    <string name="updatecheck_rate_limited">GitHub is limiting requests from this network. Try again in an hour.</string>
+    <string name="updatecheck_moved">GitHub says the repository has moved. Enter its new name.</string>
+    <!-- %1$d: the HTTP status. -->
+    <string name="updatecheck_error">GitHub answered with an error (%1$d).</string>
+    <string name="updatecheck_unreachable">Can\'t reach GitHub. Check the internet connection.</string>
+
+    <!-- drivers/TvController.kt: pairing the TV in setup, and its problem -->
+    <string name="tvcontroller_no_longer_accepted">The TV no longer accepts this tablet. Remove it and pair again.</string>
+    <!-- %1$s: the TV's address. -->
+    <string name="tvcontroller_unreachable">Couldn\'t reach the TV at %1$s. Check it is on and on the same network.</string>
+    <string name="tvcontroller_not_started">Pairing was not started.</string>
+    <!-- The TV's name when it gives none. -->
+    <string name="tvcontroller_default_name">TV</string>
+    <string name="tvcontroller_code_mismatch">That code doesn\'t match the one on the TV. Check it and try again.</string>
+    <string name="tvcontroller_code_refused">The TV didn\'t accept that code. Start pairing again to get a new code.</string>
+    <string name="tvcontroller_pairing_closed">The TV closed the pairing. Start again.</string>
+
+    <!-- voice/wake/WakeTeacher.kt: teaching the wake phrase -->
+    <string name="waketeacher_unavailable">Voice isn\'t available right now.</string>
+    <string name="waketeacher_stopped">Voice stopped, so nothing was changed.</string>
+    <!-- %1$s: the wake phrase. -->
+    <string name="waketeacher_bad_phrase">“%1$s” can\'t be used as a wake phrase, so nothing was changed.</string>
+
+    <!-- routines/RoutinesFeature.kt: what a wall switch did, on the Status page -->
+    <string name="routines_press_pressed">pressed</string>
+    <string name="routines_press_released">released (short press)</string>
+    <string name="routines_press_held">held</string>
+    <string name="routines_press_let_go">let go after holding</string>
+    <string name="routines_press_other">other input</string>
+
+    <!-- time/TimeAndLists.kt: the notification channel for what rings -->
+    <string name="timeandlists_channel">Timers, alarms and reminders</string>
+
+    <!-- ui/Icons.kt: the room icons' names, in a room's icon chooser -->
+    <string name="icons_light">Light</string>
+    <string name="icons_kitchen">Kitchen</string>
+    <string name="icons_bathroom">Bathroom</string>
+    <string name="icons_laundry">Laundry</string>
+    <string name="icons_living_room">Living room</string>
+    <string name="icons_dining">Dining</string>
+    <string name="icons_children">Children</string>
+    <string name="icons_bedroom">Bedroom</string>
+    <string name="icons_stairs">Stairs</string>
+    <string name="icons_hall">Hall</string>
+    <string name="icons_office">Office</string>
+    <string name="icons_garage">Garage</string>
+    <string name="icons_terrace">Terrace</string>
+    <string name="icons_garden">Garden</string>
+
+    <!-- ui/ScreenSaver.kt: Settings → Display → Screen saver (its title is dream_name) -->
+    <string name="screensaver_on">On</string>
+    <string name="screensaver_off">Off</string>
+    <string name="screensaver_another_one">Another one</string>
+    <string name="screensaver_cant_tell">Can\'t tell</string>
+    <string name="screensaver_another_chosen">Another is chosen</string>
+    <string name="screensaver_docked_only">Android starts it only while docked.</string>
+    <string name="screensaver_what_it_shows">The time, weather and what is on, when idle.</string>
+    <string name="screensaver_check">Check in Android\'s screen saver settings.</string>
+    <string name="screensaver_choose">Choose it in Android\'s screen saver settings.</string>
+    <string name="screensaver_open_settings">Open screen saver settings</string>
+    <string name="screensaver_about">After Android\'s screen timeout the tablet shows the time, the weather, what is on and the next alarm, dimmer at night. A touch brings the dashboard back; so do the wake phrase and a ringing alarm. From 22:00 to 07:00 the dashboard is dimmer too. For a tablet that is always plugged in, choose “While charging” in Android\'s setting.</string>
+
+    <!-- ui/RemotePanel.kt: the TV remote panel -->
+    <string name="remote_up">Up</string>
+    <string name="remote_left">Left</string>
+    <!-- What TalkBack says the OK button does. -->
+    <string name="remote_select">Select</string>
+    <!-- The remote's OK key. -->
+    <string name="remote_ok">OK</string>
+    <string name="remote_right">Right</string>
+    <string name="remote_down">Down</string>
+    <string name="remote_back">Back</string>
+    <string name="remote_tv_home">TV home</string>
+    <string name="remote_quieter">Quieter</string>
+    <string name="remote_louder">Louder</string>
+    <string name="remote_previous">Previous</string>
+    <string name="remote_rewind">Rewind</string>
+    <string name="remote_forward">Forward</string>
+    <string name="remote_next">Next</string>
+    <!-- What TalkBack says a TV app's button does. %1$s: the app's name. -->
+    <string name="remote_open_app">Open %1$s on the TV</string>
+
+    <!-- ui/Components.kt: side panels, confirmations and scroll cues -->
+    <string name="components_close">Close</string>
+    <string name="components_done">Done</string>
+    <string name="components_cancel">Cancel</string>
+    <string name="components_more_below">More below</string>
+    <string name="components_more_scenes">More scenes to the right</string>
+
+    <!-- ui/SettingsParts.kt -->
+    <!-- What TalkBack says the link back does. %1$s: the group's name. -->
+    <string name="settingsparts_back_to">Back to %1$s</string>
+    <string name="settingsparts_about_this">About this</string>
+    <!-- Whether the "About this" text is open, for TalkBack. -->
+    <string name="settingsparts_shown">Shown</string>
+    <string name="settingsparts_hidden">Hidden</string>
+    <!-- The count badge beside a Settings group, for TalkBack. -->
+    <plurals name="settingsparts_things_need_you">
+        <item quantity="one">%1$d thing needs you</item>
+        <item quantity="other">%1$d things need you</item>
+    </plurals>
+
+    <!-- ui/Clocks.kt: Settings → Your home → Units and clock -->
+    <!-- %1$s: clocks_24_hour or clocks_12_hour, whichever the tablet uses now. -->
+    <string name="clocks_like_the_tablet">Like the tablet (%1$s)</string>
+    <string name="clocks_24_hour">24-hour</string>
+    <string name="clocks_12_hour">12-hour</string>
+    <string name="clocks_units_hint">Cups, temperatures, weights, the clock</string>
+    <!-- %1$s: half past seven in the evening in the chosen form, "19:30" or "7:30 PM". -->
+    <string name="clocks_example">Half past seven in the evening shows and is said as %1$s. “Like the tablet” follows the 24-hour switch in the tablet\'s own settings.</string>
+
+    <!-- ui/TvControls.kt -->
+    <!-- What TalkBack says the combined play/pause button does. -->
+    <string name="tvcontrols_play_or_pause">Play or pause</string>
+
+    <!-- ui/LockGate.kt: setup over the lock screen -->
+    <string name="lockgate_unlock_to_continue_setup">Unlock the tablet to continue setting up</string>
+    <string name="lockgate_unlock_to_set_up">Unlock the tablet to set it up</string>
+    <string name="lockgate_why">The tablet\'s screen lock keeps setup, Settings and other apps private. The dashboard, voice and alarms work without it.</string>
+    <string name="lockgate_unlock">Unlock</string>
+
+    <!-- ui/Launcher.kt: the rail's three destinations; also the name in "Enter the PIN to open Apps" -->
+    <string name="launcher_home">Home</string>
+    <string name="launcher_apps">Apps</string>
+    <string name="launcher_settings">Settings</string>
+
+    <!-- ui/DisplayChoices.kt: Settings → Display → Voice feedback -->
+    <string name="displaychoices_recommended">Recommended</string>
+
+    <!-- ui/AppRoot.kt -->
+    <!-- The snackbar's action after a light did not respond. -->
+    <string name="approot_retry">Retry</string>
+    <!-- A rail destination that needs the tablet unlocked, for TalkBack. -->
+    <string name="approot_locked">Locked</string>
+
+    <!-- ui/AmbientScreen.kt: the screen saver's clock -->
+    <string name="ambient_show_dashboard">Show the dashboard</string>
+    <string name="ambient_weather_unavailable">Weather unavailable</string>
+    <!-- For TalkBack. %1$s: the problem's name, e.g. "Lights". -->
+    <string name="ambient_problem">Problem: %1$s</string>
+</resources>

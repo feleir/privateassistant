@@ -39,7 +39,7 @@ data class SwitchPress(val unitId: Int, val unitName: String, val button: Int, v
         }
 
         fun from(event: SwitchEvent, unitName: String?, atMillis: Long) =
-            SwitchPress(event.unitId, unitName?.takeIf { it.isNotBlank() } ?: "Switch ${event.unitId}", event.button, actionOf(event.type), atMillis)
+            SwitchPress(event.unitId, unitName?.takeIf { it.isNotBlank() } ?: "Switch ${event.unitId}" /* i18n 0.3: left literal, a stand-in name kept with the press (plain JVM code) */, event.button, actionOf(event.type), atMillis)
     }
 }
 

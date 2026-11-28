@@ -219,7 +219,7 @@ fun LightsSetup(graph: AppGraph) {
         if (!scanning) TextButton(onClick = { graph.casambi.startScan() }) { Text(stringResource(R.string.setup_lights_search_again)) }
     }
     for (network in found) {
-        ChoiceChip(network.label(found), selected == network.address, { selected = network.address })
+        ChoiceChip(network.label(found, context.resources), selected == network.address, { selected = network.address })
     }
     val choice = found.firstOrNull { it.address == selected }
     if (choice != null) {
@@ -506,7 +506,7 @@ fun speechSummary(graph: AppGraph): String {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val models by graph.models.states.collectAsStateWithLifecycle()
     val engine = if (SpeechEngine.fromKey(settings.speechEngine) == SpeechEngine.ANDROID) stringResource(R.string.setup_speech_android_short) else MOONSHINE
-    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel()
+    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path).shortLabel(LocalContext.current)
     return "$engine · $voice"
 }
 
