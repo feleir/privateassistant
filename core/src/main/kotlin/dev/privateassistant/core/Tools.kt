@@ -53,9 +53,14 @@ interface Tool {
 }
 
 /** The only way the UI, the fast path and the language model act on the home. */
-class ToolRegistry(tools: List<Tool>) {
+class ToolRegistry(private val tools: List<Tool>) {
     private val byName = tools.associateBy { it.spec.name }
-    val specs: List<ToolSpec> = tools.map { it.spec }
+
+    /**
+     * The tools' specs as they are now, read again on every use: a description can name the household's own data (the
+     * routines tool's description names the routines), so a copy taken when the registry was built would go stale.
+     */
+    val specs: List<ToolSpec> get() = tools.map { it.spec }
 
     fun has(name: String): Boolean = name in byName
 

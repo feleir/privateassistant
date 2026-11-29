@@ -40,6 +40,20 @@ class RoutinesTest {
         assertEquals(emptyList(), RunRoutineTool.namesIn("Run one of the household's routines, a saved list of actions such as Goodnight."))
     }
 
+    /** The registry's specs are read when asked, so the routines tool's description names the routines as they are now. */
+    @Test
+    fun theRegistryNamesTheRoutinesAsTheyAreNow() = runTest {
+        var routines = listOf(Routine("a", "Goodnight"))
+        val engine = RoutineEngine(backgroundScope) { ToolResult(true, "") }
+        val tools = ToolRegistry(listOf(RunRoutineTool(engine) { routines }))
+        fun names() = RunRoutineTool.namesIn(tools.specs.single { it.name == RunRoutineTool.NAME }.description)
+        assertEquals(listOf("Goodnight"), names())
+        routines = listOf(Routine("a", "Lights out"), Routine("b", "Film night"))
+        assertEquals(listOf("Lights out", "Film night"), names())
+        routines = emptyList()
+        assertEquals(emptyList(), names())
+    }
+
     @Test
     fun routinesSurviveAJsonRoundTrip() {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

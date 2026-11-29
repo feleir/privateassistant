@@ -92,4 +92,28 @@ class RoutinePhraseTest {
         assertEquals(Command.SetPower(false), lights.log.last { it.first == "casambi:unit:1" }.second)
         assertTrue(lights.log.none { it.first in setOf("casambi:unit:2", "casambi:unit:3", "casambi:unit:4") }, "${lights.log}")
     }
+
+    /** The app gives the assistant and the routines tool its saved routines: a change counts from the next request. */
+    @Test
+    fun theRoutinesGivenToTheAssistantAreTheOnesItRuns() = runTest {
+        var saved = listOf(Routine("film", "Film night", phrases = listOf("movie time")))
+        val home = Home(backgroundScope).also { it.addDriver(FakeDriver("casambi", sampleLights())) }
+        lateinit var tools: ToolRegistry
+        val engine = RoutineEngine(backgroundScope) { tools.invoke(it) }
+        tools = ToolRegistry(listOf(LightsTool(home), RunRoutineTool(engine) { saved }))
+        runCurrent()
+        val assistant = Assistant(home, tools, llm = null, routines = { saved })
+
+        val first = assistant.handle("movie time")
+        assertEquals(AssistantReply.Source.ROUTINE, first.source)
+        assertEquals("Film night", first.actions.single().first.args.str("name"))
+        assertTrue(first.actions.single().second.ok, "${first.actions}")
+
+        saved = listOf(Routine("film", "Cinema", phrases = listOf("cinema time")))
+        val renamed = assistant.handle("cinema time")
+        assertEquals(AssistantReply.Source.ROUTINE, renamed.source)
+        assertEquals("Cinema", renamed.actions.single().first.args.str("name"))
+        assertTrue(renamed.actions.single().second.ok, "${renamed.actions}")
+        assertTrue(assistant.handle("movie time").source != AssistantReply.Source.ROUTINE, "the old phrase is gone")
+    }
 }

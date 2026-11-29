@@ -232,8 +232,9 @@ object BuiltInRoutines {
 }
 
 /**
- * The routines the assistant knows, for the rule-based parser. The app publishes the saved
- * routines here; until then (and in the evaluation run on a desktop) it holds the built-ins.
+ * Finds a routine by its name or one of its phrases, in a list of routines given to it. [current] is the list used when
+ * none is given: the built-ins, for the evaluation run on a desktop and the desktop tools (a test may [publish] its own).
+ * The app never publishes here: it gives [RunRoutineTool] and the assistant its saved routines instead.
  */
 object RoutineDirectory {
     private val _routines = MutableStateFlow(BuiltInRoutines.defaults())

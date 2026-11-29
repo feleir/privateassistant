@@ -6,19 +6,21 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.privateassistant.app.AppClock
-import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
+import dev.privateassistant.app.data.SettingsStore
+import dev.privateassistant.app.drivers.CasambiController
 import dev.privateassistant.app.drivers.SwitchPress
+import dev.privateassistant.core.Agenda
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.app.time.FileTextStore
 import dev.privateassistant.core.DoNotDisturbKeeper
 import dev.privateassistant.core.EntityResolver
+import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeLightLevels
 import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Routine
-import dev.privateassistant.core.RoutineDirectory
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RoutineRun
 import dev.privateassistant.core.RoutineSchedule
@@ -26,6 +28,8 @@ import dev.privateassistant.core.RoutineStep
 import dev.privateassistant.core.RoutineTrigger
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
+import dev.privateassistant.core.WeatherReport
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -83,15 +87,25 @@ object PressClassifier {
 
 /**
  * Routines and wall switches, kept out of the rest of the app's wiring: the saved routines, the
- * engine that runs them through [AppGraph.tools], the alarm for time and sun triggers, and the
+ * engine that runs them through [runTool], the alarm for time and sun triggers, and the
  * wall-switch listener.
  *
- * Constructed while [AppGraph] is still being built, before [AppGraph.tools]. The constructor reads
- * [AppGraph.scope] and [AppGraph.home], both already set; [engine]'s functions reach [AppGraph.tools] only when a
- * routine runs, and [recentPresses] reaches [AppGraph.casambi] on first use. Everything else waits for [start], which
- * AppGraph's `init` calls.
+ * AppGraph builds it before its tools, so what it is given is used as follows. The constructor reads [home] (the
+ * engine's light levels) and [scope]; [engine] calls [runTool] only when a routine runs, and [recentPresses] reads
+ * [casambi] on first use. [weather] is a function because AppGraph builds the forecast after this: it is read from
+ * [start] on, as are [settings] and [agenda]. [showProblem] shows what went wrong in an automatic run.
  */
-class RoutinesFeature(private val context: Context, private val graph: AppGraph) {
+class RoutinesFeature(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val home: Home,
+    private val casambi: CasambiController,
+    private val settings: SettingsStore,
+    private val agenda: Agenda,
+    private val weather: () -> StateFlow<WeatherReport?>,
+    private val runTool: suspend (ToolCall) -> ToolResult,
+    private val showProblem: (String) -> Unit,
+) {
     val store: RoutineStore = RoutineStore(File(context.filesDir, "routines.json")) { BuiltInRoutines.defaults() }
 
     private val alarms = RoutineAlarms(context)
@@ -100,14 +114,14 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
     val doNotDisturb = DoNotDisturbKeeper(AndroidDnd(context), FileTextStore(File(context.filesDir, "dnd.json")), schedule = alarms::setDndEnd)
 
     val engine: RoutineEngine = RoutineEngine(
-        graph.scope,
+        scope,
         isOff = { target ->
-            val match = EntityResolver(graph.home.config.value).resolveLights(target, graph.home.devices.value)
+            val match = EntityResolver(home.config.value).resolveLights(target, home.devices.value)
             match?.devices?.takeIf { it.isNotEmpty() }?.all { it.state.on == false }
         },
-        lightLevels = HomeLightLevels(graph.home),
+        lightLevels = HomeLightLevels(home),
         doNotDisturb = doNotDisturb,
-    ) { call: ToolCall -> val result: ToolResult = graph.tools.invoke(call); result }
+    ) { call: ToolCall -> runTool(call) }
     private val previewPresses = MutableSharedFlow<SwitchPress>(extraBufferCapacity = 16)
     private val previewRecent = MutableStateFlow<List<SwitchPress>>(emptyList())
 
@@ -121,8 +135,8 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
 
     /** The last switch presses, newest first: the driver's own list plus any shown for screenshots. */
     val recentPresses: StateFlow<List<SwitchPress>> by lazy {
-        combine(graph.casambi.recentSwitchPresses, previewRecent) { a, b -> (a + b).sortedByDescending { it.atMillis }.take(RECENT) }
-            .stateIn(graph.scope, SharingStarted.Eagerly, emptyList())
+        combine(casambi.recentSwitchPresses, previewRecent) { a, b -> (a + b).sortedByDescending { it.atMillis }.take(RECENT) }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
     val exactAlarmsAllowed: Boolean get() = alarms.canExact()
@@ -137,11 +151,9 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
     private var wakeLock: PowerManager.WakeLock? = null
 
     fun start() {
-        graph.scope.launch { store.routines.collect { RoutineDirectory.publish(it) } }
-
         // The built-ins were written before the lights were known; point them at this home's rooms if still untouched.
-        graph.scope.launch {
-            val devices = graph.home.devices.first { list -> list.any { it.kind == DeviceKind.LIGHT && it.room != null } }
+        scope.launch {
+            val devices = home.devices.first { list -> list.any { it.kind == DeviceKind.LIGHT && it.room != null } }
             val rooms = devices.mapNotNull { it.room }.distinct()
             val plain = BuiltInRoutines.defaults().associateBy { it.id }
             val fitted = BuiltInRoutines.forRooms(rooms).associateBy { it.id }
@@ -149,16 +161,16 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
         }
 
         // Work out the next run whenever the routines, the forecast's sun times or the location change.
-        graph.scope.launch {
+        scope.launch {
             combine(
                 store.routines,
-                graph.weather.map { it?.days?.map { d -> Triple(d.date, d.sunrise, d.sunset) } }.distinctUntilChanged(),
-                graph.settings.settings.map { it.home.latitude to it.home.longitude }.distinctUntilChanged(),
+                weather().map { it?.days?.map { d -> Triple(d.date, d.sunrise, d.sunset) } }.distinctUntilChanged(),
+                settings.settings.map { it.home.latitude to it.home.longitude }.distinctUntilChanged(),
             ) { _, _, _ -> }.collect { reschedule() }
         }
 
-        graph.scope.launch {
-            merge(graph.casambi.switchPresses, previewPresses).collect { press ->
+        scope.launch {
+            merge(casambi.switchPresses, previewPresses).collect { press ->
                 if (_binding.value is ButtonBinding.Listening) return@collect // "Press the button now" takes it
                 val due = store.value.filter { r ->
                     r.enabled && r.triggers.any { it is RoutineTrigger.WallSwitch && it.matches(press.unitId, press.button, press.action) }
@@ -167,14 +179,14 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
             }
         }
 
-        graph.scope.launch {
+        scope.launch {
             engine.activeFades.map { it > 0 }.distinctUntilChanged().collect { fading -> holdAwake(fading) }
         }
 
         // One of the household's alarms ringing ends the night's Do Not Disturb. The ringing list,
         // not the event, so an alarm that rang while the app was starting is seen too.
-        graph.scope.launch {
-            graph.timeAndLists.agenda.ringing.map { list -> list.any { it.kind == RingKind.ALARM } }.distinctUntilChanged().collect { ringing ->
+        scope.launch {
+            agenda.ringing.map { list -> list.any { it.kind == RingKind.ALARM } }.distinctUntilChanged().collect { ringing ->
                 if (ringing && doNotDisturb.holding) {
                     Log.i(TAG, "An alarm rang: Do Not Disturb ends")
                     doNotDisturb.onAlarmRang()
@@ -200,8 +212,8 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
         doNotDisturb.onEndAlarm()
     }
 
-    private fun sunTimes(date: java.time.LocalDate) = graph.settings.value.home.let { h ->
-        RoutineSchedule.sunTimes(date, graph.weather.value?.days.orEmpty(), h.latitude, h.longitude, ZoneId.systemDefault())
+    private fun sunTimes(date: java.time.LocalDate) = settings.value.home.let { h ->
+        RoutineSchedule.sunTimes(date, weather().value?.days.orEmpty(), h.latitude, h.longitude, ZoneId.systemDefault())
     }
 
     private val handled = HashSet<String>()
@@ -213,15 +225,15 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
      */
     fun onAlarm(scheduledAt: Instant, ids: List<String>, done: () -> Unit) {
         val lock = partialWakeLock("routine-alarm", 90_000)
-        graph.scope.launch {
+        scope.launch {
             try {
                 if (!RoutineSchedule.isFresh(scheduledAt, AppClock.instant())) {
                     Log.i(TAG, "Skipped routines due at $scheduledAt: too late")
                     return@launch
                 }
                 val due = ids.filter { synchronized(handled) { handled.add("$it@$scheduledAt") } }.mapNotNull { id -> store.value.firstOrNull { it.id == id && it.enabled } }
-                if (due.isNotEmpty() && graph.casambi.status.value != DriverStatus.NOT_CONFIGURED) {
-                    withTimeoutOrNull(30_000) { graph.casambi.status.first { it == DriverStatus.CONNECTED } }
+                if (due.isNotEmpty() && casambi.status.value != DriverStatus.NOT_CONFIGURED) {
+                    withTimeoutOrNull(30_000) { casambi.status.first { it == DriverStatus.CONNECTED } }
                 }
                 for (r in due) report(engine.run(r))
             } finally {
@@ -238,7 +250,7 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
     /** "Press the button now": listens for 30 seconds and binds the first button heard. */
     fun listenForButton(seconds: Int = 30) {
         bindJob?.cancel()
-        bindJob = graph.scope.launch {
+        bindJob = scope.launch {
             _binding.value = ButtonBinding.Listening(seconds)
             val ticker = launch {
                 for (left in seconds - 1 downTo 1) {
@@ -249,7 +261,7 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
             // One subscription for the whole listen, so the release that follows a press is not missed.
             val events = mutableListOf<SwitchPress>()
             val collector = launch {
-                merge(graph.casambi.switchPresses, previewPresses).collect { p ->
+                merge(casambi.switchPresses, previewPresses).collect { p ->
                     val first = events.firstOrNull()
                     if (first == null || (p.unitId == first.unitId && p.button == first.button)) events += p
                 }
@@ -288,7 +300,7 @@ class RoutinesFeature(private val context: Context, private val graph: AppGraph)
     private fun report(run: RoutineRun) {
         Log.i(TAG, "${run.routine.name}: ${run.summary}")
         // Automatic runs are silent (nobody wants a spoken summary at 06:45); only a problem is shown.
-        if (!run.ok && run.results.isNotEmpty()) graph.report(run.summary)
+        if (!run.ok && run.results.isNotEmpty()) showProblem(run.summary)
     }
 
     private fun holdAwake(on: Boolean) {
