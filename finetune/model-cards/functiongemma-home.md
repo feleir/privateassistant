@@ -30,7 +30,7 @@ requests the small command model in front of it does not handle.
 > This model is a Model Derivative of Gemma. Using it means agreeing to the
 > [Gemma Terms of Use](https://gemma.ai/resources/terms/) (a copy is in this repository as `GEMMA_TERMS.txt`), and
 > it **must not be used for the restricted uses in the
-> [Gemma Prohibited Use Policy](https://gemma.ai/resources/prohibited_use_policy)** (section 3.2 of the terms), nor in
+> [Gemma Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/)** (section 3.2 of the terms), nor in
 > violation of applicable laws and regulations. Anyone who passes this model on must pass these restrictions on too.
 
 - **Source code, training scripts and evaluation:** <repo-url> (Apache-2.0); `finetune/README.md` has every command.
@@ -164,7 +164,7 @@ is a call whose effect on the simulated home is not acceptable. "Whole stack" pu
 
 The weights are a Model Derivative of FunctionGemma and are distributed under the
 [Gemma Terms of Use](https://gemma.ai/resources/terms/) (`license: gemma`), including the use restrictions of its
-section 3.2 and the [Prohibited Use Policy](https://gemma.ai/resources/prohibited_use_policy). The project's code
+section 3.2 and the [Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/). The project's code
 (training, conversion, evaluation, the app) is Apache-2.0 and is not part of this repository.
 
 This model and the PrivateAssistant project are not affiliated with or endorsed by Google. "Gemma" and

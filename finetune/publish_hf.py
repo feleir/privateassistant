@@ -47,7 +47,7 @@ GEMMA_NOTICE_FILE = GEMMA_NOTICE + (
     "\nfunctiongemma-home_q8_ekv1024.litertlm is a modified version of Google's FunctionGemma 270M\n"
     "(google/functiongemma-270m-it): fine-tuned and converted to LiteRT-LM int8 by the PrivateAssistant project.\n"
     "Its use is subject to the use restrictions in section 3.2 of the Gemma Terms of Use (GEMMA_TERMS.txt) and the\n"
-    "Gemma Prohibited Use Policy (gemma.ai/resources/prohibited_use_policy).\n"
+    "Gemma Prohibited Use Policy (gemma.ai/resources/prohibited-use/).\n"
 )
 
 
