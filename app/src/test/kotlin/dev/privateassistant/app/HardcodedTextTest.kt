@@ -10,8 +10,14 @@ import java.io.File
  *
  * The test reads every Kotlin file under `src/main` and fails on a string literal with a letter in it (outside its
  * `$templates`) that is passed
- * - as the first argument of `Text(` or of one of the app's own text composables ([TEXT_CALLS]), or
- * - as a text parameter by name ([TEXT_PARAMS]: `contentDescription = "…"`, `onClickLabel = "…"`, …).
+ * - as the first argument of `Text(` or of one of the app's own text composables ([TEXT_CALLS]), or of a call that
+ *   shows or keeps a message (`report("…")`, `fail("…")`),
+ * - as the second argument of [SECOND_TEXT_CALLS] (`LabeledButton(icon, "…")`, `fail(status, "…")`), or
+ * - as a text parameter by name ([TEXT_PARAMS]: `contentDescription = "…"`, `onClickLabel = "…"`, and the messages
+ *   kept for a screen, `problem = "…"`, `loadProblem = "…"`).
+ *
+ * Text built outside Android (drivers, stores, plain JVM code the tests call) comes from the replies catalogue
+ * (`Say`, core/src/main/resources/lang/en/replies.properties) instead, in the household's language.
  *
  * A literal made only of symbols, digits and templates ("$count", "•  $line", "✕") passes. Deliberate literals
  * (brand names) go in [ALLOWED_LITERALS]; a whole file goes in [ALLOWED_FILES] only while it is being moved.
@@ -25,8 +31,9 @@ class HardcodedTextTest {
             .flatMap { file -> findIn(file.readText()).map { (line, literal) -> "${file.relativeTo(root)}:$line  \"$literal\"" } }
             .toList()
         assertTrue(
-            "Screen text must come from string resources (stringResource / context.getString), not a literal. " +
-                "Move it into res/values, or, for a brand name or symbol, add it to HardcodedTextTest.ALLOWED_LITERALS:\n" +
+            "Screen text must come from string resources (stringResource / context.getString) or the replies catalogue " +
+                "(Say), not a literal. Move it into res/values or replies.properties, or, for a brand name or symbol, add " +
+                "it to HardcodedTextTest.ALLOWED_LITERALS:\n" +
                 found.joinToString("\n"),
             found.isEmpty(),
         )
@@ -53,10 +60,21 @@ class HardcodedTextTest {
                 tween(300), label = "orb slot",
             )
             Text("Moonshine")
+            report("Couldn't do it")
+            fail(SamsungLinkStatus.NOT_FOUND, "Nothing answered at ${'$'}host")
+            fail(null, "Try again")
+            fail("Lost it")
+            fail(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE))
+            problem = "Routines restored"
+            loadProblem = "Settings restored"
+            _problem.value = Say.Driver.samsungClosed()
         """.trimIndent()
         val literals = findIn(source).map { it.second }
         kotlin.test.assertEquals(
-            listOf("Hello there", "Named", "A note", "TV home", "Open it", "More to the right", "Assistant is listening"),
+            listOf(
+                "Hello there", "Named", "A note", "TV home", "Open it", "More to the right", "Assistant is listening",
+                "Couldn't do it", "Nothing answered at ${'$'}host", "Try again", "Lost it", "Routines restored", "Settings restored",
+            ),
             literals,
         )
     }
@@ -66,16 +84,16 @@ class HardcodedTextTest {
         private val TEXT_CALLS = listOf(
             "Text", "Note", "Problem", "QuietButton", "BigButton", "SubHeading", "SectionLabel", "NavRow", "ValueRow",
             "ToggleRow", "ChoiceChip", "MoreInfo", "PictureChoice", "VoiceRow", "PinConfirmButton", "ConfirmButton",
-            "SidePanel", "BackLink", "UnlockToContinue", "setContentTitle", "setContentText", "showSnackbar",
+            "SidePanel", "BackLink", "UnlockToContinue", "setContentTitle", "setContentText", "showSnackbar", "report", "fail",
         )
 
-        /** Calls whose second argument is the text, after an icon. */
-        private val ICON_TEXT_CALLS = listOf("LabeledButton")
+        /** Calls whose second argument is the text: after an icon, or after a status (`fail(status, "…")`). */
+        private val SECOND_TEXT_CALLS = listOf("LabeledButton", "fail")
 
         /** Text parameters passed by name. `label` is skipped in animations, where it only names the animation. */
         private val TEXT_PARAMS = listOf(
             "text", "title", "label", "contentDescription", "onClickLabel", "onLongClickLabel", "stateDescription",
-            "paneTitle", "actionLabel", "placeholder", "supportingText", "question", "confirmLabel",
+            "paneTitle", "actionLabel", "placeholder", "supportingText", "question", "confirmLabel", "problem", "loadProblem",
         )
 
         /** Literals that stay as they are in every language: brand and product names. */
@@ -104,9 +122,9 @@ class HardcodedTextTest {
 
         private val starts: Regex = run {
             val calls = TEXT_CALLS.joinToString("|")
-            val iconCalls = ICON_TEXT_CALLS.joinToString("|")
+            val secondCalls = SECOND_TEXT_CALLS.joinToString("|")
             val params = TEXT_PARAMS.joinToString("|")
-            Regex("""(?<!\w)(?:(?:$calls)\(\s*|(?:$iconCalls)\(\s*[\w.]+(?:\([^()]*\))?\s*,\s*)(?=")|(?<![\w.])(?:$params)\s*=\s*(?=")""")
+            Regex("""(?<!\w)(?:(?:$calls)\(\s*|(?:$secondCalls)\(\s*[\w.]+(?:\([^()]*\))?\s*,\s*)(?=")|(?<![\w.])(?:$params)\s*=\s*(?=")""")
         }
 
         /** (line, literal) for each flagged literal in [source]. */

@@ -454,7 +454,30 @@ object Say {
         val notSaved = key("not_saved")
     }
 
-    /** Spoken errors of the device drivers (`CommandException`, app/.../drivers/). */
+    /**
+     * Why the routines were not loaded from their file, or why a save failed (app/.../routines/RoutineStore.kt,
+     * `RoutineStore.problem`), shown on the Routines page. [kept] names the copy the damaged file was kept as
+     * (`routines.json.corrupt`); [notSaved]'s [detail] is the error's own text.
+     */
+    object SavedRoutines : ReplyGroup("saved_routines") {
+        val restored = key("restored")
+        val kept = key<String>("kept", "name")
+        val notSaved = key<String>("not_saved", "detail")
+    }
+
+    /**
+     * Text the app shows outside a composable (app/.../AppGraph.kt): [locationUnknown] when "Use this tablet's
+     * location" finds nothing; [aLight] names a light that is no longer known in a card's "didn't respond".
+     */
+    object Shown : ReplyGroup("shown") {
+        val locationUnknown = key("location_unknown")
+        val aLight = key("a_light")
+    }
+
+    /**
+     * Errors of the device drivers (`CommandException`, app/.../drivers/), spoken as a tool's result; the `samsung`
+     * ones are shown in Settings → TV sound instead ([host] is the address typed or found).
+     */
     object Driver : ReplyGroup("driver") {
         val tvUnreachable = key("tv_unreachable")
         val tvNoVolume = key("tv_no_volume")
@@ -467,6 +490,10 @@ object Say {
         val sceneOnly = key("scene_only")
         val lightsCant = key("lights_cant")
         val lightsNoResponse = key("lights_no_response")
+        val samsungAddress = key("samsung_address")
+        val samsungNoAnswer = key<String>("samsung_no_answer", "host")
+        val samsungNotSamsung = key<String>("samsung_not_samsung", "host")
+        val samsungClosed = key("samsung_closed")
     }
 
     /**
@@ -500,6 +527,14 @@ object Say {
 
         /** Teaching from where you stand: said aloud when the last take is in. */
         val allDone = key("all_done")
+
+        /**
+         * What was learnt, at the top of the teach page (app/.../ui/TeachWake.kt, `taughtSummary`): [taught] with the
+         * takes it caught and the [spellings] it also listens for; [taughtBefore] for a voice taught before the wider
+         * search, which is not listened with.
+         */
+        val taught = key<Number, Number, Number>("taught", "caught", "takes", "spellings")
+        val taughtBefore = key("taught_before")
     }
 
     /**
@@ -595,7 +630,7 @@ object Say {
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
         Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
-        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Settings, Driver, Teach, RoutineScreen,
-        SpeechTest,
+        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Settings, SavedRoutines, Shown,
+        Driver, Teach, RoutineScreen, SpeechTest,
     )
 }

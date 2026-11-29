@@ -161,13 +161,9 @@ object TvRules {
     fun samsungKeepsToken(savedId: String?, savedHost: String?, host: String, info: SamsungTvInfo): Boolean =
         if (savedId != null) info.isTv(savedId) else savedHost == host
 
-    /**
-     * Why a typed address is not used, or null: only an address on the home network is contacted.
-     * i18n 0.3: left literal: SamsungSoundController shows it and has no Android context (TvSoundTest runs both as plain
-     * JVM tests); it moves with the Samsung driver's messages.
-     */
+    /** Why a typed address is not used, or null: only an address on the home network is contacted. */
     fun samsungAddressProblem(address: String): String? =
-        if (Lan.isLocal(address.trim())) null else "Type the TV's address on the home network, such as 192.168.1.54."
+        if (Lan.isLocal(address.trim())) null else Say.Driver.samsungAddress()
 
     /**
      * The address of the paired TV among [found]: matched by its saved service name, else by its
@@ -356,7 +352,7 @@ class TvController(
         stopSession()
         val r = AndroidTvRemote(host, certificates, clientName = "Home tablet")
         remote = r
-        val name = s.tvName ?: "TV"
+        val name = s.tvName ?: context.getString(R.string.tvcontroller_default_name)
         session = scope.launch {
             // The app in front and what the playback link last read, as one input.
             val appAndMedia = combine(r.currentApp, link.sessions) { app, sessions -> app to sessions }

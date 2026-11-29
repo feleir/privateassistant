@@ -748,7 +748,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         scope.launch {
             val found = location.detect()
             if (found == null) {
-                if (force) report("Couldn't work out the location. Type your town instead.")
+                if (force) report(Say.Shown.locationUnknown())
                 return@launch
             }
             // Don't replace a measured or typed place with a time-zone guess.
@@ -775,7 +775,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     fun restore(snapshot: LightsSnapshot) {
         val names = home.devices.value.associate { it.id to it.name }
-        snapshot.levels.forEach { (id, level) -> sendToLights(id, Command.SetLevel(level), setOf(id), names[id] ?: "A light") }
+        snapshot.levels.forEach { (id, level) -> sendToLights(id, Command.SetLevel(level), setOf(id), names[id] ?: Say.Shown.aLight()) }
     }
 
     /** For previews and screenshot tests only. */

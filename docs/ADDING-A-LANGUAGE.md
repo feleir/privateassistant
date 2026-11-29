@@ -76,7 +76,7 @@ fails on any other file, so a README or notes file cannot live there.
 | File | Read by | What it holds |
 |---|---|---|
 | `pack.properties` | `LanguagePack.load` | Identity, models, command-model folder |
-| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core builds for a screen (544 keys) |
+| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core and the app's plain JVM code build for a screen (596 keys) |
 | `values.json` | `Words.values` | Number, clock, duration, day and date words, slot values, list-item and colour words, name fillers (lights, scenes, routines, TV apps), kitchen aliases, the reminders' "my" → "your", the alarm labels that are no label |
 | `guards.json` | `Words.guards` | `ReplyGuard`'s, `LookupGuard`'s and `ActionVeto`'s words |
 | `lookup.json` | `Words.lookup` | The lookup ranking's function words and endings, the summary's abbreviations and "may refer to" |
@@ -628,7 +628,7 @@ Run these on the PR that registers the language, and on every later one:
 | `LanguagePackTest` | `core/src/test/.../i18n/` | The registry and folders; each pack's identity; the same reply keys and placeholders as English, plural categories of the language; the same JSON tables and keys, nothing empty, loaded through `Words`, the code keys they name exist; the same prompt keys and placeholders; a model for every role and the three `nlu` files |
 | `PromptsTest` | `core/src/test/.../i18n/` | English's prompt keys; `command.time_pattern` formats in each pack's locale |
 | `PromptsGoldenTest` | `assistant/src/test/.../` | The English prompts byte for byte against `assistant/src/test/resources/prompts/`; every pack's `reply.system` examples use the fixed labels |
-| `HardcodedTextTest` | `app/src/test/.../` | No string literal with a letter passed as screen text in `app/src/main`; brand names in `ALLOWED_LITERALS` |
+| `HardcodedTextTest` | `app/src/test/.../` | No string literal with a letter passed as screen text in `app/src/main`, or kept as a message for a screen (`problem = "…"`, `loadProblem = "…"`, `report("…")`, `fail(…, "…")`); brand names in `ALLOWED_LITERALS` |
 | `ModelCatalogTest` | `app/src/test/.../` | Every pack's model ids in the catalog with its language; every model pinned; voices' licences |
 | Screenshot tests | `app/src/test/.../*ScreenshotTest.kt` | Render every screen to `docs/ux/proposed/` (Robolectric, `@Config(qualifiers = "w1280dp-h800dp-land-hdpi")`) |
 
@@ -674,10 +674,7 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 |---|---|
 | Left literal in 0.3, each marked `i18n 0.3: left literal` with its reason: `weatherLine`, `forecastTime`, `weatherAsOf` ("Rain", "yesterday", "as of") | `app/.../ui/HomeScreen.kt` |
 | `onLine` | `app/.../ui/AmbientScreen.kt` |
-| `taughtSummary`, with a hand-made plural | `app/.../ui/TeachWake.kt` |
 | `PersonalWake.summary` | `app/.../voice/wake/PersonalWake.kt` |
-| `RoutineStore.problem` | `app/.../routines/RoutineStore.kt` |
-| `TvRules.samsungAddressProblem` and the Samsung TV sound messages | `app/.../drivers/TvController.kt` (`TvRules`), `app/.../drivers/SamsungSoundController.kt` (`SamsungSoundController`) |
 | A wall switch's stand-in name "Switch 3" | `app/.../drivers/CasambiSupport.kt` (`SwitchPress.from`) |
 | What I heard: engine and outcome words stored with each entry | `app/.../voice/HeardLog.kt` (`HeardLog`) |
 | The saved place name meaning "measured here" | `app/.../data/LocationDetector.kt` (`LocationDetector.HERE`) |
