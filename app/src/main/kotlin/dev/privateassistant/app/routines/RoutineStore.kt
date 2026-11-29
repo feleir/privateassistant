@@ -1,5 +1,6 @@
 package dev.privateassistant.app.routines
 
+import android.util.Log
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.Routine
@@ -25,8 +26,17 @@ private data class RoutineFile(val version: Int = 1, val routines: List<Routine>
  * current level and "except"; loading a version 1 file replaces a Goodnight or Good morning that is
  * still exactly as version 1 made it ([BuiltInRoutines.upgradeV1]) and writes the file back as 2,
  * so the upgrade happens once and never overwrites the household's own edits.
+ *
+ * A save that fails shows a fixed sentence ([Say.SavedRoutines.notSaved]) and is logged at WARN ([warn], tag `Routines`)
+ * by the exception's type only, as the settings are: its message can name the file's path.
+ *
+ * @param warn where that line goes; Android's log, or a list in tests.
  */
-class RoutineStore(private val file: File, private val seed: () -> List<Routine>) {
+class RoutineStore(
+    private val file: File,
+    private val warn: (String) -> Unit = { Log.w(TAG, it) },
+    private val seed: () -> List<Routine>,
+) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
     // One of the Say.SavedRoutines sentences, said in the household's language when read.
@@ -58,7 +68,8 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
             DurableFiles.write(file, json.encodeToString(RoutineFile.serializer(), RoutineFile(VERSION, list)).toByteArray(Charsets.UTF_8))
             why = null
         } catch (e: IOException) {
-            why = { Say.SavedRoutines.notSaved(e.message.toString()) }
+            why = { Say.SavedRoutines.notSaved() }
+            warn("Routines could not be saved (${e.javaClass.name})")
         }
     }
 
@@ -95,5 +106,7 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
     companion object {
         /** The format this build writes. */
         const val VERSION = 2
+
+        private const val TAG = "Routines"
     }
 }

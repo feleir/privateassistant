@@ -111,6 +111,23 @@ class CoreTest {
         assertTrue(news.parse("not xml").isEmpty())
     }
 
+    /** The news names its publisher, from the feed list (NewsFeeds), never from the feed's own text; a custom feed has no name to give. */
+    @Test
+    fun theNewsNamesItsPublisherFromTheFeedList() = runTest {
+        val rss = """<rss><channel><title>Not this name</title><item><title>First story</title></item><item><title>Second story.</title></item></channel></rss>"""
+        val bbc = NewsFeeds.DEFAULT
+        val custom = "https://news.example.org/rss"
+        val news = NewsProvider(HttpFetcher { rss })
+        assertEquals(listOf(bbc.url, bbc.url), news.headlines(listOf(bbc.url)).map { it.feed })
+        fun tool(feed: String) = NewsTool(Home(backgroundScope, HomeConfig(newsFeeds = listOf(feed))), news)
+        val listed = tool(bbc.url).invoke(kotlinx.serialization.json.buildJsonObject { })
+        assertTrue(listed.ok)
+        assertEquals("From BBC News: First story. Second story.", listed.message)
+        val npr = NewsFeeds.ALL.first { it.name == "NPR" }
+        assertEquals("From NPR: First story. Second story.", tool(npr.url).invoke(kotlinx.serialization.json.buildJsonObject { }).message)
+        assertEquals("Here are the headlines. First story. Second story.", tool(custom).invoke(kotlinx.serialization.json.buildJsonObject { }).message)
+    }
+
     @Test
     fun allowlistRefusesOtherHostsBeforeConnecting() = runTest {
         val http = AllowlistHttp({ setOf("api.open-meteo.com") })

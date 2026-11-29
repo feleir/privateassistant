@@ -2,6 +2,7 @@ package dev.privateassistant.assistant
 
 import dev.privateassistant.core.HttpFetcher
 import dev.privateassistant.core.HttpStatusException
+import dev.privateassistant.core.Project
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.CancellationException
@@ -246,13 +247,13 @@ class WikipediaSearch(
         /**
          * Contact details for the User-Agent, which Wikimedia's policy asks of every client
          * (https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy). With them the limit
-         * goes from 10 requests a minute to 200 (docs/LOOKUP-SOURCES.md). The owner has not decided yet, so none is
-         * sent. Set it to the project's URL or address (never a person's) and every lookup carries it.
+         * goes from 10 requests a minute to 200 (docs/LOOKUP-SOURCES.md). It is the project's public repository, never a
+         * person's address, and every lookup carries it.
          */
-        val CONTACT: String? = null
+        const val CONTACT: String = Project.REPOSITORY_URL
 
-        /** The User-Agent for lookups: the app, its version and, once there is one, [CONTACT]. */
-        fun userAgent(version: String): String = "PrivateAssistant/$version (Android home assistant${CONTACT?.let { "; $it" }.orEmpty()})"
+        /** The User-Agent for lookups: the app, its version and [CONTACT]. */
+        fun userAgent(version: String): String = "PrivateAssistant/$version (Android home assistant; $CONTACT)"
 
         private val json = Json { ignoreUnknownKeys = true }
 
