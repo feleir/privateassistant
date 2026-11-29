@@ -4,7 +4,18 @@ on:
   push:
     # Tags are built and published by release.yml.
     branches: ["**"]
+  # Pull requests, including those from forks, are checked too. Forks get no repository secrets.
+  pull_request:
+  # Run by hand (Actions → Build → Run workflow) for a downloadable APK; see "APK artifacts" below.
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request replaces a run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -19,8 +30,12 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Only main writes the Gradle cache; other branches and pull requests read it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Unit tests
-        run: ./gradlew test
+        # The speech check runs in its own job below.
+        run: ./gradlew test -x :speechcheck:test
       - name: Debug and release APKs
         # The release APK is signed with the release key when the repository secrets exist, otherwise with the debug key.
         env:
@@ -29,11 +44,42 @@ jobs:
           PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
           PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
         run: ./gradlew -Pllamacpp.native=true :app:assembleDebug :app:assembleRelease
+      # APK artifacts. Each APK is about 0.4 GB; uploading both on every push filled the artifact storage quota and
+      # failed every run after it (November 2026). They are uploaded only when the workflow is run by hand, and are
+      # kept for 7 days.
+      #
+      # Licence: the APK includes eSpeak NG (GPL-3.0-or-later), so an APK anyone can download from a public
+      # repository's Actions tab is a GPL distribution, and an artifact carries no directions to the Corresponding
+      # Source. A GitHub Release does (release.yml attaches the sources and says where the rest is), so publish APKs
+      # for other people as releases and use these artifacts only for testing. See docs/LICENSING.md section 1.3.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: privateassistant-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: privateassistant-release-apk
           path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
+  speech:
+    # The bundled speech models end to end (speechcheck/). Its own job so a failure is named as such and the
+    # unit tests do not wait for it. It is deterministic (SpeechPipelineTest's class comment) and it blocks.
+    name: Speech check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Speech check
+        run: ./gradlew :speechcheck:test

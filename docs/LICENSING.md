@@ -89,7 +89,7 @@ it. That is harmless: the ONNX Runtime in the APK is sherpa-onnx's own 1.28.2.
 |---|---|---|
 | JUnit 4.13.2 + Hamcrest 1.3 | EPL-1.0 / BSD-3 | Tests only. EPL-1.0 is GPL-incompatible, but it never enters an APK |
 | Robolectric 4.16.1, `android-all-instrumented`, Roborazzi 1.79.0, compose ui-test | Apache-2.0 (android-all: AOSP, Apache-2.0) | Tests only |
-| `sherpa-onnx-jvm`, `sherpa-onnx-native-lib-linux-x64` (`:speechcheck`) | Apache-2.0, with eSpeak NG inside | Tests only. Not conveyed, so the GPL's distribution terms don't apply |
+| `sherpa-onnx-jvm`, `sherpa-onnx-native-lib-linux-x64`, `sherpa-onnx-native-lib-osx-aarch64` (`:speechcheck`) | Apache-2.0, with eSpeak NG inside | Tests only. Not conveyed, so the GPL's distribution terms don't apply |
 | `litertlm-jvm` 0.19.1 (`:llmeval`) | Apache-2.0 | A Mac tool, not distributed |
 | AGP 8.13.2, Kotlin Gradle plugins, Gradle wrapper (`gradle/wrapper/gradle-wrapper.jar`, committed) | Apache-2.0 | The wrapper jar in git is Apache-2.0 and may be redistributed |
 | Android NDK r29, CMake | Android SDK License Agreement / BSD-3 | Installed by each builder, never committed |

@@ -14,13 +14,21 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+// The speech library publishes desktop natives for these hosts; elsewhere the check is skipped rather than failed.
+val host = System.getProperty("os.name").lowercase() to System.getProperty("os.arch")
+val natives = when {
+    host.first.contains("linux") && host.second in setOf("amd64", "x86_64") -> libs.sherpa.onnx.linux.x64
+    host.first.contains("mac") && host.second == "aarch64" -> libs.sherpa.onnx.osx.aarch64
+    else -> null
+}
+
 dependencies {
     testImplementation(project(":core"))
     testImplementation(project(":assistant"))
     // The app's listening logic (the voicepipeline module), checked against the real models rather than a copy of it.
     testImplementation(project(":voicepipeline"))
     testImplementation(libs.sherpa.onnx.jvm)
-    testRuntimeOnly(libs.sherpa.onnx.linux.x64)
+    if (natives != null) testRuntimeOnly(natives)
     testImplementation(libs.serialization.json)
     testImplementation(libs.kotlin.test)
 }
@@ -30,7 +38,8 @@ tasks.test {
     dependsOn(":app:fetchSpeechModels")
     systemProperty("speech.models", rootProject.layout.projectDirectory.dir("app/build/speechModels/models").asFile.path)
     systemProperty("nlu.model", rootProject.extra["defaultNluModel"] as String)
-    // Desktop natives are published for Linux x64 only; elsewhere the check is skipped rather than failed.
-    onlyIf { System.getProperty("os.name").lowercase().contains("linux") && System.getProperty("os.arch") in setOf("amd64", "x86_64") }
+    onlyIf { natives != null }
     maxHeapSize = "2g"
+    // Show which phrase or case missed in the build log, not only the line number.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

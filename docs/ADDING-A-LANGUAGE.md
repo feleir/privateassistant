@@ -420,7 +420,7 @@ still to be measured.
 
 **Measure** with `SpeechBenchmark` (`app/src/androidTest/kotlin/dev/privateassistant/app/SpeechBenchmark.kt`; the
 commands are in [TESTING.md](TESTING.md), with `-e language es-ES`). It needs a Spanish list of its 42 commands,
-written by a native speaker, and real recordings. `speechcheck` (Linux x86-64 only) runs the speech models end to
+written by a native speaker, and real recordings. `speechcheck` (Linux x86-64 and Apple-silicon Macs) runs the speech models end to
 end with the bundled voice; its bars are 12 of 24 commands and 8 of 12 same-breath cases (SPEECH.md).
 
 **Hints.** `speech.json` `hints` are the command words given to the recogniser after the home's names ("enciende",

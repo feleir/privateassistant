@@ -39,6 +39,13 @@ import kotlin.test.assertTrue
  * recognition models must understand it, using the same files, wake-phrase
  * tokens and thresholds as the app. Synthetic speech is easier than a kitchen,
  * so passing proves the pieces fit together, not that accuracy is good enough.
+ *
+ * Every rendering is deterministic. Piper adds random noise to each rendering by default (noise_scale 0.667 and
+ * noise_scale_w 0.8, from an unseeded random generator inside the model), and until 29 November 2026 this check used
+ * those defaults: each run heard a different voice, and the scores wandered across their bars, failing CI about one
+ * run in six on a different test each time. With both noise scales at 0 the same text gives the same samples, and the
+ * variety the check needs comes from fixed speaking speeds instead. The scores quoted below are from the Mac (Apple
+ * silicon); CI's Linux x86-64 build of the same library may round differently, so every bar keeps a margin.
  */
 class SpeechPipelineTest {
     private val models = File(System.getProperty("speech.models"))
@@ -60,15 +67,26 @@ class SpeechPipelineTest {
                         .setModel(dir.listFiles()!!.single { it.name.endsWith(".onnx") }.path)
                         .setTokens(File(dir, "tokens.txt").path)
                         .setDataDir(File(dir, "espeak-ng-data").path)
+                        // No random noise: the same text and speed always give the same audio (see the class comment).
+                        .setNoiseScale(0f)
+                        .setNoiseScaleW(0f)
                         .build(),
                 ).setNumThreads(2).build(),
             ).build(),
         )
     }
 
+    /**
+     * The speeds each phrase is said at, in place of the random variation Piper would add: five for the wake
+     * phrases, three for the commands. Closer speeds (0.95 and 1.05) gave renderings the wake detector fired on in
+     * the same 100 ms chunk as 1.0, so they added nothing.
+     */
+    private val speeds = listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.25f)
+    private val commandSpeeds = listOf(0.85f, 1.0f, 1.15f)
+
     /** Speech at the microphone's 16 kHz, as the app's audio loop delivers it. */
-    private fun say(text: String): FloatArray {
-        val audio = tts.generate(text, 0, 1.0f)
+    private fun say(text: String, speed: Float = 1.0f): FloatArray {
+        val audio = tts.generate(text, 0, speed)
         val src = audio.samples
         // A voice that loads but generates nothing is silent on the tablet without any error.
         assertTrue(src.size > audio.sampleRate / 4 && src.any { kotlin.math.abs(it) > 0.05f }, "the bundled voice produced no sound for \"$text\"")
@@ -157,16 +175,25 @@ class SpeechPipelineTest {
         return if (tokenizer.tokenize(phrase)!!.split(' ').size <= 3) base * 0.4f else base
     }
 
+    /** Without this the scores below could change from run to run, and a bar would be a coin toss again. */
+    @Test
+    fun theVoiceSaysTheSameThingTheSameWayEveryTime() {
+        val text = "Hey computer, turn off the kitchen island."
+        assertTrue(say(text).contentEquals(say(text)), "two renderings of the same text differ")
+        assertFalse(say(text, 0.9f).contentEquals(say(text, 1.1f)), "the speaking speed changed nothing")
+    }
+
     @Test
     fun wakePhraseIsHeardAndOtherSpeechIsNot() {
         val tokenizer = WakePhraseTokenizer.load(File(models, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/bpe.model").readBytes())
-        val chatter = (1..3).map { silence(0.5) + say("What time is it in the morning? I think we should go home and say hello to the computer, okay? Hey, come here.") + silence(1.0) }
-        // The synthetic voice differs slightly on every rendering, so each phrase is tried five times.
-        // Bars sit one below what was measured (8 of 8, 8 of 8, 7 of 8), because renderings vary.
+        val chatter = commandSpeeds.map { silence(0.5) + say("What time is it in the morning? I think we should go home and say hello to the computer, okay? Hey, come here.", it) + silence(1.0) }
+        // Each phrase is said at five speeds. All three were heard 5 of 5 times; the bars leave one or two misses.
         for ((phrase, needed) in listOf("hey computer" to 4, "hello house" to 4, "hey home" to 3)) {
             val spotter = spotter(phrase, appThreshold(phrase, tokenizer))
-            val heard = (1..5).count { hears(spotter, silence(0.5) + say("$phrase.") + silence(1.0)) }
-            assertTrue(heard >= needed, "\"$phrase\" was detected only $heard of 5 times")
+            val missed = speeds.filterNot { hears(spotter, silence(0.5) + say("$phrase.", it) + silence(1.0)) }
+            val heard = speeds.size - missed.size
+            println("\"$phrase\" detected $heard of ${speeds.size} times; missed at speeds $missed")
+            assertTrue(heard >= needed, "\"$phrase\" was detected only $heard of ${speeds.size} times; missed at speeds $missed")
             assertEquals(0, chatter.count { hears(spotter, it) }, "\"$phrase\" fired on unrelated speech")
             spotter.release()
         }
@@ -204,7 +231,7 @@ class SpeechPipelineTest {
      * 24 of 24 on the same Mac): Moonshine Tiny often returns nothing for her short phrases ("Pause.",
      * "Movie night."), and does the same for Norman, so this is how the recogniser takes these
      * voices, not a fault in the pipeline. A broken model or setting scores near 0, so the bar is
-     * half, below what Cori measures because the synthetic voice varies from run to run.
+     * half. Without Piper's noise (see the class comment) Cori scores 22 of 24, every run.
      */
     @Test
     fun spokenCommandsBecomeTheRightActions() {
@@ -220,10 +247,10 @@ class SpeechPipelineTest {
         )
         val misses = ArrayList<String>()
         var total = 0
-        for ((sentence, tool) in commands) repeat(3) {
+        for ((sentence, tool) in commands) for (speed in commandSpeeds) {
             total++
-            val heard = utteranceFrom(silence(0.6) + say(sentence) + silence(1.5))?.let { transcribe(it) } ?: "<nothing detected>"
-            if (understand(heard)?.name != tool) misses += "\"$sentence\" heard as \"$heard\""
+            val heard = utteranceFrom(silence(0.6) + say(sentence, speed) + silence(1.5))?.let { transcribe(it) } ?: "<nothing detected>"
+            if (understand(heard)?.name != tool) misses += "\"$sentence\" at $speed heard as \"$heard\""
         }
         println("Spoken commands understood: ${total - misses.size} of $total. Misses: $misses")
         assertTrue(total - misses.size >= total / 2, "only ${total - misses.size} of $total understood: $misses")
@@ -320,8 +347,12 @@ class SpeechPipelineTest {
      * The command said in the same breath as the wake phrase must reach the command model whole.
      * Before the recent-audio ring, everything said before the wake phrase was detected (up to 0.7 s
      * after it ended) was lost, so "turn" was missing. Saying the wake phrase, pausing, then the
-     * command must keep working, and get its start tone. Cori, the bundled voice, scores 9 of 12 here
-     * (three runs on the Mac; Lessac, the voice before her, 10), so the bar is 8.
+     * command must keep working, and get its start tone. Cori, the bundled voice, scored 9 of 12 here
+     * with Piper's noise (three runs on the Mac; Lessac, the voice before her, 10), and scores 10 of 12 without
+     * it, every run; the bar is 8. The start tone plays over the command 1 of 9 times (the first sentence at
+     * speed 1.0: the detector fires during the quiet "off the"), and after a pause 3 of 3. A start-tone rule that
+     * stopped looking at the audio would score 9 of 9 or 0 of 3, so the bars are 2 and 2: with no noise left, a
+     * bar at exactly the measured 1 would turn on how another CPU rounds, not on the app.
      */
     @Test
     fun commandSaidInTheSameBreathAsTheWakePhraseIsKept() {
@@ -333,44 +364,43 @@ class SpeechPipelineTest {
                 call.args.str("target").orEmpty().contains("kitchen island", ignoreCase = true)
         }
 
-        class Case(val audio: () -> FloatArray, val oneBreath: Boolean, val expected: (ToolCall?) -> Boolean)
+        class Case(val audio: (Float) -> FloatArray, val oneBreath: Boolean, val expected: (ToolCall?) -> Boolean)
         val cases = listOf(
-            Case({ silence(0.5) + say("Hey computer, turn off the kitchen island.") + silence(2.0) }, true, kitchenOff),
-            Case({ silence(0.5) + say("hey computer turn off the kitchen island") + silence(2.0) }, true, kitchenOff),
-            Case({ silence(0.5) + say("Hey computer, what's the weather tomorrow?") + silence(2.0) }, true, { it?.name == "get_weather" }),
-            Case({ silence(0.5) + say("Hey computer.") + silence(1.2) + say("Turn off the kitchen island.") + silence(2.0) }, false, kitchenOff),
+            Case({ silence(0.5) + say("Hey computer, turn off the kitchen island.", it) + silence(2.0) }, true, kitchenOff),
+            Case({ silence(0.5) + say("hey computer turn off the kitchen island", it) + silence(2.0) }, true, kitchenOff),
+            Case({ silence(0.5) + say("Hey computer, what's the weather tomorrow?", it) + silence(2.0) }, true, { it?.name == "get_weather" }),
+            Case({ silence(0.5) + say("Hey computer.", it) + silence(1.2) + say("Turn off the kitchen island.", it) + silence(2.0) }, false, kitchenOff),
         )
         val misses = ArrayList<String>()
         var total = 0
         var oneBreath = 0
-        var chimeOverSpeech = 0
+        val chimedOverSpeech = ArrayList<String>()
         var paused = 0
         var chimeAfterPause = 0
-        for ((i, case) in cases.withIndex()) repeat(3) {
+        for ((i, case) in cases.withIndex()) for (speed in commandSpeeds) {
             total++
-            // A fresh rendering each time: the synthetic voice varies slightly.
-            val heard = listenLikeTheApp(spotter, case.audio(), phrase)
+            val heard = listenLikeTheApp(spotter, case.audio(speed), phrase)
             if (heard == null) {
-                misses += "case $i: wake phrase not detected"
-                return@repeat
+                misses += "case $i at $speed: wake phrase not detected"
+                continue
             }
             if (case.oneBreath) {
                 oneBreath++
-                if (heard.chimed) chimeOverSpeech++
+                if (heard.chimed) chimedOverSpeech += "case $i at $speed"
             } else {
                 paused++
                 if (heard.chimed) chimeAfterPause++
             }
             val call = understand(heard.text)
-            if (!case.expected(call)) misses += "case $i heard as \"${heard.text}\" → $call"
+            if (!case.expected(call)) misses += "case $i at $speed heard as \"${heard.text}\" → $call"
         }
         spotter.release()
         println(
             "Wake phrase and command: ${total - misses.size} of $total understood; start tone over the command " +
-                "$chimeOverSpeech of $oneBreath, after a pause $chimeAfterPause of $paused. Misses: $misses",
+                "${chimedOverSpeech.size} of $oneBreath $chimedOverSpeech, after a pause $chimeAfterPause of $paused. Misses: $misses",
         )
         assertTrue(total - misses.size >= total - 4, "only ${total - misses.size} of $total understood: $misses")
-        assertTrue(chimeOverSpeech <= 1, "the start tone would play over the command $chimeOverSpeech of $oneBreath times")
+        assertTrue(chimedOverSpeech.size <= 2, "the start tone would play over the command ${chimedOverSpeech.size} of $oneBreath times: $chimedOverSpeech")
         assertTrue(chimeAfterPause >= paused - 1, "the start tone was skipped for someone waiting for it")
     }
 }
