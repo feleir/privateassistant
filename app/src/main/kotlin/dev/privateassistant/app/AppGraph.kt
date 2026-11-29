@@ -75,6 +75,7 @@ import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
+import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvTool
@@ -122,8 +123,6 @@ import kotlin.math.roundToInt
  *   when [language] is built, right after [settings]: everything built below it reads the household's pack.
  * - [ClockFormat.current] is the default `ClockFormat()` until the first line of `init`, which sets it from
  *   [clockFormat]; it is kept equal to that on every change of the setting.
- * - `RoutineDirectory` (the routine names and phrases) is published by `routines.start()`, later in `init`, after
- *   `keepCommandTierLoaded()` has started.
  */
 class AppGraph(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
@@ -210,13 +209,17 @@ class AppGraph(context: Context) {
     )
 
     // Routines and wall switches: routines/RoutinesFeature.kt. Built before the tools it runs through.
-    val routines = RoutinesFeature(context, this)
+    val routines: RoutinesFeature = RoutinesFeature(
+        context, scope, home, casambi, settings, timeAndLists.agenda,
+        weather = { weather }, runTool = { call -> tools.invoke(call) }, showProblem = ::report,
+    )
 
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
             TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
-            RunRoutineTool(routines.engine),
+            // The saved routines, read for every call and every description, so the prompts name the current ones.
+            RunRoutineTool(routines.engine) { routines.store.value },
             // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
             // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
             // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
@@ -291,6 +294,12 @@ class AppGraph(context: Context) {
     val llm = AssistantLanguageModel(command = commandEngine, scope = scope, questions = generalQuestions)
 
     /**
+     * How [keepCommandTierLoaded] has the command tier read this home's instructions: [llm]'s prepare. Only a test
+     * replaces it, to see what the tier is given (no model file is installed there).
+     */
+    internal var prepareCommandTier: suspend (systemPrompt: String, tools: List<ToolSpec>) -> Unit = llm::prepare
+
+    /**
      * The reply writer (docs/MODEL-PLAN.md, "Reply writer"): the talker words the tools' results, used only when
      * Settings → Tablet & privacy → Advanced → "Word replies with the talker" is on and its file is installed. It
      * never overlaps a lookup answer: the engine runs one request at a time.
@@ -312,6 +321,8 @@ class AppGraph(context: Context) {
         replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
         // The tool and its argument names only, never the sentence or the target: diagnostics must not carry transcripts or names.
         onVeto = { call, _ -> Log.i(TAG_ASSISTANT, vetoLogLine(call)) },
+        // The owner's routine phrases, from the saved routines.
+        routines = { routines.store.value },
     )
 
     val speaker = Speaker(
@@ -494,7 +505,9 @@ class AppGraph(context: Context) {
             combine(
                 models.states.map { it[languageModels.command.id] == ModelState.Ready }.distinctUntilChanged(),
                 // The assistant's own instructions for this home, as each request builds them: the names of the
-                // lights, rooms, scenes and TV apps, and the routines (in the routines tool's description).
+                // lights, rooms, scenes and TV apps, and the routines. A change of routines only starts a new reading:
+                // the routines tool reads the store and tools.specs reads the tools again, so the short prompt below
+                // names the new list (CommandTierRoutinesTest).
                 combine(home.devices, home.config, routines.store.routines) { devices, config, _ -> Assistant.systemPrompt(devices, TvApps.promptNames(config.tvApps)) },
             ) { ready, prompt -> if (ready) prompt to CompactFormat.shortPrompt(prompt, tools.specs) else null }
                 .distinctUntilChangedBy { it?.second }
@@ -502,7 +515,7 @@ class AppGraph(context: Context) {
                 .debounce(COMMAND_PROMPT_SETTLE_MILLIS)
                 .collectLatest { prompt ->
                     try {
-                        if (prompt != null) llm.prepare(prompt.first, tools.specs) else commandEngine.unload()
+                        if (prompt != null) prepareCommandTier(prompt.first, tools.specs) else commandEngine.unload()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -774,7 +787,7 @@ class AppGraph(context: Context) {
         private const val TAG_TALKER = "Talker"
         private const val TAG_WEATHER = "Weather"
 
-        private const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
+        internal const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
 
         /** The answering voice is preloaded this long after it is wanted: after the start's own work, and after quick changes in the voice list. */
         private const val VOICE_PRELOAD_SETTLE_MILLIS = 3_000L

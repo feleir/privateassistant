@@ -19,6 +19,7 @@ import dev.privateassistant.core.EntityResolver
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineDirectory
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.ToolCall
@@ -164,6 +165,11 @@ class Assistant(
      * results with outside text ([ToolRegistry.isUntrusted]) are never given to it.
      */
     private val replyWriter: () -> ReplyWriter? = { null },
+    /**
+     * The household's routines, read for every request, for their phrases ([RoutineDirectory.callForPhrase]). The app
+     * passes its saved routines; the default, the built-ins, is for the evaluation run and the desktop tools.
+     */
+    private val routines: () -> List<Routine> = { RoutineDirectory.current },
 ) {
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
@@ -241,7 +247,7 @@ class Assistant(
         val t = text.trim()
         if (t.isEmpty()) return Hypotheses.Read(Hypotheses.Kind.MODEL, 0f)
         // An owner's routine phrase is carried out like a command (see answer()).
-        if (tools.has(RunRoutineTool.NAME) && RoutineDirectory.callForPhrase(t) != null) return Hypotheses.Read(Hypotheses.Kind.ACT, 1f)
+        if (tools.has(RunRoutineTool.NAME) && RoutineDirectory.callForPhrase(t, routines()) != null) return Hypotheses.Read(Hypotheses.Kind.ACT, 1f)
         val reading = withContext(computeDispatcher) { reader.read(t) } ?: return Hypotheses.Read(Hypotheses.Kind.MODEL, 0f)
         val plan = CommandPlanner(reader.table, home.config.value, tools::has).plan(reading, home.devices.value, freshAction()?.call, freshPending()?.call, talking())
         val kind = when (plan) {
@@ -279,7 +285,7 @@ class Assistant(
         // lookup of the owner's data, not parsing. It comes after the command model's actions, so a
         // routine phrase never takes over a light, scene or TV command, but before its questions and
         // refusals: an owner's phrase is more specific than "what would you like me to do?".
-        val routine = if (useUnderstanding && tools.has(RunRoutineTool.NAME)) RoutineDirectory.callForPhrase(text) else null
+        val routine = if (useUnderstanding && tools.has(RunRoutineTool.NAME)) RoutineDirectory.callForPhrase(text, routines()) else null
 
         val reader = understanding
         // A question asked in the previous request waits for this one to answer it; only this one.

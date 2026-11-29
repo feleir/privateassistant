@@ -298,7 +298,12 @@ object FadePlan {
     }
 }
 
-/** Lets the language model (and the rule-based parser) run a routine by name. */
+/**
+ * Runs one of [routines] by name, for the command model (its `run_routine` intent), the language model and the owner's
+ * routine phrases ([RoutineDirectory.callForPhrase]). [routines] is read for every call and for every [spec], whose
+ * description names them (the short prompt's routine line comes from it): the app passes its saved routines, so a
+ * change reaches the next prompt; the default, the built-ins, is for the evaluation run and the desktop tools.
+ */
 class RunRoutineTool(private val engine: RoutineEngine, private val routines: () -> List<Routine> = RoutineDirectory::current) : Tool {
     override val spec: ToolSpec
         get() = ToolSpec(
