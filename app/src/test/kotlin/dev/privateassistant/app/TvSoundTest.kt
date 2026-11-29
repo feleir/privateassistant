@@ -58,6 +58,7 @@ class TvSoundTest {
                 onStep?.invoke()
                 if (!keysMove) return false
                 this.level += if (up) 1 else -1
+                muted = false // a volume key unmutes the stream on Android
             }
             return this.level == level
         }
@@ -65,6 +66,25 @@ class TvSoundTest {
         override suspend fun pressMute() {
             presses += "mute"
             muted = !muted
+        }
+
+        /** What TvController.boxSound sends for [op]: blind keys, the mute key, or an exact level. */
+        fun send(op: SoundOp) {
+            when (op) {
+                is SoundOp.Adjust -> repeat(kotlin.math.abs(op.steps)) {
+                    presses += if (op.steps > 0) "up" else "down"
+                    level = (level + if (op.steps > 0) 1 else -1).coerceIn(0, max)
+                    muted = false
+                }
+                SoundOp.Mute -> {
+                    presses += "mute"
+                    muted = !muted
+                }
+                is SoundOp.SetLevel -> {
+                    level = Math.round(op.fraction * max)
+                    muted = false
+                }
+            }
         }
     }
 
@@ -246,15 +266,198 @@ class TvSoundTest {
 
     @Test
     fun theBoxsOwnVolumeCommandsWaitForARestore() = test {
-        val box = FakeBox(level = 15).apply { stepDelayMs = 20 }
+        val box = FakeBox(level = 12).apply { stepDelayMs = 20 }
         val duck = duck { box }
         duck.set(true).join()
         val restore = duck.set(false)
         delay(30)
         // "Volume up" on the box right after listening: applied after the restore, from the household's level.
-        duck.exclusive { box.level += 1 }
+        duck.command(SoundOp.Adjust(1)) { box.send(SoundOp.Adjust(1)) }
         restore.join()
-        assertEquals(16, box.level)
+        assertEquals(13, box.level)
+    }
+
+    // ------------------------------------------------------------ volume commands while ducked
+
+    private suspend fun TvDuck.say(box: FakeBox, op: SoundOp) = command(op) { box.send(op) }
+
+    /** The owner's report: "volume up" while ducked went up, and the restore then put the old level back. */
+    @Test
+    fun volumeUpWhileDuckedCountsFromTheLevelBefore() = test {
+        val box = FakeBox(level = 12)
+        val duck = duck { box }
+        duck.set(true).join()
+        assertEquals(7, box.level)
+        duck.say(box, SoundOp.Adjust(2)) // "turn the volume up", with follow-up on: still listening
+        assertEquals("heard at once, from the lowered level", 9, box.level)
+        assertEquals(TvDuckMemory(before = 14, loweredTo = 9, settled = true), memory)
+        duck.set(false).join()
+        assertEquals("the level from before, plus the two steps", 14, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun volumeDownWhileDuckedCountsFromTheLevelBefore() = test {
+        val box = FakeBox(level = 12)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Adjust(-3))
+        assertEquals(4, box.level)
+        duck.set(false).join()
+        assertEquals(9, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun volumeUpWhileDuckedStopsAtTheTop() = test {
+        val box = FakeBox(level = 14)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Adjust(3))
+        duck.set(false).join()
+        assertEquals(15, box.level)
+        // Down to nothing: stays at nothing.
+        duck.set(true).join()
+        duck.say(box, SoundOp.Adjust(-20))
+        duck.set(false).join()
+        assertEquals(0, box.level)
+        assertNull(memory)
+    }
+
+    /** The remote panel's volume keys are one step each, and go the same way. */
+    @Test
+    fun thePanelsVolumeKeysWhileDuckedCountFromTheLevelBefore() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        repeat(3) { duck.say(box, SoundOp.Adjust(1)) }
+        duck.say(box, SoundOp.Adjust(-1))
+        duck.set(false).join()
+        assertEquals("as the keys would have gone from 15: up three (still 15), down one", 14, box.level)
+        box.level = 10
+        duck.set(true).join()
+        repeat(2) { duck.say(box, SoundOp.Adjust(1)) }
+        duck.set(false).join()
+        assertEquals(12, box.level)
+    }
+
+    @Test
+    fun anExactLevelWhileDuckedStands() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.SetLevel(1f / 3)) // "set the volume to 33"
+        assertEquals(5, box.level)
+        assertNull("nothing left to restore, even after a crash", memory)
+        duck.set(false).join()
+        assertEquals(5, box.level)
+
+        // Even when it is the level ducking had lowered it to.
+        box.level = 15
+        duck.set(true).join()
+        assertEquals(9, box.level)
+        duck.say(box, SoundOp.SetLevel(0.6f))
+        duck.set(false).join()
+        assertEquals(9, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun muteWhileDuckedStaysMutedAndUnmutingBringsBackTheLevelBefore() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Mute) // "mute the TV"
+        duck.set(false).join()
+        assertTrue("the restore's keys would unmute it", box.muted)
+        assertEquals(9, box.level)
+        assertEquals("kept until it is unmuted", 15, memory?.before)
+        // "Unmute the TV" afterwards: the level from before, not the lowered one.
+        duck.say(box, SoundOp.Mute)
+        assertFalse(box.muted)
+        assertEquals(15, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun unmutedOnTheTvsOwnRemoteAfterAMuteWhileDuckedBringsBackTheLevelBefore() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Mute)
+        duck.set(false).join()
+        box.muted = false // the TV's remote; the box reports it, and TvController calls resume()
+        duck.resume().join()
+        assertEquals(15, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun muteAndUnmuteInOneTurnRestoresTheLevelBefore() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Mute)
+        duck.say(box, SoundOp.Mute)
+        assertFalse(box.muted)
+        duck.set(false).join()
+        assertEquals(15, box.level)
+        assertNull(memory)
+    }
+
+    /** What is kept follows the command, so a crash after "volume up" restores the new level, not the stale one. */
+    @Test
+    fun aCrashAfterAVolumeCommandRestoresTheNewLevel() = test {
+        val box = FakeBox(level = 12)
+        duck { box }.apply {
+            set(true).join()
+            say(box, SoundOp.Adjust(2))
+        }
+        assertEquals(TvDuckMemory(before = 14, loweredTo = 9, settled = true), memory)
+        // The app died; it starts again and the box reconnects.
+        duck { box }.resume().join()
+        assertEquals(14, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun aVolumeCommandAfterTheRemoteMovedItLeavesTheirsAndTheCommandStanding() = test {
+        val box = FakeBox(level = 15)
+        val duck = duck { box }
+        duck.set(true).join()
+        box.level = 11 // the TV's remote, while listening: not ours, so not counted from before
+        duck.say(box, SoundOp.Adjust(1))
+        duck.set(false).join()
+        assertEquals(12, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun theNextTurnDucksFromTheNewLevel() = test {
+        val box = FakeBox(level = 12)
+        val duck = duck { box }
+        duck.set(true).join()
+        duck.say(box, SoundOp.Adjust(3))
+        duck.set(true).join() // still listening (a follow-up): not lowered again
+        assertEquals(10, box.level)
+        duck.set(false).join()
+        assertEquals(15, box.level)
+        duck.set(true).join()
+        assertEquals(9, box.level)
+        duck.set(false).join()
+        assertEquals(15, box.level)
+        assertNull(memory)
+    }
+
+    @Test
+    fun withNothingDuckedACommandIsJustSent() = test {
+        val box = FakeBox(level = 12)
+        val duck = duck { box }
+        duck.say(box, SoundOp.Adjust(2))
+        duck.say(box, SoundOp.Mute)
+        assertEquals(14, box.level)
+        assertTrue(box.muted)
+        assertTrue(saved.isEmpty())
     }
 
     // ------------------------------------------------------------ where the memory is kept
