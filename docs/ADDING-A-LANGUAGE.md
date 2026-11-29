@@ -630,17 +630,16 @@ Run these on the PR that registers the language, and on every later one:
 | `PromptsGoldenTest` | `assistant/src/test/.../` | The English prompts byte for byte against `assistant/src/test/resources/prompts/`; every pack's `reply.system` examples use the fixed labels |
 | `HardcodedTextTest` | `app/src/test/.../` | No string literal with a letter passed as screen text in `app/src/main`, or kept as a message for a screen (`problem = "…"`, `loadProblem = "…"`, `report("…")`, `fail(…, "…")`); brand names in `ALLOWED_LITERALS` |
 | `ModelCatalogTest` | `app/src/test/.../` | Every pack's model ids in the catalog with its language; every model pinned; voices' licences |
-| Screenshot tests | `app/src/test/.../*ScreenshotTest.kt` | Render every screen to `docs/ux/proposed/` (Robolectric, `@Config(qualifiers = "w1280dp-h800dp-land-hdpi")`) |
+| Screenshot tests | `app/src/test/.../*ScreenshotTest.kt` | Render every screen to `app/build/screenshots/` (Robolectric, `@Config(qualifiers = "w1280dp-h800dp-land-hdpi")`) |
 
 Also add tests of your own for the language's value words, as `TimeAndListsTest`, `SlotValuesTest` and
 `AccentFoldingTest` do for English: "las cinco y media de la tarde", "en veinte minutos", "entre semana", "una taza y
 media", "1,5". English's tests stay as they are; they run in the English pack.
 
 **Screenshots in the language.** The screenshot tests have no language switch yet: they render with the tablet in
-English and write to `docs/ux/proposed/`. To check Spanish text, run them with the qualifier
-`es-rES-w1280dp-h800dp-land-hdpi` and write the images to `docs/ux/es-ES/` (a small change to the tests, part of
-the first PR, §7). After any screenshot run, restore the images a change did not mean to alter
-(`git checkout -- docs/ux`), as [TESTING.md](TESTING.md) says.
+English and write to `app/build/screenshots/`, which is not tracked. To check Spanish text, run them with the
+qualifier `es-rES-w1280dp-h800dp-land-hdpi` and write the images to `app/build/screenshots/es-ES/` (a small change to
+the tests, part of the first PR, §7); copy the few worth keeping to `docs/media/screenshots/es-ES/`.
 
 ---
 
@@ -758,7 +757,7 @@ release build.
   plurals. The debug source set keeps them out of release APKs; Android shows them on a debug build when the tablet
   is set to Spanish.
 - The screenshot tests run a second time in Spanish (`es-rES-w1280dp-h800dp-land-hdpi`), writing to
-  `docs/ux/es-ES/`, with fixes for text that runs too long. The English screenshots must not change.
+  `app/build/screenshots/es-ES/`, with fixes for text that runs too long. The English screenshots must not change.
 - A glossary at the top of `strings_a.xml` (a comment), so later files use the same words.
 
 **What stays out:** the `lang/es-ES/` folder. A folder there must be registered, and a registered pack must name
@@ -782,7 +781,7 @@ speaker reading the screenshots.
 - [ ] `prompts.properties` translated (`command.system` and `chat.system` may stay English); the fixed labels kept in English in `reply.system`'s examples
 - [ ] Tag in `Languages.TAGS`
 - [ ] `values-<lang>/strings_a.xml`, `strings_b.xml`, `strings_c.xml`, `strings.xml` complete (lint `MissingTranslation`)
-- [ ] Screenshots in the language in `docs/ux/<tag>/`, checked for overflow
+- [ ] Screenshots in the language (`app/build/screenshots/<tag>/`), checked for overflow
 - [ ] `ModelCatalog` specs with `language = "<tag>"`, pinned by SHA-256 and size, in `all`; voices in `naturalVoices` with licence and accent
 - [ ] `ModelCatalogTest` generalised from English-only
 - [ ] Licence of every model, voice and dataset checked against its card and recorded

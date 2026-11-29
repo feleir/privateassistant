@@ -30,7 +30,7 @@ import java.time.ZoneId
 
 /**
  * Settings → Voice → "Keep a list of what I heard (on this tablet only)" and its page.
- * Images: docs/ux/proposed/89-settings-voice-heard-*.png.
+ * Images: app/build/screenshots/89-settings-voice-heard-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,7 +69,7 @@ class HeardListScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     @Test

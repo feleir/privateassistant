@@ -54,7 +54,10 @@ tools' schemas (`TrainingDataTest`). Every built-in evaluation template, all fiv
 held out, as requests and as earlier turns.
 
 **No personal data.** Nothing comes from real use of the assistant: no recordings, no transcripts, no real home's
-names or devices, no household data. No text was written by a language model.
+names or devices, no household data.
+
+**No row was sampled from a language model.** The generator (`TrainingData.kt`), its phrase templates and word lists
+(`PhrasesEn.kt`) were written by the developer with Claude Code (Anthropic's AI coding assistant).
 
 ## Licence
 

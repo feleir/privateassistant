@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The voice feedback's state model, shared by the three directions (docs/ux/VOICE-FEEDBACK.md). */
+/** The voice feedback's state model, shared by the three styles (docs/UX.md, "Voice feedback"). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class VoiceFeedbackTest {

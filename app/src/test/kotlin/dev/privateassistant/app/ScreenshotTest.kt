@@ -63,7 +63,7 @@ import java.time.LocalDate
 /**
  * Renders the real Compose screens to PNG without a device, at the tablet's
  * landscape size (1280x800 dp). Run with `./gradlew :app:testDebugUnitTest`;
- * images land in `docs/ux/proposed`.
+ * images land in `app/build/screenshots`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -144,7 +144,7 @@ class ScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     @Test

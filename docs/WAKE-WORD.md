@@ -54,7 +54,7 @@ each one, its inputs and the section below it belongs to.
 ### Teach it your voice
 
 Settings → Voice → **Teach it your voice** (`ui/TeachWake.kt`, `voice/wake/`; screenshots
-`docs/ux/proposed/86-teach-*.png`).
+`app/build/screenshots/86-teach-*.png` after the screenshot tests run).
 
 **Two ways to say the takes.** The intro offers both, as two chips:
 
@@ -370,53 +370,17 @@ run it in shadow mode on the tablet for a few days, logging only counts, to meas
 
 ### What was changed after the comparison (28 November 2026)
 
-Steps 1–3 shipped together, as described in "How it works now". The first version of step 3 scored every clip after
-2 s of silence; that was wrong, and was replaced the same night (next section).
+Steps 1–3 shipped together, as described in "How it works now". A profile taught at beam 4 is not reused: at beam 16
+it caught 145 of 196 takes but fired on 11 of 56 other clips, against 3 for the standard spelling alone, so the voice
+is taught once more after installing.
 
-Ignoring a profile taught at beam 4 was measured, not assumed (`wake_compare.py run tablet`): the tablet's old
-profile at beam 16 caught 145 of 196 but fired on 11 of the owner's 56 other clips, against 3 for the standard
-spelling alone. So the owner teaches once more after installing.
-
-### Tonight's 2 of 12: the failed teaching, and the fix (28 November 2026)
-
-The owner taught it again on the tablet with recordings kept (6 old takes plus 6 new). The log said
-`Taught: 2 of 12 caught, 0 spellings`, so no profile was saved, and the 6 new takes were lost (recordings were then
-kept only with a profile).
-
-**It was the scoring, not the voice, the recording or speech-to-text.** Teaching never uses the recogniser, and the
-recordings read back correctly. `voice-lab/teach_check.py` mirrors `WakeTraining.analyse` and `SherpaWakeModel`
-exactly, and reproduced the low counts from the kept files.
-
-**The cause: two things together.**
-
-1. **The 2 s lead put every negative where the spotter fires on it.** At beam 16 a clip's score depends on where it
-   starts in the 1.6 s reset cycle (`teach_check.py phases`). 0.4–1.2 s into a cycle the standard spelling hears "the
-   computer" as "hey computer" at up to 0.6; on a fresh stream no "computer" sentence fires. 2 s of silence is 0.4 s
-   into the second cycle, so every negative was scored at its worst. (At beam 4 none fires at any start, which is why
-   the first session did not show it.)
-
-   | Clip, standard spelling | Starts (of 33) at which it fires at 0.25 or over | Score at a 2 s lead |
-   |---|---|---|
-   | Each of the 6 takes | 27–29; under 0.25 only in the blind slot | 0.43–0.70 |
-   | "The computer is over there." (owner) | 8 | **0.53** |
-   | 9 of the 28 carrier sentences | 2–16 each (up to 0.63) | up to 0.45 |
-   | Any negative on a fresh stream | never | – |
-
-2. **The standard spelling was measured against its loudest negative** (0.53), needing 0.61 per take, which only 2 of
-   6 reached. But it listens at its default bar for the whole household, and a take's own score is what matters there.
-
-**The fix** is the scoring described in "How a profile is made": the standard spelling counts a take against the bar
-it listens with, takes are scored as the catch-up pass hears them, and negatives at their worst of three starts.
-
-| Owner's takes (`teach_check.py before\|after`) | Before | After |
-|---|---|---|
-| First session: 6 takes, its 3 other clips, 28 carriers | 2 of 6 | **6 of 6**, standard spelling at the default bar |
-| The same twice (12 takes), close to that night's | 4 of 12 | **12 of 12** |
-| 7 takes, the misplaced one relabelled | 3 of 7 | **7 of 7** |
-
-After the fix `▁TAKE ▁COMP U TER` is not kept: its loudest negative scores as high as its takes at beam 16, and the
-standard spelling alone catches every take. Recordings are now kept also when teaching makes no profile, and the
-"Taught stages" log line says where takes were lost.
+The first teaching of step 3 caught only 2 of 12 takes and saved no profile. The cause was the scoring, not the voice:
+a 2 s lead put every negative clip where the beam-16 spotter fires on it (0.4 s into its 1.6 s reset cycle), and the
+standard spelling was measured against its loudest negative instead of the bar it listens with.
+`voice-lab/teach_check.py` reproduced it from the kept recordings. With the scoring described in "How a profile is
+made" (takes scored as the catch-up pass hears them, negatives at their worst of three starts), the same sessions
+give 6 of 6, 12 of 12 and 7 of 7. Recordings are now kept also when teaching makes no profile, and the "Taught
+stages" log line says where takes were lost.
 
 ### How many more takes would settle it
 

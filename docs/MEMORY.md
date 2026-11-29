@@ -120,31 +120,31 @@ The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. Th
 - The 10 s `MicRunner` hand-over can briefly hold two loops' models.
 - Speaker's `kept` (4 parts, <1 MB) and HeardLog (50 text entries) are bounded and fine.
 
-## 4. Recommended plan
+## 4. What is done and what is left
 
-1. **Fix the measurements first:** the benchmarks should unload or reuse `graph.talker`. Then re-take the baseline. **Done** (section 6).
-2. **Talker settings:** context 1,024 (T3), drop the in-memory blobs (T5), `mmap = true` (T2). About −240 MiB, no quality cost. **Done:** −151 MB anonymous on the tablet, plus the madvise patch.
-3. **Small fixes:** release Piper after teaching (S2), unload the Moonshine fallback when idle (S5), move the LiteRT cache to `noBackupFilesDir` (F4). **Done.**
-4. **Talker Q4_K_M** (T1), if the tablet speed holds. About −270 MiB more. If reading misses the 1.2 s bar, try Q5_K_M, or Q4_0 knowing it speaks more wrong answers. **Measured: both miss the bar; Q8_0 kept** (section 6). Q4_0 is still untried on the tablet.
-5. **Bigger changes:** the idle-unload talker plus a model budget before trying Parakeet (T7, section 3.7); Piper sentence splitting (S1). (The madvise patch for T2 is done.)
-6. **With FunctionGemma round 6:** evaluate dynamic int4 and KV 512 (F1, F2). **Done on 29 November: neither ships.** The int4 file with a 512-token KV cache acted wrongly more often than the int8 file on the blind sets, and 512 tokens did not hold blind set 5's longest conversation (docs/MODEL-PLAN.md, "FunctionGemma data v6"). The shipped v6 is int8 with KV 1,024, the same size and layout as v4, so FunctionGemma's share of memory is unchanged. If memory calls for it later, the next thing to try is int4 with KV 1,024, which separates the two effects. Round 6's weights are kept (`runs/fg-v6`), so these need no retraining.
+Done on 28–29 November 2026 (section 6): the benchmark double count fixed; T2 (with the madvise patch), T3, T5, S2,
+S5 and F4 built; T1 (Q4_K_M, Q5_K_M), F1 (FunctionGemma int4) and F2 (KV 512) measured and not shipped. Left, in the
+order they would pay: T7 (unload the talker after about 10 minutes idle when "Word replies" is off, reload at the wake
+word, before keeping Parakeet resident), S1 (split long Piper sentences), T4 (q8_0 KV cache), S3 (one spotter for wake
+and barge-in), Q4_0 on the tablet (fast, but more wrong answers spoken), and an int4 FunctionGemma file with KV 1,024
+if memory calls for it.
 
 ## 5. To measure on the tablet when it's free
 
-Use `R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner`.
+Use `R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner` and `U=$(adb shell am get-current-user)`.
 
 ```sh
 # Idle snapshot of the running app (no instrumentation)
 P=$(adb shell pidof dev.privateassistant.app)
 adb shell dumpsys meminfo -d $P > meminfo-idle.txt
-adb shell run-as dev.privateassistant.app --user 10 cat /proc/$P/status | grep -E 'VmRSS|VmHWM|RssAnon|RssFile|VmSwap'
-adb shell run-as dev.privateassistant.app --user 10 cat /proc/$P/smaps > smaps-idle.txt   # sum Rss/Anonymous/Swap per mapping on the Mac
+adb shell run-as dev.privateassistant.app --user $U cat /proc/$P/status | grep -E 'VmRSS|VmHWM|RssAnon|RssFile|VmSwap'
+adb shell run-as dev.privateassistant.app --user $U cat /proc/$P/smaps > smaps-idle.txt   # sum Rss/Anonymous/Swap per mapping on the Mac
 adb shell cat /sys/block/zram0/comp_algorithm /sys/block/zram0/mm_stat /sys/block/zram0/backing_dev /proc/meminfo
 adb logcat -d | grep -E "XNNPack weight cache|Talker|CommandTier"
 
 # FunctionGemma alone (-e talker off, the default: the app's talker is held unloaded) or beside the talker (-e talker on)
 adb logcat -c
-adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBenchmark#languageModel -e limit 60 -e talker off $R
+adb shell am instrument --user $U -w -e class dev.privateassistant.app.DeviceBenchmark#languageModel -e limit 60 -e talker off $R
 adb logcat -d -s Talker:I Bench:I
 
 # Talker quants in the app's engine. The benchmark holds the app's talker unloaded itself (settings untouched); ctx, mmap
@@ -152,8 +152,8 @@ adb logcat -d -s Talker:I Bench:I
 ~/.cache/privateassistant-finetune/talker/llama.cpp/bin/llama-b12756/llama-quantize --allow-requantize \
   ~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf talker-v2-Q4_K_M.gguf Q4_K_M 4
 llmeval/tools/tablet-llama.sh push talker-v2-Q4_K_M.gguf
-adb shell am force-stop --user 10 dev.privateassistant.app
-for t in load replies lookup; do adb shell am instrument --user 10 -w -e class dev.privateassistant.app.LlamaEngineBenchmark#$t -e model talker-v2-Q4_K_M.gguf -e libs apk -e ctx 1024 $R; done
+adb shell am force-stop --user $U dev.privateassistant.app
+for t in load replies lookup; do adb shell am instrument --user $U -w -e class dev.privateassistant.app.LlamaEngineBenchmark#$t -e model talker-v2-Q4_K_M.gguf -e libs apk -e ctx 1024 $R; done
 # ...the same with -e model ../../talker.gguf (Q8_0) at -e ctx 1024 and 1536
 
 # Raw speed: quants, q8_0 KV, mmap (shell user, app files untouched)

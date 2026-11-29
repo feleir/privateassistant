@@ -42,7 +42,7 @@ import java.time.LocalDate
 
 /**
  * Timers, alarms, reminders and the shopping list on screen, in Midnight and Paper.
- * Images land in `docs/ux/proposed` beside the main screenshots (40–44).
+ * Images land in `app/build/screenshots` beside the main screenshots (40–44).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -99,7 +99,7 @@ class TimeAndListsScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     private fun ring(kind: RingKind, title: String, detail: String? = null) {

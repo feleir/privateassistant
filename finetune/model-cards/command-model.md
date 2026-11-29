@@ -76,6 +76,8 @@ light, scene and app names, split so validation sees unseen names) and imitated 
 
 - **No personal data:** no voice recordings, no transcripts of real use, no real home's names or devices. The data is
   generated from templates and word lists on the developer's machine; CLINC150 is a public crowd-sourced dataset.
+- **How the templates were written:** no sentence was sampled from a language model. The generator, its templates
+  and word lists were written by the developer with Claude Code (Anthropic's AI coding assistant).
 - Held out: a hand-written dev set (254 sentences) used to choose settings, and the evaluation sets below.
 
 ## Training procedure
@@ -103,8 +105,8 @@ the simulated home was not acceptable.
 | Blind set 3, 197 | 140 | 2 / 2 | 57.3% |
 | Blind set 4, 208 | 140 | 1 / 6 | – |
 
-Blind sets are frozen case files written without seeing the generator; only totals are read. Speed on an MT8189
-tablet: 31.5 ms median per sentence alone, 38 ms in the whole assistant.
+Blind sets are frozen case files written with Claude Code, in sessions that did not see the generator; only totals
+are read. Speed on an MT8189 tablet: 31.5 ms median per sentence alone, 38 ms in the whole assistant.
 
 ## Limitations
 

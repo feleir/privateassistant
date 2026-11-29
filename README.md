@@ -2,7 +2,7 @@
 
 A private, on-device voice assistant and home screen for an Android kitchen tablet. It switches the lights and the
 TV, keeps timers, alarms, reminders and lists, answers kitchen questions, and reads the weather and the news. The
-wake word, speech recognition, three fine-tuned language models and the spoken voice all run on the tablet's CPU.
+wake word, speech recognition, three fine-tuned models and the spoken voice all run on the tablet.
 Nothing leaves the tablet unless a request needs the internet, and general questions go out only if you allow it.
 
 [![Asked to make the living room cosy, the tablet listens, works on it and dims the lights to 30 percent](docs/media/demo-preview.gif)](docs/media/demo.mp4)
@@ -42,6 +42,11 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
   model's own knowledge.
 
 Voice, touch and typing (the **Type** button) all reach the same tools. English only for now.
+
+<p><img src="docs/media/screenshots/80-home-clockfirst-lights-on.png" width="49%" alt="The home screen with two rooms lit">
+<img src="docs/media/screenshots/70-voice-wash-done-paper.png" width="49%" alt="Voice feedback after turn off the kitchen: Kitchen off"></p>
+
+<sub>Screens rendered by the app's screenshot tests with a pretend home ([more in docs/UX.md](docs/UX.md)).</sub>
 
 ## Why it is interesting
 
@@ -99,7 +104,7 @@ separate downloads. Every model file, its licence and its pinned SHA-256 are in
 ## Hardware tested
 
 - **Tablet:** an Amazon Fire tablet, MediaTek MT8189 (2× Cortex-A78 + 6× Cortex-A55), 8 GB RAM (7.4 GB usable),
-  Android 16. All models run on its CPU.
+  Android 16. The project's models and the speech models run on its CPU.
 - **TV:** an Android TV box (Android 11) over the Android TV Remote protocol v2, with an optional read-only debugging
   link for "what's playing"; a 2021 Samsung TV (Tizen) for volume and mute ([docs/TV.md](docs/TV.md)).
 - **Lights:** one Casambi network over Bluetooth LE.

@@ -23,8 +23,9 @@ export ANDROID_HOME=~/Library/Android/sdk
 
 - `./gradlew test` includes `samsungtv` against a fake Samsung TV on localhost, and the language tiers (which model
   answers, and the order models are loaded and released in) in `LanguageTiersTest`, with fake models.
-- The screenshot tests re-render every PNG in `docs/ux/proposed/`. Restore the ones a change did not mean to alter:
-  `git checkout -- docs/ux/proposed && git clean -fq docs/ux/proposed`, then keep only the intended ones.
+- The screenshot tests render every screen into `app/build/screenshots/`, which is not tracked. The few the README
+  and [UX.md](UX.md) show live in `docs/media/screenshots/`; after a change to one of those screens, run
+  `scripts/update-screenshots.sh` and commit the changed PNGs.
 
 **Shared fakes.** The app's JVM tests share their fakes in `app/src/test/kotlin/dev/privateassistant/app/testing/`
 rather than each keeping a copy. `FakeDriver` stands in for Casambi or the TV: it holds its devices in memory, logs
@@ -51,7 +52,7 @@ NO_AUDIO=1 scripts/demo-video.sh # captions only
   timer and food-safety tools run against the fake home, and the lookup answer is worded by `ExtractiveAnswerer` from
   a fixed copy of the Wikipedia summary. The listening, working and answer screens are taken 100 ms apart with the
   Compose clock paused, so their animation plays. The test is skipped unless `-PdemoVideoFrames=<folder>` is given, and
-  it writes only to `build/demo-video/frames`, never to `docs/ux/proposed`.
+  it writes only to `build/demo-video/frames`, never to the screenshots.
 - **Video.** `scripts/demo_video.py` (in its own venv under `build/demo-video`) speaks the lines, holds each answer
   until it has been said, draws the captions, and encodes 1280×800 (the tablet's 16:10) H.264 with `+faststart`, and a
   640×400 looping GIF of the first request. The script prints the length and sizes; keep the MP4 under 8 MB and the
@@ -69,11 +70,10 @@ NO_AUDIO=1 scripts/demo-video.sh # captions only
 
 ## Install the app
 
-**From CI.** Every push runs `./gradlew test` and builds a debug and a release APK (`.github/workflows/build.yml`).
-On GitHub: **Actions → Build → latest run → Artifacts**. `privateassistant-debug-apk` holds `app-debug.apk`;
-`privateassistant-release-apk` holds `app-release.apk`, signed with the release key when the repository's signing
-secrets exist and with the debug key otherwise. A pushed `v*` tag publishes the release-signed APK as a GitHub
-Release ([RELEASING.md](RELEASING.md)).
+**From CI.** Run the Build workflow by hand (Actions → Build → Run workflow): the run's Artifacts then hold
+`privateassistant-debug-apk` and `privateassistant-release-apk` for 7 days (the release APK is signed with the release
+key when the repository's signing secrets exist, with the debug key otherwise). A pushed `v*` tag publishes the
+release-signed APK as a GitHub Release ([RELEASING.md](RELEASING.md)).
 
 **From a laptop:**
 

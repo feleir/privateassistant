@@ -73,7 +73,7 @@ class TeachWakeScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     /** Every character on a visible line, none traded for "…", none past the right edge (as HomeLayoutsScreenshotTest). */
@@ -188,7 +188,7 @@ class TeachWakeScreenshotTest {
     @OptIn(ExperimentalRoborazziApi::class)
     private fun screen(name: String) {
         compose.waitForIdle()
-        captureScreenRoboImage("../docs/ux/proposed/$name.png")
+        captureScreenRoboImage("build/screenshots/$name.png")
     }
 
     /**

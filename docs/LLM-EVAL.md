@@ -74,44 +74,16 @@ Sampling at temperature 0.3 makes runs vary by about ±1–2 points; read single
   sixth ([evaluation/README.md](../evaluation/README.md)).
 - **Command-model sets** in `nlu/data/` (TV names, near names, remarks): see [NLU.md](NLU.md), "Evaluation".
 
-## The first evaluation: Gemma 4 E2B (24 November 2026)
+## History: the first evaluation (24 November 2026)
 
-History. Run on a shared x86-64 container (4 vCPUs, no GPU), so the speeds are pessimistic; accuracy does not depend
-on the load. The case sets were then 228 built-in cases, 150 generated dev cases and blind set 1 (302). Native tool
-declarations throughout.
+The harness was first used to choose a language model for the app, on 228 built-in cases, 150 generated dev cases
+and blind set 1, with native tool declarations. Gemma 4 E2B (2.6 GB) got 67% of the built-in cases right with the
+app's original text, and 84% after prompt changes; Gemma 4 E4B 86%; Qwen3-1.7B 48%; Qwen3-0.6B 29%; Google's
+published FunctionGemma mobile-actions file failed every request (its 1,024-token KV cache could not hold the
+1,155-token instructions, and it was tuned to other tools). FunctionGemma is meant to be fine-tuned per tool set, which
+is what the project went on to do ([MODEL-PLAN.md](MODEL-PLAN.md), "History").
 
-**The models with the app's original text:**
-
-| Model | Size | Built-in right | Wrong on do-nothing | Malformed | Blind right | Blind wrong action | Median s/request (x86) |
-|---|---|---|---|---|---|---|---|
-| Gemma 4 E2B | 2,588 MB | 67% | 3/16 | 5% | 65% | 16% (37/80 do-nothing) | 2.0 |
-| Gemma 4 E4B | 3,660 MB | **86%** | 1/16 | 0% | not run | | 9.6 |
-| Qwen3-1.7B | 977 MB | 48% | 0/16 | 22% | not run | | 8.2 |
-| Qwen3-0.6B | 614 MB | 29% | 0/16 | 6% | 33% (declines nearly everything) | 1% | 5.4 |
-| FunctionGemma 270M mobile-actions | 284 MB | 18%: every request failed | | 100% | | | – |
-
-The published FunctionGemma file had a 1,024-token KV cache, and the app's instructions with nine tool declarations
-were 1,155 tokens, so every conversation failed. It was also tuned to Google's mobile-actions tools, not these:
-FunctionGemma is meant to be fine-tuned per tool set, which is what the project went on to do.
-
-**Gemma 4 E2B prompt variants** (tuned on built-in and dev only; `Variants.kt`):
-
-| Variant | Built-in right / exact | Built-in wrong / do-nothing | Dev right | Blind right / wrong action |
-|---|---|---|---|---|
-| original | 67% / 53% | 1% / 3 of 16 | 77% | 65% / 16% |
-| v1: new instructions and descriptions | 79% / 58% | 2% / 4 | 85% | |
-| v2: v1 + stricter light arguments | 80% / 64% | 3% / 5 | 81% | |
-| v3: v2 + "call no tool for anything not listed" | 75% / 59% | 2% / 3 | 75% | |
-| **v4**: v2 + "jokes and knowledge need no tool" | **84% / 68%** | 2% / 3 | **84%** | 69% / 15% |
-| v4-guarded: v4 + forgiving actions + grounding check | 86% / 71% | 0% / 0 | 90% | **77% / 5%** |
-
-v4 became the app's text (`Assistant.kt`, now `lang/en/prompts.properties`). The grounding check (act on a light or
-scene only if the user named it) became `ActionVeto`; the "forgiving" rewrite of invented actions was not adopted,
-since it breaks "The rule" ([MODEL-PLAN.md](MODEL-PLAN.md)).
-
-**Failure patterns** with the original text, which later shaped the training data: inventing an action
-(`action:"dim"`), leaving out the action, relative versus absolute brightness ("brighter" → 100), checking state
-instead of acting, a spurious `get_time` before commands, refusing general knowledge, and, the important one, acting
-with nothing to act on ("turn it off" with no earlier command switched every light; "I'll do the X myself" switched X
-off). Prompting fixed most of these but not the last: telling Gemma to "call no tool" for unknown names made it more
-cautious everywhere without fewer wrong actions.
+Two things from that round are still in the app: the grounding check (act on a light or scene only if the user named
+it) became `ActionVeto`, and the failure patterns shaped the training data: inventing an action (`action:"dim"`),
+relative versus absolute brightness ("brighter" → 100), checking state instead of acting, and acting with nothing to
+act on ("turn it off" with no earlier command). The full tables are in git history.

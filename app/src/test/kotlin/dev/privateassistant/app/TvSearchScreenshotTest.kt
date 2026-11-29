@@ -99,7 +99,7 @@ class TvSearchScreenshotTest {
         searchFor("the bear")
         assertEquals(listOf<Command>(Command.SearchTv("the bear")), tv.sent)
         compose.onNodeWithText("Searching the TV for the bear.").assertExists()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/60-tv-remote-search.png")
+        compose.onRoot().captureRoboImage("build/screenshots/60-tv-remote-search.png")
     }
 
     @Test

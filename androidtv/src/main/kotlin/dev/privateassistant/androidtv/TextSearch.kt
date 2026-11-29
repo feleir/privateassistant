@@ -6,7 +6,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Tunables of [typeIntoSearch]. */
 data class TextSearchTiming(
-    /** How long the TV has to report a focused text field after SEARCH (the proposal's 3 s; docs/TV-SEARCH.md §3.1). */
+    /** How long the TV has to report a focused text field after SEARCH (docs/TV.md, "How a search goes"). */
     val fieldTimeoutMillis: Long = 3_000,
     /** A pause after the field is reported, before typing: its keyboard is still coming up. */
     val beforeTypingMillis: Long = 300,

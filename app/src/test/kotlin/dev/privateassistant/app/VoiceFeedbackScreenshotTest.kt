@@ -51,9 +51,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 /**
- * The three proposed voice feedback directions (docs/ux/VOICE-FEEDBACK.md), every state, by day (Paper) and at
+ * The three voice feedback styles (docs/UX.md, "Voice feedback"), every state, by day (Paper) and at
  * night, over the real dashboard. The clock is paused so each frame is taken at a known point of its animation.
- * Images: docs/ux/proposed/70-voice-<direction>-<state>-<palette>.png.
+ * Images: app/build/screenshots/70-voice-<direction>-<state>-<palette>.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -105,7 +105,7 @@ class VoiceFeedbackScreenshotTest {
 
     private fun advance(millis: Long) = compose.mainClock.advanceTimeBy(millis)
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/screenshots/$name.png")
 
     private fun voice(state: VoiceUiState) {
         graph.voice.showForPreview(state)

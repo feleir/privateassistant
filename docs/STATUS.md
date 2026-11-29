@@ -18,7 +18,7 @@ FunctionGemma and the talker. Measured or tried there:
 | Echo while it talks | The tablet's echo canceller removes its own voice almost completely; the wake phrase over an answer works | [SPEECH.md](SPEECH.md) |
 | TV apps | The test TV box opens Netflix and YouTube by link, not by `market://launch` | [TV.md](TV.md) |
 | Samsung TV sound | Pairing, volume and mute keys work; its UPnP volume is the TV speakers', so an exact level is refused | [TV.md](TV.md) |
-| Voice feedback | Typed requests show and clear as designed | [ux/VOICE-FEEDBACK.md](ux/VOICE-FEEDBACK.md) |
+| Voice feedback | Typed requests show and clear as designed | [UX.md](UX.md), "Voice feedback" |
 
 The two talker figures in some older tables (replies 90th percentile 1.82 s, lookup first word 1.14 s) come from an
 earlier run on 28 November; the figures above are the shipped configuration's run ([MEMORY.md](MEMORY.md), section 6,
@@ -30,10 +30,39 @@ Each has a procedure and an empty results table in [TESTING.md](TESTING.md): reb
 answer by speaking, the first word of a follow-up, the app as Android's assistant, the wake word after the
 28 November changes, and finding the Samsung TV by SSDP.
 
-Not measured yet ([MODEL-PLAN.md](MODEL-PLAN.md), "Next"; [READINESS-REVIEW.md](READINESS-REVIEW.md), "Measurements
-to take on the tablet before posting"): FunctionGemma v6's speed and memory on the tablet; the shipped combination
-(v6, talker-v2, default voice settings) in one session; resident memory over a day; the time from the wake word to
-the first audio; the false-wake rate over hours of household noise; accuracy on real voices in a real kitchen.
+Not measured yet ([MODEL-PLAN.md](MODEL-PLAN.md), "Next"): FunctionGemma v6's speed and memory on the tablet; the
+shipped combination (v6, talker-v2, default voice settings) in one session; resident memory over a day; the time from
+the wake word to the first audio; the false-wake rate over hours of household noise; accuracy on real voices in a
+real kitchen. The list below says how to take them.
+
+## Measurements to take before saying it runs without issues
+
+What is backed today: the stack fits (about 2.1 GB PSS of 7.4 GB usable, with the system responsive and no kills
+reported). Run these with the shipped files and default settings, in one session, with nothing else changed, and
+record them in [MEMORY.md](MEMORY.md), section 6, and [MODEL-PLAN.md](MODEL-PLAN.md), "Measure on the tablet". The
+commands are in MEMORY.md, section 5, and [TESTING.md](TESTING.md), "Measuring the assistant".
+
+1. **FunctionGemma v6 speed and memory:** `DeviceBenchmark#languageModel -e limit 60`, with `-e talker off` and
+   `-e talker on`: right of 60, median and 90th percentile, load time, RSS and anonymous memory before and after.
+2. **Everything loaded, at rest:** 10 minutes after a cold start with lookups on (talker loaded): `dumpsys meminfo -d`
+   (TOTAL PSS, native heap), `/proc/<pid>/status` (VmRSS, RssAnon, RssFile, VmSwap) and the system's MemAvailable.
+   This is the headline number.
+3. **Peak in use:** the same figures straight after 20 lookups, 20 FunctionGemma commands and a 30-second spoken
+   answer (the Piper arena's peak).
+4. **A 24-hour soak:** the item-2 figures every 15 minutes through a day of normal use: PSS, anonymous and swap
+   (trend and maximum), process restarts (`pidof` changes, "Killing" or `lowmemorykiller` lines in logcat), thermal
+   status, battery or charging.
+5. **Wake word to first audio:** from the `Voice` and `Assistant` log lines, at least 20 requests each of a command
+   the command model handles, one that goes to FunctionGemma, a timer and a Wikipedia lookup: median and 90th
+   percentile.
+6. **The wake word on the tablet:** catch rate over at least 50 tries by at least 2 speakers at kitchen distance, and
+   false wakes an hour over 8 hours of household noise with the TV on.
+7. **The talker once more in the shipped configuration** (`LlamaEngineBenchmark#replies` and `#lookup`), so every doc
+   and the card quote the same run.
+8. **Footprint on flash:** the APK, `files/models` (FunctionGemma 301 MB, the talker 639 MB) and the LiteRT cache in
+   `no_backup/litert` (about 273 MB).
+9. *Optional:* CPU at idle with the wake word listening (`top -n 1` for the app over 10 minutes), and the open checks
+   in TESTING.md, at least reboot and power cut, and voice after a reboot.
 
 ## Known gaps, highest risk first
 
@@ -70,4 +99,4 @@ the first audio; the false-wake rate over hours of household noise; accuracy on 
 
 Several light systems or Casambi networks (designed in [LIGHT-PROVIDERS.md](LIGHT-PROVIDERS.md)), other languages,
 sensors, light aliases in the UI (the data model has them), a fine-tuned wake-word model, Matter, several tablets,
-a catalogue of what to watch ([TV-SEARCH.md](TV-SEARCH.md), dropped).
+a catalogue of what to watch ([TV.md](TV.md), "Considered and not built").
