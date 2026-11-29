@@ -177,7 +177,7 @@ stays bundled in the APK as it is.
 
 The change, not made here:
 
-1. **`ModelCatalog.COMMAND` and `ModelCatalog.TALKER`** (`app/.../models/Models.kt`): replace
+1. **`ModelCatalog.COMMAND` and `ModelCatalog.TALKER`** (`app/.../models/ModelCatalog.kt`): replace
    `notHosted("functiongemma-home-v6-mp")` and `notHosted("talker-v2.gguf")` with addresses **pinned to the upload's
    commit**, which the script prints:
    `https://huggingface.co/<hf-user>/privateassistant-functiongemma-home/resolve/<commit>/functiongemma-home_q8_ekv1024.litertlm`
@@ -198,7 +198,7 @@ The change, not made here:
    `theTalkerIsTheRoundTwoFineTuneAndIsNotHosted` assert `hosted` is false and that the two fine-tunes are the only
    files not hosted; they become "hosted at a pinned commit on huggingface.co". `ModelManagerTest`'s not-hosted test
    keeps its own fake spec.
-6. **Words to update:** "not hosted" and "must not be uploaded" in `Models.kt` (COMMAND, TALKER, `notHosted`),
+6. **Words to update:** "not hosted" and "must not be uploaded" in `ModelCatalog.kt` (COMMAND, TALKER, `notHosted`),
    [TALKER.md](TALKER.md), [TESTING.md](TESTING.md) ("Installing the command tier", "Installing the talker": keep the
    by-hand steps as the fallback), [MODEL-PLAN.md](MODEL-PLAN.md), [MEMORY.md](MEMORY.md) section 6,
    [I18N-PLAN.md](I18N-PLAN.md), [finetune/README.md](../finetune/README.md) and the top-level README's model table

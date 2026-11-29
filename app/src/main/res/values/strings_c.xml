@@ -6,7 +6,7 @@
     (0.4). Keep the typographic characters as they are: ’ … — · “ ” ×.
 -->
 <resources>
-    <!-- models/Models.kt: the Downloads page (Settings → Tablet & privacy → Downloads), each model's name and purpose -->
+    <!-- models/ModelCatalog.kt: the Downloads page (Settings → Tablet & privacy → Downloads), each model's name and purpose -->
     <string name="models_wake_title">Wake word</string>
     <string name="models_wake_purpose">Listens for the wake phrase</string>
     <string name="models_vad_title">Voice detection</string>
@@ -344,7 +344,7 @@
     <!-- For TalkBack. %1$s: the problem's name, e.g. "Lights". -->
     <string name="ambient_problem">Problem: %1$s</string>
 
-    <!-- models/Models.kt: the natural voices in Settings → Voice → Speech -->
+    <!-- models/ModelCatalog.kt: the natural voices in Settings → Voice → Speech -->
     <!-- %1$s: the voice's name, e.g. "Cori"; %2$s: its accent; %3$s: models_voice_female or models_voice_male. -->
     <string name="models_voice_title">%1$s · %2$s, %3$s</string>
     <string name="models_voice_female">female</string>
