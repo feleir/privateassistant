@@ -317,6 +317,7 @@ dependencies {
     implementation(project(":androidtv"))
     implementation(project(":samsungtv"))
     implementation(project(":llamacpp"))
+    implementation(project(":voicepipeline"))
 
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)

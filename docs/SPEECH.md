@@ -405,7 +405,7 @@ talks, a voice or a tap on the answer stops it at once and starts listening for 
 
 The owner asked for it: "the ability to interrupt it when talking — right now we wait till the end — then start
 listening", and later that the microphone should keep listening and catch a follow-up "that it stops immediately".
-The code is in `voice/pipeline/BargeIn.kt` (plain Kotlin, `BargeInTest`) and `VoiceController`.
+The code is in `BargeIn.kt` in the `voicepipeline` module (plain Kotlin, `BargeInTest`) and `VoiceController`.
 
 **The cost of "By speaking": the TV or other people can cut an answer.** Someone else talking, or a voice on the TV,
 clearly louder than what the microphone heard in the 1.5 s before, stops the answer just as the owner's voice does.
