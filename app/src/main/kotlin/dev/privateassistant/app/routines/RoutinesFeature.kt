@@ -92,8 +92,8 @@ object PressClassifier {
  *
  * AppGraph builds it before its tools, so what it is given is used as follows. The constructor reads [home] (the
  * engine's light levels) and [scope]; [engine] calls [runTool] only when a routine runs, and [recentPresses] reads
- * [casambi] on first use. [weather] is a function because AppGraph builds the forecast after this: it is read from
- * [start] on, as are [settings] and [agenda]. [showProblem] shows what went wrong in an automatic run.
+ * [casambi] on first use. [weather] (the forecast on show, for the sun times) is read from [start] on, as are
+ * [settings] and [agenda]. [showProblem] shows what went wrong in an automatic run.
  */
 class RoutinesFeature(
     private val context: Context,
@@ -102,7 +102,7 @@ class RoutinesFeature(
     private val casambi: CasambiController,
     private val settings: SettingsStore,
     private val agenda: Agenda,
-    private val weather: () -> StateFlow<WeatherReport?>,
+    private val weather: StateFlow<WeatherReport?>,
     private val runTool: suspend (ToolCall) -> ToolResult,
     private val showProblem: (String) -> Unit,
 ) {
@@ -164,7 +164,7 @@ class RoutinesFeature(
         scope.launch {
             combine(
                 store.routines,
-                weather().map { it?.days?.map { d -> Triple(d.date, d.sunrise, d.sunset) } }.distinctUntilChanged(),
+                weather.map { it?.days?.map { d -> Triple(d.date, d.sunrise, d.sunset) } }.distinctUntilChanged(),
                 settings.settings.map { it.home.latitude to it.home.longitude }.distinctUntilChanged(),
             ) { _, _, _ -> }.collect { reschedule() }
         }
@@ -213,7 +213,7 @@ class RoutinesFeature(
     }
 
     private fun sunTimes(date: java.time.LocalDate) = settings.value.home.let { h ->
-        RoutineSchedule.sunTimes(date, weather().value?.days.orEmpty(), h.latitude, h.longitude, ZoneId.systemDefault())
+        RoutineSchedule.sunTimes(date, weather.value?.days.orEmpty(), h.latitude, h.longitude, ZoneId.systemDefault())
     }
 
     private val handled = HashSet<String>()

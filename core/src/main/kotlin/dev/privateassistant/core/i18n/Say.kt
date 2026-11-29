@@ -471,10 +471,10 @@ object Say {
     }
 
     /**
-     * Text the app shows outside a composable (app/.../AppGraph.kt): [locationUnknown] when "Use this tablet's
-     * location" finds nothing; [aLight] names a light that is no longer known in a card's "didn't respond". [onNow] is
-     * the screen saver's line of what is on (app/.../ui/AmbientScreen.kt, `onLine`): [names] are the rooms with a light
-     * on and, if it is on, [tv], joined by commas.
+     * Text the app shows outside a composable (app/.../AppGraph.kt and LocationPolicy.kt): [locationUnknown] when
+     * "Use this tablet's location" finds nothing; [aLight] names a light that is no longer known in a card's "didn't
+     * respond". [onNow] is the screen saver's line of what is on (app/.../ui/AmbientScreen.kt, `onLine`): [names] are
+     * the rooms with a light on and, if it is on, [tv], joined by commas.
      */
     object Shown : ReplyGroup("shown") {
         val locationUnknown = key("location_unknown")
