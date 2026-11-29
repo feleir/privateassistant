@@ -155,6 +155,12 @@ enum class VoiceSex(@StringRes val wordRes: Int) {
 object ModelCatalog {
     private const val SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 
+    /**
+     * The wake phrase [WAKE] listens for until another is chosen: the Settings default, the fallback when the chosen
+     * phrase cannot be split into the model's pieces (VoiceController), and the first of [wakePhraseSuggestions].
+     */
+    const val DEFAULT_WAKE_PHRASE = "hey computer"
+
     val WAKE = ModelSpec(
         "wake", R.string.models_wake_title, R.string.models_wake_purpose,
         "$SHERPA/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
@@ -406,7 +412,7 @@ object ModelCatalog {
     const val RETIRED_BUNDLED_VOICE_ID = "tts"
 
     /** Suggestions only: any English phrase can be typed in Settings. */
-    val wakePhraseSuggestions = listOf("hey computer", "hello house", "hey jarvis", "hey home")
+    val wakePhraseSuggestions = listOf(DEFAULT_WAKE_PHRASE, "hello house", "hey jarvis", "hey home")
 
     /**
      * Model downloads start at GitHub or Hugging Face and are handed on to their content servers,

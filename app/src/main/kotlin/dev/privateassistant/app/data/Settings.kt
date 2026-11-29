@@ -1,6 +1,7 @@
 package dev.privateassistant.app.data
 
 import android.util.Log
+import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +64,7 @@ data class AppSettings(
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
     /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */
-    val wakePhrase: String = "hey computer",
+    val wakePhrase: String = ModelCatalog.DEFAULT_WAKE_PHRASE,
     /** 0.0 (triggers easily) – 1.0 (strict). */
     val wakeSensitivity: Float = 0.5f,
     /**
