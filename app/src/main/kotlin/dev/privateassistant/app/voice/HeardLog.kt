@@ -121,8 +121,8 @@ class HeardLog(val file: File, private val enabled: () -> Boolean, private val c
 
         fun outcome(reply: AssistantReply?, endedQuietly: Boolean): String {
             if (reply == null) return "failed"
-            val tools = reply.actions.map { it.first.name }
-            val failed = reply.actions.count { !it.second.ok }
+            val tools = reply.actions.map { (call, _) -> call.name }
+            val failed = reply.actions.count { (_, result) -> !result.ok }
             val did = when {
                 reply.route == AssistantReply.Route.UNAVAILABLE -> "not understood (no language model)"
                 else -> "${reply.source.label}, ${reply.outcome.name.lowercase()}, " +

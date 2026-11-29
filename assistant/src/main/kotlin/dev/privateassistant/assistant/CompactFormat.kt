@@ -89,7 +89,8 @@ object CompactFormat {
         const val ONE_TV = "There is one TV."
         const val NO_TV = "There is no TV."
         const val TV_APPS = "TV apps:"
-        const val ROUTINES = "Routines:"
+        /** [RunRoutineTool.ROUTINES_LABEL]: the tool's description and the short prompt share one label. */
+        const val ROUTINES = RunRoutineTool.ROUTINES_LABEL
 
         /** How [ONE_TV] and [NO_TV] begin. */
         const val TV = "There is"
@@ -110,14 +111,12 @@ object CompactFormat {
     }
 
     /**
-     * The household's routine names, as the routines tool lists them in its description (owner's data, not parsing a
-     * request): the text after "Routines: ", without its final ".", split at ", " (RunRoutineTool joins the names that
-     * way). A name that itself holds ", " therefore comes back as two names.
+     * The household's routine names, as the routines tool lists them in its description ([RunRoutineTool.namesIn], the
+     * other direction of [RunRoutineTool.describe]): a name holding ", " comes back whole.
      */
     fun routines(specs: List<ToolSpec>): List<String> {
         val description = specs.firstOrNull { it.name == RunRoutineTool.NAME }?.description ?: return emptyList()
-        if ("Routines: " !in description) return emptyList()
-        return description.substringAfter("Routines: ").trim().removeSuffix(".").split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+        return RunRoutineTool.namesIn(description)
     }
 
     /** A value holding ` word=` would be split there by the parser. */

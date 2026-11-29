@@ -29,7 +29,7 @@ data class VoiceDone(
     companion object {
         fun of(reply: AssistantReply): VoiceDone? {
             if (reply.outcome != AssistantReply.Outcome.DONE || reply.actions.isEmpty()) return null
-            if (reply.actions.any { !it.second.ok }) return null
+            if (reply.actions.any { (_, result) -> !result.ok }) return null
             // The first change is the one the request was about; a status check alongside it does not matter.
             for ((call, _) in reply.actions) {
                 val action = call.args.str("action")?.lowercase()
