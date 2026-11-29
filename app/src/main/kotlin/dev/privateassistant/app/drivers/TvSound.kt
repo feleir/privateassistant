@@ -20,7 +20,7 @@ import kotlin.coroutines.EmptyCoroutineContext
  */
 @Serializable
 data class TvDuckMemory(
-    /** The box's level before ducking; null when it was muted instead. */
+    /** The level to put back: the box's from before ducking, moved by its volume commands meanwhile; null when it was muted instead. */
     val before: Int? = null,
     /** Where ducking lowered it to (while not [settled]: where it was going). */
     val loweredTo: Int? = null,
@@ -99,8 +99,9 @@ interface DuckBox {
 
 /**
  * Lowers the box's own volume (STREAM_MUSIC, 0..15, which is what the room hears through the TV and soundbar) while
- * the assistant listens, and puts back exactly what it was; mutes instead only when the level is not usable.
- * Only the latest [set] counts, and everything runs under one lock, so it is safe to call from any thread.
+ * the assistant listens, and puts back exactly what it was, or what a volume command meanwhile made of it ([command]);
+ * mutes instead only when the level is not usable. Only the latest [set] counts, and everything runs under one lock,
+ * so it is safe to call from any thread.
  */
 class TvDuck(
     private val scope: CoroutineScope,
@@ -127,8 +128,49 @@ class TvDuck(
         lock.withLock { if (!wanted) apply(false) }
     }
 
-    /** Runs [block] with no duck or restore under way: the box's own volume commands, so they apply after a restore. */
-    suspend fun <T> exclusive(block: suspend () -> T): T = lock.withLock { block() }
+    /**
+     * The box's own volume command [op] (the assistant's or the remote panel's), which [send] carries out, with no duck
+     * or restore under way. While the level is lowered for listening, the command counts from the level from before,
+     * so the restore does not undo it: "volume up" moves the box up from where ducking left it, and the restore goes
+     * to the level from before plus the same steps; an exact level ends the duck; after "mute" the restore waits until
+     * it is unmuted. Not listening, a restore that was waiting goes ahead afterwards.
+     */
+    suspend fun command(op: SoundOp, send: suspend () -> Unit) = lock.withLock {
+        val m = load()
+        val b = box()
+        val v = b?.volume
+        val before = m?.before
+        when {
+            // Nothing lowered (or ducked with the mute key, which [restore] already handles), or the box not usable.
+            m == null || before == null || b == null || v == null || b.isOn != true || v.max <= 0 -> send()
+            // Moved since ducking by someone else (the TV's own remote): theirs stands, and so does this command.
+            !TvRules.shouldRestore(v.level, m) -> {
+                save(null)
+                send()
+            }
+            op is SoundOp.Adjust -> adjust(b, v.level, v.max, before, op.steps)
+            op is SoundOp.SetLevel -> {
+                send()
+                save(null)
+            }
+            // The mute key: [restore] waits while muted, and an unmute leaves the level where ducking put it.
+            else -> send()
+        }
+        if (!wanted) apply(false)
+    }
+
+    /**
+     * [steps] while lowered from [before]: the box moves from [level] now, so the change is heard at once, and what is
+     * kept moves with it. Stepped (each key waits for the box's report) so the level kept is the one the box reached.
+     */
+    private suspend fun adjust(b: DuckBox, level: Int, max: Int, before: Int, steps: Int) {
+        val target = (before + steps).coerceIn(0, max)
+        val to = (level + steps).coerceIn(0, max)
+        // Anywhere between here and there counts as ours if the app dies on the way ([TvRules.shouldRestore]).
+        save(TvDuckMemory(before = target, loweredTo = minOf(level, to), settled = false))
+        b.stepTo(to) { true }
+        save(TvDuckMemory(before = target, loweredTo = b.volume?.level ?: to, settled = true))
+    }
 
     private suspend fun apply(ducked: Boolean) {
         try {
@@ -177,6 +219,9 @@ class TvDuck(
             save(null)
             return
         }
+        // Muted meanwhile ("mute the TV" while listening): volume keys would unmute it. Kept, and put back once it is
+        // unmuted (the next command, or resume() when the box reports it unmuted).
+        if (v.muted) return
         val before = m.before
         if (before == null || !TvRules.shouldRestore(v.level, m)) {
             // Someone set another level while ducked: theirs stands.

@@ -407,10 +407,14 @@ class TvController(
                 link.run(conditions, lookedAt)
             }
             // Connected, on and its volume reported: put back a level that listening lowered before a crash or a drop.
+            // Also each time it is muted or unmuted: a level kept while it was muted goes back once it is unmuted,
+            // whoever unmuted it (the TV's own remote too).
             launch {
-                combine(r.connectionState, r.isOn, r.volumeInfo) { conn, on, volume -> conn == ConnectionState.CONNECTED && on == true && volume != null }
+                combine(r.connectionState, r.isOn, r.volumeInfo) { conn, on, volume ->
+                    if (conn == ConnectionState.CONNECTED && on == true) volume?.muted else null
+                }
                     .distinctUntilChanged()
-                    .filter { it }
+                    .filter { it != null }
                     .collect { duck.resume() }
             }
             // Every app the TV shows becomes one of the household's TV apps (Settings → Your home → TV apps).
@@ -493,8 +497,9 @@ class TvController(
     /**
      * Lowers the box's own volume while the assistant listens (to [TvRules.DUCK_FRACTION] of it), and puts back exactly
      * what it was unless someone changed it meanwhile; mutes instead only when the level is not usable. The level
-     * from before is kept in settings until restored, so a restart mid-duck restores it on the next connect. Only the
-     * latest call counts; safe to call from any thread.
+     * from before is kept in the drivers' store until restored, so a restart mid-duck restores it on the next connect.
+     * The box's own volume commands meanwhile count from the level from before ([TvDuck.command]). Only the latest
+     * call counts; safe to call from any thread.
      */
     fun setDucked(ducked: Boolean) {
         duck.set(ducked)
@@ -510,19 +515,24 @@ class TvController(
         }
     }
 
-    /** Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way. */
-    private suspend fun boxSound(op: SoundOp) = duck.exclusive {
+    /**
+     * Volume and mute on the box itself: its own music volume. Waits for a duck or restore under way; while the box is
+     * lowered for listening, [TvDuck.command] counts the change from the level from before (docs/TV.md "Ducking").
+     */
+    private suspend fun boxSound(op: SoundOp) {
         val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())
         try {
-            when (op) {
-                is SoundOp.Adjust -> repeat(kotlin.math.abs(op.steps)) {
-                    r.sendKey(if (op.steps > 0) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
-                    delay(120)
-                }
-                SoundOp.Mute -> r.sendKey(KeyCode.VOLUME_MUTE)
-                is SoundOp.SetLevel -> {
-                    val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException(Say.Driver.tvNoVolume())
-                    if (!r.setVolume(Math.round(op.fraction * max))) throw CommandException(Say.Driver.tvVolumeUnchanged())
+            duck.command(op) {
+                when (op) {
+                    is SoundOp.Adjust -> repeat(kotlin.math.abs(op.steps)) {
+                        r.sendKey(if (op.steps > 0) KeyCode.VOLUME_UP else KeyCode.VOLUME_DOWN)
+                        delay(120)
+                    }
+                    SoundOp.Mute -> r.sendKey(KeyCode.VOLUME_MUTE)
+                    is SoundOp.SetLevel -> {
+                        val max = r.volumeInfo.value?.max?.takeIf { it > 0 } ?: throw CommandException(Say.Driver.tvNoVolume())
+                        if (!r.setVolume(Math.round(op.fraction * max))) throw CommandException(Say.Driver.tvVolumeUnchanged())
+                    }
                 }
             }
         } catch (e: AndroidTvException) {
