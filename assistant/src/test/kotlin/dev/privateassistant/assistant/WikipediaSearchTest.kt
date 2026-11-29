@@ -177,8 +177,8 @@ class WikipediaSearchTest {
     }
 
     @Test
-    fun theUserAgentNamesTheAppAndNoContactUntilOneIsSet() {
-        assertNull(WikipediaSearch.CONTACT)
-        assertEquals("PrivateAssistant/1.2 (Android home assistant)", WikipediaSearch.userAgent("1.2"))
+    fun theUserAgentNamesTheAppAndTheProjectsRepositoryAsItsContact() {
+        assertEquals("https://github.com/feleir/privateassistant", WikipediaSearch.CONTACT)
+        assertEquals("PrivateAssistant/1.2 (Android home assistant; https://github.com/feleir/privateassistant)", WikipediaSearch.userAgent("1.2"))
     }
 }

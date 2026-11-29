@@ -38,6 +38,7 @@
     <string name="settingsnav_section_downloads">Downloads</string>
     <string name="settingsnav_section_advanced">Advanced</string>
     <string name="settingsnav_section_speech_test">Record a speech test</string>
+    <string name="settingsnav_section_licences">Open-source licences</string>
     <!-- Overview's permission card; %1$s is the routine's name. -->
     <string name="settingsnav_dnd_title">Allow Do Not Disturb access</string>
     <string name="settingsnav_dnd_detail">%1$s silences the tablet overnight; Android needs your permission once.</string>

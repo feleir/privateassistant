@@ -256,10 +256,14 @@ object Say {
         val sky = family("sky")
     }
 
-    /** `get_news`. [headlines] are the headlines, each with its full stop, joined by spaces. */
+    /**
+     * `get_news`. [headlines] are the headlines, each with its full stop, joined by spaces. [headlinesFrom] names the
+     * [publisher] (`NewsFeeds`' name for the feed); [headlines] alone is for a custom feed, which has no listed name.
+     */
     object News : ReplyGroup("news") {
         val unreachable = key("unreachable")
         val headlines = key<String>("headlines", "headlines")
+        val headlinesFrom = key<String, String>("headlines_from", "publisher", "headlines")
     }
 
     /** `get_time`. */
@@ -457,21 +461,26 @@ object Say {
     /**
      * Why the routines were not loaded from their file, or why a save failed (app/.../routines/RoutineStore.kt,
      * `RoutineStore.problem`), shown on the Routines page. [kept] names the copy the damaged file was kept as
-     * (`routines.json.corrupt`); [notSaved]'s [detail] is the error's own text.
+     * (`routines.json.corrupt`). Fixed sentences, as [Settings]': never the exception's message, which can name the
+     * file's path.
      */
     object SavedRoutines : ReplyGroup("saved_routines") {
         val restored = key("restored")
         val kept = key<String>("kept", "name")
-        val notSaved = key<String>("not_saved", "detail")
+        val notSaved = key("not_saved")
     }
 
     /**
      * Text the app shows outside a composable (app/.../AppGraph.kt): [locationUnknown] when "Use this tablet's
-     * location" finds nothing; [aLight] names a light that is no longer known in a card's "didn't respond".
+     * location" finds nothing; [aLight] names a light that is no longer known in a card's "didn't respond". [onNow] is
+     * the screen saver's line of what is on (app/.../ui/AmbientScreen.kt, `onLine`): [names] are the rooms with a light
+     * on and, if it is on, [tv], joined by commas.
      */
     object Shown : ReplyGroup("shown") {
         val locationUnknown = key("location_unknown")
         val aLight = key("a_light")
+        val onNow = key<String>("on_now", "names")
+        val tv = key("tv")
     }
 
     /**

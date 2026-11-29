@@ -88,7 +88,7 @@ evaluated as a general assistant.
 
 | Rows | What | Source |
 |---|---|---|
-| 1,238 | replies | inputs from the project's real tools run on **randomly generated homes** (`llmeval --reply-data`, seeds fixed); candidate wordings by a local teacher model, Qwen3-4B Q4_K_M (Apache-2.0), kept only if the app's `ReplyGuard` passes them |
+| 1,238 | replies | inputs from the project's real tools run on **randomly generated homes** (`llmeval --reply-data`, seeds fixed); candidate wordings by a local teacher model, Qwen3-4B Q4_K_M (`Qwen/Qwen3-4B-GGUF` at `bc64014`, Apache-2.0; the teacher of both rounds, as the teacher server's log of round 2 shows), kept only if the app's `ReplyGuard` passes them |
 | 240 | acknowledgements | "thanks"-style requests and short replies from fixed word lists in `finetune/talker_data.py`, checked by `ReplyGuard` |
 | 3,607 | lookups: 1,800 answers, 1,807 declines | questions about Wikipedia article leads (the `wikimedia/wikipedia` dump 20231101.en, shards 0, 1, 3 and 17; CC BY-SA), written and judged by the same teacher; texts as the app sends them; related-but-wrong pages (same name, broader page, local BM25 search) labelled as declines unless they answer; number questions; every target passes the app's `LookupGuard` and every decline is exactly `The article doesn't say.` |
 
@@ -137,6 +137,9 @@ needs about 0.26 GB less memory and may suit other devices.
 Apache License 2.0, as the base model. The base is © the Qwen team (Alibaba Cloud), Apache-2.0; this repository's
 files are modified versions of it (fine-tuned, merged, converted and quantised by the PrivateAssistant project). The
 training data included Wikipedia text (CC BY-SA, © Wikipedia contributors) and outputs of Qwen3-4B (Apache-2.0).
+
+This model and the PrivateAssistant project are not affiliated with or endorsed by Alibaba Cloud, the Qwen team or
+the Wikimedia Foundation. "Qwen" and "Wikipedia" are named only to say what the model was made from.
 
 ## Citation
 

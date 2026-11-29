@@ -167,6 +167,10 @@ The weights are a Model Derivative of FunctionGemma and are distributed under th
 section 3.2 and the [Prohibited Use Policy](https://gemma.ai/resources/prohibited_use_policy). The project's code
 (training, conversion, evaluation, the app) is Apache-2.0 and is not part of this repository.
 
+This model and the PrivateAssistant project are not affiliated with or endorsed by Google. "Gemma" and
+"FunctionGemma" are Google's trademarks, used only to say which model this one was made from (Gemma Terms of Use,
+section 4.2).
+
 ## Citation
 
 If you use this model, please cite FunctionGemma / Gemma 3 as Google asks on the

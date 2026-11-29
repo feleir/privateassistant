@@ -119,6 +119,9 @@ tablet: 31.5 ms median per sentence alone, 38 ms in the whole assistant.
 Apache License 2.0, as the base model (© Google, Apache-2.0); these files are modified versions of it (fine-tuned and
 quantised by the PrivateAssistant project). The training data included CLINC150 (CC BY 3.0).
 
+This model and the PrivateAssistant project are not affiliated with or endorsed by Google, the authors of BERT or
+the authors of CLINC150. "BERT" and "Google" are named only to say what the model was made from.
+
 ## Citation
 
 ```

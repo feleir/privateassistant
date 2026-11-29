@@ -76,7 +76,7 @@ fails on any other file, so a README or notes file cannot live there.
 | File | Read by | What it holds |
 |---|---|---|
 | `pack.properties` | `LanguagePack.load` | Identity, models, command-model folder |
-| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core and the app's plain JVM code build for a screen (596 keys) |
+| `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core and the app's plain JVM code build for a screen (599 keys) |
 | `values.json` | `Words.values` | Number, clock, duration, day and date words, slot values, list-item and colour words, name fillers (lights, scenes, routines, TV apps), kitchen aliases, the reminders' "my" → "your", the alarm labels that are no label |
 | `guards.json` | `Words.guards` | `ReplyGuard`'s, `LookupGuard`'s and `ActionVeto`'s words |
 | `lookup.json` | `Words.lookup` | The lookup ranking's function words and endings, the summary's abbreviations and "may refer to" |
@@ -673,7 +673,6 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 | Gap | Where |
 |---|---|
 | Left literal in 0.3, each marked `i18n 0.3: left literal` with its reason: `weatherLine`, `forecastTime`, `weatherAsOf` ("Rain", "yesterday", "as of") | `app/.../ui/HomeScreen.kt` |
-| `onLine` | `app/.../ui/AmbientScreen.kt` |
 | `PersonalWake.summary` | `app/.../voice/wake/PersonalWake.kt` |
 | A wall switch's stand-in name "Switch 3" | `app/.../drivers/CasambiSupport.kt` (`SwitchPress.from`) |
 | What I heard: engine and outcome words stored with each entry | `app/.../voice/HeardLog.kt` (`HeardLog`) |

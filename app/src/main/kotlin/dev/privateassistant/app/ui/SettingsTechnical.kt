@@ -57,7 +57,7 @@ import java.io.File
 // Tablet & privacy's own pages: Privacy (to read), Downloads, and Advanced (for whoever set the tablet up).
 
 @Composable
-internal fun PrivacyPage(graph: AppGraph) {
+internal fun PrivacyPage(graph: AppGraph, onSection: (SettingsSection) -> Unit = {}) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val lookUpTitle = stringResource(R.string.setup_look_up_online_title)
     Text(stringResource(R.string.setup_privacy_statement, lookUpTitle), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = Dim.Measure))
@@ -94,6 +94,10 @@ internal fun PrivacyPage(graph: AppGraph) {
     SubHeading(stringResource(R.string.settingstech_tablet_itself))
     Note(stringResource(R.string.settingstech_tablet_software))
     Note(stringResource(R.string.settingstech_no_backups))
+    // The licences of everything in the app that is not ours, and where the source is (LicencesPage).
+    RowGroup {
+        NavRow(SettingsSection.LICENCES.title, null, hint = stringResource(R.string.settingstech_licences_hint)) { onSection(SettingsSection.LICENCES) }
+    }
 }
 
 @Composable

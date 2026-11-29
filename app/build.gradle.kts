@@ -117,7 +117,10 @@ android {
     }
 
     packaging {
-        resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+        resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES")
+        // The jars' licences and Apache NOTICE files are kept (Apache-2.0 §4(d), MIT): files of the same name from
+        // several jars are joined into one rather than dropped (docs/LICENSING.md, checklist item 2).
+        resources.merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
         jniLibs.useLegacyPackaging = false
     }
 }
@@ -198,13 +201,19 @@ abstract class FetchSpeechModels : DefaultTask() {
                 into(models)
             }
         }
-        // Wake phrase: only the full-precision files the app loads, plus the vocabulary used to split a typed phrase.
+        // Wake phrase: only the full-precision files the app loads, plus the vocabulary used to split a typed phrase,
+        // and the README that states the model's licence (Apache-2.0) and its training data (GigaSpeech).
         unpack(
             "kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
             "*/encoder-epoch-12-avg-2-chunk-16-left-64.onnx", "*/decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
-            "*/joiner-epoch-12-avg-2-chunk-16-left-64.onnx", "*/tokens.txt", "*/bpe.model",
+            "*/joiner-epoch-12-avg-2-chunk-16-left-64.onnx", "*/tokens.txt", "*/bpe.model", "*/README.md",
         )
-        unpack("asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2", "*/preprocess.onnx", "*/encode.int8.onnx", "*/uncached_decode.int8.onnx", "*/cached_decode.int8.onnx", "*/tokens.txt")
+        // Moonshine's MIT licence and README travel with it (the MIT notice must be in every copy).
+        unpack(
+            "asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2",
+            "*/preprocess.onnx", "*/encode.int8.onnx", "*/uncached_decode.int8.onnx", "*/cached_decode.int8.onnx", "*/tokens.txt",
+            "*/LICENSE", "*/README.md",
+        )
         // The answering voice: Cori, public domain (docs/SPEECH.md, "Voice licences"), with its model card.
         unpack("tts-models/vits-piper-en_GB-cori-medium.tar.bz2", "*/*.onnx", "*/tokens.txt", "*/espeak-ng-data/**", "*/MODEL_CARD")
         download("asr-models/silero_vad.onnx").copyTo(File(models, "silero_vad.onnx"), overwrite = true)
@@ -224,8 +233,67 @@ val fetchSpeechModels = tasks.register<FetchSpeechModels>("fetchSpeechModels") {
     outputDir.set(layout.buildDirectory.dir("speechModels"))
 }
 
+/**
+ * The texts the app's "Open-source licences" page shows (ui/Licences.kt), as `assets/licenses/`: the repository's
+ * NOTICE and THIRD_PARTY_NOTICES.md, the licence texts in LICENSES/ (not the Gemma terms: no Gemma model is in the
+ * APK), ONNX Runtime's licence and notices (app/licenses/onnxruntime/, as sherpa-onnx's AAR carries none), and
+ * LiteRT-LM's LICENSE and THIRD_PARTY_NOTICE.txt, taken unchanged from its AAR. The names are the ones
+ * `LicenceDoc` lists; a missing file fails the build.
+ */
+abstract class LicenceAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val licenceTexts: ConfigurableFileCollection
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val notice: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val thirdPartyNotices: RegularFileProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val onnxRuntime: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val liteRtLmAar: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:javax.inject.Inject abstract val fs: FileSystemOperations
+    @get:javax.inject.Inject abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun generate() {
+        val dir = outputDir.get().dir("licenses").asFile
+        fs.delete { delete(outputDir) }
+        dir.mkdirs()
+        fs.copy { from(licenceTexts); into(dir) }
+        notice.get().asFile.copyTo(File(dir, "NOTICE.txt"))
+        thirdPartyNotices.get().asFile.copyTo(File(dir, "THIRD_PARTY_NOTICES.txt"))
+        fs.copy {
+            from(onnxRuntime)
+            include("LICENSE.txt", "ThirdPartyNotices.txt")
+            rename { "onnxruntime-$it" }
+            into(dir)
+        }
+        val aar = liteRtLmAar.singleFile
+        fs.copy {
+            from(archives.zipTree(aar))
+            include("LICENSE", "THIRD_PARTY_NOTICE.txt")
+            rename { if (it == "LICENSE") "LiteRT-LM-LICENSE.txt" else "LiteRT-LM-$it" }
+            into(dir)
+        }
+        for (name in listOf("LiteRT-LM-THIRD_PARTY_NOTICE.txt", "LiteRT-LM-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt", "GPL-3.0-or-later.txt")) {
+            if (!File(dir, name).isFile) throw GradleException("Licence asset $name is missing (from ${aar.name} or the repository)")
+        }
+    }
+}
+
+/** LiteRT-LM's AAR itself, only to read its notice files. */
+val liteRtLmAar: Configuration by configurations.creating { isTransitive = false }
+
+val licenceAssets = tasks.register<LicenceAssets>("licenceAssets") {
+    licenceTexts.from(rootProject.fileTree("LICENSES") { include("*.txt"); exclude("LicenseRef-*") })
+    notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+    thirdPartyNotices.set(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
+    onnxRuntime.set(layout.projectDirectory.dir("licenses/onnxruntime"))
+    liteRtLmAar.from(configurations.named("liteRtLmAar"))
+    outputDir.set(layout.buildDirectory.dir("licenceAssets"))
+}
+
 androidComponents {
-    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(fetchSpeechModels, FetchSpeechModels::outputDir) }
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchSpeechModels, FetchSpeechModels::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(licenceAssets, LicenceAssets::outputDir)
+    }
 }
 
 val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
@@ -262,6 +330,7 @@ dependencies {
     implementation(libs.lifecycle.service)
 
     implementation(libs.litertlm)
+    liteRtLmAar(libs.litertlm)
     implementation(libs.sherpa.onnx)
     implementation(libs.commons.compress)
 

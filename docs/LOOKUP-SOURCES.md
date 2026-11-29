@@ -14,8 +14,8 @@ in [TALKER.md](TALKER.md); the owner's rule (lookup or decline, never a model's 
   `core/.../Kitchen.kt`). `food_safety` waits for a FunctionGemma round that ships.
 - **Measured** on 42 questions: 11.7 right answers in 3 runs against 8.7 with the old top-hit lookup, wrong facts 1.0
   → 0.3 with `talker-v2`, and 51 requests to Wikipedia instead of 84 ("Measured on the 42 questions" below).
-- **Open:** a contact URL in the User-Agent (`WikipediaSearch.CONTACT` is `null`), Wiktionary and Wikidata, and any
-  paid or offline source ("Decisions for the owner").
+- **Open:** Wiktionary and Wikidata, and any paid or offline source. The User-Agent carries the project's
+  repository as its contact (`WikipediaSearch.CONTACT`, since 29 November 2026) ("Decisions for the owner").
 
 ## What was built (28 November 2026)
 
@@ -64,9 +64,9 @@ replays and found no answer; with a 9 s budget it would add one right answer (th
 reach Wikipedia just now. Please try again in a moment.", and for the next 60 s (`WikipediaSearch.PAUSE_MILLIS`)
 nothing is sent. Nothing is retried. If the second search fails, the first search's hits are kept.
 
-**User-Agent.** `PrivateAssistant/<version> (Android home assistant)`. Setting `WikipediaSearch.CONTACT` to the
-project's URL adds it, as the [User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)
-asks, and moves the app from the 10-a-minute to the 200-a-minute limit.
+**User-Agent.** `PrivateAssistant/<version> (Android home assistant; https://github.com/feleir/privateassistant)`: `WikipediaSearch.CONTACT` is the
+project's repository (`Project.REPOSITORY_URL`), as the [User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)
+asks, which moves the app from the 10-a-minute to the 200-a-minute limit. It names the project, never a person.
 
 ### Measured on the 42 questions
 
@@ -153,7 +153,8 @@ shape ("Peru. Capital: Lima.") needs training examples first.
 
 ## Decisions for the owner
 
-- **Contact info in the User-Agent:** it identifies the app, not the person, and lifts the Wikimedia limit.
+- **Contact info in the User-Agent:** decided on 29 November 2026: the repository URL. It identifies the app, not
+  the person, and lifts the Wikimedia limit.
 - **More Wikimedia hosts:** the privacy text would change from "only the question goes to Wikipedia" to naming
   several Wikimedia hosts, all under one policy.
 - **Paid search (Brave, Mojeek, Kagi, Wolfram):** a shared key can't ship in an open-source app, so it would be a

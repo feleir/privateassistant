@@ -391,11 +391,30 @@ internal fun WeatherUnavailable() {
  * The weather as it is read from the hob: a glyph for the sky, the temperature large, then the words,
  * an umbrella with the chance of rain when it matters, and today's range. TalkBack reads it as one
  * sentence ("12° Partly cloudy · Rain 30% · 7–14°"); a tap opens the forecast. A forecast kept from
- * hours ago adds a small [asOf] ("as of 11:55"), read out too.
+ * hours ago adds a small [asOf] ("as of 11:55"), read out too. Under it, the credit Open-Meteo's licence asks for
+ * ([WeatherCredit]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
+    Column {
+        WeatherNowLine(weather, asOf, onForecast)
+        WeatherCredit()
+    }
+}
+
+/**
+ * "Weather data by Open-Meteo.com": the attribution Open-Meteo's data licence (CC BY 4.0) asks for next to its data,
+ * small and quiet, under the weather on Home and in the forecast (docs/LICENSING.md §3.3).
+ */
+@Composable
+internal fun WeatherCredit() {
+    Text(stringResource(R.string.homescreen_weather_credit), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeatherNowLine(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
     val today = weather.days.firstOrNull()
     val line = weatherLine(weather) + (asOf?.let { ", $it" } ?: "")
     val showForecast = stringResource(R.string.homescreen_show_forecast)
@@ -456,6 +475,7 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
                     Text(stringResource(R.string.homescreen_degrees_range, day.min.roundToInt(), day.max.roundToInt()), style = MaterialTheme.typography.headlineLarge)
                 }
             }
+            WeatherCredit()
         }
     }
 }

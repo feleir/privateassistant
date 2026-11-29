@@ -8,7 +8,6 @@ activity = "1.11.0"
 lifecycle = "2.9.4"
 bouncycastle = "1.87"
 litertlm = "0.19.1"
-onnxruntime = "1.32.0"
 sherpa = "v1.13.8"
 junit = "4.13.2"
 commonsCompress = "1.27.1"
@@ -36,7 +35,6 @@ lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel
 lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 litertlm-jvm = { module = "com.google.ai.edge.litertlm:litertlm-jvm", version.ref = "litertlm" }
-onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 sherpa-onnx = { module = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx", version.ref = "sherpa" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

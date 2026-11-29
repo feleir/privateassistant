@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the teacher (finetune/talker_teacher.py) under the shared GPU lock: waits for the lock, starts llama-server
-# with Qwen3-8B on Metal, runs each "MODE IN OUT" job given, stops the server and releases the lock (also on failure).
+# with Qwen3-4B on Metal (the teacher of both rounds), runs each "MODE IN OUT" job given, stops the server and releases the lock (also on failure).
 #
 #   finetune/talker_teacher.sh replies cases.jsonl out.jsonl [questions articles.jsonl out.jsonl] [sh "COMMAND" -] ...
 # ("sh" runs a shell step between jobs, e.g. building the judge's pairs from the questions.)
@@ -9,7 +9,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 T=${TALKER_DIR:-$HOME/.cache/privateassistant-finetune/talker}
-TEACHER=${TEACHER:-$T/teacher/Qwen3-8B-Q4_K_M.gguf}
+TEACHER=${TEACHER:-$T/teacher/Qwen3-4B-Q4_K_M.gguf}
 LLAMA_BIN=${LLAMA_BIN:-$T/llama.cpp/bin/llama-b12756}
 LOCK=$HOME/.cache/privateassistant-finetune/gpu.lock
 PORT=${PORT:-8199}

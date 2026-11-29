@@ -119,7 +119,8 @@ class WeatherProvider(private val http: HttpFetcher) {
     }
 }
 
-data class Headline(val title: String, val summary: String?)
+/** A headline and the address of the [feed] it came from (null from [NewsProvider.parse] alone). */
+data class Headline(val title: String, val summary: String?, val feed: String? = null)
 
 /** Headlines from RSS or Atom feeds the user has chosen. */
 class NewsProvider(private val http: HttpFetcher) {
@@ -127,7 +128,7 @@ class NewsProvider(private val http: HttpFetcher) {
         val out = ArrayList<Headline>()
         for (feed in feeds) {
             val xml = runCatching { http.get(feed) }.getOrNull() ?: continue
-            out += parse(xml)
+            out += parse(xml).map { it.copy(feed = feed) }
             if (out.size >= limit) break
         }
         return out.distinctBy { it.title }.take(limit)
@@ -233,7 +234,21 @@ class NewsTool(private val home: Home, private val news: NewsProvider) : Tool {
         val count = (args.int("count") ?: 4).coerceIn(1, 8)
         val items = news.headlines(home.config.value.newsFeeds, count)
         if (items.isEmpty()) return ToolResult(false, Say.News.unreachable())
-        return ToolResult(true, Say.News.headlines(items.joinToString(" ") { it.title.trimEnd('.', ' ') + "." }))
+        return ToolResult(true, attributed(items))
+    }
+
+    /**
+     * The headlines said with their publisher, "From BBC News: …", as publishers ask of feed readers
+     * (docs/LICENSING.md §3.3). The name comes from [NewsFeeds], by the feed's address; a custom feed has no listed
+     * name, so its headlines are said without one. Headlines of several feeds are said feed by feed.
+     */
+    private fun attributed(items: List<Headline>): String {
+        val byFeed = LinkedHashMap<String?, MutableList<Headline>>()
+        for (h in items) byFeed.getOrPut(h.feed) { ArrayList() } += h
+        return byFeed.entries.joinToString(" ") { (feed, headlines) ->
+            val text = headlines.joinToString(" ") { it.title.trimEnd('.', ' ') + "." }
+            NewsFeeds.byUrl(feed)?.let { Say.News.headlinesFrom(it.name, text) } ?: Say.News.headlines(text)
+        }
     }
 
     companion object {

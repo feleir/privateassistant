@@ -121,4 +121,26 @@ class RoutineStoreTest {
         assertEquals("input", PressClassifier.triggerOf(listOf(p("input")))!!.action)
         assertEquals("Hall switch", PressClassifier.triggerOf(listOf(p("press")))!!.unitName)
     }
+
+    /**
+     * A save that fails shows a fixed sentence, as Settings does, never the exception's message (it names the file's
+     * path), and logs only the exception's type.
+     */
+    @Test
+    fun aFailedSaveShowsAFixedSentenceAndLogsOnlyItsType() {
+        val blocker = File(tmp.root, "blocker").apply { writeText("a file where the folder should be") }
+        val logged = ArrayList<String>()
+        val store = RoutineStore(File(blocker, "routines.json"), warn = { logged += it }) { BuiltInRoutines.defaults() }
+        assertEquals("Routines could not be saved.", store.problem)
+        assertEquals(4, store.value.size, "kept in memory")
+        assertTrue(logged.isNotEmpty())
+        for (line in logged) {
+            assertTrue("java.io." in line, line)
+            assertTrue(tmp.root.path !in line && "blocker" !in line, line)
+        }
+        blocker.delete()
+        blocker.mkdirs()
+        store.remove(BuiltInRoutines.SUNSET)
+        assertNull(store.problem)
+    }
 }

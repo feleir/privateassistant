@@ -60,3 +60,6 @@ names or devices, no household data. No text was written by a language model.
 
 Apache License 2.0, as the code that generates it. TV app names (Netflix, BBC iPlayer, …) are trademarks of their
 owners and appear only as names a user might say.
+
+This dataset and the PrivateAssistant project are not affiliated with or endorsed by Google or any of those owners.
+"FunctionGemma" and "Gemma" are Google's names, used only to say which model the data was made for.

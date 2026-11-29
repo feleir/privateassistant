@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import java.time.Duration
@@ -389,6 +390,35 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Downloads").assertIsDisplayed()
         compose.onNodeWithText("Advanced").assertIsDisplayed()
+    }
+
+    /** Tablet & privacy → Privacy → Open-source licences (85-settings-licences*): the list, then one text open. */
+    @Test
+    fun openSourceLicences() {
+        // The page names this version's release; a fixed version keeps the picture the same from commit to commit.
+        val app = ApplicationProvider.getApplicationContext<App>()
+        Shadows.shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).versionName = "0.2.0"
+        populate()
+        allOnline()
+        dndAllowed(true)
+        show()
+        openSettings()
+        group("Tablet & privacy")
+        compose.onNodeWithText("Privacy").performClick()
+        compose.onNodeWithText("Open-source licences").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Weather data by Open-Meteo.com", substring = true).assertExists()
+        compose.onNodeWithText("https://github.com/feleir/privateassistant/releases/tag/v0.2.0").assertExists()
+        shot("85-settings-licences")
+        compose.onNodeWithText("GNU General Public License, version 3").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Page 1 of 3").fetchSemanticsNodes().isNotEmpty() }
+        shot("85-settings-licence-gpl")
+        compose.onNodeWithText("Next page").performScrollTo().performClick()
+        compose.onNodeWithText("Page 2 of 3").assertExists()
+        // The link above the text (not the page's title) closes it and shows the list again.
+        compose.onNode(hasText("Open-source licences") and hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Third-party notices").assertExists()
     }
 
     /** A real fault (the microphone taken away) and a permission request: both first, each with its one action. */

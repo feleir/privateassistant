@@ -1,0 +1,32 @@
+PrivateAssistant
+Copyright 2026 the PrivateAssistant authors.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes code ported from other Apache-2.0 projects:
+  * casambi/   - casambi-bt, casambi-bt-revamped and casambi-classic-ble;
+                 see casambi/NOTICE.
+  * androidtv/ - androidtvremote2 and the Google TV pairing protocol (AOSP);
+                 see androidtv/NOTICE.
+
+It includes third-party files under the Apache License, Version 2.0:
+  * nlu/assets/nlu/en/vocab.txt - the vocabulary of Google's BERT
+    (google/bert_uncased_L-4_H-256_A-4), Copyright Google LLC.
+  * core/src/test/resources/kws-bpe.model - the BPE model of the k2-fsa
+    sherpa-onnx keyword-spotting model
+    sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01, Copyright the k2-fsa
+    authors.
+
+The command model (nlu/assets/nlu/en/model.bin) was trained in part on CLINC150
+(Larson et al., 2019), licensed under CC BY 3.0.
+
+Files listed in REUSE.toml carry other licences (Wikipedia text under
+CC BY-SA 4.0, the Gemma Terms of Use); their texts are in LICENSES/.
+
+A built APK of this app includes eSpeak NG (GPL-3.0-or-later) and is
+distributed under the GNU General Public License version 3 or later as a
+whole; see THIRD_PARTY_NOTICES.md.
+
+Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix,
+YouTube, BBC and other names are trademarks of their owners. This project is
+not affiliated with or endorsed by any of them.

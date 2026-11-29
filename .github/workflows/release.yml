@@ -1,12 +1,21 @@
 name: Release
 
 # Pushing a tag such as v0.2.0 builds the release-signed APK and publishes it, with its SHA-256, as a GitHub Release.
+# The APK includes eSpeak NG (GPL-3.0-or-later) inside sherpa-onnx, so it is distributed under GPL-3.0-or-later as a
+# whole: each release attaches the exact eSpeak NG and sherpa-onnx source and says in its notes where all the
+# Corresponding Source is (GPL-3.0 section 6(d); docs/LICENSING.md section 1.3).
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
+
+env:
+  # sherpa-onnx as pinned in gradle/libs.versions.toml, and the eSpeak NG fork its cmake/espeak-ng-for-piper.cmake
+  # builds at that tag. Change both together when sherpa-onnx is updated.
+  SHERPA_ONNX_TAG: v1.13.8
+  ESPEAK_NG_COMMIT: ed530aa113046142eb5115cf2fc9157854d0ffe1
 
 jobs:
   release:
@@ -50,13 +59,37 @@ jobs:
           echo "SHA256=$(cut -d' ' -f1 dist/*.sha256)" >> "$GITHUB_ENV"
           # The same number Gradle used as versionCode; the app's "Check for updates" reads it from the notes.
           echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+      - name: Fetch the GPL Corresponding Source to attach
+        run: |
+          # The pin above must be the one the APK was built with.
+          grep -q "^sherpa = \"$SHERPA_ONNX_TAG\"$" gradle/libs.versions.toml || { echo "::error::gradle/libs.versions.toml does not pin sherpa-onnx $SHERPA_ONNX_TAG; update SHERPA_ONNX_TAG and ESPEAK_NG_COMMIT in release.yml."; exit 1; }
+          curl -fsSL --retry 4 -o "dist/espeak-ng-${ESPEAK_NG_COMMIT:0:8}.zip" "https://github.com/csukuangfj/espeak-ng/archive/$ESPEAK_NG_COMMIT.zip"
+          curl -fsSL --retry 4 -o "dist/sherpa-onnx-$SHERPA_ONNX_TAG.tar.gz" "https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/$SHERPA_ONNX_TAG.tar.gz"
+          unzip -tq "dist/espeak-ng-${ESPEAK_NG_COMMIT:0:8}.zip"
+          tar -tzf "dist/sherpa-onnx-$SHERPA_ONNX_TAG.tar.gz" > /dev/null
+          ls -l dist
+      - name: Write the release notes
+        run: |
+          cat > release-notes.md <<EOF
+          Release-signed APK for the tablet.
+
+          SHA-256: \`$SHA256\`
+          versionCode: $VERSION_CODE
+
+          **Licence.** This APK includes eSpeak NG and is distributed under the GNU General Public License version 3 or later (GPL-3.0-or-later) as a whole. The app's own source code is also available under the Apache License 2.0. The complete Corresponding Source of this APK:
+          - this release's source code: the "Source code" archives of the tag $GITHUB_REF_NAME, below;
+          - eSpeak NG as built into sherpa-onnx: \`espeak-ng-${ESPEAK_NG_COMMIT:0:8}.zip\`, attached, from https://github.com/csukuangfj/espeak-ng at $ESPEAK_NG_COMMIT;
+          - sherpa-onnx $SHERPA_ONNX_TAG: \`sherpa-onnx-$SHERPA_ONNX_TAG.tar.gz\`, attached, from https://github.com/k2-fsa/sherpa-onnx/tree/$SHERPA_ONNX_TAG;
+          - llama.cpp v1.1.0: https://github.com/ggml-org/llama.cpp/tree/v1.1.0;
+          - LiteRT-LM 0.19.1: https://github.com/google-ai-edge/LiteRT-LM.
+
+          The licence texts and third-party notices are in the app (Settings, Tablet & privacy, Privacy, Open-source licences) and in THIRD_PARTY_NOTICES.md and LICENSES/ in the source.
+          EOF
+          cat release-notes.md
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "$GITHUB_REF_NAME" \
-            --notes "Release-signed APK for the tablet.
-
-          SHA-256: \`$SHA256\`
-          versionCode: $VERSION_CODE"
+            --notes-file release-notes.md

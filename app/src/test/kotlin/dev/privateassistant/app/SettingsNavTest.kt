@@ -80,6 +80,9 @@ class SettingsNavTest {
         // The speech test is opened from Advanced, and goes back there.
         assertEquals(SettingsSection.ADVANCED, SettingsSection.SPEECH_TEST.back)
         assertEquals(SettingsGroup.TABLET, SettingsSection.SPEECH_TEST.group)
+        // The open-source licences are opened from Privacy, and go back there.
+        assertEquals(SettingsSection.PRIVACY, SettingsSection.LICENCES.back)
+        assertEquals(SettingsGroup.TABLET, SettingsSection.LICENCES.group)
     }
 
     @Test

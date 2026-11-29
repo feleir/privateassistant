@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Candidate targets for the talker's fine-tune (docs/TALKER.md), written by a larger local model.
 
-The teacher is Qwen3-8B (Qwen's own Q4_K_M GGUF, Apache 2.0) in llama.cpp's llama-server on this computer, thinking
+The teacher is Qwen3-4B (Qwen's own Q4_K_M GGUF, Apache 2.0; the teacher of both rounds) in llama.cpp's llama-server on this computer, thinking
 off. It only proposes: every reply candidate is then checked by the app's own ReplyGuard and every answer by
 LookupGuard (llmeval --check-replies / --check-lookups), and finetune/talker_data.py keeps only what passes.
 
-  llama-server -m Qwen3-8B-Q4_K_M.gguf -ngl 99 -c 16384 -np 4 --port 8199 --jinja
+  llama-server -m Qwen3-4B-Q4_K_M.gguf -ngl 99 -c 16384 -np 4 --port 8199 --jinja
   python3 -I finetune/talker_teacher.py replies   URL CASES.jsonl OUT.jsonl      # 3 replies per reply case
   python3 -I finetune/talker_teacher.py questions URL ARTICLES.jsonl OUT.jsonl   # questions an article answers and doesn't
   python3 -I finetune/talker_teacher.py numbers   URL ARTICLES.jsonl OUT.jsonl   # round 2: questions answered by a number in the text

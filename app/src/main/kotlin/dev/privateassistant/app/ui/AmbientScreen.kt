@@ -36,6 +36,7 @@ import dev.privateassistant.app.R
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -45,13 +46,13 @@ import kotlin.math.roundToInt
 fun isNight(time: LocalDateTime = AppClock.now()): Boolean = time.hour >= 22 || time.hour < 7
 
 /**
- * "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is.
- * i18n 0.3: left literal: HomeLogicTest calls it as a plain JVM test.
+ * "On: Living room, TV": Home's rooms with a light on, and the TV if it is on; null when nothing is. The words come from
+ * the replies catalogue ([Say.Shown]), so HomeLogicTest can call it as a plain JVM test.
  */
 fun onLine(devices: List<Device>, hiddenOnHome: Set<String> = emptySet()): String? {
     val names = roomsOf(devices, hiddenOnHome).filter { it.anyOn && !it.allSilent }.map { it.name } +
-        devices.filter { it.kind == DeviceKind.TV && it.state.on == true }.map { "TV" }
-    return if (names.isEmpty()) null else "On: " + names.joinToString(", ")
+        devices.filter { it.kind == DeviceKind.TV && it.state.on == true }.map { Say.Shown.tv() }
+    return if (names.isEmpty()) null else Say.Shown.onNow(names.joinToString(", "))
 }
 
 /**

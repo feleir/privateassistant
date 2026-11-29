@@ -124,6 +124,9 @@ Decisions the reviewers argued about, settled:
   24-hour or 12-hour ([Home in 12-hour](ux/proposed/90-home-clock-12-hour.png)).
 - Advanced → [News feed](ux/proposed/90-settings-news-feed-midnight.png): publishers' own feeds under their language,
   or a custom https address.
+- Privacy → [Open-source licences](ux/proposed/85-settings-licences.png): the GPL statement with where this version's
+  source is, the online sources' attributions, and every notice and licence text as plain text read from the APK, a
+  page of 300 lines at a time ([a text open](ux/proposed/85-settings-licence-gpl.png), `ui/Licences.kt`).
 - One line of help per control at most; longer explanations behind "About this". Removing a network, the TV or the
   PIN asks first.
 
