@@ -326,7 +326,7 @@ class SamsungSoundController(
     private suspend fun run(s: SamsungSound, op: SoundOp) {
         try {
             when (op) {
-                is SoundOp.Adjust -> s.adjust(op.steps)
+                is SoundOp.Adjust -> s.adjust(TvRules.samsungKeyPresses(op))
                 SoundOp.Mute -> s.pressMute()
                 is SoundOp.SetLevel ->
                     if (!s.setVolume(Math.round(op.fraction * RenderingControl.MAX_VOLUME))) {

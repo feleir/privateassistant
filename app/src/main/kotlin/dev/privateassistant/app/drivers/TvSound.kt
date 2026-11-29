@@ -239,8 +239,11 @@ class TvDuck(
 
 /** A volume or mute request, wherever it goes. */
 sealed interface SoundOp {
-    /** Key presses up (positive) or down. */
-    data class Adjust(val steps: Int) : SoundOp
+    /**
+     * Key presses up (positive) or down, on the box's scale. [requested] when a request asked for them ("turn the
+     * volume up"), not a remote-panel tap: the Samsung then presses more keys per step ([TvRules.samsungKeyPresses]).
+     */
+    data class Adjust(val steps: Int, val requested: Boolean = false) : SoundOp
     /** The mute key, which toggles; the caller decides from the reported state whether to press it. */
     data object Mute : SoundOp
     /** An exact level, 0..1. */

@@ -111,7 +111,7 @@ object TvRules {
 
     /** The volume and mute requests among the TV's commands; everything else stays with the box. */
     fun soundOp(command: Command): SoundOp? = when (command) {
-        is Command.AdjustVolume -> SoundOp.Adjust(command.steps.coerceIn(-MAX_VOLUME_STEPS, MAX_VOLUME_STEPS))
+        is Command.AdjustVolume -> SoundOp.Adjust(command.steps.coerceIn(-MAX_VOLUME_STEPS, MAX_VOLUME_STEPS), requested = true)
         is Command.SetVolume -> SoundOp.SetLevel(command.level.coerceIn(0f, 1f))
         is Command.PressKey -> if (command.longPress) null else when (command.key) {
             TvKey.VOLUME_UP -> SoundOp.Adjust(1)
@@ -123,6 +123,16 @@ object TvRules {
     }
 
     const val MAX_VOLUME_STEPS = 20
+
+    /**
+     * Samsung key presses for a requested step. Requests count steps on the box's 15-step scale (a default "up" is 3,
+     * a fifth of it); one press is 1 of the Samsung's 100, so 3 requested steps were 3 of 100 and could not be heard.
+     */
+    const val SAMSUNG_PRESSES_PER_REQUESTED_STEP = 3
+
+    /** How many Samsung volume keys [op] presses: three per requested step, one per remote-panel tap. */
+    fun samsungKeyPresses(op: SoundOp.Adjust): Int =
+        if (op.requested) op.steps * SAMSUNG_PRESSES_PER_REQUESTED_STEP else op.steps
 
     /** The TV's volume (0..1) and mute as Home and the assistant see them. */
     data class Sound(val volume: Float?, val muted: Boolean?)

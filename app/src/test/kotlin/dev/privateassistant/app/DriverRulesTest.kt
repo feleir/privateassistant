@@ -150,10 +150,23 @@ class DriverRulesTest {
         assertFalse(TvRules.shouldRestore(9, TvDuckMemory(muted = true)))
     }
 
+    /**
+     * "Turn the volume up" asks for steps on the box's 15-step scale; the Samsung has 100, so each requested step is
+     * three of its key presses there (a default "up" of 3 is 9 of 100, not an unheard 3). A remote-panel tap stays one
+     * press, like the TV's own remote.
+     */
+    @Test
+    fun aRequestedStepIsThreeSamsungKeyPressesAndAPanelTapIsOne() {
+        assertEquals(9, TvRules.samsungKeyPresses(SoundOp.Adjust(3, requested = true)))
+        assertEquals(-6, TvRules.samsungKeyPresses(SoundOp.Adjust(-2, requested = true)))
+        assertEquals(1, TvRules.samsungKeyPresses(SoundOp.Adjust(1)))
+        assertEquals(-1, TvRules.samsungKeyPresses(SoundOp.Adjust(-1)))
+    }
+
     @Test
     fun soundCommandsAreTheVolumeAndMuteOnes() {
-        assertEquals(SoundOp.Adjust(3), TvRules.soundOp(Command.AdjustVolume(3)))
-        assertEquals(SoundOp.Adjust(-20), TvRules.soundOp(Command.AdjustVolume(-50)))
+        assertEquals(SoundOp.Adjust(3, requested = true), TvRules.soundOp(Command.AdjustVolume(3)))
+        assertEquals(SoundOp.Adjust(-20, requested = true), TvRules.soundOp(Command.AdjustVolume(-50)))
         assertEquals(SoundOp.SetLevel(0.2f), TvRules.soundOp(Command.SetVolume(0.2f)))
         assertEquals(SoundOp.Adjust(1), TvRules.soundOp(Command.PressKey(TvKey.VOLUME_UP)))
         assertEquals(SoundOp.Adjust(-1), TvRules.soundOp(Command.PressKey(TvKey.VOLUME_DOWN)))
