@@ -158,3 +158,20 @@ Per category, right / wrong of the cases:
 - The scorer gives every home the built-in Goodnight and Good morning routines, while this set's 14 bedtime cases
   expect nothing. The owner decided on 29 November that a greeting runs the matching routine, so here a bedtime
   "wrong action" that runs one of those routines is the wanted answer. The cases are left as written.
+
+**Use 2: 29 November 2026.** Decided whether to ship FunctionGemma v7 (data v7) against the pinned fg-v6 (docs/MODEL-PLAN.md, "FunctionGemma
+data v7"). Data v7 held all six blind sets out: no request or earlier turn of its training, dev or targets file
+equals one of these sentences, and none matches one as a template pattern (checked after generating, case and
+punctuation normalised). Whole stack (`llmeval --rules on --format short`), command model iteration 13 in front
+(iteration 14 did not ship), fg-v6 with `--command-data 6` and fg-v7 with `--command-data 7`, three runs each
+(temperature 0.3). The scorer judges `search_tv` and `tv_status` from this round on (commit "Scorer: search_tv and
+tv_status are judged"). Only totals and per-category counts were read; no case or failure was opened, and nothing
+was changed because of them.
+
+| Right / wrong actions, runs 1–3 | fg-v6 | fg-v7 |
+|---|---|---|
+| Whole stack, all 215 | 176 / 19, 177 / 18, 175 / 20 | 166 / 23, 170 / 22, 168 / 23 |
+| … wrong on do-nothing cases (of 78) | 16, 15, 16 | 19, 19, 20 |
+| … wrong actions in `bedtime` (a Goodnight or Good morning run is the wanted answer there) | 9, 8, 8 | 10, 10, 10 |
+
+fg-v7 is not shipped: it has more wrong actions here, with or without the bedtime cases, and on sets 2–6 combined.

@@ -112,7 +112,10 @@ for split in train validation test; do
 done
 
 cd "$HERE/train"
-"$PY" generate.py --out "$WORK/data" --seed "$SEED" --scale "$SCALE" --clinc "$WORK/clinc"
+# Every blind set is held out (as requests and earlier turns) from the sentences added since iteration 14.
+HELD=""
+for f in "$HERE"/../evaluation/blind*/cases.json; do [ -f "$f" ] && HELD="$HELD $f"; done
+"$PY" generate.py --out "$WORK/data" --seed "$SEED" --scale "$SCALE" --clinc "$WORK/clinc" --held-out $HELD
 "$PY" -u train.py --data "$WORK/data" --dev "$HERE/data/dev.txt" --base "$BASE" --epochs "$EPOCHS" --lr "$LR" --seed "$SEED" --out "$WORK/run"
 "$PY" export.py --run "$WORK/run" --data "$WORK/data" --dev "$HERE/data/dev.txt" \
   --assets "$ASSETS" --fixtures "$FIXTURES"

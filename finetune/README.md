@@ -9,7 +9,8 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 ## Current (29 November 2026)
 
 - **FunctionGemma v6** is pinned (`ca91e617…c513`, int8): data v6, round 6's commands below. It replaced v4
-  (`bc604ded…0826`); v5 was trained and not shipped; v6's int4 file did not clear the bar.
+  (`bc604ded…0826`); v5 was trained and not shipped; v6's int4 file did not clear the bar. v7 (data v7, `search_tv` and
+  `tv_status`, round 6's recipe) was trained on 29 November and not shipped (docs/MODEL-PLAN.md, "FunctionGemma data v7").
 - **The talker** is `talker-v2.gguf` (`6ebaac3f…920b`): round 2 of the commands under "The talker".
 - Both are installed on the tablet by hand ([docs/TESTING.md](../docs/TESTING.md), "Installing the command tier" and
   "Installing the talker").
@@ -79,7 +80,9 @@ LiteRT-LM's built-in FunctionGemma template renders a system instruction with no
 turn, so the tablet sees exactly the trained text. Targets are written by `CompactFormat.write`, the inverse of the
 parser (round trip unit-tested over every tool).
 
-Round 6's commands (data v6); a new round renames `6` and adds any new blind set to `H`:
+Round 6's commands (data v6); a new round renames `6` and adds any new blind set to `H`. Round 7 (data v7) ran them so,
+with `evaluation/blind6/cases.json` in `H`, the targets split of the data v7 kinds, no int4 file, and `llmeval
+--command-data 6` for fg-v6 and `7` for fg-v7 (the tools each file is given, as in the app):
 
 ```
 F=~/.cache/privateassistant-finetune; V=~/.cache/privateassistant-finetune-venv/bin/python
@@ -148,6 +151,7 @@ measured on the M2:
 | v4 (27 Nov) | v4 | 24,000, 750 | 17.8 s | 3 h 42 min | 3.5–4.5 GB, 10.1 GB | shared Mac; pinned until 29 Nov |
 | v5 (28 Nov) | v5 | 24,000, 750 | 13.1 s | 2 h 44 min | 4.2–4.4 GB, 10.2 GB | not shipped |
 | v6 (29 Nov) | v6 | 24,000, 750 | 10.2 s | 2 h 7 min | 3.9–4.5 GB, 10.4 GB | **pinned** (int8, `ca91e617…c513`); int4 + KV 512 file 160.8 MB, not shipped |
+| v7 (29 Nov) | v7 | 24,000, 750 | 10.3 s | 2 h 8 min | 3.7–5.5 GB, 10.4 GB | not shipped (int8, `3b6070a6…7e40`): more wrong actions on blind sets 2–6 |
 
 The data versions held out the built-in cases and every blind set that existed: sets 1–2 for v2, 1–3 from v3, and
 the TV-names set from v5, all five from v6. Blind set 4 did not exist when v5's data was made. From v6 a held-out

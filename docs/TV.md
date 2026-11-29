@@ -106,6 +106,10 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 - "search on the tv" → `tv_on` (0.90);
 - "what's on the tv", "what's on tv" → `list_show` (0.96, 0.91): it reads the shopping list.
 
+Iteration 14 (29 November 2026) tried to teach these with training data and was not shipped: its one variant that kept
+every test set's total also stopped asking which lamp for "dim the lamp" ([NLU.md](NLU.md), iteration 14). "Search disney
+plus for frozen" opens Disney+ without searching, the same kind of grab (`EvalTest.KNOWN_GAPS`).
+
 **Still to probe on the TV** (with the owner's permission; the app's log has the remote protocol's messages under `TvController`). Write the date and the result in `tv/search.json` and here.
 1. SEARCH from the TV's home screen: what opens (Google TV's search, the Assistant, or a voice-only panel), and whether `remote_ime_show_request` or a `remote_ime_key_inject` with a new field arrives, and how soon. The panel's field is the probe: "Searching the TV for …" means a field was reported.
 2. Does the typed text land in the box, and does Enter run the search (or is `DPAD_CENTER` or the keyboard's own search key needed)?

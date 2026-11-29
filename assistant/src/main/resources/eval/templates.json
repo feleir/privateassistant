@@ -7363,5 +7363,351 @@
     }
    ]
   ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search netflix for the crown",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "the crown",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "look up planet earth on youtube",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "planet earth",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "find the bear on prime video",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "the bear",
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search the telly for bluey",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "bluey"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "can you search disney plus for frozen",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "frozen",
+      "app": "Disney+"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search for cooking videos on youtube",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "cooking videos",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "look for wildlife documentaries on the tv",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "wildlife documentaries"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "find something with tom hanks on prime",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "tom hanks",
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "do a search on the telly",
+  "expectNothing": true
+ },
+ {
+  "category": "tvsearch",
+  "say": "search the web for banana bread recipes",
+  "expectNothing": true
+ },
+ {
+  "category": "tvsearch",
+  "say": "put youtube on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's the telly showing",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what am I watching",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's playing on the tv",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "which app is open on the tv",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "is anything playing on the telly",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's on telly right now",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's on the to-do list today",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "before": [
+   "search youtube for lego videos"
+  ],
+  "say": "play the first one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "select"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "before": [
+   "search netflix for the crown"
+  ],
+  "say": "go down one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "down"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "before": [
+   "search the tv for bluey"
+  ],
+  "say": "now search youtube instead",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "bluey",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "before": [
+   "what's on the tv"
+  ],
+  "say": "pause it",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ]
  }
 ]

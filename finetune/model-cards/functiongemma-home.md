@@ -110,7 +110,9 @@ food safety, missing names (a question back) and general questions (`chat`).
   dropped). A check after generating found no request or earlier turn equal to a blind sentence.
 - **No personal data:** no recordings, no transcripts of real use, no real home's names or device lists, no
   household data of any kind. The data was generated on the developer's machine from code and word lists alone.
-- No text in the data was written by Gemma or any other model.
+- **Who wrote it:** the generator's code, its phrase templates and its word lists were written by Claude Code (an AI
+  coding agent working on the project), not by people. No model produced the data itself when it was generated, and none
+  of it is Gemma or FunctionGemma output.
 
 ## Training procedure
 
@@ -145,6 +147,12 @@ is a call whose effect on the simulated home is not acceptable. "Whole stack" pu
 - On blind set 5, 14 bedtime cases expect nothing although the scorer's home has a Goodnight routine; the project
   decided afterwards that a goodnight should run that routine, so some of the 18 "wrong actions" there are the wanted
   answer.
+- **v7, not shipped (29 November):** the next round (data v7: `search_tv`, `tv_status`, greetings without the routine,
+  refused colour wishes, undo with nothing before) was scored the same way with 626 built-in cases. Its data templates,
+  like every earlier round's, were written by Claude Code (an AI coding agent) from the tool schemas, not by people.
+  Whole stack, three runs, means: built-in 615.7 right / 0.3 wrong (this file 603.7 / 0.7), blind set 6 230.0 / 9.3
+  (204.0 / 8.7; every TV search right, 6 of 9 TV status questions), blind sets 2–5 wrong actions 45.7 (42.3). More wrong
+  actions on the blind sets, so this file stays the published one.
 - **Speed:** the previous file (same size and layout) took 0.5 s median per request on an MT8189 tablet (2× A78 +
   6× A55, CPU), load 0.5 s, process RSS about 1.9 GB with the rest of the app. This file's own tablet run is pending.
 

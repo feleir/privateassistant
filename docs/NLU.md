@@ -17,7 +17,10 @@ the command tier ([MODEL-PLAN.md](MODEL-PLAN.md)).
   wrong action in-domain and 6 on do-nothing cases.
 - **Known gaps:** unusual names ("beedrom", "cena romantica") sit near the threshold and move with every retrain; "the
   X is way brighter than the old one" and "she'd like the X a warmer white but it's fine as it is" are still acted
-  on; value corrections other than a brightness step ("no, 40") go to FunctionGemma.
+  on; value corrections other than a brightness step ("no, 40") go to FunctionGemma. Four TV requests are grabbed
+  (iteration 14, below, tried to fix them and was not shipped): "what's on the tv" and "what's on tv" read the shopping
+  list, "search for the bear on the tv" opens an app called "bear", "search on the tv" switches the TV on, and "search
+  disney plus for frozen" opens Disney+ without searching (`EvalTest.KNOWN_GAPS`).
 
 ## How it works
 
@@ -246,6 +249,42 @@ Validation 98.8% intent / 97.6% exact, dev 98.8 / 97.6; int8 and float agree on 
 | 11 | 27 Nov | lights, rooms and scenes named like the TV | TV names 13 → 27 of 27 (2 wrong actions → 0) |
 | 12 | 27 Nov | "everything except" and "the other rooms" as `other` | the "bedroom off" wrong action gone; ask-and-nothing 94 → 90 passed (passed on, not wrong) |
 | 13 | 28 Nov | remarks as `nothing`, food-safety questions as `other` | remarks dev wrong actions 12 → 2; blind set 4 138 → 140 passed |
+| 14 | 29 Nov | TV status questions and TV searches as `other` | **not shipped**: no variant kept every known-good sentence (below) |
+
+**Iteration 14 (29 November, not shipped).** Meant to send what FunctionGemma data v7 answers with `tv_status` and
+`search_tv` to it: iteration 13 reads "what's on the tv" and "what's on tv" as the shopping list (0.96, 0.91), "search for
+the bear on the tv" as opening an app called "bear" (0.94) and "search on the tv" as switching the TV on (0.90).
+`templates.TV_OTHER` (21 templates, labelled `other`: what the TV is showing or playing, which app is open, searches on
+the whole TV and in an app, a search with no words) and `TV_QUERIES` (what is searched for, never labelled) were added
+on top from their own stream (seed + 31), with plain commands of the intents they look like from another (seed + 37:
+lists read, the TV on and off, apps opened, status questions, play). No word list or rule. `generate.py --held-out`
+(train.sh passes blind sets 1–6) drops any new sentence equal to a blind request or earlier turn, case and punctuation
+aside: 2–4 a variant were dropped, unread. (The older data, iterations 7–13, has 98 sentences equal to a blind
+sentence, mostly short commands and CLINC150 lines; they are left as they were, the same for both iterations.) The
+built-in set had 22 new cases for the TV tools (626 in all). Iteration 13 on the sets, then the variants:
+
+| Variant | Change | Built-in 626 (wrong) | Hand-written 258 | Ask-nothing 99 | Near names 8 | TV names 27 | Remarks 122 (wrong) |
+|---|---|---|---|---|---|---|---|
+| iteration 13 | | 522 (1) | 243 | 94 | 8 | 27 | 119 (2) |
+| a | 900 `other`, 1,200 commands in the intents' proportions | 515 (0) | 240 | 92 | 8 | 27 | 119 (0) |
+| **b** | 600 `other`; commands: list read 400, app 400, TV on 200, off 150, status 200, play 150 | **522 (0)** | **243** | **94** | **8** | **27** | **121 (0)** |
+| c | b from streams + 41 and + 43 | 519 (1) | 243 | 91 | 7 | 27 | 121 (0) |
+| d | b with 900 lists read | 515 (1) | 241 | 93 | 8 | 27 | 118 (3) |
+| e | d from streams + 41 and + 43 | 521 (0) | 243 | 92 | 8 | 27 | 119 (2) |
+| f | b with 900 plain lights commands | 520 (1) | 245 | 93 | 8 | 27 | 118 (2) |
+| g | b from streams + 31 and + 47 | 517 (1) | 246 | 92 | 8 | 27 | 120 (0) |
+| h | f from streams + 41 and + 47 | 518 (0) | 242 | 92 | 8 | 26 | 117 (3) |
+| i | b from streams + 53 and + 59 | 522 (0) | 243 | 93 | 7 | 26 | 121 (0) |
+| j | b with 900 plain lights commands, streams + 31 and + 61 | 521 (1) | 243 | 91 | 7 | 27 | 119 (1) |
+
+Only b held every total, and it fixed all three misroutes on dev phrasing on a dev list written for
+it: all 20 status and search wordings, the three misroutes among them, reached FunctionGemma; "what's on the shopping list", "put netflix on", "turn on the tv"
+stayed). It was discarded by the rule above: "dim the lamp" no longer asks which lamp (`AskAndNothingTest`), and "what's
+on the shopping list" and "what's on the grocery list" went to FunctionGemma instead of reading the list (five other
+built-in sentences moved the other way). As in iteration 13, what moved was mostly the confidence on names and slots,
+which changes with every retrain. The generator keeps the templates with both counts at 0 (`TV_OTHER_COUNT`,
+`TV_POSITIVES`), which gives iteration 13's data exactly (90,665 sentences), and records b's settings for the next try.
+Variants b to j were trained with 2–3 CPU threads each, two or three at once.
 
 **Iteration 13.** `templates.REMARKS` (25 templates, labelled `nothing`): observations that say when or how often
 ("the X gets so bright after lunch"), tags and questions ("why is the X always so dim"), other people's wishes
