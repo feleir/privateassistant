@@ -49,6 +49,11 @@ class TvSearchProbe {
     private val pauseMs = args.getString("pause")?.toLongOrNull() ?: 6_000
     private val captureMs = args.getString("capture")?.toLongOrNull() ?: 6_000
     private val pollMs = args.getString("poll")?.toLongOrNull() ?: 12_000
+    /**
+     * `-e script "KEY,wait:1500,text:probe,link:https://…,app:Netflix,long:SEARCH"`: run only these steps, in order,
+     * logging what the box sends after each (KEY is a [KeyCode] name). Without it the full probe runs.
+     */
+    private val script = args.getString("script")
 
     private val t0 = SystemClock.elapsedRealtime()
     private val lines = ArrayList<String>()
@@ -108,7 +113,7 @@ class TvSearchProbe {
         remote.inboundListener = ::onInbound
         remote.logger = { line -> if (!line.startsWith("Received: ")) report("  lib: ${compact(line)}") }
         try {
-            runSteps()
+            if (script != null) runScript(script) else runSteps()
         } finally {
             currentStep = "end"
             runCatching { remote.sendKey(KeyCode.HOME) }
@@ -229,6 +234,29 @@ class TvSearchProbe {
     }
 
     /** One step: [look] says what to watch on the TV; [block] sends and captures; then a pause. */
+    /** The `-e script` steps; `;` separates them too, since `,` may appear in a link. */
+    private suspend fun runScript(script: String) {
+        val tokens = script.split(";").flatMap { if (it.contains("://")) listOf(it) else it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+        report("SCRIPT: ${tokens.size} steps; start app=${remote.currentApp.value}")
+        tokens.forEachIndexed { i, t ->
+            currentStep = "s${i + 1}"
+            val from = received.size
+            val fieldsBefore = remote.textFieldsFocused.value
+            when {
+                t.startsWith("wait:") -> { report("  [${currentStep}] wait ${t.removePrefix("wait:")} ms"); delay(t.removePrefix("wait:").toLong()) }
+                t.startsWith("text:") -> { report("  [${currentStep}] sendText(\"${t.removePrefix("text:")}\")"); remote.sendText(t.removePrefix("text:")); delay(1_500) }
+                t.startsWith("link:") -> { report("  [${currentStep}] app link ${t.removePrefix("link:")}"); remote.launchApp(t.removePrefix("link:")); delay(1_500) }
+                t.startsWith("app:") -> { report("  [${currentStep}] the app's open-app path for ${t.removePrefix("app:")}"); graph.tv.execute(TvController.DEVICE_ID, Command.LaunchApp(t.removePrefix("app:"))); delay(1_500) }
+                t.startsWith("long:") -> { val k = KeyCode.valueOf(t.removePrefix("long:")); report("  [${currentStep}] long press ${k.name}"); remote.longPress(k, 1_000); delay(1_500) }
+                else -> { val k = KeyCode.valueOf(t); press(k); delay(1_200) }
+            }
+            val got = received.drop(from).joinToString(", ") { it.type + (it.app?.let { a -> "($a)" } ?: "") }.ifEmpty { "nothing" }
+            report("  [${currentStep}] -> received: $got; app=${remote.currentApp.value}; fields +${remote.textFieldsFocused.value - fieldsBefore}")
+        }
+        report("SCRIPT done; leaving the TV as it is for 8 s before HOME")
+        delay(8_000)
+    }
+
     private suspend fun step(id: String, what: String, look: String, block: suspend () -> Unit) {
         currentStep = id
         val fieldsBefore = remote.textFieldsFocused.value
