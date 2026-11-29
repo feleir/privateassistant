@@ -24,6 +24,15 @@ export ANDROID_HOME=~/Library/Android/sdk
 - The screenshot tests re-render every PNG in `docs/ux/proposed/`. Restore the ones a change did not mean to alter:
   `git checkout -- docs/ux/proposed && git clean -fq docs/ux/proposed`, then keep only the intended ones.
 
+**Shared fakes.** The app's JVM tests share their fakes in `app/src/test/kotlin/dev/privateassistant/app/testing/`
+rather than each keeping a copy. `FakeDriver` stands in for Casambi or the TV: it holds its devices in memory, logs
+every command, and with `applies`, `failing` or `ignoring` acts as lights that obey, fail or never report, so no light
+command leaves a test. `readyTablet(graph) { … }` puts the test tablet in the state a household has after the
+first-run steps (permissions granted, the voice models shown as installed, onboarding done) and applies the test's own
+settings on top. The app under test is `TestApp`, whose graph is built with `TestApp.OPTIONS`: the drivers are added
+to the home but never started, and it is offline. A test that builds an `AppGraph` of its own passes
+`TestApp.OPTIONS` too, so no driver is ever started and nothing on the network is reached.
+
 ### The demo video
 
 `docs/media/demo.mp4` and its preview `docs/media/demo-preview.gif` (in the README) are made from the tests, not
