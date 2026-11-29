@@ -132,3 +132,19 @@ failure was opened. Data v6 held this set out, so all 208 are clean for v6.
 | … wrong on do-nothing cases | 10 of 75 | 7 of 75 | 9 of 75 |
 
 fg-v4's 11 here against 12 on 28 November is the sampler (temperature 0.3, as in the app).
+
+**Use 4: 29 November 2026.** Decided whether to ship FunctionGemma v7 (data v7) against the pinned fg-v6 (docs/MODEL-PLAN.md, "FunctionGemma
+data v7"). Data v7 held all six blind sets out: no request or earlier turn of its training, dev or targets file
+equals one of these sentences, and none matches one as a template pattern (checked after generating, case and
+punctuation normalised). Whole stack (`llmeval --rules on --format short`), command model iteration 13 in front
+(iteration 14 did not ship), fg-v6 with `--command-data 6` and fg-v7 with `--command-data 7`, three runs each
+(temperature 0.3). The scorer judges `search_tv` and `tv_status` from this round on (commit "Scorer: search_tv and
+tv_status are judged"). Only totals and per-category counts were read; no case or failure was opened, and nothing
+was changed because of them.
+
+| Right / wrong actions, runs 1–3 | fg-v6 | fg-v7 |
+|---|---|---|
+| Whole stack, all 208 | 175 / 11, 175 / 11, 179 / 9 | 170 / 9, 172 / 9, 171 / 8 |
+| … wrong on do-nothing cases (of 75) | 9, 9, 7 | 7, 7, 6 |
+
+Sets 2+3+4+5 combined: fg-v6 43, 42, 42 wrong actions, fg-v7 45, 46, 46; that part of data v7's bar failed, and fg-v7 is not shipped.

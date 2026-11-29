@@ -517,4 +517,45 @@ abstract class Phrases(protected val draw: Draw) {
     abstract val thenBread: List<String>
     abstract val timeQuestion: String
     abstract fun thanksThen(opener: String, rest: String): String
+
+    // ---- data v7: search on the TV, what's on it ------------------------------------------------------
+
+    /** What is searched for on the TV: titles, names and topics, as said (lower case); `search_tv`'s `query`. */
+    abstract val tvQueries: List<String>
+    /** A search of the whole TV for [q] (the query as said). */
+    abstract fun searchWholeTv(q: String): List<String>
+    /** A search in the app [app] (as said) for [q]. */
+    abstract fun searchInApp(app: String, q: String): List<String>
+    /** A search with no words, of the whole TV, and of [app] (as said): asked back with [tvSearchWhat]. */
+    abstract val searchNoWords: List<String>
+    abstract fun searchAppNoWords(app: String): List<String>
+    /** `search_tv`'s own question for a search with no words (`tv_search.what`). */
+    abstract val tvSearchWhat: String
+    /** A search in an app the home does not have. */
+    abstract fun searchMissingApp(app: String, q: String): List<String>
+    /** What the TV is doing: `tv_status`, never a key. */
+    abstract val tvStatusQuestions: List<String>
+    /** An earlier search, as the app passes it: the request and the tool's sentence. [app] null: the whole TV. */
+    abstract fun searchEarlier(q: String, app: String?): LlmExchange
+    /** After a search: the TV key ([dev.privateassistant.core.TvTool]'s action) and the request. "Play it" is OK. */
+    abstract val afterSearchKeys: List<Pair<String, String>>
+    /** After a search: the same words in another app ([app] as said), and a new search ([q]) in the same place. */
+    abstract fun searchInstead(app: String): List<String>
+    abstract fun searchAgain(q: String): List<String>
+    /** An earlier "what's on the TV" and what it said ([app] is the app showing). */
+    abstract fun statusEarlier(app: String): LlmExchange
+    /** After a status question: a TV action and the request ("pause it"). */
+    abstract val afterStatusKeys: List<Pair<String, String>>
+    /** Near misses: a list read ("shopping" or "todo") and the request; an app opened ([app] as said). */
+    abstract val listNearMisses: List<Pair<String?, String>>
+    abstract fun openAppNearMisses(app: String): List<String>
+    /** Searches that are not on the TV: the web (`chat`), and things in the house or on a phone (`none`). */
+    abstract fun webSearches(q: String): List<String>
+    abstract val houseSearches: List<String>
+    /** Talk about searching or watching that asks for nothing. */
+    abstract fun searchRemarks(q: String, app: String): List<String>
+    /** A wish someone else had, with a white tone or a colour, that the speaker turned down: nothing. */
+    abstract fun refusedTone(target: String, who: String): List<String>
+    /** "Undo" with nothing before it. */
+    abstract val undoAlone: List<String>
 }

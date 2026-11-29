@@ -729,6 +729,48 @@ REMARKS = [
     (1, "(the |)<X> (is|was) so (loud|noisy|slow|hot)"),
 ]
 
+# "Other" too, generated on top from their own random stream (generate.py, TV_OTHER_COUNT) for iteration 14: questions
+# about what the TV is doing and searches on the TV, which FunctionGemma answers with `tv_status` and `search_tv` from
+# data v7 (docs/TV.md, "Search on the TV, and what's on it"). Iteration 13 read "what's on the tv" as the shopping list
+# (the list templates' optional "list"), "search for the bear on the tv" as opening an app called "bear", and "search on
+# the tv" as switching it on. <Q> is what is searched for: a title, a name or a topic, never labelled. Questions about
+# the lights stay `home_status`, and "is the tv on" with it; "put netflix on" stays `tv_open_app`.
+TV_OTHER = [
+    # What the TV is doing.
+    (4, "<PRE> (whats|what's|what is) on (the |)[TV] (right now|at the moment|now|tonight|this evening|)"),
+    (2, "<PRE> (whats|what's|what is) (playing|showing) (on the [TV]|on [TV]|right now|at the moment|)"),
+    (2, "<PRE> what (is|s|'s) the [TV] (showing|playing|doing|on) (right now|at the moment|now|)"),
+    (2, "<PRE> what (am i|are we|are the kids|is everyone|is she|is he) watching (right now|at the moment|on the [TV]|)"),
+    (2, "<PRE> (which|what) (app|channel|show|programme|program|film|movie|episode) is (on|playing|open|showing|this) (on the [TV]|right now|at the moment|)"),
+    (1, "<PRE> is (anything|something) (playing|on|showing) (on the [TV]|right now|)"),
+    (1, "<PRE> is the [TV] (playing anything|paused|showing anything|doing anything|still playing|playing)"),
+    (1, "<PRE> (tell me|can you tell me|do you know) what(s| is|'s) (on|playing|showing) (on the [TV]|on [TV]|)"),
+    (1, "<PRE> (whats|what's|what is) the [TV] (up to|showing us|on about)"),
+    # Searches on the TV, in an app or the whole TV.
+    (3, "<PRE> (search|look|search for|look for|look up|find) <Q> on (the |)[TV] " + PLS),
+    (3, "<PRE> search (the |)[TV] for <Q> " + PLS),
+    (3, "<PRE> (search|search on|search in|look on|look in) [A] for <Q> " + PLS),
+    (3, "<PRE> (find|look up|look for|search for) <Q> (on|in) [A] " + PLS),
+    (1, "<PRE> (open|go to|launch|put on) [A] and (search|look) for <Q>"),
+    (2, "<PRE> (search|look) for <Q> (on the [TV]|on [A]|in [A]|)"),
+    (2, "<PRE> (search|do a search|start a search|open (the |)search|open the search|bring up (the |)search) (on|in) (the |)[TV] " + PLS),
+    (1, "<PRE> search (the |)[TV] (please|)"),
+    (1, "<PRE> (find|show) me (films|movies|shows|programmes|something|anything|episodes) (with|about|starring|by) <Q> (on the [TV]|on [A]|)"),
+    (1, "<PRE> (type|put|enter) <Q> (in|into) the (search|search box|search bar) (on the [TV]|)"),
+    (1, "<PRE> (can you |)(find|search for|look for) <Q> (for me |)on (netflix|youtube|the [TV]|[A])"),
+    (1, "<PRE> play <Q> on [A]"),
+]
+# What is searched for (<Q>): titles, names and topics, none of them an app or a light.
+TV_QUERIES = """the bear|stranger things|the crown|bluey|peppa pig|the office|friends|breaking bad|planet earth|david attenborough|
+cat videos|cooking videos|football highlights|taylor swift|baking shows|christmas films|horror movies|a comedy|comedies|
+the last of us|squid game|wednesday|the great british bake off|match of the day|yoga for beginners|lofi music|
+true crime documentaries|tom hanks|studio ghibli|spirited away|the lion king|frozen|dune|oppenheimer|succession|the simpsons|
+top gear|gardeners world|cartoons|nature documentaries|jazz concerts|how to fix a tap|lego videos|minecraft|dinosaurs|
+f1 highlights|wimbledon|bridgerton|the witcher|doctor who|line of duty|mr bean|paw patrol|sherlock|the mandalorian|
+severance|ted lasso|gilmore girls|attack on titan|one piece|harry potter|star wars|marvel films|keanu reeves|
+meryl streep|world cup goals|kids films|bedtime stories|piano music|rain sounds|the masked singer|love island|
+the traitors|downton abbey|the boys|house of the dragon|slow horses|dogs|space documentaries""".replace("\n", "").split("|")
+
 # Openers of a correction: "no, I meant the bedroom".
 OOPS = ["no", "no", "nope", "no no", "sorry", "oops", "whoops", "actually", "wait", "hang on", "no sorry", "sorry no",
         "my mistake", "my bad", "no wait", "ah no"]

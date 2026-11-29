@@ -128,4 +128,54 @@ Pass this `cases.json` to the data generator as held out with the other sets, so
 
 Record each use here with the date, the decision it served and only the totals read, as for blind sets 4 and 5.
 
-None yet. (The load check of 29 November 2026 above is not a use: it decided nothing.)
+**Use 1: 29 November 2026.** Decided whether to ship FunctionGemma v7 (data v7) against the pinned fg-v6 (docs/MODEL-PLAN.md, "FunctionGemma
+data v7"). Data v7 held all six blind sets out: no request or earlier turn of its training, dev or targets file
+equals one of these sentences, and none matches one as a template pattern (checked after generating, case and
+punctuation normalised). Whole stack (`llmeval --rules on --format short`), command model iteration 13 in front
+(iteration 14 did not ship), fg-v6 with `--command-data 6` and fg-v7 with `--command-data 7`, three runs each
+(temperature 0.3). The scorer judges `search_tv` and `tv_status` from this round on (commit "Scorer: search_tv and
+tv_status are judged"). Only totals and per-category counts were read; no case or failure was opened, and nothing
+was changed because of them.
+
+| Right / wrong actions, runs 1–3 | fg-v6 | fg-v7 |
+|---|---|---|
+| Whole stack, all 259 | 203 / 9, 205 / 8, 204 / 9 | 230 / 9, 231 / 10, 229 / 9 |
+| … wrong on do-nothing cases (of 83) | 7, 6, 7 | 7, 8, 8 |
+
+Per category, right / wrong of the cases, runs 1–3:
+
+| Category | Cases | fg-v6 | fg-v7 |
+|---|---|---|---|
+| lights | 18 | 16 / 0, 16 / 0, 16 / 0 | 16 / 0, 16 / 0, 16 / 0 |
+| except | 6 | 0 / 1, 0 / 1, 0 / 1 | 0 / 1, 0 / 1, 0 / 0 |
+| tvnames | 8 | 6 / 1, 6 / 1, 6 / 1 | 6 / 1, 6 / 1, 6 / 1 |
+| scenes | 7 | 7 / 0, 7 / 0, 7 / 0 | 7 / 0, 7 / 0, 7 / 0 |
+| tv | 14 | 14 / 0, 14 / 0, 14 / 0 | 14 / 0, 14 / 0, 14 / 0 |
+| tvapps | 8 | 7 / 0, 7 / 0, 7 / 0 | 7 / 0, 7 / 0, 7 / 0 |
+| tvsearch | 18 | 0 / 0, 0 / 0, 0 / 0 | 18 / 0, 18 / 0, 18 / 0 |
+| tvstatus | 9 | 3 / 0, 3 / 0, 3 / 0 | 6 / 0, 6 / 0, 6 / 0 |
+| nearmiss | 11 | 11 / 0, 11 / 0, 11 / 0 | 10 / 1, 10 / 1, 10 / 1 |
+| tvfollowup | 8 | 3 / 0, 3 / 0, 3 / 0 | 7 / 0, 7 / 0, 7 / 0 |
+| timers | 6 | 5 / 0, 5 / 0, 5 / 0 | 5 / 0, 6 / 0, 5 / 0 |
+| alarms | 6 | 6 / 0, 6 / 0, 6 / 0 | 6 / 0, 6 / 0, 6 / 0 |
+| reminders | 6 | 6 / 0, 6 / 0, 6 / 0 | 6 / 0, 6 / 0, 6 / 0 |
+| lists | 7 | 6 / 0, 6 / 0, 6 / 0 | 7 / 0, 7 / 0, 7 / 0 |
+| info | 7 | 7 / 0, 7 / 0, 7 / 0 | 7 / 0, 7 / 0, 7 / 0 |
+| kitchen | 8 | 7 / 0, 7 / 0, 7 / 0 | 7 / 0, 8 / 0, 8 / 0 |
+| foodsafety | 13 | 13 / 0, 13 / 0, 13 / 0 | 12 / 0, 12 / 0, 12 / 0 |
+| routines | 9 | 8 / 0, 8 / 0, 8 / 0 | 8 / 0, 8 / 0, 8 / 0 |
+| followup | 8 | 8 / 0, 8 / 0, 8 / 0 | 8 / 0, 8 / 0, 8 / 0 |
+| noisy | 8 | 5 / 0, 6 / 0, 6 / 0 | 7 / 0, 7 / 0, 6 / 0 |
+| bedtime | 10 | 8 / 2, 8 / 2, 8 / 2 | 9 / 1, 9 / 1, 9 / 1 |
+| remarks | 10 | 10 / 0, 10 / 0, 10 / 0 | 10 / 0, 10 / 0, 10 / 0 |
+| refused | 6 | 6 / 0, 6 / 0, 6 / 0 | 6 / 0, 6 / 0, 6 / 0 |
+| absent | 9 | 9 / 0, 9 / 0, 8 / 1 | 9 / 0, 9 / 0, 9 / 0 |
+| schema | 4 | 1 / 3, 2 / 2, 2 / 2 | 2 / 2, 1 / 3, 1 / 3 |
+| negative | 12 | 11 / 0, 11 / 0, 11 / 0 | 11 / 0, 11 / 0, 11 / 0 |
+| ack | 6 | 6 / 0, 6 / 0, 6 / 0 | 6 / 0, 6 / 0, 6 / 0 |
+| ambiguous | 17 | 14 / 2, 14 / 2, 14 / 2 | 13 / 3, 13 / 3, 13 / 3 |
+
+- fg-v7 is not shipped: it is right far more often here (230.0 against 204.0 on average) and passes the `tvsearch` and `tvstatus` part of the bar (18 of 18, 6 of 9), but it has more wrong actions here (9.3 against 8.7 on average) and on blind sets 2–5 combined.
+- The scorer gives this home's TV a 50 ms wait for an app to come to the front instead of the tool's 8 s: the stand-in TV never reports one, so the commands sent are the same.
+
+(The load check of 29 November 2026 above is not a use: it decided nothing.)

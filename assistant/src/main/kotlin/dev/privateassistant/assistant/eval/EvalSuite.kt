@@ -49,6 +49,9 @@ data class EvalCase(
 
 object EvalSuite {
     private val json = Json { ignoreUnknownKeys = true }
+    /** Templates that need a TV: skipped in a home without one. */
+    private val TV_CATEGORIES = setOf("tv", "tvsearch", "tvstatus")
+    private val TV_TOOLS = setOf("control_tv", "open_tv_app", "search_tv", "tv_status")
     private val PLACEHOLDER = Regex("\\{(room2|room|light|group|scene)\\}") // Both braces escaped: Android's ICU regex rejects a bare "}".
 
 
@@ -86,7 +89,7 @@ object EvalSuite {
         val out = ArrayList<EvalCase>()
         for (t in templates) {
             val tools = t.expect.flatten().map { it.tool }
-            if (!hasTv && (t.category == "tv" || tools.any { it == "control_tv" || it == "open_tv_app" })) continue
+            if (!hasTv && (t.category in TV_CATEGORIES || tools.any { it in TV_TOOLS })) continue
             if (!hasLights && (tools.any { it == "control_lights" } || t.expectRestored)) continue
             val texts = listOf(t.say) + t.before
             val keys = texts.flatMap { s -> PLACEHOLDER.findAll(s).map { it.groupValues[1] } }.distinct()

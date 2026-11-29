@@ -14,10 +14,11 @@ import argparse
 import json
 import os
 import random
+import re
 
 import names as N
 from grammar import render
-from templates import CHAT, DEVICE_SCENES, EXCEPT_OTHER, FOOD_SAFETY_OTHER, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, REMARKS, VOCATIVES
+from templates import CHAT, DEVICE_SCENES, EXCEPT_OTHER, FOOD_SAFETY_OTHER, INTENTS, NEG, NOTHING, OOPS, OTHER, OTHER_DEVICES, PEOPLE_TO_ASK, POST, PRE, QUESTIONS, REMARKS, TV_OTHER, TV_QUERIES, VOCATIVES
 
 # How many sentences each intent gets, relative to the template weights inside it.
 COUNTS = {
@@ -50,6 +51,16 @@ REMARK_POSITIVE_COUNT = 1500
 REMARK_POSITIVE_INTENTS = ["lights_on", "lights_off", "lights_brighter", "lights_dimmer", "lights_color", "scene_activate",
                            "tv_on", "tv_off", "tv_pause", "tv_volume_up", "tv_volume_down"]
 NOTHING_GENERATED = 3200
+# Questions about what the TV is doing and searches on it (templates.TV_OTHER), to be added on top as `other` (FunctionGemma
+# data v7's tv_status and search_tv), with plain commands they look like (lists read, the TV on, apps opened, status
+# questions) from another stream of their own, as iteration 13 did for its remarks. Off (0 and empty): the shipped
+# iteration 13's data exactly. Tried for iteration 14 on 29 November 2026 and not shipped (docs/NLU.md, iteration 14):
+# with TV_OTHER_COUNT = 600 and TV_POSITIVES = {"list_show": 400, "tv_on": 200, "tv_off": 150, "tv_open_app": 400,
+# "home_status": 200, "tv_play": 150} (variant b) the three TV misroutes were fixed and every set's total held, but
+# "dim the lamp" stopped asking which lamp. TV_SEEDS are the two streams' offsets from the seed.
+TV_OTHER_COUNT = 0
+TV_POSITIVES = {}
+TV_SEEDS = (31, 37)
 
 # Intents whose words are never labelled. "Nothing", "ask" and corrections keep their labels even
 # though the app does not use them: a name is tagged the same way whatever the sentence asks, which
@@ -462,7 +473,7 @@ def clinc(path, splits, r, limit):
     return out
 
 
-def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
+def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit, held_out_sentences=frozenset()):
     random.seed(seed)  # names.number_words uses the module-level generator
     r = random.Random(seed)
     gens = make_gens(Pools(held_out))
@@ -521,7 +532,53 @@ def build(seed, held_out, scale, clinc_dir, clinc_splits, clinc_limit):
                 continue
             seen.add(key)
             unique.insert(pr.randrange(len(unique) + 1), d)
+    tv_streams(seed, gens, scale, seen, unique, held_out_sentences)
     return unique
+
+
+def normalise(text):
+    """As llmeval's TrainingData.normalise: lower case, letters and digits, single spaces."""
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", text.lower()).split())
+
+
+def load_held_out(paths):
+    """Every request and earlier turn of the evaluation case files given (the blind sets), normalised."""
+    out = set()
+    for path in paths:
+        with open(path) as f:
+            for case in json.load(f):
+                for said in [case.get("say", "")] + list(case.get("before", [])):
+                    if said:
+                        out.add(normalise(said))
+    return out
+
+
+HELD_OUT_DROPPED = {"tv": 0}
+
+
+def tv_streams(seed, gens, scale, seen, unique, held_out_sentences):
+    """Iteration 14's sentences, each stream from its own generator, inserted like the others. A sentence equal to a
+    held-out one (the blind sets, case and punctuation aside) is dropped and counted, never looked at."""
+    named = dict(gens, Q=lambda rng: rng.choice(TV_QUERIES))
+
+    def add(rows, rng):
+        for d in rows:
+            text = " ".join(d["words"])
+            key = text.lower()
+            if key in seen:
+                continue
+            if normalise(text) in held_out_sentences:
+                HELD_OUT_DROPPED["tv"] += 1
+                continue
+            seen.add(key)
+            unique.insert(rng.randrange(len(unique) + 1), d)
+
+    tr = random.Random(seed + TV_SEEDS[0])
+    add(sample("other", TV_OTHER, int(TV_OTHER_COUNT * scale), tr, named), tr)
+    qr = random.Random(seed + TV_SEEDS[1])
+    for intent, count in TV_POSITIVES.items():
+        n = int(count * scale)
+        add(sample(intent, INTENTS[intent], n, qr, gens), qr)
 
 
 # Rooms, groups and scenes named after a device in them (names.DEVICE_NAMES; the owner's "TV"): lights requests
@@ -558,10 +615,12 @@ def main():
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--clinc", default=None, help="folder with CLINC150 'plus' parquet files")
+    ap.add_argument("--held-out", nargs="*", default=[], help="evaluation case files (the blind sets): no new sentence may equal one")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
-    train = build(args.seed, False, args.scale, args.clinc, ["train", "validation"], 12000)
-    val = build(args.seed + 1000, True, args.scale * 0.12, args.clinc, ["test"], 1500)
+    held = load_held_out(args.held_out)
+    train = build(args.seed, False, args.scale, args.clinc, ["train", "validation"], 12000, held)
+    val = build(args.seed + 1000, True, args.scale * 0.12, args.clinc, ["test"], 1500, held)
     train_keys = {" ".join(d["words"]).lower() for d in train}
     val = [d for d in val if " ".join(d["words"]).lower() not in train_keys]
     for name, rows in (("train", train), ("val", val)):
@@ -572,6 +631,9 @@ def main():
     for d in train:
         counts[d["intent"]] = counts.get(d["intent"], 0) + 1
     print(f"train {len(train)}, val {len(val)}")
+    every = [normalise(" ".join(d["words"])) for d in train + val]
+    print(f"held out: {len(held)} sentences; iteration 14's sentences dropped as equal to one: {HELD_OUT_DROPPED['tv']}; "
+          f"any training or validation sentence equal to one: {sum(1 for x in every if x in held)}")
     print(" ".join(f"{k}={v}" for k, v in sorted(counts.items())))
 
 
