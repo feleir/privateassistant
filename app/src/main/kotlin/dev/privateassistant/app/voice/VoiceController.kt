@@ -25,6 +25,7 @@ import dev.privateassistant.app.voice.pipeline.WakeCatchUp
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.TapTake
+import dev.privateassistant.app.voice.pipeline.TeachTakes
 import dev.privateassistant.app.voice.pipeline.MicNeed
 import dev.privateassistant.app.voice.pipeline.MicRunner
 import dev.privateassistant.app.voice.pipeline.PreRoll
@@ -37,7 +38,6 @@ import dev.privateassistant.assistant.Hypothesis
 import dev.privateassistant.app.voice.wake.PersonalWakeStore
 import dev.privateassistant.app.voice.wake.WakeKeywords
 import dev.privateassistant.core.WakePhraseTokenizer
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -214,15 +214,9 @@ class VoiceController(
         },
     )
 
-    // Teaching the wake phrase (Settings → Voice → Teach it your voice): while true the microphone stays on but the
+    // Teaching the wake phrase (Settings → Voice → Teach it your voice): while teaching the microphone stays on but the
     // wake phrase is not listened for, and [recordTake] gets one utterance from the same audio the detector hears.
-    @Volatile private var teaching = false
-    @Volatile private var take: CompletableDeferred<FloatArray?>? = null
-    // A second tap on the teaching screen: the take in progress ends with what was said (TapTake).
-    @Volatile private var finishTakeWanted = false
-    // Teaching from where you stand (CuedTake): when the cue tone began, and the first moment after it that may be in the
-    // take (System.nanoTime). Null for a take started by a tap. Set before [take], so the loop reads the pair that goes with it.
-    @Volatile private var takeCue: Pair<Long, Long>? = null
+    private val takes = TeachTakes()
 
     // Phase changes come from the main and microphone threads; the lock keeps the phase and the
     // listening hook's true/false calls in the same order.
@@ -647,13 +641,12 @@ class VoiceController(
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
             // A follow-up window: the same voice detection, with FollowUp.WINDOW_MS to start speaking.
             val followUpSession = ListeningSession(vad, noSpeechMs = FollowUp.WINDOW_MS, maxMs = MAX_UTTERANCE_MS)
-            // A take for teaching, started by a tap with a short pre-roll: the same voice detection, and short.
-            val tapTake = TapTake(vad, noSpeechMs = TAKE_NO_SPEECH_MS, maxMs = TAKE_MAX_MS)
-            // A take started by a cue tone (teaching from where you stand): the same voice detection and cut, the tone left out.
-            val cuedTake = CuedTake(vad)
-            var cued = false
-            var taking: CompletableDeferred<FloatArray?>? = null
-            var wasTeaching = false
+            // Takes for teaching, started by a tap or a cue tone: the same voice detection, and short.
+            val teach = takes.loop(
+                wake, vad,
+                hearing = { samples -> _state.update { it.copy(level = loudness(samples)) } },
+                ended = { _state.update { it.copy(level = 0f) } },
+            )
             // The larger Moonshine model is used when the owner has chosen to download it (the pack's optional recogniser),
             // or another recogniser when chosen in Settings → Voice → Speech and installed (docs/SPEECH.md).
             val recogniser = packModels.recogniser(s.offlineSpeech, models::isReady)
@@ -888,19 +881,10 @@ class VoiceController(
                     if (phase == VoicePhase.SPEAKING) beginFollowUp()
                 }
                 val wakeOn = settings.value.wakeWordEnabled
-                val teachingNow = teaching
-                if (teachingNow != wasTeaching) {
-                    wasTeaching = teachingNow
-                    // Nothing heard while teaching may count towards a wake afterwards.
-                    wake.reset()
+                val teachingNow = teach.teachingNow {
+                    // Nothing heard while teaching may count towards a wake afterwards (the spotter is reset too).
                     catchUpLive = false
                     ring.clear()
-                    tapTake.reset()
-                    cuedTake.reset()
-                    if (!teachingNow) {
-                        taking?.complete(null)
-                        taking = null
-                    }
                 }
                 // While the tablet talks with "Let me interrupt it" on: for someone talking over it ("By speaking") and the
                 // wake phrase at the stricter bar (when it is on), never for the recogniser.
@@ -967,33 +951,7 @@ class VoiceController(
                         }
                     }
                     VoicePhase.IDLE -> if (teachingNow) {
-                        if (taking == null) take?.let { wanted ->
-                            taking = wanted
-                            val cue = takeCue
-                            cued = cue != null
-                            if (cue != null) cuedTake.start(cueStartsAt = cue.first, notBefore = cue.second) else tapTake.start(System.currentTimeMillis())
-                        }
-                        val current = taking
-                        if (current == null) {
-                            // Waiting for the tap or the cue: only the pre-roll is kept.
-                            tapTake.idle(samples)
-                            cuedTake.idle(samples, readAt)
-                        } else {
-                            _state.update { it.copy(level = loudness(samples)) }
-                            val finish = finishTakeWanted
-                            if (finish) finishTakeWanted = false
-                            val result = if (cued) cuedTake.accept(samples, readAt) else tapTake.accept(samples, System.currentTimeMillis(), finish)
-                            when (result) {
-                                ListenResult.Continue -> {}
-                                ListenResult.NoSpeech -> current.complete(null)
-                                is ListenResult.Utterance -> current.complete(result.audio)
-                            }
-                            if (current.isCompleted) {
-                                taking = null
-                                if (take === current) take = null
-                                _state.update { it.copy(level = 0f) }
-                            }
-                        }
+                        teach.hear(samples, readAt)
                     } else {
                         ring.write(samples)
                         if (!catchUpLive) {
@@ -1042,7 +1000,7 @@ class VoiceController(
             }
         } finally {
             // A take in progress ends with the loop (stop, restart); the teaching screen asks again.
-            take?.complete(null)
+            takes.cancel()
             // The callback, the recorder, the spotters (unhooked from the barge-in listeners first), the voice detectors and
             // the recogniser, in that order (MicParts).
             res.close()
@@ -1057,20 +1015,16 @@ class VoiceController(
      * not listened for until [endTeaching]. False when voice cannot run (no permission or models).
      */
     fun beginTeaching(): Boolean {
-        teaching = true
+        takes.teaching = true
         if (!running) start()
-        if (!running) teaching = false
+        if (!running) takes.teaching = false
         return running
     }
 
     /** True while teaching and the loop that records the takes is running. */
-    val recordingTakes: Boolean get() = teaching && running
+    val recordingTakes: Boolean get() = takes.teaching && running
 
-    fun endTeaching() {
-        teaching = false
-        take?.complete(null)
-        take = null
-    }
+    fun endTeaching() = takes.end()
 
     /**
      * Records one take while teaching, from now (the tap) with a short pre-roll ([TapTake]) until the speaker pauses or
@@ -1087,24 +1041,17 @@ class VoiceController(
     suspend fun recordCuedTake(cueStartsAt: Long, notBefore: Long): FloatArray? = takeFrom(cueStartsAt to notBefore)
 
     private suspend fun takeFrom(cue: Pair<Long, Long>?): FloatArray? {
-        if (!teaching || !running) return null
-        finishTakeWanted = false
-        val wanted = CompletableDeferred<FloatArray?>()
-        take?.complete(null)
-        takeCue = cue
-        take = wanted
-        return wanted.await()
+        if (!takes.teaching || !running) return null
+        return takes.record(cue)
     }
 
     /** The second tap: the take being recorded ends now with what was said ([recordTake] returns it). */
     fun finishTake() {
-        if (take != null) finishTakeWanted = true
+        takes.finish()
     }
 
     /** Ends the take being recorded, if any: [recordTake] returns null (the screen asked to say one again or skip). */
-    fun cancelTake() {
-        take?.complete(null)
-    }
+    fun cancelTake() = takes.cancel()
 
     companion object {
         private const val TAG = "Voice"
@@ -1122,12 +1069,10 @@ class VoiceController(
         /** How long after the fence a follow-up window waits for audio from after it before opening anyway. */
         private const val FENCE_WAIT_NS = 700_000_000L
 
-        // ---- Listening for a request, and takes for teaching
+        // ---- Listening for a request (takes for teaching: TeachTakes)
 
         private const val NO_SPEECH_MS = 6000L
         private const val MAX_UTTERANCE_MS = 15000L
-        private const val TAKE_NO_SPEECH_MS = 8000L
-        private const val TAKE_MAX_MS = 10_000L
 
         // ---- The answer on screen
 
