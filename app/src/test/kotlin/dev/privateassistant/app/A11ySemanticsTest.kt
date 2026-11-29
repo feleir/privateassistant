@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -21,7 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.FakeDriver
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeTheme
 import dev.privateassistant.app.ui.Problem
@@ -30,20 +30,15 @@ import dev.privateassistant.app.ui.micButtonName
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
-import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -63,21 +58,11 @@ class A11ySemanticsTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
-    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {}
-    }
-
     /** The input mode Compose is in; a test switches it to keyboard as a key press would on the tablet. */
     private var inputModes: InputModeManager? = null
 
     private fun show() {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+        readyTablet(graph) { it.copy(homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)

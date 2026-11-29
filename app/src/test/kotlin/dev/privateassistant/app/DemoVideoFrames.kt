@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,7 +8,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.FakeDriver
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeLayout
 import dev.privateassistant.app.ui.HomeTheme
@@ -22,12 +22,9 @@ import dev.privateassistant.assistant.Article
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.ExtractiveAnswerer
 import dev.privateassistant.core.Capability
-import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.FoodSafetyTool
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.ListBook
@@ -38,7 +35,6 @@ import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.jsonArgs
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -85,24 +81,6 @@ class DemoVideoFrames {
 
     private val dir: File? = System.getProperty("demoVideo.frames")?.takeIf { it.isNotBlank() }?.let(::File)
 
-    /** Lights that do what they are told, so the room panel shows the result of a request. */
-    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {
-            devices.update { all ->
-                all.map { d ->
-                    if (d.id != deviceId) d else when (command) {
-                        is Command.SetPower -> d.copy(state = d.state.copy(on = command.on))
-                        is Command.SetLevel -> d.copy(state = d.state.copy(on = command.level > 0f, level = command.level))
-                        is Command.SetColorTemp -> d.copy(state = d.state.copy(colorTempK = command.kelvin))
-                        else -> d
-                    }
-                }
-            }
-        }
-    }
-
     private lateinit var lights: FakeDriver
     private lateinit var tv: FakeDriver
 
@@ -118,14 +96,10 @@ class DemoVideoFrames {
     }
 
     private fun populate() {
-        Shadows.shadowOf(app).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         // The app's defaults for the layout and the voice feedback; Paper by day, and lookups switched on.
-        graph.settings.update {
+        readyTablet(graph) {
             it.copy(
-                onboardingDone = true, lookupChoiceMade = true, lookUpOnline = true, voiceEnabled = true, theme = "paper", roomTaps = 1,
+                lookUpOnline = true, voiceEnabled = true, theme = "paper", roomTaps = 1,
                 firstUseAtMillis = 1L, homeLayout = HomeLayout.DEFAULT.key, voiceFeedback = VoiceFeedbackStyle.DEFAULT.key,
             )
         }
@@ -149,11 +123,13 @@ class DemoVideoFrames {
                 Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
                 Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
             ),
+            applies = true,
         )
         graph.home.addDriver(lights)
         tv = FakeDriver(
             "androidtv",
             listOf(Device("androidtv:main", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = false, currentApp = "Netflix"))),
+            applies = true,
         )
         graph.home.addDriver(tv)
         val today = LocalDate.of(2026, 11, 26)

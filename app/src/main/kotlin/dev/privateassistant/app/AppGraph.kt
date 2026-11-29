@@ -114,23 +114,31 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
+ * What the process that builds the graph allows it: the app's own ([App.graphOptions]) or the JVM tests' (TestApp).
+ *
+ * @param startDrivers whether the Casambi, Android TV and Samsung drivers start at once (connect, reconnect, search
+ *   for networks). Off in the JVM tests, so no test ever reaches a real light or TV; they are still added to the home.
+ * @param online read for every request by both of [AppGraph]'s doors to the internet ([AllowlistHttp]): false
+ *   refuses every host, as with no network. The JVM tests answer false, so a screenshot never shows the real weather
+ *   or a town found from the computer's time zone.
+ */
+class GraphOptions(val startDrivers: Boolean, val online: () -> Boolean)
+
+/**
  * Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework.
  *
  * Process-wide state it depends on, in the order it is set:
- * - [App.offline] is set before the graph exists (only TestApp sets it, before `App.onCreate`); both [AllowlistHttp]
- *   doors read it for every request.
  * - `Languages.current` (and with it `Replies.current`, `Words.current` and `Prompts.current`) is set by `Languages.use`
  *   when [language] is built, right after [settings]: everything built below it reads the household's pack.
  * - [ClockFormat.current] is the default `ClockFormat()` until the first line of `init`, which sets it from
  *   [clockFormat]; it is kept equal to that on every change of the setting.
  */
-class AppGraph(context: Context) {
+class AppGraph(context: Context, private val options: GraphOptions) {
     private val appContext: Context = context.applicationContext ?: context
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    // Logged here, before anything saves: at this point loadProblem can only be one of load()'s fixed sentences, never
-    // a value from the file or an exception's message.
-    val settings = SettingsStore(File(context.filesDir, "settings.json")).also { store -> store.loadProblem?.let { Log.w(TAG_SETTINGS, it) } }
+    // A file that could not be read, or was replaced by its backup, is logged once by SettingsStore itself.
+    val settings = SettingsStore(File(context.filesDir, "settings.json"))
 
     /**
      * The household's language pack, read at start (docs/ADDING-A-LANGUAGE.md §1 and §2.1): the replies the tools and the assistant
@@ -184,7 +192,7 @@ class AppGraph(context: Context) {
     val allowedHosts: Set<String>
         get() = AllowlistHttp.WEATHER_HOSTS + settings.value.home.newsFeeds.mapNotNull { AllowlistHttp.hostOf(it) }
 
-    private val http = AllowlistHttp({ if (App.offline) emptySet() else allowedHosts })
+    private val http = AllowlistHttp({ if (options.online()) allowedHosts else emptySet() })
     val weatherProvider = WeatherProvider(http)
     private val newsProvider = NewsProvider(http)
     val timers = TimerManager(scope, TimeAndLists.timerStore(context), clock = AppClock::millis)
@@ -281,7 +289,7 @@ class AppGraph(context: Context) {
         answerer = lookupAnswerer,
         search = WikipediaSearch(
             AllowlistHttp(
-                { if (App.offline) emptySet() else setOf(WikipediaSearch.HOST) },
+                { if (options.online()) setOf(WikipediaSearch.HOST) else emptySet() },
                 userAgent = WikipediaSearch.userAgent(runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"),
                 timeoutMillis = 2_500,
             ),
@@ -459,10 +467,12 @@ class AppGraph(context: Context) {
         keepVoicePreloaded()
         home.addDriver(casambi)
         home.addDriver(tv)
-        casambi.start()
-        tv.start()
-        // The Samsung TV behind the box, for volume and mute (docs/TV.md); nothing until it is paired.
-        tv.sound.start()
+        if (options.startDrivers) {
+            casambi.start()
+            tv.start()
+            // The Samsung TV behind the box, for volume and mute (docs/TV.md); nothing until it is paired.
+            tv.sound.start()
+        }
         // First run: wait until the Weather step, so nothing is sent before the welcome screen is read.
         if (settings.value.onboardingDone) detectLocation()
 
@@ -782,7 +792,6 @@ class AppGraph(context: Context) {
     companion object {
         private const val TAG_ASSISTANT = "Assistant"
         private const val TAG_LOOKUP = "Lookup"
-        private const val TAG_SETTINGS = "Settings"
         private const val TAG_SPEAKER = "Speaker"
         private const val TAG_TALKER = "Talker"
         private const val TAG_WEATHER = "Weather"

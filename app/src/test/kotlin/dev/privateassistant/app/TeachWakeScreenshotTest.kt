@@ -17,7 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.voice.CuedRecorder
 import dev.privateassistant.app.voice.VoicePhase
@@ -32,7 +32,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -53,9 +52,7 @@ class TeachWakeScreenshotTest {
     )
 
     private fun open(fontScale: Float = 1f) {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+        readyTablet(graph, permissions = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) { it.copy(voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
         compose.setContent {
             val density = LocalDensity.current

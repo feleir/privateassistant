@@ -3,6 +3,7 @@ package dev.privateassistant.app
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.AssistantLanguageModel.Tier
 import dev.privateassistant.app.llm.ManagedEngine
+import dev.privateassistant.app.testing.FakeDriver
 import dev.privateassistant.assistant.ACKNOWLEDGEMENT_REPLY
 import dev.privateassistant.assistant.Article
 import dev.privateassistant.assistant.Assistant
@@ -15,10 +16,8 @@ import dev.privateassistant.assistant.LlmTurn
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.LightsTool
@@ -48,16 +47,6 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LanguageTiersTest {
-    private class FakeDriver(list: List<Device>) : DeviceDriver {
-        override val id = "casambi"
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        val log = ArrayList<Pair<String, Command>>()
-        override suspend fun execute(deviceId: String, command: Command) {
-            log += deviceId to command
-        }
-    }
-
     /** A model that records what happens to it in [events] and answers with [answer]. */
     private class FakeModel(
         val name: String,
@@ -154,6 +143,7 @@ class LanguageTiersTest {
         val llm = AssistantLanguageModel(command, scope.backgroundScope, questions, clock = { clockMillis })
         private val dim = setOf(Capability.ON_OFF, Capability.DIM)
         val lights = FakeDriver(
+            "casambi",
             listOf(
                 Device("casambi:unit:1", "Kitchen Island", DeviceKind.LIGHT, dim, DeviceState(on = true, level = 0.8f), room = "Kitchen"),
                 Device("casambi:unit:2", "Floor Lamp", DeviceKind.LIGHT, dim, DeviceState(on = false), room = "Living Room"),

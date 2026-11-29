@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -9,10 +8,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.privateassistant.app.testing.FakeDriver
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeTheme
 import dev.privateassistant.app.ui.ScreenSaverContent
@@ -20,26 +20,21 @@ import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.ClockWords
-import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.RingKind
 import dev.privateassistant.core.Ringing
 import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.DayOfWeek
@@ -59,18 +54,8 @@ class TimeAndListsScreenshotTest {
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
     private val agenda get() = graph.timeAndLists.agenda
 
-    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {}
-    }
-
     private fun populate(theme: String) {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L) }
+        readyTablet(graph) { it.copy(voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)

@@ -194,8 +194,9 @@ data class AppSettings(
  * the defaults are used, so nothing is silently thrown away.
  *
  * A file that cannot be read, a repair and a save that fail are each logged once at WARN ([warn], tag `Settings`) by
- * the exception's type only: its message can quote the file (addresses, names) or name its path. A save that keeps
- * failing is logged once until a save works again.
+ * the exception's type only: its message can quote the file (addresses, names) or name its path. A missing file
+ * replaced by its backup is logged once in a fixed sentence. A save that keeps failing is logged once until a save
+ * works again. These are the only lines about loading: [loadProblem] is not logged again by its reader.
  *
  * @param warn where those lines go; Android's log, or a list in tests.
  */
@@ -253,7 +254,10 @@ class SettingsStore(private val file: File, private val warn: (String) -> Unit =
         parse(file, "file")?.let { return it }
         if (!file.exists()) {
             // Never saved, or a power cut between the two renames of a write: the backup is the last good version.
-            return parse(backup, "backup")?.also { problem = { Say.Settings.restored() } } ?: AppSettings()
+            return parse(backup, "backup")?.also {
+                problem = { Say.Settings.restored() }
+                warn("The settings file was missing; the backup was used")
+            } ?: AppSettings()
         }
         val fromBackup = parse(backup, "backup")
         val corrupt = File(file.parentFile, file.name + ".corrupt")

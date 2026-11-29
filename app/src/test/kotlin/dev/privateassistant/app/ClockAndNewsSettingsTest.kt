@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -14,7 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.data.AppSettings
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ClockStyle
@@ -30,7 +29,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -57,11 +55,7 @@ class ClockAndNewsSettingsTest {
     private fun tabletClock(value: String) = Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, value)
 
     private fun show(settings: (AppSettings) -> AppSettings = { it }) {
-        Shadows.shadowOf(app).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { settings(it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L)) }
+        readyTablet(graph) { settings(it.copy(voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L)) }
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.waitForIdle()

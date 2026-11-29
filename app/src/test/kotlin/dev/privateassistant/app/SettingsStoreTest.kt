@@ -176,6 +176,22 @@ class SettingsStoreTest {
         assertEquals(logged.toString(), 1, logged.size)
     }
 
+    /** A power cut between a write's two renames leaves only the backup: it is used, and that start is logged once. */
+    @Test
+    fun aMissingFileRestoredFromItsBackupIsLoggedOnce() {
+        val f = file()
+        val store = SettingsStore(f)
+        store.update { it.copy(tvName = "One") }
+        store.update { it.copy(tvName = "Two") }
+        assertTrue(f.delete())
+        val logged = ArrayList<String>()
+        val restored = SettingsStore(f, warn = { logged += it })
+        assertEquals("One", restored.value.tvName)
+        assertEquals("Settings restored from the backup.", restored.loadProblem)
+        assertEquals(logged.toString(), 1, logged.size)
+        assertFalse(logged.single(), "One" in logged.single())
+    }
+
     /**
      * A save that fails shows a fixed sentence, never the exception's message (it names the file's path), and logs the
      * failure's type once: a disk that keeps failing does not fill the log, but a failure after a good save is logged again.
@@ -212,7 +228,7 @@ class SettingsStoreTest {
             update { it.copy(tvHost = "192.168.1.6") }
         }
         f.delete()
-        assertEquals("192.168.1.5", SettingsStore(f).value.tvHost)
+        assertEquals("192.168.1.5", SettingsStore(f, warn = {}).value.tvHost)
     }
 
     @Test
