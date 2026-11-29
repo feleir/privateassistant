@@ -338,6 +338,19 @@ class AndroidTvRemoteEndToEndTest {
     }
 
     @Test
+    fun inboundListenerSeesEveryMessageFromTheTv() = test {
+        val tv = fakeTv()
+        val remote = pairedRemote(tv)
+        val seen = CopyOnWriteArrayList<RemoteMessage?>()
+        remote.inboundListener = { msg, raw -> assertTrue(raw.isNotEmpty()); seen += msg }
+        remote.connect()
+        tv.broadcast(tv.appMessage())
+        remote.currentApp.awaitValue(tv.currentApp)
+        assertTrue(seen.any { it?.remoteConfigure != null }, "the handshake's remote_configure")
+        assertTrue(seen.any { it?.remoteImeKeyInject != null }, "the current app's remote_ime_key_inject")
+    }
+
+    @Test
     fun textIsSentWithTheFocusedFieldsCounters() = test {
         val tv = fakeTv()
         val remote = pairedRemote(tv)
