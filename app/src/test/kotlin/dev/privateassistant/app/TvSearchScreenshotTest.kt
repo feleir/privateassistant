@@ -2,6 +2,7 @@ package dev.privateassistant.app
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,8 +38,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The remote panel's "Search on the TV" (docs/TV.md): shown for a TV that takes text, it sends the words to the TV's own
- * search through `search_tv`, and shows what was done or why not. A fake TV only: nothing is paired, nothing is reached.
+ * The remote panel's "Search YouTube" (docs/TV.md, "Search on the TV"): shown for a TV that opens app links, it sends
+ * YouTube's results link with the words through `search_tv`, and shows what was done or why not. A fake TV only:
+ * nothing is paired, nothing is reached.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,14 +53,14 @@ class TvSearchScreenshotTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
-    /** Takes text, as TvController's TV does; [fieldOpens] false: the SEARCH key opens no text field. */
-    private class FakeTv(private val fieldOpens: Boolean = true) : DeviceDriver {
+    /** Opens app links, as TvController's TV does; [fails]: what the driver throws instead (the TV not answering). */
+    private class FakeTv(private val fails: String? = null) : DeviceDriver {
         override val id = "androidtv"
         override val devices = MutableStateFlow(
             listOf(
                 Device(
                     "androidtv:main", "Living room TV", DeviceKind.TV,
-                    setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.APP_LAUNCH, Capability.TEXT_INPUT),
+                    setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.APP_LAUNCH),
                     DeviceState(on = true, currentApp = "Netflix"),
                 ),
             ),
@@ -67,7 +69,7 @@ class TvSearchScreenshotTest {
         val sent = ArrayList<Command>()
         override suspend fun execute(deviceId: String, command: Command) {
             sent += command
-            if (command is Command.SearchTv && !fieldOpens) throw CommandException(Say.Driver.tvNoTextField())
+            fails?.let { throw CommandException(it) }
         }
     }
 
@@ -91,27 +93,31 @@ class TvSearchScreenshotTest {
     }
 
     @Test
-    fun searchOnTheTv() {
+    fun searchYouTube() {
         val tv = FakeTv()
         open(tv)
+        // Labelled for YouTube, on screen and for TalkBack.
+        compose.onNodeWithText("Search YouTube").assertExists()
+        compose.onNode(hasContentDescription("Search YouTube on the TV") and hasClickAction()).assertExists()
         // Nothing to search for yet: the button waits for words.
         button.performScrollTo().assertIsNotEnabled()
         searchFor("the bear")
-        assertEquals(listOf<Command>(Command.SearchTv("the bear")), tv.sent)
-        compose.onNodeWithText("Searching the TV for the bear.").assertExists()
+        // YouTube's results link, once: no SEARCH key, no typing on the TV.
+        assertEquals(listOf<Command>(Command.LaunchApp("https://www.youtube.com/results?search_query=the+bear")), tv.sent)
+        compose.onNodeWithText("Searching YouTube for the bear.").assertExists()
         compose.onRoot().captureRoboImage("build/screenshots/60-tv-remote-search.png")
     }
 
     @Test
-    fun noTextFieldOnTheTvIsSaidInWords() {
-        val tv = FakeTv(fieldOpens = false)
+    fun aTvThatDoesNotAnswerIsSaidInWords() {
+        val tv = FakeTv(fails = Say.Driver.tvUnreachable())
         open(tv)
         searchFor("the bear")
-        compose.onNodeWithText(Say.Driver.tvNoTextField()).assertExists()
+        compose.onNodeWithText(Say.Driver.tvUnreachable()).assertExists()
     }
 
     @Test
-    fun aTvThatTakesNoTextHasNoSearchField() {
+    fun aTvThatCannotOpenLinksHasNoSearchField() {
         val tv = object : DeviceDriver {
             override val id = "androidtv"
             override val devices = MutableStateFlow(listOf(Device("androidtv:main", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = true))))
@@ -125,6 +131,7 @@ class TvSearchScreenshotTest {
         compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Remote").performClick()
         compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithText(str(R.string.remote_search_button)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText(str(R.string.remote_search_label)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasContentDescription(str(R.string.remote_search_action))).fetchSemanticsNodes().isEmpty())
     }
 }

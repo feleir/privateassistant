@@ -1472,7 +1472,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         // tools as the app adds them (AppGraph); the evaluation has none of those, and none of its cases needs them.
         val tools = ToolRegistry(
             listOf(
-                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), SearchTvTool(home, appWaitMillis = 50), StatusTool(home), TvStatusTool(home),
+                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), SearchTvTool(home), StatusTool(home), TvStatusTool(home),
                 TimerTool(TimerManager(scope, clock = { SANDBOX_MILLIS })),
                 // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt); the tablet says what Settings chose.
                 TimeTool({ ClockFormat(ClockStyle.H12) }) { SANDBOX_NOW },

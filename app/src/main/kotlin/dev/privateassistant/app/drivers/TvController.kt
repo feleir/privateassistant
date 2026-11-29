@@ -11,7 +11,6 @@ import dev.privateassistant.androidtv.FileCertificateStore
 import dev.privateassistant.androidtv.InvalidAuthException
 import dev.privateassistant.androidtv.KeyCode
 import dev.privateassistant.androidtv.VolumeInfo
-import dev.privateassistant.androidtv.typeIntoSearch
 import dev.privateassistant.androidtv.playback.AdbKeyFiles
 import dev.privateassistant.androidtv.playback.DadbTvShell
 import dev.privateassistant.androidtv.playback.LinkConditions
@@ -646,11 +645,6 @@ class TvController(
                     if (!already) checkLaunch(r, launch)
                 }
                 is Command.TypeText -> r.sendText(command.text)
-                // SEARCH, a focused text field, the words, Enter: the remote protocol only (docs/TV.md, "Search on the TV").
-                is Command.SearchTv -> if (!r.typeIntoSearch(command.query)) {
-                    Log.i(TAG, "Search: no text field took focus after SEARCH")
-                    throw CommandException(Say.Driver.tvNoTextField())
-                }
                 else -> throw CommandException(Say.Driver.tvCant())
             }
         } catch (e: AndroidTvException) {

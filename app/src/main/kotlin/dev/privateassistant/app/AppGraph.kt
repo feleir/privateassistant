@@ -259,8 +259,8 @@ class AppGraph(context: Context, private val options: GraphOptions) {
             // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
             // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement } + listOf(
-            // Search on the TV and what the TV is doing (docs/TV.md, "Search on the TV"). The remote panel's search calls
-            // the first; FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
+            // Search on the TV (YouTube only) and what the TV is doing (docs/TV.md, "Search on the TV"). The remote panel's
+            // search calls the first; FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
             SearchTvTool(home), TvStatusTool(home),
         ),
     )
@@ -272,7 +272,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
      */
     private fun commandTierTools(): List<ToolSpec> = tools.specsFor(packModels.commandTier.commandData)
 
-    /** The remote panel's "Search on the TV": the same tool the assistant calls, with the panel's words. */
+    /** The remote panel's "Search YouTube": the same tool the assistant calls, with the panel's words and no app. */
     suspend fun searchOnTv(query: String): ToolResult = tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to query)))
 
     /**

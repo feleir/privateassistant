@@ -138,8 +138,8 @@ class AndroidTvRemote(
      * How many times the TV has reported a text field taking focus, counted from 0 for the life of this object: a
      * `remote_ime_show_request` (the TV asks for a keyboard), or a `remote_ime_key_inject` naming a field other than the
      * one before. To know that a field opened after something was pressed, read it before and wait for a larger value
-     * ([typeIntoSearch]). Needs [AndroidTvConfig.enableIme]. Which of the two messages a given TV sends is for its probe
-     * (docs/TV.md, "Search on the TV").
+     * (the search probe, `app/src/androidTest/.../TvSearchProbe.kt`). Needs [AndroidTvConfig.enableIme]. Which of the two
+     * messages a given TV sends is for its probe (docs/TV.md, "Search probe").
      */
     val textFieldsFocused: StateFlow<Long> = _textFieldsFocused.asStateFlow()
 

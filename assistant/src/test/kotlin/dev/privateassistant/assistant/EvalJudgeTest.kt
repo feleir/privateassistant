@@ -38,33 +38,40 @@ class EvalJudgeTest {
     }
 
     /**
-     * Data v7's TV tools: `search_tv` is judged by what reaches the TV (the sample TV shows Netflix, so a Netflix search
-     * types at once, another app is opened first, and YouTube's link carries the words); `tv_status` is a lookup like
-     * `home_status`. A file trained on data v6 is not given them, so its `search_tv` line does not parse.
+     * Data v7's TV tools: `search_tv` is judged by what reaches the TV, YouTube only (docs/TV.md): YouTube's results link
+     * with the words, the same with no app or with YouTube named; for another app nothing is sent, so the call itself is
+     * compared (the app named). `tv_status` is a lookup like `home_status`. A file trained on data v6 is not given them,
+     * so its `search_tv` line does not parse.
      */
     @Test
     fun tvSearchAndStatusAreJudged() {
         val netflix = ToolCall("search_tv", jsonArgs("query" to "the bear", "app" to "Netflix"))
+        val wholeTv = ToolCall("search_tv", jsonArgs("query" to "the bear"))
         val youtube = ToolCall("search_tv", jsonArgs("query" to "cat videos", "app" to "YouTube"))
         val status = ToolCall("tv_status", jsonArgs())
         val cases = listOf(
-            case("search netflix for the bear", netflix), case("search the tv for the bear", netflix), case("search netflix for the bear?", netflix),
+            case("search netflix for the bear", netflix), case("search netflix for the bear?", netflix), case("search netflix for the bear!", netflix),
+            case("search the tv for the bear", wholeTv), case("search the tv for the bear?", wholeTv),
             case("search youtube for cat videos", youtube), case("search youtube for dog videos", youtube),
             case("what's on the tv", status), case("what's on the tv?", status), case("what's on the tv!", status),
         )
         val lines = mapOf(
             "search netflix for the bear" to "search_tv query=\"the bear\" app=Netflix",
-            // Netflix is in front: its search and the whole TV's both press SEARCH and type, the same on the TV.
-            "search the tv for the bear" to "search_tv query=\"the bear\"",
             "search netflix for the bear?" to "open_tv_app app=Netflix",
-            "search youtube for cat videos" to "search_tv query=\"cat videos\" app=YouTube",
+            // Not searched either way, so the call decides: another app is not Netflix.
+            "search netflix for the bear!" to "search_tv query=\"the bear\" app=\"Prime Video\"",
+            // No app and YouTube send the same link.
+            "search the tv for the bear" to "search_tv query=\"the bear\" app=YouTube",
+            "search the tv for the bear?" to "search_tv query=\"the bear\" app=Netflix",
+            "search youtube for cat videos" to "search_tv query=\"cat videos\"",
             "search youtube for dog videos" to "search_tv query=\"dog videos\" app=YouTube",
             "what's on the tv" to "tv_status",
             "what's on the tv?" to "control_tv action=play",
             "what's on the tv!" to "home_status",
         )
         assertEquals(mapOf(
-            "search netflix for the bear" to true, "search the tv for the bear" to true, "search netflix for the bear?" to false,
+            "search netflix for the bear" to true, "search netflix for the bear?" to false, "search netflix for the bear!" to false,
+            "search the tv for the bear" to true, "search the tv for the bear?" to false,
             "search youtube for cat videos" to true, "search youtube for dog videos" to false,
             "what's on the tv" to true, "what's on the tv?" to false, "what's on the tv!" to false,
         ), run(SampleHome.devices, cases, lines))

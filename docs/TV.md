@@ -77,29 +77,20 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 
 ## Search on the TV, and what's on it
 
-"Search the TV for The Bear", "search Netflix for The Bear" and the remote panel's **Search on the TV** field send the words to the box, which searches and shows the results and choices on its own screen. The box's installed apps and its own search are the source of truth: the tablet looks nothing up on the internet, uses no catalogue or other service, and nothing new leaves the house (the box sends the words to Google as it would if they were typed with its own remote). Only the normal remote protocol is used: keys, text input and app links. No developer tool on the TV is used for this; the read-only "What's playing" link above is only read by "what's on the TV". The decisions of 29 November 2026 and the research behind them are below, in "What the remote protocol can and cannot do".
+**Search on the TV is YouTube only** (the owner's decision of 29 November 2026, after trying it on the household's box). "Search the TV for The Bear", "search YouTube for cat videos" and the remote panel's **Search YouTube** field open YouTube on the TV on its results for the words; the results and choices are on the TV's screen. "Search Netflix for The Bear" (or any other app) sends nothing and says how to ask instead. The tablet looks nothing up on the internet and uses no catalogue or other service; the words go to the box in YouTube's link, which the box's YouTube app opens as it would a link from a phone. Only the remote protocol's app-link launch is used. No developer tool on the TV is used for this; the read-only "What's playing" link above is only read by "what's on the TV". Why the other ways were dropped is below, in "What was tried on the box".
 
 **The tools** (`core/.../HomeTools.kt`; their sentences are `tv_search.*` in `replies.properties`):
-- `search_tv(query, app?)`: "Search on the TV for a film, series, person or topic, in one TV app or across the whole TV." `query` is the user's words (one line, at most 100 characters); `app` is resolved against the household's TV apps exactly as `open_tv_app` resolves it (`TvApps.resolve`: the household's names and the catalog's aliases, a near miss of a household app, never a guess), and an app that is not found is said, not searched.
+- `search_tv(query, app?)`: "Search on the TV for a film, series, person or topic, in one TV app or across the whole TV." The description and parameters are what FunctionGemma v7 was trained on and stay byte for byte as they are (`TvSearchTest.theSchemasAreAsDesigned`, `PromptsGoldenTest`); only what the tool does changed. `query` is the user's words (one line, at most 100 characters).
 - `tv_status()`: "Say what the TV is doing: whether it is on, which app is showing and what is playing." Off, not reachable, on and the app in front (the remote protocol's current app), and with the "What's playing" link set up and reading a session, the title and playing, paused or loading, and muted. The sentences are `home_status`'s ("The TV is playing The Crown on Netflix."). It never sends a key. A title is whatever an app put in its media session, so the answer is spoken and never handed back to the language model (`untrustedOutput`).
 
-**How a search goes** (`TvSearch.plan`, then the driver):
-- **The whole TV** (no app, or the panel's field): `Command.SearchTv` → `TvController` → `AndroidTvRemote.typeIntoSearch`: press SEARCH; wait up to 3 s until the TV reports a text field taking focus (`textFieldsFocused`: a `remote_ime_show_request`, or a `remote_ime_key_inject` naming a new field); wait 0.3 s; type the words (`remote_ime_batch_edit`, the field's counters); wait 0.3 s; press Enter. No field in time: nothing is typed and the reply is "I couldn't type on the TV: no search box opened. Open one with the TV's remote, then try again." A TV that is off: "The TV is off. Turn it on, then ask again."
-- **An app with a usable search link** (below): the link goes as an app link, which opens the app on its results; once the TV reports the app in front (within 8 s): "Searching YouTube for the bear." If it never comes to the front: the whole TV's search instead, "YouTube didn't open, so I searched the whole TV for the bear."
-- **An app without one**: the app is opened the usual way (as "open Netflix", with its second way after 5 s) unless it is already in front, and once it is in front SEARCH, type, Enter: with an app in front, SEARCH may open the app's own search, else the TV's. "Opening Netflix and searching for the bear." (or "Searching Netflix for …" once a probe found that the key opens its own search). An app that does not open: the whole TV's search.
-- **An app whose SEARCH key opens the TV's search anyway** (`search_key: global`): the TV's search at once, "Netflix has no search I can open, so I searched the whole TV for the bear."
+**How a search goes** (`SearchTvTool`, `TvSearch`):
+- **No app, the TV itself, or YouTube** (`app` left out; a TV phrase such as "the TV"; or a name that `open_tv_app` resolves to `com.google.android.youtube.tv`, from the household's names or the catalog's): `https://www.youtube.com/results?search_query=<words>` goes to the box once as an app link (`Command.LaunchApp`; the words URL-encoded as a form value, spaces as `+`, `&` as `%26`, `é` as `%C3%A9`). The launch is trusted: nothing waits for the TV to report YouTube in front, no key is pressed and nothing is typed, so the answer is at once: "Searching YouTube for the bear." The same with YouTube already in front, when the box sends no new "app in front" report.
+- **Any other app, or one nobody knows** (Netflix, Prime Video, Disney+, HBO Max, YouTube Kids, "Zattoo"): nothing is sent. "I can only search YouTube on the TV. Say "search YouTube for the bear"." (not done, `ok = false`).
+- **No words**: "What should I search for on the TV?" **The TV off**: "The TV is off. Turn it on, then ask again." (as before; `open_tv_app` does not turn the TV on either). **A TV that cannot open links** (no `APP_LAUNCH`): "The TV can't do that." **The box not answering**: the driver's own sentence ("The TV isn't reachable.").
 
-**The per-app table** is data, `core/src/main/resources/tv/search.json`, so a probe's result changes it without code. `link_status`: `verified` (probed on this TV, with the date in `checked`) and `documented` (the service documents the address) are used; `unverified` (from a manifest or a forum), `fails` and `none` are not. `search_key`: `app`, `global` or `unknown`. An app missing from the table counts as no link and `unknown`.
+Until 29 November 2026 a search pressed SEARCH and typed the words through the remote protocol's text input, and for YouTube sent the link and waited up to 8 s for the box to report YouTube in front, searching the whole TV when it did not. With YouTube already in front no report came, so the wait ran out and SEARCH opened the Google Assistant on top of the results: the bug the owner hit. The typing path (`typeIntoSearch`, `Command.SearchTv`, the per-app table `tv/search.json` and its probe states) is gone; `AndroidTvRemote.sendText` and `textFieldsFocused` stay for `Command.TypeText` and the search probe.
 
-| App (package) | Search link | link_status | search_key | Checked |
-|---|---|---|---|---|
-| YouTube (`com.google.android.youtube.tv`) | `https://www.youtube.com/results?search_query={query}` | documented (used) | unknown | – |
-| Netflix (`com.netflix.ninja`) | `https://www.netflix.com/search?q={query}` | unverified (not used) | unknown | – |
-| Prime Video (`com.amazon.amazonvideo.livingroom`) | – | none | unknown | – |
-| Disney+ (`com.disney.disneyplus`) | – | none | unknown | – |
-| HBO Max (`com.wbd.stream`) | – | none | unknown | – |
-
-**Who calls them.** The remote panel's field calls `search_tv` through the tool registry, as the assistant does, and shows its sentence under the field (read out by TalkBack); it is there for a TV that takes text (`Capability.TEXT_INPUT`). By voice, which tool and which words are FunctionGemma's choice, never a word list. Both tools are first taught in data v7 (`ToolSpec.firstCommandData = 7`), and the shipped FunctionGemma v6 file never sees them: the app gives the command tier only `ToolRegistry.specsFor(ModelSpec.commandData)` (6 for the shipped file), its answers are parsed against that list only (so `search_tv …` from v6 would be "not understood"), and its short prompt names no tools, so it is byte for byte what v6 was trained on (`PromptsGoldenTest`, `CommandTierToolsTest`, `TvSearchCommandTierTest`). A v7 file ships with its hash and `commandData = 7` in `ModelCatalog.COMMAND_TIER`, which turns them on.
+**Who calls them.** The remote panel's **Search YouTube** field (label "Search YouTube", button "Search", read by TalkBack as "Search YouTube on the TV") calls `search_tv` with no app through the tool registry, as the assistant does, and shows its sentence under the field (read out by TalkBack); it is there for a TV that opens app links (`Capability.APP_LAUNCH`). By voice, which tool and which words are FunctionGemma's choice, never a word list. Both tools are first taught in data v7 (`ToolSpec.firstCommandData = 7`); the app gives the command tier only `ToolRegistry.specsFor(ModelSpec.commandData)`, and the shipped FunctionGemma v7 (`commandData = 7` in `ModelCatalog.COMMAND_TIER`) is given both. An older file is not, its answers are parsed against its own list only (so `search_tv …` from v6 would be "not understood"), and the short prompt names no tools, so it is byte for byte the same either way (`PromptsGoldenTest`, `CommandTierToolsTest`, `TvSearchCommandTierTest`).
 
 **The command model today** (the shipped `nlu/assets/nlu/en`, 29 November 2026; `TvSearchCommandTierTest`). Most search and "what's playing" requests are `other` and reach FunctionGemma ("search the tv for the bear", "search netflix for the bear", "find the bear on netflix", "what's playing on the tv", "what is the tv showing", "what's on netflix"). Three it grabs, left for its next training round rather than patched with words:
 - "search for the bear on the tv" → `tv_open_app` (0.94, app "bear"): "I don't see bear on the TV…";
@@ -110,21 +101,31 @@ Iteration 14 (29 November 2026) tried to teach these with training data and was 
 every test set's total also stopped asking which lamp for "dim the lamp" ([NLU.md](NLU.md), iteration 14). "Search disney
 plus for frozen" opens Disney+ without searching, the same kind of grab (`EvalTest.KNOWN_GAPS`).
 
-**Still to probe on the TV** (with the owner's permission; the app's log has the remote protocol's messages under `TvController`). Write the date and the result in `tv/search.json` and here.
-1. SEARCH from the TV's home screen: what opens (Google TV's search, the Assistant, or a voice-only panel), and whether `remote_ime_show_request` or a `remote_ime_key_inject` with a new field arrives, and how soon. The panel's field is the probe: "Searching the TV for …" means a field was reported.
-2. Does the typed text land in the box, and does Enter run the search (or is `DPAD_CENTER` or the keyboard's own search key needed)?
-3. A second search: is the text replaced or appended (the global search box appended in a client library's report)?
-4. YouTube's link (`…/results?search_query=the+bear`) and Netflix's (`…/search?q=the+bear`): do they open the app's results? Set `link_status` to `verified` or `fails`.
-5. SEARCH with YouTube, Netflix, Prime Video, Disney+ and HBO Max in front: the app's own search box or the TV's? Set `search_key`.
-6. Does the current app follow a launch by link within 8 s (the tool's wait)?
-7. "What's on the TV" with the "What's playing" link on and off, once a v7 file ships.
+FunctionGemma v7 was trained when other apps were searched too, and its data's earlier-turn replies are the old
+sentences ("Searching the TV for …", "Opening Netflix and searching for …"); a later round should be taught the
+YouTube-only replies.
 
-Probes 4–6 need `search_tv` with an app, which only a v7 file or a debug build calls.
+### What was tried on the box
+
+The household's box: a Xiaomi Google TV box, Android 11, with Projectivy as its home screen; the owner has disabled
+Google TV Home and the Google Assistant. Tried by the owner on 29 November 2026 with the search probe below and the app:
+
+| What | Result |
+|---|---|
+| YouTube's results link, `https://www.youtube.com/results?search_query=<words>`, as an app link | **Works**: YouTube opens on the results; the box reports YouTube in front about 0.4 s later. With YouTube already in front, no new "app in front" report arrives. |
+| The SEARCH key | Opens the Google Assistant only (nothing, now that the Assistant is disabled). |
+| The Assistant's typed search | Cannot search what to watch: that needs Google TV Home, which is disabled. |
+| Netflix's search, `https://www.netflix.com/search?q=<words>` | **No search link**: the https `/search` address is not in the Netflix app's intent filters, so it is not routed to the app. |
+| Netflix's `nflx://…/search` | Netflix exits, or ignores it. |
+| A Netflix title link with `?source=30` | Works (opens the title page). Not used by search. |
+| Prime Video, Disney+, HBO Max | No search link known; not searched. |
+
+Still to try: "what's on the TV" with the "What's playing" link on and off.
 
 ### Search probe
 
-`app/src/androidTest/.../TvSearchProbe.kt` answers probes 1, 2, 4, 5 (YouTube) and 6 in one run, while someone
-watches the TV. It runs in the app's process and uses the app's own paired session (`TvController`; it never pairs,
+`app/src/androidTest/.../TvSearchProbe.kt` found the results above, and stays for the next question. It runs while
+someone watches the TV, in the app's process, and uses the app's own paired session (`TvController`; it never pairs,
 and fails with a message if the app has no paired TV) and only the remote protocol: keys, `remote_ime_batch_edit`
 and app-link launches. No adb to the box; no POWER, no volume key; it ends on HOME. It reconnects once so the
 handshake (`remote_configure` features, IME bit included, `remote_set_active`, `remote_start`, volume) is logged, then
@@ -145,7 +146,8 @@ adb shell am instrument -w --user 10 -e class dev.privateassistant.app.TvSearchP
 ```
 
 `-e pause` (ms between steps, default 6000), `-e capture` (ms listened to after each key, 6000), `-e poll` (ms waited
-for the app in front after a launch, 12000). The lines print as they come, are logged under `TvProbe`
+for the app in front after a launch, 12000); `-e script "KEY;wait:1500;text:probe;link:https://…;app:Netflix;long:SEARCH"`
+runs only those steps, in order, for a short probe. The lines print as they come, are logged under `TvProbe`
 (`adb logcat -s TvProbe`) and are kept in the app's `files/probe/tv-search.txt`. About four minutes with the defaults.
 
 ### What the remote protocol can and cannot do
@@ -167,9 +169,11 @@ or GitHub project reports; anything else is unconfirmed and must be tried on the
   from `remote_ime_key_inject` and `remote_ime_show_request`, as androidtvremote2 does since its fix for
   [#51](https://github.com/tronikos/androidtvremote2/issues/51) [C]. The global search box appends text while some
   apps replace it ([#32](https://github.com/tronikos/androidtvremote2/issues/32)) [C]; Netflix's search may have no IME
-  field at all.
+  field at all. Search no longer types (above).
 - **The SEARCH key** opens search or the Assistant on Android 11 Google TV; newer Google TV builds open a voice-only
   Gemini panel ([universal-remote-card 4.12.3](https://github.com/Nerwyn/universal-remote-card/releases/tag/4.12.3)) [C].
+  On the household's box it opens only the Assistant, which cannot search what to watch without Google TV Home
+  (29 November 2026, above).
 - **The box's own global search** has no known URL form; `android.search.action.GLOBAL_SEARCH` with a query is an ADB
   command [D], and the tablet runs nothing on the box.
 
@@ -266,7 +270,7 @@ A key burst that breaks after the first key has gone out is not repeated on the 
 
 ## Privacy
 
-The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV types the words on the TV, which searches as its own remote would; the tablet sends them nowhere else. The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
+The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV puts the words in YouTube's link to the box, which its YouTube app opens as it would a link from a phone; the tablet sends them nowhere else. The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
 
 ## On-device test: ducking and TV sound
 

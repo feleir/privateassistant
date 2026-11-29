@@ -56,7 +56,7 @@ first (the default, above), Rooms first (below) and Bands, each with a portrait 
 
 **One tap away.** A room's panel lists each light with its own switch, its level in words, and its bar and white tone
 (warm, neutral, cool, daylight) only while it is on. The TV remote has navigation, playback, volume, app shortcuts and
-a **Search on the TV** field, and fits without scrolling. Deleting an alarm or reminder offers Undo, as ticking off a
+a **Search YouTube** field, and fits without scrolling. Deleting an alarm or reminder offers Undo, as ticking off a
 list item does.
 
 ![A room's panel](media/screenshots/04-room-panel.png)
