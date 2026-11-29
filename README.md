@@ -307,7 +307,7 @@ Where each number and branch lives:
 | Questions the code asks itself | a light reference that fits several lights or none, a follow-up with nothing to follow; it never picks one of several | `CommandPlanner.lightsTarget` |
 | Routine phrases | exact match against an enabled routine's phrases, after the command model's actions but before its questions | `Assistant.answer`, `core/.../Routines.kt` `callForPhrase` |
 | Conversation context (follow-ups, undo, "it") | 90 s | `Assistant(contextMillis = 90_000)` |
-| FunctionGemma limits | 45 s an answer, 150 s for a load, 3 tool rounds, 6 calls a round, 1,024-token context, 128 tokens out | `Assistant.kt`, `AppGraph.kt` (`commandEngine`) |
+| FunctionGemma limits | 45 s an answer, 150 s for a load, 3 tool rounds, 6 calls a round, 1,024-token context, 128 tokens out | `Assistant.kt`, `AppGraph.kt` (`commandTierEngine`) |
 | FunctionGemma loading | loaded at start once its file is installed, never unloaded for idleness; touched on the wake word if idle for 60 s | `AppGraph.keepCommandTierLoaded`, `AssistantLanguageModel.warm` |
 | Veto | a light or scene call runs only if its target was said in this request or the one before | `assistant/.../ActionVeto.kt`; Settings → Tablet & privacy → Advanced → "Only act on lights and scenes you named" |
 | Outside text | news, weather and looked-up answers are spoken but never handed back to a model | `ToolSpec.untrustedOutput`, `LlmTurn.outsideText` |
@@ -381,7 +381,7 @@ Rosetta and gets no MPS and no current torch wheels.
 5. Score with llmeval, the same code path the app runs: `--format short`, and `--rules on` for the whole stack
    (command model first).
 6. Judge it on a blind set, once (rules below).
-7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND` (`app/.../models/ModelCatalog.kt`) and `ModelCatalogTest`,
+7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND_TIER` (`app/.../models/ModelCatalog.kt`) and `ModelCatalogTest`,
    then install it on the tablet ([below](#installing-the-models-that-are-not-hosted)).
 
 **The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197),
@@ -445,7 +445,7 @@ Both paths are under `~/.cache/privateassistant-finetune/`. For FunctionGemma:
 
 ```sh
 F=~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
-shasum -a 256 $F          # must print the SHA-256 pinned in ModelCatalog.COMMAND
+shasum -a 256 $F          # must print the SHA-256 pinned in ModelCatalog.COMMAND_TIER
 adb push $F /data/local/tmp/command.litertlm
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
 adb shell rm /data/local/tmp/command.litertlm

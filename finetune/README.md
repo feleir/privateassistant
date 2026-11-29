@@ -125,7 +125,7 @@ for s in compact6-dev compact6-targets-dev compact5-dev; do $L --dev-split $F/$s
 ```
 
 The bar a round must clear is in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN.md), "How a new model is judged". A file
-that clears it is pinned in `ModelCatalog.COMMAND` (SHA-256 and size) and installed as `files/models/command.litertlm`.
+that clears it is pinned in `ModelCatalog.COMMAND_TIER` (SHA-256 and size) and installed as `files/models/command.litertlm`.
 
 **Differences from Google's recipe** (gemma-cookbook, "Finetune FunctionGemma 270M for Mobile Actions"), each
 measured on the M2:

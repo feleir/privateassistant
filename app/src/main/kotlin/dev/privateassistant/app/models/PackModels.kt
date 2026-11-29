@@ -5,13 +5,14 @@ import dev.privateassistant.core.i18n.Languages
 import dev.privateassistant.core.i18n.ModelRole
 
 /**
- * One language pack's models (docs/ADDING-A-LANGUAGE.md §2.4; the owner's decision 10 in docs/I18N-PLAN.md: one model set per language, installed
- * when the language is chosen): the [ModelCatalog] ids its pack.properties lists per role (`models.<role>`, the default
- * first), with the models every language shares. The app picks and checks its models through this: the Downloads
- * page, the voice, the wake word, the recogniser, the command tier and the talker. [of] the household's pack
- * (AppGraph.languageModels); [current] where no graph is at hand.
+ * One language pack's models, the "pack models" of docs/MODEL-PLAN.md's glossary (docs/ADDING-A-LANGUAGE.md §2.4; the
+ * owner's decision 10 in docs/I18N-PLAN.md: one model set per language, installed when the language is chosen): the
+ * [ModelCatalog] ids its pack.properties lists per role (`models.<role>`, the default first), with the models every
+ * language shares. The app picks and checks its models through this: the Downloads page, the voice, the wake word, the
+ * recogniser, the command tier and the talker. [of] the household's pack (AppGraph.packModels); [current] where no
+ * graph is at hand.
  */
-class LanguageModels private constructor(val pack: LanguagePack) {
+class PackModels private constructor(val pack: LanguagePack) {
     private fun role(role: ModelRole): List<ModelSpec> {
         val ids = pack.models[role] ?: throw IllegalArgumentException("${pack.tag} names no ${role.key} model (models.${role.key} in pack.properties)")
         return ids.map { id -> ModelCatalog.byId(id) ?: throw IllegalArgumentException("${pack.tag}: no model \"$id\" in ModelCatalog") }
@@ -46,7 +47,7 @@ class LanguageModels private constructor(val pack: LanguagePack) {
     val defaultVoice: NaturalVoice get() = voices.first()
 
     /** The command tier (FunctionGemma). */
-    val command: ModelSpec = role(ModelRole.COMMAND).first()
+    val commandTier: ModelSpec = role(ModelRole.COMMAND).first()
 
     /** The talker. */
     val talker: ModelSpec = role(ModelRole.TALKER).first()
@@ -65,15 +66,15 @@ class LanguageModels private constructor(val pack: LanguagePack) {
         return recognisers.getOrNull(1)?.takeIf { isReady(it.spec) } ?: recognisers.first()
     }
 
-    override fun toString(): String = "LanguageModels(${pack.tag})"
+    override fun toString(): String = "PackModels(${pack.tag})"
 
     companion object {
-        private val made = java.util.concurrent.ConcurrentHashMap<String, LanguageModels>()
+        private val made = java.util.concurrent.ConcurrentHashMap<String, PackModels>()
 
         /** [pack]'s models; throws when the pack names a role's model that is not in the catalog. */
-        fun of(pack: LanguagePack): LanguageModels = made.getOrPut(pack.tag) { LanguageModels(pack) }
+        fun of(pack: LanguagePack): PackModels = made.getOrPut(pack.tag) { PackModels(pack) }
 
         /** The models of the pack in use ([Languages.current]: the household's, once AppGraph has read it). */
-        val current: LanguageModels get() = of(Languages.current)
+        val current: PackModels get() = of(Languages.current)
     }
 }

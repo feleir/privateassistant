@@ -68,7 +68,7 @@ ADDING-A-LANGUAGE.md describes the result file by file; this table is the record
 | 0.5 | **Dates and decimals by locale.** `ClockFormat` writes dates from the pack's `dates` patterns, day and month names and the decimal separator from the pack's locale | §2.1 |
 | 0.6a | **Word tables.** Value, guard, lookup and speech words in `values.json`, `guards.json`, `lookup.json` and `speech.json`, read through `Words`. The code keeps its algorithms; only the words moved | §2.1 |
 | 0.6b | **Prompts.** The translatable parts of the models' prompts in `prompts.properties` (13 keys, read through `Prompts`). The labels the models learned as structure stay fixed in code. `llmeval --print-prompts DIR` writes the rendered prompts for the training scripts; `finetune/talker_data.py` reads them (`TALKER_PROMPTS`). `PromptsGoldenTest` holds every rendered prompt byte for byte | §2.1 |
-| 0.7 | **Models keyed by language.** `ModelSpec.language` (`any` for voice detection only), each role's ids in `pack.properties`, chosen through `LanguageModels`. The command model moved to `nlu/assets/nlu/en/`. `TrainingData.kt` was split into the generator, the `Phrases` contract and `PhrasesEn`; `--language` picks the phrase set and the pack | §2.4, §2.5, §2.6 |
+| 0.7 | **Models keyed by language.** `ModelSpec.language` (`any` for voice detection only), each role's ids in `pack.properties`, chosen through `LanguageModels` (now `PackModels`). The command model moved to `nlu/assets/nlu/en/`. `TrainingData.kt` was split into the generator, the `Phrases` contract and `PhrasesEn`; `--language` picks the phrase set and the pack | §2.4, §2.5, §2.6 |
 | 0.8 | **The guide**, [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) | — |
 
 Design choices made on the way, and why:

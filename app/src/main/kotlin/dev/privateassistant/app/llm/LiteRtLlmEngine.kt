@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A language model running on the tablet through LiteRT-LM. In the app it hosts the command tier only (FunctionGemma,
- * AssistantLanguageModel; AppGraph.commandEngine). It can take native tool declarations; the command tier gets none
+ * AssistantLanguageModel; AppGraph.commandTierEngine). It can take native tool declarations; the command tier gets none
  * (the compact format's short prompt names the home instead).
  *
  * The command tier is loaded at start and never released for idleness ([idleUnloadMillis] null): a cold start during

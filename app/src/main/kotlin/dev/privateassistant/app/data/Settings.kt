@@ -91,7 +91,7 @@ data class AppSettings(
     /**
      * The offline recogniser chosen under Settings → Voice → Speech → Other recognisers (a model id: Whisper, Parakeet,
      * the zipformer, or Moonshine Tiny or Base); empty for the automatic choice, Moonshine Base once it is installed and
-     * Tiny until then ([dev.privateassistant.app.models.LanguageModels.recogniser]). It recognises when "open source" is
+     * Tiny until then ([dev.privateassistant.app.models.PackModels.recogniser]). It recognises when "open source" is
      * chosen above it, and whenever Android's recogniser fails.
      */
     val offlineSpeech: String = "",

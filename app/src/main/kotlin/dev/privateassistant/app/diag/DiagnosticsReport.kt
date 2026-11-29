@@ -107,7 +107,7 @@ object DiagnosticsReport {
             put("tv sound (samsung)", "${graph.tv.sound.status.value}, paired=${settings.samsungPaired}, upnp follows keys: volume=${settings.samsungVolumeFollowsKeys}, mute=${settings.samsungMuteFollowsKeys}, id kept=${settings.samsungId != null}, ducked=${graph.tv.ducked}")
         }
         val states = graph.models.states.value
-        val models = graph.languageModels.all.associate { spec ->
+        val models = graph.packModels.all.associate { spec ->
             context.getString(spec.titleRes) to when (val s = states[spec.id] ?: ModelState.Missing) {
                 ModelState.Ready -> "ready"
                 ModelState.Missing -> "not installed"
@@ -119,7 +119,7 @@ object DiagnosticsReport {
         val voice = "phase=${v.phase}, enabled=${settings.voiceEnabled}, wake word=${if (settings.wakeWordEnabled) "\"${settings.wakePhrase}\"" else "off"}, " +
             "sensitivity=${settings.wakeSensitivity}, mic active=${v.micActive}, problem=${v.problem ?: "none"}, " +
             "speech recognition=${settings.speechEngine} (Android on-device ${graph.androidSpeech.language}: ${graph.androidSpeech.status.value}), " +
-            "answering voice=${settings.voiceChoice.key} (speaks: ${speechRoute(settings.voiceChoice, graph.models::isReady, graph.models::path, graph.languageModels).shortLabel(context)}, speed ${settings.speechRate}), " +
+            "answering voice=${settings.voiceChoice.key} (speaks: ${speechRoute(settings.voiceChoice, graph.models::isReady, graph.models::path, graph.packModels).shortLabel(context)}, speed ${settings.speechRate}), " +
             "language model ${if (graph.llm.commandTierReady) "ready" else "not in use"}, " +
             "replies ${if (settings.replyWithSmallModel) "worded by the small model" else "from the tools"}, " +
             "general questions ${if (settings.lookUpOnline) "looked up on Wikipedia" else "declined (lookups off)"}, " +

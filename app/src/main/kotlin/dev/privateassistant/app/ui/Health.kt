@@ -109,7 +109,7 @@ fun rememberHealth(graph: AppGraph): List<HealthItem> {
         // A TV box in standby often leaves the network, so silence is normal rather than a fault.
         else -> HealthItem(tvName, WAIT, str(R.string.health_tv_silent_detail), SettingsSection.TV, open, glance = str(R.string.health_tv_silent))
     }
-    val speechModels = graph.languageModels.voiceModels.map { models[it.id] }
+    val speechModels = graph.packModels.voiceModels.map { models[it.id] }
     val voiceItem = when {
         !settings.voiceEnabled -> HealthItem(voiceName, NONE, str(R.string.health_voice_off_detail), SettingsSection.VOICE, str(R.string.health_action_turn_on), glance = str(R.string.health_voice_off))
         !graph.voice.hasMicPermission() -> HealthItem(voiceName, BAD, str(R.string.health_voice_no_mic_detail), SettingsSection.VOICE, fix, glance = str(R.string.health_voice_no_mic))

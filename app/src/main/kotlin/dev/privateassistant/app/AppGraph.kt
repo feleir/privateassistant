@@ -22,7 +22,7 @@ import dev.privateassistant.app.drivers.TvController
 import dev.privateassistant.app.llm.AssistantLanguageModel
 import dev.privateassistant.app.llm.LiteRtCache
 import dev.privateassistant.app.llm.LiteRtLlmEngine
-import dev.privateassistant.app.models.LanguageModels
+import dev.privateassistant.app.models.PackModels
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelState
@@ -151,7 +151,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
      * The household language's models (docs/ADDING-A-LANGUAGE.md §2.4–2.6): the ids its pack.properties lists, from [ModelCatalog],
      * with voice detection. Every model the app downloads, checks or loads is chosen through this.
      */
-    val languageModels = LanguageModels.of(language)
+    val packModels = PackModels.of(language)
 
     private fun clockFormatFor(key: String) =
         ClockFormat(ClockStyle.fromKey(key), tabletUses24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) }, pack = language)
@@ -172,7 +172,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         File(context.filesDir, "models"), scope, context.assets,
         appVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode,
         text = ModelText.of(context.resources),
-        specs = languageModels.all,
+        specs = packModels.all,
     )
 
     val home = Home(scope, settings.value.home)
@@ -235,15 +235,15 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([LanguageModels.command], [ModelCatalog.COMMAND] for English) fine-tuned on
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([PackModels.commandTier], [ModelCatalog.COMMAND_TIER] for English) fine-tuned on
      * the compact format, for what the command model passes on. It is the only language model that picks tools; the
      * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness. Its file was
      * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
      * The tablet timings so far are for earlier files of the same layout (v2, v4); the shipped v6 file is not benchmarked
      * yet (docs/MODEL-PLAN.md, "Measure on the tablet").
      */
-    private val commandEngine = LiteRtLlmEngine(
-        modelFile = { models.path(languageModels.command).takeIf { models.isReady(languageModels.command) } },
+    private val commandTierEngine = LiteRtLlmEngine(
+        modelFile = { models.path(packModels.commandTier).takeIf { models.isReady(packModels.commandTier) } },
         // Its 273 MB weight cache in the no-backup folder, which Android does not clear (a rebuild peaks at ~1 GB).
         cacheDir = LiteRtCache.dir(context.noBackupFilesDir),
         // Measured on the CPU only.
@@ -264,7 +264,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
      * once ever and restored from files in under 0.1 s after a restart.
      */
     val talker = LlamaCppEngine(
-        modelFile = { models.path(languageModels.talker).takeIf { models.isReady(languageModels.talker) } },
+        modelFile = { models.path(packModels.talker).takeIf { models.isReady(packModels.talker) } },
         stateDir = File(context.filesDir, "llama-state"),
     )
 
@@ -299,7 +299,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     )
 
     /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */
-    val llm = AssistantLanguageModel(command = commandEngine, scope = scope, questions = generalQuestions)
+    val llm = AssistantLanguageModel(commandTier = commandTierEngine, scope = scope, questions = generalQuestions)
 
     /**
      * How [keepCommandTierLoaded] has the command tier read this home's instructions: [llm]'s prepare. Only a test
@@ -337,7 +337,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         context,
         // Read for every answer: a voice chosen in Settings speaks the next one.
         chosen = { settings.value.voiceChoice },
-        resolve = { choice -> speechRoute(choice, models::isReady, models::path, languageModels) },
+        resolve = { choice -> speechRoute(choice, models::isReady, models::path, packModels) },
         rate = { SpeakingSpeed.spoken(settings.value.speechRate) },
     )
 
@@ -355,7 +355,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     val voice = VoiceController(
         context, settings, models, speaker, scope,
-        languageModels = languageModels,
+        packModels = packModels,
         wakeStore = wakeStore,
         // The recogniser's alternatives, read by the command model: "Blake" gives way to "play" (docs/SPEECH.md).
         choose = { hypotheses, addressed -> assistant.choose(hypotheses, addressed).index },
@@ -392,7 +392,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         reply
     }
 
-    val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore, languageModels)
+    val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore, packModels)
 
     /**
      * Settings → Tablet & privacy → Advanced → Record a speech test: the owner's own voice reading kitchen commands with
@@ -498,7 +498,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
         // Voice starts working as soon as its last model finishes downloading.
         scope.launch {
-            models.states.map { s -> languageModels.voiceModels.all { s[it.id] == ModelState.Ready } }
+            models.states.map { s -> packModels.voiceModels.all { s[it.id] == ModelState.Ready } }
                 .distinctUntilChanged()
                 .collect { ready -> if (ready && settings.value.voiceEnabled) voice.restart() }
         }
@@ -513,7 +513,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     private fun keepCommandTierLoaded() {
         scope.launch {
             combine(
-                models.states.map { it[languageModels.command.id] == ModelState.Ready }.distinctUntilChanged(),
+                models.states.map { it[packModels.commandTier.id] == ModelState.Ready }.distinctUntilChanged(),
                 // The assistant's own instructions for this home, as each request builds them: the names of the
                 // lights, rooms, scenes and TV apps, and the routines. A change of routines only starts a new reading:
                 // the routines tool reads the store and tools.specs reads the tools again, so the short prompt below
@@ -525,7 +525,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
                 .debounce(COMMAND_PROMPT_SETTLE_MILLIS)
                 .collectLatest { prompt ->
                     try {
-                        if (prompt != null) prepareCommandTier(prompt.first, tools.specs) else commandEngine.unload()
+                        if (prompt != null) prepareCommandTier(prompt.first, tools.specs) else commandTierEngine.unload()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -551,7 +551,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     private fun keepTalkerLoaded() {
         scope.launch {
             combine(
-                models.states.map { it[languageModels.talker.id] == ModelState.Ready },
+                models.states.map { it[packModels.talker.id] == ModelState.Ready },
                 settings.settings.map { it.lookUpOnline || it.replyWithSmallModel },
                 talkerHeldOff,
             ) { ready, used, held -> ready && used && !held }
@@ -588,7 +588,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     private fun keepVoicePreloaded() {
         scope.launch {
             val wanted = combine(settings.settings.map { it.voiceEnabled to it.voiceChoice }, models.states) { (on, choice), _ ->
-                if (on) speechRoute(choice, models::isReady, models::path, languageModels) else null
+                if (on) speechRoute(choice, models::isReady, models::path, packModels) else null
             }
             keepVoiceLoaded(wanted, VOICE_PRELOAD_SETTLE_MILLIS, speaker::preload, speaker::releaseVoice) { Log.w(TAG_SPEAKER, it) }
         }

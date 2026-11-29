@@ -2,7 +2,7 @@ package dev.privateassistant.app
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.privateassistant.app.models.LanguageModels
+import dev.privateassistant.app.models.PackModels
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.models.VoiceSex
 import dev.privateassistant.core.i18n.Languages
@@ -47,7 +47,7 @@ class ModelCatalogTest {
      */
     @Test
     fun theCommandTierIsTheFourPrefillV6FileAndIsNotHosted() {
-        val spec = ModelCatalog.COMMAND
+        val spec = ModelCatalog.COMMAND_TIER
         assertTrue(spec in ModelCatalog.all)
         assertFalse(spec.hosted)
         assertFalse(spec.required)
@@ -56,7 +56,7 @@ class ModelCatalogTest {
         assertTrue(spec.sha256 == "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513")
         assertTrue(spec.url.endsWith("functiongemma-home-v6-mp"))
         // Our two fine-tunes are the only files not hosted anywhere.
-        assertEquals(setOf(ModelCatalog.COMMAND, ModelCatalog.TALKER), ModelCatalog.all.filter { !it.hosted }.toSet())
+        assertEquals(setOf(ModelCatalog.COMMAND_TIER, ModelCatalog.TALKER), ModelCatalog.all.filter { !it.hosted }.toSet())
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
     }
 
@@ -98,7 +98,7 @@ class ModelCatalogTest {
                 assertNotNull("${pack.tag}: models.${role.key} names $id, which ModelCatalog does not have", spec)
                 assertEquals("${pack.tag}: $id's language", pack.tag, spec!!.language)
             }
-            LanguageModels.of(pack) // resolves every role, and each voice to a natural voice
+            PackModels.of(pack) // resolves every role, and each voice to a natural voice
         }
         val named = Languages.all.flatMap { it.models.values.flatten() }.toSet()
         for (spec in ModelCatalog.all) {
@@ -107,14 +107,14 @@ class ModelCatalogTest {
         }
         assertEquals(listOf(ModelCatalog.VAD), ModelCatalog.all.filter { it.language == ModelCatalog.ANY_LANGUAGE })
 
-        val en = LanguageModels.of(Languages.DEFAULT)
+        val en = PackModels.of(Languages.DEFAULT)
         assertEquals(ModelCatalog.all, en.all)
         assertEquals(listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT), en.voiceModels)
         assertEquals(listOf(ModelCatalog.STT, ModelCatalog.STT_BETTER), en.speech.take(2))
         assertEquals(ModelCatalog.recognisers, en.recognisers)
         assertEquals(ModelCatalog.naturalVoices, en.voices)
         assertSame(ModelCatalog.TTS, en.defaultVoice.spec)
-        assertSame(ModelCatalog.COMMAND, en.command)
+        assertSame(ModelCatalog.COMMAND_TIER, en.commandTier)
         assertSame(ModelCatalog.TALKER, en.talker)
         // The larger recogniser once it is installed, as before.
         assertSame(ModelCatalog.STT, en.recogniser { false }.spec)

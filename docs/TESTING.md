@@ -105,7 +105,7 @@ file is copied over it.
 ### Installing the command tier
 
 FunctionGemma v6, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
-`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND`). On the owner's
+`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND_TIER`). On the owner's
 Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`. It needs a build with data v6's code (`food_safety`, the
 `reply` answer and the veto for "every room but").
 

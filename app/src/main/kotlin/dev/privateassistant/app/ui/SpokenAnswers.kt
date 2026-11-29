@@ -51,7 +51,7 @@ import dev.privateassistant.app.voice.pipeline.InterruptBy
 import kotlinx.coroutines.launch
 
 // Settings → Voice → Speech → Spoken answers: the voice that speaks answers, chosen here rather than in Android's
-// settings. Natural voices are made on the tablet (Piper, the language's LanguageModels.voices); tablet voices are Android's
+// settings. Natural voices are made on the tablet (Piper, the language's PackModels.voices); tablet voices are Android's
 // own, and only those that work without the internet are offered, since a network voice would send every answer off
 // the tablet. The choice is saved at once and speaks the next answer.
 
@@ -117,13 +117,13 @@ fun SpokenAnswersOptions(graph: AppGraph) {
     }
 
     // What actually speaks: a removed or failed natural voice shows the bundled one chosen, as it is what answers.
-    val route = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.languageModels)
+    val route = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.packModels)
 
     SubHeading(stringResource(R.string.spokenanswers_title))
     SectionLabel(stringResource(R.string.spokenanswers_natural))
     Note(stringResource(R.string.spokenanswers_natural_note))
     RowGroup {
-        graph.languageModels.voices.forEachIndexed { i, voice ->
+        graph.packModels.voices.forEachIndexed { i, voice ->
             if (i > 0) RowGap()
             val state = models[voice.spec.id] ?: ModelState.Missing
             val choice = VoiceChoice.Natural(voice.spec.id)
@@ -145,7 +145,7 @@ fun SpokenAnswersOptions(graph: AppGraph) {
         }
     }
 
-    val builtOnLessac = graph.languageModels.voices.filter { it.lineageRes != null }.map { it.displayName }
+    val builtOnLessac = graph.packModels.voices.filter { it.lineageRes != null }.map { it.displayName }
     if (builtOnLessac.isNotEmpty()) {
         // The voices' names, joined by spokenanswers_and.
         Note(stringResource(R.string.spokenanswers_lessac_note, builtOnLessac.joinToString(stringResource(R.string.spokenanswers_and))))

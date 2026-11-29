@@ -33,7 +33,7 @@ class CommandTierRoutinesTest {
     /** As if FunctionGemma's file were installed: the tier reads its instructions once they have settled. */
     private fun commandTierInstalled() {
         graph.prepareCommandTier = { prompt, tools -> prepared += CompactFormat.shortPrompt(prompt, tools) }
-        graph.models.showReadyForPreview(graph.languageModels.command)
+        graph.models.showReadyForPreview(graph.packModels.commandTier)
         settle()
     }
 
