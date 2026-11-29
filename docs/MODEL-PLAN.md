@@ -23,7 +23,7 @@ predate the words and changing them would break installed files, saved settings 
 | Tier | Model | File, pinned | Runtime | Measured on the tablet |
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
-| Command tier | **FunctionGemma 270M v6** (our fine-tune, data v6) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
+| Command tier | **FunctionGemma 270M v7** (our fine-tune, data v7) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
 | Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.82 s**; lookups' first word **1.14 s** |
 
 - **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
@@ -31,16 +31,21 @@ predate the words and changing them would break installed files, saved settings 
   still to be measured. v5 (`3b646a2a…57c0`) was never shipped. v6's int4 file did not clear the bar.
 - **`food_safety`** (`core/.../Kitchen.kt`) is live from v6: the command model passes food-safety questions on, and
   v6 answers all 12 built-in ones (v4: none).
-- **Data v7** (29 November) was trained and scored and is **not shipped**: it calls `search_tv` and `tv_status` (blind
-  set 6: every TV search right, 6 of 9 status questions) but makes a few more wrong actions on blind sets 2–6 ("FunctionGemma
-  data v7" below). Command model iteration 14 did not ship either ([NLU.md](NLU.md)).
+- **FunctionGemma v7 ships by the owner's decision (29 November), against part of its own bar.** It passed right
+  results (built-in 615.7 vs 603.7, blind set 6 230.0 vs 204.0), the new tools (blind set 6: every TV search right,
+  6 of 9 status questions) and every data v7 dev kind, but made more wrong actions than v6 on blind set 6 (9.3 vs 8.7,
+  within noise) and on blind sets 2–5 combined (45.7 vs 42.3; 35.7 vs 34.0 without blind set 5's bedtime cases, which the
+  owner counts as right). The owner chose v7 for its right answers and the TV tools ("FunctionGemma data v7" below).
+  `ModelCatalog.COMMAND_TIER.commandData = 7` gives it `search_tv` and `tv_status`. Its speed and memory on the tablet
+  are still to be measured. Command model iteration 14 did not ship ([NLU.md](NLU.md)), so "what's on the TV" still
+  goes to the lists until a later iteration.
 - **Blind set 6** has been used once (29 November), set 5 twice. Sets 1–4 have been used for several decisions each.
 - Both model files are published on Hugging Face (29 November 2026) and downloaded by the app from the commit of the
   upload, checked against their SHA-256 and size ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md), "After the upload"):
 
   | Model | Repository | Commit | Pinned address |
   |---|---|---|---|
-  | FunctionGemma v6 | `Feleir/privateassistant-functiongemma-home` | `6dc6f07524169d736e34453b76a2d3ee0c7c284f` | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm` |
+  | FunctionGemma v7 | `Feleir/privateassistant-functiongemma-home` | `4dbc7949a4b143de6fc90381c3bc2644c77adbca` | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm` |
   | Talker v2 | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | `a890e339439d7c1c2ae0fec568d778ff0390e913` | `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf` |
 
   The command model (BERT) stays inside the APK; it is also published as `Feleir/privateassistant-command-bert-l4-h256`.

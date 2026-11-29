@@ -120,10 +120,10 @@ file is copied over it.
 
 ### Installing the command tier
 
-FunctionGemma v6, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
-`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND_TIER`). From a training run it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`; anywhere else, download it from
-`https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v6's code (`food_safety`, the
-`reply` answer and the veto for "every room but").
+FunctionGemma v7, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
+`3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` (pinned in `ModelCatalog.COMMAND_TIER`). From a training run it is in `~/.cache/privateassistant-finetune/runs/fg-v7-litertlm-mp/`; anywhere else, download it from
+`https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v7's code (`search_tv`, `tv_status`
+and `ModelCatalog.COMMAND_TIER.commandData = 7`).
 
 ```sh
 F=functiongemma-home_q8_ekv1024.litertlm   # downloaded from the address above, or a training run's output

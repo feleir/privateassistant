@@ -367,9 +367,10 @@ object ModelCatalog {
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
-     * round 6 on training data v6, converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
-     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v6-litertlm-mp`). It replaced the v4 file of the same size and
-     * layout (`bc604ded…0826`); v5 (`3b646a2a…57c0`) was never shipped. What each round's data adds, its scores and why
+     * round 7 on training data v7, converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v7-litertlm-mp`). It replaced v6 (`ca91e617…c513`, the
+     * Hugging Face commit `6dc6f075…`), which replaced v4 (`bc604ded…0826`); v5 (`3b646a2a…57c0`) was never shipped.
+     * v7 shipped by the owner's decision although it made a few more wrong actions than v6 on the blind sets. What each round's data adds, its scores and why
      * it shipped or not are in docs/MODEL-PLAN.md, "FunctionGemma rounds".
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
@@ -378,15 +379,14 @@ object ModelCatalog {
      * Gemma Model Derivative, so its row shows [GEMMA_NOTICE]. "From file", or a copy to `files/models/command.litertlm`
      * (docs/TESTING.md) checked against this hash on start, install it without the download.
      *
-     * It was trained on data v6 ([ModelSpec.commandData]), so it is never given `search_tv` or `tv_status` (data v7): a
-     * file trained on v7 ships with its hash and `commandData = 7` here, which turns them on.
+     * It was trained on data v7 ([ModelSpec.commandData] = 7), so it is given `search_tv` and `tv_status`.
      */
     val COMMAND_TIER = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
-        huggingFace("Feleir/privateassistant-functiongemma-home", "6dc6f07524169d736e34453b76a2d3ee0c7c284f", "functiongemma-home_q8_ekv1024.litertlm"),
+        huggingFace("Feleir/privateassistant-functiongemma-home", "4dbc7949a4b143de6fc90381c3bc2644c77adbca", "functiongemma-home_q8_ekv1024.litertlm"),
         ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
-        sha256 = "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", sizeBytes = 300_822_656L,
-        commandData = 6, notice = GEMMA_NOTICE,
+        sha256 = "3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40", sizeBytes = 300_822_656L,
+        commandData = 7, notice = GEMMA_NOTICE,
     )
 
     val all = listOf(

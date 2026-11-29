@@ -30,7 +30,7 @@ Each has a procedure and an empty results table in [TESTING.md](TESTING.md): reb
 answer by speaking, the first word of a follow-up, the app as Android's assistant, the wake word after the
 28 November changes, and finding the Samsung TV by SSDP.
 
-Not measured yet ([MODEL-PLAN.md](MODEL-PLAN.md), "Next"): FunctionGemma v6's speed and memory on the tablet; the
+Not measured yet ([MODEL-PLAN.md](MODEL-PLAN.md), "Next"): FunctionGemma v7's speed and memory on the tablet; the
 shipped combination (v6, talker-v2, default voice settings) in one session; resident memory over a day; the time from
 the wake word to the first audio; the false-wake rate over hours of household noise; accuracy on real voices in a
 real kitchen. The list below says how to take them.
@@ -42,7 +42,7 @@ reported). Run these with the shipped files and default settings, in one session
 record them in [MEMORY.md](MEMORY.md), section 6, and [MODEL-PLAN.md](MODEL-PLAN.md), "Measure on the tablet". The
 commands are in MEMORY.md, section 5, and [TESTING.md](TESTING.md), "Measuring the assistant".
 
-1. **FunctionGemma v6 speed and memory:** `DeviceBenchmark#languageModel -e limit 60`, with `-e talker off` and
+1. **FunctionGemma v7 speed and memory:** `DeviceBenchmark#languageModel -e limit 60`, with `-e talker off` and
    `-e talker on`: right of 60, median and 90th percentile, load time, RSS and anonymous memory before and after.
 2. **Everything loaded, at rest:** 10 minutes after a cold start with lookups on (talker loaded): `dumpsys meminfo -d`
    (TOTAL PSS, native heap), `/proc/<pid>/status` (VmRSS, RssAnon, RssFile, VmSwap) and the system's MemAvailable.

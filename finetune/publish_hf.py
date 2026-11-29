@@ -75,10 +75,10 @@ TARGETS = {
         "type": "model",
         "card": "functiongemma-home.md",
         "licence": "gemma",
-        "message": "FunctionGemma home commands v6 (int8 LiteRT-LM, KV 1,024, prefill 32/64/128/256)",
+        "message": "FunctionGemma home commands v7 (int8 LiteRT-LM, KV 1,024, prefill 32/64/128/256)",
         "files": [
-            f(os.path.join(CACHE, "runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm"),
-              "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", 300_822_656, app_pin="COMMAND_TIER"),
+            f(os.path.join(CACHE, "runs/fg-v7-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm"),
+              "3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40", 300_822_656, app_pin="COMMAND_TIER"),
         ],
         "extra": {"GEMMA_TERMS.txt": os.path.join(CARDS, "GEMMA_TERMS.txt")},
         "notice": GEMMA_NOTICE_FILE,

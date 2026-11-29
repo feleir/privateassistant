@@ -47,11 +47,11 @@ The names say what each is
   (iteration 11 or 12), not iteration 13. A float iteration-13 checkpoint would need a retrain with `nlu/train.sh`
   (deterministic, about 5 minutes) and a check that its export gives the same `model.bin` hash.
 
-## 2. FunctionGemma v6 (int8 `.litertlm`)
+## 2. FunctionGemma v7 (int8 `.litertlm`)
 
-- **What it is:** `google/functiongemma-270m-it` fully fine-tuned on data v6 (embedding frozen), converted int8 with
-  a 1,024-token KV cache and four prefill signatures: `runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`,
-  300,822,656 bytes, SHA-256 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513`, equal to
+- **What it is:** `google/functiongemma-270m-it` fully fine-tuned on data v7 (embedding frozen), converted int8 with
+  a 1,024-token KV cache and four prefill signatures: `runs/fg-v7-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`,
+  300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40`, equal to
   `ModelCatalog.COMMAND_TIER` (checked by the script and by hand on 29 November).
 - **Base licence:** the **Gemma Terms of Use** (the base's card: `license: gemma`, gated; FunctionGemma is listed in
   the terms' Appendix). The fine-tune is a **Model Derivative** ("(i) modifications to Gemma, (ii) works based on
@@ -262,10 +262,14 @@ files by downloading them again). They become public together with the source re
 | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | `a890e339439d7c1c2ae0fec568d778ff0390e913` |
 | `datasets/Feleir/privateassistant-functiongemma-home-data` | `2779f40cf489905595aa126120486d3615fcb674` |
 
-The app downloads FunctionGemma and the talker from these commits (section 7), as `ModelCatalog.COMMAND_TIER` and
-`ModelCatalog.TALKER`:
+**Second upload, 29 November 2026:** FunctionGemma v7 (`Feleir/privateassistant-functiongemma-home` @ `4dbc7949a4b143de6fc90381c3bc2644c77adbca`), and the
+corrected cards of all three model repositories (command model @ `cecaee0ebd046343ccfbad4767902391497e873e`, talker @
+`f7681d4efd8b070cfa7872f488da7a12e1f6a60e`; their files unchanged). The dataset repository still holds data v6.
 
-- `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm`
+The app downloads FunctionGemma and the talker from these commits (section 7), as `ModelCatalog.COMMAND_TIER` and
+`ModelCatalog.TALKER` (the talker's pin stays at the first upload's commit, whose file is the same):
+
+- `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm`
 - `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf`
 
 The command model (`Feleir/privateassistant-command-bert-l4-h256`) stays inside the APK; its repository is for

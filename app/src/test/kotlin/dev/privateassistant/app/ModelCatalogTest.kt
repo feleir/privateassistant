@@ -71,9 +71,9 @@ class ModelCatalogTest {
         assertFalse(spec.bundled)
         assertTrue(spec.dirName.endsWith(".litertlm"))
         assertEquals(300_822_656L, spec.sizeBytes)
-        assertEquals("ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", spec.sha256)
+        assertEquals("3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40", spec.sha256)
         assertEquals(
-            "https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm",
+            "https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm",
             spec.url,
         )
         assertPinnedToACommit(spec.url)
