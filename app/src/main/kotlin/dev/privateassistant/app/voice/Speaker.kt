@@ -184,7 +184,7 @@ class Speaker(
         // Under the speaking lock: loading a voice releases the one an answer may be using.
         return lock.withLock {
             val tts = neuralTts(dir) ?: return@withLock null
-            val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
+            val audio = generate(tts, text, speed)
             if (audio.samples.isEmpty()) null else audio.samples to audio.sampleRate
         }
     }
@@ -252,7 +252,7 @@ class Speaker(
                 releaseVoice()
                 val start = System.nanoTime()
                 val existed = synchronized(this) { systemReady != null }
-                if (systemEngine() != null && !existed) Log.i(TAG, "Tablet voice engine ready in ${(System.nanoTime() - start) / 1_000_000} ms")
+                if (systemEngine() != null && !existed) Log.i(TAG, "Tablet voice engine ready in ${nanosToMillis(System.nanoTime() - start)} ms")
             }
         }
     }
@@ -267,18 +267,13 @@ class Speaker(
         }
     }
 
-    private suspend fun speakNeural(text: String, voiceDir: File): Boolean {
-        val tts = neuralTts(voiceDir) ?: return false
+    /** A whole answer in the natural voice in [voiceDir], made as a streamed part is (or kept from before); false when it cannot be made. */
+    private suspend fun speakNeural(text: String, voiceDir: File): Boolean =
+        playNatural(natural(text, voiceDir, keep = false, part = false)) { samples, sampleRate -> withContext(Dispatchers.IO) { play(samples, sampleRate) } }
 
-        val genStart = System.nanoTime()
-        val speed = rate()
-        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
-        if (audio.samples.isEmpty()) return false
-        // Lengths and times only, never the text.
-        Log.i(TAG, "Made %.1f s of speech in %d ms".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
-        withContext(Dispatchers.IO) { play(levelled(audio.samples), audio.sampleRate) }
-        return true
-    }
+    /** [text] in [tts] at [speed], made off the main thread. */
+    private suspend fun generate(tts: OfflineTts, text: String, speed: Float) =
+        withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
 
     private suspend fun play(samples: FloatArray, sampleRate: Int) {
         val t = AudioTrack.Builder()
@@ -378,17 +373,20 @@ class Speaker(
     // Parts made ahead and kept for later answers ("Wikipedia says:"), by voice, speed and text. Only under [lock].
     private val kept = LinkedHashMap<String, Pair<FloatArray, Int>>()
 
-    /** [text] in the natural voice in [voiceDir], or null when it cannot be made; [keep] keeps it for next time. */
-    private suspend fun natural(text: String, voiceDir: File, keep: Boolean): Pair<FloatArray, Int>? {
+    /**
+     * [text] in the natural voice in [voiceDir], or null when it cannot be made; [keep] keeps it for next time. As made,
+     * not [levelled] (a whole answer is levelled where it is played, [playNatural]). [part] (a part of a streamed answer, else a whole one) is for the log.
+     */
+    private suspend fun natural(text: String, voiceDir: File, keep: Boolean, part: Boolean = true): Pair<FloatArray, Int>? {
         val speed = rate()
         val key = "${voiceDir.path}|$speed|$text"
         kept[key]?.let { return it }
         val tts = neuralTts(voiceDir) ?: return null
         val genStart = System.nanoTime()
-        val audio = withContext(Dispatchers.Default) { tts.generate(text, sid = 0, speed = speed) }
+        val audio = generate(tts, text, speed)
         if (audio.samples.isEmpty()) return null
         // Lengths and times only, never the text.
-        Log.i(TAG, "Made %.1f s of speech in %d ms (part)".format(audio.samples.size.toDouble() / audio.sampleRate, (System.nanoTime() - genStart) / 1_000_000))
+        Log.i(TAG, "Made %.1f s of speech in %d ms${if (part) " (part)" else ""}".format(audio.samples.size.toDouble() / audio.sampleRate, nanosToMillis(System.nanoTime() - genStart)))
         val made = audio.samples to audio.sampleRate
         if (keep) {
             kept[key] = made
@@ -492,4 +490,14 @@ class Speaker(
             return tts.setVoice(voice) == TextToSpeech.SUCCESS
         }
     }
+}
+
+/**
+ * Plays a whole answer [made] in a natural voice (its audio and rate; null when it could not be made) through [play],
+ * at one peak level ([levelled]), whether it was made now or kept from an earlier answer. False when nothing was made.
+ */
+internal suspend fun playNatural(made: Pair<FloatArray, Int>?, play: suspend (FloatArray, Int) -> Unit): Boolean {
+    val (samples, rate) = made ?: return false
+    play(levelled(samples), rate)
+    return true
 }

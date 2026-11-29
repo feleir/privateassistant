@@ -64,6 +64,12 @@ import java.io.File
 
 enum class VoicePhase { OFF, IDLE, LISTENING, THINKING, SPEAKING }
 
+/** A System.nanoTime span in whole milliseconds, for the log. */
+internal fun nanosToMillis(nanos: Long): Long = nanos / 1_000_000
+
+/** [millis] as a System.nanoTime span. */
+internal fun millisToNanos(millis: Long): Long = millis * 1_000_000
+
 data class VoiceUiState(
     val phase: VoicePhase = VoicePhase.OFF,
     /** What the assistant understood the user to say. */
@@ -372,7 +378,7 @@ class VoiceController(
             0
         }
         // Positions and time only: diagnostics must not carry what was said.
-        Log.i(TAG, "Chose alternative ${i + 1} of ${candidates.size} in ${(System.nanoTime() - started) / 1_000_000} ms")
+        Log.i(TAG, "Chose alternative ${i + 1} of ${candidates.size} in ${nanosToMillis(System.nanoTime() - started)} ms")
         return i
     }
 
@@ -399,10 +405,8 @@ class VoiceController(
         clearJob?.cancel()
         var listeningOn = false
         var queue: SpeechQueue? = null
-        // Whether the request came to an end of its own (said, failed, or quiet on purpose), and else what it was
-        // doing when it was cancelled: for the log line.
-        var ended = false
-        var stage = "thinking"
+        // What the request was doing when it was cancelled, or that it came to an end of its own: for the log line.
+        var end = TurnEnd.THINKING
         try {
             _state.update { it.copy(heard = text, reply = "", done = null, notice = null, slow = false) }
             setPhase(VoicePhase.THINKING)
@@ -419,7 +423,7 @@ class VoiceController(
                 if (epoch == mine) {
                     if (firstAudio == 0L) {
                         firstAudio = System.nanoTime()
-                        stage = "speaking"
+                        if (end != TurnEnd.ENDED) end = TurnEnd.SPEAKING
                         slowJob.cancel()
                         setPhase(VoicePhase.SPEAKING)
                     }
@@ -445,7 +449,7 @@ class VoiceController(
             }
             if (epoch != mine) {
                 // Moved on while it was worked on (the request is normally cancelled then, and does not get here).
-                ended = true
+                end = TurnEnd.ENDED
                 Log.i(TAG, "Turn: ended without speaking (another request took over)")
                 return
             }
@@ -453,7 +457,7 @@ class VoiceController(
                 // Nothing to say is never said as nothing: the failed sentence, aloud for a spoken request.
                 if (reply != null) Log.w(TAG, "Request failed: a blank reply from ${reply.route} (${reply.outcome})")
                 remember(spoken, reply)
-                ended = true
+                end = TurnEnd.ENDED
                 if (speak) failAloud(Say.Voice.wentWrong()) else fail(Say.Voice.wentWrong())
                 return
             }
@@ -462,7 +466,7 @@ class VoiceController(
                 // A follow-up the models found nothing to do for ("thanks", talk not meant for the tablet): the
                 // conversation ends without a word, and nothing is left on screen.
                 queue?.cancel()
-                ended = true
+                end = TurnEnd.ENDED
                 Log.i(TAG, "Follow-up: closed quietly (not a request: ${reply.route}, ${reply.outcome}); conversation ended")
                 remember(spoken, reply, endedQuietly = true)
                 _state.update { it.copy(heard = "", reply = "", done = null, slow = false) }
@@ -473,7 +477,7 @@ class VoiceController(
             val streamed = queue?.saidAnything == true
             _state.update { it.copy(reply = if (streamed) it.reply else reply.text, done = VoiceDone.of(reply), slow = false) }
             if (speak) {
-                stage = "speaking"
+                end = TurnEnd.SPEAKING
                 setPhase(VoicePhase.SPEAKING)
                 // The rest of a streamed answer, or (nothing streamed, or a reply other than what was being said) all of it.
                 val said = queue?.finish(reply.text) == true
@@ -481,17 +485,14 @@ class VoiceController(
                 if (!said) sayAloud(reply.text)
             }
             val spokeAt = System.nanoTime()
-            ended = true
-            // Timings and lengths only: diagnostics must not carry what was said.
-            Log.i(TAG, "Answered by ${reply.route} in ${(answered - started) / 1_000_000} ms" +
-                (if (firstAudio != 0L) ", first audio after ${(firstAudio - started) / 1_000_000} ms (streamed)" else "") +
-                if (speak) ", spoke ${reply.text.length} characters in ${(spokeAt - answered) / 1_000_000} ms" else "")
+            end = TurnEnd.ENDED
+            logAnswered(reply, speak, started = started, firstAudio = firstAudio, answered = answered, spokeAt = spokeAt)
             // Only once the answer has been said (the microphone is never open while the tablet talks): listen for a
             // follow-up while the answer is still on screen. The microphone starts at once, and the window gets what it
             // hears from FollowUp.ECHO_MS on, when the room's echo of the answer has died away (PreRoll), so speech that
             // starts as the window opens keeps its first word.
             if (running && settings.value.followUpEnabled && conversation.opensWindow(spoken = speak, reply = reply)) {
-                followUpFence = spokeAt + FollowUp.ECHO_MS * 1_000_000
+                followUpFence = spokeAt + millisToNanos(FollowUp.ECHO_MS)
                 delay(FollowUp.ECHO_MS)
                 if (phase == VoicePhase.SPEAKING && running) {
                     conversation.openWindow()
@@ -503,7 +504,7 @@ class VoiceController(
             // Whatever ended the request (Stop, a failure, a new request), nothing more of its answer is said.
             queue?.cancel()
             // Cancelled (Stop, a tap, the wake phrase or speech over the answer, a new request): what it was doing only.
-            if (!ended) Log.i(TAG, "Turn: cancelled while $stage")
+            if (end != TurnEnd.ENDED) Log.i(TAG, "Turn: cancelled while ${end.name.lowercase()}")
             // Only while this is still the request in hand: a newer one owns the phase, the screen and the window.
             if (epoch == mine) {
                 if (!listeningOn) followUpFence = 0L
@@ -513,6 +514,19 @@ class VoiceController(
                 scheduleClear(answerClearMillis(spoken = speak, text = _state.value.reply, recommended = ::recommended))
             }
         }
+    }
+
+    /** How a request's turn ended, for its log line: cancelled while thinking or speaking, or [ENDED] of its own. */
+    private enum class TurnEnd { THINKING, SPEAKING, ENDED }
+
+    /**
+     * The answered request's log line, from its System.nanoTime marks ([firstAudio] 0 when nothing was streamed).
+     * Timings and lengths only: diagnostics must not carry what was said.
+     */
+    private fun logAnswered(reply: AssistantReply, speak: Boolean, started: Long, firstAudio: Long, answered: Long, spokeAt: Long) {
+        Log.i(TAG, "Answered by ${reply.route} in ${nanosToMillis(answered - started)} ms" +
+            (if (firstAudio != 0L) ", first audio after ${nanosToMillis(firstAudio - started)} ms (streamed)" else "") +
+            if (speak) ", spoke ${reply.text.length} characters in ${nanosToMillis(spokeAt - answered)} ms" else "")
     }
 
     /**
@@ -806,7 +820,7 @@ class VoiceController(
                 ) {
                     runCatching { transcriber?.release() }
                     transcriber = null
-                    Log.i(TAG, "Offline recogniser released after 5 minutes unused (Android's recogniser answers)")
+                    Log.i(TAG, "Offline recogniser released after ${IdleRelease.FALLBACK_RECOGNISER_MILLIS / 60_000} minutes unused (Android's recogniser answers)")
                 }
                 if (listenRequested) {
                     listenRequested = false
@@ -815,7 +829,7 @@ class VoiceController(
                     if (hit != null && hit.bySpeech) beginAfterSpeech(hit.seed) else beginListening(hit?.seed)
                     // After an interruption by voice the speaker's last buffer and the room's echo of it are still arriving.
                     cleanFor = hit
-                    cleanUntil = if (cleanFor != null) System.nanoTime() + BargeIn.CLEAN_MS * 1_000_000 else 0L
+                    cleanUntil = if (cleanFor != null) System.nanoTime() + millisToNanos(BargeIn.CLEAN_MS) else 0L
                 }
                 val fence = followUpFence
                 if (fence != primedFor) {
@@ -869,7 +883,7 @@ class VoiceController(
                     _state.update { it.copy(micActive = needMic) }
                 }
                 if (!recordingNow.get()) {
-                    Thread.sleep(40)
+                    Thread.sleep(IDLE_POLL_MS)
                     continue
                 }
                 val n = record.read(pcm, 0, pcm.size)
@@ -883,7 +897,7 @@ class VoiceController(
                     // Only between an answer and its follow-up window: kept for the window, nothing else is done with it.
                     VoicePhase.SPEAKING -> if (primedFor != 0L) {
                         preRoll.write(samples, readAt)
-                        if (echoLevels.size < 20) echoLevels += (rms(samples) * 1000).toInt()
+                        if (echoLevels.size < ECHO_LEVEL_SAMPLES) echoLevels += (rms(samples) * 1000).toInt()
                     } else if (bargeIn) {
                         // The tablet is talking: only the barge-in listeners hear this, never the recogniser. Each is made
                         // the first time it is wanted (also when the choice changes while it talks).
@@ -981,7 +995,7 @@ class VoiceController(
                                     // Android's recogniser answers on the main thread; this thread waits for it.
                                     runBlocking { router.transcribe(result.audio) }.also { t ->
                                         // Engine, counts and time only: diagnostics must not carry what was said.
-                                        Log.i(TAG, "Recognised by ${t.model ?: t.engine.key} in ${(System.nanoTime() - started) / 1_000_000} ms, ${t.alternatives.size} alternatives")
+                                        Log.i(TAG, "Recognised by ${t.model ?: t.engine.key} in ${nanosToMillis(System.nanoTime() - started)} ms, ${t.alternatives.size} alternatives")
                                     }
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Transcription failed: ${e.javaClass.name}")
@@ -1141,23 +1155,31 @@ class VoiceController(
     }
 
     companion object {
-        /** Speech at arm's length is roughly 0.02–0.2 RMS; this scales that range to 0–1 for the screen. */
-        fun loudness(samples: FloatArray): Float = (rms(samples) * 6f).coerceIn(0f, 1f)
+        private const val TAG = "Voice"
+        const val DEFAULT_WAKE_PHRASE = "hey computer"
 
-        private fun rms(samples: FloatArray): Float {
-            if (samples.isEmpty()) return 0f
-            var sum = 0f
-            for (v in samples) sum += v * v
-            return kotlin.math.sqrt(sum / samples.size)
-        }
+        // ---- The microphone loop
+
+        private const val CHUNK = 1600 // 100 ms
+
+        /** How long the loop sleeps between checks while the microphone is off. */
+        private const val IDLE_POLL_MS = 40L
+
+        /** How many 100 ms levels after an answer the follow-up window's log line gives (2 s). */
+        private const val ECHO_LEVEL_SAMPLES = 20
 
         /** How long after the fence a follow-up window waits for audio from after it before opening anyway. */
         private const val FENCE_WAIT_NS = 700_000_000L
 
-        private const val TAG = "Voice"
-        const val DEFAULT_WAKE_PHRASE = "hey computer"
-        private const val CHUNK = 1600 // 100 ms
+        // ---- Listening for a request, and takes for teaching
+
         private const val NO_SPEECH_MS = 6000L
+        private const val MAX_UTTERANCE_MS = 15000L
+        private const val TAKE_NO_SPEECH_MS = 8000L
+        private const val TAKE_MAX_MS = 10_000L
+
+        // ---- The answer on screen
+
         private const val SLOW_MS = 3000L
         private const val CLEAR_MS = 12_000L
 
@@ -1175,8 +1197,19 @@ class VoiceController(
             val base = if (spoken) 4_000L else CLEAR_MS
             return recommended(maxOf(base, 3_000L + words * MILLIS_PER_WORD))
         }
-        private const val MAX_UTTERANCE_MS = 15000L
-        private const val TAKE_NO_SPEECH_MS = 8000L
-        private const val TAKE_MAX_MS = 10_000L
+
+        // ---- Levels
+
+        /** Speech at arm's length is roughly 0.02–0.2 RMS; this scales that range to 0–1 for the screen. */
+        fun loudness(samples: FloatArray): Float = (rms(samples) * 6f).coerceIn(0f, 1f)
+
+        // One 100 ms chunk, Float sums: only the level bar and the echo levels in the log read it, and no threshold
+        // is set on it. WakeSeed and BargeIn have their own, each matching what its thresholds were measured with.
+        private fun rms(samples: FloatArray): Float {
+            if (samples.isEmpty()) return 0f
+            var sum = 0f
+            for (v in samples) sum += v * v
+            return kotlin.math.sqrt(sum / samples.size)
+        }
     }
 }
