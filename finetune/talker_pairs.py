@@ -25,6 +25,7 @@ import json
 import random
 import re
 import sys
+import zlib
 from collections import Counter
 
 
@@ -67,6 +68,8 @@ def load(p):
 
 
 def cmd_pairs(qfile, out, random_share=0.35, seed=1):
+    """Each article's own and nearmiss pairs from the teacher's questions, plus random_share of them again on another
+    category's article ("other"). Round 2's counterpart: talker_round2.cmd_pairs."""
     rnd = random.Random(seed)
     arts = load(qfile)
     rows = []
@@ -91,6 +94,8 @@ def cmd_pairs(qfile, out, random_share=0.35, seed=1):
 
 
 def cmd_to_search(qfile, out, count=500, seed=2):
+    """count of the teacher's questions, shuffled, for talker_wiki.py's search. Round 2 searches inside
+    talker_round2.cmd_pairs (its Search class)."""
     rnd = random.Random(seed)
     qs = []
     for a in load(qfile):
@@ -106,6 +111,7 @@ def cmd_to_search(qfile, out, count=500, seed=2):
 
 
 def cmd_searched(sfile, out):
+    """The search's top hits as "search" pairs, without the fixture's pages."""
     n = 0
     with open(out, "w") as w:
         for s in load(sfile):
@@ -119,8 +125,8 @@ def cmd_searched(sfile, out):
 
 
 def cmd_judge_in(files, out, own_every=6):
-    """What the judge must see: every nearmiss and search pair, and one own pair in own_every (a check on the teacher)."""
-    import zlib
+    """What the judge must see: every nearmiss and search pair, and one own pair in own_every (a check on the teacher).
+    Round 2 picks its own pairs for the judge in talker_round2.cmd_pairs."""
     n = 0
     with open(out, "w") as w:
         for f in files:
@@ -132,6 +138,8 @@ def cmd_judge_in(files, out, own_every=6):
 
 
 def cmd_assemble(files, out):
+    """Each pair's label from its kind and the judge's verdict, and its candidate answers: the rows for llmeval
+    --check-lookups. Round 2's counterpart: talker_round2.cmd_assemble, which imports recase and vague from here."""
     stats = {}
     rows = []
     pairs = {}
@@ -140,31 +148,30 @@ def cmd_assemble(files, out):
             if "judge" in r or r["id"] not in pairs:
                 pairs[r["id"]] = r
     for r in pairs.values():
-        if True:
-            kind, judge = r["kind"], r.get("judge")
-            if kind == "own":
-                # Unjudged: the teacher wrote the question from this text; LookupGuard still checks the answer.
-                label = None if judge is False else "answer"
-                cands = [r["teacher_answer"], r.get("judge_answer", "")]
-            elif kind == "nearmiss":
-                label = "decline" if judge is False else None
-                cands = []
-            elif kind == "other":
-                # Another category's article: unjudged it declines; a judge that finds an answer drops it.
-                label = None if judge else "decline"
-                cands = []
-            else:  # search: the judge decides
-                label = "answer" if judge else "decline"
-                cands = [r.get("judge_answer", "")]
-            key = f"{kind} -> {label or 'dropped (judge disagrees)'}"
-            stats[key] = stats.get(key, 0) + 1
-            if label is None:
-                continue
-            cands = [recase(c, r["title"], r["extract"]) for c in cands if c and not vague(c)] if label == "answer" else ["The article doesn't say."]
-            if not cands:
-                continue
-            rows.append({"id": r["id"], "question": r["question"], "title": r["title"], "extract": r["extract"],
-                         "candidates": cands, "meta": {"label": label, "kind": kind, "source": r["source"]}})
+        kind, judge = r["kind"], r.get("judge")
+        if kind == "own":
+            # Unjudged: the teacher wrote the question from this text; LookupGuard still checks the answer.
+            label = None if judge is False else "answer"
+            cands = [r["teacher_answer"], r.get("judge_answer", "")]
+        elif kind == "nearmiss":
+            label = "decline" if judge is False else None
+            cands = []
+        elif kind == "other":
+            # Another category's article: unjudged it declines; a judge that finds an answer drops it.
+            label = None if judge else "decline"
+            cands = []
+        else:  # search: the judge decides
+            label = "answer" if judge else "decline"
+            cands = [r.get("judge_answer", "")]
+        key = f"{kind} -> {label or 'dropped (judge disagrees)'}"
+        stats[key] = stats.get(key, 0) + 1
+        if label is None:
+            continue
+        cands = [recase(c, r["title"], r["extract"]) for c in cands if c and not vague(c)] if label == "answer" else ["The article doesn't say."]
+        if not cands:
+            continue
+        rows.append({"id": r["id"], "question": r["question"], "title": r["title"], "extract": r["extract"],
+                     "candidates": cands, "meta": {"label": label, "kind": kind, "source": r["source"]}})
     with open(out, "w") as w:
         for r in rows:
             w.write(json.dumps(r) + "\n")

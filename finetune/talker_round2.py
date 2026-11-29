@@ -22,6 +22,8 @@ product or game, a broader topic page) and answerable number questions. Everythi
   # 5. after the judge: rows for llmeval --check-lookups
   #    (JUDGED files: the judge's output, and PAIRS.jsonl.own, the own answers left unjudged)
   python3 -I finetune/talker_round2.py assemble JUDGED.jsonl [JUDGED2.jsonl ...] KEEP.jsonl OUT.jsonl
+  # whether the English pack's ranking words (lookup.json) still match the frozen copy below; every command warns too
+  python3 -I finetune/talker_round2.py check-pack
 
 The text is English Wikipedia's (CC BY-SA 4.0), used only on this computer; neither the data nor the model is published.
 """
@@ -38,6 +40,9 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
+from talker_pairs import recase, vague  # noqa: E402 (round 1's, after the path above)
+from talker_teacher import shorten  # noqa: E402 (ModelLookupAnswerer.shorten)
+
 DECLINE = "The article doesn't say."
 BRACKETS = re.compile(r"\s*[(\[][^()\[\]]*[)\]]")
 
@@ -72,6 +77,12 @@ def held_titles():
 
 
 # ---- LookupRanking, ported (assistant/src/main/kotlin/dev/privateassistant/assistant/LookupRanking.kt) ----
+#
+# FUNCTION_WORDS, ENDINGS, MIN_STEM and SAME_PREFIX are frozen copies of the English pack's ranking table
+# (core/src/main/resources/lang/en/lookup.json, "ranking") as round 2 was built with, so a rerun gives the same data
+# after a pack edit. They are not read from the pack on purpose: check-pack (and a warning at the start of every
+# command) says when the pack has moved on, and a new round then decides whether to copy the new words here.
+# LookupRanking.kt's KDoc points back here.
 
 FUNCTION_WORDS = set((
     "what whats which who whom whose why how when where is are was were be been being am do does did done doing "
@@ -81,6 +92,31 @@ FUNCTION_WORDS = set((
     "of in on at to for from by with about into onto over under than as and or but if so not no "
     "mean means meaning long many much far take takes know tell say called like").split())
 ENDINGS = ["ing", "ed", "es", "s", "e"]
+MIN_STEM = 3  # lookup.json min_stem: an ending is set aside only when this many letters are left
+SAME_PREFIX = 5  # lookup.json same_prefix: two words this long or longer that start alike count as one
+PACK_LOOKUP = os.path.join(ROOT, "core/src/main/resources/lang/en/lookup.json")
+
+
+def pack_drift():
+    """How the English pack's ranking table differs from the frozen copy above: an empty list when it does not."""
+    try:
+        with open(PACK_LOOKUP) as f:
+            r = json.load(f)["ranking"]
+    except (OSError, ValueError, KeyError) as e:
+        return [f"cannot read {PACK_LOOKUP}: {e}"]
+    out = []
+    pack_words = set(r.get("function_words", []))
+    if pack_words != FUNCTION_WORDS:
+        out.append(f"function_words: the pack adds {sorted(pack_words - FUNCTION_WORDS)}, drops {sorted(FUNCTION_WORDS - pack_words)}")
+    for key, frozen in (("endings", ENDINGS), ("min_stem", MIN_STEM), ("same_prefix", SAME_PREFIX)):
+        if r.get(key) != frozen:
+            out.append(f"{key}: the pack has {r.get(key)!r}, round 2 {frozen!r}")
+    return out
+
+
+def warn_pack_drift():
+    for d in pack_drift():
+        print(f"talker_round2.py: warning: lang/en/lookup.json differs from the frozen LookupRanking port: {d}", file=sys.stderr)
 
 
 def _fold(s):
@@ -93,7 +129,7 @@ def _words(text):
 
 def _stem(w):
     for _ in range(2):
-        e = next((e for e in ENDINGS if w.endswith(e) and len(w) - len(e) >= 3), None)
+        e = next((e for e in ENDINGS if w.endswith(e) and len(w) - len(e) >= MIN_STEM), None)
         if e is None:
             return w
         w = w[: -len(e)]
@@ -101,7 +137,7 @@ def _stem(w):
 
 
 def _same(a, b):
-    return a == b or (len(a) >= 5 and len(b) >= 5 and a[:5] == b[:5])
+    return a == b or (len(a) >= SAME_PREFIX and len(b) >= SAME_PREFIX and a[:SAME_PREFIX] == b[:SAME_PREFIX])
 
 
 def terms(text):
@@ -142,6 +178,8 @@ def skip_title(title):
 
 
 def cmd_intros(out, shards):
+    """Every article's intro as the app reads it. Round 1's counterpart: talker_wiki.cmd_dump (leads, not intros).
+    pyarrow is imported here, not at the top: only this step needs it (the data venv's)."""
     import pyarrow.parquet as pq
     n = 0
     with open(out, "w") as w:
@@ -171,11 +209,6 @@ def intro_map(path, wanted=None):
 
 # ---- 2. transform ----
 
-def shorten(t):
-    from talker_teacher import shorten as s
-    return s(t)
-
-
 def norm(s):
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
@@ -200,6 +233,8 @@ def round1_dev_titles(items, dev_share=0.1, seed=1):
 
 
 def cmd_transform(intros, checked, keep_out, rejudge_out):
+    """Round 1's checked lookups (talker_pairs.cmd_assemble, then llmeval --check-lookups) on the new text: kept, or
+    sent to the judge again when an answer's text changed."""
     items = load(checked)
     dev = round1_dev_titles(items)
     m = intro_map(intros, {i["title"] for i in items})
@@ -432,7 +467,8 @@ def split_of(title):
 
 def cmd_pairs(intros, bases_q, numbers_q, round1_q, round1_checked, out, corpus_files=(), search_count=900, seed=5, own_every=6):
     """OUT: the pairs for the judge; OUT.own: the subjects' own answers left unjudged (one in own_every is judged, a
-    check on the teacher, as round 1). A pair is kept only when LookupRanking would keep its page (score > 0)."""
+    check on the teacher, as round 1). A pair is kept only when LookupRanking would keep its page (score > 0).
+    Round 1's counterparts: talker_pairs.cmd_pairs, cmd_to_search, cmd_searched and cmd_judge_in."""
     rnd = random.Random(seed)
     held = held_titles()
     bases = load(bases_q)
@@ -531,7 +567,8 @@ DEFINITION = re.compile(r"(?i)^(what|who|what's|whats)( is| are| was| were|'s)( 
 
 
 def cmd_assemble(judged_files, keep, out):
-    from talker_pairs import recase, vague
+    """Labels and candidate answers from the judge's verdicts, plus KEEP's rows: the rows for llmeval --check-lookups.
+    Round 1's counterpart: talker_pairs.cmd_assemble (its recase and vague are shared)."""
     rows, stats = [], Counter()
     for f in judged_files:
         for r in load(f):
@@ -608,6 +645,12 @@ if __name__ == "__main__":
 
     def opt(name, default):
         return type(default)(a[a.index(name) + 1]) if name in a else default
+    if a[0] == "check-pack":
+        drift = pack_drift()
+        for d in drift:
+            print(d)
+        sys.exit(1 if drift else 0)
+    warn_pack_drift()
     if a[0] == "intros":
         cmd_intros(a[1], a[2:])
     elif a[0] == "transform":

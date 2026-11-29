@@ -1,0 +1,54 @@
+# How the code here is laid out, for editors and IDEs (https://editorconfig.org). It describes the existing style; it is
+# not a reason to reformat old code. Lines over max_line_length exist and stay until their code changes for another
+# reason: it is guidance for new lines, not a limit.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{kt,kts}]
+max_line_length = 160
+# Kotlin imports: one block, sorted, with java, javax and kotlin last and aliases at the very end (ktlint's layout,
+# which most files already follow). No file uses a wildcard import.
+ij_kotlin_imports_layout = *,java.**,javax.**,kotlin.**,^
+ij_kotlin_name_count_to_use_star_import = 2147483647
+ij_kotlin_name_count_to_use_star_import_for_members = 2147483647
+
+[*.py]
+max_line_length = 160
+
+[*.{json,yml,yaml,toml}]
+indent_size = 2
+
+[*.md]
+# Two trailing spaces are a line break in Markdown.
+trim_trailing_whitespace = false
+
+[*.properties]
+# Language-pack texts: a value's bytes are what the models were trained on (PromptsGoldenTest).
+trim_trailing_whitespace = false
+
+[*.bat]
+end_of_line = crlf
+
+# Data tables, fixtures and generated files: written by tools or copied byte for byte, never laid out by hand.
+[{*.jsonl,*.ipynb,**/src/test/resources/**,**/assets/**,evaluation/**,llmeval/tools/**,nlu/data/**}]
+indent_style = unset
+indent_size = unset
+max_line_length = off
+trim_trailing_whitespace = false
+insert_final_newline = unset
+
+# llama.cpp is not ours: its sources (downloaded into the build directory) and the stub headers that mimic the NDK's
+# keep their own style. Only llamacpp/src/main/cpp/pa_llama.c and CMakeLists.txt are written here.
+[{llamacpp/tools/stub-include/**,**/build/**,**/.cxx/**}]
+indent_style = unset
+indent_size = unset
+max_line_length = off
+trim_trailing_whitespace = unset
+insert_final_newline = unset

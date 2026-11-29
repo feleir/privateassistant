@@ -443,7 +443,7 @@ What each script does and takes is in [voice-lab/README.md](../voice-lab/README.
 
 ```
 uv venv --python 3.12 ~/.cache/privateassistant-wake-venv
-VIRTUAL_ENV=~/.cache/privateassistant-wake-venv uv pip install sherpa-onnx==1.13.8 numpy soundfile scipy sentencepiece
+VIRTUAL_ENV=~/.cache/privateassistant-wake-venv uv pip install -r voice-lab/requirements-kws.txt   # sherpa-onnx 1.13.8, numpy, soundfile, scipy, sentencepiece
 brew install espeak-ng
 # The KWS model from ModelCatalog.WAKE's URL (sha256 f170013b…), unpacked into its own folder
 python -I voice-lab/make_audio.py ~/.cache/privateassistant/wake-lab/audio app/build/speechModels/models/vits-piper-en_US-lessac-medium
@@ -456,7 +456,7 @@ stay there):
 
 ```
 uv venv --python 3.12 ~/.cache/privateassistant-wake/venv-oww
-VIRTUAL_ENV=~/.cache/privateassistant-wake/venv-oww uv pip install sherpa-onnx==1.13.8 numpy soundfile scipy sentencepiece onnxruntime openwakeword pyroomacoustics torch onnx
+VIRTUAL_ENV=~/.cache/privateassistant-wake/venv-oww uv pip install -r voice-lab/requirements-oww.txt   # the above plus onnxruntime, openwakeword, pyroomacoustics, torch, onnx
 bash voice-lab/fetch_wake_data.sh            # then untar LibriSpeech test/dev-clean and FLEURS es_419 dev into .../corpora/
 PY="$HOME/.cache/privateassistant-wake/venv-oww/bin/python -I"
 export APP_MODELS=<main checkout>/app/build/speechModels/models    # Moonshine Tiny, Cori, Silero

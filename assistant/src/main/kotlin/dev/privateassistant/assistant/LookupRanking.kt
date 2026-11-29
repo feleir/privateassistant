@@ -54,6 +54,10 @@ data class LookupLanguage(val functionWords: Set<String>, val endings: List<Stri
  *   ([titleTerms]), so "Don Quixote" beats "The Man Who Killed Don Quixote" for "who wrote Don Quixote", "Boiled egg"
  *   beats "Pickled egg" for boiling one, and "Eggs as food" beats "Egg, Inc." for buying one.
  * Equal scores keep Wikipedia's order.
+ *
+ * `finetune/talker_round2.py` has a frozen Python port of this ranking, with English's [LookupLanguage] copied in, that
+ * built the talker's round-2 lookup data. A change here or in `lookup.json` does not reach it: its `check-pack` says
+ * when the pack's ranking words no longer match the copy.
  */
 object LookupRanking {
     /** A candidate [fits] the question when it scores at least this: it holds, say, all its terms, or half in its title. */

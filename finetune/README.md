@@ -28,18 +28,20 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 ## Setup on macOS
 
 Use an arm64 Python 3.12: an x86_64 Intel Homebrew Python runs under Rosetta with no MPS and no current torch
-wheels, and 3.15 has no torch wheels. Two virtualenvs, because TensorFlow's LLVM collides with litert-converter's:
+wheels, and 3.15 has no torch wheels. Two virtualenvs, because TensorFlow's LLVM collides with litert-converter's.
+Each has a requirements file, the `pip freeze` of the venv the shipped models were made in (every package pinned,
+the ones below included):
 
 ```
 ~/.local/bin/uv python install 3.12
 PY="$(~/.local/bin/uv python find --managed-python 3.12)"
-# training
+# training: torch 2.10.0, transformers 5.24.0, peft 0.22.0, accelerate, jinja2, sentencepiece
 "$PY" -m venv ~/.cache/privateassistant-finetune-venv
-~/.cache/privateassistant-finetune-venv/bin/pip install "torch==2.10.0" "transformers==5.24.0" "peft==0.22.0" accelerate jinja2 sentencepiece
-# FunctionGemma conversion (no TensorFlow)
+~/.cache/privateassistant-finetune-venv/bin/pip install -r finetune/requirements-train.txt
+# FunctionGemma conversion (no TensorFlow): torch 2.10.0, transformers 5.24.0, litert-torch 0.10.0,
+# litert-lm-builder 0.18.1, jax and jaxlib 0.8.3, sentencepiece
 "$PY" -m venv ~/.cache/privateassistant-convert-venv
-~/.cache/privateassistant-convert-venv/bin/pip install "torch==2.10.0" "transformers==5.24.0" "litert-torch==0.10.0" \
-    "litert-lm-builder==0.18.1" "jax==0.8.3" "jaxlib==0.8.3" sentencepiece
+~/.cache/privateassistant-convert-venv/bin/pip install -r finetune/requirements-convert.txt
 ```
 
 `generate_data.sh` needs JDK 17 (21 works). Scoring (`llmeval`) runs on the Mac: litertlm-jvm ships macOS arm64
@@ -252,7 +254,10 @@ memory; conversion under a minute, 639,446,976 bytes.
 ### Round 2: `talker-v2.gguf` (shipped)
 
 The lookups move to the text the app sends (the intro's first paragraph without brackets) and gain related but wrong
-pages and number questions; the replies are round 1's. `talker_round2.py`'s seeds are fixed in the code.
+pages and number questions; the replies are round 1's. `talker_round2.py`'s seeds are fixed in the code, and so is
+its port of `LookupRanking`: a frozen copy of the English pack's ranking words (`lookup.json`), so that a rerun after a
+pack edit gives the same data. `python3 -I finetune/talker_round2.py check-pack` (and a warning at the start of every
+command) says when the pack no longer matches the copy.
 
 ```
 # 1. every intro in the four shards, as WikipediaSearch.introText makes it (539,237)
