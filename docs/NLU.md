@@ -113,6 +113,8 @@ acknowledgements ("thanks") are `other`, so FunctionGemma answers them.
 
 ## Retraining
 
+The folder's own map (runtime code, training scripts, data, assets) is [nlu/README.md](../nlu/README.md).
+
 ```
 nlu/train.sh                                   # about 5 minutes on an M2, about 10 on 4 idle x86 cores
 ./gradlew :nlu:test :assistant:test :assistant:eval
@@ -197,7 +199,7 @@ compared by action, snooze by its minutes; the other information tools by their 
 | Remarks dev, `nlu/data/remarks-dev.json` | 50 templates → 122 cases (98 remarks, 24 look-alike requests) | written for iteration 13 before its templates; never trained on | mostly |
 | Near names, `nlu/data/near-names-test.json` on `near-names-home.json` | 8 | a room "Bedroom" and a scene spelled "beedrom": the exact name must win (`OwnerHomeTest`) | no |
 | TV names, `nlu/data/tv-names-test.json` on `tv-names-home.json` | 27 | "TV" is a light group, a room, a scene and the TV: "the TV lights" is the group (`TvNamedLightsTest`) | no |
-| Blind sets 1–4, `evaluation/blind*/` | 302, 154, 197, 208 | written by someone who never saw the generator; totals only | yes |
+| Blind sets 1–5, `evaluation/blind*/` | 302, 154, 197, 208, 215 | written by someone who never saw the generator; totals only | yes |
 
 Run a non-default set with, for example,
 `./gradlew :assistant:evalBlind -Pcases=$PWD/nlu/data/remarks-dev.json -Phome=sample` or
