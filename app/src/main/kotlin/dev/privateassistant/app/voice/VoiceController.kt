@@ -37,6 +37,7 @@ import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.TapTake
+import dev.privateassistant.app.voice.pipeline.MicNeed
 import dev.privateassistant.app.voice.pipeline.MicRunner
 import dev.privateassistant.app.voice.pipeline.PreRoll
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
@@ -879,15 +880,20 @@ class VoiceController(
                 }
                 // While the tablet talks with "Let me interrupt it" on: for someone talking over it ("By speaking") and the
                 // wake phrase at the stricter bar (when it is on), never for the recogniser.
-                val bargeIn = phase == VoicePhase.SPEAKING && primedFor == 0L && !teachingNow && interruption.micNeeded(speaking = true, wakeOn = wakeOn)
+                val bargeIn = MicNeed.bargeIn(
+                    speaking = phase == VoicePhase.SPEAKING, primed = primedFor != 0L, teaching = teachingNow,
+                    interruptWants = interruption.micNeeded(speaking = true, wakeOn = wakeOn),
+                )
                 if (hearingSpeech && !bargeIn) {
                     hearingSpeech = false
                     // Numbers only: how loud the tablet's own voice came back, and what was heard over it.
                     Log.i(TAG, "While speaking: ${interruption.bargeIn.summary()}")
                 }
                 // Also once an answer has been said and its follow-up window is about to open.
-                val needMic = phase == VoicePhase.LISTENING || (phase == VoicePhase.IDLE && (wakeOn || teachingNow)) ||
-                    (phase == VoicePhase.SPEAKING && primedFor != 0L) || bargeIn
+                val needMic = MicNeed.records(
+                    listening = phase == VoicePhase.LISTENING, idle = phase == VoicePhase.IDLE, speaking = phase == VoicePhase.SPEAKING,
+                    primed = primedFor != 0L, wakeOn = wakeOn, teaching = teachingNow, bargeIn = bargeIn,
+                )
                 if (needMic != recordingNow.get()) {
                     if (needMic) record.startRecording() else record.stop()
                     recordingNow.set(needMic)
@@ -1026,62 +1032,55 @@ class VoiceController(
                                     Log.i(TAG, "Turn: dropped after recognition ($why)")
                                     continue
                                 }
-                                if (window) {
-                                    when (val heard = FollowUp.read(raw, wakePhrase)) {
-                                        // Background noise, or nothing the recogniser could make out: close quietly.
-                                        FollowUp.Heard.Nothing -> {
-                                            _state.update { it.copy(heard = shown.heard) }
-                                            closeWindow("empty transcript")
-                                        }
-                                        // The wake phrase alone: an ordinary new request, with its tone.
-                                        FollowUp.Heard.WakeOnly -> {
-                                            Log.i(TAG, "Follow-up: only the wake phrase; listening for the request")
-                                            beginListening(null)
-                                            heardWake = true
-                                        }
-                                        is FollowUp.Heard.Request -> {
-                                            if (heard.woke) conversation.begin(enabled = settings.value.followUpEnabled)
-                                            conversation.heard(woke = heard.woke)
-                                            // Each alternative with the wake phrase removed, as the top was.
-                                            val candidates = Alternatives.requests(t.alternatives) { WakeSeed.strip(it, wakePhrase) }
-                                            work = scope.launch {
-                                                if (epoch != turn) {
-                                                    Log.i(TAG, "Follow-up: closed quietly (cancelled before it was answered)")
-                                                    return@launch
-                                                }
-                                                // Without the wake phrase the words may not be meant for the tablet: choosing is stricter.
-                                                val i = pick(candidates, addressed = heard.woke)
-                                                respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = true), turn = turn)
+                                when (val next = HeardTurn.of(raw, t.alternatives, wakePhrase, inWindow = window, wakeSeeded = wakeSeeded)) {
+                                    // In a window, background noise or nothing the recogniser could make out: close quietly.
+                                    HeardTurn.CloseWindow -> {
+                                        _state.update { it.copy(heard = shown.heard) }
+                                        closeWindow("empty transcript")
+                                    }
+                                    // In a window, the wake phrase alone: an ordinary new request, with its tone.
+                                    HeardTurn.ListenForRequest -> {
+                                        Log.i(TAG, "Follow-up: only the wake phrase; listening for the request")
+                                        beginListening(null)
+                                        heardWake = true
+                                    }
+                                    is HeardTurn.FollowUpRequest -> {
+                                        if (next.woke) conversation.begin(enabled = settings.value.followUpEnabled)
+                                        conversation.heard(woke = next.woke)
+                                        val candidates = next.candidates
+                                        work = scope.launch {
+                                            if (epoch != turn) {
+                                                Log.i(TAG, "Follow-up: closed quietly (cancelled before it was answered)")
+                                                return@launch
                                             }
+                                            // Without the wake phrase the words may not be meant for the tablet: choosing is stricter.
+                                            val i = pick(candidates, addressed = next.woke)
+                                            respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = true), turn = turn)
                                         }
                                     }
-                                    continue
-                                }
-                                val seeded = wakeSeeded
-                                val text = if (seeded) WakeSeed.strip(raw, wakePhrase) else raw
-                                if (seeded && raw.isNotBlank() && text.isBlank()) {
                                     // Only the wake phrase was caught; the command is still to come.
-                                    Log.i(TAG, "Turn: only the wake phrase; listening for the request")
-                                    wakeSeeded = false
-                                    session.resume()
-                                    setPhaseIfCurrent(r, VoicePhase.LISTENING)
-                                    continue
-                                }
-                                val candidates = Alternatives.requests(t.alternatives) { if (seeded) WakeSeed.strip(it, wakePhrase) else it }
-                                work = scope.launch {
-                                    if (epoch != turn) {
-                                        Log.i(TAG, "Turn: ended without speaking (cancelled before it was answered)")
-                                        return@launch
+                                    HeardTurn.ResumeListening -> {
+                                        Log.i(TAG, "Turn: only the wake phrase; listening for the request")
+                                        wakeSeeded = false
+                                        session.resume()
+                                        setPhaseIfCurrent(r, VoicePhase.LISTENING)
                                     }
-                                    if (text.isBlank()) {
-                                        // Shown, with the error tone; then the microphone reopens once by itself.
-                                        Log.i(TAG, "Turn: ended without speaking (empty transcript; notice shown)")
-                                        heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false, model = t.model)) }
-                                        fail(VoiceNotice(Say.Voice.mishear(), VoiceNotice.Kind.MISHEAR), listenAgain = true)
-                                    } else {
-                                        val i = pick(candidates, addressed = true)
-                                        // "You said" shows the alternative acted on.
-                                        respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = false), turn = turn)
+                                    HeardTurn.Misheard, is HeardTurn.Request -> work = scope.launch {
+                                        if (epoch != turn) {
+                                            Log.i(TAG, "Turn: ended without speaking (cancelled before it was answered)")
+                                            return@launch
+                                        }
+                                        if (next !is HeardTurn.Request) {
+                                            // Shown, with the error tone; then the microphone reopens once by itself.
+                                            Log.i(TAG, "Turn: ended without speaking (empty transcript; notice shown)")
+                                            heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false, model = t.model)) }
+                                            fail(VoiceNotice(Say.Voice.mishear(), VoiceNotice.Kind.MISHEAR), listenAgain = true)
+                                        } else {
+                                            val candidates = next.candidates
+                                            val i = pick(candidates, addressed = true)
+                                            // "You said" shows the alternative acted on.
+                                            respond(candidates[i].text, speak = true, Spoken(t, candidates, i, followUp = false), turn = turn)
+                                        }
                                     }
                                 }
                             }
