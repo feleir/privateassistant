@@ -28,7 +28,7 @@ jobs:
           PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
           PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
           PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleDebug :app:assembleRelease
+        run: ./gradlew -Pllamacpp.native=true :app:assembleDebug :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: privateassistant-debug-apk

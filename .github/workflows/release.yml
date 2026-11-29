@@ -39,7 +39,7 @@ jobs:
           PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
           PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
           PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew -Pllamacpp.native=true :app:assembleRelease
       - name: Name the APK and its checksum
         run: |
           mkdir -p dist

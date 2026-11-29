@@ -77,7 +77,8 @@ adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
 - The first build downloads the bundled speech models (wake word, voice detection, Moonshine Tiny, the Cori voice)
   from sherpa-onnx's releases and checks them by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`).
 - The talker's native library builds only when NDK 29.0.14206865 is installed in the SDK (or with
-  `-Pllamacpp.native=true`). Without it the APK builds, but the talker cannot load.
+  `-Pllamacpp.native=true`). Without it a debug APK builds with a warning and no talker; a release build stops unless
+  `-Pllamacpp.native=false` is passed.
 
 ## Installing the models by hand
 

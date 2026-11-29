@@ -249,6 +249,19 @@ The change, not made here:
 
 ### After the upload
 
+**First upload, 29 November 2026** (private repositories; every file's SHA-256 checked against the hub, the small
+files by downloading them again). They become public together with the source repository, after the refactoring.
+
+| Repository | Commit |
+|---|---|
+| `Feleir/privateassistant-command-bert-l4-h256` | `25cf7e708910c4be9192fd88c25f4b454c8bbaf0` |
+| `Feleir/privateassistant-functiongemma-home` | `6dc6f07524169d736e34453b76a2d3ee0c7c284f` |
+| `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | `a890e339439d7c1c2ae0fec568d778ff0390e913` |
+| `datasets/Feleir/privateassistant-functiongemma-home-data` | `2779f40cf489905595aa126120486d3615fcb674` |
+
+The app still installs the files by hand; switching `ModelCatalog` to these `resolve/<commit>/` addresses is a later
+decision.
+
 - Record each commit and the pinned addresses in [MODEL-PLAN.md](MODEL-PLAN.md) and [TALKER.md](TALKER.md).
 - Before every later upload, check https://gemma.ai/resources/terms/ for a newer version and refresh
   `finetune/model-cards/GEMMA_TERMS.txt` if it changed.

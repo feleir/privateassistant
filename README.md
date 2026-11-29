@@ -400,8 +400,8 @@ export ANDROID_HOME=~/Library/Android/sdk     # or set sdk.dir in local.properti
 - The bundled speech models (wake word, VAD, Moonshine Tiny, Cori) are downloaded at build time from sherpa-onnx's
   releases and checked by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`), then packaged as assets.
 - The talker needs llama.cpp's native library, which builds only when NDK 29.0.14206865 is installed in the SDK (or
-  with `-Pllamacpp.native=true`, which lets the Android plugin install it). Without it the APK builds, but the talker
-  cannot load.
+  with `-Pllamacpp.native=true`, which lets the Android plugin install it). Without it a debug APK builds with a
+  warning and no talker; a release build stops, unless `-Pllamacpp.native=false` says a talker-less APK is meant.
 - `versionCode` is the commit count, so every later build is higher.
 
 ### Install on the tablet
