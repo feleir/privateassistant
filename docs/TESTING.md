@@ -24,6 +24,38 @@ export ANDROID_HOME=~/Library/Android/sdk
 - The screenshot tests re-render every PNG in `docs/ux/proposed/`. Restore the ones a change did not mean to alter:
   `git checkout -- docs/ux/proposed && git clean -fq docs/ux/proposed`, then keep only the intended ones.
 
+### The demo video
+
+`docs/media/demo.mp4` and its preview `docs/media/demo-preview.gif` (in the README) are made from the tests, not
+filmed on the tablet. To make them again, for example after a screen changes:
+
+```sh
+scripts/demo-video.sh            # with speech
+NO_AUDIO=1 scripts/demo-video.sh # captions only
+```
+
+- **Frames.** `DemoVideoFrames` (app tests) tells one evening with the same fake home as the screenshot tests: Home,
+  "make it cosy in the living room" and the room panel after it, a ten-minute timer, "what is umami" looked up on
+  Wikipedia, a food-safety question, the TV remote, and the night clock. The replies are the app's own: the lights,
+  timer and food-safety tools run against the fake home, and the lookup answer is worded by `ExtractiveAnswerer` from
+  a fixed copy of the Wikipedia summary. The listening, working and answer screens are taken 100 ms apart with the
+  Compose clock paused, so their animation plays. The test is skipped unless `-PdemoVideoFrames=<folder>` is given, and
+  it writes only to `build/demo-video/frames`, never to `docs/ux/proposed`.
+- **Video.** `scripts/demo_video.py` (in its own venv under `build/demo-video`) speaks the lines, holds each answer
+  until it has been said, draws the captions, and encodes 1280×800 (the tablet's 16:10) H.264 with `+faststart`, and a
+  640×400 looping GIF of the first request. The script prints the length and sizes; keep the MP4 under 8 MB and the
+  GIF under 3 MB.
+- **Voices.** The tablet's replies use **Cori**, the bundled Piper voice, from the very files the APK packages
+  (`app/build/speechModels`), through sherpa-onnx 1.13.8 at the default speed, as the app does. The person's lines use
+  Piper **Norman** (en_US, medium), downloaded from `rhasspy/piper-voices` on Hugging Face at a pinned revision and
+  checked by SHA-256, then given sherpa-onnx's metadata and token list (weights unchanged) so the same engine speaks
+  it. (The `piper-tts` 1.8.0 wheel for macOS could not find its own espeak-ng data, so it is not used.) Both were trained on LibriVox recordings and are **public domain** (each `MODEL_CARD`, checked
+  by the script before use; docs/SPEECH.md, "Voice licences"). The listening tone is a 120 ms 400 + 1200 Hz beep, the
+  same as Android's `TONE_PROP_BEEP` that the app plays. macOS voices are not used: their terms for passing recordings
+  on are unclear.
+- **Text in the video.** The umami answer quotes English Wikipedia's summary of "Umami" (revision 1386835649,
+  CC BY-SA 4.0); the food-safety answer is the app's own table (USDA).
+
 ## Install the app
 
 **From CI.** Every push runs `./gradlew test` and builds a debug and a release APK (`.github/workflows/build.yml`).
