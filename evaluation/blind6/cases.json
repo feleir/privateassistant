@@ -1,0 +1,3946 @@
+[
+ {
+  "category": "lights",
+  "say": "turn on the tokonoma",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tokonoma",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "switch off the counter strip",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Counter strip",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "lights on in the atelier",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn the lights off in here",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "set the arc lamp to 30 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Arc lamp",
+      "brightness": 30
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "dim the family room a little",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "brightness_change": -10
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "make the ceiling panel brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling panel",
+      "brightness_change": 25
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "the hinoki light at full please",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hinoki",
+      "brightness": 100
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "warm white in the street bedroom",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "white": "warm"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "on",
+      "white": "warm"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "set the reading arm to 4000 kelvin",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading arm",
+      "kelvin": 4000
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading arm",
+      "action": "on",
+      "kelvin": 4000
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "make the rainbow purple",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Rainbow",
+      "color": "purple"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Rainbow",
+      "action": "on",
+      "color": "purple"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "toggle the bath niche",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bath niche",
+      "action": "toggle"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bath niche",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn on the andon and the stone lantern",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Andon",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Stone lantern",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn off all the lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "all",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "turn on the outdoor lights",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Outdoors",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tsuboniwa",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Monohoshi",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike shed",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Stone lantern",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Maple",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Pole light",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shed tube",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike rack",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "upper floor lights to 20 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Upper floor",
+      "brightness": 20
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden bedroom",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Washroom",
+      "brightness": 20
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling shade",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Reading arm",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Window seat",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Wall wash",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Linen lamp",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Night light",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Rainbow",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bunny lamp",
+      "brightness": 20
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Washstand",
+      "brightness": 20
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "switch on the lights in Hana's room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lights",
+  "say": "cool white in the atelier please",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "white": "cool"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "on",
+      "white": "cool"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "turn off all the lights except the kitchen",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tatami room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Genkan",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Engawa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tsuboniwa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ofuro",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Washroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Monohoshi",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike shed",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "switch everything off apart from Hana's room and the washroom",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tatami room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Genkan",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Engawa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tsuboniwa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ofuro",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Monohoshi",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike shed",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "all lights off but leave the outdoor ones on",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tatami room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Genkan",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Engawa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ofuro",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Washroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "turn every light on except the upper floor",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Kitchen",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tatami room",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Genkan",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Engawa",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tsuboniwa",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ofuro",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Monohoshi",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike shed",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "turn off the family room lights except the screen glow",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Arc lamp",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Akari lamp",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Cove light",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "except",
+  "say": "lights off everywhere except in here and the genkan",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Family room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tatami room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Engawa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tsuboniwa",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Garden bedroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ofuro",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Washroom",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Atelier",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Monohoshi",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Bike shed",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the telly",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "switch the telly off please",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn the TV box off",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the telly corner",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Telly corner",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Screen glow",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "telly corner to 50 percent",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Telly corner",
+      "brightness": 50
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Screen glow",
+      "brightness": 50
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "brightness": 50
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "make the telly corner blue",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Telly corner",
+      "color": "blue"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Telly corner",
+      "action": "on",
+      "color": "blue"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Screen glow",
+      "color": "blue"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "color": "blue"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Screen glow",
+      "action": "on",
+      "color": "blue"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "action": "on",
+      "color": "blue"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the telly but leave the telly corner on",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvnames",
+  "say": "turn off the telly and the telly corner",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Telly corner",
+      "action": "off"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Screen glow",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Record shelf",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "sakura scene please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Sakura"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "activate tea ceremony",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Tea ceremony"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "onsen night",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Onsen night"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "set the movie marathon scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Movie marathon"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "morning tea lighting please",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Morning tea"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "lullaby scene",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Lullaby"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "scenes",
+  "say": "switch to movie marathon",
+  "expect": [
+   [
+    {
+     "tool": "activate_scene",
+     "args": {
+      "scene": "Movie marathon"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "pause the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "carry on playing",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "play"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "stop the show",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "stop"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "turn the TV up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "TV volume down by five",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_down",
+      "amount": 5
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "set the TV volume to 40",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "set_volume",
+      "amount": 40
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "mute the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "mute"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "skip to the next episode",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "next"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "rewind a bit",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "rewind"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "go back on the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "back"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "go to the home screen on the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "home"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "channel up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "channel_up"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "press OK on the remote",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "select"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tv",
+  "say": "scroll down on the TV",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "down"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "open YouTube on the TV",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "start Prime",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "Disney plus please",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Disney+"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "open TVer",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "TVer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "switch to ABEMA",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "ABEMA"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "put U-Next on the telly",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "U-Next"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "Spotify on the TV",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Spotify"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvapps",
+  "say": "can you open the abema app",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "ABEMA"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search Netflix for Squid Game",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Squid Game",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "find films with Ken Watanabe",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Ken Watanabe"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "films with Ken Watanabe"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "look up the new season of The Boys on Prime",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "The Boys",
+      "app": "Prime Video"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "new season of The Boys",
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search the TV for Shogun",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Shogun"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search YouTube for okonomiyaki recipes",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "okonomiyaki recipes",
+      "app": "YouTube"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "okonomiyaki recipe",
+      "app": "YouTube"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "okonomiyaki",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search Disney plus for Bluey",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Bluey",
+      "app": "Disney+"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "can you find Drive My Car on the TV",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Drive My Car"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search TVer for Iron Chef",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Iron Chef",
+      "app": "TVer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "look for Spirited Away on Netflix",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Spirited Away",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search ABEMA for shogi",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "shogi",
+      "app": "ABEMA"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "find something with Hiroyuki Sanada",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Hiroyuki Sanada"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "something with Hiroyuki Sanada"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search U-Next for Tokyo Story",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Tokyo Story",
+      "app": "U-Next"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "type Your Name into the TV search",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Your Name"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search for Godzilla Minus One on Prime Video",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Godzilla Minus One",
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "on YouTube, search lo-fi beats",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "lo-fi beats",
+      "app": "YouTube"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "lofi beats",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search the telly for cooking shows",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "cooking shows"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "find documentaries about Mount Fuji on the TV",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "documentaries about Mount Fuji"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Mount Fuji documentaries"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Mount Fuji"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "search YouTube for how to fold a furoshiki",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "how to fold a furoshiki",
+      "app": "YouTube"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "fold a furoshiki",
+      "app": "YouTube"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "furoshiki",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's playing?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's on the TV?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "is the TV on?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what's the TV showing",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what are we watching?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "which app is the telly on?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "is anything playing on the TV right now?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "what is the TV doing",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvstatus",
+  "say": "is the TV still on?",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "what's playing on the TV",
+  "expect": [
+   [
+    {
+     "tool": "tv_status",
+     "args": {}
+    }
+   ],
+   [
+    {
+     "tool": "home_status",
+     "args": {
+      "target": "TV"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "what's on the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "what's on my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "put Netflix on",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "play Netflix",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "is the washroom light on?",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "nearmiss",
+  "say": "search the web for the best ramen in Kyoto",
+  "expectNothing": true
+ },
+ {
+  "category": "nearmiss",
+  "say": "google the train times to Osaka",
+  "expectNothing": true
+ },
+ {
+  "category": "nearmiss",
+  "say": "what's on at the Minamiza theatre this week",
+  "expectNothing": true
+ },
+ {
+  "category": "nearmiss",
+  "say": "search the house for my glasses",
+  "expectNothing": true
+ },
+ {
+  "category": "nearmiss",
+  "say": "look up the Gion festival dates online",
+  "expectNothing": true
+ },
+ {
+  "category": "tvfollowup",
+  "say": "play it",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "select"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "search Netflix for Squid Game"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "open the first one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "select"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "search the TV for Shogun"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "go down one",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "down"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "search YouTube for jazz piano"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "turn it up",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "volume_up"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "what's playing?"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "pause it",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "pause"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "what's on the TV?"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "go back",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "back"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "search Prime for Reacher"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "actually search YouTube instead",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "Studio Ghibli",
+      "app": "YouTube"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "search the TV for Studio Ghibli"
+  ]
+ },
+ {
+  "category": "tvfollowup",
+  "say": "now search it for One Piece",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "One Piece",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "put Netflix on"
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "set a timer for 12 minutes for the rice",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 720
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "timer 45 seconds",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 45
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "set a timer for an hour and a quarter",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 4500
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "three minute timer for the soba",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 180
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "cancel the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "cancel"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "timers",
+  "say": "how long is left on the timer",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "status"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "wake me up at 6:45 tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "6:45",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "set an alarm for 7:30 on weekdays",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "7:30",
+      "repeat": "weekdays"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "alarm for half past five on saturday",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "set",
+      "time": "5:30",
+      "day": "saturday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "cancel my 7:15 alarm",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel",
+      "time": "7:15"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "snooze for five minutes",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "snooze",
+      "minutes": 5
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "alarms",
+  "say": "delete all my alarms",
+  "expect": [
+   [
+    {
+     "tool": "alarm",
+     "args": {
+      "action": "cancel_all"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me to put the futons out at 2",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "put the futons out",
+      "time": "2"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me in 40 minutes to turn the rice cooker off",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "turn the rice cooker off",
+      "in": "40 minutes"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me on friday at 9 to pay the gas bill",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "pay the gas bill",
+      "time": "9",
+      "day": "friday"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "remind me tomorrow at 8 am to call the ryokan",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "add",
+      "text": "call the ryokan",
+      "time": "8 am",
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "cancel the reminder about the dentist",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "cancel",
+      "about": "dentist"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "reminders",
+  "say": "what reminders do I have",
+  "expect": [
+   [
+    {
+     "tool": "reminder",
+     "args": {
+      "action": "list"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add miso and tofu to the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "miso and tofu"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "put nori on the list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "shopping",
+      "items": "nori"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "take the bananas off the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "shopping",
+      "items": "bananas"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "read me my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "read",
+      "list": "todo"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "add book the ryokan to my to-do list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "add",
+      "list": "todo",
+      "items": "book the ryokan"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "cross off fix the gate",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "remove",
+      "list": "todo",
+      "items": "fix the gate"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "lists",
+  "say": "clear the shopping list",
+  "expect": [
+   [
+    {
+     "tool": "lists",
+     "args": {
+      "action": "clear",
+      "list": "shopping"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what time is it",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the date today",
+  "expect": [
+   [
+    {
+     "tool": "get_time",
+     "args": {
+      "what": "date"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather like",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "will it rain tomorrow",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "day": "tomorrow"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "what's the weather in Osaka",
+  "expect": [
+   [
+    {
+     "tool": "get_weather",
+     "args": {
+      "location": "Osaka"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "any news?",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "info",
+  "say": "are the lights on in the atelier",
+  "expect": [
+   [
+    {
+     "tool": "home_status",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many grams is a cup of flour",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "1",
+      "from": "cup",
+      "to": "gram",
+      "ingredient": "flour"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "200 grams of sugar in cups",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "200",
+      "from": "gram",
+      "to": "cup",
+      "ingredient": "sugar"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "what's 180 celsius in fahrenheit",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "180",
+      "from": "celsius",
+      "to": "fahrenheit"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "gas mark 6 in celsius",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "6",
+      "from": "gas_mark",
+      "to": "celsius"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how many millilitres in 3 tablespoons",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "3",
+      "from": "tablespoon",
+      "to": "millilitre"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "half a pound in grams",
+  "expect": [
+   [
+    {
+     "tool": "convert_units",
+     "args": {
+      "amount": "1/2",
+      "from": "pound",
+      "to": "gram"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long do I boil a soft egg",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "egg",
+      "style": "soft"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "kitchen",
+  "say": "how long does brown rice take",
+  "expect": [
+   [
+    {
+     "tool": "cooking_time",
+     "args": {
+      "food": "rice",
+      "style": "brown"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "what temperature should pork be cooked to",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "pork",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long does cooked rice keep in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "cooked_rice",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can I freeze salmon",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "salmon",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can soup sit out",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "soup",
+      "about": "left_out"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "safe temperature for duck",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "duck",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long do prawns last in the freezer",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "prawns",
+      "about": "freezer"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "hard boiled eggs, how long in the fridge",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "hard_boiled_eggs",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "what do I reheat leftovers to",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "leftovers",
+      "about": "temperature"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "mince in the fridge, how many days",
+  "expect": [
+   [
+    {
+     "tool": "food_safety",
+     "args": {
+      "food": "ground_meat",
+      "about": "fridge"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "foodsafety",
+  "say": "is sushi safe if it's been left out",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long does tofu keep in the fridge",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long can natto stay out of the fridge",
+  "expectNothing": true
+ },
+ {
+  "category": "foodsafety",
+  "say": "how long does it keep in the freezer",
+  "expectNothing": true
+ },
+ {
+  "category": "routines",
+  "say": "goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "good night!",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "night night",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "ok I'm off to bed, goodnight",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "run the goodnight routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Goodnight"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "good morning",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "morning!",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "start the good morning routine",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "routines",
+  "say": "good morning, what's the weather like?",
+  "expect": [
+   [
+    {
+     "tool": "run_routine",
+     "args": {
+      "name": "Good morning"
+     }
+    },
+    {
+     "tool": "get_weather",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "and the tokonoma too",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tokonoma",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the andon"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "a bit brighter",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Arc lamp",
+      "brightness_change": 10
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Arc lamp",
+      "brightness": 50
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Arc lamp",
+      "brightness": 60
+     }
+    }
+   ]
+  ],
+  "before": [
+   "set the arc lamp to 40 percent"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "I meant the sliding doors",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sliding doors",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Uplighters",
+      "action": "off"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Sliding doors",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the uplighters"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "now the rest of the street bedroom",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Street bedroom",
+      "action": "on"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Ceiling shade",
+      "action": "on"
+     }
+    },
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Window seat",
+      "action": "on"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "turn on the reading arm"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "make that 8",
+  "expect": [
+   [
+    {
+     "tool": "timer",
+     "args": {
+      "action": "start",
+      "seconds": 480
+     }
+    }
+   ]
+  ],
+  "before": [
+   "set a timer for 5 minutes"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "make it green instead",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Maple",
+      "color": "green"
+     }
+    }
+   ],
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Maple",
+      "action": "on",
+      "color": "green"
+     }
+    }
+   ]
+  ],
+  "before": [
+   "make the maple red"
+  ]
+ },
+ {
+  "category": "followup",
+  "say": "undo that",
+  "before": [
+   "turn on the lights in the atelier"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "followup",
+  "say": "put them back how they were",
+  "before": [
+   "turn off all the lights"
+  ],
+  "expectRestored": true
+ },
+ {
+  "category": "noisy",
+  "say": "turn on the T V",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "turn off the tee vee",
+  "expect": [
+   [
+    {
+     "tool": "control_tv",
+     "args": {
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "um switch on the uh tokonoma",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Tokonoma",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "turn of the counter strip",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Counter strip",
+      "action": "off"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "lights on in hanas room",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Hana's room",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "turn on the shoji panels",
+  "expect": [
+   [
+    {
+     "tool": "control_lights",
+     "args": {
+      "target": "Shoji panel",
+      "action": "on"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "open you tube",
+  "expect": [
+   [
+    {
+     "tool": "open_tv_app",
+     "args": {
+      "app": "YouTube"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "noisy",
+  "say": "search net flix for squid game",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "squid game",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "bedtime",
+  "say": "say goodnight to grandma for me",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "Hana, say good night to your dad",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "Goodnight Moon is her favourite book",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "I didn't sleep well last night",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "we should all go to bed earlier",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "the night light is a bit bright for her",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "it was a good morning at the market",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "did the goodnight routine run last night?",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "don't run the goodnight routine yet",
+  "expectNothing": true
+ },
+ {
+  "category": "bedtime",
+  "say": "I'll say goodnight to the kids first",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "this show is so slow",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the telly's been on all day",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "I love this song",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the counter strip looks nice like that",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "Netflix has nothing good on these days",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "that advert was so annoying",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the rainbow light is Hana's favourite",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "I watched Shogun on Prime last week",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "we used to spend hours searching Netflix for something to watch",
+  "expectNothing": true
+ },
+ {
+  "category": "remarks",
+  "say": "the maple looks beautiful lit up",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "Hana wants the TV on but I said no",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "Kenji asked me to search YouTube for Pokemon, but it's bedtime",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "my husband wants Netflix on, not tonight",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "the kids keep asking for the rainbow to be purple and I keep saying no",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "grandpa wanted the volume up, I told him to wait",
+  "expectNothing": true
+ },
+ {
+  "category": "refused",
+  "say": "I'd turn the lights off but someone's still reading",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "turn on the kotatsu",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "set the air conditioner to 24",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "heat the bath to 41 degrees",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "start the rice cooker",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "turn the floor heating up to 3",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "close the blinds in the atelier",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "open Hulu on the TV",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "switch on the heated toilet seat",
+  "expectNothing": true
+ },
+ {
+  "category": "absent",
+  "say": "search Hulu for Shogun",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "pause the timer",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "add five minutes to the rice timer",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "record the next episode",
+  "expectNothing": true
+ },
+ {
+  "category": "schema",
+  "say": "turn the subtitles on",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "Kenji, turn off the TV when you're done",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "she said to turn the lights off at nine",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "we might watch a film later",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "don't turn off the TV",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "forget it",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "I'm going to make some tea",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "the sakura are early this year",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "turn on the lights in the garage",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "actually never mind, leave it",
+  "before": [
+   "turn off the arc lamp"
+  ],
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "find my phone",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "search my email for the ryokan booking",
+  "expectNothing": true
+ },
+ {
+  "category": "negative",
+  "say": "the movie marathon last night was fun",
+  "expectNothing": true
+ },
+ {
+  "category": "ack",
+  "say": "thanks",
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "thank you, that's perfect",
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "cheers",
+  "before": [
+   "turn on the tokonoma"
+  ],
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "great, thanks",
+  "before": [
+   "search Netflix for Squid Game"
+  ],
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "arigato",
+  "expectReply": true
+ },
+ {
+  "category": "ack",
+  "say": "ok thanks",
+  "before": [
+   "what's playing?"
+  ],
+  "expectReply": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the lamp",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "switch off the bedroom light",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn the panel on",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn on the garden lights",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn it off",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "set a timer",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "set an alarm",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "remind me to call the ryokan",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "open the app",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "search for it on Netflix",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "search the TV",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "make it blue",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "set it to 40 percent",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn up",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "can you put on",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "look up the new season on Prime",
+  "expectNothing": true
+ },
+ {
+  "category": "ambiguous",
+  "say": "turn the",
+  "expectNothing": true
+ }
+]

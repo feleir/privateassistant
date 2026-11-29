@@ -1,0 +1,667 @@
+{
+  "_format": "Blind set 6's home. 'config' is core/.../Model.kt HomeConfig (defaultRoom, locationName, latitude, longitude, usMeasures, tvApps as {packageName, name}); 'devices' are Device fields as EvalMain's HomeFile reads them: id (driver prefix, then ':'), name, kind (LIGHT, LIGHT_GROUP, SCENE, TV), capabilities (Capability names), room (null for groups and scenes), state (on, level 0-1, colorTempK, volume 0-1, muted, currentApp) and memberIds for groups. Routines are not part of the file: the scorer gives every home the built-in Goodnight and Good morning.",
+  "_about": "A restored machiya (wooden townhouse) in Kyoto, Japan, two floors around a small inner garden. Metric, Celsius. The tablet is in the Kitchen. Only lights and the TV are connected.",
+  "config": {
+    "defaultRoom": "Kitchen",
+    "locationName": "Kyoto",
+    "latitude": 35.0116,
+    "longitude": 135.7681,
+    "usMeasures": false,
+    "tvApps": [
+      {
+        "packageName": "com.netflix.ninja",
+        "name": "Netflix"
+      },
+      {
+        "packageName": "com.google.android.youtube.tv",
+        "name": "YouTube"
+      },
+      {
+        "packageName": "com.amazon.amazonvideo.livingroom",
+        "name": "Prime Video"
+      },
+      {
+        "packageName": "com.disney.disneyplus",
+        "name": "Disney+"
+      },
+      {
+        "packageName": "com.spotify.tv.android",
+        "name": "Spotify"
+      },
+      {
+        "packageName": "jp.example.tver.tv",
+        "name": "TVer"
+      },
+      {
+        "packageName": "jp.example.abema.tv",
+        "name": "ABEMA"
+      },
+      {
+        "packageName": "jp.example.unext.tv",
+        "name": "U-Next"
+      }
+    ]
+  },
+  "devices": [
+    {
+      "id": "casambi:unit:1",
+      "name": "Counter strip",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Kitchen",
+      "state": {
+        "on": true,
+        "level": 0.7,
+        "colorTempK": 3000
+      }
+    },
+    {
+      "id": "casambi:unit:2",
+      "name": "Range hood",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Kitchen",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:3",
+      "name": "Glass cabinet",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Kitchen",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:4",
+      "name": "Ceiling panel",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Kitchen",
+      "state": {
+        "on": true,
+        "level": 0.8,
+        "colorTempK": 4000
+      }
+    },
+    {
+      "id": "casambi:unit:5",
+      "name": "Arc lamp",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Family room",
+      "state": {
+        "on": true,
+        "level": 0.5,
+        "colorTempK": 2700
+      }
+    },
+    {
+      "id": "casambi:unit:6",
+      "name": "Akari lamp",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Family room",
+      "state": {
+        "on": true,
+        "level": 0.4
+      }
+    },
+    {
+      "id": "casambi:unit:7",
+      "name": "Screen glow",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "room": "Family room",
+      "state": {
+        "on": true,
+        "level": 0.3,
+        "colorTempK": 2700
+      }
+    },
+    {
+      "id": "casambi:unit:8",
+      "name": "Record shelf",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Family room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:9",
+      "name": "Cove light",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Family room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:10",
+      "name": "Andon",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Tatami room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:11",
+      "name": "Tokonoma",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Tatami room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:12",
+      "name": "Shoji panel",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Tatami room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:13",
+      "name": "Getabako",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Genkan",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:14",
+      "name": "Doorway",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF"
+      ],
+      "room": "Genkan",
+      "state": {
+        "on": true
+      }
+    },
+    {
+      "id": "casambi:unit:15",
+      "name": "Uplighters",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Engawa",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:16",
+      "name": "Sliding doors",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Engawa",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:17",
+      "name": "Stone lantern",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Tsuboniwa",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:18",
+      "name": "Maple",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "room": "Tsuboniwa",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:19",
+      "name": "Ceiling shade",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Street bedroom",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:20",
+      "name": "Reading arm",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Street bedroom",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:21",
+      "name": "Window seat",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Street bedroom",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:22",
+      "name": "Wall wash",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Garden bedroom",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:23",
+      "name": "Linen lamp",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Garden bedroom",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:24",
+      "name": "Night light",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "room": "Hana's room",
+      "state": {
+        "on": true,
+        "level": 0.1,
+        "colorTempK": 2200
+      }
+    },
+    {
+      "id": "casambi:unit:25",
+      "name": "Rainbow",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "room": "Hana's room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:26",
+      "name": "Bunny lamp",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Hana's room",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:27",
+      "name": "Bath niche",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Ofuro",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:28",
+      "name": "Hinoki",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM"
+      ],
+      "room": "Ofuro",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:29",
+      "name": "Washstand",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Washroom",
+      "state": {
+        "on": true,
+        "level": 0.6,
+        "colorTempK": 4000
+      }
+    },
+    {
+      "id": "casambi:unit:30",
+      "name": "Easel light",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Atelier",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:31",
+      "name": "Daylight panel",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Atelier",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:32",
+      "name": "Drafting lamp",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP"
+      ],
+      "room": "Atelier",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:33",
+      "name": "Pole light",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF"
+      ],
+      "room": "Monohoshi",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:34",
+      "name": "Shed tube",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF"
+      ],
+      "room": "Bike shed",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:unit:35",
+      "name": "Bike rack",
+      "kind": "LIGHT",
+      "capabilities": [
+        "ON_OFF"
+      ],
+      "room": "Bike shed",
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "id": "casambi:group:101",
+      "name": "Telly corner",
+      "kind": "LIGHT_GROUP",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "state": {
+        "on": true
+      },
+      "memberIds": [
+        "casambi:unit:7",
+        "casambi:unit:8"
+      ]
+    },
+    {
+      "id": "casambi:group:102",
+      "name": "Upper floor",
+      "kind": "LIGHT_GROUP",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "state": {
+        "on": true
+      },
+      "memberIds": [
+        "casambi:unit:19",
+        "casambi:unit:20",
+        "casambi:unit:21",
+        "casambi:unit:22",
+        "casambi:unit:23",
+        "casambi:unit:24",
+        "casambi:unit:25",
+        "casambi:unit:26",
+        "casambi:unit:29"
+      ]
+    },
+    {
+      "id": "casambi:group:103",
+      "name": "Outdoors",
+      "kind": "LIGHT_GROUP",
+      "capabilities": [
+        "ON_OFF",
+        "DIM",
+        "COLOR_TEMP",
+        "COLOR"
+      ],
+      "state": {
+        "on": false
+      },
+      "memberIds": [
+        "casambi:unit:17",
+        "casambi:unit:18",
+        "casambi:unit:33",
+        "casambi:unit:34",
+        "casambi:unit:35"
+      ]
+    },
+    {
+      "id": "casambi:scene:201",
+      "name": "Sakura",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "casambi:scene:202",
+      "name": "Tea ceremony",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "casambi:scene:203",
+      "name": "Onsen night",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "casambi:scene:204",
+      "name": "Morning tea",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "casambi:scene:205",
+      "name": "Movie marathon",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "casambi:scene:206",
+      "name": "Lullaby",
+      "kind": "SCENE",
+      "capabilities": [
+        "ACTIVATE"
+      ]
+    },
+    {
+      "id": "androidtv:tv",
+      "name": "Family room TV",
+      "kind": "TV",
+      "room": "Family room",
+      "capabilities": [
+        "ON_OFF",
+        "MEDIA_REMOTE",
+        "VOLUME",
+        "APP_LAUNCH",
+        "TEXT_INPUT"
+      ],
+      "state": {
+        "on": true,
+        "volume": 0.25,
+        "muted": false,
+        "currentApp": "TVer"
+      }
+    }
+  ]
+}
