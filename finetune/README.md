@@ -24,6 +24,7 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 | `convert_functiongemma.py` | FunctionGemma checkpoint → `.litertlm` the way Google's FunctionGemma notebook does it (litert-torch's Gemma 3 270M, int8, KV cache 1,024). `--prefill 32,64,128,256` writes four prefill signatures. Runs on macOS arm64 |
 | `talker_*.py`, `talker_*.sh` | The talker's data, teacher, training, conversion and evaluation ("The talker" below) |
 | `render.py`, `convert.py`, `make_notebook.py` → `colab_finetune.ipynb` | The native tool-call format and other models ("Native format and other models" below) |
+| `publish_hf.py`, `model-cards/` | Stages the three models (and optionally data v6) for Hugging Face with their cards and licence files, and checks every SHA-256 against the app's pins. A dry run by default; nothing is uploaded until the owner says go ([docs/PUBLISHING-MODELS.md](../docs/PUBLISHING-MODELS.md)) |
 
 ## Setup on macOS
 
