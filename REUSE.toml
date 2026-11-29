@@ -1,0 +1,72 @@
+# Licences of the files in this repository, in the REUSE format (https://reuse.software/spec/).
+# Everything is Apache-2.0 unless a later table below says otherwise; for a file several tables match, the last one
+# wins. The licence texts are in LICENSES/. See docs/LICENSING.md for the audit behind this file.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 the PrivateAssistant authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Text from English Wikipedia (© Wikipedia contributors, CC BY-SA 4.0): saved lookup responses, the questions'
+# saved texts, and the talker's answers made from those texts.
+[[annotations]]
+path = [
+    "assistant/src/test/resources/lookup/*.json",
+    "llmeval/tools/general-questions-wikipedia.json",
+    "llmeval/tools/general-questions-wikipedia-top3.json",
+    "llmeval/tools/general-questions-talker-v*-answers.jsonl",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Wikipedia contributors (https://en.wikipedia.org)"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# The demo video and its preview show and speak text from the Wikipedia article "Umami" (revision 1386835649).
+# Voices: Piper "cori" and "norman" (public-domain LibriVox recordings, MIT weights).
+[[annotations]]
+path = ["docs/media/demo.mp4", "docs/media/demo-preview.gif"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2026 the PrivateAssistant authors",
+    "Wikipedia contributors, article \"Umami\" (https://en.wikipedia.org/wiki/Umami)",
+]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Our code, with the Wikipedia text of "Umami" in its UMAMI constant.
+[[annotations]]
+path = "app/src/test/kotlin/dev/privateassistant/app/DemoVideoFrames.kt"
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2026 the PrivateAssistant authors",
+    "Wikipedia contributors, article \"Umami\" (the UMAMI constant)",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-SA-4.0"
+
+# Google's Gemma Terms of Use, reproduced verbatim as its section 3.1 requires (also in LICENSES/ for REUSE).
+[[annotations]]
+path = "finetune/model-cards/GEMMA_TERMS.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "LicenseRef-Gemma-Terms-of-Use"
+
+# Third-party files under Apache-2.0: BERT's vocabulary and the KWS model's BPE vocabulary.
+[[annotations]]
+path = "nlu/assets/nlu/en/vocab.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "core/src/test/resources/kws-bpe.model"
+precedence = "override"
+SPDX-FileCopyrightText = "the k2-fsa authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# ONNX Runtime's own notice files, kept to ship in the APK.
+[[annotations]]
+path = "app/licenses/onnxruntime/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "MIT"
+

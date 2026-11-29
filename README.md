@@ -7,13 +7,18 @@ and the news. Speech recognition, the command models and the spoken voice all ru
 are answered only by a Wikipedia lookup, and only when the household has switched lookups on and the tablet is online.
 
 The app is one APK built from Kotlin modules in this repository, plus the Python scripts that train its models. The
-code is Apache-2.0 ([Licence](#licence)).
+source code is Apache-2.0; a built APK includes eSpeak NG and is GPL-3.0-or-later as a whole ([Licence](#licence)).
 
 [![Asked to make the living room cosy, the tablet listens, works on it and dims the lights to 30 percent](docs/media/demo-preview.gif)](docs/media/demo.mp4)
 
 [Watch the demo video](docs/media/demo.mp4) (70 seconds, with sound): the lights, a timer, a Wikipedia lookup, a
 food-safety question, the TV remote and the night clock. It is made from the app's own screens by a test with a
 pretend home, not filmed on the tablet ([how to make it again](docs/TESTING.md#the-demo-video)).
+
+<sub>The video and its preview include text from the Wikipedia article
+"[Umami](https://en.wikipedia.org/wiki/Umami)" (revision 1386835649), by Wikipedia contributors, under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the video is licensed under CC BY-SA 4.0 too. Voices:
+Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).</sub>
 
 Contents:
 [Status](#status) ·
@@ -26,7 +31,8 @@ Contents:
 [Build, install, test, release](#build-install-test-release) ·
 [Adding a lights provider](#adding-a-lights-provider) ·
 [Privacy](#privacy) ·
-[Where to read more](#where-to-read-more)
+[Where to read more](#where-to-read-more) ·
+[Licence](#licence)
 
 ## Status
 
@@ -99,9 +105,10 @@ several tablets.
   °C or °F.
 - **Routines.** Goodnight, Good morning, Lights at sunset, Wake-up light and the owner's own, run by phrase, by time
   or by a wall switch (`core/Routines.kt`, `app/.../routines/`).
-- **Weather and news.** Open-Meteo for the forecast, an RSS feed for headlines: BBC News by default, or another
-  publisher's own feed in English or Spanish, or a typed address (Settings → Tablet & privacy → Advanced → News feed,
-  `core/NewsFeeds.kt`).
+- **Weather and news.** Open-Meteo for the forecast ("Weather data by Open-Meteo.com" under the weather, as its
+  licence asks), an RSS feed for headlines: BBC News by default, or another publisher's own feed in English or
+  Spanish, or a typed address (Settings → Tablet & privacy → Advanced → News feed, `core/NewsFeeds.kt`). Headlines are
+  said with their publisher's name ("From BBC News: …").
 - **General questions, with consent.** Looked up on English Wikipedia with the question's words only, and only with
   "Look things up online" on. Otherwise the assistant declines and sends nothing. It never answers from a model's
   own knowledge.
@@ -339,7 +346,8 @@ allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatal
 the earlier Gemma 3 270M reply model and the Lessac voice are no longer used; their files are deleted at start
 (`ModelCatalog.retiredFiles`).
 
-Licence notes for distributing the app: sherpa-onnx 1.13.8 includes eSpeak NG (GPL-3.0); see [Licence](#licence).
+Licence notes for distributing the app: sherpa-onnx 1.13.8 includes eSpeak NG (GPL-3.0-or-later), so the APK is
+GPL-3.0-or-later as a whole; see [Licence](#licence).
 The bundled voice, Cori, is public domain. Alba and Northern English were fine-tuned from Lessac, whose recordings
 are licensed for research only, and Settings says so beside them. The advanced recognisers are MIT (Whisper),
 Apache-2.0 (the zipformer) and CC BY 4.0 (Parakeet, which asks for attribution to NVIDIA: Settings → Voice → Speech
@@ -473,7 +481,9 @@ file is reported in Settings and not used. Without adb: Settings → Tablet & pr
 ### Release
 
 Push a tag `v*`: the Release workflow runs the tests, builds a release-signed APK and publishes it with its SHA-256 as
-a GitHub Release. Signing secrets, version numbers and backups are in [docs/RELEASING.md](docs/RELEASING.md).
+a GitHub Release. Because the APK is GPL-3.0-or-later as a whole, the release also attaches the eSpeak NG and
+sherpa-onnx source it was built from and says in its notes where all the source is. Signing secrets, version numbers
+and backups are in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Adding a lights provider
 
@@ -493,7 +503,8 @@ networks.
 - **General questions go out only with consent**: the first-run wizard asks "Look things up online" right after
   voice (On is pre-chosen, and leaving the step records the choice); a tablet set up before that step
   is asked once and stays off until it answers. Off, or offline, a question is declined and nothing is sent. On, only
-  the question's words go to English Wikipedia, under a generic User-Agent naming the app and its version.
+  the question's words go to English Wikipedia, under a User-Agent naming the app, its version and the project's
+  repository (no person's details).
 - **Nothing from outside steers the home.** News headlines, place names from the weather and looked-up answers are
   spoken but never handed back to a model, so a hostile headline cannot make it act.
 - **Every internet request goes to a known host.** Some paths check the host on every request: weather and news
@@ -536,8 +547,35 @@ The Casambi and Android TV modules are Kotlin ports of Apache-2.0 projects; see 
 
 ## Licence
 
-The code in this repository is licensed under the [Apache License 2.0](LICENSE). Model files and voices are not covered
-by it: each keeps its own licence, listed in the model table above. That means Gemma Terms of Use for FunctionGemma and
-our fine-tunes of it, Apache-2.0 for Qwen and our talker fine-tune, and public domain or CC licences for the voices. A
-built APK also contains sherpa-onnx's eSpeak NG (GPL-3.0). Apache-2.0 code can be combined with GPL-3.0, but an APK
-distributed with eSpeak NG inside must meet the GPL-3.0's terms for that part.
+- **Source code: Apache License 2.0** ([LICENSE](LICENSE), [NOTICE](NOTICE)). Copyright 2026 the PrivateAssistant
+  authors. The Casambi and Android TV modules are ports of Apache-2.0 projects (`casambi/NOTICE`,
+  `androidtv/NOTICE`).
+- **A built APK: GNU GPL version 3 or later, as a whole.** sherpa-onnx's native libraries, which the app uses for
+  speech, have eSpeak NG (GPL-3.0-or-later) compiled in, and its data ships with the bundled voice. An APK is therefore
+  passed on under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) as a combined work; our own code in it stays
+  available under Apache-2.0 as well. Each GitHub Release carries its Corresponding Source: the tag's source archives,
+  plus the eSpeak NG fork (`csukuangfj/espeak-ng` at `ed530aa1`) and sherpa-onnx v1.13.8, attached. Anyone who passes
+  an APK on must do the same.
+- **What is inside the APK, with each licence:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the app shows it,
+  with every licence text, in Settings → Tablet & privacy → Privacy → Open-source licences. The full texts are in
+  [LICENSES/](LICENSES).
+- **Models and voices** keep their own licences (the [model table](#models)): the Gemma Terms of Use for FunctionGemma
+  and our fine-tunes of it, Apache-2.0 for Qwen and our talker, Apache-2.0 for the command model, MIT for Moonshine,
+  Silero VAD and Whisper, public domain or CC licences for the voices. The bundled wake-word model is Apache-2.0 but was
+  trained by k2-fsa on GigaSpeech, whose data terms are research-only; fine for this free project, worth checking for
+  any commercial use ([WAKE-WORD.md](docs/WAKE-WORD.md) plans a replacement).
+- **Data files under other licences** are marked in [REUSE.toml](REUSE.toml): saved Wikipedia text in the tests and
+  `llmeval/tools/`, and the demo video, are CC BY-SA 4.0 (© Wikipedia contributors).
+- **Attribution the app gives while running:** "Weather data by Open-Meteo.com" (CC BY 4.0) under the weather,
+  "Wikipedia says:" before a looked-up answer, and the news publisher's name before its headlines.
+- **For forks:** Open-Meteo's free API is for non-commercial use only. An app with subscriptions or advertising, or any
+  commercial product, needs an [Open-Meteo plan](https://open-meteo.com/en/pricing) (and must keep the attribution).
+
+**Trademarks.** Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix, YouTube, BBC and other
+names are trademarks of their owners, used here only to say what the app works with. This project is not affiliated
+with or endorsed by any of them.
+
+**Casambi.** The Casambi support is an independent implementation, ported from open-source, reverse-engineered
+clients (casambi-bt and its forks). This project is not affiliated with, endorsed by or supported by Casambi
+Technologies Oy. Each household connects its own Casambi network with its own network password; the app carries no
+Casambi API key or shared credential.

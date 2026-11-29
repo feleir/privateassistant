@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -108,10 +109,11 @@ class A11ySemanticsTest {
         for (section in SettingsSection.entries) {
             compose.onAllNodesWithText(str(section.group.titleRes))[0].performClick()
             compose.waitForIdle()
-            // A page behind another page (Advanced's speech test) is reached through it.
+            // A page behind another page (Advanced's speech test, Privacy's licences) is reached through it, its row
+            // scrolled into view first.
             val path = generateSequence(section) { it.parent?.takeIf { p -> !p.isGroupPage } }.toList().reversed()
             if (!section.isGroupPage) for (page in path) {
-                compose.onNodeWithText(str(page.titleRes)).performClick()
+                compose.onNodeWithText(str(page.titleRes)).performScrollTo().performClick()
                 compose.waitForIdle()
             }
             // "Settings" and the page's own title at least; TalkBack users jump between them.

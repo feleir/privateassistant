@@ -10,6 +10,8 @@ a checklist of fixes in priority order.
   415 MB), the model archives `fetchSpeechModels` downloads, the installed Python virtualenvs' package metadata, and
   the official licence and terms pages linked below, read that day.
 - **Not legal advice.** This is an engineering audit written to make a lawyer's review short, not to replace it.
+- **Fixes:** the owner took every recommendation on 29 November 2026 (§8). Checklist items 1–13 and 17 were done the
+  same day ([§7](#7-checklist-of-fixes-in-priority-order)); 14–16 and 18 stay open.
 
 Contents: [Verdict](#verdict) · [1. Code dependencies](#1-code-dependencies) · [2. Models](#2-models) ·
 [3. Data](#3-data) · [4. Services and protocols](#4-third-party-services-and-protocols) ·
@@ -24,10 +26,12 @@ Contents: [Verdict](#verdict) · [1. Code dependencies](#1-code-dependencies) ·
 that forbids publishing it or conflicts with Apache-2.0. The models on Hugging Face can be published as prepared in
 [PUBLISHING-MODELS.md](PUBLISHING-MODELS.md): their licences are already right.
 
-**The APK is the problem, not the repository.** Do not publish an APK release (a `v*` tag, a GitHub Release, or a
-public Actions artifact) until fixes 1 and 2 below are done. No release has been made yet: the repository has no
-tags. An APK built today breaks three licences' notice conditions and does not meet the GPL-3.0's source-offer
-terms.
+**The APK was the problem, not the repository.** An APK built before the fixes broke three licences' notice
+conditions and did not meet the GPL-3.0's source-offer terms. Fixes 1 and 2 below are done (29 November 2026): the
+APK carries the GPL text, the notices and an Open-source licences page, and the Release workflow attaches the
+eSpeak NG and sherpa-onnx source with directions in the notes. No release has been made yet: the repository has no
+tags. A public Actions artifact (`build.yml`) is also a distribution once the repository is public: it carries the
+same notices, but the source directions are only in the release notes, so point people at Releases.
 
 ### Top risks, ranked
 
@@ -146,7 +150,7 @@ Complying is the cheaper path.
 |---|---|---|---|---|
 | `casambi/` | [lkempf/casambi-bt](https://github.com/lkempf/casambi-bt) (Apache-2.0); [rankjie/casambi-bt](https://github.com/rankjie/casambi-bt) (Apache-2.0, its LICENSE: "Copyright 2022 Lukas Kempf"); [hellqvio86/casambi-classic-ble](https://github.com/hellqvio86/casambi-classic-ble) (Apache-2.0: "This project is licensed under the Apache License, Version 2.0") | Apache-2.0 | `casambi/NOTICE`: names all three, says what changed, disclaims affiliation | None |
 | `androidtv/` | [tronikos/androidtvremote2](https://github.com/tronikos/androidtvremote2) 0.3.3 (Apache-2.0); `.proto` files recovered from its descriptors; polo from AOSP's `google-tv-pairing-protocol` (Apache-2.0) | Apache-2.0 | `androidtv/NOTICE` | None |
-| `samsungtv/` | Written from the protocol. `SamsungTvRemote.kt` names "the protocol of … the samsungtvws library" | samsungtvws ([xchwarze/samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api)) is **LGPL-3.0** | none (none is needed if no code was copied) | Low: confirm no code or tests were translated from samsungtvws. If any were, rewrite them or license that file LGPL-3.0 |
+| `samsungtv/` | Written from the protocol. `SamsungTvRemote.kt` names "the protocol of … the samsungtvws library" | samsungtvws ([xchwarze/samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api)) is **LGPL-3.0** | none needed | None. **Settled 29 November 2026:** `samsungtv/` was written from the protocol, not translated from samsungtvws: its own Kotlin design, its own HTTP client, UPnP RenderingControl and token store. It is our Apache-2.0 code |
 
 Apache-2.0 §4(b) asks that modified files carry "prominent notices stating that You changed the files". The module
 NOTICE files say this for the whole module, which is the usual reading for a translation. A one-line header in each
@@ -312,7 +316,7 @@ Risk today: **low** (attribution exists in code comments, not where a reuser loo
 | **Casambi cloud** (`api.casambi.com`: `/network/uuid/{mac}`, `/network/{id}/session`, `/network/{id}/`, `/fixture/{id}`) | Fetches the network's keys and layout with the user's own network password, as the official app and casambi-bt do. **No API key in the code**: the only header is the per-login session (`X-Casambi-Session`), so there is no secret to leak | Casambi's [developer docs](https://docs.dev.casambi.com/developer-documentation/overview): "to use REST API or Casambi WebSocket one must have valid developer API key". An API agreement is signed through support ([PDF](https://casambi.com/wp-content/uploads/sites/2/2020/04/casambi-cloud-API-online.pdf)). The [Casambi Pro EULA](https://casambi.com/casambi-pro-eula/) §4 forbids users to "access the Services except through the interfaces expressly provided by Casambi Pro and Casambi App" and to "reverse engineer, decompile …" | **Low-medium.** The endpoints used are the app's, not the documented developer API, so the developer-key rule arguably doesn't apply; but the EULA clause binds users who accepted it, and Casambi could block the client or ask GitHub for a takedown. The long-standing public projects (casambi-bt, its Home Assistant integration) suggest they tolerate it | Keep "not affiliated, endorsed or supported" in README as well as NOTICE. Don't ship a shared credential or API key. Say users connect their own network with their own password. Optional: ask Casambi support for a developer key or a no-objection |
 | **Android TV Remote v2 + polo pairing** (`androidtv/`) | Pairs with the code the TV shows, like Google's TV remote app | Google's protocol, published as AOSP code under Apache-2.0; port of androidtvremote2 (Apache-2.0) | None | — |
 | **ADB over TCP** (dadb) | Optional "What's playing", after the user allows the RSA key on the box | User-enabled developer feature of their own device | None | — |
-| **Samsung remote WebSocket + UPnP RenderingControl** (`samsungtv/`) | Pairs after the user presses Allow on the TV | Undocumented but widely implemented (samsungtvws, Home Assistant); UPnP is an open standard | Low | Confirm no samsungtvws (LGPL-3.0) code was copied (§1.4) |
+| **Samsung remote WebSocket + UPnP RenderingControl** (`samsungtv/`) | Pairs after the user presses Allow on the TV | Undocumented but widely implemented (samsungtvws, Home Assistant); UPnP is an open standard | Low | None: no samsungtvws (LGPL-3.0) code was copied (§1.4, settled) |
 | **Amazon Fire tablet** | Runs as launcher and assistant; TESTING.md uses `adb shell pm enable --user 10 com.amazon.tablet.voiceassistant` (Alexa) | The owner's own device. No Amazon SDK, no Amazon Appstore distribution, no circumvention | None | — |
 | **Google Play services** | Not used (no `com.google.android.gms` in the graph) | — | None | — |
 | **Hugging Face, GitHub** | Hosting models and APKs | Their ToS; repositories must stay ungated for the app (PUBLISHING-MODELS §7) | None | — |
@@ -404,39 +408,59 @@ whole because it includes eSpeak NG.** Models keep their own licences.
 
 **Before the first public APK (tag `v*` or a public Actions artifact):**
 
-1. [ ] **GPL compliance for the APK.**
-   - Add `LICENSES/GPL-3.0-or-later.txt` to the app assets.
+1. [x] **GPL compliance for the APK.** *Done 29 November 2026.*
+   - Add `LICENSES/GPL-3.0-or-later.txt` to the app assets. *Done: `assets/licenses/GPL-3.0-or-later.txt`, the
+     unmodified text from gnu.org.*
    - Add a line in the licences screen: "This app includes eSpeak NG (GPL-3.0-or-later); the app as distributed is
-     licensed under GPL-3.0-or-later; source at <repository URL>/releases/tag/<tag>".
+     licensed under GPL-3.0-or-later; source at <repository URL>/releases/tag/<tag>". *Done: "The app as a whole" on
+     the Open-source licences page, with `Project.releaseUrl(versionName)`.*
    - Extend `release.yml` to attach the eSpeak NG fork zip (`csukuangfj/espeak-ng@ed530aa1`) and the sherpa-onnx
-     `v1.13.8` source tarball, and to write the directions above into the release notes.
-   - Fix README's "for that part" wording.
-2. [ ] **Stop stripping notices.**
+     `v1.13.8` source tarball, and to write the directions above into the release notes. *Done: both pinned in the
+     workflow's `env` (it fails if `libs.versions.toml` pins another sherpa-onnx), attached as
+     `espeak-ng-ed530aa1.zip` and `sherpa-onnx-v1.13.8.tar.gz`; the notes list all the Corresponding Source.*
+   - Fix README's "for that part" wording. *Done (README, "Licence").*
+2. [x] **Stop stripping notices.** *Done.*
    - In `app/build.gradle.kts`, replace the `META-INF/LICENSE*` and `META-INF/NOTICE*` excludes with
      `resources.merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")`, or keep the excludes and copy their text
-     into `assets/licenses/`.
+     into `assets/licenses/`. *Done both ways: the merges (the jars' `META-INF/LICENSE*`, `NOTICE*` are in the APK,
+     checked with `unzip -l`), and the Commons NOTICE texts are in `THIRD_PARTY_NOTICES.txt`.*
    - `META-INF/{AL2.0,LGPL2.1}` is the Android Studio template's exclude. No jar in the release classpath carries
      those files (checked), so it removes nothing; leave it.
-3. [ ] **Open-source licences screen** (a new Settings entry, e.g. under Tablet & privacy: "Open-source licences"). It shows
+3. [x] **Open-source licences screen** (a new Settings entry, e.g. under Tablet & privacy: "Open-source licences"). It shows
    `assets/licenses/THIRD_PARTY_NOTICES.txt`, the licence texts, LiteRT-LM's `THIRD_PARTY_NOTICE.txt` (extract it
    from the AAR with a small Gradle task) and ONNX Runtime's `ThirdPartyNotices.txt`. Plain text and a scroll view are
-   enough; no Play services plugin.
-4. [ ] **`fetchSpeechModels`:** also keep `*/LICENSE` and `*/README.md` from the Moonshine archive and `*/README.md`
+   enough; no Play services plugin. *Done: Settings → Tablet & privacy → Privacy → Open-source licences
+   (`ui/Licences.kt`), filled by the `licenceAssets` Gradle task from NOTICE, THIRD_PARTY_NOTICES.md, LICENSES/, the
+   LiteRT-LM AAR and `app/licenses/onnxruntime/` (ONNX Runtime's own files, from its 1.28.0 release: sherpa-onnx's
+   AAR carries none, and 1.28.2 was never published on its own). Long texts are shown 300 lines a page.*
+4. [x] **`fetchSpeechModels`:** also keep `*/LICENSE` and `*/README.md` from the Moonshine archive and `*/README.md`
    from the KWS archive (a few KB), and list Silero VAD's MIT notice and piper-voices' MIT notice in the notices file.
-5. [ ] **Open-Meteo attribution:** "Weather data by Open-Meteo.com" with a link (CC BY 4.0) next to the weather on
-   Home and in the notices; one README line for forks about the non-commercial free tier.
+   *Done; the archives' SHA-256 checks are unchanged.*
+5. [x] **Open-Meteo attribution:** "Weather data by Open-Meteo.com" with a link (CC BY 4.0) next to the weather on
+   Home and in the notices; one README line for forks about the non-commercial free tier. *Done: under the weather on
+   Home (every layout) and in the forecast panel, as a string resource; in the notices and on the licences page;
+   README "Licence" tells forks. The idle clock and the screen saver also show the temperature without the line:
+   decide whether they need it too.*
 
 **Before or soon after making the repository public:**
 
-6. [ ] Root `NOTICE`, `LICENSES/`, `REUSE.toml` (§6.4); README "Licence" rewrite with the trademark paragraph.
-7. [ ] Credit line under the demo video in README (Umami, Wikipedia, CC BY-SA 4.0; voices Cori and Norman, public
-   domain recordings).
-8. [ ] `WikipediaSearch.CONTACT` = the public repository URL (the User-Agent policy; it also lifts the rate limit).
-9. [ ] Spoken and on-screen news attribution ("From BBC News: …").
-10. [ ] Casambi disclaimer in README; decide whether to ask Casambi (§8).
-11. [ ] Confirm `samsungtv/` contains no code translated from samsungtvws (LGPL-3.0).
-12. [ ] Talker card: teacher model name (Qwen3-4B or 8B, whichever ran for round 2).
-13. [ ] Hugging Face cards: add "not affiliated with or endorsed by Google / Alibaba" (trademark hygiene).
+6. [x] Root `NOTICE`, `LICENSES/`, `REUSE.toml` (§6.4); README "Licence" rewrite with the trademark paragraph.
+   *Done. `LICENSES/` also holds `LicenseRef-Gemma-Terms-of-Use.txt` (a copy of `GEMMA_TERMS.txt`) for REUSE.*
+7. [x] Credit line under the demo video in README (Umami, Wikipedia, CC BY-SA 4.0; voices Cori and Norman, public
+   domain recordings). *Done; the video is CC BY-SA 4.0 (owner's decision) and marked so in REUSE.toml.*
+8. [x] `WikipediaSearch.CONTACT` = the public repository URL (the User-Agent policy; it also lifts the rate limit).
+   *Done: `Project.REPOSITORY_URL`, https://github.com/feleir/privateassistant.*
+9. [x] Spoken and on-screen news attribution ("From BBC News: …"). *Done: `Say.News.headlinesFrom`, with the name from
+   `NewsFeeds` by the feed's address; a custom feed is said as before, without a name.*
+10. [x] Casambi disclaimer in README; decide whether to ask Casambi (§8). *Done; the owner chose to publish with the
+    disclaimer, without asking.*
+11. [x] Confirm `samsungtv/` contains no code translated from samsungtvws (LGPL-3.0). *Settled: written from the
+    protocol (own Kotlin design, own HTTP client, UPnP, token store); §1.4.*
+12. [x] Talker card: teacher model name (Qwen3-4B or 8B, whichever ran for round 2). *Qwen3-4B: the teacher server's
+    log of round 2 (28 November 2026) loaded `Qwen3-4B-Q4_K_M.gguf`, as finetune/README.md's commands pass it. The
+    card already said 4B; the scripts' default (8B) was what was wrong, and now says 4B.*
+13. [x] Hugging Face cards: add "not affiliated with or endorsed by Google / Alibaba" (trademark hygiene). *Done in all
+    four cards (nothing uploaded).*
 14. [ ] When the app downloads FunctionGemma from Hugging Face (PUBLISHING-MODELS §7.4): show "Gemma Terms of Use"
     with the notice sentence and links to the terms and the Prohibited Use Policy on the Downloads row.
 
@@ -445,7 +469,7 @@ whole because it includes eSpeak NG.** Models keep their own licences.
 15. [ ] Retrain the wake-word spotter on CC BY / CC0 audio, which settles GigaSpeech (WAKE-WORD.md plan, step 5).
 16. [ ] Switch Alba and Northern English to upstream's retrained models once sherpa-onnx converts them; drop the
     Lessac note.
-17. [ ] Drop the unused `onnxruntime` entry from `gradle/libs.versions.toml` (cosmetic).
+17. [x] Drop the unused `onnxruntime` entry from `gradle/libs.versions.toml` (cosmetic). *Done; no module used it.*
 18. [ ] Re-run this audit when a dependency, model or data source is added. The quick checks are the Gradle
     `releaseRuntimeClasspath` tree, `unzip -l` of the APK for `lib/` and `assets/models/`, and each new model's own
     card.
@@ -453,6 +477,11 @@ whole because it includes eSpeak NG.** Models keep their own licences.
 ---
 
 ## 8. Decisions for the owner
+
+**Decided on 29 November 2026:** every recommendation below. The source stays Apache-2.0 and the APK is
+GPL-3.0-or-later as a whole (1); the Casambi code is published with the "not affiliated" disclaimer (2); the demo
+video is CC BY-SA 4.0 with a credit line (3); the GigaSpeech-trained wake model stays for now, with the note in the
+notices (4); the copyright holder is "the PrivateAssistant authors" (6).
 
 1. **Accept that the APK is GPL-3.0-or-later** (recommended; it costs nothing for an open project). Or drop the
    natural voice and use Android's system TTS to keep the APK Apache-only.

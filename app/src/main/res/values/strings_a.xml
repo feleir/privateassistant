@@ -262,6 +262,7 @@
     <!-- settingstech_home_network, and a sentence on TV sound once a Samsung TV is paired. -->
     <string name="settingstech_home_network_samsung">The TV remote talks to the TV over Wi-Fi. “What\'s playing” (Settings → TV, %1$s) uses the TV\'s debugging connection to run one command, which lists what is playing or paused; it cannot send keys or change anything on the TV, and what it reads stays on this tablet. TV sound (Settings → TV) sends volume and mute to the Samsung TV and reads its volume, over Wi-Fi; to find it when its address changes, it asks the Wi-Fi which Samsung TVs are there.</string>
     <string name="settingstech_tablet_itself">The tablet itself</string>
+    <string name="settingstech_licences_hint">The code, voices and models this app is made from, and where its source is</string>
     <string name="settingstech_tablet_software">The tablet\'s own software, from Amazon and including Alexa, sends its own data independently of this app, and this app cannot stop it. Turn off Alexa hands-free in the tablet\'s settings so it is not also listening.</string>
     <string name="settingstech_no_backups">Nothing from this app is included in the tablet\'s backups or copied to a new device.</string>
 
@@ -502,6 +503,8 @@
     <!-- TalkBack: the fault line's glyph. -->
     <string name="homescreen_problem">Problem</string>
     <string name="homescreen_weather_unavailable">Weather unavailable</string>
+    <!-- The attribution Open-Meteo's licence (CC BY 4.0) asks for wherever its data is shown. Keep "Open-Meteo.com" as it is. -->
+    <string name="homescreen_weather_credit">Weather data by Open-Meteo.com</string>
     <string name="homescreen_show_forecast">Show the forecast</string>
     <!-- A temperature: %1$d degrees. -->
     <string name="homescreen_degrees">%1$d°</string>

@@ -146,10 +146,11 @@ private fun SettingsPage(
 
         SettingsSection.TABLET -> TabletPage(graph, health, onSection, onRunSetup)
         SettingsSection.PIN -> PinSettings(graph)
-        SettingsSection.PRIVACY -> PrivacyPage(graph)
+        SettingsSection.PRIVACY -> PrivacyPage(graph, onSection)
         SettingsSection.DOWNLOADS -> DownloadsPage(graph)
         SettingsSection.ADVANCED -> AdvancedPage(graph, onSection)
         SettingsSection.SPEECH_TEST -> SpeechTestPage(graph)
+        SettingsSection.LICENCES -> LicencesPage()
     }
 }
 

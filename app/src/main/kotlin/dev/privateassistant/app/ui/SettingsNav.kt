@@ -35,7 +35,7 @@ enum class SettingsSection(
     @StringRes val titleRes: Int,
     val group: SettingsGroup,
     val isGroupPage: Boolean = false,
-    /** The page whose row opens this one, when it is not the group's own page (Advanced's speech test). */
+    /** The page whose row opens this one, when it is not the group's own page (Advanced's speech test, Privacy's licences). */
     val parentName: String? = null,
 ) {
     STATUS(R.string.settingsnav_overview, SettingsGroup.OVERVIEW, isGroupPage = true),
@@ -67,6 +67,7 @@ enum class SettingsSection(
     DOWNLOADS(R.string.settingsnav_section_downloads, SettingsGroup.TABLET),
     ADVANCED(R.string.settingsnav_section_advanced, SettingsGroup.TABLET),
     SPEECH_TEST(R.string.settingsnav_section_speech_test, SettingsGroup.TABLET, parentName = "ADVANCED"),
+    LICENCES(R.string.settingsnav_section_licences, SettingsGroup.TABLET, parentName = "PRIVACY"),
     ;
 
     val title: String @Composable get() = stringResource(titleRes)
