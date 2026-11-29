@@ -104,7 +104,7 @@ object DiagnosticsReport {
             put("lights (casambi)", "${graph.casambi.status.value}, ${lights.size} lights, ${lights.count { !it.state.online }} without signal" + (graph.casambi.error.value?.let { ", error: $it" } ?: ""))
             put("tv (androidtv)", "${graph.tv.status.value}, paired=${settings.tvPaired}")
             put("tv playback link", "${graph.tv.linkStatus.value}, on=${settings.tvPlaybackLink}, allowed=${settings.tvPlaybackLinkApproved}")
-            put("tv sound (samsung)", "${graph.tv.sound.status.value}, paired=${settings.samsungPaired}, upnp follows keys: volume=${settings.samsungVolumeFollowsKeys}, mute=${settings.samsungMuteFollowsKeys}, id kept=${settings.samsungId != null}, ducked=${settings.tvDuck != null}")
+            put("tv sound (samsung)", "${graph.tv.sound.status.value}, paired=${settings.samsungPaired}, upnp follows keys: volume=${settings.samsungVolumeFollowsKeys}, mute=${settings.samsungMuteFollowsKeys}, id kept=${settings.samsungId != null}, ducked=${graph.tv.ducked}")
         }
         val states = graph.models.states.value
         val models = graph.languageModels.all.associate { spec ->

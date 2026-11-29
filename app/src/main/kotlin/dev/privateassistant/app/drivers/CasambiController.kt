@@ -97,7 +97,7 @@ class CasambiController(
             override fun put(key: String, value: String) = store.put(key, value)
             override fun remove(key: String) = store.put(key, null)
         },
-        config = CasambiConfig(deviceName = "Home tablet", logger = { Log.d(TAG, it) }),
+        config = CasambiConfig(deviceName = CLIENT_NAME, logger = { Log.d(TAG, it) }),
     )
 
     private val _devices = MutableStateFlow<List<Device>>(emptyList())

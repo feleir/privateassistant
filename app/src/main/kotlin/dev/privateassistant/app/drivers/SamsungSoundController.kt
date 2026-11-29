@@ -344,8 +344,6 @@ class SamsungSoundController(
 
     private companion object {
         const val TAG = "SamsungSound"
-        /** Shown in the TV's prompt and its list of connected devices, as the box shows the remote's name. */
-        const val CLIENT_NAME = "Home tablet"
         /** Time to find the TV's remote and choose Allow; the TV may end its prompt sooner (it then says so). */
         const val PAIR_WAIT_MILLIS = 45_000L
         /** Settings opened again soon after: the list from the last search stands. */
