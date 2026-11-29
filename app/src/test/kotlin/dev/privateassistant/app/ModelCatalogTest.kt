@@ -26,7 +26,9 @@ class ModelCatalogTest {
     /** The language model download failed on a real tablet because its content server was not recognised. */
     @Test
     fun downloadsMayFollowTheirSitesToContentServersAndNowhereElse() {
-        for (host in listOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co", "us.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "CDN-LFS.HF.CO")) {
+        // us.aws.cdn.hf.co is where Hugging Face's `resolve` sent public files on 29 November 2026 (Xet storage);
+        // cas-bridge.xethub.hf.co and the cdn-lfs hosts are where it sent them before.
+        for (host in listOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co", "us.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "CDN-LFS.HF.CO", "cdn-lfs-us-1.hf.co")) {
             assertTrue(host, ModelCatalog.isDownloadHost(host))
         }
         for (host in listOf(null, "", "example.com", "hf.co.evil.example", "nothuggingface.co", "evilgithub.com", "github.com.attacker.net")) {
@@ -34,52 +36,94 @@ class ModelCatalogTest {
         }
     }
 
+    /** Hugging Face's own hosts: a refusal from one of them means the file is not public there (yet). */
+    @Test
+    fun huggingFaceHostsAreKnownByTheirDomains() {
+        for (host in listOf("huggingface.co", "us.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs.huggingface.co")) assertTrue(host, ModelCatalog.isHuggingFaceHost(host))
+        for (host in listOf(null, "github.com", "release-assets.githubusercontent.com", "nothuggingface.co", "hf.co.evil.example")) assertFalse(host.toString(), ModelCatalog.isHuggingFaceHost(host))
+    }
+
     @Test
     fun everyCatalogAddressStartsOnAnAllowedSite() {
         for (spec in ModelCatalog.all.filter { it.hosted }) assertTrue(spec.url, ModelCatalog.isDownloadHost(java.net.URI(spec.url).host))
     }
 
+    /** Every model in the catalog has a download now: none is left "not hosted". */
+    @Test
+    fun everyModelHasADownload() {
+        assertEquals(emptyList<String>(), ModelCatalog.all.filter { !it.hosted }.map { it.id })
+    }
+
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v6 weights
      * converted int8 with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s for one size),
-     * listed with the other models, and not hosted anywhere, so it is installed from a file only. The v4 file has the
-     * same size (`bc604ded…0826`), so only the hash tells them apart.
+     * listed with the other models, and downloaded from our Hugging Face repository at the upload's commit
+     * (docs/PUBLISHING-MODELS.md, "After the upload"), so a later push can never change what the app fetches. The v4
+     * file has the same size (`bc604ded…0826`), so only the hash tells them apart. Its row carries the notice the Gemma
+     * Terms of Use require of a redistribution (section 3.1), with links to the terms and the Prohibited Use Policy.
      */
     @Test
-    fun theCommandTierIsTheFourPrefillV6FileAndIsNotHosted() {
+    fun theCommandTierIsTheFourPrefillV6FileFromHuggingFaceAtAPinnedCommit() {
         val spec = ModelCatalog.COMMAND_TIER
         assertTrue(spec in ModelCatalog.all)
-        assertFalse(spec.hosted)
+        assertTrue(spec.hosted)
         assertFalse(spec.required)
+        assertFalse(spec.bundled)
         assertTrue(spec.dirName.endsWith(".litertlm"))
-        assertTrue(spec.sizeBytes == 300_822_656L)
-        assertTrue(spec.sha256 == "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513")
-        assertTrue(spec.url.endsWith("functiongemma-home-v6-mp"))
-        // Our two fine-tunes are the only files not hosted anywhere.
-        assertEquals(setOf(ModelCatalog.COMMAND_TIER, ModelCatalog.TALKER), ModelCatalog.all.filter { !it.hosted }.toSet())
+        assertEquals(300_822_656L, spec.sizeBytes)
+        assertEquals("ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", spec.sha256)
+        assertEquals(
+            "https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm",
+            spec.url,
+        )
+        assertPinnedToACommit(spec.url)
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
+
+        val notice = spec.notice
+        assertNotNull(notice)
+        assertEquals("Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms.", context.getString(notice!!.textRes))
+        assertEquals(
+            listOf("Gemma Terms of Use" to "https://gemma.ai/resources/terms/", "Prohibited Use Policy" to "https://gemma.ai/resources/prohibited-use/"),
+            notice.links.map { context.getString(it.labelRes) to it.url },
+        )
+        // No other model carries Gemma's notice: the talker is Apache-2.0, and nothing else is Gemma.
+        assertEquals(listOf(ModelCatalog.COMMAND_TIER), ModelCatalog.all.filter { it.notice != null })
     }
 
     /**
      * The talker (docs/TALKER.md, "The fine-tune, round 2") is our fine-tune of Qwen3-0.6B, `talker-v2.gguf`, in place
-     * of round 1's `talker-v1.gguf` and Qwen's untrained file: not hosted anywhere (installed from a file only), still
-     * optional, still installed as `talker.gguf`, and pinned by its hash, since round 1's file has the same size
-     * (639,446,976 bytes, `deec01cc…`) and Qwen's (639,446,688 bytes, `9465e63a…`) must not be taken for it either.
+     * of round 1's `talker-v1.gguf` and Qwen's untrained file: downloaded from our Hugging Face repository at the
+     * upload's commit, still optional, still installed as `talker.gguf`, and pinned by its hash, since round 1's file has
+     * the same size (639,446,976 bytes, `deec01cc…`) and Qwen's (639,446,688 bytes, `9465e63a…`) must not be taken for it
+     * either.
      */
     @Test
-    fun theTalkerIsTheRoundTwoFineTuneAndIsNotHosted() {
+    fun theTalkerIsTheRoundTwoFineTuneFromHuggingFaceAtAPinnedCommit() {
         val spec = ModelCatalog.TALKER
         assertTrue(spec in ModelCatalog.all)
-        assertFalse(spec.hosted)
+        assertTrue(spec.hosted)
         assertFalse(spec.required)
         assertFalse(spec.bundled)
-        assertEquals(ModelCatalog.notHosted("talker-v2.gguf"), spec.url)
+        assertEquals(
+            "https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf",
+            spec.url,
+        )
+        assertPinnedToACommit(spec.url)
         assertEquals("talker.gguf", spec.dirName)
         assertEquals(639_446_976L, spec.sizeBytes)
         assertEquals("6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b", spec.sha256)
         assertFalse(spec.sha256 == "deec01cc6bf4bae2e30f8f5255a6a8af0a08817ce42ecfdd8a171e716391a2cd")
         assertFalse(spec.sha256 == "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031")
         assertEquals(R.string.models_talker_purpose, spec.purposeRes)
+    }
+
+    /** A Hugging Face address names a 40-hex commit, never a branch such as `main`, which a later push would move. */
+    private fun assertPinnedToACommit(url: String) {
+        val uri = java.net.URI(url)
+        assertEquals("https", uri.scheme)
+        assertTrue(ModelCatalog.isDownloadHost(uri.host))
+        assertTrue(ModelCatalog.isHuggingFaceHost(uri.host))
+        assertTrue(url, Regex("""^/[^/]+/[^/]+/resolve/[0-9a-f]{40}/[^/]+$""").matches(uri.path))
     }
 
     /**

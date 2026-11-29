@@ -32,6 +32,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,6 +40,7 @@ import kotlin.random.Random
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -70,20 +72,40 @@ class ModelManagerTest {
     private fun spec(id: String = "llm", bytes: ByteArray = content, kind: ModelKind = ModelKind.FILE, url: String = this.url) =
         ModelSpec(id, R.string.models_talker_title, R.string.models_talker_purpose, url, kind, "$id.bin", 1, false, sha256 = sha(bytes), sizeBytes = bytes.size.toLong())
 
-    private fun manager(spec: ModelSpec, version: Long = 1, bundle: BundledAssets? = null) = ModelManager(
+    private fun manager(
+        spec: ModelSpec,
+        version: Long = 1,
+        bundle: BundledAssets? = null,
+        allowHost: (String?) -> Boolean = { it == "127.0.0.1" },
+        huggingFace: (String?) -> Boolean = { false },
+    ) = ModelManager(
         File(tmp.root, "models"), scope, null, appVersionCode = version, text = text, bundle = bundle,
-        specs = listOf(spec), allowHost = { it == "127.0.0.1" }, requireHttps = false,
+        specs = listOf(spec), allowHost = allowHost, huggingFaceHost = huggingFace, requireHttps = false,
     )
+
+    /** Paths the server answers with a redirect, to the address given (Hugging Face's `resolve` → its file server). */
+    private val redirects = ConcurrentHashMap<String, String>()
+
+    /** Paths the server refuses, with the status given (a private or gated Hugging Face repository: 401). */
+    private val refusals = ConcurrentHashMap<String, Int>()
+
+    /** A second server, reached by the name "localhost": the file server a redirect hands over to. */
+    private var fileServer: ServerSocket? = null
+
+    private fun listen(address: InetAddress): ServerSocket {
+        val socket = ServerSocket(0, 50, address)
+        Thread {
+            while (!socket.isClosed) {
+                val client = runCatching { socket.accept() }.getOrNull() ?: break
+                Thread { client.use { serve(it) } }.apply { isDaemon = true }.start()
+            }
+        }.apply { isDaemon = true }.start()
+        return socket
+    }
 
     @Before
     fun startServer() {
-        server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-        Thread {
-            while (!server.isClosed) {
-                val socket = runCatching { server.accept() }.getOrNull() ?: break
-                Thread { socket.use { serve(it) } }.apply { isDaemon = true }.start()
-            }
-        }.apply { isDaemon = true }.start()
+        server = listen(InetAddress.getByName("127.0.0.1"))
     }
 
     @After
@@ -91,6 +113,7 @@ class ModelManagerTest {
         release.countDown()
         scope.cancel()
         server.close()
+        fileServer?.close()
     }
 
     /** A minimal HTTP/1.1 server: one request per connection, Range and If-Range like a CDN. */
@@ -104,10 +127,18 @@ class ModelManagerTest {
                 if (line.isEmpty()) break
                 h[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':').trim()
             }
-            synchronized(requests) { requests += mapOf("path" to path, "range" to h["range"], "ifRange" to h["if-range"]) }
+            synchronized(requests) { requests += mapOf("path" to path, "host" to h["host"]?.substringBefore(':'), "range" to h["range"], "ifRange" to h["if-range"]) }
             val out = socket.getOutputStream()
             fun head(status: String, headers: List<String>) =
                 out.write(("HTTP/1.1 $status\r\n" + (headers + "Connection: close").joinToString("") { "$it\r\n" } + "\r\n").toByteArray())
+            redirects[path]?.let {
+                head("302 Found", listOf("Location: $it", "Content-Length: 0"))
+                return
+            }
+            refusals[path]?.let {
+                head("$it Refused", listOf("Content-Length: 0"))
+                return
+            }
             if (path == "/other.bin") {
                 head("200 OK", listOf("Content-Length: ${other.size}"))
                 out.write(other)
@@ -343,7 +374,7 @@ class ModelManagerTest {
     }
 
     /**
-     * A model whose pin changed (the talker: Qwen's untrained file replaced by our fine-tune, not hosted): the file the
+     * A model whose pin changed (the talker: Qwen's untrained file replaced by our fine-tune): the file the
      * app installed before, with its marker, is not used, and the Downloads row says it is the earlier version and how
      * to install the new one. "From file" then replaces it; a copy of the new file over it is accepted at start.
      */
@@ -450,6 +481,106 @@ class ModelManagerTest {
         val failed = m.states.value[s.id] as ModelState.Failed
         assertTrue(failed.reason, "not available for download" in failed.reason && "From file" in failed.reason)
         assertTrue(requests.isEmpty())
+        m.import(s) { ByteArrayInputStream(content) }
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+    }
+
+    /** The address a model starts at: `resolve/<commit>/<file>` on this test's "Hugging Face". */
+    private val resolveUrl get() = "http://127.0.0.1:${server.localPort}/resolve/0123abcd/model.bin"
+
+    /** Hugging Face's `resolve` hands the download to its file server under another name (us.aws.cdn.hf.co). */
+    private fun redirectToFileServer() {
+        val files = listen(InetAddress.getByName("localhost")).also { fileServer = it }
+        redirects["/resolve/0123abcd/model.bin"] = "http://localhost:${files.localPort}/model.bin"
+    }
+
+    /**
+     * A download from Hugging Face: `resolve` answers with a redirect to its file server. The file server's host is
+     * checked before anything is asked of it (every hop is), the file comes from there, and it is checked against its
+     * pinned SHA-256 and size before it is installed. The part's record holds the address the download started at, not
+     * the file server's, whose signed address changes every time.
+     */
+    @Test
+    fun aRedirectToTheFileServerIsCheckedFollowedAndVerified() = run {
+        redirectToFileServer()
+        val checked = java.util.Collections.synchronizedList(ArrayList<String?>())
+        val s = spec(url = resolveUrl)
+        val m = manager(s, allowHost = { checked += it; it == "127.0.0.1" || it == "localhost" })
+        m.download(s)!!.join()
+        assertEquals(ModelState.Ready, m.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+        assertEquals(listOf("127.0.0.1", "localhost"), checked.toList())
+        assertEquals(listOf("127.0.0.1" to "/resolve/0123abcd/model.bin", "localhost" to "/model.bin"), requests.map { it["host"] to it["path"] })
+        assertFalse(meta().exists())
+
+        // An interrupted download resumes through the redirect, from the address it started at.
+        File(tmp.root, "models/.llm.ready").delete()
+        installed().delete()
+        part().writeBytes(content.copyOf(100_000))
+        meta().writeText("url=$resolveUrl\nsha256=${s.sha256}\nvalidator=\"v1\"\n")
+        requests.clear()
+        val again = manager(s, allowHost = { it == "127.0.0.1" || it == "localhost" })
+        again.download(s)!!.join()
+        assertEquals(ModelState.Ready, again.states.value[s.id])
+        assertArrayEquals(content, installed().readBytes())
+        assertEquals("bytes=100000-", requests.last()["range"])
+        assertEquals("localhost", requests.last()["host"])
+    }
+
+    /** The file server sends a file that is not the pinned one: it is deleted and refused, and nothing is installed. */
+    @Test
+    fun aWrongFileFromTheFileServerIsRefusedByItsHash() = run {
+        redirectToFileServer()
+        val s = spec(bytes = other, url = resolveUrl) // the same size as what the server sends, another hash
+        val m = manager(s, allowHost = { it == "127.0.0.1" || it == "localhost" })
+        m.download(s)!!.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "damaged" in failed.reason)
+        assertFalse(installed().exists())
+        assertFalse(part().exists())
+        assertFalse(meta().exists())
+        assertFalse(m.isReady(s))
+    }
+
+    /** A redirect to a host that is not allowed is refused before anything is asked of that host. */
+    @Test
+    fun aRedirectToAHostThatIsNotAllowedIsRefused() = run {
+        redirectToFileServer()
+        val s = spec(url = resolveUrl)
+        val m = manager(s) // 127.0.0.1 only
+        m.download(s)!!.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "not allowed" in failed.reason && "localhost" in failed.reason)
+        assertEquals(listOf("/resolve/0123abcd/model.bin"), requests.map { it["path"] })
+        assertFalse(installed().exists())
+    }
+
+    /**
+     * Until the repositories are public, Hugging Face answers 401 (private or gated), and 404 or 403 for a file that is
+     * not there: the row says plainly that the model is not on Hugging Face yet, and the log gets the status only, never
+     * the address. Another server's refusal keeps its own words.
+     */
+    @Test
+    fun aRefusalFromHuggingFaceSaysTheModelIsNotThereYetAndLogsOnlyTheStatus() = run {
+        for (code in listOf(401, 403, 404)) {
+            refusals["/resolve/0123abcd/model.bin"] = code
+            val s = spec(url = resolveUrl)
+            val m = manager(s, huggingFace = { it == "127.0.0.1" })
+            ShadowLog.clear()
+            m.download(s)!!.join()
+            val failed = m.states.value[s.id] as ModelState.Failed
+            assertEquals("The model isn't available from Hugging Face yet. Try again later, or install the file with From file.", failed.reason)
+            assertEquals(listOf("Hugging Face answered HTTP $code"), ShadowLog.getLogsForTag("ModelManager").map { it.msg })
+            assertFalse(installed().exists())
+            assertFalse(part().exists())
+        }
+        refusals["/resolve/0123abcd/model.bin"] = 401
+        val s = spec(url = resolveUrl)
+        val m = manager(s)
+        m.download(s)!!.join()
+        val failed = m.states.value[s.id] as ModelState.Failed
+        assertTrue(failed.reason, "refused" in failed.reason && "401" in failed.reason)
+        // The same file installed with From file works as before.
         m.import(s) { ByteArrayInputStream(content) }
         assertEquals(ModelState.Ready, m.states.value[s.id])
     }
