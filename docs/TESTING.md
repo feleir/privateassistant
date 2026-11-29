@@ -302,6 +302,17 @@ llmeval/tools/tablet-llama.sh stop; llmeval/tools/tablet-llama.sh uninstall
 
 ## Home key, reboot and power cut
 
+**Keep the tablet's own launcher installed and enabled** (on the Fire tablet, `com.amazon.firelauncher`), even though
+this app is the home app. Android's gestures and recent-apps screen come from that package, not from the home app:
+the system UI binds to its gesture service (`QUICKSTEP_SERVICE`; `config_recentsComponentName` names its
+`RecentsActivity`). With it disabled, swipe up to go home, swipe up and hold, swiping along the bottom edge to switch
+apps and the recents key all do nothing; only the Home key works (tested 29 November 2026). After enabling it again
+(`adb shell pm enable --user $U com.amazon.firelauncher`) the system UI reconnects on its next retry, up to about 10
+minutes later (`dumpsys activity service com.android.systemui`, "LauncherProxyService state": `isConnected=true`).
+Then, with this app still the home app: the recents key opens recents, a swipe up from the bottom edge comes back to
+this app's Home, and a swipe along the bottom edge switches to the previous app. Switching the home app in Android's
+settings is unaffected either way.
+
 The launcher's duties. `LauncherDutiesTest` and `LauncherPolicyTest` cover the logic; check the tablet by hand, in
 both OS dark modes.
 
