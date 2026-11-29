@@ -123,47 +123,47 @@ class SmallModelBenchmark {
         runCatching { File(context.filesDir, "bench").apply { mkdirs() }.resolve("small-${file.nameWithoutExtension}-$ctx${if (short) "-short" else ""}.txt").writeText(lines.joinToString("\n") + "\n") }
     }
 
-    /** The prompt `llmeval --format short` builds for the sample home, caught from one case run through [CompactEngine]. */
-    private fun sampleShortPrompt(): Pair<String, List<ToolSpec>> {
-        var seen: Pair<String, List<ToolSpec>>? = null
-        val catcher = object : LlmEngine {
-            override val isAvailable = true
-            override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
-                if (seen == null) seen = systemPrompt to tools
-                return object : LlmSession {
-                    override suspend fun send(userText: String, preamble: String?) = LlmTurn("none")
-                    override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
-                    override fun close() {}
-                }
-            }
-        }
-        val engine = CompactEngine(catcher, CompactEngine.Style.SHORT, chatEngine = null)
-        val case = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).first { it.before.isEmpty() && !it.expectNothing }
-        runBlocking { EvalRunner(SampleHome.devices, HomeConfig(), engine, skipUnderstanding = true).run(listOf(case)) }
-        return checkNotNull(seen).first to engine.specs
-    }
-
-    /** Single-turn built-in cases, spread evenly over the suite so every category is in. */
-    private fun caseUtterances(limit: Int): List<String> {
-        val all = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.before.isEmpty() }.map { it.utterance }.distinct()
-        val step = maxOf(1, all.size / limit)
-        return all.filterIndexed { i, _ -> i % step == 0 }.take(limit)
-    }
-
-    private fun parsedLine(p: CompactCalls.Parsed): String = when (p) {
-        is CompactCalls.Parsed.Calls -> p.calls.joinToString("; ") { it.name + it.args.toString() }
-        CompactCalls.Parsed.Nothing -> "nothing"
-        CompactCalls.Parsed.Chat -> "chat"
-        CompactCalls.Parsed.Reply -> "reply"
-        is CompactCalls.Parsed.Ask -> "ask"
-        is CompactCalls.Parsed.Invalid -> "malformed (${p.why})"
-    }
-
     private fun pssMb(): Long = Debug.getPss() / 1024
 
     private fun ms(startNanos: Long) = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1e6
 
     companion object {
+        /** The prompt `llmeval --format short` builds for the sample home, caught from one case run through [CompactEngine]. */
+        internal fun sampleShortPrompt(): Pair<String, List<ToolSpec>> {
+            var seen: Pair<String, List<ToolSpec>>? = null
+            val catcher = object : LlmEngine {
+                override val isAvailable = true
+                override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
+                    if (seen == null) seen = systemPrompt to tools
+                    return object : LlmSession {
+                        override suspend fun send(userText: String, preamble: String?) = LlmTurn("none")
+                        override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>) = LlmTurn("")
+                        override fun close() {}
+                    }
+                }
+            }
+            val engine = CompactEngine(catcher, CompactEngine.Style.SHORT, chatEngine = null)
+            val case = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).first { it.before.isEmpty() && !it.expectNothing }
+            runBlocking { EvalRunner(SampleHome.devices, HomeConfig(), engine, skipUnderstanding = true).run(listOf(case)) }
+            return checkNotNull(seen).first to engine.specs
+        }
+
+        /** Single-turn built-in cases, spread evenly over the suite so every category is in. */
+        internal fun caseUtterances(limit: Int): List<String> {
+            val all = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices).filter { it.before.isEmpty() }.map { it.utterance }.distinct()
+            val step = maxOf(1, all.size / limit)
+            return all.filterIndexed { i, _ -> i % step == 0 }.take(limit)
+        }
+
+        internal fun parsedLine(p: CompactCalls.Parsed): String = when (p) {
+            is CompactCalls.Parsed.Calls -> p.calls.joinToString("; ") { it.name + it.args.toString() }
+            CompactCalls.Parsed.Nothing -> "nothing"
+            CompactCalls.Parsed.Chat -> "chat"
+            CompactCalls.Parsed.Reply -> "reply"
+            is CompactCalls.Parsed.Ask -> "ask"
+            is CompactCalls.Parsed.Invalid -> "malformed (${p.why})"
+        }
+
         /** About 150 tokens: the shape of a fine-tuned command model's input, without tool declarations. */
         private val PROMPT = """
             You turn one spoken request for a home assistant into one command line, or "none", or "ask(...)", or "chat".
