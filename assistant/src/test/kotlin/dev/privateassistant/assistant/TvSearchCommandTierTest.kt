@@ -48,6 +48,8 @@ class TvSearchCommandTierTest {
         }
     }
 
+    private val youtubeTheBear = "https://www.youtube.com/results?search_query=the+bear"
+
     private val tvWithText = listOf(
         Device(
             "androidtv:main", "TV", DeviceKind.TV,
@@ -98,14 +100,30 @@ class TvSearchCommandTierTest {
         runCurrent()
         val reply = rig.assistant.handle("search the tv for the bear")
         assertTrue(SearchTvTool.NAME in rig.gemma.given.single() && TvStatusTool.NAME in rig.gemma.given.single())
-        assertEquals("Searching the TV for the bear.", reply.text)
-        assertEquals(listOf<Pair<String, Command>>("androidtv:main" to Command.SearchTv("the bear")), rig.tv.log)
+        // YouTube only (docs/TV.md): its results link, once; no SEARCH key, no typing.
+        assertEquals("Searching YouTube for the bear.", reply.text)
+        assertEquals(listOf<Pair<String, Command>>("androidtv:main" to Command.LaunchApp(youtubeTheBear)), rig.tv.log)
 
         val status = Rig(this, "tv_status", commandData = 7)
         runCurrent()
         val said = status.assistant.handle("what's on the tv")
         assertEquals("The TV is on, showing Netflix.", said.text)
         assertTrue(status.tv.log.isEmpty(), "tv_status sent a key")
+    }
+
+    @Test
+    fun anotherAppIsNotSearchedAndTheAnswerSaysHowToAsk() = runTest {
+        // Netflix is in front; it is still not searched, and nothing reaches the TV.
+        val netflix = Rig(this, "search_tv query=\"the bear\" app=Netflix", commandData = 7)
+        runCurrent()
+        val reply = netflix.assistant.handle("search netflix for the bear")
+        assertEquals("I can only search YouTube on the TV. Say \"search YouTube for the bear\".", reply.text)
+        assertTrue(netflix.tv.log.isEmpty(), "sent ${netflix.tv.log}")
+
+        val youtube = Rig(this, "search_tv query=\"the bear\" app=YouTube", commandData = 7)
+        runCurrent()
+        assertEquals("Searching YouTube for the bear.", youtube.assistant.handle("search youtube for the bear").text)
+        assertEquals(listOf<Pair<String, Command>>("androidtv:main" to Command.LaunchApp(youtubeTheBear)), youtube.tv.log)
     }
 
     @Test

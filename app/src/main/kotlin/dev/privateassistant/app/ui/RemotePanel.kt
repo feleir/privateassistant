@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -123,17 +124,16 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
                 LabeledButton(Icons.Default.SkipNext, stringResource(R.string.remote_next), { key(TvKey.NEXT) }, Modifier.weight(1f))
             }
             TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
-            // Typing needs the TV's text input (the remote protocol's IME messages).
-            if (tv.can(Capability.TEXT_INPUT)) TvSearchRow(graph)
+            // YouTube's results link goes as an app link.
+            if (tv.can(Capability.APP_LAUNCH)) TvSearchRow(graph)
         }
     }
 }
 
 /**
- * "Search on the TV" (docs/TV.md): the words typed here go to the TV's own search, the way its remote's search button
- * would take them: SEARCH, a text field the TV reports focused, the words, Enter. The results are on the TV's screen.
- * It is the assistant's `search_tv` without an app, and its sentence ("Searching the TV for The Bear.", or why not) is
- * shown under the field and read out by TalkBack.
+ * "Search YouTube" (docs/TV.md, "Search on the TV"): the words typed here open YouTube on the TV on its results, by
+ * YouTube's results link; the results are on the TV's screen. It is the assistant's `search_tv` without an app, and its
+ * sentence ("Searching YouTube for The Bear.", or why not) is shown under the field and read out by TalkBack.
  */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
@@ -173,7 +173,11 @@ private fun TvSearchRow(graph: AppGraph) {
                 shape = RoundedCornerShape(Dim.ControlRadius),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Ink.Card, focusedContainerColor = Ink.Card, unfocusedBorderColor = Ink.Outline),
             )
-            Button(onClick = { search() }, enabled = words.isNotBlank() && !busy, modifier = Modifier.height(Dim.Touch)) {
+            val action = stringResource(R.string.remote_search_action)
+            Button(
+                onClick = { search() }, enabled = words.isNotBlank() && !busy,
+                modifier = Modifier.height(Dim.Touch).semantics { contentDescription = action },
+            ) {
                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(24.dp))
                 Text(stringResource(if (busy) R.string.remote_searching else R.string.remote_search_button), modifier = Modifier.padding(start = 8.dp))
             }

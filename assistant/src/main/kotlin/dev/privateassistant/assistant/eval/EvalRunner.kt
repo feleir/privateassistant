@@ -184,10 +184,8 @@ class EvalRunner(
             tools = ToolRegistry(
                 listOf(
                     LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home),
-                    // Data v7's TV search, judged by what reaches the TV. The stand-in TV never reports a new current app,
-                    // so the tool's wait for an app to come to the front always runs out; a short wait gives the same
-                    // commands as its 8 s (an app already in front is seen at once).
-                    SearchTvTool(home, appWaitMillis = SEARCH_APP_WAIT_MILLIS),
+                    // Data v7's TV search, judged by what reaches the TV: YouTube's results link, or nothing for another app.
+                    SearchTvTool(home),
                     stub(StatusTool(home), "The kitchen lights are on."),
                     // A lookup like home_status: recorded, and the real tool's sentence (it sends nothing to the TV).
                     recorded(TvStatusTool(home)),
@@ -387,9 +385,6 @@ class EvalRunner(
         private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME, SearchTvTool.NAME)
         private val INFO_TOOLS = setOf("home_status", TvStatusTool.NAME, "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
 
-        /** [SearchTvTool]'s wait for an app to come to the front, in the evaluation (the app's is [SearchTvTool.APP_WAIT_MILLIS]). */
-        private const val SEARCH_APP_WAIT_MILLIS = 50L
-
         /** The kitchen tools with the default Units (metric), deterministic and offline. */
         private val kitchen: List<Tool> = KitchenTools.all()
 
@@ -415,7 +410,6 @@ class EvalRunner(
             is Command.SetVolume -> "volume:${(command.level * 10).roundToInt() * 10}"
             is Command.AdjustVolume -> if (command.steps < 0) "volume_down" else "volume_up"
             is Command.TypeText -> "text"
-            is Command.SearchTv -> "search"
         }
 
         private fun describe(effects: Set<String>, info: List<ToolCall>): String {

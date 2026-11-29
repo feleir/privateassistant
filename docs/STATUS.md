@@ -75,8 +75,9 @@ commands are in MEMORY.md, section 5, and [TESTING.md](TESTING.md), "Measuring t
 4. **TV standby.** Power is the box's POWER key as a toggle. A box that drops off Wi-Fi in standby cannot be woken.
 5. **TV apps without a link** in the catalog (HBO Max, Apple TV and others) open by package only, which the test box
    ignores. Several catalog package names are unconfirmed; the household's list learns the real ones.
-6. **Searching the TV by voice** waits for FunctionGemma data v7: `search_tv` and `tv_status` are built, and the
-   remote panel's **Search on the TV** field uses them, but the shipped v6 file is never given them
+6. **Search on the TV is YouTube only** (the owner's decision, 29 November 2026): YouTube's results link, by voice
+   (FunctionGemma v7's `search_tv`) or the remote panel's **Search YouTube** field. Netflix and the other apps have no
+   search link, and the box's SEARCH key opens only the Assistant, so they are not searched
    ([TV.md](TV.md), "Search on the TV, and what's on it").
 7. **No alarm rings between a reboot and the first unlock** of the profile the app lives in. The app is not
    `directBootAware`.

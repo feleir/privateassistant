@@ -30,8 +30,8 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
   lists, an app drawer, and a dim clock screen saver while charging.
 - **Lights.** Casambi networks (Evolution and Classic firmware), straight over Bluetooth LE. Rooms, scenes,
   brightness, white tone; wall switches can start routines.
-- **TV.** An Android TV box over the Android TV Remote protocol on the home network (keys, apps, power), and the
-  Samsung TV behind it for volume and mute.
+- **TV.** An Android TV box over the Android TV Remote protocol on the home network (keys, apps, power, search on
+  YouTube), and the Samsung TV behind it for volume and mute.
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists, and routines (Goodnight, Good morning,
   your own), stored on the tablet.
 - **Kitchen.** Unit conversions, cooking times and food-safety advice from small cited tables (USDA FSIS,
@@ -168,7 +168,7 @@ FunctionGemma the command model answers alone; without the talker a lookup reads
 - **Accuracy comes from written test sets and synthetic voices**, not real voices in a real kitchen. The wake word's
   false-wake rate over hours of household noise is unknown.
 - **General questions answer only what a Wikipedia intro says.**
-- **Searching the TV by voice** waits for the next FunctionGemma round; the remote's search field works now.
+- **Search on the TV is YouTube only:** Netflix and the other apps have no search link the box opens.
 - **English only.** Spanish is planned ([docs/I18N-PLAN.md](docs/I18N-PLAN.md)).
 - No alarm rings between a reboot and the first unlock (the app is not direct-boot aware).
 

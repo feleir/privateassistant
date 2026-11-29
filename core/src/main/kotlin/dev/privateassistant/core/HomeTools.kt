@@ -406,19 +406,16 @@ class StatusTool(private val home: Home) : Tool {
 }
 
 /**
- * "Search the TV for The Bear", "search Netflix for The Bear" (docs/TV.md, "Search on the TV"): the words go to the TV
- * box over the remote protocol, into its own search or a named app's, and the results and choices are on the TV's
- * screen. Nothing is looked up on the internet by the tablet. Which app and which words are the model's choice; how an
- * app is searched is the data in [TvSearch] (`tv/search.json`). The touch UI's "Search on the TV" calls it too.
+ * "Search the TV for The Bear", "search YouTube for cat videos" (docs/TV.md, "Search on the TV"): YouTube only, the
+ * owner's decision of 29 November 2026. No app, the TV itself, or YouTube: YouTube's results link goes to the box once,
+ * as an app link, and the launch is trusted (the box reports no new app in front when YouTube is already there), so the
+ * answer comes at once. Any other app, or one nobody knows: nothing is sent, and the reply says that only YouTube can be
+ * searched. The results and choices are on the TV's screen; nothing is looked up on the internet by the tablet. Which
+ * app and which words are the model's choice. The remote panel's "Search YouTube" calls it too.
  *
- * First taught to FunctionGemma in data v7 ([FIRST_COMMAND_DATA]): the shipped v6 file is never given it.
+ * Its spec is what FunctionGemma v7 was trained on ([FIRST_COMMAND_DATA]), byte for byte, and stays so.
  */
-class SearchTvTool(
-    private val home: Home,
-    /** How long an app opened for a search has to come to the front: the driver tries a second way to open it at 5 s. */
-    private val appWaitMillis: Long = APP_WAIT_MILLIS,
-    private val table: () -> List<TvSearch.AppWay> = { TvSearch.table },
-) : Tool {
+class SearchTvTool(private val home: Home) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Search on the TV for a film, series, person or topic, in one TV app or across the whole TV.",
@@ -433,43 +430,24 @@ class SearchTvTool(
         val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
             ?: return ToolResult(false, Say.Tv.none(), notApplicable = true)
         val query = TvSearch.clean(args.str("query")) ?: return ToolResult(false, Say.TvSearch.what())
-        // Only an app the household has, or one the catalog knows by that exact name, as for "open …": never a guess.
-        val app = args.str("app")?.let { said -> TvApps.resolve(said, home.config.value.tvApps) ?: return ToolResult(false, Say.TvApp.notFound(said)) }
+        if (!meansYouTube(args.str("app"))) return ToolResult(false, Say.TvSearch.youtubeOnly(query))
         if (tv.state.on == false) return ToolResult(false, Say.TvSearch.off())
-        val plan = TvSearch.plan(query, app.takeIf { tv.can(Capability.APP_LAUNCH) }, table())
-        return when (plan) {
-            TvSearch.Plan.Global -> typed(tv, query, Say.TvSearch.searching(query))
-            is TvSearch.Plan.GlobalForApp -> typed(tv, query, Say.TvSearch.noAppSearch(plan.app.name, query))
-            is TvSearch.Plan.Link -> {
-                home.execute(tv.id, Command.LaunchApp(plan.url))
-                if (inFront(tv, plan.app)) ToolResult(true, Say.TvSearch.inApp(plan.app.name, query))
-                else typed(tv, query, Say.TvSearch.appDidntOpen(plan.app.name, query))
-            }
-            is TvSearch.Plan.OpenThenSearch -> {
-                // An app already in front is not opened again: opening it may take it back to its start.
-                if (!showing(home.device(tv.id) ?: tv, plan.app)) home.execute(tv.id, Command.LaunchApp(plan.app.packageName))
-                if (!inFront(tv, plan.app)) return typed(tv, query, Say.TvSearch.appDidntOpen(plan.app.name, query))
-                typed(tv, query, if (plan.ownSearch) Say.TvSearch.inApp(plan.app.name, query) else Say.TvSearch.openedApp(plan.app.name, query))
-            }
-        }
+        if (!tv.can(Capability.APP_LAUNCH)) return ToolResult(false, Say.Driver.tvCant())
+        // Sent once and trusted: no wait for the app to come to the front, no SEARCH key, no typing.
+        home.execute(tv.id, Command.LaunchApp(TvSearch.youtubeLink(query)))
+        return ToolResult(true, Say.TvSearch.youtube(query))
     }
 
-    /** SEARCH, type, Enter ([Command.SearchTv]); a TV that cannot take text says so, and the driver says when no field opened. */
-    private suspend fun typed(tv: Device, query: String, done: String): ToolResult {
-        if (!tv.can(Capability.TEXT_INPUT)) return ToolResult(false, Say.Driver.tvCant())
-        home.execute(tv.id, Command.SearchTv(query))
-        return ToolResult(true, done)
-    }
-
-    /** Whether the TV reports [app] in front within [appWaitMillis]. */
-    private suspend fun inFront(tv: Device, app: TvApp): Boolean =
-        withTimeoutOrNull(appWaitMillis) { home.devices.first { all -> all.firstOrNull { it.id == tv.id }?.let { showing(it, app) } == true } } != null
-
-    /** The TV names its current app by the household's name for its package ([TvApps.displayName]). */
-    private fun showing(tv: Device, app: TvApp): Boolean {
-        val shown = tv.state.currentApp ?: return false
-        val name = TvApps.displayName(app.packageName, home.config.value.tvApps)
-        return shown.equals(name, ignoreCase = true) || shown.equals(app.name, ignoreCase = true)
+    /**
+     * No app, the TV itself ("leave it out to search the whole TV"), or YouTube as "open …" resolves it (the household's
+     * names, the catalog's): never a guess, so a near miss of another app is that app.
+     */
+    private fun meansYouTube(said: String?): Boolean {
+        if (said.isNullOrBlank()) return true
+        val config = home.config.value
+        if (EntityResolver(config).isTvPhrase(said)) return true
+        return TvApps.resolve(said, config.tvApps)?.packageName == TvSearch.YOUTUBE_PACKAGE ||
+            TvAppCatalog.byName(said)?.packageName == TvSearch.YOUTUBE_PACKAGE
     }
 
     companion object {
@@ -477,9 +455,6 @@ class SearchTvTool(
 
         /** The FunctionGemma training data that first teaches it and [TvStatusTool] ([ToolSpec.firstCommandData]). */
         const val FIRST_COMMAND_DATA = 7
-
-        /** Netflix and YouTube came up within 3 s of a launch on the household's box; the driver's second way goes at 5 s. */
-        const val APP_WAIT_MILLIS = 8_000L
     }
 }
 

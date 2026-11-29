@@ -592,7 +592,7 @@ class Assistant(
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
             // Their sentences are the whole answer, from fixed tables.
             ConvertUnitsTool.NAME, CookingTimeTool.NAME, FoodSafetyTool.NAME,
-            // "Searching the TV for The Bear.": what was done, in full; the results are on the TV's screen.
+            // "Searching YouTube for The Bear.": what was done, in full; the results are on the TV's screen.
             SearchTvTool.NAME,
         )
 

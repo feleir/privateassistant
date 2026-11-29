@@ -106,15 +106,14 @@ object Say {
         val opening = key<String>("opening", "app")
     }
 
-    /** `search_tv` (docs/TV.md, "Search on the TV"). [query] is the words searched for, [app] the household's name for the app. */
+    /** `search_tv` (docs/TV.md, "Search on the TV"): YouTube only. [query] is the words searched for. */
     object TvSearch : ReplyGroup("tv_search") {
         val what = key("what")
         val off = key("off")
-        val searching = key<String>("searching", "query")
-        val inApp = key<String, String>("in_app", "app", "query")
-        val openedApp = key<String, String>("opened_app", "app", "query")
-        val appDidntOpen = key<String, String>("app_didnt_open", "app", "query")
-        val noAppSearch = key<String, String>("no_app_search", "app", "query")
+        val youtube = key<String>("youtube", "query")
+
+        /** Another app, or one nobody knows: nothing was sent. */
+        val youtubeOnly = key<String>("youtube_only", "query")
     }
 
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */
@@ -505,7 +504,6 @@ object Say {
         val tvNoResponse = key("tv_no_response")
         val tvCant = key("tv_cant")
         val tvSoundSteps = key("tv_sound_steps")
-        val tvNoTextField = key("tv_no_text_field")
         val lightsUnreachable = key("lights_unreachable")
         val unknownLight = key<String>("unknown_light", "device")
         val sceneOnly = key("scene_only")

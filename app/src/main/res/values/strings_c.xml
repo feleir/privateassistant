@@ -275,10 +275,12 @@
     <string name="remote_next">Next</string>
     <!-- What TalkBack says a TV app's button does. %1$s: the app's name. -->
     <string name="remote_open_app">Open %1$s on the TV</string>
-    <!-- "Search on the TV" (docs/TV.md): the field's label, its hint, the button, and the button while it works. -->
-    <string name="remote_search_label">What to search for</string>
-    <string name="remote_search_hint">A film, a series, a name</string>
-    <string name="remote_search_button">Search on the TV</string>
+    <!-- "Search YouTube" (docs/TV.md, "Search on the TV"; YouTube only): the field's label, its hint, the button, what
+         TalkBack says the button does, and the button while it works. -->
+    <string name="remote_search_label">Search YouTube</string>
+    <string name="remote_search_hint">A video, a film, a name</string>
+    <string name="remote_search_button">Search</string>
+    <string name="remote_search_action">Search YouTube on the TV</string>
     <string name="remote_searching">Searching…</string>
 
     <!-- ui/Components.kt: side panels, confirmations and scroll cues -->
