@@ -249,7 +249,7 @@
     <string name="settingstech_on">on</string>
     <string name="settingstech_off">off</string>
     <string name="settingstech_internet_lights">Lights: once, when a Casambi network is added, to fetch its keys</string>
-    <string name="settingstech_internet_downloads">Downloads you start: speech models, voice, the reply model</string>
+    <string name="settingstech_internet_downloads">Downloads you start: speech models, voices, the fast language model and the talker model</string>
     <string name="settingstech_internet_downloads_where">github.com, huggingface.co and the download servers they hand over to</string>
     <!-- %1$s: the GitHub repository, owner/name. -->
     <string name="settingstech_internet_updates">Check for updates: only when you press the button under Advanced. Asks for the latest release of %1$s</string>

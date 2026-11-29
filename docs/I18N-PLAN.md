@@ -49,8 +49,9 @@ owner keeps using it in English, and Spanish ships only when all of it works.
 - **No extra memory or model swapping.** The tablet loads one language's files, as it does today.
 - **Download size only for the chosen language.** A Spanish set is about 1 GB: command model 11 MB, FunctionGemma
   about 301 MB, talker about 639 MB, voice about 65 MB, and an offline recogniser about 107 MB if one is used.
-- **Cost:** a training run per language for each FunctionGemma or talker round. The fine-tuned models are not hosted
-  anywhere today; whether and where packs are hosted is the owner's decision.
+- **Cost:** a training run per language for each FunctionGemma or talker round. The English fine-tunes are published
+  on Hugging Face and downloaded from a pinned commit ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md)); another
+  language's files would be new files or repositories there, pinned the same way.
 
 ---
 

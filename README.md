@@ -73,8 +73,11 @@ assistant, the wake word after the 28 November changes, and finding the Samsung 
    ([WAKE-WORD.md](docs/WAKE-WORD.md)).
 8. **General questions answer only what a Wikipedia intro says**, and the search takes the question as asked
    ([LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md)).
-9. **The two fine-tuned models are not hosted.** FunctionGemma and the talker are installed by hand. Without
-   FunctionGemma the command model answers alone; without the talker a lookup reads the start of the summary.
+9. **The two fine-tuned models are separate downloads.** FunctionGemma (301 MB) and the talker (639 MB) are not in
+   the APK: Settings → Downloads fetches them from Hugging Face ([Models](#models)). While the Hugging Face
+   repositories are still private, the download says the model isn't available from Hugging Face yet, and
+   **From file** installs a copy instead. Without FunctionGemma the command model answers alone; without the talker a
+   lookup reads the start of the summary.
 10. **Voice after a reboot or an update needs a way round Android.** It starts once Android binds the assistant
     service, or by bringing the dashboard forward with the screen on, or from a notification
     ([SPEECH.md](docs/SPEECH.md)).
@@ -337,14 +340,16 @@ Each request writes one log line with what answered and the tool names, never wh
 | NVIDIA Parakeet TDT 0.6B v2 (English, int8) | Speech to text, advanced choice | 482 MB archive; 661 MB unpacked | NVIDIA, **CC BY 4.0** (attribution: NVIDIA, `nvidia/parakeet-tdt-0.6b-v2`); sherpa-onnx conversion | sherpa-onnx | `6fc4426b…f714` | Optional download (GitHub), used only when chosen |
 | Zipformer transducer GigaSpeech (icefall, 2023-12-12) | Speech to text with the home's names as hotwords, advanced choice | 310 MB archive; 74 MB unpacked | k2-fsa icefall, Apache-2.0; trained on GigaSpeech, like the wake model | sherpa-onnx | `a1e475bc…9758e` | Optional download (GitHub), used only when chosen |
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
-| Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets |
-| FunctionGemma 270M, our fine-tune v6 (data v6) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | **Not hosted.** Installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
-| Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 2 (`talker-v2.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads | `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **Not hosted.** Optional, installed by hand ([below](#installing-the-models-that-are-not-hosted)) |
+| Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets; also published on Hugging Face ([`Feleir/privateassistant-command-bert-l4-h256`](https://huggingface.co/Feleir/privateassistant-command-bert-l4-h256)) |
+| FunctionGemma 270M, our fine-tune v6 (data v6) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | Optional download (Hugging Face, [`Feleir/privateassistant-functiongemma-home`](https://huggingface.co/Feleir/privateassistant-functiongemma-home), pinned to commit `6dc6f075…`), shown with the Gemma notice; or by hand ([below](#installing-the-fine-tuned-models-by-hand)) |
+| Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 2 (`talker-v2.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads | `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | Optional download (Hugging Face, [`Feleir/privateassistant-talker-qwen3-0.6b-gguf`](https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf), pinned to commit `a890e339…`); or by hand ([below](#installing-the-fine-tuned-models-by-hand)) |
 | Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
 | Piper Norman (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices; Alba and Northern English were fine-tuned from Lessac (research-only recordings) | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |
 
 Every file is checked against its size and SHA-256 when downloaded or copied in (`ModelManager`). Downloads are only
-allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatalog.isDownloadHost`). Gemma 4 E2B,
+allowed from GitHub, Hugging Face and the servers they hand over to (`ModelCatalog.isDownloadHost`), checked at every
+redirect; our two fine-tunes are fetched at the commit of their upload (`resolve/<commit>/`), never a branch, so a
+later push cannot change what an installed app gets ([docs/PUBLISHING-MODELS.md](docs/PUBLISHING-MODELS.md)). Gemma 4 E2B,
 the earlier Gemma 3 270M reply model and the Lessac voice are no longer used; their files are deleted at start
 (`ModelCatalog.retiredFiles`).
 
@@ -383,8 +388,10 @@ Rosetta and gets no MPS and no current torch wheels.
 5. Score with llmeval, the same code path the app runs: `--format short`, and `--rules on` for the whole stack
    (command model first).
 6. Judge it on a blind set, once (rules below).
-7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND_TIER` (`app/.../models/ModelCatalog.kt`) and `ModelCatalogTest`,
-   then install it on the tablet ([below](#installing-the-models-that-are-not-hosted)).
+7. Ship it: upload it to the Hugging Face repository (`finetune/publish_hf.py`), then put the new SHA-256, size and
+   the upload's pinned `resolve/<commit>/` address in `ModelCatalog.COMMAND_TIER` (`app/.../models/ModelCatalog.kt`)
+   and `ModelCatalogTest`, in one change ([docs/PUBLISHING-MODELS.md](docs/PUBLISHING-MODELS.md), §7). To try a file
+   on the tablet before its upload, install it by hand ([below](#installing-the-fine-tuned-models-by-hand)).
 
 **The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197),
 `evaluation/blind4/` (208) and `evaluation/blind5/` (215) are frozen, each on a home the models never saw, written
@@ -433,20 +440,32 @@ The details are in [docs/TESTING.md](docs/TESTING.md). The things that bite:
 adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-#### Installing the models that are not hosted
+#### The fine-tuned models
 
-FunctionGemma and the talker are our own fine-tunes and are not uploaded anywhere (never upload them), so their
-Download buttons say so. Copy them in from the laptop:
+FunctionGemma and the talker are our own fine-tunes, published on Hugging Face:
+[`Feleir/privateassistant-functiongemma-home`](https://huggingface.co/Feleir/privateassistant-functiongemma-home)
+(Gemma Terms of Use) and
+[`Feleir/privateassistant-talker-qwen3-0.6b-gguf`](https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf)
+(Apache-2.0). Settings → Tablet & privacy → Downloads → the model → **Download** fetches the file at the commit the
+app pins and checks it against its pinned SHA-256 and size before using it; nothing is fetched without that tap.
+FunctionGemma's row shows the Gemma notice, with links to the Gemma Terms of Use and the Prohibited Use Policy.
+While the repositories are private, the download says the model isn't available from Hugging Face yet.
 
-| Model | File on the laptop (from training) | Copied to | Marker |
-|---|---|---|---|
-| FunctionGemma | `runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm` | `files/models/command.litertlm` | `.command.ready` |
-| The talker | `talker/runs/talker-v2.gguf` | `files/models/talker.gguf` | `.talker.ready` |
+#### Installing the fine-tuned models by hand
 
-Both paths are under `~/.cache/privateassistant-finetune/`. For FunctionGemma:
+The alternative to the download, for a tablet without internet or a file you trained yourself: copy the file in from
+the laptop, or put it on the tablet and use **From file**.
+
+| Model | Pinned download | File on the laptop (from training) | Copied to | Marker |
+|---|---|---|---|---|
+| FunctionGemma | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm` | `runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm` | `files/models/command.litertlm` | `.command.ready` |
+| The talker | `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf` | `talker/runs/talker-v2.gguf` | `files/models/talker.gguf` | `.talker.ready` |
+
+The training paths are under `~/.cache/privateassistant-finetune/`; anyone else downloads the file first (`curl -L -o
+<file> <pinned download>`). For FunctionGemma:
 
 ```sh
-F=~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm   # or the downloaded file
 shasum -a 256 $F          # must print the SHA-256 pinned in ModelCatalog.COMMAND_TIER
 adb push $F /data/local/tmp/command.litertlm
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"

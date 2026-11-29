@@ -260,6 +260,19 @@ internal fun DownloadsPage(graph: AppGraph) {
                     }
                 }
             }
+            // A notice the model's licence asks for (FunctionGemma: the Gemma Terms of Use), whatever its state.
+            spec.notice?.let { notice ->
+                Column(Modifier.padding24()) {
+                    Note(stringResource(notice.textRes))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (link in notice.links) {
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
+                                Text(stringResource(link.labelRes))
+                            }
+                        }
+                    }
+                }
+            }
             when (state) {
                 is ModelState.Downloading -> Column(Modifier.fillMaxWidth().padding24(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val fraction = state.fraction

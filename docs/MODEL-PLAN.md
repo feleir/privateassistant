@@ -32,8 +32,17 @@ predate the words and changing them would break installed files, saved settings 
 - **`food_safety`** (`core/.../Kitchen.kt`) is live from v6: the command model passes food-safety questions on, and
   v6 answers all 12 built-in ones (v4: none).
 - **Blind set 5** has been used once (29 November); set 4 twice. Sets 1–3 have been used for several decisions each.
-- Neither model file is hosted. Both are installed by hand ([TESTING.md](TESTING.md), "Installing the command tier"
-  and "Installing the talker") and checked against their SHA-256 at start.
+- Both model files are published on Hugging Face (29 November 2026) and downloaded by the app from the commit of the
+  upload, checked against their SHA-256 and size ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md), "After the upload"):
+
+  | Model | Repository | Commit | Pinned address |
+  |---|---|---|---|
+  | FunctionGemma v6 | `Feleir/privateassistant-functiongemma-home` | `6dc6f07524169d736e34453b76a2d3ee0c7c284f` | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm` |
+  | Talker v2 | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | `a890e339439d7c1c2ae0fec568d778ff0390e913` | `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf` |
+
+  The command model (BERT) stays inside the APK; it is also published as `Feleir/privateassistant-command-bert-l4-h256`.
+  Installing by hand stays the alternative ([TESTING.md](TESTING.md), "Installing the command tier" and "Installing
+  the talker"); a copied file is checked against its SHA-256 at start.
 - Gemma 4 E2B was removed on 26 November. Its files, and the old Gemma 3 reply model's, are deleted at start
   (`ModelCatalog.retiredFiles`).
 
@@ -149,8 +158,10 @@ the stack `llmeval --rules on --format short` scores, with the same code.
   idle for at least a minute: a one-token answer on a clone of the processed instructions
   (`LiteRtLlmEngine.touch`). Android swaps an idle model out, and the first request then pays about 1 s ("A resident
   talker beside FunctionGemma" below); the touch brings it back while the user is still speaking.
-- **The file** is `ModelCatalog.COMMAND_TIER`, "Fast language model" on the Downloads page. Its Download fails with a
-  note, since it is not hosted; "From file", or a copy to `files/models/command.litertlm`, installs it.
+- **The file** is `ModelCatalog.COMMAND_TIER`, "Fast language model" on the Downloads page, with the Gemma notice
+  and links to the Gemma Terms of Use and the Prohibited Use Policy under it. Download fetches it from Hugging Face at
+  the pinned commit (while the repository is private: "The model isn't available from Hugging Face yet"); "From
+  file", or a copy to `files/models/command.litertlm`, installs it without the download.
 - **Log.** `Request: language model (FunctionGemma), done, tools control_lights, 370 ms`.
 
 ## The llama.cpp engine (`:llamacpp`)

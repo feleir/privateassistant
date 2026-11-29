@@ -253,7 +253,8 @@ Context 1,024. Lookups: `#lookup` over the 30 Wikipedia questions; replies: `#re
 - **Decision: Q8_0 stays.** Q4_K_M meets the replies bar and the Mac quality bars, but misses the lookup bar (first
   word ≤ 1.2 s) in all three runs, bracketed by Q8_0 runs at 1.15 and 1.16 s. It reads the request about 7% slower on
   this chip (67 against 72 tokens/s), and the lookup's first word is mostly reading. Q5_K_M is slower still.
-- The files are kept on the owner's Mac beside `talker-v2.gguf`, not pinned and not uploaded:
+- The files are kept on the owner's Mac beside `talker-v2.gguf` and published beside it in the talker's Hugging Face
+  repository (`Feleir/privateassistant-talker-qwen3-0.6b-gguf`), but not pinned by the app:
   `talker-v2-q4km.gguf` 396,704,704 bytes, SHA-256 `59071372038b21c0a0bbf59e9b6348c6a5f92d382b78b2fc6dbf9f3fb176a457`;
   `talker-v2-q5km.gguf` 444,414,912 bytes, `c7afff52df4af5dd5f843fd8d5efa05f419cba2667209d08457249e5a7392369`.
 - What is left for the talker: T7 (unload when idle) and T4 (q8_0 KV), neither tried here; Q4_0 is the fast quant

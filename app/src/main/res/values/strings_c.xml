@@ -80,6 +80,8 @@
     <string name="models_interrupted">The download was interrupted. Try again to continue it.</string>
     <!-- %1$d: the HTTP status, 401 or 403. -->
     <string name="models_refused">The server refused the download (HTTP %1$d). Import the file instead.</string>
+    <!-- Hugging Face answered 401, 403 or 404: the repository is private or gated (not public yet), or the file is not there. -->
+    <string name="models_not_on_hugging_face">The model isn\'t available from Hugging Face yet. Try again later, or install the file with From file.</string>
     <string name="models_unsafe_path">Unsafe path in archive</string>
 
     <!-- diag/DiagnosticsReport.kt: sharing the report (the report itself stays in English, like a log) -->
@@ -364,6 +366,13 @@
     <string name="models_licence_cc_by_nvidia">CC BY 4.0, by NVIDIA</string>
     <!-- After the licence of a voice fine-tuned from Lessac. -->
     <string name="models_voice_from_lessac">built on Lessac, a research-only voice</string>
+
+    <!-- models/ModelCatalog.kt GEMMA_NOTICE, under the fast language model's row in Settings → Downloads. The Gemma Terms
+         of Use (section 3.1) require this exact sentence with every copy of FunctionGemma passed on, so it is not
+         translated; the two links are the names of Google's documents. -->
+    <string name="models_gemma_notice" translatable="false">Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms.</string>
+    <string name="models_gemma_terms" translatable="false">Gemma Terms of Use</string>
+    <string name="models_gemma_prohibited_use" translatable="false">Prohibited Use Policy</string>
 
     <!-- ui/Rooms.kt: lights in no room, and a room's or a light's state in words -->
     <!-- The card of the lights in no room. -->

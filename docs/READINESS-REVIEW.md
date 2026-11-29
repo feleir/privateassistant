@@ -71,6 +71,10 @@ upload". The docs still say the opposite:
   `https://huggingface.co/<hf-user>/<repo>/resolve/<commit>/<file>`. The pinned commits are already recorded, and
   `isDownloadHost` already allows huggingface.co. Download then works for everyone.
   - This needs LICENSING.md item 14: the Gemma Terms of Use notice and links on FunctionGemma's Downloads row.
+- *Done (29 November 2026, the owner's decision): the app downloads both fine-tunes from Hugging Face at the pinned
+  commits, the Gemma notice and links are on FunctionGemma's row (LICENSING.md item 14 ticked), and every place in the
+  table above now says so, with installing by hand kept as the alternative. What is left is making the Hugging Face
+  repositories public with GitHub; until then Download says the model isn't available from Hugging Face yet.*
 
 ### 3. Honesty about Claude Code: cards, README, blind sets
 

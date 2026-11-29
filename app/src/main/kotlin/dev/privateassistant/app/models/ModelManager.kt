@@ -2,6 +2,7 @@ package dev.privateassistant.app.models
 
 import android.content.res.AssetManager
 import android.content.res.Resources
+import android.util.Log
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import dev.privateassistant.app.R
@@ -73,7 +74,8 @@ private class AssetManagerBundle(private val am: AssetManager) : BundledAssets {
  *
  * @param appVersionCode the app's version code; bundled models are unpacked again when it changes.
  * @param text the words of a failed download ([ModelText.of] the app's resources).
- * @param bundle, specs, allowHost, requireHttps for tests only.
+ * @param huggingFaceHost which hosts are Hugging Face's, whose refusals mean the file is not public there yet.
+ * @param bundle, specs, allowHost, huggingFaceHost, requireHttps for tests only.
  */
 class ModelManager(
     private val root: File,
@@ -84,6 +86,7 @@ class ModelManager(
     private val bundle: BundledAssets? = assets?.let { AssetManagerBundle(it) },
     private val specs: List<ModelSpec> = ModelCatalog.all,
     private val allowHost: (String?) -> Boolean = ModelCatalog::isDownloadHost,
+    private val huggingFaceHost: (String?) -> Boolean = ModelCatalog::isHuggingFaceHost,
     private val requireHttps: Boolean = true,
 ) {
     init {
@@ -508,7 +511,16 @@ class ModelManager(
                         if (done < total || done < spec.sizeBytes) throw IOException(text.get(R.string.models_interrupted))
                         return
                     }
-                    401, 403 -> throw IOException(text.get(R.string.models_refused, code))
+                    // A private or gated Hugging Face repository answers 401 (the app sends no token), a missing file 404.
+                    // Until our repositories are public that is the expected answer, said plainly; the log gets the
+                    // status only, not the address.
+                    401, 403, 404 -> {
+                        if (huggingFaceHost(uri.host)) {
+                            Log.w(TAG, "Hugging Face answered HTTP $code")
+                            throw IOException(text.get(R.string.models_not_on_hugging_face))
+                        }
+                        throw IOException(if (code == 404) "HTTP $code" else text.get(R.string.models_refused, code))
+                    }
                     else -> throw IOException("HTTP $code")
                 }
             } finally {
@@ -578,6 +590,7 @@ class ModelManager(
     private fun writeSmall(file: File, text: String) = DurableFiles.write(file, text.toByteArray(Charsets.UTF_8), keepBackup = false)
 
     companion object {
+        private const val TAG = "ModelManager"
         private const val ASSET_ROOT = "models"
 
         /** Redirects followed for one download before it is given up ([fetch]). */

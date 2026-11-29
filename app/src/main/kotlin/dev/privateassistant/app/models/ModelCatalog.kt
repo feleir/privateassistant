@@ -48,10 +48,18 @@ data class ModelSpec(
      * every other model.
      */
     val commandData: Int = 0,
+    /** A notice the model's licence asks to be shown beside it, on its Downloads row ([ModelCatalog.GEMMA_NOTICE]); null for most. */
+    val notice: ModelNotice? = null,
 ) {
     /** False for a file that is not hosted anywhere yet ([ModelCatalog.notHosted]): it is installed from a file only. */
     val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
 }
+
+/** A licence notice shown under a model's Downloads row: its words, then links to the documents it names. */
+data class ModelNotice(@StringRes val textRes: Int, val links: List<ModelLink>)
+
+/** A link under a [ModelNotice]: its label and the page it opens in the browser. */
+data class ModelLink(@StringRes val labelRes: Int, val url: String)
 
 /**
  * A Piper voice the answers can be spoken in. Its name and region come from the voice's own Piper name, which
@@ -327,15 +335,34 @@ object ModelCatalog {
      *
      * It replaced round 1 (`talker-v1.gguf`, the same 639,446,976 bytes, `deec01cc…a2cd`), which replaced Qwen's untrained
      * Q8_0 file (`Qwen3-0.6B-Q8_0.gguf`, 639,446,688 bytes, `9465e63a…bb031`). A tablet still holding either reports it as
-     * an earlier version (its marker holds the other hash) until the new file is installed over it. The file is not
-     * hosted anywhere (and must not be uploaded), so Download fails with a note, and it is installed with "From file"
-     * or by copying it to `files/models/talker.gguf` (docs/TESTING.md), where it is checked against this hash on start.
+     * an earlier version (its marker holds the other hash) until the new file is installed over it.
+     *
+     * Downloaded from our Hugging Face repository (Apache-2.0) at the upload's commit (docs/PUBLISHING-MODELS.md, "After
+     * the upload"), so a later push to the repository never changes what the app fetches; the file is still checked
+     * against this hash and size. "From file", or a copy to `files/models/talker.gguf` (docs/TESTING.md) checked against
+     * this hash on start, install it without the download.
      */
     val TALKER = ModelSpec(
         "talker", R.string.models_talker_title, R.string.models_talker_purpose,
-        notHosted("talker-v2.gguf"),
+        huggingFace("Feleir/privateassistant-talker-qwen3-0.6b-gguf", "a890e339439d7c1c2ae0fec568d778ff0390e913", "talker-v2.gguf"),
         ModelKind.FILE, "talker.gguf", sizeMb = 639, required = false,
         sha256 = "6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b", sizeBytes = 639_446_976L,
+    )
+
+    /** The Gemma Terms of Use, as the notice names them (ai.google.dev/gemma/terms redirects here). */
+    const val GEMMA_TERMS_URL = "https://gemma.ai/resources/terms/"
+
+    /** The Gemma Prohibited Use Policy, which section 3.2 of the terms makes part of them. */
+    const val GEMMA_PROHIBITED_USE_URL = "https://gemma.ai/resources/prohibited-use/"
+
+    /**
+     * The notice the Gemma Terms of Use (section 3.1) require with every redistribution of a Model Derivative, our
+     * FunctionGemma fine-tune among them: the exact sentence of the terms, with links to them and to the Prohibited Use
+     * Policy (docs/LICENSING.md, checklist item 14). Declared before [COMMAND_TIER], which uses it.
+     */
+    val GEMMA_NOTICE = ModelNotice(
+        R.string.models_gemma_notice,
+        listOf(ModelLink(R.string.models_gemma_terms, GEMMA_TERMS_URL), ModelLink(R.string.models_gemma_prohibited_use, GEMMA_PROHIBITED_USE_URL)),
     )
 
     /**
@@ -346,18 +373,20 @@ object ModelCatalog {
      * it shipped or not are in docs/MODEL-PLAN.md, "FunctionGemma rounds".
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
-     * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
-     * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
+     * Downloaded from our Hugging Face repository at the upload's commit (docs/PUBLISHING-MODELS.md, "After the upload"),
+     * so a later push never changes what the app fetches; the file is still checked against this hash and size. It is a
+     * Gemma Model Derivative, so its row shows [GEMMA_NOTICE]. "From file", or a copy to `files/models/command.litertlm`
+     * (docs/TESTING.md) checked against this hash on start, install it without the download.
      *
      * It was trained on data v6 ([ModelSpec.commandData]), so it is never given `search_tv` or `tv_status` (data v7): a
      * file trained on v7 ships with its hash and `commandData = 7` here, which turns them on.
      */
     val COMMAND_TIER = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
-        notHosted("functiongemma-home-v6-mp"),
+        huggingFace("Feleir/privateassistant-functiongemma-home", "6dc6f07524169d736e34453b76a2d3ee0c7c284f", "functiongemma-home_q8_ekv1024.litertlm"),
         ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
         sha256 = "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", sizeBytes = 300_822_656L,
-        commandData = 6,
+        commandData = 6, notice = GEMMA_NOTICE,
     )
 
     val all = listOf(
@@ -375,10 +404,21 @@ object ModelCatalog {
     const val NOT_HOSTED = "not-hosted:"
 
     /**
-     * A placeholder download address for a file with no download yet (our own fine-tune, not to be uploaded to a
-     * third party): Download fails at once with "not available for download yet" (models_not_hosted) and makes no request.
+     * A placeholder download address for a file with no download yet (a new round of a fine-tune before its upload; no
+     * model in the catalog uses it now): Download fails at once with "not available for download yet"
+     * (models_not_hosted) and makes no request.
      */
     fun notHosted(name: String): String = NOT_HOSTED + name
+
+    /**
+     * A file in a Hugging Face model repository at one commit: `resolve/<commit>/`, never a branch, so what an
+     * installed app fetches cannot change. Hugging Face answers with a redirect to its file servers (us.aws.cdn.hf.co
+     * on 29 November 2026), which [isDownloadHost] allows and [ModelManager] checks like every hop.
+     */
+    private fun huggingFace(repo: String, commit: String, file: String): String {
+        require(Regex("[0-9a-f]{40}").matches(commit)) { "a Hugging Face address names a full commit: $commit" }
+        return "https://huggingface.co/$repo/resolve/$commit/$file"
+    }
 
     /**
      * Files of models the app no longer uses, deleted at start ([ModelManager.removeRetired]), each with its marker and
@@ -404,8 +444,16 @@ object ModelCatalog {
      */
     private val downloadDomains = listOf("github.com", "githubusercontent.com", "huggingface.co", "hf.co")
 
-    fun isDownloadHost(host: String?): Boolean {
+    /** Hugging Face's site and its file servers (us.aws.cdn.hf.co, cas-bridge.xethub.hf.co, cdn-lfs.hf.co, …). */
+    private val huggingFaceDomains = listOf("huggingface.co", "hf.co")
+
+    fun isDownloadHost(host: String?): Boolean = under(host, downloadDomains)
+
+    /** Whether [host] is Hugging Face's: a refusal from it means the file is not public there (yet). */
+    fun isHuggingFaceHost(host: String?): Boolean = under(host, huggingFaceDomains)
+
+    private fun under(host: String?, domains: List<String>): Boolean {
         val h = host?.lowercase() ?: return false
-        return downloadDomains.any { h == it || h.endsWith(".$it") }
+        return domains.any { h == it || h.endsWith(".$it") }
     }
 }
