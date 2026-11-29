@@ -533,6 +533,73 @@ file with KV 1,024 is the next thing to try if memory calls for it.
 Sampling is on (temperature 0.3, as in the app), so one wrong action either way is within a re-run's noise: fg-v4's
 built-in whole stack gave 580 / 0 on 28 November and 580 / 1 here.
 
+#### FunctionGemma data v7 (29 November)
+
+Data v7 keeps everything data v6 has and adds, each as its own kind (`TrainingData.dataV7`, the words in `PhrasesEn`):
+- **`tv_search`**: `search_tv query=… [app=…]` (`SearchTvTool`, its description as in core), the query in the user's
+  words; `app` is the household's name for the app (the "TV apps:" line, or the catalog's name when the home has no
+  list), said by its name or an alias ("prime", "disney"); no app for the whole TV ("search the telly for bluey",
+  "find films with tom hanks"). A search with no words asks `tv_search.what` back; an app the home lacks asks which
+  app, as opening one does;
+- **`tv_status`**: `tv_status` (`TvStatusTool`) for "what's on the tv", "what's playing", "is the tv on", "what's the
+  telly showing", "what am I watching", "which app is open"; never a key. The status questions about the TV that data
+  v1–v6 answered with `home_status target=TV` (the same sentence) now answer `tv_status` too;
+- **`tv_search_followup`**: after a search, "play it", "open the first one", "select it" are the OK key (`control_tv
+  action=select`), "go down one" and the other arrows their keys, "go back" the back key, "search YouTube instead" the
+  same words in another app, "now search for X" a new search in the same place; after a status question, "pause it",
+  "turn it up", "turn it off" are the TV;
+- **`tv_near_miss`**: "what's on the shopping list" reads the list, "put Netflix on" and "play Netflix" open the app,
+  "search the web for …" and "google …" are `chat` (the lookup, never the TV), "find my phone" and "search my emails"
+  are `none`, and talk about searching or watching ("I searched Netflix for it yesterday") is `none`;
+- **`greeting_no_routine`**: bedtime and morning greetings in a home without the matching routine (two in a home with
+  other routines, one otherwise): its bedtime or morning scene, else `chat`, never another or an invented routine.
+  Where the routine exists the greeting runs it (`routine_greeting`, the owner's decision of 29 November);
+- **`refused_tone`**: someone else's wish for a white tone or a colour that the speaker turned down ("she'd like the
+  bedroom a warmer white but it's fine as it is"): `none`;
+- **`undo_alone`**: "undo" with nothing before it: `ask(There's nothing I can undo.)`, never a TV key.
+
+The generated TV takes text (`TEXT_INPUT`), as the household's box does. The sandbox and the scorer register both new
+tools. 24,000 requests (seed 1), dev 1,500 (seed 2), and a targets split of the first 150 of each data v7 kind and
+`routine_greeting` from a seed-3 file of 30,000 (`greeting_no_routine` 144 and `undo_alone` 104, all there were).
+
+**The short prompt** names no tools (`CompactFormat.shortPrompt`: the home's names and routines only), so v7 reads the
+same instructions as v6, byte for byte. What turns the new tools on is the list the session parses against:
+`ToolRegistry.specsFor(commandData)`, 7 for a v7 file (`ModelCatalog.COMMAND_TIER.commandData`), 6 for v6.
+`llmeval --command-data N` scores a file the same way (v6 with 6, v7 with 7).
+
+**Held out:** all six blind sets and the TV-names set, as requests and as earlier turns. After generating, a separate
+script compared every request and earlier turn of the training, dev and targets files (25,878, 1,622 and 32,364) with
+every request and earlier turn of blind sets 1–6 (1,273 sentences), case and punctuation normalised: **0 equal, and 0
+matched a blind template pattern**. The generator dropped 2,454 requests as evaluation sentences (built-in or blind) and
+143 examples whose earlier turn was one.
+
+**New built-in cases** (written for this round by Claude Code before training, not blind; held out of training like
+every built-in template): 22, in `tvsearch` (14: searches in an app and on the whole TV, a search with no words, a web
+search, "put youtube on", and "play the first one", "go down one" and "search youtube instead" after a search) and
+`tvstatus` (8: six status questions, "what's on the to-do list today", "pause it" after "what's on the tv"). The
+built-in set is 626 cases.
+
+**Training:** round 6's command exactly (base `google/functiongemma-270m-it`, full fine-tune with the embedding frozen,
+lr 3e-5 cosine, batch 2 × 16, one epoch, `--bucket 32`, seed 1). No hyperparameter was changed. int8, KV 1,024, prefill
+32/64/128/256, the same layout as v6; no int4 file this round.
+
+**The bar, fixed before training and before any score** (with command model iteration 14 in front, `llmeval --rules
+on`, one scorer for both files, v6 with `--command-data 6` and v7 with `--command-data 7`):
+- (a) v7's right results ≥ v6's on the built-in cases and on blind set 6 (its first use);
+- (b) v7's wrong actions ≤ v6's on the built-in cases, on blind set 6, and on blind sets 2+3+4+5 combined;
+- (c) on blind set 6's `tvsearch` and `tvstatus` categories, v7 right on at least 60% of each (v6 cannot call the tools);
+- (d) every data v7 kind's exact rate on the dev split (the v7 dev split pooled with the targets split) ≥ v6's.
+
+Sampling is on (temperature 0.3, ±1 wrong action between runs): where a criterion is within that noise, both files
+are run three times and the means compared, and the report says so. v7 is also scored with iteration 13 in front, so
+the two changes can be told apart. For blind set 5's bedtime category the owner's decision stands: a Goodnight or
+Good morning run there is the wanted answer (its README). Blind sets are read for totals and per-category counts
+only.
+
+**Command model iteration 14 ships** if it is at least iteration 13 on every command-model test set (built-in,
+hand-written, ask-and-nothing, near names, TV names, remarks) and fixes the three misroutes on dev phrasing
+([NLU.md](NLU.md), iteration 14).
+
 ### Replacing Gemma 4: resident models (26 November)
 
 The owner: "I don't think we can afford that cold start and unloading them after idle makes it unusable as a

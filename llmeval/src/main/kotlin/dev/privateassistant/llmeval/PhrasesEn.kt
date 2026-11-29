@@ -1435,4 +1435,84 @@ class PhrasesEn(draw: Draw) : Phrases(draw) {
     override val thenBread = listOf("can you add bread to the list too", "put bread on the shopping list as well")
     override val timeQuestion = "what's the time"
     override fun thanksThen(opener: String, rest: String) = "$opener, $rest"
+
+    // ---- data v7: search on the TV, what's on it ----------------------------------------------------
+
+    override val tvQueries = listOf(
+        "the bear", "the crown", "stranger things", "bluey", "the office", "breaking bad", "planet earth", "cat videos", "cooking videos",
+        "football highlights", "the last of us", "squid game", "bake off", "match of the day", "yoga for beginners", "true crime",
+        "studio ghibli", "the lion king", "frozen", "dune", "succession", "the simpsons", "top gear", "nature documentaries",
+        "how to fix a tap", "lego videos", "dinosaur films", "bridgerton", "doctor who", "line of duty", "paw patrol", "sherlock",
+        "the mandalorian", "severance", "ted lasso", "attack on titan", "harry potter", "star wars", "christmas films", "horror films",
+        "a comedy", "something funny", "tom hanks", "david attenborough", "piano music", "rain sounds", "the traitors", "slow horses",
+        "gardening", "wildlife programmes", "f1 highlights", "the boys", "cartoons for kids", "mr bean", "the great british menu",
+        "news from today", "keanu reeves films", "space documentaries", "jazz", "baking videos", "the night manager", "the expanse",
+    )
+    override fun searchWholeTv(q: String) = listOf(
+        "search the tv for $q", "search the telly for $q", "search for $q on the tv", "look for $q on the tv", "find $q on the telly",
+        "can you search the tv for $q", "search for $q", "look up $q on the tv", "find $q for me", "search $q on the tv",
+        "could you find $q on the television", "find films with $q", "find me something with $q", "search the television for $q please",
+        "look for $q", "do a search for $q on the tv", "type $q into the tv search", "search on the tv for $q",
+    )
+    override fun searchInApp(app: String, q: String) = listOf(
+        "search $app for $q", "look up $q on $app", "find $q on $app", "search for $q on $app", "can you search $app for $q",
+        "look for $q in $app", "open $app and search for $q", "find $q in $app please", "search $q on $app", "is $q on $app, search for it",
+        "search in $app for $q", "look $q up on $app", "go to $app and look for $q", "could you look for $q on $app", "$app, search for $q",
+    )
+    override val searchNoWords = listOf("search the tv", "search on the tv", "do a search on the telly", "open the search on the tv", "search for something on the tv", "I want to search the tv")
+    override fun searchAppNoWords(app: String) = listOf("search $app", "search on $app", "do a search in $app", "open the search in $app")
+    override val tvSearchWhat = "What should I search for on the TV?"
+    override fun searchMissingApp(app: String, q: String) = listOf("search $app for $q", "find $q on $app", "look up $q on $app")
+    override val tvStatusQuestions = listOf(
+        "what's on the tv", "what's on telly", "what's on the telly right now", "what's playing", "what's playing on the tv", "what is the tv showing",
+        "what's the tv showing", "what am I watching", "what are we watching", "which app is on the tv", "what app is open", "is anything playing",
+        "is the tv on", "is the telly still on", "did someone leave the tv on", "is the television off", "what's the telly doing", "what's on right now on the tv",
+        "is the tv paused", "what's on tv", "what is playing right now", "tell me what's on the tv", "what's showing on the television", "which app is the tv on",
+        "is something playing on the tv", "what are the kids watching", "what's the tv on", "is the tv still playing",
+        "can you tell me what's on the tv", "what's on the box", "what's on the television at the moment", "what's showing right now",
+        "which channel is the tv on", "what film is this", "what show is this", "what's this programme", "what's the telly playing",
+        "is the telly on or off", "what is on the tv at the moment", "what's on telly now", "what app is the telly on",
+        "is netflix still playing", "has the tv been left on", "what's happening on the tv", "what is everyone watching",
+    )
+    override fun searchEarlier(q: String, app: String?) =
+        if (app == null) LlmExchange(searchWholeTv(q).first(), "Searching the TV for $q.")
+        else LlmExchange("search ${app.lowercase()} for $q", listOf("Searching $app for $q.", "Opening $app and searching for $q.").pick())
+    override val afterSearchKeys = listOf(
+        "select" to "play it", "select" to "play that one", "select" to "open the first one", "select" to "select it", "select" to "pick that one",
+        "select" to "that one", "select" to "ok, play it", "select" to "choose the first one", "select" to "press ok", "select" to "open it",
+        "down" to "go down one", "down" to "down one", "down" to "move down", "up" to "go up one", "right" to "the next one along",
+        "right" to "move right", "left" to "go left one", "back" to "go back", "back" to "back", "home" to "go to the home screen",
+    )
+    override fun searchInstead(app: String) = listOf("search $app instead", "try $app instead", "search $app for it instead", "now look on $app", "do the same on $app")
+    override fun searchAgain(q: String) = listOf("now search for $q", "search for $q instead", "and $q?", "try $q", "now look for $q")
+    override fun statusEarlier(app: String) = LlmExchange(listOf("what's on the tv", "what's playing", "what's the tv showing").pick(), "The TV is on, showing $app.")
+    override val afterStatusKeys = listOf(
+        "pause" to "pause it", "volume_up" to "turn it up", "volume_down" to "turn it down", "off" to "turn it off", "mute" to "mute it",
+        "pause" to "pause that", "off" to "switch it off then", "stop" to "stop it", "next" to "skip to the next one",
+    )
+    override val listNearMisses = listOf(
+        "shopping" to "what's on the shopping list", "shopping" to "what's on my shopping list", null to "what's on the list", "todo" to "what's on my to do list",
+        "todo" to "what's on the to-do list today", "shopping" to "what's on the shopping list this week", null to "what's on my list",
+    )
+    override fun openAppNearMisses(app: String) = listOf("put $app on", "play $app", "$app please", "can I have $app on", "put on $app", "$app on the tv", "let's watch $app")
+    override fun webSearches(q: String) = listOf("search the web for $q", "google $q", "look up $q online", "search online for $q", "search the internet for $q")
+    override val houseSearches = listOf(
+        "find my phone", "search my emails for the invoice", "where are my keys", "look for the remote", "search the house for the cat",
+        "find my glasses", "search my messages for the address", "find the tv remote", "look for my wallet",
+    )
+    override fun searchRemarks(q: String, app: String) = listOf(
+        "I searched $app for $q yesterday", "we watched $q last night", "$q is on $app now", "the search on the tv is so slow",
+        "searching on the telly takes ages", "I can never find anything on $app", "$q was brilliant", "the kids keep watching $q",
+    )
+    override fun refusedTone(target: String, who: String) = listOf(
+        "$who would like $target a warmer white but it's fine as it is", "$who wanted $target cooler but I said no", "$who would prefer $target a softer white, but leave it",
+        "$who wants $target in daylight white but not tonight", "$who asked for $target warm white but I'm leaving it", "$who would like $target purple but no",
+        "$who wanted $target a cooler white but it's fine", "$who keeps asking for $target to be warmer but it's fine as it is",
+        "$who would like $target a bit warmer but I said not tonight", "$who wants $target blue but we're not doing that",
+        "$who would like $target more yellow but it's fine as it is", "$who wanted $target a cold white but I'm not changing it",
+    )
+    override val undoAlone = listOf(
+        "undo", "undo please", "undo it", "undo the last thing", "can you undo that", "take that back", "undo the last change", "reverse it",
+        "put it back", "undo what you did", "cancel that last change", "go back to how it was",
+    )
 }

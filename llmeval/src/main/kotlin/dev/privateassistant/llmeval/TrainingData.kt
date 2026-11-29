@@ -35,6 +35,7 @@ import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
 import dev.privateassistant.core.TimerManager
@@ -45,6 +46,7 @@ import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.TvAppCatalog
 import dev.privateassistant.core.TvAppTool
+import dev.privateassistant.core.TvStatusTool
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherTool
@@ -152,7 +154,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         }
         if (random.nextInt(10) < 7) {
             devices += Device(
-                "tv:main", "TV", DeviceKind.TV, setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH),
+                "tv:main", "TV", DeviceKind.TV, setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH, Capability.TEXT_INPUT),
                 DeviceState(on = random.nextBoolean(), volume = 0.3f, currentApp = ph.apps.random(random)),
             )
         }
@@ -446,6 +448,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         out += dataV5(lights, rooms, allRooms, routines, hasTv)
         // Data v6 (docs/MODEL-PLAN.md, "FunctionGemma data v6").
         out += dataV6(devices, lights, rooms, scenes, routines)
+        // Data v7 (docs/MODEL-PLAN.md, "FunctionGemma data v7").
+        out += dataV7(devices, lights, rooms, scenes, routines, tvApps)
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -606,8 +610,9 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
             val l = lights.pick().name
             out += Example("status", ph.lightStatusMore(l).pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to l))))
         }
+        // Data v7: what the TV is doing is `tv_status` (home_status on the TV until v6, which says the same sentence).
         if (hasTv && random.nextInt(3) == 0) {
-            out += Example("status", ph.tvStatus.pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs("target" to "TV"))))
+            out += Example("tv_status", ph.tvStatus.pick(), listOf(ToolCall(TvStatusTool.NAME, jsonArgs())))
         }
         if (random.nextInt(3) == 0) {
             out += Example("status", ph.allStatus.pick(), listOf(ToolCall(StatusTool.NAME, jsonArgs())))
@@ -1027,6 +1032,131 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         return out
     }
 
+    // ---- data v7 ---------------------------------------------------------------
+
+    /**
+     * Data v7 (docs/MODEL-PLAN.md, "FunctionGemma data v7"): the two TV tools first taught in it ([SearchTvTool],
+     * [TvStatusTool], `ToolSpec.firstCommandData = 7`) and fg-v6's readable mistakes, each part its own kind:
+     * - `tv_search`: `search_tv query=… [app=…]`, the query in the user's words; `app` is the household's name for the
+     *   app (its "TV apps:" line, or the catalog's name when the home has no list), said by name or by an alias
+     *   ("prime", "disney"); no app for the whole TV. A search with no words asks [Phrases.tvSearchWhat]; an app the
+     *   home does not have asks which app, as for opening one;
+     * - `tv_status`: what the TV is doing ("what's on the tv", "what's playing", "is the tv on"): `tv_status`, never a
+     *   key ([statusQuestions] has a few more);
+     * - `tv_search_followup`: after a search, "play it" or "open the first one" is the OK key (`control_tv
+     *   action=select`), "go down one" the arrow, "search YouTube instead" the same words in another app, "now search for
+     *   X" a new search in the same place; after a status question, "pause it" and "turn it up" are the TV;
+     * - `tv_near_miss`: one word from another tool: "what's on the shopping list" reads the list, "put Netflix on" opens
+     *   it, "search the web for …" is `chat` (the lookup, never the TV), "find my phone" is nothing, and talk about
+     *   searching or watching is nothing;
+     * - `greeting_no_routine`: bedtime and morning greetings in a home without the matching routine: its bedtime or
+     *   morning scene, else `chat`; never another routine, never an invented one (fg-v6 ran "Lights at sunset" and
+     *   `run_routine name=sleep`). Where the routine exists the greeting runs it (the owner's decision of 29 November,
+     *   [dataV6]'s `routine_greeting`);
+     * - `refused_tone`: someone else's wish for a white tone or a colour that the speaker turned down: nothing (fg-v6 set
+     *   the bedroom to warm white for "she'd like the Bedroom a warmer white but it's fine as it is");
+     * - `undo_alone`: "undo" with nothing before it: there is nothing to undo, never a TV key (fg-v6 pressed rewind).
+     */
+    private fun dataV7(devices: List<Device>, lights: List<Device>, rooms: List<String>, scenes: List<Device>, routines: List<String>, installed: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        fun none(kind: String, say: String) = Example(kind, say, emptyList(), ph.okay, compact = CompactFormat.NOTHING)
+        fun ask(kind: String, say: String, question: String) = Example(kind, say, emptyList(), question, compact = CompactFormat.ask(question))
+        fun search(q: String, app: String?) = listOf(ToolCall(SearchTvTool.NAME, jsonArgs("query" to q, "app" to app)))
+        fun tv(action: String) = listOf(ToolCall(TvTool.NAME, jsonArgs("action" to action)))
+        val hasTv = devices.any { it.kind == DeviceKind.TV }
+        if (hasTv) {
+            val apps = installed.ifEmpty { catalogApps }
+            // The app as said: its name, or one of the catalog's other names for it.
+            fun spoken(app: String): String {
+                val aliases = TvAppCatalog.byName(app)?.takeIf { it.name.equals(app, true) }?.aliases.orEmpty()
+                return if (aliases.isNotEmpty() && random.nextInt(3) == 0) aliases.pick() else lc(app)
+            }
+            fun query() = ph.tvQueries.pick()
+            // Searches, in an app or on the whole TV.
+            repeat(if (random.nextBoolean()) 3 else 2) {
+                val q = query()
+                if (random.nextInt(5) < 3) {
+                    val app = apps.pick()
+                    out += Example("tv_search", ph.searchInApp(spoken(app), q).pick(), search(q, app))
+                } else {
+                    out += Example("tv_search", ph.searchWholeTv(q).pick(), search(q, null))
+                }
+            }
+            // No words, or an app the home does not have: a question back.
+            when (random.nextInt(4)) {
+                0 -> out += ask("tv_search", ph.searchNoWords.pick(), ph.tvSearchWhat)
+                1 -> out += ask("tv_search", ph.searchAppNoWords(spoken(apps.pick())).pick(), ph.tvSearchWhat)
+                2 -> {
+                    val keys = apps.map { it.lowercase() }.toSet()
+                    otherApps.filter { a -> a.lowercase() !in keys && keys.none { k -> k.startsWith(a.lowercase()) || a.lowercase().startsWith(k) } }
+                        .randomOrNull(random)?.takeIf { installed.isNotEmpty() }?.let { app ->
+                            out += ask("tv_search", ph.searchMissingApp(lc(app), query()).pick(), ph.askMissingApp(app))
+                        }
+                }
+                else -> {}
+            }
+            // What the TV is doing.
+            repeat(if (random.nextBoolean()) 3 else 2) {
+                out += Example("tv_status", ph.tvStatusQuestions.pick(), listOf(ToolCall(TvStatusTool.NAME, jsonArgs())))
+            }
+            // Follow-ups after a search or a status question.
+            repeat(2) {
+                val q = query()
+                val app = if (random.nextBoolean()) apps.pick() else null
+                val earlier = ph.searchEarlier(q, app)
+                when (random.nextInt(6)) {
+                    0, 1, 2 -> ph.afterSearchKeys.pick().let { (action, say) -> out += Example("tv_search_followup", say, tv(action), history = listOf(earlier)) }
+                    3 -> (apps - setOfNotNull(app)).randomOrNull(random)?.let { other ->
+                        out += Example("tv_search_followup", ph.searchInstead(spoken(other)).pick(), search(q, other), history = listOf(earlier))
+                    }
+                    else -> query().takeIf { it != q }?.let { q2 -> out += Example("tv_search_followup", ph.searchAgain(q2).pick(), search(q2, app), history = listOf(earlier)) }
+                }
+            }
+            if (random.nextBoolean()) {
+                val (action, say) = ph.afterStatusKeys.pick()
+                out += Example("tv_search_followup", say, tv(action), history = listOf(ph.statusEarlier(apps.pick())))
+            }
+            // Near misses: another tool's words, or nothing for the TV.
+            out += when (random.nextInt(10)) {
+                0, 1, 2 -> ph.listNearMisses.pick().let { (list, say) ->
+                    Example("tv_near_miss", say, listOf(ToolCall(ListTool.NAME, jsonArgs("action" to "read", "list" to list))))
+                }
+                3, 4 -> apps.pick().let { app -> Example("tv_near_miss", ph.openAppNearMisses(spoken(app)).pick(), listOf(ToolCall(TvAppTool.NAME, jsonArgs("app" to app)))) }
+                5, 6 -> Example("tv_near_miss", ph.webSearches(query()).pick(), emptyList(), ph.lookUp, compact = CompactFormat.CHAT)
+                7 -> none("tv_near_miss", ph.houseSearches.pick())
+                else -> none("tv_near_miss", ph.searchRemarks(query(), lc(apps.pick())).pick())
+            }
+        } else if (random.nextInt(4) == 0) {
+            // No TV: what is on it, or a search on it, has no answer here.
+            out += Example("no_tv", (ph.tvStatusQuestions + ph.searchWholeTv(ph.tvQueries.pick())).pick(), emptyList(), ph.noTvAnswer)
+        }
+
+        // Greetings where the home has no matching routine: the scene of that kind, else chat; never another routine.
+        val night = routines.firstOrNull { it.equals(ph.nightRoutine, true) }
+        val morning = routines.firstOrNull { it.equals(ph.morningRoutine, true) }
+        val nightScene = scenes.firstOrNull { it.name.lowercase() in ph.nightScenes }?.name
+        val morningScene = scenes.firstOrNull { it.name.lowercase() in ph.morningScenes }?.name
+        for (bed in listOf(true, false)) {
+            if ((if (bed) night else morning) != null) continue
+            repeat(if (routines.isNotEmpty()) 2 else 1) {
+                val say = if (bed) (ph.bedtime + ph.bedtimeMore).pick() else (ph.morningGreetings + ph.morningMore).pick()
+                val scene = if (bed) nightScene else morningScene
+                out += if (scene != null) Example("greeting_no_routine", say, listOf(ToolCall(SceneTool.NAME, jsonArgs("scene" to scene))))
+                else Example("greeting_no_routine", say, emptyList(), if (bed) ph.goodNight else ph.goodMorning, compact = CompactFormat.CHAT)
+            }
+        }
+
+        // Refused wishes with a white tone or a colour.
+        if (lights.isNotEmpty()) repeat(if (random.nextBoolean()) 2 else 1) {
+            val target = if (rooms.isNotEmpty() && random.nextBoolean()) "the " + lc(rooms.pick()) else "the " + lc(lights.pick().name)
+            out += none("refused_tone", ph.refusedTone(target, ph.remarkPeople.pick()).pick())
+        }
+
+        // "Undo" with nothing before it.
+        if (random.nextBoolean()) out += ask("undo_alone", ph.undoAlone.pick(), ph.nothingToUndo)
+        return out
+    }
+
     /**
      * A light group and room named like the TV, with the TV in the same home (as in nlu/data/tv-names-quirks.json,
      * from a real report: "TV" is the lights around the TV, a scene and the TV). Said with a light or room word ("the TV lights", "the lights in the TV room")
@@ -1342,7 +1472,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         // tools as the app adds them (AppGraph); the evaluation has none of those, and none of its cases needs them.
         val tools = ToolRegistry(
             listOf(
-                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home), TimerTool(TimerManager(scope, clock = { SANDBOX_MILLIS })),
+                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), SearchTvTool(home, appWaitMillis = 50), StatusTool(home), TvStatusTool(home),
+                TimerTool(TimerManager(scope, clock = { SANDBOX_MILLIS })),
                 // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt); the tablet says what Settings chose.
                 TimeTool({ ClockFormat(ClockStyle.H12) }) { SANDBOX_NOW },
                 WeatherTool(home, WeatherProvider(HttpFetcher { "" })), NewsTool(home, NewsProvider(HttpFetcher { "" })),
