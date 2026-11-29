@@ -20,8 +20,20 @@ import kotlinx.serialization.json.putJsonObject
  * [untrustedOutput] marks tools whose result carries text from outside the home (news headlines,
  * place names from a weather service). That text is spoken to the user but never handed back to
  * the language model, so a hostile feed cannot steer it into acting on the home.
+ *
+ * [firstCommandData] is the FunctionGemma training data version (docs/MODEL-PLAN.md, "FunctionGemma rounds") that first
+ * teaches the tool; 0 for the tools every shipped file knows. The command tier is given only the tools its file was
+ * trained on ([ToolRegistry.specsFor]), so it can never call one it was not taught: the shipped v6 file never sees
+ * `search_tv` or `tv_status` (data v7), and the touch UI still calls them through the registry. It is not part of
+ * [toJson]: what a model reads of a tool does not change.
  */
-data class ToolSpec(val name: String, val description: String, val parameters: JsonObject, val untrustedOutput: Boolean = false) {
+data class ToolSpec(
+    val name: String,
+    val description: String,
+    val parameters: JsonObject,
+    val untrustedOutput: Boolean = false,
+    val firstCommandData: Int = 0,
+) {
     fun toJson(): JsonObject = buildJsonObject {
         put("name", name)
         put("description", description)
@@ -61,6 +73,13 @@ class ToolRegistry(private val tools: List<Tool>) {
      * routines tool's description names the routines), so a copy taken when the registry was built would go stale.
      */
     val specs: List<ToolSpec> get() = tools.map { it.spec }
+
+    /**
+     * The tools a command tier trained on FunctionGemma data [commandData] may be given: those whose
+     * [ToolSpec.firstCommandData] it has. Its session parses its answers against this list only, so a call to any other
+     * tool is not understood ([ToolSpec.firstCommandData]).
+     */
+    fun specsFor(commandData: Int): List<ToolSpec> = specs.filter { it.firstCommandData <= commandData }
 
     fun has(name: String): Boolean = name in byName
 

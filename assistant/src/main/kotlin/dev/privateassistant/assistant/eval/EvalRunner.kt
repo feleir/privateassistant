@@ -398,6 +398,7 @@ class EvalRunner(
             is Command.SetVolume -> "volume:${(command.level * 10).roundToInt() * 10}"
             is Command.AdjustVolume -> if (command.steps < 0) "volume_down" else "volume_up"
             is Command.TypeText -> "text"
+            is Command.SearchTv -> "search"
         }
 
         private fun describe(effects: Set<String>, info: List<ToolCall>): String {

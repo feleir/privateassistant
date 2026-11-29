@@ -344,7 +344,7 @@ class StatusTool(private val home: Home) : Tool {
         val devices = home.devices.value
         val target = args.str("target")
         val resolver = EntityResolver(home.config.value)
-        if (target != null && resolver.isTvPhrase(target)) return ToolResult(true, tvLine(devices) ?: Say.Status.noTv())
+        if (target != null && resolver.isTvPhrase(target)) return ToolResult(true, firstTvLine(devices) ?: Say.Status.noTv())
         val lights = if (target == null) devices.filter { it.kind == DeviceKind.LIGHT }
         else resolver.resolveLights(target, devices)?.devices ?: return ToolResult(false, Say.Status.notFound(target))
         val on = lights.filter { it.state.on == true }
@@ -357,45 +357,156 @@ class StatusTool(private val home: Home) : Tool {
                 on.joinToString(", ") { d -> d.state.level?.let { Say.Status.lightLevel(d.name, Math.round(it * 100)) } ?: d.name },
             )
         }
-        val tv = if (target == null) tvLine(devices) else null
+        val tv = if (target == null) firstTvLine(devices) else null
         return ToolResult(true, listOfNotNull(lightLine, tv).joinToString(" "))
     }
 
-    private fun tvLine(devices: List<Device>): String? {
-        val tv = devices.firstOrNull { it.kind == DeviceKind.TV } ?: return null
-        val s = tv.state
-        val showing = s.currentApp?.let { Say.Status.tvOnShowing(it) } ?: Say.Status.tvOn()
-        return when (s.on) {
-            true -> {
-                val playing = s.playback?.let { playbackLine(it, s.mediaApp ?: s.currentApp, s.mediaTitle) }
-                listOfNotNull(
-                    if (s.playback == Playback.STOPPED) "$showing ${Say.Status.nothingPlaying()}" else playing ?: showing,
-                    Say.Status.muted().takeIf { s.playback != null && s.muted == true },
-                ).joinToString(" ")
-            }
-            false -> Say.Status.tvOff()
-            null -> Say.Status.tvUnreachable()
-        }
-    }
-
-    /** "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix." Null for [Playback.STOPPED]. */
-    private fun playbackLine(playback: Playback, app: String?, title: String?): String? {
-        val state = when (playback) {
-            Playback.PLAYING -> "playing"
-            Playback.PAUSED -> "paused"
-            Playback.BUFFERING -> "loading"
-            Playback.STOPPED -> return null
-        }
-        return when {
-            title != null && app != null && playback == Playback.PLAYING -> Say.Status.tvPlaying(title, app)
-            title != null && app != null -> Say.Status.titleOnApp(title, state, app)
-            title != null -> Say.Status.titleOnTv(title, state)
-            app != null -> Say.Status.appOnTv(app, state)
-            else -> Say.Status.tvState(state)
-        }
-    }
+    private fun firstTvLine(devices: List<Device>): String? = devices.firstOrNull { it.kind == DeviceKind.TV }?.let { tvLine(it) }
 
     companion object {
         const val NAME = "home_status"
+
+        /**
+         * What [tv] is doing, as `home_status` and `tv_status` say it: off, on (showing an app), and with the playback link
+         * (docs/TV.md, "What's playing") what plays and whether it is muted.
+         */
+        fun tvLine(tv: Device): String {
+            val s = tv.state
+            val showing = s.currentApp?.let { Say.Status.tvOnShowing(it) } ?: Say.Status.tvOn()
+            return when (s.on) {
+                true -> {
+                    val playing = s.playback?.let { playbackLine(it, s.mediaApp ?: s.currentApp, s.mediaTitle) }
+                    listOfNotNull(
+                        if (s.playback == Playback.STOPPED) "$showing ${Say.Status.nothingPlaying()}" else playing ?: showing,
+                        Say.Status.muted().takeIf { s.playback != null && s.muted == true },
+                    ).joinToString(" ")
+                }
+                false -> Say.Status.tvOff()
+                null -> Say.Status.tvUnreachable()
+            }
+        }
+
+        /** "Netflix is paused on the TV.", "The TV is playing The Crown on Netflix." Null for [Playback.STOPPED]. */
+        private fun playbackLine(playback: Playback, app: String?, title: String?): String? {
+            val state = when (playback) {
+                Playback.PLAYING -> "playing"
+                Playback.PAUSED -> "paused"
+                Playback.BUFFERING -> "loading"
+                Playback.STOPPED -> return null
+            }
+            return when {
+                title != null && app != null && playback == Playback.PLAYING -> Say.Status.tvPlaying(title, app)
+                title != null && app != null -> Say.Status.titleOnApp(title, state, app)
+                title != null -> Say.Status.titleOnTv(title, state)
+                app != null -> Say.Status.appOnTv(app, state)
+                else -> Say.Status.tvState(state)
+            }
+        }
+    }
+}
+
+/**
+ * "Search the TV for The Bear", "search Netflix for The Bear" (docs/TV.md, "Search on the TV"): the words go to the TV
+ * box over the remote protocol, into its own search or a named app's, and the results and choices are on the TV's
+ * screen. Nothing is looked up on the internet by the tablet. Which app and which words are the model's choice; how an
+ * app is searched is the data in [TvSearch] (`tv/search.json`). The touch UI's "Search on the TV" calls it too.
+ *
+ * First taught to FunctionGemma in data v7 ([FIRST_COMMAND_DATA]): the shipped v6 file is never given it.
+ */
+class SearchTvTool(
+    private val home: Home,
+    /** How long an app opened for a search has to come to the front: the driver tries a second way to open it at 5 s. */
+    private val appWaitMillis: Long = APP_WAIT_MILLIS,
+    private val table: () -> List<TvSearch.AppWay> = { TvSearch.table },
+) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Search on the TV for a film, series, person or topic, in one TV app or across the whole TV.",
+        schema {
+            string("query", "What to search for, in the user's words: a title, a name or a topic.", required = true)
+            string("app", "A TV app to search in, as in the list of TV apps. Leave it out to search the whole TV.")
+        },
+        firstCommandData = FIRST_COMMAND_DATA,
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
+            ?: return ToolResult(false, Say.Tv.none(), notApplicable = true)
+        val query = TvSearch.clean(args.str("query")) ?: return ToolResult(false, Say.TvSearch.what())
+        // Only an app the household has, or one the catalog knows by that exact name, as for "open …": never a guess.
+        val app = args.str("app")?.let { said -> TvApps.resolve(said, home.config.value.tvApps) ?: return ToolResult(false, Say.TvApp.notFound(said)) }
+        if (tv.state.on == false) return ToolResult(false, Say.TvSearch.off())
+        val plan = TvSearch.plan(query, app.takeIf { tv.can(Capability.APP_LAUNCH) }, table())
+        return when (plan) {
+            TvSearch.Plan.Global -> typed(tv, query, Say.TvSearch.searching(query))
+            is TvSearch.Plan.GlobalForApp -> typed(tv, query, Say.TvSearch.noAppSearch(plan.app.name, query))
+            is TvSearch.Plan.Link -> {
+                home.execute(tv.id, Command.LaunchApp(plan.url))
+                if (inFront(tv, plan.app)) ToolResult(true, Say.TvSearch.inApp(plan.app.name, query))
+                else typed(tv, query, Say.TvSearch.appDidntOpen(plan.app.name, query))
+            }
+            is TvSearch.Plan.OpenThenSearch -> {
+                // An app already in front is not opened again: opening it may take it back to its start.
+                if (!showing(home.device(tv.id) ?: tv, plan.app)) home.execute(tv.id, Command.LaunchApp(plan.app.packageName))
+                if (!inFront(tv, plan.app)) return typed(tv, query, Say.TvSearch.appDidntOpen(plan.app.name, query))
+                typed(tv, query, if (plan.ownSearch) Say.TvSearch.inApp(plan.app.name, query) else Say.TvSearch.openedApp(plan.app.name, query))
+            }
+        }
+    }
+
+    /** SEARCH, type, Enter ([Command.SearchTv]); a TV that cannot take text says so, and the driver says when no field opened. */
+    private suspend fun typed(tv: Device, query: String, done: String): ToolResult {
+        if (!tv.can(Capability.TEXT_INPUT)) return ToolResult(false, Say.Driver.tvCant())
+        home.execute(tv.id, Command.SearchTv(query))
+        return ToolResult(true, done)
+    }
+
+    /** Whether the TV reports [app] in front within [appWaitMillis]. */
+    private suspend fun inFront(tv: Device, app: TvApp): Boolean =
+        withTimeoutOrNull(appWaitMillis) { home.devices.first { all -> all.firstOrNull { it.id == tv.id }?.let { showing(it, app) } == true } } != null
+
+    /** The TV names its current app by the household's name for its package ([TvApps.displayName]). */
+    private fun showing(tv: Device, app: TvApp): Boolean {
+        val shown = tv.state.currentApp ?: return false
+        val name = TvApps.displayName(app.packageName, home.config.value.tvApps)
+        return shown.equals(name, ignoreCase = true) || shown.equals(app.name, ignoreCase = true)
+    }
+
+    companion object {
+        const val NAME = "search_tv"
+
+        /** The FunctionGemma training data that first teaches it and [TvStatusTool] ([ToolSpec.firstCommandData]). */
+        const val FIRST_COMMAND_DATA = 7
+
+        /** Netflix and YouTube came up within 3 s of a launch on the household's box; the driver's second way goes at 5 s. */
+        const val APP_WAIT_MILLIS = 8_000L
+    }
+}
+
+/**
+ * "What's on the TV?": whether it is on, the app in front (the remote protocol's current app) and, when the "What's
+ * playing" link is set up and reads a session, the title and whether it plays or is paused. It only reads the TV's
+ * state and never sends a key. The sentences are `home_status`'s ([StatusTool.tvLine]).
+ *
+ * A title is whatever an app put in its media session, text from outside the home, so the answer is spoken and never
+ * handed back to the language model ([ToolSpec.untrustedOutput]). First taught to FunctionGemma in data v7.
+ */
+class TvStatusTool(private val home: Home) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Say what the TV is doing: whether it is on, which app is showing and what is playing. Only when the user asks, never before acting.",
+        schema {},
+        untrustedOutput = true,
+        firstCommandData = SearchTvTool.FIRST_COMMAND_DATA,
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        val tv = EntityResolver(home.config.value).resolveTv(null, home.devices.value)
+            ?: return ToolResult(false, Say.Status.noTv(), notApplicable = true)
+        return ToolResult(true, StatusTool.tvLine(tv))
+    }
+
+    companion object {
+        const val NAME = "tv_status"
     }
 }

@@ -2,7 +2,10 @@ package dev.privateassistant.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,29 +35,46 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
+import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
+import kotlinx.coroutines.launch
 
 /** Navigation, transport and app shortcuts: what is needed to choose something to watch, not while watching. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,45 +82,110 @@ import dev.privateassistant.core.TvKey
 fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     SidePanel(tv.name, onClose) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabeledButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.remote_up), { key(TvKey.UP) })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LabeledButton(Icons.Default.KeyboardArrowLeft, stringResource(R.string.remote_left), { key(TvKey.LEFT) })
-                    Box(
-                        Modifier.size(88.dp).clip(CircleShape).background(Ink.Raised).border(2.dp, Ink.Outline, CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.remote_select)) { key(TvKey.OK) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(stringResource(R.string.remote_ok), style = MaterialTheme.typography.headlineSmall) }
-                    LabeledButton(Icons.Default.KeyboardArrowRight, stringResource(R.string.remote_right), { key(TvKey.RIGHT) })
+        // Scrolls when it does not fit: with many apps and the search field, or with the tablet's keyboard up.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabeledButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.remote_up), { key(TvKey.UP) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LabeledButton(Icons.Default.KeyboardArrowLeft, stringResource(R.string.remote_left), { key(TvKey.LEFT) })
+                        Box(
+                            Modifier.size(88.dp).clip(CircleShape).background(Ink.Raised).border(2.dp, Ink.Outline, CircleShape)
+                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.remote_select)) { key(TvKey.OK) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(stringResource(R.string.remote_ok), style = MaterialTheme.typography.headlineSmall) }
+                        LabeledButton(Icons.Default.KeyboardArrowRight, stringResource(R.string.remote_right), { key(TvKey.RIGHT) })
+                    }
+                    LabeledButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.remote_down), { key(TvKey.DOWN) })
                 }
-                LabeledButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.remote_down), { key(TvKey.DOWN) })
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.remote_back), { key(TvKey.BACK) }, Modifier.weight(1f))
+                        LabeledButton(Icons.Default.Home, stringResource(R.string.remote_tv_home), { key(TvKey.HOME) }, Modifier.weight(1f))
+                    }
+                    // The panel covers the TV bar, so volume is repeated here.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_quieter), { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
+                        LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_louder), { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
+                    }
+                    LabeledButton(muteIcon(tv.state.muted), muteLabel(LocalContext.current, tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LabeledButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.remote_back), { key(TvKey.BACK) }, Modifier.weight(1f))
-                    LabeledButton(Icons.Default.Home, stringResource(R.string.remote_tv_home), { key(TvKey.HOME) }, Modifier.weight(1f))
+            val button = playPause(LocalContext.current, shownPlayback(graph, tv.state.playback))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabeledButton(Icons.Default.SkipPrevious, stringResource(R.string.remote_previous), { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
+                LabeledButton(Icons.Default.FastRewind, stringResource(R.string.remote_rewind), { key(TvKey.REWIND) }, Modifier.weight(1f))
+                PlayPauseButton(button, Modifier.weight(1f)) {
+                    key(button.key)
+                    graph.tvGuess.expect(button.after)
                 }
-                // The panel covers the TV bar, so volume is repeated here.
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_quieter), { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
-                    LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_louder), { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
-                }
-                LabeledButton(muteIcon(tv.state.muted), muteLabel(LocalContext.current, tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+                LabeledButton(Icons.Default.FastForward, stringResource(R.string.remote_forward), { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
+                LabeledButton(Icons.Default.SkipNext, stringResource(R.string.remote_next), { key(TvKey.NEXT) }, Modifier.weight(1f))
+            }
+            TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
+            // Typing needs the TV's text input (the remote protocol's IME messages).
+            if (tv.can(Capability.TEXT_INPUT)) TvSearchRow(graph)
+        }
+    }
+}
+
+/**
+ * "Search on the TV" (docs/TV.md): the words typed here go to the TV's own search, the way its remote's search button
+ * would take them: SEARCH, a text field the TV reports focused, the words, Enter. The results are on the TV's screen.
+ * It is the assistant's `search_tv` without an app, and its sentence ("Searching the TV for The Bear.", or why not) is
+ * shown under the field and read out by TalkBack.
+ */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun TvSearchRow(graph: AppGraph) {
+    var words by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val answer = remember { BringIntoViewRequester() }
+    fun search() {
+        val query = words.trim()
+        if (query.isEmpty() || busy) return
+        keyboard?.hide()
+        busy = true
+        said = null
+        scope.launch {
+            try {
+                said = graph.searchOnTv(query).message
+            } finally {
+                busy = false
             }
         }
-        val button = playPause(LocalContext.current, shownPlayback(graph, tv.state.playback))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledButton(Icons.Default.SkipPrevious, stringResource(R.string.remote_previous), { key(TvKey.PREVIOUS) }, Modifier.weight(1f))
-            LabeledButton(Icons.Default.FastRewind, stringResource(R.string.remote_rewind), { key(TvKey.REWIND) }, Modifier.weight(1f))
-            PlayPauseButton(button, Modifier.weight(1f)) {
-                key(button.key)
-                graph.tvGuess.expect(button.after)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = words,
+                onValueChange = { words = it },
+                modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                label = { Text(stringResource(R.string.remote_search_label)) },
+                placeholder = { Text(stringResource(R.string.remote_search_hint), color = Ink.TextSecondary) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { search() }),
+                shape = RoundedCornerShape(Dim.ControlRadius),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Ink.Card, focusedContainerColor = Ink.Card, unfocusedBorderColor = Ink.Outline),
+            )
+            Button(onClick = { search() }, enabled = words.isNotBlank() && !busy, modifier = Modifier.height(Dim.Touch)) {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(24.dp))
+                Text(stringResource(if (busy) R.string.remote_searching else R.string.remote_search_button), modifier = Modifier.padding(start = 8.dp))
             }
-            LabeledButton(Icons.Default.FastForward, stringResource(R.string.remote_forward), { key(TvKey.FAST_FORWARD) }, Modifier.weight(1f))
-            LabeledButton(Icons.Default.SkipNext, stringResource(R.string.remote_next), { key(TvKey.NEXT) }, Modifier.weight(1f))
         }
-        TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
+        said?.let {
+            // The panel scrolls to the answer, which may be below its fold.
+            LaunchedEffect(it) { answer.bringIntoView() }
+            Text(
+                it, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary,
+                modifier = Modifier.bringIntoViewRequester(answer).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 

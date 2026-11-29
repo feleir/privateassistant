@@ -106,6 +106,17 @@ object Say {
         val opening = key<String>("opening", "app")
     }
 
+    /** `search_tv` (docs/TV.md, "Search on the TV"). [query] is the words searched for, [app] the household's name for the app. */
+    object TvSearch : ReplyGroup("tv_search") {
+        val what = key("what")
+        val off = key("off")
+        val searching = key<String>("searching", "query")
+        val inApp = key<String, String>("in_app", "app", "query")
+        val openedApp = key<String, String>("opened_app", "app", "query")
+        val appDidntOpen = key<String, String>("app_didnt_open", "app", "query")
+        val noAppSearch = key<String, String>("no_app_search", "app", "query")
+    }
+
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */
     object Status : ReplyGroup("status") {
         val noTv = key("no_tv")
@@ -494,6 +505,7 @@ object Say {
         val tvNoResponse = key("tv_no_response")
         val tvCant = key("tv_cant")
         val tvSoundSteps = key("tv_sound_steps")
+        val tvNoTextField = key("tv_no_text_field")
         val lightsUnreachable = key("lights_unreachable")
         val unknownLight = key<String>("unknown_light", "device")
         val sceneOnly = key("scene_only")
@@ -638,7 +650,7 @@ object Say {
 
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
-        Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
+        Common, Tool, Lists, Lights, Scene, Tv, TvApp, TvSearch, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
         Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Settings, SavedRoutines, Shown,
         Driver, Teach, RoutineScreen, SpeechTest,
     )

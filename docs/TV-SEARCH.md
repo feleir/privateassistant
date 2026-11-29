@@ -3,10 +3,29 @@
 The owner asked: "can we include searching on the TV from the tablet, e.g. search new movies, and it triggers that on
 Netflix/Prime Video or where it can, and then gives me the option for playback?"
 
-This is research and a design. Nothing in the app was changed, and no request went to the box, the Samsung or the
-tablet. Everything about this TV below comes from [TV.md](TV.md); everything else is from the pages linked, read on
+This was research and a design (no request went to the box, the Samsung or the tablet); what was decided and built
+since is in the next section. Everything about this TV below comes from [TV.md](TV.md); everything else is from the pages linked, read on
 29 November 2026. **[D]** marks what a vendor documents, **[C]** what a forum or GitHub project reports, **[U]** what
 nobody has confirmed. A [U] item must be tried on the real TV before anything relies on it.
+
+## The owner's decisions (29 November 2026)
+
+The plan was approved with three changes. Where the sections below say otherwise, these stand:
+
+1. **No catalogue and no outside service.** Phase 2 is dropped: no Streaming Availability API, no TMDB, no Wikidata, no
+   household key, no new host. The TV box's own installed apps and its own search are the source of truth, and results
+   and choices appear on the TV's screen. Sections 2 and 3's Watch panel, cards, `find_to_watch` and `watch_on_tv`,
+   and open questions 1–5 and 8, are not being built.
+2. **No developer tools on the TV for new features.** Only the normal remote protocol: keys, text input (IME) and app
+   links. The existing read-only "What's playing" link is kept, and "what's on the TV" may read it.
+3. **Phases 1 and 3 are combined.** The tools, the driver and the remote panel's field are built now:
+   `search_tv(query, app?)` and `tv_status()` (docs/TV.md, "Search on the TV, and what's on it"). They are taught to
+   FunctionGemma in a later round (data v7); until a v7 file ships, the shipped v6 file is never given them.
+
+**Next step:** the probes on the TV, now listed in [TV.md](TV.md) ("Still to probe on the TV"). Their results go into
+the per-app table `core/src/main/resources/tv/search.json` (verified or failing links, what SEARCH opens in each app),
+which needs no code change. The proposal's probes 4 (Netflix title pages and profiles), 7 (title pages) and 9 (voice)
+belong to the dropped parts and are not needed.
 
 ## Summary and recommendation
 
@@ -345,6 +364,9 @@ driver watches `currentApp`:
 | **3** | By voice | `search_tv`, `find_to_watch`, `watch_on_tv`; the cards as follow-up state; data v7, blind set 6, train (about 3 h on the Mac), `llmeval` against v6; tablet speed check; docs | **8–10 days** | 30 min, plus the usual tablet check |
 
 ### What to try on the TV, with the owner's permission
+
+*(The list to run now is in [TV.md](TV.md), "Still to probe on the TV": items 1–3 and 5 here, plus what the SEARCH
+key opens in each app. This is the proposal's list as written.)*
 
 Each probe is one `launchApp` or key from a debug build. The app's own log records `currentApp` before and after.
 The owner says what the screen shows, or a laptop runs `adb shell dumpsys activity activities | grep -i resumed`.

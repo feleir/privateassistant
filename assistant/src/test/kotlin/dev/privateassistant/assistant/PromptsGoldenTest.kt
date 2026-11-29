@@ -12,6 +12,11 @@ import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.SearchTvTool
+import dev.privateassistant.core.Tool
+import dev.privateassistant.core.ToolRegistry
+import dev.privateassistant.core.TvStatusTool
+import kotlinx.serialization.json.JsonObject
 import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.ToolCall
@@ -132,6 +137,24 @@ class PromptsGoldenTest {
             val golden = javaClass.getResource("/prompts/$name.txt")!!.readBytes().toString(Charsets.UTF_8)
             assertEquals(golden, text, "$name differs from its golden copy (rendered into ${out.absolutePath}/$name.txt)")
         }
+    }
+
+    /**
+     * `search_tv` and `tv_status` (data v7) beside the tools v6 was trained on leave its short prompt byte for byte as it
+     * was, and a command tier trained on data v6 is not given them at all ([ToolRegistry.specsFor]).
+     */
+    @Test
+    fun theToolsOfALaterRoundLeaveTheShortPromptAsItWas() = runTest {
+        val home = Home(backgroundScope, HomeConfig())
+        val later = listOf(SearchTvTool(home).spec, TvStatusTool(home).spec)
+        val system = Assistant.systemPrompt(sampleLights() + sampleTv(), apps)
+        val golden = javaClass.getResource("/prompts/command-short.txt")!!.readBytes().toString(Charsets.UTF_8)
+        val v6 = specs(backgroundScope, withRoutines = true)
+        assertEquals(golden, CompactFormat.shortPrompt(system, v6 + later))
+        val registry = ToolRegistry(v6.map { s -> object : Tool { override val spec = s; override suspend fun invoke(args: JsonObject) = ToolResult(true, "") } } +
+            listOf(SearchTvTool(home), TvStatusTool(home)))
+        assertEquals(v6.map { it.name }, registry.specsFor(6).map { it.name })
+        assertEquals(golden, CompactFormat.shortPrompt(system, registry.specsFor(6)))
     }
 
     /**

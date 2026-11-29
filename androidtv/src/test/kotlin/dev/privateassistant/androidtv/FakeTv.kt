@@ -11,6 +11,7 @@ import dev.privateassistant.androidtv.proto.RemoteConfigure
 import dev.privateassistant.androidtv.proto.RemoteDeviceInfo
 import dev.privateassistant.androidtv.proto.RemoteImeBatchEdit
 import dev.privateassistant.androidtv.proto.RemoteImeKeyInject
+import dev.privateassistant.androidtv.proto.RemoteImeShowRequest
 import dev.privateassistant.androidtv.proto.RemoteKeyInject
 import dev.privateassistant.androidtv.proto.RemoteMessage
 import dev.privateassistant.androidtv.proto.RemotePingRequest
@@ -68,6 +69,14 @@ class FakeTv(private val tlsProtocol: String? = null) : Closeable {
     /** Accept the connection but never send remote_start (and close after remote_set_active if set). */
     @Volatile var closeInsteadOfStart = false
     @Volatile var volumeStep = 1
+    /**
+     * What the SEARCH key opens: a search box with a focused text field, which the TV reports with
+     * `remote_ime_show_request` ([SearchOpens.SHOW_REQUEST]) or a `remote_ime_key_inject` naming the new field
+     * ([SearchOpens.KEY_INJECT]); or nothing that takes text ([SearchOpens.NOTHING], a voice-only panel).
+     */
+    @Volatile var searchOpens = SearchOpens.SHOW_REQUEST
+
+    enum class SearchOpens { SHOW_REQUEST, KEY_INJECT, NOTHING }
 
     // ---- observations
     val shownCodes = LinkedBlockingQueue<String>()
@@ -264,6 +273,18 @@ class FakeTv(private val tlsProtocol: String? = null) : Closeable {
                                 KeyCode.VOLUME_UP.code -> { volume = minOf(volumeMax, volume + volumeStep); broadcast(volumeMessage()) }
                                 KeyCode.VOLUME_DOWN.code -> { volume = maxOf(0, volume - volumeStep); broadcast(volumeMessage()) }
                                 KeyCode.VOLUME_MUTE.code -> { muted = !muted; broadcast(volumeMessage()) }
+                                KeyCode.SEARCH.code -> when (searchOpens) {
+                                    SearchOpens.SHOW_REQUEST -> {
+                                        imeFieldCounter++
+                                        broadcast(RemoteMessage(remoteImeShowRequest = RemoteImeShowRequest(RemoteTextFieldStatus(counterField = imeFieldCounter))))
+                                    }
+                                    SearchOpens.KEY_INJECT -> {
+                                        imeFieldCounter++
+                                        currentApp = "com.google.android.katniss"
+                                        broadcast(appMessage())
+                                    }
+                                    SearchOpens.NOTHING -> {}
+                                }
                             }
                         }
                     }

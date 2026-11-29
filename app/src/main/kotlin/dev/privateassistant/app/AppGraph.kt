@@ -66,15 +66,18 @@ import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
 import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
+import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvApps
+import dev.privateassistant.core.TvStatusTool
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
@@ -82,6 +85,7 @@ import dev.privateassistant.core.WeatherTool
 import dev.privateassistant.core.i18n.Languages
 import dev.privateassistant.core.i18n.Replies
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.jsonArgs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -254,8 +258,22 @@ class AppGraph(context: Context, private val options: GraphOptions) {
             // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
             // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
             // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
-        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
+        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement } + listOf(
+            // Search on the TV and what the TV is doing (docs/TV.md, "Search on the TV"). The remote panel's search calls
+            // the first; FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
+            SearchTvTool(home), TvStatusTool(home),
+        ),
     )
+
+    /**
+     * The tools the command tier is given: those its file was trained on (ModelSpec.commandData, ToolSpec.firstCommandData).
+     * The shipped v6 file never sees `search_tv` or `tv_status`; its short prompt names no tools, so it is byte for byte
+     * what v6 was trained on either way (PromptsGoldenTest), and its answers are parsed against this list only.
+     */
+    private fun commandTierTools(): List<ToolSpec> = tools.specsFor(packModels.commandTier.commandData)
+
+    /** The remote panel's "Search on the TV": the same tool the assistant calls, with the panel's words. */
+    suspend fun searchOnTv(query: String): ToolResult = tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to query)))
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([PackModels.commandTier], [ModelCatalog.COMMAND_TIER] for English) fine-tuned on
@@ -348,6 +366,8 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         onVeto = { call, _ -> Log.i(TAG_ASSISTANT, vetoLogLine(call)) },
         // The owner's routine phrases, from the saved routines.
         routines = { routines.store.value },
+        // The tools FunctionGemma is given: those its file was trained on (commandTierTools).
+        commandData = { packModels.commandTier.commandData },
     )
 
     val speaker = Speaker(
@@ -505,13 +525,13 @@ class AppGraph(context: Context, private val options: GraphOptions) {
                 // the routines tool reads the store and tools.specs reads the tools again, so the short prompt below
                 // names the new list (CommandTierRoutinesTest).
                 combine(home.devices, home.config, routines.store.routines) { devices, config, _ -> Assistant.systemPrompt(devices, TvApps.promptNames(config.tvApps)) },
-            ) { ready, prompt -> if (ready) prompt to CompactFormat.shortPrompt(prompt, tools.specs) else null }
+            ) { ready, prompt -> if (ready) prompt to CompactFormat.shortPrompt(prompt, commandTierTools()) else null }
                 .distinctUntilChangedBy { it?.second }
                 // Devices arrive one driver at a time at start: read the instructions once they have settled.
                 .debounce(COMMAND_PROMPT_SETTLE_MILLIS)
                 .collectLatest { prompt ->
                     try {
-                        if (prompt != null) prepareCommandTier(prompt.first, tools.specs) else commandTierEngine.unload()
+                        if (prompt != null) prepareCommandTier(prompt.first, commandTierTools()) else commandTierEngine.unload()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

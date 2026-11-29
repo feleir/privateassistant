@@ -41,6 +41,13 @@ data class ModelSpec(
      * hold full-precision graphs and test recordings beside the int8 graphs the app runs.
      */
     val keep: List<String> = emptyList(),
+    /**
+     * For a command tier (FunctionGemma): the training data version its file was trained on (docs/MODEL-PLAN.md,
+     * "FunctionGemma rounds"). The assistant gives it only the tools that data teaches ([dev.privateassistant.core.ToolSpec.firstCommandData],
+     * [dev.privateassistant.core.ToolRegistry.specsFor]), so a tool added for a later round stays hidden from it. 0 for
+     * every other model.
+     */
+    val commandData: Int = 0,
 ) {
     /** False for a file that is not hosted anywhere yet ([ModelCatalog.notHosted]): it is installed from a file only. */
     val hosted: Boolean get() = !url.startsWith(ModelCatalog.NOT_HOSTED)
@@ -341,12 +348,16 @@ object ModelCatalog {
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
      * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
+     *
+     * It was trained on data v6 ([ModelSpec.commandData]), so it is never given `search_tv` or `tv_status` (data v7): a
+     * file trained on v7 ships with its hash and `commandData = 7` here, which turns them on.
      */
     val COMMAND_TIER = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
         notHosted("functiongemma-home-v6-mp"),
         ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
         sha256 = "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", sizeBytes = 300_822_656L,
+        commandData = 6,
     )
 
     val all = listOf(
