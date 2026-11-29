@@ -29,6 +29,14 @@ sentence ──► WordPiece tokenizer ──► BERT encoder (4 layers, 256 wid
                                      tool call  ◄──── fits ────┴──── does not fit ────► FunctionGemma
 ```
 
+Before anything reads it, a word spelled letter by letter is joined back into one (`SpelledLetters`, in
+`Assistant.handle` and `Assistant.choose`, typed and spoken requests alike): Parakeet wrote the owner's "turn on the
+TV lights" as "T V lights", and "t v" matched no name of the home. Two or more single capital letters separated by
+spaces or dots become one word ("T V", "T.V.", "B B C" → "TV", "BBC"); single letters in any case ("t v", from the
+zipformer, whose capitals are made small) are joined only into a word of the home's own names (lights, groups, rooms,
+scenes, aliases, TV apps), so "a" and a lone "I" stay words. It is a rule about writing letters, in no language's
+words; text without such letters goes on unchanged, and the screen and the heard log keep what was heard.
+
 1. **Model** (`nlu/`, plain Kotlin, no native code). `WordPieceTokenizer` is BERT's uncased tokenizer;
    `JointEncoder` is the encoder's forward pass (embeddings, attention, GELU feed-forward, layer norm) with an intent
    head on `[CLS]` and a BIO slot-tag head on every token; `JointNlu` puts the two together. Weights are int8 with

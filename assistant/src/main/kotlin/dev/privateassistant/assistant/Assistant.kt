@@ -244,7 +244,7 @@ class Assistant(
     }
 
     private suspend fun classify(reader: Understanding, text: String): Hypotheses.Read {
-        val t = text.trim()
+        val t = spelledOut(text.trim())
         if (t.isEmpty()) return Hypotheses.Read(Hypotheses.Kind.MODEL, 0f)
         // An owner's routine phrase is carried out like a command (see answer()).
         if (tools.has(RunRoutineTool.NAME) && RoutineDirectory.callForPhrase(t, routines()) != null) return Hypotheses.Read(Hypotheses.Kind.ACT, 1f)
@@ -269,7 +269,8 @@ class Assistant(
      * which may then speak a looked-up answer while it is written.
      */
     suspend fun handle(utterance: String): AssistantReply {
-        val text = utterance.trim()
+        // Read and remembered with spelled-out letters joined; the caller shows and logs what was heard.
+        val text = spelledOut(utterance.trim())
         if (text.isEmpty()) return AssistantReply(Say.Assistant.didntCatch(), AssistantReply.Route.FAST_PATH)
         val tracker = Tracker()
         val reply = answer(text, tracker)
@@ -465,6 +466,19 @@ class Assistant(
     private fun homeNames(): List<String> {
         val devices = home.devices.value
         return (devices.map { it.name } + devices.mapNotNull { it.room } + TvApps.promptNames(home.config.value.tvApps)).distinct()
+    }
+
+    /**
+     * [text] with a word spelled letter by letter joined back into one ("T V lights" → "TV lights", [SpelledLetters]),
+     * small letters only into a word of the home's own names. Text without such letters is returned unchanged.
+     */
+    private fun spelledOut(text: String): String {
+        if (text.isEmpty()) return text
+        val devices = home.devices.value
+        val config = home.config.value
+        val names = devices.map { it.name } + devices.mapNotNull { it.room } + config.aliases.values.flatten() +
+            config.tvApps.flatMap(TvApps::spokenNames)
+        return SpelledLetters.join(text, names)
     }
 
     // ---- context -------------------------------------------------------------
