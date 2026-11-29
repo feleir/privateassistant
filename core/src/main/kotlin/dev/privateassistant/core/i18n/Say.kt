@@ -442,6 +442,18 @@ object Say {
         val sample = key("sample")
     }
 
+    /**
+     * Why the settings were not loaded from their file, or why a save failed (app/.../data/Settings.kt,
+     * `SettingsStore.loadProblem`), for diagnostics. Fixed sentences: never the exception's message, which can quote
+     * the file or name its path. [kept] names the copy the damaged file was kept as (`settings.json.corrupt`).
+     */
+    object Settings : ReplyGroup("settings") {
+        val restored = key("restored")
+        val repaired = key("repaired")
+        val kept = key<String>("kept", "name")
+        val notSaved = key("not_saved")
+    }
+
     /** Spoken errors of the device drivers (`CommandException`, app/.../drivers/). */
     object Driver : ReplyGroup("driver") {
         val tvUnreachable = key("tv_unreachable")
@@ -583,7 +595,7 @@ object Say {
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
         Common, Tool, Lists, Lights, Scene, Tv, TvApp, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
-        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Driver, Teach, RoutineScreen,
+        Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Settings, Driver, Teach, RoutineScreen,
         SpeechTest,
     )
 }

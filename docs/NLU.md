@@ -197,8 +197,8 @@ compared by action, snooze by its minutes; the other information tools by their 
 | Hand-written, `nlu/data/handwritten-test.json` | 137 templates → 258 cases | written before the generator, never trained on; only its wrong actions were looked at, once | mostly |
 | Ask and nothing, `nlu/data/ask-nothing-test.json` | 55 templates → 99 cases (58 ask for nothing, 10 vague, 10 corrections, 13 look-alikes, 8 TV apps) | never trained on, but by the same author | mostly |
 | Remarks dev, `nlu/data/remarks-dev.json` | 50 templates → 122 cases (98 remarks, 24 look-alike requests) | written for iteration 13 before its templates; never trained on | mostly |
-| Near names, `nlu/data/near-names-test.json` on `near-names-home.json` | 8 | a room "Bedroom" and a scene spelled "beedrom": the exact name must win (`OwnerHomeTest`) | no |
-| TV names, `nlu/data/tv-names-test.json` on `tv-names-home.json` | 27 | "TV" is a light group, a room, a scene and the TV: "the TV lights" is the group (`TvNamedLightsTest`) | no |
+| Near names, `nlu/data/near-names-test.json` on `near-names-quirks.json` | 8 | a room "Bedroom" and a scene spelled "beedrom": the exact name must win (`NearNamesTest`) | no |
+| TV names, `nlu/data/tv-names-test.json` on `tv-names-quirks.json` | 27 | "TV" is a light group, a room, a scene and the TV: "the TV lights" is the group (`TvNamedLightsTest`) | no |
 | Blind sets 1–5, `evaluation/blind*/` | 302, 154, 197, 208, 215 | written by someone who never saw the generator; totals only | yes |
 
 Run a non-default set with, for example,

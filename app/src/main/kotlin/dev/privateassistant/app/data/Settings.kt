@@ -1,6 +1,8 @@
 package dev.privateassistant.app.data
 
+import android.util.Log
 import dev.privateassistant.core.HomeConfig
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -190,13 +192,27 @@ data class AppSettings(
  * The previous version is kept as `settings.json.bak`. A file that cannot be read falls back to
  * the backup; if both are unreadable the damaged file is kept as `settings.json.corrupt` before
  * the defaults are used, so nothing is silently thrown away.
+ *
+ * A file that cannot be read, a repair and a save that fail are each logged once at WARN ([warn], tag `Settings`) by
+ * the exception's type only: its message can quote the file (addresses, names) or name its path. A save that keeps
+ * failing is logged once until a save works again.
+ *
+ * @param warn where those lines go; Android's log, or a list in tests.
  */
-class SettingsStore(private val file: File) {
+class SettingsStore(private val file: File, private val warn: (String) -> Unit = { Log.w(TAG, it) }) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-    /** For diagnostics: why the settings were not loaded from the main file at start, or why the last save failed; null when all went well. */
-    var loadProblem: String? = null
-        private set
+    // One of Say.Settings' fixed sentences, said in the household's language when read.
+    private var problem: (() -> String)? = null
+
+    /**
+     * For diagnostics: why the settings were not loaded from the main file at start, or why the last save failed; null
+     * when all went well. A fixed sentence ([Say.Settings]), never an exception's message.
+     */
+    val loadProblem: String? get() = problem?.invoke()
+
+    // The last save failed: the next failure is not logged again.
+    private var saveFailing = false
 
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -215,36 +231,48 @@ class SettingsStore(private val file: File) {
         _settings.value = next
         try {
             DurableFiles.write(file, json.encodeToString(AppSettings.serializer(), next).toByteArray(Charsets.UTF_8))
+            saveFailing = false
         } catch (e: IOException) {
             // Keep running on the in-memory value; the next change tries again.
-            loadProblem = "Settings could not be saved: ${e.message}"
+            problem = { Say.Settings.notSaved() }
+            if (!saveFailing) warn("Settings could not be saved (${e.javaClass.name})")
+            saveFailing = true
         }
     }
 
-    private fun parse(f: File): AppSettings? = try {
+    /** [f]'s settings; null when it is not there or cannot be read ([what] it is, for the log). */
+    private fun parse(f: File, what: String): AppSettings? = try {
         if (f.isFile) json.decodeFromString(AppSettings.serializer(), f.readText(Charsets.UTF_8)) else null
     } catch (e: Exception) {
+        warn("The settings $what could not be read (${e.javaClass.name})")
         null
     }
 
     private fun load(): AppSettings {
         val backup = DurableFiles.backupOf(file)
-        parse(file)?.let { return it }
+        parse(file, "file")?.let { return it }
         if (!file.exists()) {
             // Never saved, or a power cut between the two renames of a write: the backup is the last good version.
-            return parse(backup)?.also { loadProblem = "Settings restored from the backup." } ?: AppSettings()
+            return parse(backup, "backup")?.also { problem = { Say.Settings.restored() } } ?: AppSettings()
         }
-        val fromBackup = parse(backup)
+        val fromBackup = parse(backup, "backup")
         val corrupt = File(file.parentFile, file.name + ".corrupt")
         corrupt.delete()
         if (!file.renameTo(corrupt)) file.copyTo(corrupt, overwrite = true)
         if (fromBackup != null) {
-            loadProblem = "The settings file was damaged; the previous version was restored."
+            problem = { Say.Settings.repaired() }
+            // The backup is still read at the next start if this fails.
             runCatching { DurableFiles.write(file, backup.readBytes(), keepBackup = false) }
+                .onFailure { warn("The settings file could not be repaired from the backup (${it.javaClass.name})") }
             return fromBackup
         }
-        loadProblem = "The settings file was damaged and has been kept as ${corrupt.name}; defaults are used."
+        val kept = corrupt.name
+        problem = { Say.Settings.kept(kept) }
         return AppSettings()
+    }
+
+    private companion object {
+        const val TAG = "Settings"
     }
 }
 

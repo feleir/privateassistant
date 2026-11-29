@@ -65,7 +65,7 @@ class TypedRequestTest {
         for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
-        // The owner's home: a room "Bedroom" and a scene they named "beedrom", first in the scene row.
+        // As in nlu/data/near-names-quirks.json: a room "Bedroom" and a scene spelled "beedrom", first in the scene row.
         val lights = FakeDriver(
             "casambi",
             listOf(

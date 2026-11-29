@@ -96,6 +96,7 @@ class AppGraphHygieneTest {
         assertFalse(line, "off]" in line || "\"off\"" in line)
     }
 
+    /** Once by the failure's type (SettingsStore), once as the fixed sentence (AppGraph at start): never the contents. */
     @Test
     fun aDamagedSettingsFileIsLoggedOnceWithoutItsContents() {
         File(app.filesDir, "settings.json").writeText("{\"home\": {\"locationName\": \"Calle Secreta 12\"")
@@ -104,10 +105,11 @@ class AppGraphHygieneTest {
         try {
             idle()
             val lines = ShadowLog.getLogsForTag("Settings")
-            assertEquals(lines.toString(), 1, lines.size)
-            assertEquals(Log.WARN, lines.single().type)
-            assertEquals(second.settings.loadProblem, lines.single().msg)
-            assertFalse("Calle Secreta" in lines.single().msg)
+            assertEquals(lines.toString(), 2, lines.size)
+            assertTrue(lines.all { it.type == Log.WARN })
+            assertEquals(1, lines.count { "kotlinx.serialization" in it.msg })
+            assertEquals(1, lines.count { it.msg == second.settings.loadProblem })
+            assertFalse(lines.any { "Calle Secreta" in it.msg })
         } finally {
             second.scope.cancel()
         }

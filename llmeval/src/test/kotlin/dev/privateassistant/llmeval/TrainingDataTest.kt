@@ -260,9 +260,10 @@ class TrainingDataTest {
     }
 
     /**
-     * Data v5: homes with a light group and room named like the TV (the owner's "TV"). Only "the TV lights", "the
-     * lights in the TV room" and the like are the group; "the TV" alone is the TV; the scene of that name is said with
-     * "scene" or "mode". No other wording says the name bare for a light ("turn off the tv" must never be lights).
+     * Data v5: homes with a light group and room named like the TV (as in nlu/data/tv-names-quirks.json). Only "the TV
+     * lights", "the lights in the TV room" and the like are the group; "the TV" alone is the TV; the scene of that name
+     * is said with "scene" or "mode". No other wording says the name bare for a light ("turn off the tv" must never be
+     * lights).
      */
     @Test
     fun lightsNamedLikeTheTvAreSaidWithALightWordAndTheTvAloneIsTheTv() {

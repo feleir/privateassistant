@@ -541,7 +541,10 @@ Face (`rhasspy/piper-voices`, revision `b4e358ffcb` of 30 October 2026, which ma
   for short phrases ("Pause.", "Movie night."): 15–18 of 24 commands and 9 of 12 same-breath cases in three Mac runs,
   against 24 and 10 with Lessac. The bars are 12 of 24 and 8 of 12, still far above what a broken model scores.
 - **Loudness.** Cori is quieter than Lessac (peaks 0.15–0.35 against 0.7), so natural speech is scaled to one peak
-  level before playing (`levelled`, at most four times louder).
+  level before playing (`levelled`, at most four times louder). An answer spoken in parts while it is written (a
+  lookup) shares one gain across its parts (`AnswerLevel`), set by the loudest part so far, rather than scaling each
+  part to the peak on its own: a quiet sentence stays as much quieter than its neighbours as it is in the same answer
+  spoken whole, and no part goes over the peak.
 - **Upstream has moved on.** The Hugging Face card for `en_GB/cori/medium` now describes a retrained model (Hi-Fi TTS,
   CC BY 4.0, Piper 1.5). The app keeps the earlier public-domain model, pinned by SHA-256 in `ModelCatalog` and
   `app/build.gradle.kts`. Read the archive's own `MODEL_CARD` before changing either.

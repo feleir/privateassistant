@@ -151,8 +151,8 @@ Checked on 29 November 2026 in the code and in the data files themselves:
   judgements. 0 hits for the owner's home's names or account name.
 - **What the owner's home did contribute** is a *pattern*, not data: the owner's group, room and scene named "TV"
   next to the TV led to the `tv_named_lights` / `tv_alone` kinds (random names such as "TV" or "Telly") and the
-  `DEVICE_NAMES` list. The owner's actual layout is only in two evaluation files, `nlu/data/tv-names-home.json` and
-  `nlu/data/near-names-home.json`, which are held out of every training set.
+  `DEVICE_NAMES` list. Two evaluation files keep that layout's quirks and nothing identifying,
+  `nlu/data/tv-names-quirks.json` and `nlu/data/near-names-quirks.json`, and are held out of every training set.
 - **Model files:** no local path or account name in the `.litertlm`, the GGUFs, `model.bin`, `intents.json` or the
   FunctionGemma checkpoint's config files. The script refuses any staged text file containing `/Users/` or `/home/`;
   that is why the data's `.counts.txt` files (they print the output path) and the checkpoint's `train_args.json` are
@@ -167,7 +167,7 @@ Checked on 29 November 2026 in the code and in the data files themselves:
 | Command model's generated data | No | (would be CC BY 3.0 for the CLINC150 part) | `nlu/train.sh` rebuilds it exactly, CLINC150 downloaded at a pinned revision |
 | Blind sets 1–5 (`evaluation/blind*/`) | **No, not on Hugging Face** | (in git under the repository's Apache-2.0) | A Hugging Face dataset is crawled into future base models' pre-training, which would end their blindness for any future base. They are already readable in the git repository if it is public; that is enough for anyone checking our numbers |
 | Built-in and readable sets (`assistant/.../eval/templates.json`, `nlu/data/*-test.json`, `ReplyCases`) | No separate upload | Apache-2.0, in git | Not blind; they come with the code |
-| `nlu/data/tv-names-home.json`, `near-names-home.json` | **Never on Hugging Face** | | They describe the owner's own home (light names, groups, a scene spelled "beedrom", the TV's apps). They are in git; whether they stay in a public repository is the owner's call (open question 4) |
+| `nlu/data/tv-names-quirks.json`, `near-names-quirks.json` | No separate upload | Apache-2.0, in git | Anonymised on the owner's answer to open question 4 (29 November 2026): a home with a real report's quirks (generic light names, a room "Bedroom" and a scene spelled "beedrom", "TV" as a light group, a scene and the TV, four common TV apps), no dates, brands or descriptions of the owner's home. Not blind; they come with the code |
 
 ## 7. Should the app download from Hugging Face?
 
@@ -241,8 +241,9 @@ The change, not made here:
 2. **Account or organisation**, and its name (`<hf-user>`).
 3. **The talker's Q4_K_M and Q5_K_M files:** publish them beside Q8_0 (prepared that way; they are useful on other
    devices) or Q8_0 only?
-4. **`tv-names-home.json` and `near-names-home.json`** describe your home; keep them in the public git repository, or
-   replace them with an invented home of the same shape?
+4. ~~**`tv-names-home.json` and `near-names-home.json`** describe your home; keep them in the public git repository,
+   or replace them with an invented home of the same shape?~~ Answered (29 November 2026): anonymise. They are now
+   `tv-names-quirks.json` and `near-names-quirks.json`, with the quirks the tests need and nothing identifying.
 5. **FunctionGemma's transformers checkpoint** (1.07 GB float32): publish it too, as its own repository?
 6. **The FunctionGemma training data** as a dataset (Apache-2.0)? The talker's data (CC BY-SA 4.0) later?
 7. **The repository's own URL** in the cards (the `<repo-url>` placeholder): the GitHub repository, if it is public.

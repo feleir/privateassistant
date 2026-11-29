@@ -81,8 +81,8 @@ live where the code loads them:
 | Built-in cases: every tool's phrasings, kitchen, food safety, "except" lists, acknowledgements | `assistant/src/main/resources/eval/templates.json` | 604 cases | `./gradlew :assistant:eval`, `llmeval` (default) |
 | Hand-written command-model test | `nlu/data/handwritten-test.json` | 137 templates (258 cases) | `:assistant:eval` |
 | Ask and nothing | `nlu/data/ask-nothing-test.json` | 55 templates (99 cases) | `:assistant:eval` |
-| A room beats a scene with a close name ("beedrom") | `nlu/data/near-names-test.json` + `near-names-home.json` | 8 | `OwnerHomeTest`, `evalBlind` |
-| Lights and scenes named like the TV | `nlu/data/tv-names-test.json` + `tv-names-home.json` | 27 | `TvNamedLightsTest`, `evalBlind` |
+| A room beats a scene with a close name ("beedrom") | `nlu/data/near-names-test.json` + `near-names-quirks.json` | 8 | `NearNamesTest`, `evalBlind` |
+| Lights and scenes named like the TV | `nlu/data/tv-names-test.json` + `tv-names-quirks.json` | 27 | `TvNamedLightsTest`, `evalBlind` |
 | Remarks that must do nothing (dev list for iteration 13) | `nlu/data/remarks-dev.json` | 50 | `evalBlind` |
 | Command-model dev sentences (used to choose settings, so not a test) | `nlu/data/dev.txt` | 258 lines | `nlu/train` |
 | Reply-writer cases (the talker's replies) | `assistant/src/test/resources/reply/cases.json` (`ReplyCases.kt`) | 125 | `llmeval --writer`, `LlamaEngineBenchmark#replies` |
