@@ -1,0 +1,12 @@
+# The wake-word lab's KWS venv (~/.cache/privateassistant-wake-venv): sherpa-onnx's keyword spotter and the accented
+# synthetic voices (docs/WAKE-WORD.md, "Reproducing"). `uv pip freeze` of that venv, on arm64 macOS with Python
+# 3.12.15. Install: `VIRTUAL_ENV=~/.cache/privateassistant-wake-venv uv pip install -r voice-lab/requirements-kws.txt`.
+cffi==2.1.1
+numpy==2.5.5
+pycparser==3.12
+scipy==1.18.1
+sentencepiece==0.2.3
+sherpa-onnx==1.13.8
+sherpa-onnx-core==1.13.8
+soundfile==0.14.0
+typing-extensions==4.16.0
