@@ -22,7 +22,6 @@ import dev.privateassistant.assistant.SerialRunner
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,27 +61,6 @@ class LiteRtLlmEngine(
     private val outputTokens: Int = LiteRtSettings.COMMAND_TIER_OUTPUT_TOKENS,
     private val tag: String = TAG,
 ) : ManagedEngine {
-    /**
-     * The arguments AppGraph's call still passes, which now have one allowed value each: the CPU, no idle unload,
-     * and a prompt that replaces the processed one. Remove this once AppGraph calls the primary constructor.
-     */
-    @Deprecated("The command tier's engine has no GPU, idle unload or chat prompt", ReplaceWith("LiteRtLlmEngine(modelFile, cacheDir, contextTokens, outputTokens, tag)"))
-    constructor(
-        modelFile: () -> File?,
-        cacheDir: File,
-        useGpu: () -> Boolean,
-        @Suppress("UNUSED_PARAMETER") scope: CoroutineScope,
-        idleUnloadMillis: Long?,
-        contextTokens: Int,
-        outputTokens: Int,
-        tag: String,
-        shortPromptIsChat: Boolean,
-    ) : this(modelFile, cacheDir, contextTokens, outputTokens, tag) {
-        require(!useGpu()) { "The command tier runs on the CPU only" }
-        require(idleUnloadMillis == null) { "The command tier is never released for idleness" }
-        require(!shortPromptIsChat) { "The command tier's short prompt is its instructions" }
-    }
-
     private val runner = SerialRunner("language-model")
 
     // Touched only on the runner's thread.

@@ -269,15 +269,9 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         modelFile = { models.path(packModels.commandTier).takeIf { models.isReady(packModels.commandTier) } },
         // Its 273 MB weight cache in the no-backup folder, which Android does not clear (a rebuild peaks at ~1 GB).
         cacheDir = LiteRtCache.dir(context.noBackupFilesDir),
-        // Measured on the CPU only.
-        useGpu = { false },
-        scope = scope,
-        idleUnloadMillis = null,
-        contextTokens = 1024,
-        outputTokens = 128,
+        // CPU only, never released for idleness, 1,024-token context and 128-token answers: the engine's defaults
+        // (LiteRtSettings). Its short prompt is its instructions: a renamed light replaces the processed ones.
         tag = "CommandTier",
-        // Its short prompt is its instructions: a renamed light replaces the processed ones.
-        shortPromptIsChat = false,
     )
 
     /**
