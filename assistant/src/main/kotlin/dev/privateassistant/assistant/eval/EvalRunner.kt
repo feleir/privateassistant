@@ -262,7 +262,7 @@ class EvalRunner(
             val gotEffects = effects()
             val gotInfo = infoCalls.toList()
 
-            val madeCalls = reply.actions.map { it.first }
+            val madeCalls = reply.actions.map { (call, _) -> call }
             val passed = when {
                 case.expectRestored -> restored()
                 // An acknowledgement: nothing done and nothing looked up, a reply said.
@@ -283,7 +283,7 @@ class EvalRunner(
                 gotEffects = gotEffects,
                 gotInfo = gotInfo,
                 acceptableEffects = acceptable.map { it.effects },
-                calls = reply.actions.map { it.first },
+                calls = reply.actions.map { (call, _) -> call },
                 outcome = reply.outcome,
             )
         }

@@ -72,7 +72,7 @@ class RecordingEngine(private val inner: LlmEngine, private val variant: PromptV
             }
 
             override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn =
-                record(log, "tool", results.joinToString("; ") { "${it.first.name}: ${it.second.message}" }) { session.sendToolResults(results) }
+                record(log, "tool", results.joinToString("; ") { (call, result) -> "${call.name}: ${result.message}" }) { session.sendToolResults(results) }
 
             override fun close() = session.close()
         }

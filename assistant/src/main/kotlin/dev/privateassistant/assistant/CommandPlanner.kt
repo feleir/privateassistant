@@ -1,5 +1,7 @@
 package dev.privateassistant.assistant
 
+import dev.privateassistant.assistant.IntentTable.Special
+import dev.privateassistant.assistant.IntentTable.TargetKind
 import dev.privateassistant.core.ClockWords
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
@@ -69,29 +71,31 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         val row = table.intents[reading.intent] ?: return Plan.Model("no row for ${reading.intent}")
         val lastLights = last?.takeIf { it.name == LightsTool.NAME }
         when (row.special) {
-            "model" -> return Plan.Model(reading.intent)
-            "undo" -> return if (reading.slots.keys.any { it !in MARKERS }) Plan.Model("undo with slots") else Plan.Undo
-            "nothing" -> return Plan.Decline(row.reply?.let(::spoken) ?: DECLINE)
-            "ask" -> return Plan.Ask(row.reply?.let(::spoken) ?: VAGUE)
+            Special.MODEL -> return Plan.Model(reading.intent)
+            Special.UNDO -> return if (reading.slots.keys.any { it !in MARKERS }) Plan.Model("undo with slots") else Plan.Undo
+            Special.NOTHING -> return Plan.Decline(row.reply?.let(::spoken) ?: DECLINE)
+            Special.ASK -> return Plan.Ask(row.reply?.let(::spoken) ?: VAGUE)
             // "No, the other one": the last change was wrong, and which one was meant is unknown.
-            "correct_other" -> return when {
+            Special.CORRECT_OTHER -> return when {
                 pending != null -> Plan.Ask(WHICH, pending)
                 lastLights != null -> Plan.Ask(WHICH, withoutTarget(lastLights), undoFirst = true)
                 else -> Plan.Model("nothing to correct")
             }
             // "Not that much": half the last brightness change, taken back.
-            "correct_less" -> {
+            Special.CORRECT_LESS -> {
                 val step = lastLights?.args?.int("brightness_change")?.takeIf { abs(it) >= 2 } ?: return Plan.Model("no change to reduce")
                 return Plan.Call(ToolCall(LightsTool.NAME, JsonObject(lastLights.args + ("brightness_change" to JsonPrimitive(-step / 2)))))
             }
+            // These need the row's slots read first: handled below, after the checks every tool row has.
+            Special.REPEAT_WITH_TARGET, Special.CORRECT_TARGET, null -> Unit
         }
         // The model marked words as naming the TV inside a lights request ("set the TV lights to 30 percent" read as
         // device "tv", target "lights"): its target is then not the whole name, so it must not become every light.
-        if (row.target == "lights" && reading.slots.keys.any { it in MARKERS }) return Plan.Model("the TV marked in a lights request")
+        if (row.target == TargetKind.LIGHTS && reading.slots.keys.any { it in MARKERS }) return Plan.Model("the TV marked in a lights request")
         val slots = reading.slots.filterKeys { it !in MARKERS }
         val used = row.slots.keys + if (row.target != null) setOf("target") else emptySet()
         slots.keys.firstOrNull { it !in used }?.let { return Plan.Model("unused slot $it") }
-        if (row.needs != null && devices.none { it.kind.name == row.needs }) return Plan.Model("no ${row.needs}")
+        if (row.needs != null && devices.none { it.kind == row.needs }) return Plan.Model("no ${row.needs}")
 
         val args = LinkedHashMap<String, JsonElement>(row.args)
         for ((name, rule) in row.slots) {
@@ -105,24 +109,24 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
             if (rule.arg != null && converted != SKIP) args[rule.arg] = converted
         }
 
-        if (row.special == "repeat_with_target" || row.special == "correct_target") {
+        if (row.special == Special.REPEAT_WITH_TARGET || row.special == Special.CORRECT_TARGET) {
             // "And the bedroom?" repeats the last lights call (or completes the question just asked)
             // with a new target; "I meant the bedroom" does the same after taking the last one back.
             val target = slots["target"] ?: return Plan.Model("no target")
             val base = pending ?: lastLights ?: return when {
                 last != null || talking -> Plan.Model("nothing to repeat")
-                row.special == "repeat_with_target" -> Plan.Ask(Say.Planner.whatWith(target.trim()))
+                row.special == Special.REPEAT_WITH_TARGET -> Plan.Ask(Say.Planner.whatWith(target.trim()))
                 else -> Plan.Model("nothing to correct")
             }
             val call = ToolCall(LightsTool.NAME, JsonObject(withoutTarget(base).args + args))
             return when (val t = lightsTarget(target, devices, orScene = false, pending = call)) {
-                is Target.Use -> Plan.Call(withTarget(call, t.target), undoFirst = row.special == "correct_target" && pending == null)
+                is Target.Use -> Plan.Call(withTarget(call, t.target), undoFirst = row.special == Special.CORRECT_TARGET && pending == null)
                 is Target.Instead -> t.plan
             }
         }
 
         val tool = row.tool ?: return Plan.Model("row without tool")
-        if (row.target == "lights") {
+        if (row.target == TargetKind.LIGHTS) {
             val target = slots["target"]
             val call = ToolCall(tool, JsonObject(args))
             if (target != null) {

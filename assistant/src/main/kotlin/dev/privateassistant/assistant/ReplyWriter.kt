@@ -215,7 +215,7 @@ object ReplyGuard {
         val out = ArrayList<String>()
         val text = reply.trim()
         if (text.isEmpty()) return listOf("empty")
-        if ('\n' in text || Regex("[*#`|]|^\\s*[-•]\\s|^\\s*\\d+[.)]\\s").containsMatchIn(text)) out += "list or markdown"
+        if ('\n' in text || LIST_OR_MARKDOWN.containsMatchIn(text)) out += "list or markdown"
 
         val words = words(text)
         if (words.size > maxWords) out += "too long: ${words.size} words"
@@ -226,7 +226,8 @@ object ReplyGuard {
         val sourceWords = words(source).map(::norm).toSet()
         val sourceNumbers = numbers(source)
 
-        val invented = numbers(text) - sourceNumbers
+        val replyNumbers = numbers(text)
+        val invented = replyNumbers - sourceNumbers
         if (invented.isNotEmpty()) out += "number not in the input: ${invented.sorted().joinToString()}"
 
         for (sentence in sentences) {
@@ -283,10 +284,10 @@ object ReplyGuard {
         }
         // A lookup's numbers are its content: "You have 3 alarms: 6:30 tomorrow, 8:00 on Saturday…" must keep its times.
         // Digits only (a count in words may go), and not the ":00" of a whole hour.
-        val dropped = input.steps.flatMap { step -> Regex("\\d+").findAll(step.message.replace(":00", "")).map { it.value.trimStart('0').ifEmpty { "0" }.toLong() }.toList() }.toSet() - numbers(text)
+        val dropped = input.steps.flatMap { step -> DIGITS.findAll(step.message.replace(":00", "")).map { it.value.trimStart('0').ifEmpty { "0" }.toLong() }.toList() }.toSet() - replyNumbers
         if (dropped.isNotEmpty()) out += "drops a number: ${dropped.sorted().joinToString()}"
         // Quoted words are a name or the user's own words: they must be in the input (Gemma 3 1B: a light "named "sno."").
-        for (q in Regex("[\"“]([^\"”]+)[\"”]").findAll(text)) {
+        for (q in QUOTED.findAll(text)) {
             val quoted = words(q.groupValues[1]).joinToString(" ") { norm(it) }
             if (quoted.isNotEmpty() && " $quoted " !in sourceLower) out += "quotes something not in the input: ${q.groupValues[1].trim()}"
         }
@@ -295,30 +296,27 @@ object ReplyGuard {
             val keys = keyTokens(step.message)
             if (keys.isEmpty()) continue
             val mentioned = keys.any { k -> words.any { w -> same(norm(w), k) } } ||
-                numbers(step.message).let { it.isNotEmpty() && it.any { n -> n in numbers(text) } }
+                numbers(step.message).let { it.isNotEmpty() && it.any { n -> n in replyNumbers } }
             if (!mentioned) out += "a result is not mentioned: ${step.message.trim()}"
         }
         // A short confirmation ("Upstairs off.", "Floor Lamp on.") must keep both its names and its state, so that
         // "Upstairs off. Downstairs on." cannot become "Upstairs and downstairs are on."
-        run {
-            for (step in input.steps) {
-                val ws = words(step.message)
-                if (ws.size > 4) continue
-                val required = ws.filter { it.first().isUpperCase() || norm(it) == on || norm(it) == off }.map(::norm).filter { it !in g.common || it == on || it == off }
-                val missing = required.filterNot { k -> replyNorm.any { same(it, k) } }
-                if (missing.isNotEmpty()) out += "a result is not kept whole: ${step.message.trim()}"
-            }
-            // Two short confirmations with opposite states: each name must be in a sentence part with its own state.
-            val joins = g.words.joins.joinToString("") { "|\\b${Regex.escape(it)}\\b" }
-            val parts = text.split(Regex("[.!?;,]$joins")).map { p -> words(p).map(::norm) }
-            for (step in input.steps) {
-                val ws = words(step.message).map(::norm)
-                if (ws.size > 4) continue
-                val state = ws.lastOrNull()?.takeIf { it == on || it == off } ?: continue
-                val name = ws.dropLast(1).firstOrNull() ?: continue
-                val other = if (state == on) off else on
-                if (parts.any { p -> p.any { same(it, name) } && other in p && state !in p }) out += "a state is swapped: ${step.message.trim()}"
-            }
+        for (step in input.steps) {
+            val ws = words(step.message)
+            if (ws.size > 4) continue
+            val required = ws.filter { it.first().isUpperCase() || norm(it) == on || norm(it) == off }.map(::norm).filter { it !in g.common || it == on || it == off }
+            val missing = required.filterNot { k -> replyNorm.any { same(it, k) } }
+            if (missing.isNotEmpty()) out += "a result is not kept whole: ${step.message.trim()}"
+        }
+        // Two short confirmations with opposite states: each name must be in a sentence part with its own state.
+        val parts = text.split(g.partBreak).map { p -> words(p).map(::norm) }
+        for (step in input.steps) {
+            val ws = words(step.message).map(::norm)
+            if (ws.size > 4) continue
+            val state = ws.lastOrNull()?.takeIf { it == on || it == off } ?: continue
+            val name = ws.dropLast(1).firstOrNull() ?: continue
+            val other = if (state == on) off else on
+            if (parts.any { p -> p.any { same(it, name) } && other in p && state !in p }) out += "a state is swapped: ${step.message.trim()}"
         }
         return out.distinct()
     }
@@ -327,10 +325,10 @@ object ReplyGuard {
 
     /** Words as written: letters, digits and apostrophes (a time like 7:30 gives "7" and "30"). */
     fun words(text: String): List<String> =
-        Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’]*").findAll(text).map { it.value.trimEnd('\'', '’') }.toList()
+        WORD.findAll(text).map { it.value.trimEnd('\'', '’') }.toList()
 
     fun sentences(text: String): List<String> =
-        text.replace(Regex("(?i)\\b([ap])\\.m\\."), "$1m").split(Regex("(?<=[.!?])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+        text.replace(AM_PM, "$1m").split(SENTENCE_BREAK).map { it.trim() }.filter { it.isNotEmpty() }
 
     /**
      * Every number the text states, as values: digits ("10", "7:30" → 7 and 30, "50%"), number words
@@ -338,7 +336,7 @@ object ReplyGuard {
      */
     fun numbers(text: String): Set<Long> {
         val out = HashSet<Long>()
-        Regex("\\d+").findAll(text).forEach { m -> m.value.trimStart('0').ifEmpty { "0" }.toLongOrNull()?.let(out::add) }
+        DIGITS.findAll(text).forEach { m -> m.value.trimStart('0').ifEmpty { "0" }.toLongOrNull()?.let(out::add) }
         val g = tables
         var pending: Long? = null
         for (w in words(text.replace('-', ' ')).map { it.lowercase() }) {
@@ -388,8 +386,18 @@ object ReplyGuard {
         val onFollowers: Set<String> = words.onFollowers.toSet()
         val common: Set<String> = words.common.toSet()
         val stop: Set<String> = words.stop.toSet()
+
+        /** Where a reply's sentence parts break: punctuation, or a joining word ("and", "but") of the pack. */
+        val partBreak = Regex("[.!?;,]" + words.joins.joinToString("") { "|\\b${Regex.escape(it)}\\b" })
         val source: Words = all
     }
+
+    private val LIST_OR_MARKDOWN = Regex("[*#`|]|^\\s*[-•]\\s|^\\s*\\d+[.)]\\s")
+    private val DIGITS = Regex("\\d+")
+    private val QUOTED = Regex("[\"“]([^\"”]+)[\"”]")
+    private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’]*")
+    private val AM_PM = Regex("(?i)\\b([ap])\\.m\\.")
+    private val SENTENCE_BREAK = Regex("(?<=[.!?])\\s+")
 
     @Volatile private var cached: Tables? = null
 

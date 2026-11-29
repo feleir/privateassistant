@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
 
 /** What running a routine did. [summary] is one short sentence to speak. */
 data class RoutineRun(val routine: Routine, val results: List<Pair<RoutineStep, ToolResult>>, val summary: String) {
-    val ok: Boolean get() = results.isNotEmpty() && results.all { it.second.ok }
-    val anyOk: Boolean get() = results.any { it.second.ok }
+    val ok: Boolean get() = results.isNotEmpty() && results.all { (_, result) -> result.ok }
+    val anyOk: Boolean get() = results.any { (_, result) -> result.ok }
 }
 
 /** A light and its brightness now, in percent; null when it is off or its state is not known. */
@@ -248,14 +248,14 @@ class RoutineEngine(
         fun summarize(routine: Routine, results: List<Pair<RoutineStep, ToolResult>>): String {
             if (results.isEmpty()) return Say.Routine.noSteps(routine.name)
             // Steps for devices this home doesn't have are skipped silently.
-            val relevant = results.filterNot { it.second.notApplicable }
+            val relevant = results.filterNot { (_, result) -> result.notApplicable }
             if (relevant.isEmpty()) return Say.Routine.done(routine.name)
             return summarizeRelevant(routine, relevant)
         }
 
         private fun summarizeRelevant(routine: Routine, results: List<Pair<RoutineStep, ToolResult>>): String {
-            val failed = results.filter { !it.second.ok }.map { it.second.message.trim() }.distinct()
-            val worked = results.filter { it.second.ok }.map { it.second.message.trim() }
+            val failed = results.filter { (_, result) -> !result.ok }.map { (_, result) -> result.message.trim() }.distinct()
+            val worked = results.filter { (_, result) -> result.ok }.map { (_, result) -> result.message.trim() }
             return when {
                 failed.isEmpty() && results.size == 1 -> worked.single()
                 failed.isEmpty() && results.size <= SAY_EACH_UP_TO -> Say.Routine.steps(routine.name, worked.joinToString(", ") { clause(it) })
@@ -303,8 +303,7 @@ class RunRoutineTool(private val engine: RoutineEngine, private val routines: ()
     override val spec: ToolSpec
         get() = ToolSpec(
             NAME,
-            "Run one of the household's routines, a saved list of actions such as Goodnight." +
-                routines().takeIf { it.isNotEmpty() }?.let { list -> " Routines: " + list.joinToString(", ") { it.name } + "." }.orEmpty(),
+            "Run one of the household's routines, a saved list of actions such as Goodnight." + describe(routines().map { it.name }),
             schema { string("name", "Name of the routine.", required = true) },
         )
 
@@ -317,5 +316,45 @@ class RunRoutineTool(private val engine: RoutineEngine, private val routines: ()
 
     companion object {
         const val NAME = "run_routine"
+
+        /**
+         * The label before the household's routine names, in this tool's description and in the short prompt's routine
+         * line ([describe], [namesIn]; `CompactFormat.Labels.ROUTINES` is this). The same in every language: FunctionGemma
+         * was trained on it, so a changed label needs a new fine-tune.
+         */
+        const val ROUTINES_LABEL = "Routines:"
+
+        /**
+         * The end of this tool's description that names [names]: " Routines: Goodnight, Good morning.", or "" for none.
+         * A `,` or `\` inside a name is written `\,` or `\\`, so that [namesIn] gives the same names back; a name without
+         * either is written as it is.
+         */
+        fun describe(names: List<String>): String =
+            if (names.isEmpty()) "" else " $ROUTINES_LABEL " + names.joinToString(", ") { escape(it) } + "."
+
+        /**
+         * The routine names [describe] wrote into [description] (owner's data, not parsing a request): the text after
+         * "Routines: ", without its final ".", split at each `,` that is not escaped, trimmed, empty ones dropped.
+         */
+        fun namesIn(description: String): List<String> {
+            if ("$ROUTINES_LABEL " !in description) return emptyList()
+            val list = description.substringAfter("$ROUTINES_LABEL ").trim().removeSuffix(".")
+            val names = ArrayList<String>()
+            val name = StringBuilder()
+            var i = 0
+            while (i < list.length) {
+                val c = list[i]
+                when {
+                    c == '\\' && i + 1 < list.length -> { name.append(list[i + 1]); i++ }
+                    c == ',' -> { names += name.toString(); name.clear() }
+                    else -> name.append(c)
+                }
+                i++
+            }
+            names += name.toString()
+            return names.map { it.trim() }.filter { it.isNotEmpty() }
+        }
+
+        private fun escape(name: String): String = name.replace("\\", "\\\\").replace(",", "\\,")
     }
 }

@@ -29,6 +29,18 @@ class RoutinesTest {
     private val noSun: (LocalDate) -> SunTimes? = { null }
 
     @Test
+    fun routineNamesSurviveTheToolDescriptionEvenWithACommaOrABackslash() {
+        val names = listOf("Goodnight", "Lights, then music", "Back\\slash", "Trailing,", "Mr. T.")
+        val description = "Run one of the household's routines." + RunRoutineTool.describe(names)
+        assertEquals(names, RunRoutineTool.namesIn(description))
+        // A name with neither is written as it is, so the description of an ordinary home is the same as before.
+        assertEquals(" Routines: Goodnight, Good morning.", RunRoutineTool.describe(listOf("Goodnight", "Good morning")))
+        assertEquals(" Routines: Lights\\, then music.", RunRoutineTool.describe(listOf("Lights, then music")))
+        assertEquals("", RunRoutineTool.describe(emptyList()))
+        assertEquals(emptyList(), RunRoutineTool.namesIn("Run one of the household's routines, a saved list of actions such as Goodnight."))
+    }
+
+    @Test
     fun routinesSurviveAJsonRoundTrip() {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         val all = BuiltInRoutines.defaults() + Routine(

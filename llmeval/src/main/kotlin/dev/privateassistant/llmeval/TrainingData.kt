@@ -1437,9 +1437,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
     }
 
     private fun spoken(results: List<Pair<ToolCall, ToolResult>>): String {
-        val failed = results.filter { !it.second.ok }
-        if (failed.isNotEmpty()) return ph.sorry(failed.first().second.message)
-        return results.joinToString(" ") { it.second.message }
+        results.firstOrNull { (_, result) -> !result.ok }?.let { (_, failed) -> return ph.sorry(failed.message) }
+        return results.joinToString(" ") { (_, result) -> result.message }
     }
 
     companion object {

@@ -44,10 +44,12 @@ class CompactEngine(
         private set
 
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
-        val names = systemPrompt.lines().filter { line -> CompactFormat.NAME_LINES.any { line.startsWith(it) } }.joinToString("\n")
         specs = tools
         val prompt = when (style) {
-            Style.FULL -> CompactCalls.instructions(tools, names)
+            Style.FULL -> {
+                val names = systemPrompt.lines().filter { line -> CompactFormat.NAME_LINES.any { line.startsWith(it) } }.joinToString("\n")
+                CompactCalls.instructions(tools, names)
+            }
             Style.SHORT -> CompactFormat.shortPrompt(systemPrompt, tools)
         }
         val commands = inner.newSession(prompt, emptyList(), history)
@@ -90,7 +92,7 @@ class CompactEngine(
 
         // Lookups (weather, time, status) and failures: the tool's sentence is the answer.
         override suspend fun sendToolResults(results: List<Pair<ToolCall, ToolResult>>): LlmTurn =
-            LlmTurn(results.joinToString(" ") { it.second.message })
+            LlmTurn(results.joinToString(" ") { (_, result) -> result.message })
 
         override fun close() {
             open?.close()

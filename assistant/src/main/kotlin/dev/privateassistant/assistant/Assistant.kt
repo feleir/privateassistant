@@ -85,8 +85,8 @@ data class AssistantReply(
      * (FunctionGemma, AssistantLanguageModel.Tier), so it is there for the log's format.
      */
     fun logLine(millis: Long, tier: String? = null): String {
-        val tools = actions.map { it.first.name }.ifEmpty { listOf("none") }.joinToString(",")
-        val failed = actions.count { !it.second.ok }
+        val tools = actions.map { (call, _) -> call.name }.ifEmpty { listOf("none") }.joinToString(",")
+        val failed = actions.count { (_, result) -> !result.ok }
         val who = if (tier != null && source == Source.LANGUAGE_MODEL) "${source.label} ($tier)" else source.label
         return "Request: $who, ${outcome.name.lowercase()}, tools $tools" +
             (if (failed > 0) " ($failed failed)" else "") + ", $millis ms"
@@ -374,10 +374,10 @@ class Assistant(
                         call to tracker.invoke(call)
                     }
                 }
-                if (results.any { tools.isUntrusted(it.first.name) }) {
+                if (results.any { (call, _) -> tools.isUntrusted(call.name) }) {
                     // Text from outside the home (news, place names) is spoken but never given back
                     // to the model: a hostile headline must not be able to steer it into acting.
-                    val spoken = results.joinToString(" ") { it.second.message }
+                    val spoken = results.joinToString(" ") { (_, result) -> result.message }
                     return AssistantReply(tidy(spoken), AssistantReply.Route.MODEL, tracker.actions.toList())
                 }
                 if (writes(results)) {
@@ -388,7 +388,7 @@ class Assistant(
                 if (skipReplyAfterActions && results.all { (call, result) -> result.ok && call.name in SELF_CONFIRMING }) {
                     // The tool's own confirmation is the answer; a failure, a veto or a lookup still
                     // goes back to the model so it can explain or interpret the result.
-                    return AssistantReply(tidy(results.joinToString(" ") { it.second.message }), AssistantReply.Route.MODEL, tracker.actions.toList())
+                    return AssistantReply(tidy(results.joinToString(" ") { (_, result) -> result.message }), AssistantReply.Route.MODEL, tracker.actions.toList())
                 }
                 currentCoroutineContext().ensureActive()
                 turn = session.sendToolResults(results)
@@ -396,7 +396,7 @@ class Assistant(
             }
             val answer = turn.text.trim().ifEmpty {
                 // The model acted but said nothing: fall back to what the tools reported.
-                tracker.actions.joinToString(" ") { it.second.message }.ifEmpty { Say.Assistant.notSure() }
+                tracker.actions.joinToString(" ") { (_, result) -> result.message }.ifEmpty { Say.Assistant.notSure() }
             }
             // A question back or a deliberate "nothing" from the model counts as the command model's would; once
             // something was done, the request is done.
@@ -415,7 +415,7 @@ class Assistant(
         }
         val results = checkNotNull(toWrite)
         currentCoroutineContext().ensureActive()
-        return AssistantReply(word(text, results, tidy(results.joinToString(" ") { it.second.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
+        return AssistantReply(word(text, results, tidy(results.joinToString(" ") { (_, result) -> result.message })), AssistantReply.Route.MODEL, tracker.actions.toList())
     }
 
     // ---- reply wording ---------------------------------------------------------
@@ -423,7 +423,7 @@ class Assistant(
     /** Whether [replyWriter] words these results: see its description. */
     private fun writes(steps: List<Pair<ToolCall, ToolResult>>): Boolean {
         if (replyWriter() == null || steps.isEmpty()) return false
-        if (steps.any { tools.isUntrusted(it.first.name) }) return false
+        if (steps.any { (call, _) -> tools.isUntrusted(call.name) }) return false
         val (call, result) = steps.singleOrNull() ?: return true
         return !(result.ok && call.name in SELF_CONFIRMING)
     }
@@ -482,7 +482,7 @@ class Assistant(
         }
         // A reply built from external text is not repeated to the model in later requests either.
         val answer = when {
-            tracker.untrusted -> readOutNote(tracker.actions.filter { tools.isUntrusted(it.first.name) }.map { it.first.name })
+            tracker.untrusted -> readOutNote(tracker.actions.filter { (call, _) -> tools.isUntrusted(call.name) }.map { (call, _) -> call.name })
             tracker.outside -> readOutNote(null)
             else -> reply.text
         }

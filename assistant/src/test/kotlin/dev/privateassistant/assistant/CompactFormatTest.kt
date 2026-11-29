@@ -11,6 +11,7 @@ import dev.privateassistant.core.ListTool
 import dev.privateassistant.core.NewsProvider
 import dev.privateassistant.core.NewsTool
 import dev.privateassistant.core.ReminderTool
+import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
@@ -131,6 +132,18 @@ class CompactFormatTest {
         assertTrue("Routines: Goodnight" in prompt, prompt)
         assertTrue("control_lights" !in prompt && "You are a home assistant" !in prompt)
         assertTrue(CompactEngine.isCommandPrompt(prompt))
+    }
+
+    @Test
+    fun routineNamesComeBackWholeEvenWithACommaAndTheShortPromptLineIsUnchanged() = runTest {
+        val names = listOf("Goodnight", "Lights, then music", "Back\\slash", "Mr. T.")
+        val routines = names.mapIndexed { i, name -> Routine("r$i", name) }
+        val tool = RunRoutineTool(RoutineEngine(backgroundScope) { ToolResult(true, "") }) { routines }
+        assertEquals(names, CompactFormat.routines(listOf(tool.spec)))
+        // The prompt line is the names joined with ", ", as FunctionGemma was trained on: the escape is only inside the description.
+        val prompt = CompactFormat.shortPrompt("Lights: Desk Lamp\n", listOf(tool.spec))
+        assertEquals(CompactFormat.SHORT_PROMPT_FIRST_LINE + "\nLights: Desk Lamp\nRoutines: Goodnight, Lights, then music, Back\\slash, Mr. T.\n", prompt)
+        assertEquals(emptyList(), CompactFormat.routines(listOf(RunRoutineTool(RoutineEngine(backgroundScope) { ToolResult(true, "") }) { emptyList() }.spec)))
     }
 }
 
