@@ -574,7 +574,7 @@ removing our playback, voice barge-in will rarely work, and "Only by the wake ph
 ## Speech robustness
 
 The changes for the owner's accent and the follow-up window ([SPEECH.md](SPEECH.md#robustness)). Unit tests: `HypothesesTest` and `ChooseHypothesisTest` (assistant), `AlternativesTest`,
-`PreRollTest`, `VoiceRestartTest` and `HeardLogTest` (app). With the TV on and the speech engine on "Android
+`VoiceRestartTest` and `HeardLogTest` (app), `PreRollTest` (voicepipeline). With the TV on and the speech engine on "Android
 on-device", keep a log running (`adb logcat -s Voice AndroidSpeech VoiceService Assistant AndroidRuntime`). None of
 its lines contains what was said.
 

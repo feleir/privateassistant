@@ -133,7 +133,7 @@ assistants don't fight over the microphone. More in [Privacy](#privacy).
 
 ### Modules
 
-`settings.gradle.kts` includes ten Gradle modules. Everything except `app` and `llamacpp` is plain JVM Kotlin, so it
+`settings.gradle.kts` includes eleven Gradle modules. Everything except `app` and `llamacpp` is plain JVM Kotlin, so it
 is tested off the tablet.
 
 | Module | What it is |
@@ -145,6 +145,7 @@ is tested off the tablet.
 | `androidtv` | Android TV Remote protocol v2 (pairing, keys, apps, state) and the read-only playback link over ADB (see `androidtv/NOTICE`) |
 | `samsungtv` | The Samsung TV's remote WebSocket (volume and mute keys) and UPnP RenderingControl (volume and mute state), and finding the TV by SSDP |
 | `llamacpp` | llama.cpp v1.1.0 as a JNI library (arm64, CPU) and `LlamaCppEngine`, which runs the talker |
+| `voicepipeline` | The voice loop's plain-Kotlin logic, used by `app` and `speechcheck`: listening sessions and the wake seed (`Listening.kt`), barge-in, the pre-roll, the tapped and cued takes, the wake catch-up pass, `MicRunner`. Package `dev.privateassistant.app.voice.pipeline` |
 | `app` | The Android app: launcher UI (Compose), first-run wizard, settings, the voice loop, the Bluetooth transport, the drivers (`CasambiController`, `TvController`, `SamsungSoundController`), the LiteRT-LM engine for FunctionGemma, model downloads (`ModelCatalog`, `ModelManager`), `AppGraph` (all wiring, no DI framework) |
 | `llmeval` | Desktop harness for the language models: scores a `.litertlm` or `.gguf` model the way the app uses it, and generates FunctionGemma's training data (`TrainingData.kt`) |
 | `speechcheck` | Runs the bundled speech models end to end on a desktop: the bundled voice speaks, and the wake word, voice detection and recogniser must understand it (Linux x86-64 only; skipped elsewhere) |
@@ -158,9 +159,10 @@ The Gradle dependencies (`project(...)` in each `build.gradle.kts`):
 
 - `assistant` → `core` (api), `nlu`
 - `llamacpp` → `assistant` (api)
-- `app` → `core`, `assistant`, `casambi`, `androidtv`, `samsungtv`, `llamacpp`
+- `voicepipeline` → `core`
+- `app` → `core`, `assistant`, `casambi`, `androidtv`, `samsungtv`, `llamacpp`, `voicepipeline`
 - `llmeval` → `assistant`
-- `speechcheck` → `core`, `assistant` (tests only)
+- `speechcheck` → `core`, `assistant`, `voicepipeline` (tests only)
 - `core`, `nlu`, `casambi`, `androidtv` and `samsungtv` depend on no other module.
 
 The diagram below shows **calls at run time**, not Gradle dependencies. A solid arrow is a call; a dotted one is
@@ -245,7 +247,7 @@ sequenceDiagram
 | Understanding | Command model, then FunctionGemma, then tools | `assistant/`, `app/.../llm/` | next section |
 | Reply | The tools' own sentences, or the talker's wording when switched on | `Assistant.word`, `ModelReplyWriter` | next section |
 | Speech | Piper voices through sherpa-onnx (Cori bundled; three optional downloads) or an offline Android voice; a looked-up answer is spoken sentence by sentence while the talker writes it | `voice/Speaker.kt`, `voice/SpokenVoice.kt`, `voice/SpeechQueue.kt` | |
-| Barge-in | Someone talking over it (by default), the wake phrase (stricter bar, louder than the tablet's own echo) or a tap stops the answer and listens | `voice/pipeline/BargeIn.kt` | Settings → Voice → Speech → Let me interrupt it, on by default. [docs/SPEECH.md](docs/SPEECH.md), "Interrupting the tablet" |
+| Barge-in | Someone talking over it (by default), the wake phrase (stricter bar, louder than the tablet's own echo) or a tap stops the answer and listens | `voicepipeline/.../BargeIn.kt` | Settings → Voice → Speech → Let me interrupt it, on by default. [docs/SPEECH.md](docs/SPEECH.md), "Interrupting the tablet" |
 | Follow-up | The microphone reopens after a spoken answer | `voice/FollowUp.kt` | 7 s window, 0.3 s echo pause, at most 4 follow-ups; "thanks" or anything the models decline ends the conversation quietly |
 
 Push-to-talk and typed requests (the **Type** button) take the same path from "Understanding" on.

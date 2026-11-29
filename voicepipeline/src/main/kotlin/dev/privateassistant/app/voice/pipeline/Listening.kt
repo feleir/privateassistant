@@ -1,7 +1,7 @@
 package dev.privateassistant.app.voice.pipeline
 
 // Plain Kotlin with no Android or speech-library types, so the desktop speech check (speechcheck/)
-// compiles and runs exactly this code against the bundled models.
+// runs exactly this code (the voicepipeline module) against the bundled models.
 
 import dev.privateassistant.core.Text
 

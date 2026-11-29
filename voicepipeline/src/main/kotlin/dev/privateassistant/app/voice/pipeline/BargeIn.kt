@@ -4,7 +4,7 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 // "Let me interrupt it" (Settings → Voice → Speech): speaking, or saying the wake phrase, while the tablet talks stops it
-// and starts listening. Plain Kotlin like the rest of this folder, so it is tested with synthetic audio (BargeInTest) and
+// and starts listening. Plain Kotlin like the rest of this module, so it is tested with synthetic audio (BargeInTest) and
 // can run in speechcheck. docs/SPEECH.md, "Interrupting the tablet", has the design and the measurements behind the numbers.
 
 /** Settings → Voice → Speech → "Let me interrupt it": what interrupts it by voice. A tap always does. Saved by [key]. */

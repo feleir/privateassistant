@@ -1,13 +1,5 @@
-package dev.privateassistant.speechcheck
+package dev.privateassistant.app.voice.pipeline
 
-import dev.privateassistant.app.voice.pipeline.AudioRing
-import dev.privateassistant.app.voice.pipeline.ListenResult
-import dev.privateassistant.app.voice.pipeline.ListeningSession
-import dev.privateassistant.app.voice.pipeline.MicRunner
-import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
-import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
-import dev.privateassistant.app.voice.pipeline.WakeHit
-import dev.privateassistant.app.voice.pipeline.WakeSeed
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
