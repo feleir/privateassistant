@@ -41,6 +41,7 @@ import dev.privateassistant.app.voice.wake.PersonalWake
 import dev.privateassistant.app.voice.wake.TeachUi
 import dev.privateassistant.app.voice.wake.WakeTeacher
 import dev.privateassistant.app.voice.wake.WakeTraining
+import dev.privateassistant.core.i18n.Say
 
 /**
  * Settings → Voice → Teach it your voice: the wake phrase said a number of times, then its last word alone and in a
@@ -239,18 +240,9 @@ private fun Big(text: String, size: Int, color: androidx.compose.ui.graphics.Col
     )
 }
 
-/**
- * What was learnt, in a sentence, for the page's top.
- * i18n 0.3: left literal, with its hand-made plural: TeachFlowTest calls it as a plain JVM test, without Android
- * resources. Moving it needs a Resources parameter (or a Robolectric test) and a change to that test.
- */
+/** What was learnt, in a sentence, for the page's top ([Say.Teach.taught]). */
 fun taughtSummary(p: PersonalWake): String {
     // Taught before the wider search (WakeKeywords.BEAM): its bars no longer fit, so it is not listened with.
-    if (!p.current) return "It was taught before the wake word was improved, so it listens for the standard phrase until you teach it again."
-    val ways = when (p.spellings) {
-        0 -> "it is tuned to your voice"
-        1 -> "it also listens for 1 more way you say it"
-        else -> "it also listens for ${p.spellings} more ways you say it"
-    }
-    return "Taught: it caught ${p.caught} of ${p.takes}, and $ways."
+    if (!p.current) return Say.Teach.taughtBefore()
+    return Say.Teach.taught(p.caught, p.takes, p.spellings)
 }

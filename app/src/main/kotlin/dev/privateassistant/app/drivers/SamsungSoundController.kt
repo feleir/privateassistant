@@ -82,9 +82,6 @@ class SamsungSoundController(
 ) {
     private val tokens = FileTokenStore(File(dir, "token"))
 
-    // i18n 0.3: left literal. The messages below are shown in Settings → TV sound (TvSoundSection) or said as a tool's
-    // result, but this driver has no Android context and TvSoundTest runs it as a plain JVM test; they move with the
-    // driver errors to the replies catalogue (0.4).
     private val attempt = MutableStateFlow<SamsungLinkStatus?>(null)
     private val sound = MutableStateFlow<SamsungSound?>(null)
     private val follower = MutableStateFlow<SamsungTvFollower?>(null)
@@ -266,10 +263,10 @@ class SamsungSoundController(
             val info = try {
                 SamsungTvInfo.fetch(host, config)
             } catch (e: SamsungUnreachableException) {
-                fail(SamsungLinkStatus.NOT_FOUND, "Nothing answered at $host. Check the address, and that the TV is on.")
+                fail(SamsungLinkStatus.NOT_FOUND, Say.Driver.samsungNoAnswer(host))
                 return@launch
             } catch (e: SamsungTvException) {
-                fail(SamsungLinkStatus.NOT_FOUND, "$host doesn't answer like a Samsung TV.")
+                fail(SamsungLinkStatus.NOT_FOUND, Say.Driver.samsungNotSamsung(host))
                 return@launch
             }
             // A token belongs to one TV: kept for the same TV at a new address, deleted for another TV.
@@ -279,7 +276,7 @@ class SamsungSoundController(
             val result = try {
                 SamsungTvRemote(host, tokens, CLIENT_NAME, config).pair(PAIR_WAIT_MILLIS)
             } catch (e: SamsungTvException) {
-                fail(null, "The TV closed the connection while asking. Try again.")
+                fail(null, Say.Driver.samsungClosed())
                 return@launch
             }
             when (result) {

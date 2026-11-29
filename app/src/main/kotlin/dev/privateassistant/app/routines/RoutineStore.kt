@@ -3,6 +3,7 @@ package dev.privateassistant.app.routines
 import dev.privateassistant.app.data.DurableFiles
 import dev.privateassistant.core.BuiltInRoutines
 import dev.privateassistant.core.Routine
+import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,11 +29,14 @@ private data class RoutineFile(val version: Int = 1, val routines: List<Routine>
 class RoutineStore(private val file: File, private val seed: () -> List<Routine>) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-    /** Why the routines were not loaded from the main file, or why the last save failed; null when all went well. */
-    // i18n 0.3: left literal: the store has no Android context and RoutineStoreTest runs it as a plain JVM test. Shown on
-    // the Routines page; it could become a reason code the page words.
-    var problem: String? = null
-        private set
+    // One of the Say.SavedRoutines sentences, said in the household's language when read.
+    private var why: (() -> String)? = null
+
+    /**
+     * Why the routines were not loaded from the main file, or why the last save failed, shown on the Routines page;
+     * null when all went well. A [Say.SavedRoutines] sentence.
+     */
+    val problem: String? get() = why?.invoke()
 
     private val _routines = MutableStateFlow(load())
     val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
@@ -52,9 +56,9 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
     private fun save(list: List<Routine>) {
         try {
             DurableFiles.write(file, json.encodeToString(RoutineFile.serializer(), RoutineFile(VERSION, list)).toByteArray(Charsets.UTF_8))
-            problem = null
+            why = null
         } catch (e: IOException) {
-            problem = "Routines could not be saved: ${e.message}"
+            why = { Say.SavedRoutines.notSaved(e.message.toString()) }
         }
     }
 
@@ -75,7 +79,7 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
         val backup = DurableFiles.backupOf(file)
         parse(backup)?.let {
             val list = current(it)
-            problem = "Routines restored from the backup."
+            why = { Say.SavedRoutines.restored() }
             return list
         }
         if (file.exists()) {
@@ -83,7 +87,7 @@ class RoutineStore(private val file: File, private val seed: () -> List<Routine>
             val corrupt = File(file.parentFile, file.name + ".corrupt")
             corrupt.delete()
             file.renameTo(corrupt)
-            problem = "The routines file was damaged and has been kept as ${corrupt.name}; the built-in routines were created again."
+            why = { Say.SavedRoutines.kept(corrupt.name) }
         }
         return seed().also { save(it) }
     }
