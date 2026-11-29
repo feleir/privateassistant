@@ -1,5 +1,5 @@
 {
- "_format": "Same format as evaluation/blind1/home.json. The owner's home on 27 November 2026: the near-names home (Casambi groups Bedroom, TV and Other lights, scenes \"beedrom\" and \"TV\") plus the TV itself (a Xiaomi box) with its apps. \"TV\" is a light group (the lights in the TV area), a scene and the TV at once. Not blind: written for the report that \"turn off the TV lights\" turned off the TV.",
+ "_format": "Same format as evaluation/blind1/home.json. A home with these quirks (from a real report): light groups Bedroom, TV and Other lights, scenes \"beedrom\" and \"TV\", and the TV with four common apps. \"TV\" is a light group (the lights around the TV), a scene and the TV at once. Not blind: written for the report that \"turn off the TV lights\" turned off the TV.",
  "config": {
   "tvApps": [
    {

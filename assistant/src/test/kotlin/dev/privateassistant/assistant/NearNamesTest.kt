@@ -25,13 +25,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * A home like the owner's (25 November): Casambi groups Bedroom, TV and Other lights (9 lights), and
- * scenes the owner named "beedrom" (their spelling) and "TV". A room's name must beat a scene's that is
- * only close to it, a scene's exact name must beat a room's that is only close to it, and a brightness
- * request is never a scene.
+ * A home with these quirks (from a real report): Casambi groups Bedroom, TV and Other lights (9 lights), and
+ * scenes spelled "beedrom" and "TV". A room's name must beat a scene's that is only close to it, a scene's
+ * exact name must beat a room's that is only close to it, and a brightness request is never a scene.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class OwnerHomeTest {
+class NearNamesTest {
     private class Rig(scope: TestScope) {
         val driver: FakeDriver
         val home: Home
@@ -106,11 +105,11 @@ class OwnerHomeTest {
         }
     }
 
-    /** nlu/data/near-names-test.json on nlu/data/near-names-home.json (the same kind of home): every case right. */
+    /** nlu/data/near-names-test.json on nlu/data/near-names-quirks.json (the same kind of home): every case right. */
     @Test
     fun theNearNamesSetIsAllRight() = runBlocking {
         val data = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }, "../../../data")
-        val (devices, config) = HomeFile.load(File(data, "near-names-home.json"))
+        val (devices, config) = HomeFile.load(File(data, "near-names-quirks.json"))
         val templates = EvalSuite.parseTemplates(File(data, "near-names-test.json").readText())
         val cases = EvalSuite.build(templates, devices)
         assertEquals(templates.size, cases.size)

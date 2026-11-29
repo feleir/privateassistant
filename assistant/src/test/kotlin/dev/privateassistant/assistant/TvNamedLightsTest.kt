@@ -24,15 +24,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /**
- * The owner's home (27 November): "TV" is a Casambi light group (the lights in the TV area), a scene and the
- * TV itself. Reported: "turn off the TV lights" sometimes turned off the TV. The command model read those
+ * A home with these quirks (from a real report): "TV" is a Casambi light group (the lights around the TV), a
+ * scene and the TV itself. Reported: "turn off the TV lights" sometimes turned off the TV. The command model read those
  * sentences as the TV (tv_off, unsure, so the language model got them), and with the TV named next to "lights"
- * it set every light ("set the TV lights to 30 percent"). Home: nlu/data/tv-names-home.json.
+ * it set every light ("set the TV lights to 30 percent"). Home: nlu/data/tv-names-quirks.json.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TvNamedLightsTest {
     private val dataDir = File(checkNotNull(ModelUnderstanding.findModelDir()) { "nlu/assets/nlu/en not found" }, "../../../data")
-    private val owner: Pair<List<Device>, HomeConfig> by lazy { HomeFile.load(File(dataDir, "tv-names-home.json")) }
+    private val quirks: Pair<List<Device>, HomeConfig> by lazy { HomeFile.load(File(dataDir, "tv-names-quirks.json")) }
 
     private class Rig(scope: TestScope, devices: List<Device>, config: HomeConfig) {
         val lights = FakeDriver("casambi", devices.filter { it.id.startsWith("casambi:") })
@@ -50,7 +50,7 @@ class TvNamedLightsTest {
 
     @Test
     fun theTvLightsAreTheLightGroupNotTheTv() = runTest {
-        val rig = Rig(this, owner.first, owner.second)
+        val rig = Rig(this, quirks.first, quirks.second)
         runCurrent()
         for (text in listOf("turn off the TV lights", "turn the TV lights off", "TV lights off", "switch off the lights in the TV room", "turn off TV lights")) {
             val (reply, sent) = rig.say(text)
@@ -66,7 +66,7 @@ class TvNamedLightsTest {
 
     @Test
     fun theTvIsTheTvAndTheSceneIsTheScene() = runTest {
-        val rig = Rig(this, owner.first, owner.second)
+        val rig = Rig(this, quirks.first, quirks.second)
         runCurrent()
         for (text in listOf("turn off the TV", "switch the TV off", "TV off")) {
             val (reply, sent) = rig.say(text)
@@ -78,10 +78,10 @@ class TvNamedLightsTest {
         }
     }
 
-    /** nlu/data/tv-names-test.json on nlu/data/tv-names-home.json: every case right, none left to the language model. */
+    /** nlu/data/tv-names-test.json on nlu/data/tv-names-quirks.json: every case right, none left to the language model. */
     @Test
     fun theTvNamesSetIsAllRight() = runBlocking {
-        val (devices, config) = owner
+        val (devices, config) = quirks
         val templates = EvalSuite.parseTemplates(File(dataDir, "tv-names-test.json").readText())
         val cases = EvalSuite.build(templates, devices)
         assertEquals(templates.size, cases.size)

@@ -216,7 +216,7 @@ class CommandPlannerTest {
         assertIs<Plan.Model>(open("front door"))
     }
 
-    /** The owner's home has a light group, a room and a scene called "TV" besides the TV (nlu/data/tv-names-home.json). */
+    /** A home with a light group, a room and a scene called "TV" besides the TV, as in nlu/data/tv-names-quirks.json. */
     private val tvNamedHome = devices + listOf(
         Device("casambi:unit:20", "TV light 1", DeviceKind.LIGHT, setOf(Capability.ON_OFF, Capability.DIM), DeviceState(on = true, level = 0.5f), room = "TV"),
         Device("casambi:group:20", "TV", DeviceKind.LIGHT_GROUP, setOf(Capability.ON_OFF, Capability.DIM), room = "TV", memberIds = listOf("casambi:unit:20")),

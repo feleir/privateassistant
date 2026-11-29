@@ -116,7 +116,7 @@ L=llmeval/build/install/llmeval/bin/llmeval; M=$F/runs/fg-v6-litertlm-mp/functio
 $L --model $M --format short --label fg-v6 --out $F/runs/llmeval6-fg-v6-builtin
 $L --model $M --format short --rules on --label fg-v6 --out $F/runs/llmeval6-fg-v6-stack
 $L --model $M --format short --rules on --label fg-v6 --cases nlu/data/tv-names-test.json \
-    --home nlu/data/tv-names-home.json --out $F/runs/llmeval6-fg-v6-stack-tvnames
+    --home nlu/data/tv-names-quirks.json --out $F/runs/llmeval6-fg-v6-stack-tvnames
 $L --model $M --format short --rules on --label fg-v6 --cases nlu/data/remarks-dev.json --out $F/runs/llmeval6-fg-v6-stack-remarks
 for b in 5 2 3 4; do $L --model $M --format short --rules on --label fg-v6 --cases evaluation/blind$b/cases.json \
     --home evaluation/blind$b/home.json --out $F/runs/llmeval6-fg-v6-stack-blind$b; done

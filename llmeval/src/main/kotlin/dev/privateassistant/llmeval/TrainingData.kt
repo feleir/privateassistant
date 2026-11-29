@@ -163,8 +163,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         homeApps = if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(3) > 0) {
             (catalogApps.shuffled(random).take(random.nextInt(2, 10)) + otherApps.shuffled(random).take(random.nextInt(0, 4))).shuffled(random)
         } else emptyList()
-        // Data v5: lights named like the TV, as in the owner's home (a Casambi group and room "TV", the lights in
-        // the TV area, and a scene "TV"). Only [tvNamedLights] speaks of them, so no other example says "the tv" for a light.
+        // Data v5: lights named like the TV, as in nlu/data/tv-names-quirks.json (a Casambi group and room "TV", the
+        // lights around the TV, and a scene "TV"). Only [tvNamedLights] speaks of them, so no other example says "the tv" for a light.
         // A quarter of the homes with a TV in data v5; a third from data v6, with more requests for the TV alone ([dataV6]).
         if (devices.any { it.kind == DeviceKind.TV } && random.nextInt(3) == 0) {
             val name = ph.tvGroupNames.pick()
@@ -1028,8 +1028,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
     }
 
     /**
-     * A light group and room named like the TV, with the TV in the same home (the owner's: "TV" is the lights in
-     * the TV area, a scene and the TV). Said with a light or room word ("the TV lights", "the lights in the TV room")
+     * A light group and room named like the TV, with the TV in the same home (as in nlu/data/tv-names-quirks.json,
+     * from a real report: "TV" is the lights around the TV, a scene and the TV). Said with a light or room word ("the TV lights", "the lights in the TV room")
      * it is the group; "the TV" alone is the TV; with "scene" it is the scene of that name. Reported: "turn off the TV
      * lights" turned off the TV.
      */
