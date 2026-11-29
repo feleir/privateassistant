@@ -8,11 +8,6 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import dev.privateassistant.app.voice.VoicePhase
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +16,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -64,6 +65,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -96,6 +98,7 @@ import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.LightActivity
+import dev.privateassistant.app.LightFailure
 import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.ClockFormat
@@ -127,10 +130,13 @@ fun tvStripShown(tv: Device?, status: DriverStatus): Boolean = when {
 }
 
 /**
- * The always-on screen. Nothing here scrolls in a typical home: the left pane is
- * for reading (time, weather, and only what is happening: a running timer, an
- * alarm due soon, the shopping list), the right for acting (scenes, rooms, and
+ * The always-on screen. Nothing here scrolls in a typical home: one side is for reading (time, weather, and only
+ * what is happening: a running timer, an alarm due soon, the shopping list), the other for acting (scenes, rooms, and
  * the TV while it is on). A fault is one line across the top, nowhere else.
+ *
+ * This gathers what Home shows into one [HomeModel], draws the chosen [HomeLayout] from it, and lays the open panels
+ * ([HomePanels]) over it. The layouts and the room cards never reach the graph for a light: they are handed
+ * [HomeModel.onSend], [HomeModel.onRetry] and the other actions.
  */
 @Composable
 fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
@@ -155,12 +161,78 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     // When the tablet itself has lost the lights, every room is out for one shared reason: one line, not one per card.
     val linkDown = lightsDown(rooms)
     val fault = homeFault(health, linkDown)
-    var openRoom by remember { mutableStateOf<String?>(null) }
-    var remoteOpen by remember { mutableStateOf(false) }
-    var agendaOpen by remember { mutableStateOf(false) }
-    var forecastOpen by remember { mutableStateOf(false) }
+    val panels = remember { HomePanels() }
+    val allOff = rememberAllOffUndo(graph)
+    val showTvStrip = tvStripShown(tv, tvStatus)
+    // While the assistant is answering, a room that changes was changed by it: its card pulses once.
+    val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val voiceTurn = voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING || voice.reply.isNotEmpty()
+
+    // With the strip hidden (TV known to be off), this is the one touch path to switching it on.
+    val tvButton: (() -> Unit)? = if (tv != null && !showTvStrip && tvStatus != DriverStatus.NOT_CONFIGURED) {
+        { if (tvStatus == DriverStatus.ERROR) onOpenSettings(SettingsSection.TV) else graph.act(tv.id, Command.SetPower(true)) }
+    } else null
+    val model = HomeModel(
+        graph = graph, rooms = rooms, requests = requests, scenes = scenes, activeScene = activeScene,
+        tv = tv, tvStatus = tvStatus, showTvStrip = showTvStrip, tvButton = tvButton,
+        lightsStatus = lightsStatus, linkDown = linkDown, allHidden = allHidden, foundNetworks = found.map { it.name },
+        weather = weather, weatherFetchedAt = weatherFetchedAt, timers = timers,
+        undoAvailable = allOff.available, fault = fault, voiceTurn = voiceTurn,
+        voiceEnabled = settings.voiceEnabled, wakeWord = settings.wakeWordEnabled, micActive = voice.micActive,
+        hasLocation = settings.home.latitude != null && settings.home.longitude != null,
+        roomIcons = settings.home.roomIcons,
+        showHint = settings.roomTaps < 1,
+        onOpenSettings = onOpenSettings, onOpenRoom = { panels.room = it.name }, onRemote = { panels.remote = true },
+        onAgenda = { panels.agenda = true }, onForecast = { panels.forecast = true }, onAllOff = allOff.toggle,
+        onScene = { graph.act(it.id, Command.Activate) },
+        onStopTimer = { graph.timers.cancel(it.id) },
+        onSend = graph::sendToLights,
+        onRetry = graph.lightRequests::retry,
+        onFirstTap = { graph.settings.update { s -> s.copy(roomTaps = s.roomTaps + 1) } },
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        when (HomeLayout.fromKey(settings.homeLayout)) {
+            HomeLayout.CLASSIC -> ClassicHome(model)
+            HomeLayout.CLOCK_FIRST -> ClockFirstHome(model)
+            HomeLayout.BANDS -> BandsHome(model)
+        }
+        OpenPanels(panels, model, graph, onOpenSettings)
+    }
+}
+
+/** Which of Home's side panels are open. Each is drawn over whichever layout is chosen, and closes itself. */
+@Stable
+private class HomePanels {
+    /** The room whose lights are shown, by [Room.name]. */
+    var room by mutableStateOf<String?>(null)
+    var remote by mutableStateOf(false)
+    var agenda by mutableStateOf(false)
+    var forecast by mutableStateOf(false)
+}
+
+/** The panels [panels] has open: a room's lights, the TV remote, alarms and lists, the forecast. */
+@Composable
+private fun OpenPanels(panels: HomePanels, m: HomeModel, graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
+    m.rooms.firstOrNull { it.name == panels.room }?.let { room ->
+        RoomPanel(room, m.requests, graph, onEditRooms = { panels.room = null; onOpenSettings(SettingsSection.ROOMS) }) { panels.room = null }
+    }
+    if (panels.remote && m.tv != null) RemotePanel(m.tv, graph) { panels.remote = false }
+    if (panels.agenda) AgendaPanel(graph) { panels.agenda = false }
+    if (panels.forecast && m.weather != null) {
+        ForecastPanel(m.weather, weatherAsOf(m.weatherFetchedAt, AppClock.millis(), clock = LocalClockFormat.current)) { panels.forecast = false }
+    }
+}
+
+/**
+ * "All lights off" and its undo: [available] for [ALL_OFF_UNDO_MILLIS] after the lights went off (or as long as the
+ * household's accessibility timeout asks for, if that is longer: WCAG 2.2.1); [toggle] does whichever is shown.
+ */
+private class AllOffUndo(val available: Boolean, val toggle: () -> Unit)
+
+@Composable
+private fun rememberAllOffUndo(graph: AppGraph): AllOffUndo {
     var undo by remember { mutableStateOf<AppGraph.LightsSnapshot?>(null) }
-    // As long as the household's accessibility timeout asks for, if that is longer (WCAG 2.2.1).
     val undoMillis = recommendedTimeout(ALL_OFF_UNDO_MILLIS)
     LaunchedEffect(undo) {
         if (undo != null) {
@@ -168,12 +240,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
             undo = null
         }
     }
-    val showTvStrip = tvStripShown(tv, tvStatus)
-    // While the assistant is answering, a room that changes was changed by it: its card pulses once.
-    val voice by graph.voice.state.collectAsStateWithLifecycle()
-    val voiceTurn = voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING || voice.reply.isNotEmpty()
-
-    val onAllOff: () -> Unit = {
+    return AllOffUndo(available = undo != null) {
         val snapshot = undo
         if (snapshot != null) {
             graph.restore(snapshot)
@@ -182,80 +249,59 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
             undo = graph.allOff()
         }
     }
-    // With the strip hidden (TV known to be off), this is the one touch path to switching it on.
-    val tvButton: (() -> Unit)? = if (tv != null && !showTvStrip && tvStatus != DriverStatus.NOT_CONFIGURED) {
-        { if (tvStatus == DriverStatus.ERROR) onOpenSettings(SettingsSection.TV) else graph.act(tv.id, Command.SetPower(true)) }
-    } else null
-    val layout = HomeLayout.fromKey(settings.homeLayout)
+}
 
-    Box(Modifier.fillMaxSize()) {
-        if (layout != HomeLayout.CLASSIC) {
-            val model = HomeModel(
-                graph = graph, rooms = rooms, requests = requests, scenes = scenes, activeScene = activeScene,
-                tv = tv, tvStatus = tvStatus, showTvStrip = showTvStrip, tvButton = tvButton,
-                lightsStatus = lightsStatus, linkDown = linkDown, allHidden = allHidden, foundNetworks = found.map { it.name },
-                weather = weather, weatherFetchedAt = weatherFetchedAt, timers = timers,
-                undoAvailable = undo != null, fault = fault, voiceTurn = voiceTurn,
-                voiceEnabled = settings.voiceEnabled, wakeWord = settings.wakeWordEnabled, micActive = voice.micActive,
-                hasLocation = settings.home.latitude != null && settings.home.longitude != null,
-                roomIcons = settings.home.roomIcons,
-                onOpenSettings = onOpenSettings, onOpenRoom = { openRoom = it.name }, onRemote = { remoteOpen = true },
-                onAgenda = { agendaOpen = true }, onForecast = { forecastOpen = true }, onAllOff = onAllOff,
-            )
-            if (layout == HomeLayout.BANDS) BandsHome(model) else ClockFirstHome(model)
-        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            if (fault != null) FaultLine(fault) { onOpenSettings(fault.section) }
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
-                Column(Modifier.width(HomeGeometry.ClassicClockColumn).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                    ClockBlock(weather, weatherFetchedAt) { forecastOpen = true }
-                    // Only what is happening: a running timer, an alarm within 12 hours, the shopping list. Often nothing.
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        val scroll = rememberScrollState()
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (timer in timers) TimerCard(timer) { graph.timers.cancel(timer.id) }
-                            TimeAndListsPane(graph) { agendaOpen = true }
-                        }
-                        ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
-                    }
-                }
+/** Rooms first: the clock and what is happening in a narrow column, the scenes, the room cards and the TV beside it. */
+@Composable
+internal fun ClassicHome(m: HomeModel) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        m.fault?.let { fault -> FaultLine(fault) { m.onOpenSettings(fault.section) } }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Pad)) {
+            ClassicReading(m)
+            ClassicActing(m)
+        }
+    }
+}
 
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-                    if (rooms.isEmpty()) {
-                        LightsSetupPrompt(allHidden, found.map { it.name }, onOpenSettings, Modifier.weight(1f))
-                    } else {
-                        SceneRow(
-                            scenes, activeScene,
-                            lightsOn = rooms.any { it.anyOn } && !linkDown,
-                            undoAvailable = undo != null,
-                            tvButton = tvButton,
-                            onScene = { graph.act(it.id, Command.Activate) },
-                            onAllOff = onAllOff,
-                        )
-                        RoomGrid(
-                            rooms, requests, graph, Modifier.weight(1f),
-                            voiceTurn = voiceTurn,
-                            linkDown = linkDown,
-                            connecting = lightsStatus == DriverStatus.CONNECTING,
-                            showHint = settings.roomTaps < 1,
-                        ) { openRoom = it.name }
-                    }
-                    when {
-                        tv == null || tvStatus == DriverStatus.NOT_CONFIGURED -> TvNotPaired { onOpenSettings(SettingsSection.TV) }
-                        showTvStrip -> TvStrip(tv, tvStatus, graph) { remoteOpen = true }
-                        // No rooms to put a TV button beside: keep a strip so the TV can still be switched on by touch.
-                        rooms.isEmpty() -> TvStrip(tv, tvStatus, graph) { remoteOpen = true }
-                    }
-                }
+/** Classic's reading column: the clock and the weather, then only what is happening. */
+@Composable
+private fun ClassicReading(m: HomeModel) {
+    Column(Modifier.width(HomeGeometry.ClassicClockColumn).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        ClockBlock(m.weather, m.weatherFetchedAt, m.onForecast)
+        // Only what is happening: a running timer, an alarm within 12 hours, the shopping list. Often nothing.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (timer in m.timers) TimerCard(timer) { m.onStopTimer(timer) }
+                TimeAndListsPane(m.graph, onOpen = m.onAgenda)
             }
+            ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
 
-        rooms.firstOrNull { it.name == openRoom }?.let { room ->
-            RoomPanel(room, requests, graph, onEditRooms = { openRoom = null; onOpenSettings(SettingsSection.ROOMS) }) { openRoom = null }
+/** Classic's acting side: the scenes and the room cards (or the way to set lights up), then the TV. */
+@Composable
+private fun RowScope.ClassicActing(m: HomeModel) {
+    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        if (m.rooms.isEmpty()) {
+            LightsSetupPrompt(m.allHidden, m.foundNetworks, m.onOpenSettings, Modifier.weight(1f))
+        } else {
+            SceneRow(
+                m.scenes, m.activeScene,
+                lightsOn = m.lightsOn,
+                undoAvailable = m.undoAvailable,
+                tvButton = m.tvButton,
+                onScene = m.onScene,
+                onAllOff = m.onAllOff,
+            )
+            RoomGrid(m, Modifier.weight(1f))
         }
-        if (remoteOpen && tv != null) RemotePanel(tv, graph) { remoteOpen = false }
-        if (agendaOpen) AgendaPanel(graph) { agendaOpen = false }
-        if (forecastOpen && weather != null) {
-            ForecastPanel(weather!!, weatherAsOf(weatherFetchedAt, AppClock.millis(), clock = LocalClockFormat.current)) { forecastOpen = false }
+        when {
+            m.tv == null || m.tvStatus == DriverStatus.NOT_CONFIGURED -> TvNotPaired { m.onOpenSettings(SettingsSection.TV) }
+            m.showTvStrip -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
+            // No rooms to put a TV button beside: keep a strip so the TV can still be switched on by touch.
+            m.rooms.isEmpty() -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
         }
     }
 }
@@ -347,7 +393,7 @@ internal fun WeatherUnavailable() {
  * sentence ("12° Partly cloudy · Rain 30% · 7–14°"); a tap opens the forecast. A forecast kept from
  * hours ago adds a small [asOf] ("as of 11:55"), read out too.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: () -> Unit) {
     val today = weather.days.firstOrNull()
@@ -369,7 +415,7 @@ internal fun WeatherNowRow(weather: WeatherReport, asOf: String?, onForecast: ()
         Text(stringResource(R.string.homescreen_degrees, weather.now.temperature.roundToInt()), style = MaterialTheme.typography.headlineLarge)
         Column(Modifier.weight(1f)) {
             Text(WeatherProvider.describe(weather.now.code).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 today?.rainChance?.takeIf { it >= 20 }?.let { chance ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(WeatherIcons.Rain, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(24.dp))
@@ -534,10 +580,10 @@ private val MinCardWidth = 320.dp
  * grows to what its cards need and the grid scrolls, with "More below" while there is more.
  */
 @Composable
-private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppGraph, modifier: Modifier, voiceTurn: Boolean, linkDown: Boolean, connecting: Boolean, showHint: Boolean, onOpen: (Room) -> Unit) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = if (rooms.size > 4 && maxWidth >= MinCardWidth * 3 + Dim.Gap * 2) 3 else 2
-        val rows = rooms.chunked(columns)
+private fun RoomGrid(m: HomeModel, modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = if (m.rooms.size > 4 && maxWidth >= MinCardWidth * 3 + Dim.Gap * 2) 3 else 2
+        val rows = m.rooms.chunked(columns)
         // Two rows fill the area; with more, a little of the next row shows, so it reads as "there is more".
         val visible = if (rows.size > 2) 2.4f else rows.size.toFloat()
         val share = (maxHeight - Dim.Gap * (kotlin.math.ceil(visible).toInt() - 1)) / visible
@@ -545,10 +591,16 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
         Column(Modifier.fillMaxSize().verticalScroll(state), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             for (row in rows) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = share).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                    Modifier.fillMaxWidth().heightIn(min = share).height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(Dim.Gap),
                 ) {
-                    for (room in row) RoomCard(room, requests.activity(room.lightIds), graph, Modifier.weight(1f).fillMaxHeight(), linkDown, connecting, showHint, voiceTurn) { onOpen(room) }
+                    for (room in row) {
+                        RoomCard(
+                            room, m.requests.activity(room.lightIds), Modifier.weight(1f).fillMaxHeight(),
+                            linkDown = m.linkDown, connecting = m.connecting, showHint = m.showHint, voiceTurn = m.voiceTurn, roomIcons = m.roomIcons,
+                            onOpen = { m.onOpenRoom(room) }, onSend = m.onSend, onRetry = m.onRetry, onFirstTap = m.onFirstTap,
+                        )
+                    }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -565,18 +617,31 @@ private fun RoomGrid(rooms: List<Room>, requests: LightRequestState, graph: AppG
  *
  * A tap shows its result at once ([room] carries the requested state) with "Turning on…" until the lights
  * confirm it. A command that didn't take shows what the lights report again plus "Didn't respond · Retry".
+ * The card stays the switch then (Retry is a button of its own), so it keeps its toggleable state ([RoomSwitchState]).
+ *
+ * Commands go out through [onSend]; [onRetry] sends a failed one again; [onFirstTap] counts the first tap, which
+ * retires the lit card's hint ([showHint]).
  */
-@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modifier: Modifier, linkDown: Boolean, connecting: Boolean, showHint: Boolean, voiceTurn: Boolean = false, onOpen: () -> Unit) {
-    val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val unavailable = linkDown
-    val silent = room.allSilent && !unavailable
-    val on = room.anyOn && !silent && !unavailable
-    val failed = (activity as? LightActivity.Failed)?.takeIf { !silent && !unavailable }
+private fun RoomCard(
+    room: Room,
+    activity: LightActivity,
+    modifier: Modifier,
+    linkDown: Boolean,
+    connecting: Boolean,
+    showHint: Boolean,
+    voiceTurn: Boolean,
+    roomIcons: Map<String, String>,
+    onOpen: () -> Unit,
+    onSend: SendToLights,
+    onRetry: (List<LightFailure>) -> Unit,
+    onFirstTap: () -> Unit,
+) {
+    val (switchable, on, failed) = roomSwitchState(room, activity, linkDown)
     val night = Ink.palette.night
     val container = if (on) Ink.LightOn else Ink.Card
-    val content = if (on) Ink.OnLight else if (unavailable) Ink.TextSecondary else Ink.Text
+    val content = if (on) Ink.OnLight else if (linkDown) Ink.TextSecondary else Ink.Text
     val control = if (on) Ink.LitControl else Ink.Raised
     val onControl = if (on) Ink.LitControlInk else Ink.Text
     // Lights that don't report are listed in Settings, not flagged here: a room where every light is
@@ -584,8 +649,8 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     val context = LocalContext.current
     val title = room.title
     val status = when {
-        unavailable -> stringResource(if (connecting) R.string.homescreen_connecting else R.string.homescreen_unavailable)
-        silent -> room.summary(context)
+        linkDown -> stringResource(if (connecting) R.string.homescreen_connecting else R.string.homescreen_unavailable)
+        room.allSilent -> room.summary(context)
         else -> lightStatus(context, room.summary(context), activity)
     }
     val shape = RoundedCornerShape(Dim.CardRadius)
@@ -599,33 +664,23 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
         modifier
             .clip(shape)
             .background(fill)
-            .drawWithContent {
-                drawContent()
-                // The assistant's blue, once, round the card it just changed.
-                val a = pulse.value
-                if (a > 0f) {
-                    val w = 6.dp.toPx()
-                    drawRoundRect(
-                        Ink.Assistant.copy(alpha = a), topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
-                        cornerRadius = CornerRadius(Dim.CardRadius.toPx() - w / 2), style = Stroke(w),
-                    )
-                }
-            }
+            // The assistant's blue, once, round the card it just changed.
+            .voicePulse(pulse, Dim.CardRadius)
             .then(if (edge != null) Modifier.border(if (night) 2.dp else 3.dp, edge, shape) else if (!on) Modifier.cardEdge() else Modifier)
             .focusRing(Dim.CardRadius)
             .combinedClickable(
-                enabled = !silent && !unavailable,
+                enabled = switchable,
                 role = Role.Switch,
                 onClickLabel = stringResource(if (on) R.string.homescreen_turn_off else R.string.homescreen_turn_on),
                 onLongClickLabel = openRoom,
                 onLongClick = onOpen,
             ) {
-                if (settings.roomTaps < 1) graph.settings.update { s -> s.copy(roomTaps = s.roomTaps + 1) }
-                room.send(graph, Command.SetPower(!on))
+                if (showHint) onFirstTap()
+                room.send(Command.SetPower(!on), onSend)
             }
             .semantics {
                 stateDescription = lightStateDescription(context, status, failed != null)
-                if (!silent && !unavailable) toggleableState = ToggleableState(on)
+                if (switchable) toggleableState = ToggleableState(on)
                 // Announced once, politely, when a command the user just sent didn't take.
                 if (failed != null) liveRegion = LiveRegionMode.Polite
             }
@@ -633,72 +688,93 @@ private fun RoomCard(room: Room, activity: LightActivity, graph: AppGraph, modif
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // The room's own picture identifies it from across the kitchen; the bulb beside the status carries on/off.
-            Icon(RoomIcons.forRoom(room.name, settings.home.roomIcons).image, contentDescription = null, tint = content, modifier = Modifier.padding(top = 8.dp).size(44.dp))
-            Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                // Larger text wraps a long name rather than cutting it; only a third line is elided.
-                Text(title, style = MaterialTheme.typography.headlineLarge, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // A visible switch shows the state and that the card is the control (docs/UX.md).
-                    // It draws only: the whole card stays the touch target and the one TalkBack switch.
-                    if (!silent && !unavailable) RoomSwitch(on)
-                    if (silent || unavailable) {
-                        Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
-                    }
-                    Text(status, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (failed == null && !silent && !unavailable && (!on || showHint)) {
-                    // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
-                    Text(
-                        stringResource(if (on) R.string.homescreen_tap_card_off else R.string.homescreen_tap_on),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (on) content else Ink.TextSecondary,
-                    )
-                }
-            }
-            Box(
-                Modifier
-                    .size(Dim.Touch)
-                    .clip(RoundedCornerShape(Dim.ControlRadius))
-                    .background(control)
-                    .focusRing()
-                    .clickable(role = Role.Button, onClickLabel = openRoom, onClick = onOpen)
-                    .semantics { contentDescription = openRoom },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = onControl, modifier = Modifier.size(32.dp)) }
+            Icon(RoomIcons.forRoom(room.name, roomIcons).image, contentDescription = null, tint = content, modifier = Modifier.padding(top = 8.dp).size(44.dp))
+            RoomCardWords(
+                title, status, content, switchable = switchable, on = on,
+                // An off card always says what a tap does, filling its empty space; a lit card says so until the first tap.
+                tapHint = failed == null && switchable && (!on || showHint),
+            )
+            OpenRoomButton(openRoom, onControl, onOpen, background = control)
         }
         if (failed != null) {
             // On the card it was meant for, under the room's name and in words, with the one action that helps.
             // Lit, the card stays in its own ink (amber means "on" and nothing else); off, the glyph is the alert colour.
-            DidntRespond(title, content, control, onControl, alertGlyph = !on) { graph.lightRequests.retry(failed.failures) }
+            DidntRespond(title, content, control, onControl, alertGlyph = !on) { onRetry(failed.failures) }
         }
         Spacer(Modifier.weight(1f))
-        if (on && room.canDim) {
-            // One held level for the bar and − / +, so quick steps go on from what is shown.
-            val held = rememberHeldLevel(room.level)
-            // The control row swallows taps, so a near miss on − or + never switches the room.
-            Row(
-                Modifier.fillMaxWidth().padding(end = 8.dp).pointerInput(Unit) { detectTapGestures { } },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Brightness goes only to the lit lights, so dimming "1 of 2 on" never lights the other (L6).
-                StepButton("−", stringResource(R.string.homescreen_dim, title), { held.step(-0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
-                LevelBar(
-                    value = room.level,
-                    onCommit = { room.sendLevel(graph, it) },
-                    label = stringResource(R.string.homescreen_brightness, title),
-                    modifier = Modifier.weight(1f),
-                    held = held,
-                    // "On 80%" is already written above; a partly lit room's bar still says its level.
-                    showValue = !room.statusShowsLevel,
-                )
-                StepButton("+", stringResource(R.string.homescreen_brighten, title), { held.step(0.1f) { room.sendLevel(graph, it) } }, container = control, content = onControl)
+        if (on && room.canDim) RoomCardLevel(room, title, control, onControl) { room.sendLevel(it, onSend) }
+    }
+}
+
+/** A room card's name, its switch (or, when it can't be switched, a plain bulb) and state in words, and the tap hint. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RowScope.RoomCardWords(title: String, status: String, ink: Color, switchable: Boolean, on: Boolean, tapHint: Boolean) {
+    Column(Modifier.weight(1f).padding(top = 4.dp)) {
+        // Larger text wraps a long name rather than cutting it; only a third line is elided.
+        Text(title, style = MaterialTheme.typography.headlineLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            // A visible switch shows the state and that the card is the control (docs/UX.md).
+            // It draws only: the whole card stays the touch target and the one TalkBack switch.
+            if (switchable) RoomSwitch(on)
+            if (!switchable) {
+                Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = ink, modifier = Modifier.size(28.dp))
             }
+            Text(status, style = MaterialTheme.typography.headlineSmall, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (tapHint) {
+            Text(
+                stringResource(if (on) R.string.homescreen_tap_card_off else R.string.homescreen_tap_on),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (on) ink else Ink.TextSecondary,
+            )
+        }
+    }
+}
+
+/** The "›" that opens a room's lights: a 56 dp target of its own, beside the card or tile that is the switch. */
+@Composable
+internal fun OpenRoomButton(label: String, ink: Color, onOpen: () -> Unit, background: Color? = null) {
+    Box(
+        Modifier
+            .size(Dim.Touch)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .then(if (background != null) Modifier.background(background) else Modifier)
+            .focusRing()
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp)) }
+}
+
+/**
+ * A lit room's brightness: − / bar / +, sharing one held level so quick steps go on from what is shown. [onLevel]
+ * sends to the lit lights only, so dimming "1 of 2 on" never lights the other (L6).
+ */
+@Composable
+private fun RoomCardLevel(room: Room, title: String, container: Color, ink: Color, onLevel: (Float) -> Unit) {
+    val held = rememberHeldLevel(room.level)
+    // The control row swallows taps, so a near miss on − or + never switches the room.
+    Row(
+        Modifier.fillMaxWidth().padding(end = 8.dp).pointerInput(Unit) { detectTapGestures { } },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StepButton("−", stringResource(R.string.homescreen_dim, title), { held.step(-0.1f) { onLevel(it) } }, container = container, content = ink)
+        LevelBar(
+            value = room.level,
+            onCommit = { onLevel(it) },
+            label = stringResource(R.string.homescreen_brightness, title),
+            modifier = Modifier.weight(1f),
+            held = held,
+            // "On 80%" is already written above; a partly lit room's bar still says its level.
+            showValue = !room.statusShowsLevel,
+        )
+        StepButton("+", stringResource(R.string.homescreen_brighten, title), { held.step(0.1f) { onLevel(it) } }, container = container, content = ink)
     }
 }
 
@@ -762,10 +838,10 @@ internal fun lightSwitchColors(onLitCard: Boolean) = SwitchDefaults.colors(
  * card is too narrow for both. The text is left to the card's state description for TalkBack, so it is
  * not read twice.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DidntRespond(name: String, ink: Color, container: Color, onContainer: Color, modifier: Modifier = Modifier, alertGlyph: Boolean = true, onRetry: () -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(
+    FlowRow(
         modifier.padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -819,7 +895,7 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
                         choosing = false
                     }
                 }
-                for (light in room.lights) LightRow(light, requests.activity(setOf(light.id)), graph)
+                for (light in room.lights) LightRow(light, requests.activity(setOf(light.id)), onSend = graph::sendToLights, onRetry = graph.lightRequests::retry)
                 // Which lights are in which room, and which rooms Home shows, is edited in one place.
                 OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_edit_rooms)) }
             }
@@ -829,10 +905,10 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (icon in RoomIcons.all) {
             val selected = icon.key == selectedKey
             Column(
@@ -856,16 +932,16 @@ private fun IconChoices(selectedKey: String, onChoose: (String) -> Unit) {
 /**
  * One light: a list row with its bulb, name, state in words ("35%", "Off", "No signal") and a trailing
  * M3 [Switch]; the whole row is the switch's touch target. Brightness and white tone show only while
- * the light is on, since a level sent to an off light would turn it on.
+ * the light is on, since a level sent to an off light would turn it on. Commands go out through [onSend];
+ * [onRetry] sends a failed one again.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
+private fun LightRow(light: Device, activity: LightActivity, onSend: SendToLights, onRetry: (List<LightFailure>) -> Unit) {
     val on = light.state.on == true
     val online = light.state.online
     val level = if (on) light.state.level ?: 1f else 0f
     val dims = light.can(Capability.DIM)
-    fun send(command: Command) = graph.sendToLights(light.id, command, setOf(light.id), light.name)
+    fun send(command: Command) = onSend(light.id, command, setOf(light.id), light.name)
     // Shared by the bar, − / + and the row's "35%", so all show the level just set while the light catches up.
     val held = rememberHeldLevel(level)
     val failed = (activity as? LightActivity.Failed)?.takeIf { online }
@@ -887,7 +963,7 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
             colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = Ink.Text, supportingColor = Ink.TextSecondary),
             leadingContent = {
                 // A lit bulb sits on a dark disc: amber on a pale surface would be 1.4:1.
-                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(if (on && online) Ink.OnLight else Color.Transparent), contentAlignment = Alignment.Center) {
                     Icon(
                         // A light that doesn't report is said in words, not flagged: the warning lives in Settings.
                         if (on && online) Icons.Filled.Lightbulb else Icons.Outlined.Lightbulb,
@@ -910,7 +986,7 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
         )
         if (failed != null) {
             Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                DidntRespond(light.name, Ink.Text, Ink.Card, Ink.Text) { graph.lightRequests.retry(failed.failures) }
+                DidntRespond(light.name, Ink.Text, Ink.Card, Ink.Text) { onRetry(failed.failures) }
             }
         }
         if (dims && online && on) {
@@ -924,20 +1000,25 @@ private fun LightRow(light: Device, activity: LightActivity, graph: AppGraph) {
                 StepButton("+", stringResource(R.string.homescreen_brighten, light.name), { held.step(0.1f) { send(Command.SetLevel(it)) } }, container = Ink.Card)
             }
         }
-        val range = light.colorTempRangeK ?: (2700..6000)
-        if (light.can(Capability.COLOR_TEMP) && online && on) {
-            // Four across while they fit; with larger text they wrap to a second line rather than elide.
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for ((label, kelvin) in listOf(R.string.homescreen_warm to 2700, R.string.homescreen_neutral to 4000, R.string.homescreen_cool to 5000, R.string.homescreen_daylight to 6000)) {
-                    val k = kelvin.coerceIn(range.first, range.last)
-                    val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
-                    ChoiceChip(stringResource(label), selected, { send(Command.SetColorTemp(k)) }, Modifier.weight(1f))
-                }
-            }
+        if (light.can(Capability.COLOR_TEMP) && online && on) WhiteTones(light) { send(Command.SetColorTemp(it)) }
+    }
+}
+
+/** A light's white tone as four chips, Warm to Daylight, kept inside what the fitting can do; [onTone] sends the kelvin. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhiteTones(light: Device, onTone: (Int) -> Unit) {
+    val range = light.colorTempRangeK ?: (2700..6000)
+    // Four across while they fit; with larger text they wrap to a second line rather than elide.
+    FlowRow(
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((label, kelvin) in listOf(R.string.homescreen_warm to 2700, R.string.homescreen_neutral to 4000, R.string.homescreen_cool to 5000, R.string.homescreen_daylight to 6000)) {
+            val k = kelvin.coerceIn(range.first, range.last)
+            val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
+            ChoiceChip(stringResource(label), selected, { onTone(k) }, Modifier.weight(1f))
         }
     }
 }

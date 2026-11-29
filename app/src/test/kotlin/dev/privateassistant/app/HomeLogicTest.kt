@@ -3,6 +3,9 @@ package dev.privateassistant.app
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.ui.HealthItem
+import dev.privateassistant.app.ui.MIN_LEVEL
+import dev.privateassistant.app.ui.RoomSwitchState
+import dev.privateassistant.app.ui.SendToLights
 import dev.privateassistant.app.ui.Palettes
 import dev.privateassistant.app.ui.SettingsSection
 import dev.privateassistant.app.ui.WeatherIcons
@@ -13,6 +16,7 @@ import dev.privateassistant.app.ui.lightsHealth
 import dev.privateassistant.app.ui.outsideSettings
 import dev.privateassistant.app.ui.levelAfterTap
 import dev.privateassistant.app.ui.onLine
+import dev.privateassistant.app.ui.roomSwitchState
 import dev.privateassistant.app.ui.roomsOf
 import dev.privateassistant.app.ui.tvStripShown
 import dev.privateassistant.app.ui.weatherAsOf
@@ -20,6 +24,7 @@ import dev.privateassistant.app.ui.weatherHealth
 import dev.privateassistant.app.ui.weatherLine
 import dev.privateassistant.app.data.Forecast
 import dev.privateassistant.core.Capability
+import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
@@ -88,6 +93,38 @@ class HomeLogicTest {
         // A room with nothing lit has no bar; if a level is sent anyway it goes to the whole room.
         val dark = roomsOf(listOf(light(3, "Living", false), light(4, "Living", false), light(5, "Living", false), group)).single()
         assertEquals(listOf("g"), dark.levelTargets)
+    }
+
+    /** A room sends through the function it is handed (the graph's sendToLights in the app), so this needs no graph. */
+    @Test
+    fun aRoomSendsThroughWhatItIsGiven() {
+        val group = Device("g", "Living", DeviceKind.LIGHT_GROUP, dim, room = "Living", memberIds = listOf("l3", "l4", "l5"))
+        val partly = roomsOf(listOf(light(3, "Living", true), light(4, "Living", false), light(5, "Living", true, 0.4f), group)).single()
+        val sent = mutableListOf<List<Any>>()
+        val send: SendToLights = { target, command, lights, label -> sent += listOf(target, command, lights.toSet(), label) }
+        partly.send(Command.SetPower(false), send)
+        assertEquals(listOf(listOf("g", Command.SetPower(false), setOf("l3", "l4", "l5"), "Living")), sent)
+        sent.clear()
+        // Brightness to the lit lights one by one, and never below the lowest level a light stays on at.
+        partly.sendLevel(0f, send)
+        assertEquals(
+            listOf(listOf("l3", Command.SetLevel(MIN_LEVEL), setOf("l3"), "Living"), listOf("l5", Command.SetLevel(MIN_LEVEL), setOf("l5"), "Living")),
+            sent,
+        )
+    }
+
+    /** One rule for every layout: what can be switched, what shows lit, and when a failure is shown. */
+    @Test
+    fun aRoomSwitchesAndShowsAFailureByTheSameRuleInEveryLayout() {
+        val rooms = roomsOf(listOf(light(1, "Kitchen", true), light(2, "Hall", false), light(3, "Shed", true, online = false))).associateBy { it.name }
+        val failed = LightActivity.Failed(listOf(LightFailure(1, "l1", Command.SetPower(false), setOf("l1"), "Kitchen")))
+        assertEquals(RoomSwitchState(switchable = true, on = true, failed = null), roomSwitchState(rooms.getValue("Kitchen"), LightActivity.Settled, linkDown = false))
+        assertEquals(RoomSwitchState(switchable = true, on = true, failed = failed), roomSwitchState(rooms.getValue("Kitchen"), failed, linkDown = false))
+        assertEquals(RoomSwitchState(switchable = true, on = false, failed = null), roomSwitchState(rooms.getValue("Hall"), LightActivity.Settled, linkDown = false))
+        // A room whose lights don't answer can't be switched, shows unlit (its last "on" doesn't count) and no failure.
+        assertEquals(RoomSwitchState(switchable = false, on = false, failed = null), roomSwitchState(rooms.getValue("Shed"), failed, linkDown = false))
+        // With the link down nothing can be switched, lit or not.
+        assertEquals(RoomSwitchState(switchable = false, on = false, failed = null), roomSwitchState(rooms.getValue("Kitchen"), failed, linkDown = true))
     }
 
     @Test

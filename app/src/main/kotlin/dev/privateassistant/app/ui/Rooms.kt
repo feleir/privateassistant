@@ -3,7 +3,6 @@ package dev.privateassistant.app.ui
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.LightActivity
 import dev.privateassistant.app.LightFailure
 import dev.privateassistant.app.R
@@ -73,16 +72,42 @@ class Room(val name: String, val lights: List<Device>, private val group: Device
     /** The room's lights, by id: what a failure or a pending command on this card is looked up by. */
     val lightIds: Set<String> get() = lights.map { it.id }.toSet()
 
-    /** Sends [command] to the room; the card shows it at once and the lights confirm it ([dev.privateassistant.app.LightRequests]). */
-    fun send(graph: AppGraph, command: Command) {
-        for (id in targets) graph.sendToLights(id, command, lightsOf(id), name)
+    /** Sends [command] to the room through [send]; the card shows it at once and the lights confirm it ([dev.privateassistant.app.LightRequests]). */
+    fun send(command: Command, send: SendToLights) {
+        for (id in targets) send(id, command, lightsOf(id), name)
     }
 
-    /** Sets the room's brightness on [levelTargets], never below the lowest level a light stays on at. */
-    fun sendLevel(graph: AppGraph, level: Float) {
+    /** Sets the room's brightness on [levelTargets] through [send], never below the lowest level a light stays on at. */
+    fun sendLevel(level: Float, send: SendToLights) {
         val command = Command.SetLevel(level.coerceIn(MIN_LEVEL, 1f))
-        for (id in levelTargets) graph.sendToLights(id, command, lightsOf(id), name)
+        for (id in levelTargets) send(id, command, lightsOf(id), name)
     }
+}
+
+/**
+ * How Home's cards, rows, tiles and light rows send a command: to [target] (a light or a group) on behalf of [lights],
+ * named [label] if it fails. In the app it is [dev.privateassistant.app.AppGraph.sendToLights], so the composables never
+ * hold the graph and a test can pass a list to collect into.
+ */
+typealias SendToLights = (target: String, command: Command, lights: Collection<String>, label: String) -> Unit
+
+/**
+ * A room as Home can switch it, the same in every layout: [switchable] unless the lights are out as a whole ([linkDown])
+ * or none of the room's lights answers; [on] only while switchable; [failed] the command that didn't take, shown only
+ * while the room can be switched again. Each layout keeps its own click model (Classic's card and a Bands tile are the
+ * switch, a Clock-first row opens the room); the rule for TalkBack is the same in all three: a node carries a
+ * toggleable state only while a tap on it switches the room.
+ */
+data class RoomSwitchState(val switchable: Boolean, val on: Boolean, val failed: LightActivity.Failed?)
+
+/** [RoomSwitchState] for [room], given what was last asked of its lights ([activity]) and whether the link is down. */
+fun roomSwitchState(room: Room, activity: LightActivity, linkDown: Boolean): RoomSwitchState {
+    val switchable = !linkDown && !room.allSilent
+    return RoomSwitchState(
+        switchable = switchable,
+        on = room.anyOn && switchable,
+        failed = (activity as? LightActivity.Failed)?.takeIf { switchable },
+    )
 }
 
 /**

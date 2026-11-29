@@ -5,10 +5,15 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -61,18 +66,21 @@ class A11ySemanticsTest {
     /** The input mode Compose is in; a test switches it to keyboard as a key press would on the tablet. */
     private var inputModes: InputModeManager? = null
 
-    private fun show() {
-        readyTablet(graph) { it.copy(homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
+    /** Home in [layout] with two rooms, Kitchen lit at 80% and Living Room off; returns the lights' driver. */
+    private fun show(layout: String = "classic"): FakeDriver {
+        readyTablet(graph) { it.copy(homeLayout = layout, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         fun light(n: Int, name: String, room: String, on: Boolean) =
             Device("casambi:unit:$n", name, DeviceKind.LIGHT, dim, DeviceState(online = true, on = on, level = 0.8f), room = room)
-        graph.home.addDriver(FakeDriver("casambi", listOf(light(1, "Kitchen Island", "Kitchen", true), light(2, "Floor Lamp", "Living Room", false))))
+        val lights = FakeDriver("casambi", listOf(light(1, "Kitchen Island", "Kitchen", true), light(2, "Floor Lamp", "Living Room", false)))
+        graph.home.addDriver(lights)
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
         compose.setContent {
             inputModes = LocalInputModeManager.current
             AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false)
         }
         compose.waitForIdle()
+        return lights
     }
 
     @Test
@@ -148,11 +156,64 @@ class A11ySemanticsTest {
         assertTrue(compose.onAllNodes(isHeading() and androidx.compose.ui.test.hasText("Living Room")).fetchSemanticsNodes().isNotEmpty())
     }
 
+    // A room whose command didn't take, in each layout: the same rule for TalkBack (a toggleable state only while a tap
+    // switches the room) and the failure announced once, politely. The lights are a FakeDriver: nothing leaves the test.
+
+    @Test
+    fun aClassicCardThatDidntRespondStaysTheSwitchAndSaysSo() {
+        show("classic").failing += KITCHEN_ISLAND
+        val card = compose.onNode(hasText("Kitchen") and isToggleable())
+        card.performClick()
+        compose.waitForIdle()
+        // The card is still the switch (Retry is a button of its own), so it keeps its state.
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Didn't respond. Still on 80%"))
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithContentDescription(str(R.string.homescreen_retry_name, "Kitchen")).assert(hasClickAction())
+    }
+
+    @Test
+    fun aClockFirstRowThatDidntRespondAnnouncesItAndOffersRetry() {
+        show("clock_first").failing += KITCHEN_ISLAND
+        val switch = compose.onNode(hasContentDescription("Kitchen") and isToggleable())
+        switch.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        switch.performClick()
+        compose.waitForIdle()
+        // Only the row's switch switches; Retry takes its place, so nothing toggleable is left for the room.
+        compose.onNode(hasContentDescription("Kitchen") and isToggleable()).assertDoesNotExist()
+        compose.onNodeWithContentDescription(str(R.string.homelayouts_retry_room, "Kitchen")).assert(hasClickAction())
+        compose.onNodeWithText(str(R.string.homelayouts_room_failed), useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        // A room that answered says nothing of the sort.
+        compose.onNode(hasContentDescription("Living Room") and isToggleable())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun aBandsTileThatDidntRespondBecomesItsRetry() {
+        show("bands").failing += KITCHEN_ISLAND
+        compose.onNode(hasText("Kitchen") and isToggleable()).performClick()
+        compose.waitForIdle()
+        // A tap on the tile now sends the command again: it is a button, with no toggleable state.
+        val tile = compose.onNode(hasText("Kitchen") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasClickAction())
+        tile.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+        tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Didn't respond. Still on 80%"))
+        tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNode(hasText("Living Room") and isToggleable())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+    }
+
     @Test
     fun aProblemIsAnnouncedWhenItAppears() {
         compose.setContent { HomeTheme { Problem("That code didn't work. Check the number on the TV and try again.") } }
         compose.onNodeWithText("That code didn't work.", substring = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    private companion object {
+        const val KITCHEN_ISLAND = "casambi:unit:1"
     }
 
     @OptIn(ExperimentalComposeUiApi::class)

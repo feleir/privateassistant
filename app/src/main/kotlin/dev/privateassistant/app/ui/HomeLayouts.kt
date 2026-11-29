@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.min
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.LightActivity
+import dev.privateassistant.app.LightFailure
 import dev.privateassistant.app.LightRequestState
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CountdownTimer
@@ -205,7 +206,11 @@ fun roomRowState(context: Context, room: Room, activity: LightActivity, linkDown
     else -> lightStatus(context, room.summary(context), activity)
 }
 
-/** Everything the alternative layouts draw from, gathered once by [HomeScreen]. */
+/**
+ * Everything the three layouts draw from, gathered once by [HomeScreen], and what a touch on them does. [graph] is
+ * there only for the panes that still read it themselves (TimeAndListsPane and its count, the TV strip); the rooms
+ * and lights go through [onSend] and [onRetry], so no room card, row or tile holds the graph.
+ */
 internal class HomeModel(
     val graph: AppGraph,
     val rooms: List<Room>,
@@ -231,12 +236,22 @@ internal class HomeModel(
     val micActive: Boolean,
     val hasLocation: Boolean,
     val roomIcons: Map<String, String>,
+    /** Classic's lit card still says what a tap does: no room has been tapped yet. */
+    val showHint: Boolean,
     val onOpenSettings: (SettingsSection) -> Unit,
     val onOpenRoom: (Room) -> Unit,
     val onRemote: () -> Unit,
     val onAgenda: () -> Unit,
     val onForecast: () -> Unit,
     val onAllOff: () -> Unit,
+    val onScene: (Device) -> Unit,
+    val onStopTimer: (CountdownTimer) -> Unit,
+    /** Sends a light command from a room card, row or tile ([dev.privateassistant.app.AppGraph.sendToLights]). */
+    val onSend: SendToLights,
+    /** Sends the commands that didn't take again. */
+    val onRetry: (List<LightFailure>) -> Unit,
+    /** Counts the first tap on a room card, which retires [showHint]. */
+    val onFirstTap: () -> Unit,
 ) {
     val connecting: Boolean get() = lightsStatus == DriverStatus.CONNECTING
     val lightsOn: Boolean get() = rooms.any { it.anyOn } && !linkDown
@@ -347,7 +362,7 @@ private fun ClockFirstUpright(m: HomeModel, now: LocalDateTime, hasNow: Boolean)
 /** Timers, the TV while it plays, then today's alarms and lists. */
 @Composable
 private fun HappeningNow(m: HomeModel) {
-    for (timer in m.timers) TimerCard(timer) { m.graph.timers.cancel(timer.id) }
+    for (timer in m.timers) TimerCard(timer) { m.onStopTimer(timer) }
     if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
     TimeAndListsPane(m.graph, onOpen = m.onAgenda)
 }
@@ -385,7 +400,7 @@ internal fun BandsHome(m: HomeModel) {
         if (hasToday) {
             // Only what exists, side by side; a TV playing gets the room its controls need.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
-                for (timer in m.timers) TimerCard(timer, Modifier.weight(1f)) { m.graph.timers.cancel(timer.id) }
+                for (timer in m.timers) TimerCard(timer, Modifier.weight(1f)) { m.onStopTimer(timer) }
                 if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, Modifier.weight(2f), onRemote = m.onRemote)
                 if (today > 0) TimeAndListsPane(m.graph, Modifier.weight(today.toFloat()), horizontal = true, onOpen = m.onAgenda)
             }
@@ -400,7 +415,7 @@ internal fun BandsHome(m: HomeModel) {
         } else {
             SceneRow(
                 m.scenes, m.activeScene, lightsOn = m.lightsOn, undoAvailable = m.undoAvailable, tvButton = m.tvButton,
-                onScene = { m.graph.act(it.id, Command.Activate) }, height = Dim.Touch, onAllOff = m.onAllOff,
+                onScene = m.onScene, height = Dim.Touch, onAllOff = m.onAllOff,
             )
             RoomTiles(m)
         }
@@ -472,7 +487,7 @@ private fun ConnectionStrip(chips: List<StatusChip>, onOpen: (StatusChip.Kind) -
 private fun SceneChips(m: HomeModel) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (scene in m.scenes) {
-            ChoiceChip(scene.name, scene.id == m.activeScene, { m.graph.act(scene.id, Command.Activate) }, icon = SceneIcons.forScene(scene.name), height = Dim.Touch, outlined = false)
+            ChoiceChip(scene.name, scene.id == m.activeScene, { m.onScene(scene) }, icon = SceneIcons.forScene(scene.name), height = Dim.Touch, outlined = false)
         }
         // With the TV known to be off, the one touch path to switching it on (as in Classic's scene row).
         m.tvButton?.let { TonalButton(Icons.Default.Tv, stringResource(R.string.homelayouts_tv), stringResource(R.string.homelayouts_turn_tv_on), it, Dim.Touch) }
@@ -508,7 +523,13 @@ private fun RoomRows(m: HomeModel, modifier: Modifier) {
         Column(Modifier.fillMaxSize().then(if (fits) Modifier else Modifier.verticalScroll(scroll)), verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in rows) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    for (room in row) RoomRow(room, m.requests.activity(room.lightIds), m, height, stacked = twoAcross, modifier = Modifier.weight(1f))
+                    for (room in row) {
+                        RoomRow(
+                            room, m.requests.activity(room.lightIds), height, stacked = twoAcross, modifier = Modifier.weight(1f),
+                            linkDown = m.linkDown, connecting = m.connecting, voiceTurn = m.voiceTurn, roomIcons = m.roomIcons,
+                            onOpen = { m.onOpenRoom(room) }, onSend = m.onSend, onRetry = m.onRetry,
+                        )
+                    }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -522,18 +543,30 @@ private fun RoomRows(m: HomeModel, modifier: Modifier) {
  * One room as a row: its picture, name and state in words, and a switch. The row opens the room
  * (each light, brightness, white tone); only the switch switches. A lit room has a thin amber bar
  * at its leading edge, the switch drawn on and its state in full ink; amber is used for nothing else.
+ * A command that didn't take puts "Didn't respond" in place of the state, announced once, and Retry in place of the switch.
  */
 @Composable
-private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: Dp, stacked: Boolean, modifier: Modifier) {
-    val switchable = !m.linkDown && !room.allSilent
-    val on = room.anyOn && switchable
-    val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
+private fun RoomRow(
+    room: Room,
+    activity: LightActivity,
+    height: Dp,
+    stacked: Boolean,
+    modifier: Modifier,
+    linkDown: Boolean,
+    connecting: Boolean,
+    voiceTurn: Boolean,
+    roomIcons: Map<String, String>,
+    onOpen: () -> Unit,
+    onSend: SendToLights,
+    onRetry: (List<LightFailure>) -> Unit,
+) {
+    val (switchable, on, failed) = roomSwitchState(room, activity, linkDown)
     val context = LocalContext.current
-    val state = roomRowState(context, room, activity, m.linkDown, m.connecting)
+    val state = roomRowState(context, room, activity, linkDown, connecting)
     val title = room.title
     val openRoom = stringResource(R.string.homelayouts_open_room, title)
     val accent = litAccent
-    val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
+    val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.ControlRadius)
     Row(
         modifier
@@ -544,7 +577,7 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
             .drawBehind { if (on) drawRect(accent, size = Size(8.dp.toPx(), size.height)) }
             .voicePulse(pulse, Dim.ControlRadius)
             .focusRing()
-            .clickable(role = Role.Button, onClickLabel = openRoom) { m.onOpenRoom(room) }
+            .clickable(role = Role.Button, onClickLabel = openRoom, onClick = onOpen)
             .padding(start = if (stacked) 20.dp else 24.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (stacked) 8.dp else 16.dp),
@@ -552,31 +585,42 @@ private fun RoomRow(room: Room, activity: LightActivity, m: HomeModel, height: D
         val ink = if (switchable) Ink.Text else Ink.TextSecondary
         val words = if (failed != null) stringResource(R.string.homelayouts_room_failed) else state
         val stateInk = if (on || failed != null) Ink.Text else Ink.TextSecondary
+        // Announced once, politely, when a command the user just sent didn't take (as Classic's card and a tile are).
+        val wordsSemantics = if (failed != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
         if (stacked) {
             // Two across: the name over its state, the picture left out so the name keeps its width.
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = wordsSemantics)
             }
         } else {
-            Icon(RoomIcons.forRoom(room.name, m.roomIcons).image, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
+            Icon(RoomIcons.forRoom(room.name, roomIcons).image, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
             Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1)
+            Text(words, style = MaterialTheme.typography.bodyLarge, color = stateInk, maxLines = 1, modifier = wordsSemantics)
         }
         when {
-            failed != null -> RetryButton(title) { m.graph.lightRequests.retry(failed.failures) }
-            switchable -> Box(
-                Modifier
-                    .size(width = if (stacked) 72.dp else 88.dp, height = Dim.Touch)
-                    .clip(RoundedCornerShape(Dim.ControlRadius))
-                    .focusRing()
-                    .toggleable(value = on, role = Role.Switch) { room.send(m.graph, Command.SetPower(it)) }
-                    .semantics { contentDescription = title; stateDescription = state },
-                contentAlignment = Alignment.Center,
-            ) { LightSwitch(on) }
+            failed != null -> RetryButton(title) { onRetry(failed.failures) }
+            switchable -> RoomRowSwitch(title, state, on, stacked) { room.send(Command.SetPower(it), onSend) }
             else -> Spacer(Modifier.width(12.dp))
         }
     }
+}
+
+/**
+ * A row's switch: the only part of a Clock-first row that switches the room, an 88 dp target (72 dp two across)
+ * with the room's name and state for TalkBack. The row around it opens the room.
+ */
+@Composable
+private fun RoomRowSwitch(title: String, state: String, on: Boolean, stacked: Boolean, onSwitch: (Boolean) -> Unit) {
+    Box(
+        Modifier
+            .size(width = if (stacked) 72.dp else 88.dp, height = Dim.Touch)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .focusRing()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onSwitch)
+            .semantics { contentDescription = title; stateDescription = state },
+        contentAlignment = Alignment.Center,
+    ) { LightSwitch(on) }
 }
 
 /** The rooms as one row of small tiles at the foot of the screen; more than six scroll sideways. */
@@ -590,7 +634,11 @@ private fun RoomTiles(m: HomeModel) {
         val scroll = rememberScrollState()
         Row(Modifier.fillMaxSize().then(if (fits) Modifier else Modifier.horizontalScroll(scroll)), horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (room in m.rooms) {
-                RoomTile(room, m.requests.activity(room.lightIds), m, if (fits) Modifier.weight(1f) else Modifier.width(184.dp))
+                RoomTile(
+                    room, m.requests.activity(room.lightIds), if (fits) Modifier.weight(1f) else Modifier.width(184.dp),
+                    linkDown = m.linkDown, connecting = m.connecting, voiceTurn = m.voiceTurn, roomIcons = m.roomIcons,
+                    onOpen = { m.onOpenRoom(room) }, onSend = m.onSend, onRetry = m.onRetry,
+                )
             }
         }
         if (!fits) SideScrollCue(scroll, Modifier.align(Alignment.CenterEnd))
@@ -599,20 +647,30 @@ private fun RoomTiles(m: HomeModel) {
 
 /**
  * One room as a small tile: the tile is the switch (as Classic's cards are), "›" opens the room.
- * A command that didn't take turns the tile into its Retry.
+ * A command that didn't take turns the tile into its Retry: a button then, not a switch, so it has no
+ * toggleable state while it is one ([RoomSwitchState]).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier: Modifier) {
-    val switchable = !m.linkDown && !room.allSilent
-    val on = room.anyOn && switchable
-    val failed = (activity as? LightActivity.Failed)?.takeIf { switchable }
+private fun RoomTile(
+    room: Room,
+    activity: LightActivity,
+    modifier: Modifier,
+    linkDown: Boolean,
+    connecting: Boolean,
+    voiceTurn: Boolean,
+    roomIcons: Map<String, String>,
+    onOpen: () -> Unit,
+    onSend: SendToLights,
+    onRetry: (List<LightFailure>) -> Unit,
+) {
+    val (switchable, on, failed) = roomSwitchState(room, activity, linkDown)
     val context = LocalContext.current
-    val state = roomRowState(context, room, activity, m.linkDown, m.connecting)
+    val state = roomRowState(context, room, activity, linkDown, connecting)
     val title = room.title
     val openRoom = stringResource(R.string.homelayouts_open_room, title)
     val accent = litAccent
-    val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), m.voiceTurn && rememberMotion())
+    val pulse = rememberVoicePulse(on to (room.level * 100).roundToInt(), voiceTurn && rememberMotion())
     val shape = RoundedCornerShape(Dim.CardRadius)
     val ink = if (switchable) Ink.Text else Ink.TextSecondary
     Column(
@@ -635,9 +693,9 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
                     },
                 ),
                 onLongClickLabel = openRoom,
-                onLongClick = { m.onOpenRoom(room) },
+                onLongClick = onOpen,
             ) {
-                if (failed != null) m.graph.lightRequests.retry(failed.failures) else room.send(m.graph, Command.SetPower(!on))
+                if (failed != null) onRetry(failed.failures) else room.send(Command.SetPower(!on), onSend)
             }
             .semantics {
                 stateDescription = lightStateDescription(context, state, failed != null)
@@ -647,17 +705,9 @@ private fun RoomTile(room: Room, activity: LightActivity, m: HomeModel, modifier
             .padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(RoomIcons.forRoom(room.name, m.roomIcons).image, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
+            Icon(RoomIcons.forRoom(room.name, roomIcons).image, contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
             Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(Dim.Touch)
-                    .clip(RoundedCornerShape(Dim.ControlRadius))
-                    .focusRing()
-                    .clickable(role = Role.Button, onClickLabel = openRoom) { m.onOpenRoom(room) }
-                    .semantics { contentDescription = openRoom },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(32.dp)) }
+            OpenRoomButton(openRoom, Ink.TextSecondary, onOpen)
         }
         Spacer(Modifier.weight(1f))
         Text(title, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 12.dp))
@@ -702,8 +752,8 @@ private fun RetryButton(name: String, onRetry: () -> Unit) {
     ) { Text(stringResource(R.string.homelayouts_retry), style = MaterialTheme.typography.titleMedium, color = Ink.Text) }
 }
 
-/** The assistant's blue, once, round the row or tile it just changed (as Classic's cards do). */
-private fun Modifier.voicePulse(pulse: Animatable<Float, AnimationVector1D>, radius: Dp): Modifier = drawWithContent {
+/** The assistant's blue, once, round the card, row or tile it just changed ([rememberVoicePulse]); [radius] is its corner. */
+internal fun Modifier.voicePulse(pulse: Animatable<Float, AnimationVector1D>, radius: Dp): Modifier = drawWithContent {
     drawContent()
     val alpha = pulse.value
     if (alpha > 0f) {
