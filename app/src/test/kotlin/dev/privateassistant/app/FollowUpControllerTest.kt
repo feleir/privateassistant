@@ -41,8 +41,9 @@ class FollowUpControllerTest {
         voice.submitText("turn off the kitchen")
         val done = withTimeout(5_000) { voice.state.first { it.reply == "Kitchen off." && it.phase != VoicePhase.THINKING } }
         assertFalse(done.followUp)
-        assertFalse("never listening", seen.any { it })
-        assertEquals("the TV is left alone", emptyList<Boolean>(), hook.toList())
+        // The collector may still be adding: read both lists under their own locks.
+        assertFalse("never listening", synchronized(seen) { seen.any { it } })
+        assertEquals("the TV is left alone", emptyList<Boolean>(), synchronized(hook) { hook.toList() })
         watch.cancel()
         scope.cancel()
     }
