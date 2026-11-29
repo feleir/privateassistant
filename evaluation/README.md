@@ -13,7 +13,7 @@ choosing between two models by their totals is still choosing by the set. So:
 - a set used for several decisions is no longer a fair judge of new work;
 - when the latest set has been used, write a new one before the next training round.
 
-That is why there are five: the fifth was written for data v6, after the fourth had been used once. Set 5 has now been used too, so the next training round (data v7) needs a sixth.
+That is why there are six: the fifth was written for data v6, after the fourth had been used once, and the sixth for data v7, after the fifth had been used. Set 6 was written by a separate Claude session that did not open the generators, prompts, templates or other sets' cases (its README says what it did open).
 
 ## What is here
 
@@ -24,6 +24,7 @@ That is why there are five: the fifth was written for data v6, after the fourth 
 | [`blind3/`](blind3/README.md) | 197 | 73 (37.1%) | A log cabin on a lake in Minnesota, °F (11 rooms) | 26 Nov 2026 | Data v3–v6 |
 | [`blind4/`](blind4/README.md) | 208 | 75 (36.1%) | A flat in Valencia, Spain, °C (14 rooms, 29 lights) | 28 Nov 2026 | Twice: iteration 13 shipped, FunctionGemma v5 not (28 November); FunctionGemma v6 shipped (29 November) |
 | [`blind5/`](blind5/README.md) | 215 | 78 (36.3%) | A farmhouse near Ponte de Lima, Portugal, °C (15 rooms, 32 lights) | 28 Nov 2026 | **Once**: FunctionGemma v6 int8 shipped, its int4 file not (29 November) |
+| [`blind6/`](blind6/README.md) | 259 | 83 (32.0%) | A machiya (townhouse) in Kyoto, Japan, °C (14 rooms, 35 lights); first set with `search_tv` and `tv_status` | 29 Nov 2026 | None yet (the scorer needs the two new TV tools first, see its README) |
 
 Each folder holds three files:
 - **`cases.json`**: the requests. A case is a sentence (sometimes with the turns before it), its category, and what
