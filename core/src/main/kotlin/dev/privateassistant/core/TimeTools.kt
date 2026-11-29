@@ -69,7 +69,8 @@ class AlarmTool(private val agenda: Agenda) : Tool {
         val day = args.str("day")
         val at = ClockWords.resolve(time, if (days.isEmpty()) day else null, agenda.now(), ClockWords.Prefer.MORNING)
             ?: return ToolResult(false, if (ClockWords.saysToday(day)) Say.When.passedToday() else Say.When.unclear())
-        val label = args.str("label")?.takeIf { it.lowercase(Locale.ROOT) !in setOf("alarm", "wake up", "wake-up") }
+        // A label that only says it is an alarm ("wake up") is no label: the pack's `reminders.generic_alarm_labels`.
+        val label = args.str("label")?.takeIf { it.lowercase(Locale.ROOT) !in Words.current.values.reminders.genericAlarmLabels }
         agenda.alarms.value.firstOrNull { it.atMillis == at.millis() && it.repeatDays == days }?.let {
             return ToolResult(true, Say.Alarm.already(agenda.describe(it)))
         }

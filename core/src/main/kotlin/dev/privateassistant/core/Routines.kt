@@ -1,6 +1,7 @@
 package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -245,9 +246,19 @@ object RoutineDirectory {
         _routines.value = routines
     }
 
-    /** Finds a routine by its name or one of its phrases, forgiving small recognition errors. */
+    /** The words of the language pack's `values.json` `names` table ([Words]). */
+    private val names get() = Words.current.values.names
+
+    /**
+     * Finds a routine by its name or one of its phrases, forgiving small recognition errors. The name as said is taken
+     * without a word before it and one after it ("the movie routine" is "movie": the pack's `routine_before` and
+     * `routine_after`).
+     */
     fun find(spoken: String, routines: List<Routine> = current): Routine? {
-        val phrase = key(spoken.trim().lowercase().removePrefix("the ").removeSuffix(" routine"))
+        var name = spoken.trim().lowercase()
+        names.routineBefore.firstOrNull { name.startsWith("$it ") }?.let { name = name.removePrefix("$it ") }
+        names.routineAfter.firstOrNull { name.endsWith(" $it") }?.let { name = name.removeSuffix(" $it") }
+        val phrase = key(name)
         if (phrase.isEmpty()) return null
         fun names(r: Routine) = (listOf(r.name) + r.phrases).map(::key)
         val said = words(spoken)
@@ -273,8 +284,11 @@ object RoutineDirectory {
     fun phraseForm(text: String): String =
         Text.fold(text).replace("'", "").replace("’", "").replace(Regex("[^\\p{L}0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
-    private fun words(text: String): Set<String> =
-        Text.fold(text).split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() && it !in setOf("the", "my", "our", "routine") }.toSet()
+    /** The words of a routine's name, without the pack's `routine_filler`. */
+    private fun words(text: String): Set<String> {
+        val filler = names.routineFiller
+        return Text.fold(text).split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() && it !in filler }.toSet()
+    }
 
     /** "Good night", "goodnight" and "good-night!" compare equal. */
     fun key(text: String): String = Text.fold(text).replace(Regex("[^\\p{L}0-9]"), "")

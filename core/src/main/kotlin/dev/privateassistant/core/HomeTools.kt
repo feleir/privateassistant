@@ -10,21 +10,31 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
+/**
+ * The colours and white tones a light can be set to, by key. The words for them are the language pack's (`values.json`
+ * `slots.colors` and `slots.whites`, [Words]); [rgbOf] and [kelvinOf] read a spoken word through them.
+ */
 object Colors {
-    /** Spoken colour → 0xRRGGBB. */
-    val named: Map<String, Int> = mapOf(
+    /** Colour key → 0xRRGGBB. */
+    val rgb: Map<String, Int> = mapOf(
         "red" to 0xFF0000, "green" to 0x00FF00, "blue" to 0x0000FF, "yellow" to 0xFFD000,
-        "orange" to 0xFF7000, "purple" to 0x8000FF, "violet" to 0x8000FF, "pink" to 0xFF40A0,
+        "orange" to 0xFF7000, "purple" to 0x8000FF, "pink" to 0xFF40A0,
         "magenta" to 0xFF00FF, "cyan" to 0x00FFFF, "turquoise" to 0x00D0C0, "teal" to 0x00A0A0,
         "white" to 0xFFFFFF, "amber" to 0xFFA000, "lime" to 0x80FF00, "gold" to 0xFFC000,
     )
 
-    /** Spoken white tone → kelvin. */
-    val whites: Map<String, Int> = mapOf(
-        "candle" to 2200, "warm" to 2700, "warm white" to 2700, "soft white" to 3000, "neutral" to 4000,
-        "neutral white" to 4000, "cool" to 5000, "cool white" to 5000, "cold" to 5500, "cold white" to 5500,
-        "daylight" to 6000,
+    /** White tone key → kelvin. */
+    val kelvin: Map<String, Int> = mapOf(
+        "candle" to 2200, "warm" to 2700, "soft" to 3000, "neutral" to 4000, "cool" to 5000, "cold" to 5500, "daylight" to 6000,
     )
+
+    private val slots get() = Words.current.values.slots
+
+    /** The colour [spoken] names, a lower-case word ("violet"), as 0xRRGGBB; null if it is no colour. */
+    fun rgbOf(spoken: String): Int? = slots.colors[spoken]?.let(rgb::get)
+
+    /** The white tone [spoken] names, a lower-case word ("warm white"), in kelvin; null if it is no white tone. */
+    fun kelvinOf(spoken: String): Int? = slots.whites[spoken]?.let(kelvin::get)
 }
 
 /** Turns lights on/off and sets brightness, white tone and colour for a light, a room or everything. */
@@ -57,9 +67,9 @@ class LightsTool(private val home: Home) : Tool {
         val action = args.str("action")?.lowercase()
         val brightness = args.int("brightness")?.coerceIn(0, 100)
         val change = args.int("brightness_change")?.coerceIn(-100, 100)
-        val kelvin = args.int("kelvin") ?: args.str("white")?.lowercase()?.let { Colors.whites[it] }
-        val rgb = args.str("color")?.lowercase()?.let { Colors.named[it] }
-        val colorAsWhite = args.str("color")?.lowercase()?.let { Colors.whites[it] }
+        val kelvin = args.int("kelvin") ?: args.str("white")?.lowercase()?.let(Colors::kelvinOf)
+        val rgb = args.str("color")?.lowercase()?.let(Colors::rgbOf)
+        val colorAsWhite = args.str("color")?.lowercase()?.let(Colors::kelvinOf)
         val effectiveKelvin = kelvin ?: colorAsWhite
 
         if (action == null && brightness == null && change == null && effectiveKelvin == null && rgb == null) {

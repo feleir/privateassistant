@@ -1,9 +1,11 @@
 package dev.privateassistant.core.i18n
 
+import dev.privateassistant.core.Colors
 import dev.privateassistant.core.CookingTimes
 import dev.privateassistant.core.FoodSafety
 import dev.privateassistant.core.Ingredients
 import dev.privateassistant.core.KitchenUnits
+import dev.privateassistant.core.Text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -158,6 +160,18 @@ class LanguagePackTest {
             known("kitchen.safety", kitchen.safety.keys, FoodSafety.keys)
             known("kitchen.safety_questions", kitchen.safetyQuestions.values.toSet(), FoodSafety.QUESTIONS)
             for ((food, styles) in kitchen.cookingStyles) known("kitchen.cooking_styles.$food", styles.values.toSet(), CookingTimes.foods.first { it.key == food }.styles)
+            val slots = values.slots
+            known("slots.colors", slots.colors.values.toSet(), Colors.rgb.keys)
+            known("slots.whites", slots.whites.values.toSet(), Colors.kelvin.keys)
+            // A comparative ("warmer") is read as a white tone's word.
+            known("slots.comparatives", slots.comparatives.values.toSet(), slots.whites.keys)
+            for (word in slots.colors.keys + slots.whites.keys + values.reminders.genericAlarmLabels) {
+                assertEquals(word.lowercase(Locale.ROOT), word, "${pack.tag}: \"$word\" is compared in lower case")
+            }
+            for (start in slots.todoLists) {
+                assertTrue(start.all(Char::isLetter) && Text.fold(start) == start, "${pack.tag}: slots.todo_lists \"$start\" is compared with a name's letters only, folded")
+            }
+            slots.itemPluralRules // a pattern that does not compile fails here
             assertEquals(DayOfWeek.entries.toSet(), values.days.byWord.values.toSet(), "${pack.tag}: days.names has every day")
             Regex(values.days.weekdaysPattern) // a pattern that does not compile fails here
             for ((pattern, _) in values.durations.rewrites) Regex(pattern)
