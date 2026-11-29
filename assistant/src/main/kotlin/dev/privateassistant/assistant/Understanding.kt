@@ -41,6 +41,12 @@ class LazyUnderstanding(load: () -> Understanding) : Understanding {
     }
 
     /**
+     * Why the load failed, once it has been tried and failed; null before the first load and after a good one. Reading
+     * it never starts a load. For the log: the app writes its type only.
+     */
+    val failure: Throwable? get() = if (delegate.isInitialized()) delegate.value.exceptionOrNull() else null
+
+    /**
      * The loaded model's table. After a failed load it throws that failure: callers read it only once [read] has given a
      * reading, which a failed load never does.
      */

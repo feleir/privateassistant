@@ -284,7 +284,7 @@ class ScreenshotTest {
         shot("06-assistant-listening")
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.THINKING, heard = "make the living room cosy", slow = true, micActive = true))
         shot("07-assistant-working")
-        graph.act("casambi:unit:1", Command.SetPower(false))
+        graph.sendToLights("casambi:unit:1", Command.SetPower(false), setOf("casambi:unit:1"), "Kitchen Island")
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", micActive = true))
         shot("08-assistant-answer")
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again.", micActive = true))

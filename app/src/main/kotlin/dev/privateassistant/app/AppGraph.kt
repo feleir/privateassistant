@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.SystemClock
+import android.util.Log
 import dev.privateassistant.app.data.AndroidLauncherApps
 import dev.privateassistant.app.data.AppIcons
 import dev.privateassistant.app.data.AppListCache
@@ -57,6 +59,7 @@ import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.CommandException
+import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.KitchenTools
 import dev.privateassistant.core.LightsTool
@@ -70,6 +73,7 @@ import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
 import dev.privateassistant.core.TimerManager
 import dev.privateassistant.core.TimerTool
+import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvApps
@@ -125,7 +129,9 @@ class AppGraph(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val settings = SettingsStore(File(context.filesDir, "settings.json"))
+    // Logged here, before anything saves: at this point loadProblem can only be one of load()'s fixed sentences, never
+    // a value from the file or an exception's message.
+    val settings = SettingsStore(File(context.filesDir, "settings.json")).also { store -> store.loadProblem?.let { Log.w(TAG_SETTINGS, it) } }
 
     /**
      * The household's language pack, read at start (docs/ADDING-A-LANGUAGE.md §1 and §2.1): the replies the tools and the assistant
@@ -167,7 +173,7 @@ class AppGraph(context: Context) {
     val tv = TvController(context, settings, scope)
 
     /** What the play/pause buttons show right after a tap, until the TV reports (docs/TV.md). */
-    val tvGuess = PlaybackGuess(scope, home.devices.map { all -> all.firstOrNull { it.kind == dev.privateassistant.core.DeviceKind.TV }?.state?.playback })
+    val tvGuess = PlaybackGuess(scope, home.devices.map { all -> all.firstOrNull { it.kind == DeviceKind.TV }?.state?.playback })
 
     /**
      * Light commands from the touch UI: shown at once, confirmed by the lights' report, and shown on the
@@ -251,8 +257,11 @@ class AppGraph(context: Context) {
         stateDir = File(context.filesDir, "llama-state"),
     )
 
-    /** Set by [holdTalkerOff]; declared before `init`, which starts [keepTalkerLoaded]. */
+    /** Set by [holdTalkerOff]. */
     private val talkerHeldOff = MutableStateFlow(false)
+
+    /** When the talker last generated its one warming token ([touchTalker]): on loading, and on the wake word ([warmTalker]). */
+    @Volatile private var talkerWarmedAt = 0L
 
     /** Words looked-up answers with the talker when it is installed; the start of the summary otherwise. */
     val lookupAnswerer = ModelLookupAnswerer(talker, budgetMillis = 3_000)
@@ -275,7 +284,7 @@ class AppGraph(context: Context) {
             ),
         ),
         // Hits, the hit read, times and the outcome only: never the question, the answer or a title.
-        log = { line -> android.util.Log.i("Lookup", line) },
+        log = { line -> Log.i(TAG_LOOKUP, line) },
     )
 
     /** FunctionGemma for what the command model passes on, when it is installed (AssistantLanguageModel). */
@@ -301,8 +310,8 @@ class AppGraph(context: Context) {
         home, tools, llm, now = AppClock::now, understanding = RecentReadings(understanding),
         vetoUnnamedTargets = { settings.value.vetoUnnamedTargets },
         replyWriter = { replyWriter.takeIf { settings.value.replyWithSmallModel } },
-        // The target only, never the sentence: diagnostics must not carry transcripts.
-        onVeto = { call, _ -> android.util.Log.i("Assistant", "Veto blocked ${call.name} on an unnamed target: ${call.args}") },
+        // The tool and its argument names only, never the sentence or the target: diagnostics must not carry transcripts or names.
+        onVeto = { call, _ -> Log.i(TAG_ASSISTANT, vetoLogLine(call)) },
     )
 
     val speaker = Speaker(
@@ -357,10 +366,10 @@ class AppGraph(context: Context) {
             )
         },
     ) { text ->
-        val started = android.os.SystemClock.elapsedRealtime()
+        val started = SystemClock.elapsedRealtime()
         val reply = assistant.handle(text)
         // What answered (and which language model), the outcome and the tool names only: never the transcript or device names.
-        android.util.Log.i("Assistant", reply.logLine(android.os.SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
+        Log.i(TAG_ASSISTANT, reply.logLine(SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
         reply
     }
 
@@ -406,6 +415,12 @@ class AppGraph(context: Context) {
     /** Short problems to show the user, e.g. a light that did not respond. */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val _activeScene = MutableStateFlow<String?>(null)
+    /** The scene tapped most recently, until a light is changed by hand. Casambi does not report this itself. */
+    val activeScene: StateFlow<String?> = _activeScene.asStateFlow()
+
+    // Every property is declared above init. The scope is Main.immediate, so what init launches can run before init
+    // returns, and a property declared below it would still be null or 0 then.
     init {
         ClockFormat.current = _clockFormat.value
         scope.launch {
@@ -417,7 +432,10 @@ class AppGraph(context: Context) {
             }
         }
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
-        scope.launch(Dispatchers.Default) { understanding.preload() }
+        scope.launch(Dispatchers.Default) {
+            // Only the type: every sentence then goes to the language model, and this is the one trace of why.
+            if (!understanding.preload()) Log.w(TAG_ASSISTANT, "The command model did not load: ${understanding.failure?.javaClass?.simpleName}")
+        }
         // A model file copied into place by hand (docs/TESTING.md) is checked once and then counts as installed.
         models.adoptCopied()
         // Models no longer used (Gemma 4 E2B, the old reply writer's Gemma 3 270M and the Lessac voice): their files,
@@ -489,7 +507,7 @@ class AppGraph(context: Context) {
                         throw e
                     } catch (e: Exception) {
                         // Only the type: the next request loads it, or says what went wrong.
-                        android.util.Log.w("Assistant", "Loading the command tier failed: ${e.javaClass.simpleName}")
+                        Log.w(TAG_ASSISTANT, "Loading the command tier failed: ${e.javaClass.simpleName}")
                     }
                 }
         }
@@ -523,9 +541,9 @@ class AppGraph(context: Context) {
                             val lookup = talker.prepare(ModelLookupAnswerer.INSTRUCTIONS)
                             // One token, as on the wake word: the first request after a load took about 1 s longer
                             // on the tablet (its pages are read back in), now paid here instead.
-                            talkerWarmedAt = android.os.SystemClock.elapsedRealtime()
-                            talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1)
-                            android.util.Log.i("Talker", "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
+                            talkerWarmedAt = SystemClock.elapsedRealtime()
+                            touchTalker()
+                            Log.i(TAG_TALKER, "Loaded in ${info.millis} ms; instructions ${reply.source} and ${lookup.source}")
                         } else {
                             // Also when a load is still running: the unload waits for it, so nothing stays loaded.
                             talker.unload()
@@ -533,7 +551,7 @@ class AppGraph(context: Context) {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        android.util.Log.w("Talker", "Loading the talker failed: ${e.javaClass.simpleName}")
+                        Log.w(TAG_TALKER, "Loading the talker failed: ${e.javaClass.simpleName}")
                     }
                 }
         }
@@ -549,11 +567,9 @@ class AppGraph(context: Context) {
             val wanted = combine(settings.settings.map { it.voiceEnabled to it.voiceChoice }, models.states) { (on, choice), _ ->
                 if (on) speechRoute(choice, models::isReady, models::path, languageModels) else null
             }
-            keepVoiceLoaded(wanted, VOICE_PRELOAD_SETTLE_MILLIS, speaker::preload, speaker::releaseVoice) { android.util.Log.w("Speaker", it) }
+            keepVoiceLoaded(wanted, VOICE_PRELOAD_SETTLE_MILLIS, speaker::preload, speaker::releaseVoice) { Log.w(TAG_SPEAKER, it) }
         }
     }
-
-    @Volatile private var talkerWarmedAt = 0L
 
     /**
      * For the wake word, like [AssistantLanguageModel.warm]: an idle talker is swapped out by Android, and its next
@@ -563,12 +579,17 @@ class AppGraph(context: Context) {
      */
     private fun warmTalker() {
         if (!talker.loaded) return
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
         if (now - talkerWarmedAt < TALKER_WARM_EVERY_MILLIS) return
         talkerWarmedAt = now
         scope.launch {
-            runCatching { talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1) }
+            runCatching { touchTalker() }
         }
+    }
+
+    /** One token from the talker's lookup instructions, which reads its pages back into memory. Its callers handle failures. */
+    private suspend fun touchTalker() {
+        talker.generate(ModelLookupAnswerer.INSTRUCTIONS, ModelLookupAnswerer.request("hello", Article("", "hello")), maxTokens = 1)
     }
 
     /**
@@ -594,19 +615,19 @@ class AppGraph(context: Context) {
                     _weatherFailed.value = false
                     var failures = 0
                     while (true) {
-                        val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: "home"
+                        val name = settings.value.home.locationName?.takeIf { it != LocationDetector.HERE } ?: WeatherTool.UNNAMED_PLACE
                         val attemptAt = AppClock.millis()
                         try {
                             val forecast = Forecast(weatherProvider.forecast(Place(name, lat, lon), fahrenheit), AppClock.millis())
                             showForecast(forecast)
-                            if (failures > 0) android.util.Log.i("Weather", "Forecast received after $failures failed attempts")
+                            if (failures > 0) Log.i(TAG_WEATHER, "Forecast received after $failures failed attempts")
                             failures = 0
                             _weatherFailed.value = false
                             withContext(Dispatchers.IO) { weatherCache.save(forecast, lat, lon, fahrenheit) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            if (failures == 0) android.util.Log.w("Weather", WeatherSchedule.failureLog(e))
+                            if (failures == 0) Log.w(TAG_WEATHER, WeatherSchedule.failureLog(e))
                             failures++
                             _weatherFailed.value = true
                         }
@@ -655,7 +676,7 @@ class AppGraph(context: Context) {
                     if (validated == network) validated = null
                 }
             })
-        }.onFailure { android.util.Log.w("Weather", "No network callback: ${it.javaClass.simpleName}") }
+        }.onFailure { Log.w(TAG_WEATHER, "No network callback: ${it.javaClass.simpleName}") }
     }
 
     /**
@@ -676,9 +697,12 @@ class AppGraph(context: Context) {
         routines.reschedule()
     }
 
-    /** Runs a command from the touch UI, reporting failures instead of throwing. */
+    /**
+     * Runs a scene or TV command from the touch UI, reporting failures instead of throwing. A scene becomes
+     * [activeScene]; a TV command leaves it. Light commands go through [sendToLights], which clears it.
+     */
     fun act(deviceId: String, command: Command) {
-        _activeScene.value = if (command is Command.Activate) deviceId else if (deviceId.startsWith("casambi:")) null else _activeScene.value
+        if (command is Command.Activate) _activeScene.value = deviceId
         scope.launch {
             try {
                 home.execute(deviceId, command)
@@ -715,16 +739,12 @@ class AppGraph(context: Context) {
         }
     }
 
-    private val _activeScene = MutableStateFlow<String?>(null)
-    /** The scene tapped most recently, until a light is changed by hand. Casambi does not report this itself. */
-    val activeScene: StateFlow<String?> = _activeScene.asStateFlow()
-
     /** What "All off" switched off, so it can be undone. Device id → brightness. */
     data class LightsSnapshot(val levels: Map<String, Float>)
 
     /** Switches every light off and returns what was on. A light that doesn't take it says so on its card. */
     fun allOff(): LightsSnapshot {
-        val lit = lightRequests.devices.value.filter { it.kind == dev.privateassistant.core.DeviceKind.LIGHT && it.state.on == true }
+        val lit = lightRequests.devices.value.filter { it.kind == DeviceKind.LIGHT && it.state.on == true }
         _activeScene.value = null
         lit.forEach { sendToLights(it.id, Command.SetPower(false), setOf(it.id), it.name) }
         return LightsSnapshot(lit.associate { it.id to (it.state.level ?: 1f) })
@@ -746,13 +766,23 @@ class AppGraph(context: Context) {
         _messages.tryEmit(message)
     }
 
-    private companion object {
-        const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
+    companion object {
+        private const val TAG_ASSISTANT = "Assistant"
+        private const val TAG_LOOKUP = "Lookup"
+        private const val TAG_SETTINGS = "Settings"
+        private const val TAG_SPEAKER = "Speaker"
+        private const val TAG_TALKER = "Talker"
+        private const val TAG_WEATHER = "Weather"
+
+        private const val COMMAND_PROMPT_SETTLE_MILLIS = 1_500L
 
         /** The answering voice is preloaded this long after it is wanted: after the start's own work, and after quick changes in the voice list. */
-        const val VOICE_PRELOAD_SETTLE_MILLIS = 3_000L
+        private const val VOICE_PRELOAD_SETTLE_MILLIS = 3_000L
 
         /** The talker is warmed on the wake word at most this often: within it, it was just used and is still in memory. */
-        const val TALKER_WARM_EVERY_MILLIS = 2 * 60_000L
+        private const val TALKER_WARM_EVERY_MILLIS = 2 * 60_000L
+
+        /** The veto's log line: the tool and the names of its arguments, never their values (the user's words and names). */
+        internal fun vetoLogLine(call: ToolCall): String = "Veto blocked ${call.name} on an unnamed target: ${call.args.keys}"
     }
 }

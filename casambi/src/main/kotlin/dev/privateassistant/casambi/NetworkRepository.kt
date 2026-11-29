@@ -10,6 +10,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** Casambi's cloud, where a network's keys and layout come from; the app's privacy page names it. */
+object CasambiCloud {
+    const val HOST = "api.casambi.com"
+}
+
 /** A session key of an Evolution network (`keyStore.keys[]` of the cloud profile). */
 internal class NetworkKey(val id: Int, val type: Int, val role: Int, val name: String, val key: ByteArray)
 
@@ -367,7 +372,7 @@ internal class NetworkRepository(
     private fun JsonObject.array(name: String): List<JsonElement> = (this[name] as? JsonArray) ?: emptyList()
 
     companion object {
-        const val API = "https://api.casambi.com"
+        const val API = "https://${CasambiCloud.HOST}"
         const val KEY_NETWORK_ID = "networkid"
         const val KEY_SESSION = "session"
         const val KEY_NETWORK = "network"
