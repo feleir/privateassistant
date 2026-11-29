@@ -216,6 +216,8 @@ object WakeSeed {
         return recent > 0.005f && recent > loudest * 0.25f
     }
 
+    // A range of the seed with Float sums (an empty range is 0): stillTalking's 0.005 and 0.25 were set with this one.
+    // Left apart from BargeIn.rms (Double sums), since changing the sum would shift those thresholds.
     private fun rms(a: FloatArray, from: Int, to: Int): Float {
         var sum = 0f
         for (j in from until to) sum += a[j] * a[j]

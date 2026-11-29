@@ -377,6 +377,8 @@ class BargeIn(private val bar: BargeInBar, private val spotter: WakeSpotter, pri
         /** How long listening after an interruption has its echo silenced ([clean]): as FollowUp.ECHO_MS. */
         const val CLEAN_MS = 300L
 
+        // Double sums (an empty range is 0): BargeInBar.DEFAULT's echo ratio and minimum speech level were measured with
+        // this one. WakeSeed and VoiceController keep their Float versions, matching their own thresholds and the level bar.
         internal fun rms(a: FloatArray, from: Int, to: Int): Float {
             if (to <= from) return 0f
             var sum = 0.0
