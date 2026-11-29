@@ -1,9 +1,11 @@
 # Evaluation sets
 
 This folder holds the **blind sets**. Each is a home and a few hundred requests with their expected results. They were
-written by someone who never saw the prompts, the training data or the other sets, and no model was trained, prompted
-or tuned on them. They are the only honest test of whether a new model is better, so they are used **only to decide
-whether a model ships**, and only their totals are read.
+written with Claude Code (Anthropic's AI coding assistant), not by a person. From set 2 on, each was written by a
+separate Claude session that did not open the training generators, the prompts, the templates or the other sets' cases
+(each set's README lists what its session did and did not open); set 1 was written separately from all training and
+tuning data. No model was trained, prompted or tuned on them. They are the only honest test of whether a new model is
+better, so they are used **only to decide whether a model ships**, and only their totals are read.
 
 ## Why keep several
 
@@ -13,7 +15,7 @@ choosing between two models by their totals is still choosing by the set. So:
 - a set used for several decisions is no longer a fair judge of new work;
 - when the latest set has been used, write a new one before the next training round.
 
-That is why there are six: the fifth was written for data v6, after the fourth had been used once, and the sixth for data v7, after the fifth had been used. Set 6 was written by a separate Claude session that did not open the generators, prompts, templates or other sets' cases (its README says what it did open).
+That is why there are six: the fifth was written for data v6, after the fourth had been used once, and the sixth for data v7, after the fifth had been used.
 
 ## What is here
 
@@ -32,7 +34,7 @@ Each folder holds three files:
   tool. The format is the one `assistant/.../eval/EvalSuite.kt` loads.
 - **`home.json`**: the home those sentences are said in: rooms, lights, groups, scenes, the TV and its apps, and the
   default room. The format is `core/.../Model.kt`'s `Device` and `HomeConfig`, described in the file's `_format` key.
-- **`README.md`**: how the set was written (what the author did and did not open), the home, the categories, how the
+- **`README.md`**: how the set was written (what its session did and did not open), the home, the categories, how the
   scorer judges the cases, how to run it, and every use, with its totals.
 
 ## How to score a set
@@ -74,7 +76,7 @@ data, plus about 30 sentences in the speaker's own words ([../docs/ADDING-A-LANG
 
 ## The other test sets (not blind, kept next to the code that uses them)
 
-These are written by the same people who write the training data, so they check behaviour, not generalisation. They
+These are written alongside the training data, so they check behaviour, not generalisation. They
 live where the code loads them:
 
 | What | Where | Size | Used by |

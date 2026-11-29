@@ -6,7 +6,7 @@
 
 ## How it was written
 
-It was written on 28 November 2026, before data v6's training data existed, separately from the prompts, the training data and the earlier evaluation cases, following the method of `evaluation/blind4/README.md`. The author did not open:
+It was written by a separate Claude Code session (Claude, Anthropic's AI model), not by a person. It was written on 28 November 2026, before data v6's training data existed, separately from the prompts, the training data and the earlier evaluation cases, following the method of `evaluation/blind4/README.md`. That session did not open:
 
 - anything in `finetune/`, `nlu/` or `llmeval/` (including `TrainingData.kt` and the `Phrases*.kt` files);
 - any system-prompt text, the compact-call code (`CompactFormat`, `CompactEngine`) or `lang/en/prompts.properties`;

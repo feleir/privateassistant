@@ -6,7 +6,7 @@
 
 ## How it was written
 
-It was written separately from the prompts, the training data and the earlier evaluation cases. The author did not open:
+It was written by a separate Claude Code session (Claude, Anthropic's AI model), not by a person. It was written separately from the prompts, the training data and the earlier evaluation cases. That session did not open:
 
 - anything in `finetune/` or `nlu/`;
 - any system-prompt text, the compact-call code (`CompactFormat`, `CompactEngine`) or the engine code;

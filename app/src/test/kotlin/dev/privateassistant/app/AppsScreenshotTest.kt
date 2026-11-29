@@ -93,7 +93,7 @@ class AppsScreenshotTest {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             compose.waitForIdle()
         }
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     private fun key(name: String): String {

@@ -89,7 +89,7 @@ class TvAppsScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     private fun learned(): List<TvApp> {

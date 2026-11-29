@@ -102,7 +102,7 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                // Screenshot tests write PNGs of the real Compose UI into docs/ux/proposed.
+                // Screenshot tests write PNGs of the real Compose UI into app/build/screenshots (untracked; a few are copied to docs/media/screenshots by scripts/update-screenshots.sh).
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"

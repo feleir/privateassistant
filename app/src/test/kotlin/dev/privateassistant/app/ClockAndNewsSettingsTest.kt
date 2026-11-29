@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Settings → Your home → Units and clock, its clock (24-hour, 12-hour or like the tablet, for every clock and every spoken time) and
  * Settings → Tablet & privacy → Advanced → News feed (a publisher from a list, or a custom address). Shots land in
- * `docs/ux/proposed` as 90-*.png.
+ * `app/build/screenshots` as 90-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,7 +63,7 @@ class ClockAndNewsSettingsTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     // --- Clock -------------------------------------------------------------------------------------

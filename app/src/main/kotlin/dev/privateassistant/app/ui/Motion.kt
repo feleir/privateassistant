@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
  * belongs to, the assistant bar grows rather than jumps, a card's fill fades between off and on, and a
  * card a voice command changed pulses once. Short, eased, no bounce, nothing looping, with one exception: the
  * full-screen voice feedback moves for as long as the assistant listens or works, because that movement is
- * the proof that it is listening (docs/ux/VOICE-FEEDBACK.md).
+ * the proof that it is listening (docs/UX.md, "Voice feedback").
  *
  * All of it is off when Android's animator duration scale is 0, which is what "Remove animations" in the
  * accessibility settings sets (WCAG 2.3.3): then every change happens at once, as it did before.

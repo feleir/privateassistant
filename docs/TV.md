@@ -77,7 +77,7 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 
 ## Search on the TV, and what's on it
 
-"Search the TV for The Bear", "search Netflix for The Bear" and the remote panel's **Search on the TV** field send the words to the box, which searches and shows the results and choices on its own screen. The box's installed apps and its own search are the source of truth: the tablet looks nothing up on the internet, uses no catalogue or other service, and nothing new leaves the house (the box sends the words to Google as it would if they were typed with its own remote). Only the normal remote protocol is used: keys, text input and app links. No developer tool on the TV is used for this; the read-only "What's playing" link above is only read by "what's on the TV". The owner's decisions of 29 November 2026 and the research behind them are in [TV-SEARCH.md](TV-SEARCH.md).
+"Search the TV for The Bear", "search Netflix for The Bear" and the remote panel's **Search on the TV** field send the words to the box, which searches and shows the results and choices on its own screen. The box's installed apps and its own search are the source of truth: the tablet looks nothing up on the internet, uses no catalogue or other service, and nothing new leaves the house (the box sends the words to Google as it would if they were typed with its own remote). Only the normal remote protocol is used: keys, text input and app links. No developer tool on the TV is used for this; the read-only "What's playing" link above is only read by "what's on the TV". The decisions of 29 November 2026 and the research behind them are below, in "What the remote protocol can and cannot do".
 
 **The tools** (`core/.../HomeTools.kt`; their sentences are `tv_search.*` in `replies.properties`):
 - `search_tv(query, app?)`: "Search on the TV for a film, series, person or topic, in one TV app or across the whole TV." `query` is the user's words (one line, at most 100 characters); `app` is resolved against the household's TV apps exactly as `open_tv_app` resolves it (`TvApps.resolve`: the household's names and the catalog's aliases, a near miss of a household app, never a guess), and an app that is not found is said, not searched.
@@ -116,6 +116,43 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 7. "What's on the TV" with the "What's playing" link on and off, once a v7 file ships.
 
 Probes 4–6 need `search_tv` with an app, which only a v7 file or a debug build calls.
+
+### What the remote protocol can and cannot do
+
+From the research behind these tools (29 November 2026). **[D]** marks what a vendor documents, **[C]** what a forum
+or GitHub project reports; anything else is unconfirmed and must be tried on the TV first.
+
+- **App links.** `remote_app_link_launch_request` looks like a plain `ACTION_VIEW` on the URI, resolved by the app
+  that claims it [C]. That is why `market://launch` stopped working: the Play Store resolves it, and the change was on
+  Google's side ([androidtvremote2 #46](https://github.com/tronikos/androidtvremote2/issues/46)) [C]. `intent:` URIs
+  are not accepted ("You can only send URLs", [#17](https://github.com/tronikos/androidtvremote2/issues/17)) [C], so
+  there is no known way to send `ACTION_SEARCH` with a query, or `START_PLAYBACK`.
+- **Playback.** An app starts playing only when told `android.intent.extra.START_PLAYBACK=true`
+  ([Android blog, 2017](https://android-developers.googleblog.com/2017/10/video-playback-with-google-assistant-on.html))
+  [D], which a URL cannot carry. Over this protocol "play" means: open the title page, wait for the app to be in
+  front, press `DPAD_CENTER`. YouTube `watch?v=` links play [D]; a Netflix title page needs `?source=30` [D]; Prime
+  Video, Disney+ and HBO Max title links are unreliable [C]; a "Who's watching?" profile screen can stop any of them.
+- **Typing.** `remote_ime_batch_edit` types into whichever field has focus [D], with the IME and field counters taken
+  from `remote_ime_key_inject` and `remote_ime_show_request`, as androidtvremote2 does since its fix for
+  [#51](https://github.com/tronikos/androidtvremote2/issues/51) [C]. The global search box appends text while some
+  apps replace it ([#32](https://github.com/tronikos/androidtvremote2/issues/32)) [C]; Netflix's search may have no IME
+  field at all.
+- **The SEARCH key** opens search or the Assistant on Android 11 Google TV; newer Google TV builds open a voice-only
+  Gemini panel ([universal-remote-card 4.12.3](https://github.com/Nerwyn/universal-remote-card/releases/tag/4.12.3)) [C].
+- **The box's own global search** has no known URL form; `android.search.action.GLOBAL_SEARCH` with a query is an ADB
+  command [D], and the tablet runs nothing on the box.
+
+**Considered and not built** (decided 29 November 2026):
+- **A catalogue of what to watch** (cards on the tablet, "play it"). The TV's own search and apps are the source of
+  truth instead. Of the sources compared, TMDB's terms forbid use "in connection with … a machine learning (ML) or
+  artificial intelligence (AI) based Application"; JustWatch sells its API to businesses only and forbids scraping;
+  Trakt's availability data is limited; the Streaming Availability API (a free key per household) was the candidate.
+- **The TV's own voice search fed with audio** (`remote_voice_*`, implemented in androidtvremote2 0.3.0): it would send
+  the household's voice to Google through the TV, and gives the tablet no result.
+- **Launching the Samsung TV's own apps**: it switches the TV away from the box's input. `samsungtv/` stays volume and
+  mute only.
+- **Developer tools on the box for new features.** Only keys, text input and app links; the read-only "What's
+  playing" link is the one exception, and "what's on the TV" may read it.
 
 ## Ducking: the box's own volume while listening
 

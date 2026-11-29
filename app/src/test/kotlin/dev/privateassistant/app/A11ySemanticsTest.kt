@@ -230,6 +230,6 @@ class A11ySemanticsTest {
         open.requestFocus()
         compose.waitForIdle()
         open.assert(isFocused())
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/54-keyboard-focus.png")
+        compose.onRoot().captureRoboImage("build/screenshots/54-keyboard-focus.png")
     }
 }

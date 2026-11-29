@@ -49,7 +49,7 @@ import java.time.LocalDate
 
 /**
  * The two alternative Home layouts (Settings → Display → Home layout) in the same states as the
- * Classic shots 30–36, 40 and 53. Images land in `docs/ux/proposed` as 80-home-clockfirst-*.png and
+ * Classic shots 30–36, 40 and 53. Images land in `app/build/screenshots` as 80-home-clockfirst-*.png and
  * 81-home-bands-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -125,7 +125,7 @@ class HomeLayoutsScreenshotTest {
             HomeLayout.BANDS -> "81-home-bands"
             else -> "82-home-classic"
         }
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$prefix-$state.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$prefix-$state.png")
     }
 
     private fun setLights(on: Set<Int>) = lights.devices.update { all ->
@@ -403,7 +403,7 @@ class HomeLayoutsScreenshotTest {
         compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Remote").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/60-tv-remote-paused-muted.png")
+        compose.onRoot().captureRoboImage("build/screenshots/60-tv-remote-paused-muted.png")
         // The panel is drawn over the TV strip, which has its own Play: the panel's is the last.
         val plays = compose.onAllNodesWithText("Play", useUnmergedTree = true)
         for (i in plays.fetchSemanticsNodes().indices) assertNotCut(plays[i], "Play")

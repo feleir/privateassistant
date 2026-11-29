@@ -232,7 +232,7 @@ fixes the gaps in ADDING-A-LANGUAGE.md §5 that it runs into, with tests, keepin
 | 1.1 | `values-es/strings_*.xml`, in the debug source set until release (guide §7), following the glossary | 2–3 d | agent drafts; owner reviews |
 | 1.2 | The language row in Settings and a first-run wizard step (`LocaleManager.setApplicationLocales`, `generateLocaleConfig`), so screens follow `HomeConfig.language` | 1 d | agent |
 | 1.3 | es_ES davefx (and optionally sharvard) in `ModelCatalog`, pinned; the Android voice fallback filtered by the pack's language | 1–2 d | agent |
-| 1.4 | Spanish screenshots (`docs/ux/es-ES/`, a change to the screenshot tests) and fixes for text that runs too long | 1 d | agent; owner looks |
+| 1.4 | Spanish screenshots (`app/build/screenshots/es-ES/`, a change to the screenshot tests) and fixes for text that runs too long | 1 d | agent; owner looks |
 | | **Total** | **5–7 agent-days** | owner 3–4 h |
 
 A milestone, not a release: Spanish screens with an English-only assistant would confuse (decision 4).

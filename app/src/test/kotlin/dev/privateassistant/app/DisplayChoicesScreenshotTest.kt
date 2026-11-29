@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Settings → Display → Home layout and Voice feedback, chosen by eye like the theme: each choice a card with a
- * small picture of the screen. Shots land in `docs/ux/proposed` as 87-settings-*.png, by day (Paper) and in the
+ * small picture of the screen. Shots land in `app/build/screenshots` as 87-settings-*.png, by day (Paper) and in the
  * dark (Midnight), and on a narrow page where the cards wrap.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +62,7 @@ class DisplayChoicesScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)

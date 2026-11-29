@@ -13,16 +13,16 @@ repositories and commits). The app downloads FunctionGemma and the talker from t
 
 ## Summary
 
-| Model | Ours to publish? | Licence of the published files | Repository (proposed) | Files, total |
+| Model | Ours to publish? | Licence of the published files | Repository | Files, total |
 |---|---|---|---|---|
-| Command model, iteration 13 (BERT L4-H256, int8) | **Yes** | **Apache-2.0** (base Apache-2.0) | `<hf-user>/privateassistant-command-bert-l4-h256` | 3 files, 11.5 MB |
-| FunctionGemma v6, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `<hf-user>/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
-| Talker v2 GGUF Q8_0, plus Q4_K_M and Q5_K_M | **Yes** | **Apache-2.0** (base Apache-2.0) | `<hf-user>/privateassistant-talker-qwen3-0.6b-gguf` | 3 model files, 1.48 GB |
-| FunctionGemma training data v6 (optional) | Yes | Apache-2.0 | `<hf-user>/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.7 MB |
+| Command model, iteration 13 (BERT L4-H256, int8) | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-command-bert-l4-h256` | 3 files, 11.5 MB |
+| FunctionGemma v6, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `Feleir/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
+| Talker v2 GGUF Q8_0, plus Q4_K_M and Q5_K_M | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | 3 model files, 1.48 GB |
+| FunctionGemma training data v6 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.7 MB |
 | Wake word, voice detection, speech recognisers, voices | **No: not ours** | (third party, already hosted by k2-fsa) | none | |
 | The owner's voice recordings, personal wake profile, anything trained on them | **Never** | | none | |
 
-`<hf-user>` is the Hugging Face user or organisation the owner picks. The names say what each is
+The names say what each is
 (`privateassistant-` + what it does + the base), so a search for the base model finds them.
 
 ## 1. The command model (BERT, iteration 13)
@@ -95,7 +95,7 @@ repositories and commits). The app downloads FunctionGemma and the talker from t
 - **Not published by default:**
   - the transformers checkpoint `runs/fg-v6/` (`model.safetensors`, 1,072,419,256 bytes, float32,
     `6b5f7bac…01ca1`). It is publishable under the same terms and useful to anyone who wants to convert or train it
-    further. If the owner wants it, publish it as its own repository (`<hf-user>/privateassistant-functiongemma-home-transformers`)
+    further. If the owner wants it, publish it as its own repository (`Feleir/privateassistant-functiongemma-home-transformers`)
     without `train_args.json`, which holds local paths;
   - the int4 file (`fg-v6-litertlm-int4`, 160,820,032 bytes), which did not clear the bar and has a KV cache too
     small for large homes.
@@ -226,48 +226,29 @@ What was changed, item by item:
 7. **Each later round** (fg-v7, talker-v3) is a new commit in the same repository (or a new file name beside the old
    one), and a new pinned address and hash in the same change that pins it.
 
-## 8. What the owner does
+## 8. How an upload is done
 
-1. **Say go** (or not). *Said; uploaded on 29 November 2026.*
-2. **Decide the open questions** below, at least 1–3.
-3. **Create a Hugging Face account**, or an organisation for the project (Settings → Organizations → New), and choose
-   `<hf-user>`.
-4. **The Gemma licence on Hugging Face:** uploading a derivative needs no access to Google's repository, but whoever
-   retrains needs it. The base is in the Mac's Hugging Face cache, so the account logged in when it was downloaded
-   accepted it on `google/functiongemma-270m-it`; a new account or organisation accepts it once there (log in, open
-   the page, acknowledge the licence).
-5. **Create a write token:** Settings → Access Tokens → New token, type "Write" (or fine-grained with write access to
-   the repositories under `<hf-user>` only). Keep it out of the repository, the shell history and any chat.
-6. **Log in on the Mac yourself:** `~/.cache/privateassistant-finetune-venv/bin/hf auth login` and paste the token
-   at its prompt (or `export HF_TOKEN=…` in the terminal that runs the upload). Agents never type or see it. **A
-   login is already saved on the Mac** (`~/.cache/huggingface/token`, from downloading the gated base), probably a
-   read token: `hf auth whoami` shows which account it is; log in again with the write token, and the script uses
-   whichever `HF_TOKEN` or the saved login gives it.
-7. **Run it:**
+1. **A Hugging Face account or organisation** for the project. Whoever retrains FunctionGemma must have accepted the
+   Gemma licence on `google/functiongemma-270m-it`; uploading a derivative needs no access to Google's repository.
+2. **A write token** (Settings → Access Tokens; fine-grained, write access to the project's repositories only), kept
+   out of the repository, the shell history and any chat. Log in yourself on the training machine
+   (`~/.cache/privateassistant-finetune-venv/bin/hf auth login`, or `export HF_TOKEN=…` in the terminal that runs the
+   upload); agents never type or see it.
+3. **Run it:**
    ```
    python3 -I finetune/publish_hf.py                     # dry run: checks everything, stages under ~/.cache/privateassistant-finetune/hf-staging
    ~/.cache/privateassistant-finetune-venv/bin/python -I finetune/publish_hf.py --upload --private \
        --hf-user <hf-user> --repo-url <the GitHub repository's URL>
    ```
    Add `--model functiongemma-data` (and the models) to include the dataset. It asks you to type `upload`.
-8. **Look at the private repositories** on the website (the cards render, the licence shows, the files and sizes are
-   right), then flip each to public (Settings → Change visibility).
-9. **Say whether the app should download from there** (section 7); then the app change is a normal commit.
-   *Said on 29 November 2026; done.*
+4. **Look at the private repositories** on the website (the cards render, the licence shows, the files and sizes are
+   right), then make each public (Settings → Change visibility) together with the GitHub repository.
+5. **Pin the new commit** in `ModelCatalog` (section 7).
 
-### Open questions for the owner
-
-1. **Which models?** All three, or only the two not yet distributed (FunctionGemma and the talker)? The command model
-   is already in every APK.
-2. **Account or organisation**, and its name (`<hf-user>`).
-3. **The talker's Q4_K_M and Q5_K_M files:** publish them beside Q8_0 (prepared that way; they are useful on other
-   devices) or Q8_0 only?
-4. ~~**`tv-names-home.json` and `near-names-home.json`** describe your home; keep them in the public git repository,
-   or replace them with an invented home of the same shape?~~ Answered (29 November 2026): anonymise. They are now
-   `tv-names-quirks.json` and `near-names-quirks.json`, with the quirks the tests need and nothing identifying.
-5. **FunctionGemma's transformers checkpoint** (1.07 GB float32): publish it too, as its own repository?
-6. **The FunctionGemma training data** as a dataset (Apache-2.0)? The talker's data (CC BY-SA 4.0) later?
-7. **The repository's own URL** in the cards (the `<repo-url>` placeholder): the GitHub repository, if it is public.
+Decided for the first upload (29 November 2026): all three models and the data v6 dataset, under `Feleir`; the
+talker's Q4_K_M and Q5_K_M files beside Q8_0; the GitHub repository's URL in the cards; FunctionGemma's transformers
+checkpoint not published; the near-names and TV-names homes anonymised (`*-quirks.json`); the app downloads from
+Hugging Face.
 
 ### After the upload
 

@@ -443,7 +443,7 @@ once in 100 long answers, and the echo check would refuse such a wake anyway. Th
   cancelled, and the request being answered abandoned. Listening starts with the phrase as its start, so "hey
   computer, what time is it" in one breath works.
 - **A tap.** In the full-screen styles, a tap anywhere on the answer does the same; the buttons are **Stop and
-  listen** and **Stop**. In the bar, the round button shows a microphone while it talks. docs/ux/VOICE-FEEDBACK.md
+  listen** and **Stop**. In the bar, the round button shows a microphone while it talks. [UX.md](UX.md), "Voice feedback",
   has the screens.
 - **Logged, numbers only.** At start, `Echo canceller: available=…, on=… (implementor: name)`. After each answer,
   `While speaking: echo rms x1000 E …; heard H at the stricter bar, too quiet Q …; speech heard V …; interrupted I`.

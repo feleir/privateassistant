@@ -40,7 +40,7 @@ import java.util.Locale
 /**
  * Settings → Voice → Speech → Spoken answers: the natural voices (the bundled one, one downloaded and chosen, one
  * downloading, one whose download stopped, each with its licence) and the tablet's own voices, with those that need the internet left out.
- * Images: docs/ux/proposed/88-settings-spoken-answers-*.png.
+ * Images: app/build/screenshots/88-settings-spoken-answers-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -94,7 +94,7 @@ class SpokenAnswersScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../docs/ux/proposed/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     private fun assertNotCut(node: SemanticsNodeInteraction, what: String) {
