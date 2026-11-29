@@ -244,7 +244,7 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
                     val lat = cfg.latitude
                     val lon = cfg.longitude
                     if (lat == null || lon == null) return ToolResult(false, Say.Weather.noLocation())
-                    Place(cfg.locationName ?: HOME, lat, lon)
+                    Place(cfg.locationName ?: UNNAMED_PLACE, lat, lon)
                 }
         } catch (e: IOException) {
             return ToolResult(false, Say.Weather.unreachable())
@@ -260,12 +260,15 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
     companion object {
         const val NAME = "get_weather"
 
-        /** The place of the household's own location when it has no name: the forecast is said without one. */
-        private const val HOME = "home"
+        /**
+         * The place of the household's own location when it has no name (here and in the app's own forecast): the
+         * forecast is said without one. A marker, never said or shown, so not a string to translate.
+         */
+        const val UNNAMED_PLACE = "home"
 
         fun speak(r: WeatherReport, tomorrow: Boolean): String {
             fun n(d: Double) = Math.round(d)
-            val place = r.place.takeIf { it != HOME }
+            val place = r.place.takeIf { it != UNNAMED_PLACE }
             if (tomorrow) {
                 val d = r.days.getOrNull(1) ?: return Say.Weather.noTomorrow()
                 val sky = WeatherProvider.describe(d.code)

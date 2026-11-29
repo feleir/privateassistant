@@ -40,10 +40,13 @@ import dev.privateassistant.app.R
 import dev.privateassistant.app.diag.UpdateCheck
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.app.models.ModelState
+import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.assistant.eval.EvalReport
 import dev.privateassistant.assistant.eval.EvalRunner
 import dev.privateassistant.assistant.eval.EvalSuite
 import dev.privateassistant.assistant.eval.SampleHome
+import dev.privateassistant.casambi.CasambiCloud
+import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.NewsFeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,14 +66,15 @@ internal fun PrivacyPage(graph: AppGraph) {
         SwitchRow(lookUpTitle, settings.lookUpOnline, stringResource(R.string.setup_look_up_online_hint)) { on -> graph.settings.update { it.withLookupChoice(on) } }
     }
     SubHeading(stringResource(R.string.settingstech_what_uses_internet))
-    val hosts = remember(settings) { graph.allowedHosts.sorted() }
-    // The addresses are written as they are, in every language.
+    // The news feeds' hosts: what the information lookups may reach besides the weather service.
+    val newsHosts = remember(settings) { (graph.allowedHosts - AllowlistHttp.WEATHER_HOSTS).sorted() }
+    // The addresses are written as they are, in every language, from the constants the requests are made with.
     for ((what, where) in listOf(
-        stringResource(R.string.settingstech_internet_weather) to "api.open-meteo.com, geocoding-api.open-meteo.com",
+        stringResource(R.string.settingstech_internet_weather) to AllowlistHttp.WEATHER_HOSTS.joinToString(", "),
         stringResource(R.string.settingstech_internet_news, NewsFeeds.byUrl(settings.home.newsFeeds.firstOrNull())?.name ?: stringResource(R.string.settingstech_feed_you_entered)) to
-            hosts.filterNot { "open-meteo" in it }.joinToString(", ").ifEmpty { stringResource(R.string.settingstech_hosts_none) },
-        stringResource(R.string.settingstech_internet_lookup, lookUpTitle, stringResource(if (settings.lookUpOnline) R.string.settingstech_on else R.string.settingstech_off)) to "en.wikipedia.org",
-        stringResource(R.string.settingstech_internet_lights) to "api.casambi.com",
+            newsHosts.joinToString(", ").ifEmpty { stringResource(R.string.settingstech_hosts_none) },
+        stringResource(R.string.settingstech_internet_lookup, lookUpTitle, stringResource(if (settings.lookUpOnline) R.string.settingstech_on else R.string.settingstech_off)) to WikipediaSearch.HOST,
+        stringResource(R.string.settingstech_internet_lights) to CasambiCloud.HOST,
         stringResource(R.string.settingstech_internet_downloads) to stringResource(R.string.settingstech_internet_downloads_where),
         stringResource(R.string.settingstech_internet_updates, settings.updateRepository) to UpdateCheck.HOST,
         stringResource(R.string.settingstech_internet_location) to stringResource(R.string.settingstech_internet_location_where),
