@@ -92,12 +92,12 @@ import androidx.compose.foundation.clickable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.voice.VoiceDone
+import dev.privateassistant.app.voice.VoiceNotice
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import kotlinx.coroutines.delay
 import kotlin.math.exp
 import dev.privateassistant.core.Text
-import dev.privateassistant.core.i18n.Say
 
 /**
  * How the screen shows a voice request, chosen in Settings → Display → Voice feedback. All four read the same
@@ -150,22 +150,23 @@ data class VoiceView(
 /** What the voice feedback shows for [s], or null when there is nothing to show (idle, or the result was cleared). */
 fun voiceViewOf(s: VoiceUiState): VoiceView? = when {
     // Listening for a follow-up: the answer stays, with a quieter listening cue.
-    s.phase == VoicePhase.LISTENING && s.followUp && s.reply.isNotEmpty() ->
+    s.isFollowUpListening ->
         VoiceView(if (s.done != null) VoiceStage.DONE else VoiceStage.ANSWER, heard = s.heard, reply = s.reply, done = s.done, level = s.level, followUp = true)
-    s.phase == VoicePhase.LISTENING ->VoiceView(VoiceStage.LISTENING, notice = s.notice, level = s.level)
+    // Listening again after a mishear (the retry) keeps the notice as a hint, not as the state.
+    s.phase == VoicePhase.LISTENING -> VoiceView(VoiceStage.LISTENING, notice = s.notice?.text, level = s.level)
     s.phase == VoicePhase.THINKING && s.preparing -> VoiceView(VoiceStage.PREPARING, heard = s.heard)
     s.phase == VoicePhase.THINKING && (s.heard.isEmpty() || s.slow) -> VoiceView(VoiceStage.WORKING, heard = s.heard, slow = s.slow)
     s.phase == VoicePhase.THINKING -> VoiceView(VoiceStage.HEARD, heard = s.heard)
     s.reply.isNotEmpty() -> VoiceView(if (s.done != null) VoiceStage.DONE else VoiceStage.ANSWER, heard = s.heard, reply = s.reply, done = s.done, speaking = s.phase == VoicePhase.SPEAKING)
-    s.notice != null -> VoiceView(if (isMishear(s.notice)) VoiceStage.MISSED else VoiceStage.PROBLEM, heard = s.heard, notice = s.notice)
+    s.notice != null -> VoiceView(stageOf(s.notice.kind), heard = s.heard, notice = s.notice.text)
     else -> null
 }
 
-/**
- * "Didn't catch that", "I didn't hear anything": nothing went wrong, it just needs saying again. The voice loop's two
- * notices for it, known by their keys in the replies catalogue ([Say.Voice.mishear], [Say.Voice.noSpeech]).
- */
-fun isMishear(notice: String): Boolean = notice == Say.Voice.mishear() || notice == Say.Voice.noSpeech()
+/** "Didn't catch that", "I didn't hear anything": nothing went wrong, it just needs saying again. Anything else is a problem. */
+private fun stageOf(kind: VoiceNotice.Kind): VoiceStage = when (kind) {
+    VoiceNotice.Kind.MISHEAR, VoiceNotice.Kind.NO_SPEECH -> VoiceStage.MISSED
+    VoiceNotice.Kind.FAILURE -> VoiceStage.PROBLEM
+}
 
 /**
  * How long a result stays full screen once the tablet has stopped talking, before the dashboard comes back

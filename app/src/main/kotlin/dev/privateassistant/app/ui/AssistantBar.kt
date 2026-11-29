@@ -63,7 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
+import dev.privateassistant.app.data.AppSettings
 import dev.privateassistant.app.voice.VoicePhase
+import dev.privateassistant.app.voice.VoiceUiState
 
 /** The slim bar's height while idle, listening or working. */
 val AssistantBarHeight = 72.dp
@@ -88,22 +90,20 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     var typing by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
-    var misheardAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(voice.notice) { if (voice.notice != null) misheardAt = System.currentTimeMillis() }
+    var noticeShownAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(voice.notice) { if (voice.notice != null) noticeShownAt = System.currentTimeMillis() }
 
     val phase = voice.phase
-    // The answer has been said and the microphone is open for a follow-up: the answer stays, with a quiet cue.
-    val followUp = phase == VoicePhase.LISTENING && voice.followUp && voice.reply.isNotEmpty()
-    val listening = phase == VoicePhase.LISTENING && !followUp
-    val working = phase == VoicePhase.THINKING
-    val speaking = phase == VoicePhase.SPEAKING
-    val busy = listening || working || speaking || followUp
-    // Settings → Voice → Speech → "Let me interrupt it": while it talks, the round button stops it and listens at once.
-    val interrupts = speaking && settings.interruptEnabled
-    val hasResult = voice.reply.isNotEmpty() || voice.notice != null
-    val wakeArmed = phase == VoicePhase.IDLE && settings.wakeWordEnabled && voice.micActive
+    val notice = voice.notice
+    val flags = barFlags(voice, settings)
+    val followUp = flags.followUp
+    val listening = flags.listening
+    val working = flags.working
+    val speaking = flags.speaking
+    val busy = flags.busy
+    val hasResult = flags.hasResult
     val now = System.currentTimeMillis()
-    val showExample = (settings.firstUseAtMillis > 0 && now - settings.firstUseAtMillis < WEEK_MILLIS) || now - misheardAt < AFTER_MISHEAR_MILLIS
+    val showExample = (settings.firstUseAtMillis > 0 && now - settings.firstUseAtMillis < WEEK_MILLIS) || now - noticeShownAt < AFTER_MISHEAR_MILLIS
     val expanded = hasResult && !typing && !listening && !working
     val shape = RoundedCornerShape(Dim.CardRadius)
 
@@ -126,7 +126,8 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     }
 
     val motion = rememberMotion()
-    val micName = stringResource(micButtonName(busy, phase == VoicePhase.OFF && !settings.voiceEnabled, interrupts))
+    val mic = flags.micAction
+    val micName = stringResource(mic.nameRes)
     Box(
         modifier
             .fillMaxWidth()
@@ -141,16 +142,20 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // The round button always does the obvious thing: talk when idle, stop when busy.
+            // The round button always does the obvious thing: talk when idle, stop when busy, turn voice on when it is off.
             Box(
                 Modifier
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(if (listening || working) Ink.Assistant else Ink.Raised)
                     .focusRing(28.dp)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(if (interrupts) R.string.voicefeedback_stop_and_listen else if (busy) R.string.assistantbar_stop else R.string.assistantbar_talk)) {
-                        if (interrupts) graph.voice.interrupt()
-                        else if (busy) graph.voice.cancel() else if (phase == VoicePhase.OFF && !settings.voiceEnabled) onTurnOnVoice() else graph.voice.listenNow()
+                    .clickable(role = Role.Button, onClickLabel = stringResource(mic.clickLabelRes)) {
+                        when (mic) {
+                            MicAction.INTERRUPT -> graph.voice.interrupt()
+                            MicAction.STOP -> graph.voice.cancel()
+                            MicAction.TURN_ON_VOICE -> onTurnOnVoice()
+                            MicAction.TALK -> graph.voice.listenNow()
+                        }
                     }
                     // Its name says what a tap does now (WCAG 1.1.1, 4.1.2); the glyph alone is not a name.
                     .semantics { contentDescription = micName },
@@ -159,8 +164,8 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                 Icon(
                     when {
                         working -> Icons.Default.Stop
-                        followUp || interrupts -> Icons.Default.Mic
-                        speaking || (hasResult && voice.notice == null) -> Icons.AutoMirrored.Filled.VolumeUp
+                        followUp || flags.interrupts -> Icons.Default.Mic
+                        speaking || (hasResult && notice == null) -> Icons.AutoMirrored.Filled.VolumeUp
                         phase == VoicePhase.OFF -> Icons.Default.MicOff
                         else -> Icons.Default.Mic
                     },
@@ -186,7 +191,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     )
                     listening -> {
                         Text(stringResource(R.string.assistantbar_listening), style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1)
-                        if (voice.notice != null) Text(voice.notice!!, style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (notice != null) Text(notice.text, style = MaterialTheme.typography.bodySmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     working && voice.preparing -> {
                         // A cold start of the language model: not stuck, and not the usual short wait.
@@ -203,9 +208,9 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                         Text(stringResource(R.string.shared_b_quoted, voice.heard), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(stringResource(if (voice.slow) R.string.assistantbar_still_working else R.string.assistantbar_working), style = MaterialTheme.typography.bodySmall, color = Ink.Assistant)
                     }
-                    voice.notice != null -> {
+                    notice != null -> {
                         // A mishear is ordinary, not an alarm: plain text, no red, and an example to follow. The notice is the pipeline's own words.
-                        Text(voice.notice!!, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(notice.text, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             if (voice.heard.isNotEmpty()) stringResource(R.string.assistantbar_heard_try, voice.heard) else stringResource(R.string.assistantbar_try),
                             style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -226,7 +231,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                         Text(stringResource(if (settings.voiceEnabled) R.string.assistantbar_microphone_off else R.string.assistantbar_voice_off), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         Text(voice.problem ?: stringResource(R.string.assistantbar_tap_type), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    wakeArmed -> {
+                    flags.wakeArmed -> {
                         Text(stringResource(R.string.assistantbar_say_wake_phrase, settings.wakePhrase.replaceFirstChar { it.uppercase() }), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         if (showExample) Text(stringResource(R.string.assistantbar_example_two), style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -245,7 +250,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                 working || speaking -> OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_stop)) }
                 // Stops listening for a follow-up and puts the answer away.
                 followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_close)) }
-                voice.notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_try_again)) }
+                notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_try_again)) }
                 hasResult -> OutlinedButton(onClick = { graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_ok)) }
                 else -> {
                     // The microphone's state in words, always: trust depends on it.
@@ -271,14 +276,74 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     }
 }
 
+/**
+ * What the assistant bar is doing, from the voice state and the settings that change it. The flags overlap on purpose
+ * (a follow-up is busy but not listening; speaking may also interrupt): each of the bar's cascades reads the ones it needs.
+ */
+data class BarFlags(
+    /** The answer stays on screen while the microphone is open for a follow-up ([VoiceUiState.isFollowUpListening]). */
+    val followUp: Boolean,
+    /** Listening for a request, not a follow-up: the bar fills blue. */
+    val listening: Boolean,
+    val working: Boolean,
+    val speaking: Boolean,
+    /** Any of the above: the round button stops it. */
+    val busy: Boolean,
+    /** Settings → Voice → Speech → "Let me interrupt it": while it talks, the round button stops it and listens at once. */
+    val interrupts: Boolean,
+    /** An answer or a notice is on screen. */
+    val hasResult: Boolean,
+    /** Idle and waiting for the wake phrase. */
+    val wakeArmed: Boolean,
+    /** Voice is switched off in Settings (not only the microphone): the round button turns it on. */
+    val voiceOff: Boolean,
+) {
+    val micAction: MicAction get() = MicAction.of(busy, voiceOff, interrupts)
+}
+
+fun barFlags(voice: VoiceUiState, settings: AppSettings): BarFlags {
+    val phase = voice.phase
+    val followUp = voice.isFollowUpListening
+    val listening = phase == VoicePhase.LISTENING && !followUp
+    val working = phase == VoicePhase.THINKING
+    val speaking = phase == VoicePhase.SPEAKING
+    return BarFlags(
+        followUp = followUp,
+        listening = listening,
+        working = working,
+        speaking = speaking,
+        busy = listening || working || speaking || followUp,
+        interrupts = speaking && settings.interruptEnabled,
+        hasResult = voice.reply.isNotEmpty() || voice.notice != null,
+        wakeArmed = phase == VoicePhase.IDLE && settings.wakeWordEnabled && voice.micActive,
+        voiceOff = phase == VoicePhase.OFF && !settings.voiceEnabled,
+    )
+}
+
+/**
+ * What a tap on the round button does now. [nameRes] is its name for TalkBack and [clickLabelRes] the action
+ * ("double-tap to …"); both say the same thing the tap does, so they cannot drift apart.
+ */
+enum class MicAction(@StringRes val nameRes: Int, @StringRes val clickLabelRes: Int) {
+    INTERRUPT(R.string.assistantbar_mic_interrupt, R.string.voicefeedback_stop_and_listen),
+    STOP(R.string.assistantbar_mic_stop, R.string.assistantbar_stop),
+    TURN_ON_VOICE(R.string.assistantbar_mic_turn_on, R.string.assistantbar_turn_on_voice),
+    TALK(R.string.assistantbar_mic_talk, R.string.assistantbar_talk),
+    ;
+
+    companion object {
+        fun of(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): MicAction = when {
+            interrupts -> INTERRUPT
+            busy -> STOP
+            voiceOff -> TURN_ON_VOICE
+            else -> TALK
+        }
+    }
+}
+
 /** The round button's name for TalkBack: what a tap does now. */
 @StringRes
-fun micButtonName(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): Int = when {
-    interrupts -> R.string.assistantbar_mic_interrupt
-    busy -> R.string.assistantbar_mic_stop
-    voiceOff -> R.string.assistantbar_mic_turn_on
-    else -> R.string.assistantbar_mic_talk
-}
+fun micButtonName(busy: Boolean, voiceOff: Boolean, interrupts: Boolean = false): Int = MicAction.of(busy, voiceOff, interrupts).nameRes
 
 /** "Mic on" with a filled dot, "Mic off" with a hollow one: words first, the dot only repeats them. */
 @Composable

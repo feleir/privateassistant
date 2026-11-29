@@ -434,10 +434,10 @@ object Say {
         val unavailable = key("unavailable")
         val wentWrong = key("went_wrong")
 
-        /** Nothing was said: a mishear (`isMishear`), not a problem. */
+        /** Nothing was said: a mishear (`VoiceNotice.Kind.NO_SPEECH`), not a problem. */
         val noSpeech = key("no_speech")
 
-        /** Nothing was understood: a mishear (`isMishear`), not a problem. */
+        /** Nothing was understood: a mishear (`VoiceNotice.Kind.MISHEAR`), not a problem. */
         val mishear = key("mishear")
         val sample = key("sample")
     }

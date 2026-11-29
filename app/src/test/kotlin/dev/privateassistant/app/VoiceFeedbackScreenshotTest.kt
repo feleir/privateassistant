@@ -9,6 +9,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.voice.VoiceDone
+import dev.privateassistant.app.voice.VoiceNotice
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
@@ -202,11 +203,11 @@ class VoiceFeedbackScreenshotTest {
         shot(name("answer-long"))
 
         reset()
-        voice(VoiceUiState(phase = VoicePhase.IDLE, heard = "", notice = "Didn't catch that. Say it again.", micActive = true))
+        voice(VoiceUiState(phase = VoicePhase.IDLE, heard = "", notice = VoiceNotice("Didn't catch that. Say it again.", VoiceNotice.Kind.MISHEAR), micActive = true))
         advance(600)
         shot(name("missed"))
         reset()
-        voice(VoiceUiState(phase = VoicePhase.IDLE, notice = "Something went wrong. Try again.", micActive = true))
+        voice(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Something went wrong. Try again.", VoiceNotice.Kind.FAILURE), micActive = true))
         advance(600)
         shot(name("error"))
 

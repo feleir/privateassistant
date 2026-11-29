@@ -79,8 +79,8 @@ data class VoiceUiState(
     val done: VoiceDone? = null,
     /** Why voice is unavailable, when it is. */
     val problem: String? = null,
-    /** A request that failed ("I didn't catch that"); shown until the next request or a few seconds pass. */
-    val notice: String? = null,
+    /** A request that came to nothing ("I didn't catch that"); shown until the next request or a few seconds pass. */
+    val notice: VoiceNotice? = null,
     /** True once the model has been working long enough that the user needs reassurance. */
     val slow: Boolean = false,
     /** True while the language model is being loaded for this request, not yet working on it. */
@@ -98,7 +98,27 @@ data class VoiceUiState(
      * ([reply]); only ever with [VoicePhase.LISTENING].
      */
     val followUp: Boolean = false,
-)
+) {
+    /** The answer has been said and the microphone is open for a follow-up: the answer stays on screen, with a quiet cue. */
+    val isFollowUpListening: Boolean get() = phase == VoicePhase.LISTENING && followUp && reply.isNotEmpty()
+}
+
+/**
+ * Why a request came to nothing, in the replies catalogue's words ([text]), and what kind of nothing it was ([kind]).
+ * The kind, not the words, decides how the screen shows it, so it works the same in every language.
+ */
+data class VoiceNotice(val text: String, val kind: Kind) {
+    enum class Kind {
+        /** Something was said but nothing was understood (`Say.Voice.mishear`): say it again. */
+        MISHEAR,
+
+        /** Nothing was said after the wake phrase or the tap (`Say.Voice.noSpeech`): say it again. */
+        NO_SPEECH,
+
+        /** Something went wrong, or voice cannot listen: not the speaker's doing. */
+        FAILURE,
+    }
+}
 
 /**
  * The voice loop: wake phrase → record until the speaker pauses → transcribe →
@@ -307,7 +327,7 @@ class VoiceController(
             if (!running) {
                 // Never leave a tap on the microphone unanswered: say why it cannot listen.
                 val why = _state.value.problem ?: Say.Voice.unavailable()
-                _state.update { it.copy(notice = why) }
+                _state.update { it.copy(notice = VoiceNotice(why, VoiceNotice.Kind.FAILURE)) }
                 scheduleClear()
                 scope.launch { speaker.speak(why) }
                 return
@@ -458,7 +478,7 @@ class VoiceController(
                 if (reply != null) Log.w(TAG, "Request failed: a blank reply from ${reply.route} (${reply.outcome})")
                 remember(spoken, reply)
                 end = TurnEnd.ENDED
-                if (speak) failAloud(Say.Voice.wentWrong()) else fail(Say.Voice.wentWrong())
+                if (speak) failAloud(Say.Voice.wentWrong()) else fail(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE))
                 return
             }
             val answered = System.nanoTime()
@@ -534,7 +554,7 @@ class VoiceController(
      * and not looking. Said in place of the answer; no error tone over it.
      */
     private suspend fun failAloud(message: String) {
-        _state.update { it.copy(notice = message, slow = false, level = 0f) }
+        _state.update { it.copy(notice = VoiceNotice(message, VoiceNotice.Kind.FAILURE), slow = false, level = 0f) }
         setPhase(VoicePhase.SPEAKING)
         try {
             sayAloud(message)
@@ -544,14 +564,10 @@ class VoiceController(
         }
     }
 
-    /**
-     * Shows why nothing happened as the request's notice, with the error tone, instead of silently going back to idle.
-     * VoiceFeedback.isMishear tells a mishearing by comparing the notice with the Say keys it comes from
-     * (`Say.Voice.mishear`, `Say.Voice.noSpeech`).
-     */
-    private fun fail(message: String, listenAgain: Boolean = false) {
+    /** Shows why nothing happened as the request's [notice], with the error tone, instead of silently going back to idle. */
+    private fun fail(notice: VoiceNotice, listenAgain: Boolean = false) {
         speaker.chime(false)
-        _state.update { it.copy(notice = message, slow = false, level = 0f) }
+        _state.update { it.copy(notice = notice, slow = false, level = 0f) }
         if (phase != VoicePhase.OFF) setPhase(if (running) VoicePhase.IDLE else VoicePhase.OFF)
         scheduleClear()
         // Someone across the room cannot tap "Try again": reopen the microphone once by itself.
@@ -977,7 +993,7 @@ class VoiceController(
                             } else {
                                 // Shown, with the error tone; not said, since nothing was asked.
                                 Log.i(TAG, "Turn: ended without speaking (no request after the ${if (heardWake) "wake phrase" else "tap or retry"}; notice shown)")
-                                fail(Say.Voice.noSpeech())
+                                fail(VoiceNotice(Say.Voice.noSpeech(), VoiceNotice.Kind.NO_SPEECH))
                             }
                             is ListenResult.Utterance -> {
                                 // A second, softer tone: "got it, stop talking".
@@ -1060,7 +1076,7 @@ class VoiceController(
                                         // Shown, with the error tone; then the microphone reopens once by itself.
                                         Log.i(TAG, "Turn: ended without speaking (empty transcript; notice shown)")
                                         heardLog?.let { it.add(HeardLog.nothing(it.now, t.engine, t.androidError, followUp = false, model = t.model)) }
-                                        fail(Say.Voice.mishear(), listenAgain = true)
+                                        fail(VoiceNotice(Say.Voice.mishear(), VoiceNotice.Kind.MISHEAR), listenAgain = true)
                                     } else {
                                         val i = pick(candidates, addressed = true)
                                         // "You said" shows the alternative acted on.

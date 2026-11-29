@@ -155,8 +155,8 @@ How to write them:
 
 `lookup.decline` is special: the talker's lookup prompt quotes it (`{decline}`) and `LookupGuard.declines` compares
 the answer with it, so the model must be trained to say exactly this sentence. `voice.mishear` and
-`voice.no_speech` are compared by `isMishear` (`app/.../ui/VoiceFeedback.kt`), so they must differ from every
-other notice.
+`voice.no_speech` can be worded freely: the voice loop marks them as mishears by kind (`VoiceNotice.Kind`), not by
+their words.
 
 #### `values.json`, `guards.json`, `lookup.json`, `speech.json`
 
@@ -694,7 +694,6 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 | The Android voice fallback is English only: `TabletVoices.of` keeps voices whose language is `en`, `Speaker.applyTabletVoice` falls back to `Locale.US`, and `englishAccent` words every accent as English (with country names in `Locale.UK`) | `app/.../voice/SpokenVoice.kt` (`englishAccent`, `TabletVoices.of`), `app/.../voice/Speaker.kt` (`applyTabletVoice`) |
 | The default wake phrase is not in the pack: `AppSettings.wakePhrase = "hey computer"`, and the suggestions are English | `app/.../data/Settings.kt` (`AppSettings.wakePhrase`), `ModelCatalog.wakePhraseSuggestions` |
 | `WakePhraseTokenizer` refuses a phrase with an accent instead of folding it ("señor") | `core/.../WakePhraseTokenizer.kt` |
-| **`isMishear`** recognises the two "say it again" notices by comparing the text with `voice.mishear` and `voice.no_speech` in the current pack. It works in any language as long as those two replies differ from every other notice | `app/.../ui/VoiceFeedback.kt` (`isMishear`) |
 | The voice cannot listen until the pack's first offline recogniser is installed (`LanguageModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/Models.kt` (`LanguageModels`) |
 
 **Models and the catalog**
