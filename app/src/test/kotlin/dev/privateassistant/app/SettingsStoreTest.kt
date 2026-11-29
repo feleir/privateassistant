@@ -116,7 +116,7 @@ class SettingsStoreTest {
         store.update { it.copy(casambiAddress = "AA:BB:CC:DD:EE:01", casambiName = "Home") }
         store.update { it.copy(tvName = "TV") }
         f.writeText("{\"casambiAddress\": \"AA:BB") // torn write
-        val reloaded = SettingsStore(f)
+        val reloaded = SettingsStore(f, warn = {})
         assertEquals("AA:BB:CC:DD:EE:01", reloaded.value.casambiAddress)
         assertNotNull(reloaded.loadProblem)
         assertTrue(File(tmp.root, "settings.json.corrupt").exists())
@@ -129,10 +129,79 @@ class SettingsStoreTest {
         val f = file()
         f.writeText("not json")
         DurableFiles.backupOf(f).writeText("also not json")
-        val store = SettingsStore(f)
+        val store = SettingsStore(f, warn = {})
         assertEquals(AppSettings(), store.value)
         assertEquals("not json", File(tmp.root, "settings.json.corrupt").readText())
         assertNotNull(store.loadProblem)
+    }
+
+    /**
+     * A damaged file is logged once, at WARN, by the failure's type only: a decoding error's message quotes the file,
+     * which holds addresses and names. What is shown is a fixed sentence.
+     */
+    @Test
+    fun aDamagedFileIsLoggedByItsTypeNeverItsContents() {
+        val f = file()
+        f.writeText("{\"home\": {\"locationName\": \"Calle Secreta 12\"")
+        val logged = ArrayList<String>()
+        val store = SettingsStore(f, warn = { logged += it })
+        assertEquals(logged.toString(), 1, logged.size)
+        assertTrue(logged.single(), "kotlinx.serialization" in logged.single())
+        assertFalse(logged.single(), "Calle Secreta" in logged.single())
+        assertEquals("The settings file was damaged and has been kept as settings.json.corrupt; defaults are used.", store.loadProblem)
+    }
+
+    /** Both the file and its backup damaged: each failure is logged once, by its type, and neither's contents. */
+    @Test
+    fun aDamagedFileAndBackupAreEachLoggedOnce() {
+        val f = file()
+        f.writeText("{\"tvHost\": \"192.168.1.77\"")
+        DurableFiles.backupOf(f).writeText("{\"tvName\": \"Grandma's TV\"")
+        val logged = ArrayList<String>()
+        SettingsStore(f, warn = { logged += it })
+        assertEquals(logged.toString(), 2, logged.size)
+        assertTrue(logged.toString(), logged.all { "kotlinx.serialization" in it })
+        assertFalse(logged.toString(), logged.any { "192.168" in it || "Grandma" in it })
+    }
+
+    @Test
+    fun aRestoredBackupShowsAFixedSentence() {
+        val f = file()
+        val store = SettingsStore(f)
+        store.update { it.copy(tvName = "One") }
+        store.update { it.copy(tvName = "Two") }
+        f.writeText("{\"tvName\": \"Tw")
+        val logged = ArrayList<String>()
+        assertEquals("The settings file was damaged; the previous version was restored.", SettingsStore(f, warn = { logged += it }).loadProblem)
+        assertEquals(logged.toString(), 1, logged.size)
+    }
+
+    /**
+     * A save that fails shows a fixed sentence, never the exception's message (it names the file's path), and logs the
+     * failure's type once: a disk that keeps failing does not fill the log, but a failure after a good save is logged again.
+     */
+    @Test
+    fun aFailedSaveShowsAFixedSentenceAndLogsItsTypeOnce() {
+        val blocker = File(tmp.root, "blocker").apply { writeText("a file where the folder should be") }
+        val logged = ArrayList<String>()
+        val store = SettingsStore(File(blocker, "settings.json"), warn = { logged += it })
+        assertNull(store.loadProblem)
+        store.update { it.copy(tvName = "Living room") }
+        assertEquals("Settings could not be saved.", store.loadProblem)
+        assertEquals("kept in memory", "Living room", store.value.tvName)
+        store.update { it.copy(tvName = "Den") }
+        assertEquals(logged.toString(), 1, logged.size)
+        assertTrue(logged.single(), "java.io." in logged.single())
+        assertFalse(logged.single(), tmp.root.path in logged.single() || "blocker" in logged.single())
+
+        blocker.delete()
+        blocker.mkdirs()
+        store.update { it.copy(tvName = "Kitchen") }
+        assertEquals(1, logged.size)
+        blocker.deleteRecursively()
+        blocker.writeText("again")
+        store.update { it.copy(tvName = "Hall") }
+        assertEquals("logged again after a good save", 2, logged.size)
     }
 
     @Test
