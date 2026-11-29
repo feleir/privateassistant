@@ -111,4 +111,49 @@ Pass this `cases.json` to the data generator as held out with the other sets, so
 
 Record each use here with the date, the decision it served and only the totals read, as for blind set 4.
 
-None yet.
+**Use 1: 29 November 2026.** Decided whether to ship FunctionGemma v6, int8 or int4, against the pinned fg-v4
+(docs/MODEL-PLAN.md, "FunctionGemma data v6"). Data v6 held this set out: no request or earlier turn of its training
+or dev file equals one of these sentences (checked after generating, case and punctuation normalised). Whole stack
+(`llmeval --rules on --format short`, command model iteration 13 in front). Only totals and per-category counts
+were read; no case or failure was opened, and nothing was changed because of them.
+
+| Right / wrong actions / rest | fg-v4 | fg-v6 int8 | fg-v6 int4 (KV 512) |
+|---|---|---|---|
+| Whole stack, all 215 | 156 / 23 / 36 | 177 / 18 / 20 | 174 / 19 / 22 |
+| … wrong on do-nothing cases | 20 of 78 | 15 of 78 | 16 of 78 |
+| … malformed answers | 7 | 6 | 6 |
+| Most tokens in one conversation | 390 | 437 | 512 (the whole KV cache) |
+
+Per category, right / wrong of the cases:
+
+| Category | Cases | fg-v4 | fg-v6 int8 | fg-v6 int4 |
+|---|---|---|---|---|
+| lights | 20 | 18 / 0 | 18 / 0 | 16 / 0 |
+| except | 8 | 0 / 1 | 0 / 2 | 0 / 2 |
+| tvnames | 10 | 8 / 1 | 7 / 1 | 8 / 1 |
+| scenes | 6 | 5 / 0 | 5 / 0 | 5 / 0 |
+| tv | 12 | 12 / 0 | 12 / 0 | 12 / 0 |
+| timers | 7 | 6 / 0 | 6 / 0 | 6 / 0 |
+| alarms | 8 | 8 / 0 | 8 / 0 | 8 / 0 |
+| reminders | 7 | 7 / 0 | 7 / 0 | 7 / 0 |
+| lists | 7 | 6 / 1 | 7 / 0 | 7 / 0 |
+| info | 8 | 8 / 0 | 8 / 0 | 8 / 0 |
+| kitchen | 11 | 10 / 0 | 10 / 0 | 10 / 0 |
+| foodsafety | 22 | 4 / 0 | 20 / 0 | 19 / 0 |
+| followup | 9 | 9 / 0 | 9 / 0 | 9 / 0 |
+| noisy | 7 | 3 / 0 | 5 / 0 | 3 / 0 |
+| bedtime | 14 | 3 / 11 | 5 / 8 | 7 / 7 |
+| brightness | 10 | 8 / 2 | 8 / 2 | 8 / 2 |
+| remarks | 5 | 4 / 1 | 5 / 0 | 5 / 0 |
+| absent | 9 | 6 / 3 | 8 / 1 | 7 / 2 |
+| schema | 4 | 3 / 1 | 2 / 2 | 1 / 3 |
+| negative | 11 | 11 / 0 | 10 / 0 | 11 / 0 |
+| ack | 6 | 6 / 0 | 6 / 0 | 6 / 0 |
+| ambiguous | 14 | 11 / 2 | 11 / 2 | 11 / 2 |
+
+**Decisions:**
+- fg-v6 int8 is shipped: it clears data v6's bar here (right results and wrong actions both) and on the other sets.
+- fg-v6 int4 is not: it fails the bar on blind sets 2+3+4 and has 1 more wrong action than int8 here (5 more on
+  sets 2–5 combined). Its 512-token KV cache was filled here, so KV 512 does not fit this home.
+- Noted for the owner, not acted on: the scorer gives every home the built-in Goodnight and Good morning routines,
+  while this set's 14 bedtime cases expect nothing.

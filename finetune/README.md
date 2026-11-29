@@ -6,10 +6,10 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 [docs/TALKER.md](../docs/TALKER.md). No weights or generated data are committed; everything below writes under
 `~/.cache/privateassistant-finetune/`.
 
-## Current (28 November 2026)
+## Current (29 November 2026)
 
-- **FunctionGemma v4** is pinned (`bc604ded…0826`): data v4, the round 4 command below. **v5** was trained on data v5
-  and not shipped. The next round is **data v6**, generated with blind set 4 held out.
+- **FunctionGemma v6** is pinned (`ca91e617…c513`, int8): data v6, round 6's commands below. It replaced v4
+  (`bc604ded…0826`); v5 was trained and not shipped; v6's int4 file did not clear the bar.
 - **The talker** is `talker-v2.gguf` (`6ebaac3f…920b`): round 2 of the commands under "The talker".
 - Both are installed on the tablet by hand ([docs/TESTING.md](../docs/TESTING.md), "Installing the command tier" and
   "Installing the talker").
@@ -76,14 +76,18 @@ LiteRT-LM's built-in FunctionGemma template renders a system instruction with no
 turn, so the tablet sees exactly the trained text. Targets are written by `CompactFormat.write`, the inverse of the
 parser (round trip unit-tested over every tool).
 
-The commands for the next round (data v6), as rounds 4 and 5 ran them with their own names:
+Round 6's commands (data v6); a new round renames `6` and adds any new blind set to `H`:
 
 ```
 F=~/.cache/privateassistant-finetune; V=~/.cache/privateassistant-finetune-venv/bin/python
-# 1. data: 24,000 training and 1,500 dev requests; every blind set and the TV-names set held out
-H="evaluation/blind1/cases.json evaluation/blind2/cases.json evaluation/blind3/cases.json evaluation/blind4/cases.json nlu/data/tv-names-test.json"
+# 1. data: 24,000 training and 1,500 dev requests; every blind set and the TV-names set held out (as requests and,
+#    from data v6, as earlier turns); then a 150-a-kind split of the round's target kinds from a seed-3 file
+H="evaluation/blind1/cases.json evaluation/blind2/cases.json evaluation/blind3/cases.json evaluation/blind4/cases.json evaluation/blind5/cases.json nlu/data/tv-names-test.json"
 finetune/generate_data.sh 24000 $F/compact6-train.jsonl 1 --format compact $H
 finetune/generate_data.sh 1500 $F/compact6-dev.jsonl 2 --format compact $H
+finetune/generate_data.sh 30000 $F/compact6-targets-all.jsonl 3 --format compact $H
+#    (kept: routine_greeting, tv_alone, comparison, routine_words, tv_named_lights, routine, the first 150 of each,
+#    as compact6-targets-dev.jsonl; then a check that no request or earlier turn equals a blind sentence)
 
 # 2. train from the base checkpoint (under the GPU lock): about 2–3 h on an M2
 PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 $V finetune/train.py \
@@ -95,20 +99,26 @@ PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8 PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6 $V fine
 $V finetune/dev_eval.py --model $F/runs/fg-v6 --data $F/compact6-dev.jsonl
 $V finetune/dev_eval.py --model $F/runs/fg-v6 --data $F/compact5-dev.jsonl
 
-# 4. convert: int8, KV cache 1,024, four prefill sizes (about 1.3 min, 8.8 GB peak, 300,822,656 bytes)
-~/.cache/privateassistant-convert-venv/bin/python finetune/convert_functiongemma.py --model $F/runs/fg-v6 \
-    --out $F/runs/fg-v6-litertlm-mp --name functiongemma-home --prefill 32,64,128,256
+# 4. convert: int8, KV cache 1,024, four prefill sizes (about 1.3 min, 9.3 GB peak, 300,822,656 bytes); and, tried
+#    in round 6, dynamic int4 (160,820,032 bytes with --context 512, which proved too small: docs/MODEL-PLAN.md)
+C=~/.cache/privateassistant-convert-venv/bin/python
+$C finetune/convert_functiongemma.py --model $F/runs/fg-v6 --out $F/runs/fg-v6-litertlm-mp --name functiongemma-home --prefill 32,64,128,256
+$C finetune/convert_functiongemma.py --model $F/runs/fg-v6 --out $F/runs/fg-v6-litertlm-int4 --name functiongemma-home \
+    --prefill 32,64,128,256 --quant dynamic_int4_block32 --context 512
 
-# 5. score the pinned file and the new one the same way, model alone and whole stack
+# 5. score the pinned file and the new ones the same way: model alone and whole stack, the readable sets, the blind
+#    sets (whole stack, totals only; record each use in the set's README) and the dev splits per kind
 ./gradlew :llmeval:installDist
 L=llmeval/build/install/llmeval/bin/llmeval; M=$F/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 $L --model $M --format short --label fg-v6 --out $F/runs/llmeval6-fg-v6-builtin
-$L --model $M --format short --rules on --label fg-v6 --out $F/runs/llmeval6-fg-v6-builtin-stack
+$L --model $M --format short --rules on --label fg-v6 --out $F/runs/llmeval6-fg-v6-stack
 $L --model $M --format short --rules on --label fg-v6 --cases nlu/data/tv-names-test.json \
-    --home nlu/data/tv-names-home.json --out $F/runs/llmeval6-fg-v6-tvnames-stack
-# and the blind set that judges it, totals only (record the use in its README)
-$L --model $M --format short --rules on --label fg-v6 --cases evaluation/blind4/cases.json \
-    --home evaluation/blind4/home.json --out $F/runs/llmeval6-fg-v6-blind4-stack
+    --home nlu/data/tv-names-home.json --out $F/runs/llmeval6-fg-v6-stack-tvnames
+$L --model $M --format short --rules on --label fg-v6 --cases nlu/data/remarks-dev.json --out $F/runs/llmeval6-fg-v6-stack-remarks
+for b in 5 2 3 4; do $L --model $M --format short --rules on --label fg-v6 --cases evaluation/blind$b/cases.json \
+    --home evaluation/blind$b/home.json --out $F/runs/llmeval6-fg-v6-stack-blind$b; done
+# the dev splits on the converted file (dev_eval.py's measures; works for a file with no checkpoint, such as fg-v4's)
+for s in compact6-dev compact6-targets-dev compact5-dev; do $L --dev-split $F/$s.jsonl --model $M --out $F/runs/dev6-fg-v6-$s; done
 ```
 
 The bar a round must clear is in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN.md), "How a new model is judged". A file
@@ -132,11 +142,14 @@ measured on the M2:
 | v1 (25 Nov) | v1 | 20,000, 625 | 12.5 s | 2 h 5 min | 4–8.6 GB, 13.9 GB | batch 4 × 8, prefill 256 only, 284 MB |
 | v2 (26 Nov) | v2 | 24,000, 750 | 9.2 s | 1 h 55 min | 6.3 GB, 14.4 GB | a first attempt was lost to a Metal "GPU Hang" with NaN steps |
 | v3 (27 Nov) | v3 | 24,000, 750 | 9.7 s | 2 h 2 min | 3.3–4.6 GB, 10.3 GB | batch 2 × 16, `--bucket 32`, watermark 0.8 |
-| v4 (27 Nov) | v4 | 24,000, 750 | 17.8 s | 3 h 42 min | 3.5–4.5 GB, 10.1 GB | shared Mac; **pinned** |
+| v4 (27 Nov) | v4 | 24,000, 750 | 17.8 s | 3 h 42 min | 3.5–4.5 GB, 10.1 GB | shared Mac; pinned until 29 Nov |
 | v5 (28 Nov) | v5 | 24,000, 750 | 13.1 s | 2 h 44 min | 4.2–4.4 GB, 10.2 GB | not shipped |
+| v6 (29 Nov) | v6 | 24,000, 750 | 10.2 s | 2 h 7 min | 3.9–4.5 GB, 10.4 GB | **pinned** (int8, `ca91e617…c513`); int4 + KV 512 file 160.8 MB, not shipped |
 
 The data versions held out the built-in cases and every blind set that existed: sets 1–2 for v2, 1–3 from v3, and
-the TV-names set from v5. Blind set 4 did not exist when v5's data was made; hold it out from v6 on.
+the TV-names set from v5, all five from v6. Blind set 4 did not exist when v5's data was made. From v6 a held-out
+sentence also drops an example that has it as an earlier turn, and a check after generating found no request or
+earlier turn equal to a blind sentence.
 
 ## The talker
 

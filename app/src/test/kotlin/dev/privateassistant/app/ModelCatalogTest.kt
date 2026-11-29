@@ -40,20 +40,21 @@ class ModelCatalogTest {
     }
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v4 weights
-     * converted with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s for one size),
-     * listed with the other models, and not hosted anywhere, so it is installed from a file only.
+     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v6 weights
+     * converted int8 with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s for one size),
+     * listed with the other models, and not hosted anywhere, so it is installed from a file only. The v4 file has the
+     * same size (`bc604ded…0826`), so only the hash tells them apart.
      */
     @Test
-    fun theCommandTierIsTheFourPrefillV4FileAndIsNotHosted() {
+    fun theCommandTierIsTheFourPrefillV6FileAndIsNotHosted() {
         val spec = ModelCatalog.COMMAND
         assertTrue(spec in ModelCatalog.all)
         assertFalse(spec.hosted)
         assertFalse(spec.required)
         assertTrue(spec.dirName.endsWith(".litertlm"))
         assertTrue(spec.sizeBytes == 300_822_656L)
-        assertTrue(spec.sha256 == "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826")
-        assertTrue(spec.url.endsWith("functiongemma-home-v4-mp"))
+        assertTrue(spec.sha256 == "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513")
+        assertTrue(spec.url.endsWith("functiongemma-home-v6-mp"))
         // Our two fine-tunes are the only files not hosted anywhere.
         assertEquals(setOf(ModelCatalog.COMMAND, ModelCatalog.TALKER), ModelCatalog.all.filter { !it.hosted }.toSet())
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)

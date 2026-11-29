@@ -5,20 +5,20 @@ now, why, how a new model is judged, and the measured rounds that led here. The 
 [NLU.md](NLU.md); so does the talker, [TALKER.md](TALKER.md). Every training and conversion command is in
 [finetune/README.md](../finetune/README.md); the evaluation harness is in [LLM-EVAL.md](LLM-EVAL.md).
 
-## Current (28 November 2026)
+## Current (29 November 2026)
 
 | Tier | Model | File, pinned | Runtime | Measured on the tablet |
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
-| Command tier | **FunctionGemma 270M v4** (our fine-tune, data v4) | `ModelCatalog.COMMAND`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | 0.5 s median per request |
+| Command tier | **FunctionGemma 270M v6** (our fine-tune, data v6) | `ModelCatalog.COMMAND`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
 | Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.82 s**; lookups' first word **1.14 s** |
 
-- **FunctionGemma v5** was trained (`3b646a2a…57c0`) and **is not shipped**: it acts wrongly once more than v4 on
-  the built-in cases, on blind sets 2 and 3 combined and on blind set 4. Its new mistakes are the data v6 list
-  ("Next" below).
-- **`food_safety`** is a registered tool (`core/.../Kitchen.kt`) that no shipped model calls yet. Data v5 teaches it,
-  so it waits for a FunctionGemma round that ships.
-- **Blind set 4** has been used once (28 November). Sets 1–3 have been used for several decisions each.
+- **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
+  blind set 5 and on blind sets 2–4 combined ("FunctionGemma data v6" below). Its speed and memory on the tablet are
+  still to be measured. v5 (`3b646a2a…57c0`) was never shipped. v6's int4 file did not clear the bar.
+- **`food_safety`** (`core/.../Kitchen.kt`) is live from v6: the command model passes food-safety questions on, and
+  v6 answers all 12 built-in ones (v4: none).
+- **Blind set 5** has been used once (29 November); set 4 twice. Sets 1–3 have been used for several decisions each.
 - Neither model file is hosted. Both are installed by hand ([TESTING.md](TESTING.md), "Installing the command tier"
   and "Installing the talker") and checked against their SHA-256 at start.
 - Gemma 4 E2B was removed on 26 November. Its files, and the old Gemma 3 reply model's, are deleted at start
@@ -69,7 +69,7 @@ hold word lists ([TALKER.md](TALKER.md), "The checks").
 **Bars in use:**
 - **A FunctionGemma round ships** when the whole stack (command model in front, `llmeval --rules on`) is at least as
   good as the pinned file on the built-in cases, right and wrong actions both, and not worse on the blind sets
-  combined. Data v5 failed this bar.
+  combined. Data v5 failed this bar. Data v6's bar, fixed before its results, was stricter and is in its section.
 - **A command-model iteration ships** with 0 wrong actions on the built-in, hand-written, ask-and-nothing, TV-names
   and near-names sets, and when the blind sets do not get worse overall ([NLU.md](NLU.md)).
 - **Memory:** the whole app at most about 2 GB PSS. A resident language model's kill rule: more than 1.2 GB, or more
@@ -83,12 +83,14 @@ records every use.
 | Set | Cases | Do nothing or ask | Status |
 |---|---|---|---|
 | `evaluation/blind1/` (set 1) | 302 | 80 | used for the command model's iterations 7–13 and the 24–25 November Gemma 4 decisions |
-| `evaluation/blind2/` | 154 | 55 | used for the compact format, FunctionGemma v2 and data v3–v5 |
-| `evaluation/blind3/` | 197 | 73 | used for data v3, v4 and v5 |
-| `evaluation/blind4/` | 208 | 75 | **used once**: iteration 13 shipped, fg-v5 not (28 November) |
+| `evaluation/blind2/` | 154 | 55 | used for the compact format, FunctionGemma v2 and data v3–v6 |
+| `evaluation/blind3/` | 197 | 73 | used for data v3–v6 |
+| `evaluation/blind4/` | 208 | 75 | used twice: iteration 13 and fg-v5 (28 November), fg-v6 (29 November) |
+| `evaluation/blind5/` | 215 | 78 | **used once**: fg-v6 shipped (29 November) |
 
 Data v5's training file was generated before set 4 existed: 10 of set 4's 208 sentences occur in it, so its README
-reports a "clean 198" as well. From data v6 on, pass `evaluation/blind4/cases.json` as held out too.
+reports a "clean 198" as well. Data v6 holds out all five sets, also as earlier turns: no request or earlier turn of
+its training or dev file equals a blind sentence (case and punctuation normalised), checked after generating.
 
 ## In the app: FunctionGemma as the command tier
 
@@ -118,7 +120,7 @@ the stack `llmeval --rules on --format short` scores, with the same code.
     grams ↔ cups for flour, sugar, butter, rice and milk;
   - `cooking_time`: eggs, pasta, rice, potatoes, common vegetables, chicken, salmon, steak, grains;
   - `food_safety`: safe inside temperatures (USDA FSIS, FoodSafety.gov), fridge and freezer times (USDA FoodKeeper)
-    and the 2-hour rule for food left out. **No shipped model calls it yet.**
+    and the 2-hour rule for food left out. FunctionGemma calls it from v6 on.
 
   The household's Units setting (Metric by default: a 250 ml cup, grams, °C; or US: 240 ml, ounces, °F) sets the
   cup and the units of an answer when `to` is left out; a unit the user names always wins.
@@ -197,15 +199,15 @@ candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker
 
 ## Next
 
-- **Data v6** (the mistakes fg-v5 made on non-blind sets):
-  - routine greetings with a scene word in the home must still run the routine ("night night", "we're going to
-    bed", "I'm going to sleep", "morning, house"), and never a scene the prompt does not list. v5's `routine_words`
-    negatives pushed it off `run_routine` and onto invented scenes;
-  - more "the TV" alone in homes with a TV-named group, so the group is only ever said with a light word;
-  - comparisons ("brighter than the old one") as remarks;
-  - keep everything data v5 added, `food_safety` included, so the tool ships with the next round that does.
-- **Judge it** against fg-v4 by the bar above, with `evaluation/blind4/cases.json` held out of the data. Blind set 4
-  has had one use.
+- **fg-v6 on the tablet:** its speed and memory (`DeviceBenchmark`, as for v4), to be scheduled. The file has v4's
+  size and layout, so v4's 0.5 s median is the expectation.
+- **Data v7** (fg-v6's mistakes on the readable sets, "FunctionGemma data v6" below): greetings in a home without
+  the routine sometimes run another routine; refused wishes with a colour word ("she'd like the bedroom a warmer
+  white but it's fine as it is") as remarks; "undo" with nothing before it is never a TV key.
+- **An owner question from blind set 5** (counts only): its 14 bedtime cases all expect nothing, yet the scorer gives
+  every home the built-in Goodnight and Good morning routines, which the data and the built-in cases run on a
+  goodnight. fg-v4 acted on 11 of them, fg-v6 on 8. Whether a goodnight should run Goodnight is a product decision,
+  not one to tune on that set.
 - **Not measured yet:** resident memory over a day; the wake-word warm-up after a long idle spell; a lookup's time on
   the tablet's Wi-Fi; the whole stack on the tablet with requests that reach FunctionGemma.
 - **Open:** corrections of values other than a brightness step ("no, 40") go to FunctionGemma; whether to add a
@@ -224,6 +226,7 @@ candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker
 | 27 November | FunctionGemma v3, then v4 | kitchen tools, unmute; acknowledgements, "everything except" |
 | 28 November | talker-v1, then talker-v2; llama.cpp v1.1.0 | every talker bar met by v2 |
 | 28 November | Command model iteration 13 ships; FunctionGemma v5 does not | blind set 4 and the bars above |
+| 29 November | FunctionGemma v6 (int8) ships, with `food_safety`; its int4 file does not | data v6's bar, blind set 5 |
 
 The sections below keep the measurements behind each step, shortened. Code comments link to them by name.
 Mac times are from an M2 MacBook (16 GB) that other jobs often shared; tablet times are the MT8189 above.
@@ -289,8 +292,9 @@ its data version, so rounds compare data, not stacked epochs. "Whole stack" is t
 | v1 (25 Nov) | the format, 20,000 requests | 354 / 4 of 552 | – | – | – | no |
 | v2 (26 Nov) | many more wordings per intent | 510 / 0 of 552 | – | 132 / 8 | 153 / 15 (four-prefill file) | 26 Nov |
 | v3 (27 Nov) | "everything except", kitchen tools, unmute, more do-nothing | 496 / 2 of 552 | 545 / 1 | 134 / 7 | 155 / 8 | 27 Nov |
-| v4 (27 Nov) | acknowledgements (`reply`), longer except-lists; new scorer | 528 / 6 of 590 | 580 / 0 | 136 / 6 | 162 / 5 | **27 Nov, pinned** |
+| v4 (27 Nov) | acknowledgements (`reply`), longer except-lists; new scorer | 528 / 6 of 590 | 580 / 0 | 136 / 6 | 162 / 5 | 27 Nov – 29 Nov |
 | v5 (28 Nov) | TV-named lights, `food_safety`, routine words, schema-only actions, remarks | 549 / 4 of 604 | 589 / 1 | 138 / 4 | 159 / 9 | no |
+| v6 (29 Nov) | greetings beside scene words, the TV alone, comparisons; five blind sets held out | 554 / 1 of 604 | 595 / 0 | 138 / 6 | 160 / 6 | **29 Nov, pinned** |
 
 Scores in one column are comparable only within a round's own table below (the scorer and the built-in cases grew
 between rounds).
@@ -410,7 +414,102 @@ exact on the v5 split, every new kind 92–100%; 96.5% on the v4 split (v4: 97.5
 actions and the invented `timer action=stop`. It gets newly wrong: "night night" activates Movie Night (also in the
 whole stack); "put the house to bed" turns every light on and "remind me at 6:15 to start dinner" runs the Dinner
 scene (model alone); "switch the TV off" turns off the TV lights group on the TV-names home (model alone); "the X is
-way brighter than the old one" is dimmed. These are the data v6 list ("Next").
+way brighter than the old one" is dimmed. These were the data v6 list (below).
+
+#### FunctionGemma data v6 (29 November): v6 int8 shipped
+
+Data v6 keeps everything data v5 added and changes three things (`TrainingData.dataV6`, the words in
+`PhrasesEn`), each as its own kind:
+- **`routine_greeting`**: bedtime and morning greetings ("night night", "put the house to bed", "morning, house"). Half
+  the homes get a scene that shares their words (`greetingWordScenes`: "Film Night", "Morning Coffee", "Sleepover"…),
+  and those homes get two greetings, the others one. The answer is the Goodnight or Good morning routine when the
+  home has it, else its own bedtime or morning scene, else `chat`; never another scene. **`routine_words`**, v5's
+  negatives, drop from one or two a home to one (356 → 236 in the training file; 339 greetings beside them);
+- **`tv_alone`**: six requests for "the TV" alone in each home with a light group named like the TV, now a third of
+  the homes with a TV (a quarter in v5);
+- **`comparison`**: a light or room compared with another or with how it used to be ("the hall lamp is way brighter
+  than the old one"), and a few about the TV: `none`.
+
+**Held out:** all five blind sets and the TV-names set. The generator now also drops an example whose *earlier turn*
+equals a held-out sentence (114 dropped from the training file): before, only the request was checked, and 69 earlier
+turns of a first draft equalled a blind sentence. After generating, a separate script compared every request and
+earlier turn of the training and dev files with every blind sentence, case and punctuation normalised: **0 equal**,
+and 0 matched a blind template pattern.
+
+**Training:** round 4/5's command exactly, 24,000 requests, 750 steps, 10.2 s a step, 2 h 7 min, 3.9–4.5 GB of MPS
+memory. Dev exact match of the checkpoint (`dev_eval.py`): 97.3% on the v6 split, 96.8% on the v5 split.
+
+**The two files** (`convert_functiongemma.py`, prefill 32/64/128/256, about 1.3 min and 9.3 GB peak each):
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm` (int8, KV 1,024) | 300,822,656 | `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` |
+| `fg-v6-litertlm-int4/functiongemma-home_q4_block32_ekv512.litertlm` (`dynamic_int4_block32`, KV 512) | 160,820,032 | `6bfad2a0f6a03776022fdf78bd899de248a77e118f8b462b585ed5abe264d699` |
+
+**The bar, fixed before any result:**
+- v6 int8 ships if the whole stack has at least fg-v4's right results on the built-in cases and on blind set 5, no
+  more wrong actions than fg-v4 on the built-in cases, on blind set 5 and on blind sets 2+3+4 combined, and each data v6
+  target kind improves on the dev split;
+- v6 int4 ships instead if it meets the same bar against fg-v4 and has at most one more wrong action than v6 int8 on
+  blind sets 2+3+4+5 combined;
+- otherwise fg-v4 stays.
+
+"Improves" was read, before v6 was scored, as a higher exact rate on the v6 dev split pooled with a seed-3 split of
+150 requests a target kind. fg-v4 is already at 100% on `tv_alone`, which cannot be beaten, so there holding 100%
+counts.
+
+**Scored** with one scorer, iteration 13 in front, every file through `llmeval` (the dev splits with the new
+`llmeval --dev-split`, which runs a converted file on the training-format rows, since fg-v4's checkpoint is deleted):
+
+| Right / wrong actions / rest | fg-v4 | **fg-v6 int8** | fg-v6 int4 |
+|---|---|---|---|
+| Built-in 604, model alone | 537 / 4 / 63 | **554 / 1 / 49** | 505 / 1 / 98 |
+| **Built-in 604, whole stack** | 580 / 1 / 23 | **595 / 0 / 9** | 591 / 1 / 12 |
+| **Blind set 5, whole stack** (first use) | 156 / 23 / 36 | **177 / 18 / 20** | 174 / 19 / 22 |
+| Blind set 2, whole stack | 134 / 6 / 14 | 138 / 6 / 10 | 135 / 6 / 13 |
+| Blind set 3, whole stack | 162 / 6 / 29 | 160 / 6 / 31 | 157 / 8 / 32 |
+| Blind set 4, whole stack | 161 / 11 / 36 | 179 / 9 / 20 | 175 / 11 / 22 |
+| **Blind sets 2+3+4, wrong actions** | 23 | **21** | 25 |
+| Blind sets 2+3+4+5, wrong actions | 46 | 39 | 44 |
+| TV-names set (27), model alone / whole stack | 21 / 27 | 27 / 27 | 27 / 27 |
+| Remarks dev list (122), whole stack | 117 / 5 | 120 / 2 | 120 / 2 |
+| v6 dev split (1,500), exact | 89.8% | 96.7% | 92.6% |
+| v5 dev split (1,500), exact | 89.5% | 96.5% | 92.6% |
+| `routine_greeting`, exact (v6 dev + targets split, 172) | 150 (87.2%) | 156 (90.7%) | 158 (91.9%) |
+| `comparison` (168) | 107 (63.7%) | 168 (100%) | 168 (100%) |
+| `tv_alone` (160) | 160 (100%) | 160 (100%) | 160 (100%) |
+
+Blind set 5 per category, whole stack, right / wrong of the cases (counts only): v6 int8 gains on `foodsafety` (20 of
+22 against 4), `bedtime` (8 wrong against 11), `absent` (1 against 3), `noisy`, `remarks` and `lists`, and loses on
+`except` (2 wrong against 1), `schema` (2 against 1), `tvnames` (7 right against 8) and `negative` (10 against 11).
+
+**Decision:** v6 int8 clears every part of the bar and is pinned in `ModelCatalog.COMMAND` (id
+`functiongemma-home-v6-mp`). The int4 file clears the built-in and blind set 5 parts but not blind sets 2+3+4 (25
+wrong actions against fg-v4's 23), nor the one-more-than-int8 rule (44 against 39), so it is not shipped.
+
+**`food_safety` is live:** the command model passes every built-in food-safety question on (all 12 reach
+FunctionGemma in the whole stack) and v6 answers all 12 (fg-v4: 0).
+
+**The int4 file and KV 512** (docs/MEMORY.md, F1 and F2). The file is 160.8 MB against 300.8 MB. int4 costs the model
+alone 49 built-in cases and 4 points of dev exact match (as llama.cpp's Q4_0 did on v2), and most of it is hidden by
+the command model in the whole stack. A KV cache of 512 is too small: the int8 file's longest conversation reached
+437 tokens on blind set 5 (15 rooms, 32 lights), and the int4 file's runs there filled all 512 (fg-v4 on blind set 4
+had peaked at 393 tokens, which is why 512 was tried). A KV 512 file would need a bound on the home's size; an int4
+file with KV 1,024 is the next thing to try if memory calls for it.
+
+**Readable mistakes of fg-v6** (the data v7 list; no blind failure was opened):
+- greetings in a home without the routine sometimes run another one ("we're turning in for the night" → Lights at
+  sunset, "time to get up" → Holiday Mode) or invent one ("sleep time" → `run_routine name=sleep`), on the targets
+  split, where 16 of 150 greetings are not answered as expected (some of those are the scene instead of the routine);
+- refused wishes with a colour word, "she'd like the Bedroom a warmer white but it's fine as it is" → warm white (both
+  wrong actions on the remarks list, whole stack);
+- model alone on the built-in cases: "undo" with nothing before it as the TV's rewind key (its one wrong action), and
+  slips on reminder and list wordings that the command model answers first in the whole stack;
+- whole stack, built-in: "everything on except the bedroom and the hall" and "I don't need the plants reminder" →
+  nothing.
+
+Sampling is on (temperature 0.3, as in the app), so one wrong action either way is within a re-run's noise: fg-v4's
+built-in whole stack gave 580 / 0 on 28 November and 580 / 1 here.
 
 ### Replacing Gemma 4: resident models (26 November)
 

@@ -121,3 +121,14 @@ data v5's training file, which was generated before this set existed. "Clean" le
 - fg-v5 is not shipped: it is one wrong action worse here, and also on blind sets 2 and 3 combined and on the built-in
   set (docs/MODEL-PLAN.md, data v5).
 
+
+**Use 2: 29 November 2026.** Decided whether to ship FunctionGemma v6 (docs/MODEL-PLAN.md, "FunctionGemma data v6"),
+with blind sets 2 and 3 in its "2+3+4 combined" part. Whole stack, iteration 13 in front, totals only; no case or
+failure was opened. Data v6 held this set out, so all 208 are clean for v6.
+
+| Right / wrong actions / rest | fg-v4 | fg-v6 int8 | fg-v6 int4 |
+|---|---|---|---|
+| Whole stack, all 208 | 161 / 11 / 36 | 179 / 9 / 20 | 175 / 11 / 22 |
+| … wrong on do-nothing cases | 10 of 75 | 7 of 75 | 9 of 75 |
+
+fg-v4's 11 here against 12 on 28 November is the sampler (temperature 0.3, as in the app).
