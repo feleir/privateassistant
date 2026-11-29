@@ -13,7 +13,7 @@ The dry run needs only the standard library (any python3). It hard-links (or cop
 STAGE/<repo name>/, with its model card as README.md (finetune/model-cards/), the licence files and SHA256SUMS, and
 checks:
   - every file's size and SHA-256 against this script's pins, and the two app models also against the app's own pins
-    (ModelCatalog.COMMAND and ModelCatalog.TALKER in app/src/main/kotlin/.../models/Models.kt), so a file that is not
+    (ModelCatalog.COMMAND and ModelCatalog.TALKER in app/src/main/kotlin/.../models/ModelCatalog.kt), so a file that is not
     the one the app ships is never published by mistake;
   - every card's YAML front matter (license, language, and base_model for a model), and that the card lists each
     file's SHA-256;
@@ -37,7 +37,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 CARDS = os.path.join(HERE, "model-cards")
-MODELS_KT = os.path.join(ROOT, "app", "src", "main", "kotlin", "dev", "privateassistant", "app", "models", "Models.kt")
+MODELS_KT = os.path.join(ROOT, "app", "src", "main", "kotlin", "dev", "privateassistant", "app", "models", "ModelCatalog.kt")
 CACHE = os.path.expanduser("~/.cache/privateassistant-finetune")
 DEFAULT_STAGE = os.path.join(CACHE, "hf-staging")
 
@@ -131,7 +131,7 @@ def sha256_of(path):
 
 
 def app_pins():
-    """ModelCatalog's sha256 and sizeBytes for each `val NAME = ModelSpec(` in Models.kt."""
+    """ModelCatalog's sha256 and sizeBytes for each `val NAME = ModelSpec(` in ModelCatalog.kt."""
     text = open(MODELS_KT, encoding="utf-8").read()
     pins = {}
     for m in re.finditer(r"val (\w+) = ModelSpec\((.*?)\n    \)", text, re.S):
@@ -180,7 +180,7 @@ def check_target(name, t, pins):
         if spec["app_pin"]:
             app = pins.get(spec["app_pin"])
             if app is None:
-                problems.append(f"{spec['name']}: no ModelCatalog.{spec['app_pin']} pin found in Models.kt")
+                problems.append(f"{spec['name']}: no ModelCatalog.{spec['app_pin']} pin found in ModelCatalog.kt")
             elif app != (got, size):
                 problems.append(f"{spec['name']}: ModelCatalog.{spec['app_pin']} pins {app[0]} / {app[1]} bytes, the file is {got} / {size}: "
                                 "publish only the file the app ships")

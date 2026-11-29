@@ -307,7 +307,7 @@ Some text on screen is still made in code that cannot reach Android resources; Â
 
 ### 2.4 The models: `ModelCatalog`
 
-Every model file is a `ModelSpec` in `app/src/main/kotlin/dev/privateassistant/app/models/Models.kt`, pinned by
+Every model file is a `ModelSpec` in `app/src/main/kotlin/dev/privateassistant/app/models/ModelCatalog.kt`, pinned by
 SHA-256 and exact size. For each id your `pack.properties` names:
 
 1. Add a `ModelSpec` with `language = "es-ES"` (the field defaults to English's tag, so leaving it out is a test
@@ -680,7 +680,7 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 | The saved place name meaning "measured here" | `app/.../data/LocationDetector.kt` (`LocationDetector.HERE`) |
 | The percent after a level ("80%"; Spanish writes "80 %") | `app/.../ui/Components.kt` (`LevelBar`'s `valueText`) |
 | The PIN pad lower-cases a sentence and capitalises its first letter | `app/.../ui/PinPad.kt` (`PinConfirmButton`) |
-| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 811), `app/.../drivers/AndroidBleTransport.kt` (`connect`, `find`, `enableNotifications`) |
+| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/ModelManager.kt` (`fetch`), `app/.../drivers/AndroidBleTransport.kt` (`connect`, `find`, `enableNotifications`) |
 | No language row in Settings or the first-run wizard; screens follow the tablet's language, not `HomeConfig.language` | [I18N-PLAN.md](I18N-PLAN.md#remaining-phases) phase 1.2 |
 
 **Voice and speech**
@@ -688,9 +688,9 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 | Gap | Where |
 |---|---|
 | The Android voice fallback is English only: `TabletVoices.of` keeps voices whose language is `en`, `Speaker.applyTabletVoice` falls back to `Locale.US`, and `englishAccent` words every accent as English (with country names in `Locale.UK`) | `app/.../voice/SpokenVoice.kt` (`englishAccent`, `TabletVoices.of`), `app/.../voice/Speaker.kt` (`applyTabletVoice`) |
-| The default wake phrase is not in the pack: `AppSettings.wakePhrase = "hey computer"`, and the suggestions are English | `app/.../data/Settings.kt` (`AppSettings.wakePhrase`), `ModelCatalog.wakePhraseSuggestions` |
+| The default wake phrase is not in the pack: `ModelCatalog.DEFAULT_WAKE_PHRASE = "hey computer"` (the `AppSettings.wakePhrase` default and VoiceController's fallback), and the suggestions are English | `app/.../models/ModelCatalog.kt` (`DEFAULT_WAKE_PHRASE`, `wakePhraseSuggestions`) |
 | `WakePhraseTokenizer` refuses a phrase with an accent instead of folding it ("seÃ±or") | `core/.../WakePhraseTokenizer.kt` |
-| The voice cannot listen until the pack's first offline recogniser is installed (`LanguageModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/Models.kt` (`LanguageModels`) |
+| The voice cannot listen until the pack's first offline recogniser is installed (`LanguageModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/LanguageModels.kt` (`LanguageModels.voiceModels`) |
 
 **Models and the catalog**
 

@@ -373,7 +373,7 @@ Rosetta and gets no MPS and no current torch wheels.
 5. Score with llmeval, the same code path the app runs: `--format short`, and `--rules on` for the whole stack
    (command model first).
 6. Judge it on a blind set, once (rules below).
-7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND` (`app/.../models/Models.kt`) and `ModelCatalogTest`,
+7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND` (`app/.../models/ModelCatalog.kt`) and `ModelCatalogTest`,
    then install it on the tablet ([below](#installing-the-models-that-are-not-hosted)).
 
 **The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197),

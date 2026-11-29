@@ -496,7 +496,7 @@
 
     <!--
       ui/SpokenAnswers.kt: Settings → Voice → Speech → Spoken answers. All of it is on screen; nothing here is spoken.
-      Voice names, licences and speeds come from the voice catalogue (models/Models.kt, voice/SpokenVoice.kt).
+      Voice names, licences and speeds come from the voice catalogue (models/ModelCatalog.kt, voice/SpokenVoice.kt).
     -->
     <string name="spokenanswers_interrupt_hint">Stop it mid-answer to ask something else: by voice, or by tapping the screen.</string>
     <string name="spokenanswers_interrupt_by_speaking">By speaking</string>

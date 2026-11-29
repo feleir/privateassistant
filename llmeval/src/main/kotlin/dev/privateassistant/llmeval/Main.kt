@@ -1,5 +1,6 @@
 package dev.privateassistant.llmeval
 
+import dev.privateassistant.assistant.CompactEngine
 import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.eval.EvalCase
 import dev.privateassistant.assistant.eval.EvalRunner
@@ -15,6 +16,9 @@ import java.io.File
 import kotlin.system.exitProcess
 
 private val json = Json { prettyPrint = true; encodeDefaults = true }
+
+/** Minutes since [startNanos], a [System.nanoTime] reading: the progress lines and a run's wall time. */
+internal fun minutesSince(startNanos: Long): Double = (System.nanoTime() - startNanos) / 6e10
 
 private const val USAGE = """
 Evaluates an on-device language model the way the app uses it, every request sent to the model.
@@ -157,9 +161,9 @@ private fun run(opts: Map<String, String>) {
     }
     val compactEngine = when (opts["format"] ?: "native") {
         "native" -> null
-        "compact" -> dev.privateassistant.assistant.CompactEngine(recorder)
+        "compact" -> CompactEngine(recorder)
         // Chat answers are not recorded: the case's last session stays its command session, which is what is scored.
-        "short" -> dev.privateassistant.assistant.CompactEngine(recorder, dev.privateassistant.assistant.CompactEngine.Style.SHORT, chatEngine)
+        "short" -> CompactEngine(recorder, CompactEngine.Style.SHORT, chatEngine)
         else -> error("--format is native, compact or short")
     }
     val started = System.nanoTime()
@@ -179,15 +183,15 @@ private fun run(opts: Map<String, String>) {
                     perCase += recorder.sessions.drop(mark).lastOrNull()
                     mark = recorder.sessions.size
                 }
-                if (done % 10 == 0 || done == total) System.err.println("  $done / $total  (%.1f min)".format((System.nanoTime() - started) / 6e10))
+                if (done % 10 == 0 || done == total) System.err.println("  $done / $total  (%.1f min)".format(minutesSince(started)))
             }
     }
     val specs = compactEngine?.specs ?: recorder.sessions.firstOrNull()?.tools.orEmpty()
     val scored = report.outcomes.mapIndexed { i, o -> Scoring.score(o, perCase.getOrNull(i), specs, compact = compactEngine != null) }
     val summary = Summary.of(
-        scored, label, modelFile.name, modelFile.length() / 1_000_000, variant.name, File(caseSpec).name, File(homeSpec).name,
-        warmUpSeconds = report.warmUpMillis?.div(1000.0), loadSeconds = engine.loadSeconds, reusedInstructions = engine.reusesInstructions,
-        contextTokens = engine.loadedContext, threads = threads, wallMinutes = (System.nanoTime() - started) / 6e10,
+        scored, label = label, model = modelFile.name, modelMegabytes = modelFile.length() / 1_000_000, variant = variant.name,
+        caseSet = File(caseSpec).name, home = File(homeSpec).name, warmUpSeconds = report.warmUpMillis?.div(1000.0), loadSeconds = engine.loadSeconds, reusedInstructions = engine.reusesInstructions,
+        contextTokens = engine.loadedContext, threads = threads, wallMinutes = minutesSince(started),
         rulesUsed = rules, peakContextTokens = engine.peakTokens.toSortedMap(),
     )
     File(out, "summary.json").writeText(json.encodeToString(summary))

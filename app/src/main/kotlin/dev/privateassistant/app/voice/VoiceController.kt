@@ -19,6 +19,7 @@ import android.util.Log
 import dev.privateassistant.app.R
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.models.LanguageModels
+import dev.privateassistant.app.models.ModelCatalog.DEFAULT_WAKE_PHRASE
 import dev.privateassistant.app.models.ModelManager
 import dev.privateassistant.app.models.ModelSpec
 import dev.privateassistant.core.i18n.Say
@@ -1172,7 +1173,6 @@ class VoiceController(
 
     companion object {
         private const val TAG = "Voice"
-        const val DEFAULT_WAKE_PHRASE = "hey computer"
 
         // ---- The microphone loop
 

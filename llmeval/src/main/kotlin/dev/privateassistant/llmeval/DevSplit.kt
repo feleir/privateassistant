@@ -86,7 +86,7 @@ object DevSplit {
         opts["limit"]?.toInt()?.let { rows = rows.take(it) }
         val started = System.nanoTime()
         val answers = EvalEngine.forModel(model, File(System.getProperty("java.io.tmpdir"), "llmeval-cache"), opts["threads"]?.toInt(), opts["llama-server"], opts["llama-args"], opts["llama-url"]).use { engine ->
-            answer(engine, rows) { done -> if (done % 100 == 0 || done == rows.size) System.err.println("  $done / ${rows.size}  (%.1f min)".format((System.nanoTime() - started) / 6e10)) }
+            answer(engine, rows) { done -> if (done % 100 == 0 || done == rows.size) System.err.println("  $done / ${rows.size}  (%.1f min)".format(minutesSince(started))) }
         }
         val text = table(rows, answers)
         println(text)

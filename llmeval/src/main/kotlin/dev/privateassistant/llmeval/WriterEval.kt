@@ -98,7 +98,7 @@ object WriterEval {
                     val d = writer.draft(input)
                     Scored(c.id, c.category, c.request, input.template, d.raw, d.text, d.fromModel, d.raw?.let { ReplyGuard.problems(Assistant.tidy(ModelReplyWriter.clean(it)), input) } ?: listOf(d.rejected ?: "?"), d.rejected, d.millis)
                 }
-                if ((i + 1) % 10 == 0 || i + 1 == cases.size) System.err.println("  ${i + 1} / ${cases.size}  (%.1f min)".format((System.nanoTime() - started) / 6e10))
+                if ((i + 1) % 10 == 0 || i + 1 == cases.size) System.err.println("  ${i + 1} / ${cases.size}  (%.1f min)".format(minutesSince(started)))
                 s
             }
         }
