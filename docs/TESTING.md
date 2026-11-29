@@ -16,7 +16,7 @@ export ANDROID_HOME=~/Library/Android/sdk
 ./gradlew test                                   # every module, including Robolectric and screenshot tests
 ./gradlew :app:compileDebugAndroidTestKotlin     # the on-device benchmarks still compile
 ./gradlew :assistant:eval                        # the command model on a sample home (docs/NLU.md)
-./gradlew :speechcheck:test                      # the bundled speech models end to end (Linux x86-64 only)
+./gradlew :speechcheck:test                      # the bundled speech models end to end (Linux x86-64, Apple-silicon Mac)
 ```
 
 - `./gradlew test` includes `samsungtv` against a fake Samsung TV on localhost, and the language tiers (which model

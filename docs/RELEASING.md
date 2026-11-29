@@ -1,6 +1,8 @@
 # Releasing
 
-Every push builds a debug APK and a release APK (Actions → Build → Artifacts). Pushing a tag `v*` builds a **release-signed** APK and publishes it, with its SHA-256, as a GitHub Release.
+Every push and pull request runs the unit tests and the speech check and builds a debug APK and a release APK, but keeps neither. To download them, run the workflow by hand (Actions → Build → Run workflow); the APKs are then under that run's Artifacts for 7 days. Pushing a tag `v*` builds a **release-signed** APK and publishes it, with its SHA-256, as a GitHub Release.
+
+Give other people releases, not Actions artifacts. The APK includes eSpeak NG (GPL-3.0-or-later), so once the repository is public a downloadable artifact is a GPL distribution, and an artifact carries no directions to the Corresponding Source; a release attaches the sources and says where the rest is ([LICENSING.md](LICENSING.md) section 1.3).
 
 ## Do this before the real setup
 

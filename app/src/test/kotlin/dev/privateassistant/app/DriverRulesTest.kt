@@ -55,23 +55,24 @@ class DriverRulesTest {
      * Tablet, 25 Nov 2026: a neighbouring network's node (same advertised name, stronger signal)
      * rejects our key. Once it has, it is not tried again, even though unknown nodes are otherwise
      * tried in case ours changed their private address; the saved address always stays.
+     * The addresses are from the documentation range (RFC 7042), not the ones seen that day.
      */
     @Test
     fun aNodeThatRejectedOurKeyIsNotTriedAgain() {
-        val members = CasambiNodePicker.networkAddresses("871109c07434", emptyList())
+        val members = CasambiNodePicker.networkAddresses("00005e005301", emptyList())
         val seen = listOf(
-            SeenNode("CA:99:A3:4D:F6:4F", -56, 1_000), // the other network, closer
-            SeenNode("87:11:09:C0:74:34", -81, 1_000),
+            SeenNode("00:00:5E:00:53:F0", -56, 1_000), // the other network, closer
+            SeenNode("00:00:5E:00:53:01", -81, 1_000),
             SeenNode("11:22:33:44:55:66", -90, 1_000),
         )
         assertEquals(
-            listOf("87:11:09:C0:74:34", "11:22:33:44:55:66"),
-            CasambiNodePicker.candidates(seen, members, "871109c07434", now = 2_000, rejected = setOf("CA:99:A3:4D:F6:4F")),
+            listOf("00:00:5E:00:53:01", "11:22:33:44:55:66"),
+            CasambiNodePicker.candidates(seen, members, "00005e005301", now = 2_000, rejected = setOf("00:00:5E:00:53:F0")),
         )
         // A member is never excluded: if our own key is rejected, the error must still be seen.
         assertEquals(
-            listOf("87:11:09:C0:74:34"),
-            CasambiNodePicker.candidates(emptyList(), members, "871109c07434", now = 0, rejected = setOf("87:11:09:C0:74:34")),
+            listOf("00:00:5E:00:53:01"),
+            CasambiNodePicker.candidates(emptyList(), members, "00005e005301", now = 0, rejected = setOf("00:00:5E:00:53:01")),
         )
     }
 

@@ -540,6 +540,9 @@ Face (`rhasspy/piper-voices`, revision `b4e358ffcb` of 30 October 2026, which ma
 - **The speech check (`speechcheck`) speaks with the bundled voice.** With Cori, Moonshine Tiny often returns nothing
   for short phrases ("Pause.", "Movie night."): 15–18 of 24 commands and 9 of 12 same-breath cases in three Mac runs,
   against 24 and 10 with Lessac. The bars are 12 of 24 and 8 of 12, still far above what a broken model scores.
+  Since 29 November 2026 the check renders the voice without Piper's random noise (noise scales 0) and at fixed
+  speeds instead, so every run hears the same audio: 22 of 24 and 10 of 12, the same on every run. With the noise,
+  the scores changed from run to run and failed CI about one run in six.
 - **Loudness.** Cori is quieter than Lessac (peaks 0.15–0.35 against 0.7), so natural speech is scaled to one peak
   level before playing (`levelled`, at most four times louder). An answer spoken in parts while it is written (a
   lookup) shares one gain across its parts (`AnswerLevel`), set by the loudest part so far, rather than scaling each

@@ -24,13 +24,13 @@ class FoundNetworkLabelTest {
         // Two networks whose lights advertise the same Bluetooth name: the label must tell them apart
         // and stay the same while the list re-sorts by signal.
         val found = listOf(
-            FoundNetwork("Casambi network", "C4:8F:11:22:A3:F1", -58),
-            FoundNetwork("Casambi network", "D0:12:34:56:07:B2", -84),
+            FoundNetwork("Casambi network", "00:00:5E:00:53:A1", -58),
+            FoundNetwork("Casambi network", "00:00:5E:00:53:B2", -84),
         )
         assertEquals(
-            listOf("Casambi network · strong signal · A3F1", "Casambi network · weak signal · 07B2"),
+            listOf("Casambi network · strong signal · 53A1", "Casambi network · weak signal · 53B2"),
             found.map { it.label(found, res) },
         )
-        assertEquals("Casambi network · medium signal · 07B2", found[1].copy(rssi = -72).label(found, res))
+        assertEquals("Casambi network · medium signal · 53B2", found[1].copy(rssi = -72).label(found, res))
     }
 }
