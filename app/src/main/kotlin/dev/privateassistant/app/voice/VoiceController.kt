@@ -1,18 +1,10 @@
 package dev.privateassistant.app.voice
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
-import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
-import android.media.audiofx.NoiseSuppressor
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
 import android.util.Log
@@ -26,14 +18,10 @@ import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.app.voice.pipeline.AudioRing
 import dev.privateassistant.app.voice.pipeline.BargeIn
 import dev.privateassistant.app.voice.pipeline.BargeInBar
-import dev.privateassistant.app.voice.pipeline.BargeInKeywords
 import dev.privateassistant.app.voice.pipeline.CuedTake
 import dev.privateassistant.app.voice.pipeline.InterruptBy
 import dev.privateassistant.app.voice.pipeline.Interruption
-import dev.privateassistant.app.voice.pipeline.SpeechSegmenter
 import dev.privateassistant.app.voice.pipeline.WakeCatchUp
-import dev.privateassistant.app.voice.pipeline.WakeHit
-import dev.privateassistant.app.voice.pipeline.WakeSpotter
 import dev.privateassistant.app.voice.pipeline.ListenResult
 import dev.privateassistant.app.voice.pipeline.ListeningSession
 import dev.privateassistant.app.voice.pipeline.TapTake
@@ -42,6 +30,8 @@ import dev.privateassistant.app.voice.pipeline.MicRunner
 import dev.privateassistant.app.voice.pipeline.PreRoll
 import dev.privateassistant.app.voice.pipeline.SAMPLE_RATE
 import dev.privateassistant.app.voice.pipeline.WakeSeed
+import dev.privateassistant.app.voice.pipeline.WakeSpotterHook
+import dev.privateassistant.app.voice.pipeline.SpeechSegmenterHook
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.assistant.Hypothesis
 import dev.privateassistant.app.voice.wake.PersonalWakeStore
@@ -210,19 +200,8 @@ class VoiceController(
     // (the stricter detector the loop makes), both on the microphone thread, or a tap on the answer, stops the speech and
     // starts listening. A voice hands its audio over in [pendingInterrupt], and the loop begins listening with it: after
     // the wake phrase as after any wake phrase, after speech as in a follow-up window.
-    private val strictWake = object : WakeSpotter {
-        @Volatile var detector: WakeSpotter? = null
-        override fun accept(samples: FloatArray): WakeHit? = detector?.accept(samples)
-        override fun reset() { detector?.reset() }
-    }
-    private val speechOver = object : SpeechSegmenter {
-        @Volatile var detector: SpeechSegmenter? = null
-        override fun accept(samples: FloatArray) { detector?.accept(samples) }
-        override fun flush() { detector?.flush() }
-        override val speaking: Boolean get() = detector?.speaking == true
-        override fun drain(): List<IntRange> = detector?.drain() ?: emptyList()
-        override fun reset() { detector?.reset() }
-    }
+    private val strictWake = WakeSpotterHook()
+    private val speechOver = SpeechSegmenterHook()
     @Volatile private var pendingInterrupt: BargeIn.Interrupt? = null
     private val interruption = Interruption(
         enabled = { settings.value.interruptEnabled },
@@ -633,18 +612,11 @@ class VoiceController(
         }
     }
 
-    @SuppressLint("MissingPermission")
     private fun micLoop(r: MicRunner.Run) {
-        var wake: WakeDetector? = null
-        var strict: WakeDetector? = null
-        var vad: SileroSegmenter? = null
-        var overVad: SileroSegmenter? = null
-        // Owned by this thread alone: it transcribes here and releases it in finally, so a released
-        // recogniser can never be used by queued work.
-        var transcriber: Transcriber? = null
-        var record: AudioRecord? = null
+        // Owned by this thread alone: it transcribes here and lets go of everything in finally, so a released
+        // recogniser or detector can never be used by queued work.
+        val res = MicResources(context, models, packModels, strictWake, speechOver)
         val audioManager = context.getSystemService(AudioManager::class.java)
-        var silenceWatch: AudioManager.AudioRecordingCallback? = null
         try {
             val s = settings.value
             val keywords = File(context.filesDir, "keywords.txt")
@@ -663,31 +635,13 @@ class VoiceController(
             keywords.writeText(keywordLines)
             if (personal != null) Log.i(TAG, "Wake phrase taught: ${personal.spellings} own spellings")
             val threshold = WakeKeywords.defaultThreshold(s.wakeSensitivity, tokens.split(' ').size)
-            val spotter = WakeDetector(models.path(packModels.wake), keywords, threshold)
-            wake = spotter
-            // While the tablet talks: the same phrase and spellings at a stricter bar (BargeInBar), made the first time it
-            // is needed (a second small spotter, about 10 MB) and fed only while the tablet talks.
-            fun strictDetector() {
-                if (strict != null) return
-                val bar = BargeInBar.DEFAULT
-                val file = File(context.filesDir, "keywords-barge-in.txt")
-                file.writeText(BargeInKeywords.stricter(keywordLines, bar))
-                // At the beam its bar was measured at; the wider listening beam is for the wake phrase in a quiet room.
-                strict = WakeDetector(models.path(packModels.wake), file, bar.threshold(threshold), beam = WakeKeywords.BARGE_IN_BEAM)
-                    .also { strictWake.detector = it }
-            }
-            // While the tablet talks, interrupting by speaking: a second Silero (about 2 MB) that needs a longer stretch of
-            // speech before it counts (BargeInBar.speechMinSeconds), so a cough or a clatter does not; made when first needed.
-            fun speechDetector() {
-                if (overVad != null) return
-                overVad = SileroSegmenter(models.path(packModels.vad), minSpeechSeconds = BargeInBar.DEFAULT.speechMinSeconds)
-                    .also { speechOver.detector = it }
-            }
-            val idleVad = SileroSegmenter(models.path(packModels.vad))
-            vad = idleVad
+            val wake = res.openWake(keywords, keywordLines, threshold)
+            // The stricter spotter and the second voice detector for interrupting are made when first wanted (res.strictWake,
+            // res.speechOver).
+            val vad = res.openVad()
             // The second look for a wake phrase the spotter missed in its blind slot (WakeCatchUp, docs/WAKE-WORD.md), with
             // the same voice detection: idle while waiting for the wake phrase, and reset by every listening turn.
-            val catchUp = WakeCatchUp(idleVad, spotter::check)
+            val catchUp = WakeCatchUp(vad, wake::check)
             // Whether the catch-up pass has been fed since the spotter last started afresh; when not, it starts afresh too.
             var catchUpLive = false
             val session = ListeningSession(vad, noSpeechMs = NO_SPEECH_MS, maxMs = MAX_UTTERANCE_MS)
@@ -706,10 +660,12 @@ class VoiceController(
             Log.i(TAG, "Offline recogniser: ${recogniser.name}")
             // As Android's fallback only, it is released after five minutes unused (docs/MEMORY.md S5).
             val fallbackIdle = IdleRelease(IdleRelease.FALLBACK_RECOGNISER_MILLIS) { SystemClock.elapsedRealtime() }
-            fun moonshine(): Transcriber = (transcriber ?: Transcriber(
-                recogniser, models.path(recogniser.spec),
-                hotwords = { Hotwords.names(speechHints(), SpeechHints.COMMAND_WORDS) },
-            ).also { transcriber = it }).also { fallbackIdle.used() }
+            fun moonshine(): Transcriber = res.transcriber {
+                Transcriber(
+                    recogniser, models.path(recogniser.spec),
+                    hotwords = { Hotwords.names(speechHints(), SpeechHints.COMMAND_WORDS) },
+                )
+            }.also { fallbackIdle.used() }
             // With Android's recogniser chosen and usable, Moonshine (100-250 MB in memory) is loaded only when it is
             // first needed as the fallback (1.4 s for Tiny, 2.3 s for Base, measured on the tablet).
             val android = androidSpeech?.takeIf { it.isAvailable() }
@@ -729,30 +685,15 @@ class VoiceController(
             )
             if (!r.current) return
 
-            val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            // VOICE_COMMUNICATION enables the platform echo canceller, so the assistant does not hear itself or the TV as loudly.
-            // Two seconds of buffer: audio keeps arriving while this thread transcribes.
-            record = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE * 2 * 2),
-            )
-            check(record.state == AudioRecord.STATE_INITIALIZED) { context.getString(R.string.voicecontroller_mic_unavailable) }
-            val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
-            val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.also { it.enabled = true } }.getOrNull() else null
-            // For the barge-in check on the tablet (docs/TESTING.md): whether Android's echo canceller is there and on, and whose.
-            Log.i(TAG, "Echo canceller: available=${AcousticEchoCanceler.isAvailable()}, on=${runCatching { aec?.enabled }.getOrNull() ?: false}" +
-                (aec?.let { e -> runCatching { " (${e.descriptor.implementor}: ${e.descriptor.name})" }.getOrNull() } ?: "") +
-                "; noise suppressor on=${runCatching { ns?.enabled }.getOrNull() ?: false}")
-
+            val record = res.openRecorder()
             val sessionId = record.audioSessionId
             val recordingNow = java.util.concurrent.atomic.AtomicBoolean(false)
-            silenceWatch = object : AudioManager.AudioRecordingCallback() {
+            res.watchRecording(audioManager, object : AudioManager.AudioRecordingCallback() {
                 override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
                     // While we are not recording our session is absent; keep the last answer until we record again.
                     if (r.current && recordingNow.get()) updateSilenced(configs, sessionId)
                 }
-            }
-            audioManager.registerAudioRecordingCallback(silenceWatch, Handler(Looper.getMainLooper()))
+            })
 
             val pcm = ShortArray(CHUNK)
             val ring = AudioRing(WakeSeed.RING)
@@ -917,11 +858,10 @@ class VoiceController(
             while (r.current) {
                 // Between turns (recognition runs on this thread): the offline recogniser, unused for five minutes while
                 // Android's recogniser answers, is released; it loads again when Android next fails.
-                if (transcriber != null && fallbackIdle.due() &&
+                if (res.transcriber != null && fallbackIdle.due() &&
                     SpeechEngine.pick(SpeechEngine.fromKey(settings.value.speechEngine), android?.status?.value ?: OnDeviceSpeech.NOT_AVAILABLE) == SpeechEngine.ANDROID
                 ) {
-                    runCatching { transcriber?.release() }
-                    transcriber = null
+                    res.releaseTranscriber()
                     Log.i(TAG, "Offline recogniser released after ${IdleRelease.FALLBACK_RECOGNISER_MILLIS / 60_000} minutes unused (Android's recogniser answers)")
                 }
                 if (listenRequested) {
@@ -1008,8 +948,8 @@ class VoiceController(
                     } else if (bargeIn) {
                         // The tablet is talking: only the barge-in listeners hear this, never the recogniser. Each is made
                         // the first time it is wanted (also when the choice changes while it talks).
-                        if (wakeOn) strictDetector()
-                        if (interruption.listensForSpeech()) speechDetector()
+                        if (wakeOn) res.strictWake()
+                        if (interruption.listensForSpeech()) res.speechOver()
                         if (!hearingSpeech) {
                             hearingSpeech = true
                             interruption.speakingStarted()
@@ -1103,16 +1043,9 @@ class VoiceController(
         } finally {
             // A take in progress ends with the loop (stop, restart); the teaching screen asks again.
             take?.complete(null)
-            silenceWatch?.let { cb -> runCatching { audioManager.unregisterAudioRecordingCallback(cb) } }
-            runCatching { record?.stop() }
-            runCatching { record?.release() }
-            runCatching { wake?.release() }
-            strict?.let { mine -> if (strictWake.detector === mine) strictWake.detector = null }
-            runCatching { strict?.release() }
-            overVad?.let { mine -> if (speechOver.detector === mine) speechOver.detector = null }
-            runCatching { overVad?.release() }
-            runCatching { vad?.release() }
-            runCatching { transcriber?.release() }
+            // The callback, the recorder, the spotters (unhooked from the barge-in listeners first), the voice detectors and
+            // the recogniser, in that order (MicParts).
+            res.close()
             // A newer loop may already own the screen state.
             val replaced = run.let { it != null && it !== r && it.current }
             if (!replaced) _state.update { it.copy(micActive = false, micSilenced = false) }
