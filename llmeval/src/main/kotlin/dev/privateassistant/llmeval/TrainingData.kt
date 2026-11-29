@@ -427,6 +427,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
             }
             ph.ignoredAudio.pick().let { out += Example("noise", it, emptyList(), ph.didntCatch) }
         }
+        // These calls, like everything above them, draw from the one [random] in turn, so their order fixes what a seed gives: a call
+        // moved, added or dropped changes every draw after it, and a past round's seed no longer regenerates its training file.
         out += hardNegatives(lights, rooms, scenes, hasTv, ::target)
         out += missingNames(lights, scenes)
         out += statusQuestions(lights, rooms, hasTv)
@@ -438,7 +440,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         // Data v3 (docs/MODEL-PLAN.md, "FunctionGemma data v3").
         out += otherLights(lights, rooms, allRooms)
         out += doNothingV3(lights, groups, scenes, hasTv)
-        // Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
+        // Data v5 (docs/MODEL-PLAN.md, "FunctionGemma data v5").
         out += tvNamedLights(devices)
         out += foodSafety()
         out += dataV5(lights, rooms, allRooms, routines, hasTv)
@@ -1221,7 +1223,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
     // ---- data v5: food safety ------------------------------------------------------
 
     /**
-     * Data v5: [FoodSafetyTool] (`food_safety`), which no model knows yet. The food is the table's key whatever it is
+     * Data v5: [FoodSafetyTool] (`food_safety`), first called by a shipped file in v6. The food is the table's key whatever it is
      * called ("mince", "ground beef" and "burgers" are `ground_meat`; bare "chicken" is raw chicken, "rice" cooked rice);
      * `about` only when the words say it: how hot to cook or reheat (`temperature`, also "is it safe to eat pink pork",
      * "how do I know when chicken is cooked"), the fridge, the freezer, or out of the fridge (`left_out`). "How long do

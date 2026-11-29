@@ -78,7 +78,8 @@ object CompactFormat {
 
     /**
      * The labels of the home's names, which [Assistant.systemPrompt] writes and [shortPrompt] and [CompactEngine] take
-     * the lines back by ([NAME_LINES]). The same in every language, like [SHORT_PROMPT_FIRST_LINE].
+     * the lines back by ([NAME_LINES]). The same in every language, like [SHORT_PROMPT_FIRST_LINE]: FunctionGemma was
+     * trained on these labels, so a changed label needs a new fine-tune.
      */
     object Labels {
         const val LIGHTS = "Lights:"
@@ -108,7 +109,11 @@ object CompactFormat {
         routines(specs).takeIf { it.isNotEmpty() }?.let { append(Labels.ROUTINES).append(' ').append(it.joinToString(", ")).append('\n') }
     }
 
-    /** The household's routine names, as the routines tool lists them in its description (owner's data, not parsing a request). */
+    /**
+     * The household's routine names, as the routines tool lists them in its description (owner's data, not parsing a
+     * request): the text after "Routines: ", without its final ".", split at ", " (RunRoutineTool joins the names that
+     * way). A name that itself holds ", " therefore comes back as two names.
+     */
     fun routines(specs: List<ToolSpec>): List<String> {
         val description = specs.firstOrNull { it.name == RunRoutineTool.NAME }?.description ?: return emptyList()
         if ("Routines: " !in description) return emptyList()

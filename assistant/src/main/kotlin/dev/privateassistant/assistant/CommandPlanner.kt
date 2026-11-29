@@ -53,7 +53,7 @@ class CommandPlanner(private val table: IntentTable, private val config: HomeCon
         /** The sentence asks for nothing ("don't turn off the hall", "she turned it off"): say [reply], do nothing. */
         data class Decline(val reply: String) : Plan
 
-        /** Hand the sentence to the language model; [why] is for logs and evaluation. */
+        /** Hand the sentence to the language model; [why] shows only in test output (a failing assertion prints the plan) and is never logged. */
         data class Model(val why: String) : Plan
     }
 

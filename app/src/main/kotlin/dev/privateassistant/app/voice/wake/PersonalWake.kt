@@ -114,6 +114,7 @@ object WakeCalibration {
     /**
      * The highest bar at which a line still fires on a clip, 0 when it never does. Firing is monotonic in the bar
      * (the search is the same at every bar; the bar only decides whether a match counts), so halving finds it.
+     * Mirrored in voice-lab/teach_check.py (`highest`): change both together.
      */
     fun highest(steps: Int = 7, fires: (Float) -> Boolean): Float {
         if (!fires(FLOOR)) return 0f
@@ -151,6 +152,7 @@ object WakeVariants {
      * [heardByTake]: for each take, the spellings the recogniser produced (greedy and beam search). Returns the
      * distinct spellings, in the order first heard, that are not [standard], have at least three pieces (as the
      * shortest phrase the app accepts) and were heard in at least [MIN_TAKES] takes.
+     * Mirrored in voice-lab/teach_check.py (`choose`): change both together.
      */
     fun choose(heardByTake: List<List<String>>, standard: String): List<String> {
         val norm = heardByTake.map { take -> take.map { it.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ") } }
@@ -274,6 +276,8 @@ object WakeTraining {
      * sentence) to a profile: hear each take, keep the spellings heard more than once, score every spelling on every
      * clip and choose the bars ([WakeCalibration]). The profile is null when too few takes were caught to trust it.
      * [progress] goes from 0 to 1.
+     *
+     * Mirrored in voice-lab/teach_check.py (`analyse`), which replays it on the owner's kept takes: change both together.
      */
     fun analyse(
         model: WakeModel,

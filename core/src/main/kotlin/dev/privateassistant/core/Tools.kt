@@ -31,8 +31,12 @@ data class ToolSpec(val name: String, val description: String, val parameters: J
 
 data class ToolCall(val name: String, val args: JsonObject = JsonObject(emptyMap()))
 
-/** [message] is always a complete sentence that can be spoken to the user as-is. */
 /**
+ * What a tool did. [message] is always a complete sentence that can be spoken to the user as-is.
+ *
+ * [ok] false means "not done": [message] explains why or asks back ("I'm not sure which lights or scene you mean.
+ * Please say the name."). It is not only an error: a question back and a blocked call are `ok = false` too.
+ *
  * [notApplicable] marks a request for something this home does not have (for example "TV off" with no
  * TV): not a failure worth reporting when it is one step of a routine.
  */

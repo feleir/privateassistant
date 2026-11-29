@@ -12,8 +12,8 @@ import kotlin.math.roundToLong
  * none of the cooking times or conversions did (docs/MODEL-PLAN.md, "General questions with a Wikipedia lookup"); no
  * key-less online source has safe temperatures or storage times (docs/LOOKUP-SOURCES.md).
  *
- * FunctionGemma learned `convert_units` and `cooking_time` in data v3. `food_safety` is registered (AppGraph) but no
- * model knows it yet: data v5 teaches it (docs/MODEL-PLAN.md, "FunctionGemma data v5 (pending)").
+ * FunctionGemma learned `convert_units` and `cooking_time` in data v3 and `food_safety` in data v5; v6 is the first
+ * shipped file that calls `food_safety` (docs/MODEL-PLAN.md, "FunctionGemma data v5" and "FunctionGemma data v6").
  *
  * Every sentence, unit name and food name the tools say is in the replies catalogue ([Say.Kitchen], English in
  * lang/en/replies.properties), and the words that are read (aliases, amounts in words) are in the language pack's

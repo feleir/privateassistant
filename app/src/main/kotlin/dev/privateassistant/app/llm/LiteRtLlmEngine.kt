@@ -41,12 +41,19 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * A language model running on the tablet through LiteRT-LM: the command tier (FunctionGemma, AssistantLanguageModel)
- * and the reply writer's small model. It can take native tool declarations; the command tier gets none (the compact
- * format's short prompt names the home instead).
+ * A language model running on the tablet through LiteRT-LM. In the app it hosts the command tier only (FunctionGemma,
+ * AssistantLanguageModel; AppGraph.commandEngine). It can take native tool declarations; the command tier gets none
+ * (the compact format's short prompt names the home instead).
  *
  * The command tier is loaded at start and never released for idleness ([idleUnloadMillis] null): a cold start during
- * use is what the owner ruled out. Another model can be released after [idleUnloadMillis] without a request.
+ * use is what the owner ruled out. The other defaults, an idle unload after 10 minutes and [shortPromptIsChat] true,
+ * are for ReplyWriterBenchmark (androidTest), the one other user; it and the command tier both pass their own context
+ * and answer limits, so [MAX_CONTEXT_TOKENS] and [MAX_OUTPUT_TOKENS] only have to match llmeval's.
+ *
+ * llmeval's JvmLiteRtLlmEngine drives the library the same way on the desktop. EngineSettingsTest pins the lines of
+ * this file that decide what the model sees and how it answers (the conversation and sampler config, the request's
+ * first turn, the tool results, the limits): it fails unless both engines contain each line exactly, so change them
+ * in both files together.
  *
  * Every native call runs on one worker thread through [SerialRunner], one session at a time. A
  * cancelled request (timeout or Stop) returns at once after asking the native call to stop with
@@ -66,7 +73,7 @@ class LiteRtLlmEngine(
     private val scope: CoroutineScope,
     /** How long the model stays loaded after its last session; null keeps it loaded until [unload]. */
     private val idleUnloadMillis: Long? = 10 * 60_000,
-    /** The context window and the longest answer; the reply writer's small model uses less (AppGraph). */
+    /** The context window and the longest answer; the command tier passes smaller ones (AppGraph). */
     private val contextTokens: Int = MAX_CONTEXT_TOKENS,
     private val outputTokens: Int = MAX_OUTPUT_TOKENS,
     private val tag: String = TAG,
@@ -227,7 +234,7 @@ class LiteRtLlmEngine(
         val key = "${file.path}|$gpu|$measure"
         engine?.let { if (loadedKey == key) return it else release() }
         ExperimentalFlags.enableBenchmark = measure
-        // Only for the screen ("Getting ready…"): a load from storage takes 30-45 s on the tablet.
+        // Only for the screen ("Getting ready…"): with Gemma 4 E2B a load and its instructions took 30-45 s on the tablet.
         _loading.value = true
         val backends = if (gpu) listOf(Backend.GPU(), Backend.CPU()) else listOf(Backend.CPU())
         cacheDir.mkdirs()
@@ -357,7 +364,7 @@ class LiteRtLlmEngine(
     companion object {
         private const val TAG = "LiteRtLlm"
 
-        /** Context window by default; the command tier and the reply writer use 1,024 (AppGraph). */
+        /** Context window by default; the command tier (AppGraph) and ReplyWriterBenchmark pass 1,024. */
         const val MAX_CONTEXT_TOKENS = 3072
 
         /** A spoken answer is a sentence or two; this bounds a runaway answer to a few seconds. */
@@ -366,7 +373,10 @@ class LiteRtLlmEngine(
         /** What [touch] sends, answered with one token. */
         private const val TOUCH_TEXT = "ok"
 
-        /** Prompts shorter than this with no tools (the compact chat prompt, ~330 characters) do not replace the base conversation. */
+        /**
+         * With [shortPromptIsChat], prompts shorter than this with no tools (the compact format's chat prompt, ~330
+         * characters, which only llmeval uses) do not replace the base conversation.
+         */
         const val SHORT_PROMPT_CHARS = 1000
 
         fun toJson(value: Any?): JsonElement = when (value) {

@@ -320,8 +320,8 @@ object ModelCatalog {
         ),
     )
     /**
-     * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 2 (`talker-v2.gguf`, "The
-     * fine-tune, round 2": lookups on the intro's first paragraph, declines on related but wrong pages), Q8_0, run by llama.cpp (`:llamacpp`). It words the answer to a general question from the
+     * The talker (docs/TALKER.md): our own fine-tune of Qwen3-0.6B (Apache 2.0), round 2 (`talker-v2.gguf`; its data
+     * and scores are in docs/TALKER.md, "The fine-tune, round 2"), Q8_0, run by llama.cpp (`:llamacpp`). It words the answer to a general question from the
      * looked-up Wikipedia text (ModelLookupAnswerer) and, when Settings → Tablet & privacy → Advanced → "Word replies
      * with the talker" is on, the spoken reply after the tools ran or to an acknowledgement (ModelReplyWriter). Both
      * are checked against what it was given, and the fixed sentences are spoken otherwise. Optional: without it a
@@ -342,14 +342,11 @@ object ModelCatalog {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v6"): our own fine-tune of
-     * FunctionGemma 270M (Gemma Terms of Use), round 6 ("v6", training data v6: bedtime and morning greetings run their
-     * routine beside scenes that share their words, "the TV" alone is the TV in a home with lights named like it,
-     * comparisons are remarks, on top of data v5's `food_safety`, TV-named lights and remarks), converted int8 with a
-     * 1,024-token KV cache and four prefill sizes, 32/64/128/256 (`functiongemma-home_q8_ekv1024.litertlm` from
-     * `fg-v6-litertlm-mp`). It replaced the v4 file of the same size and layout (`bc604ded…0826`); in the whole stack it
-     * gets 595 of 604 built-in cases right with no wrong action (v4: 580, 1) and 177 of blind set 5's 215 with 18 wrong
-     * actions (v4: 156, 23). It is the first file that calls `food_safety`. v6's int4 file did not clear the bar.
+     * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
+     * round 6 on training data v6, converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v6-litertlm-mp`). It replaced the v4 file of the same size and
+     * layout (`bc604ded…0826`); v5 (`3b646a2a…57c0`) was never shipped. What each round's data adds, its scores and why
+     * it shipped or not are in docs/MODEL-PLAN.md, "FunctionGemma rounds".
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
@@ -912,7 +909,7 @@ class ModelManager(
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 15000
             conn.readTimeout = 30000
-            // Carry on from where an interrupted download stopped: a 2.6 GB file should not start over.
+            // Carry on from where an interrupted download stopped: a large file should not start over.
             val have = if (part.exists()) part.length() else 0L
             val validator = readPartInfo(spec)?.validator
             if (have > 0) {
