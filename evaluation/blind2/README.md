@@ -6,7 +6,7 @@
 
 ## How it was written
 
-It was written separately from the prompts and the training data. The author did not open the compact-call or engine code, any system-prompt text, the built-in eval cases, `evaluation/blind1/cases.json`, or anything in `finetune/` or `nlu/`. The sources used were:
+It was written by a separate Claude Code session (Claude, Anthropic's AI model), not by a person. It was written separately from the prompts and the training data. That session did not open the compact-call or engine code, any system-prompt text, the built-in eval cases, `evaluation/blind1/cases.json`, or anything in `finetune/` or `nlu/`. The sources used were:
 
 - the tool schemas in `core/` (`HomeTools.kt`, `TimeTools.kt`, `Timers.kt`, `Info.kt`, `RoutineEngine.kt`). Every expected call uses only tool names, arguments and enum values from these schemas;
 - the case loader and scorer (`EvalSuite.kt` loader only, `EvalRunner.kt`, `AgendaJudge.kt`, `HomeFile` in `EvalMain.kt`), to get the format right and keep the expectations fair;

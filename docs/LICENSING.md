@@ -498,7 +498,7 @@ notices (4); the copyright holder is "the PrivateAssistant authors" (6).
    retrain a release blocker.
 5. **Claude-written training data.** Most of the code, including the phrase lists in `TrainingData.kt` and
    `nlu/train/templates.py` that FunctionGemma and the command model were trained on, was written with Claude Code
-   (404 of 429 commits carry a Claude co-author line).
+   (nearly every commit carries a Claude co-author line: 459 of 484 on 29 November 2026).
    - Anthropic's [consumer terms](https://www.anthropic.com/legal/consumer-terms) (§3, effective 8 October 2025)
      forbid using the services "to develop any products or services that compete with our Services, including to
      develop or train any artificial intelligence or machine learning algorithms or models". The commercial terms

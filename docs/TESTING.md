@@ -3,8 +3,10 @@
 How to test off the tablet, install on it, install the fine-tuned models by hand, measure, and check by hand what
 only the tablet can show. Each on-tablet check ends with a results table: fill it in with the date and build.
 
-On the test tablet the app lives in **Android user 10**, not user 0, so every `adb` command below takes `--user 10`
-(`adb shell am get-current-user` gives the number). **Never run `connectedAndroidTest`**: it uninstalls the app
+Every `adb` command below takes `--user $U`, the Android user profile the app lives in. Set it once per shell:
+`U=$(adb shell am get-current-user)` (0 on most tablets). A tablet with several profiles (the test tablet keeps the
+app in user 10, beside another household profile) needs the app installed and run in the one in use; `adb install`
+without `--user` installs it for every profile. **Never run `connectedAndroidTest`**: it uninstalls the app
 afterwards, which wipes the pairing, the lights and the models copied in. Install and run by hand instead.
 
 ## Tests on the laptop
@@ -77,7 +79,7 @@ Release ([RELEASING.md](RELEASING.md)).
 
 ```sh
 ./gradlew :app:assembleDebug
-adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
+adb install -r -d --user $U app/build/outputs/apk/debug/app-debug.apk
 ```
 
 - **Same signing key.** Android only updates the app with a build signed by the same key. CI's debug APK is signed
@@ -85,6 +87,9 @@ adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
   without an uninstall, which wipes everything.
 - The first build downloads the bundled speech models (wake word, voice detection, Moonshine Tiny, the Cori voice)
   from sherpa-onnx's releases and checks them by SHA-256 (`fetchSpeechModels` in `app/build.gradle.kts`).
+- Sizes, from a fresh clone with an empty Gradle home (29 November 2026): the first build downloads about 2.4 GB
+  (Gradle dependencies, the speech models from GitHub releases, the sherpa-onnx AAR from JitPack and the llama.cpp
+  tarball), and the debug APK is about 416 MB, most of it the bundled speech models and native libraries.
 - The talker's native library builds only when NDK 29.0.14206865 is installed in the SDK (or with
   `-Pllamacpp.native=true`). Without it a debug APK builds with a warning and no talker; a release build stops unless
   `-Pllamacpp.native=false` is passed.
@@ -116,19 +121,18 @@ file is copied over it.
 ### Installing the command tier
 
 FunctionGemma v6, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
-`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND_TIER`). On the owner's
-Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`; anywhere else, download it from
+`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND_TIER`). From a training run it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`; anywhere else, download it from
 `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v6's code (`food_safety`, the
 `reply` answer and the veto for "every room but").
 
 ```sh
-F=~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+F=functiongemma-home_q8_ekv1024.litertlm   # downloaded from the address above, or a training run's output
 shasum -a 256 $F
 adb push $F /data/local/tmp/command.litertlm
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
+adb shell run-as dev.privateassistant.app --user $U sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"
 adb shell rm /data/local/tmp/command.litertlm
-adb shell am force-stop --user 10 dev.privateassistant.app
-adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+adb shell am force-stop --user $U dev.privateassistant.app
+adb shell am start --user $U -n dev.privateassistant.app/.MainActivity
 ```
 
 Then check:
@@ -153,18 +157,17 @@ Then check:
 ### Installing the talker
 
 talker-v2: `talker-v2.gguf`, 639,446,976 bytes, SHA-256
-`6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` (pinned in `ModelCatalog.TALKER`). On the owner's
-Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`; anywhere else, download it from
+`6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` (pinned in `ModelCatalog.TALKER`). From a training run it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`; anywhere else, download it from
 `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf`.
 
 ```sh
-F=~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf
+F=talker-v2.gguf   # downloaded from the address above, or a training run's output
 shasum -a 256 $F
 adb push $F /data/local/tmp/talker.gguf
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
+adb shell run-as dev.privateassistant.app --user $U sh -c "'mkdir -p files/models && rm -f files/models/.talker.ready && cp /data/local/tmp/talker.gguf files/models/talker.gguf'"
 adb shell rm /data/local/tmp/talker.gguf
-adb shell am force-stop --user 10 dev.privateassistant.app
-adb shell am start --user 10 -n dev.privateassistant.app/.MainActivity
+adb shell am force-stop --user $U dev.privateassistant.app
+adb shell am start --user $U -n dev.privateassistant.app/.MainActivity
 ```
 
 It loads only while it has a job: "Look things up online" on, or Settings → Tablet & privacy → Advanced → "Word
@@ -188,7 +191,7 @@ shasum -a 256 $N.tar.bz2      # 475bc705…f581542 (ModelCatalog.STT_WHISPER_BAS
 tar -xjf $N.tar.bz2 $N/base.en-encoder.int8.onnx $N/base.en-decoder.int8.onnx $N/base.en-tokens.txt
 adb push $N /data/local/tmp/
 adb shell chmod -R a+rX /data/local/tmp/$N
-adb shell run-as dev.privateassistant.app --user 10 sh -c "'cp -r /data/local/tmp/$N files/models/ && echo -n download:<sha256 of the archive> > files/models/.stt-whisper-base.ready'"
+adb shell run-as dev.privateassistant.app --user $U sh -c "'cp -r /data/local/tmp/$N files/models/ && echo -n download:<sha256 of the archive> > files/models/.stt-whisper-base.ready'"
 adb shell rm -r /data/local/tmp/$N
 ```
 
@@ -241,10 +244,10 @@ home; no light or TV is touched. Install both APKs, then run one test at a time:
 
 ```sh
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
-adb install -r -d --user 10 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install -r -d --user $U app/build/outputs/apk/debug/app-debug.apk
+adb install -r -d --user $U app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
-adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBenchmark#commandModel $R
+adb shell am instrument --user $U -w -e class dev.privateassistant.app.DeviceBenchmark#commandModel $R
 ```
 
 | Test | What it measures | Options |
@@ -263,7 +266,7 @@ adb shell am instrument --user 10 -w -e class dev.privateassistant.app.DeviceBen
   `#lookup`). Copy them as the install above does, into that folder. Stop the app first
   (`am force-stop`), so its own FunctionGemma is not loaded beside the one measured.
 - Results print as `INSTRUMENTATION_STATUS: bench=…` lines, are logged under the tags `Bench` and `LlamaBench`, and
-  are kept in `files/bench/` (`adb shell run-as dev.privateassistant.app --user 10 cat files/bench/<name>.txt`).
+  are kept in `files/bench/` (`adb shell run-as dev.privateassistant.app --user $U cat files/bench/<name>.txt`).
 - Don't use the app during a language-model run: requests queue behind the test's.
 
 **llama.cpp outside the app.** `llmeval/tools/tablet-llama.sh` installs llama.cpp's official Android build into the
@@ -324,9 +327,9 @@ After the screen timeout, while charging, Android starts the app's screen saver,
 screen saver settings", choose "Private Assistant clock", "When to start: While charging", and switch it on. Or:
 
 ```sh
-adb shell settings --user 10 put secure screensaver_components dev.privateassistant.app/.ClockDream
-adb shell settings --user 10 put secure screensaver_enabled 1
-adb shell settings --user 10 put secure screensaver_activate_on_sleep 1   # while charging
+adb shell settings --user $U put secure screensaver_components dev.privateassistant.app/.ClockDream
+adb shell settings --user $U put secure screensaver_enabled 1
+adb shell settings --user $U put secure screensaver_activate_on_sleep 1   # while charging
 ```
 
 **"Stay awake while charging" must be off**, or the screen saver never starts:
@@ -367,7 +370,7 @@ Only with the owner present. Before you start: set an alarm about 10 minutes ahe
    rings at start if under 10 minutes late, and otherwise shows a notice ("Your 07:00 alarm went off while the tablet
    was not running").
 6. Voice starts by itself ([Voice comes back by itself](#2-voice-comes-back-by-itself)). Lights and TV reconnect.
-7. Something **ringing** when the app stopped (a 1-minute timer, then `am force-stop --user 10` while it rings) does
+7. Something **ringing** when the app stopped (a 1-minute timer, then `am force-stop --user $U` while it rings) does
    not ring again at start; a timer cut short shows "Your timer finished at …" if the app is back within about 15
    minutes. Unit test: `TimeAndListsTest`.
 
@@ -499,7 +502,7 @@ app's own storage: never backed up, never uploaded. **Delete the recordings** re
 ```sh
 R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
 for e in android tiny base whisper-tiny whisper-base whisper-distil whisper-small parakeet zipformer zipformer-nohot; do
-  adb shell am instrument --user 10 -w -e class dev.privateassistant.app.SpeechBenchmark#recognition -e voices owner -e engines $e $R
+  adb shell am instrument --user $U -w -e class dev.privateassistant.app.SpeechBenchmark#recognition -e voices owner -e engines $e $R
 done
 ```
 
@@ -508,7 +511,7 @@ recognisers take up to 1.3 GB beside the app's own models. One
 engine per run, as above, loads one model at a time and frees it with the process. With `-e voices owner` the
 biasing phrases and hotwords are the household's own (as the voice loop builds them). An
 engine whose model is not installed is skipped ([above](#installing-the-other-recognisers-by-hand)). To copy the takes
-off, for listening or another tool: `adb exec-out run-as dev.privateassistant.app --user 10 tar -c no_backup/speech-test > speech-test.tar`.
+off, for listening or another tool: `adb exec-out run-as dev.privateassistant.app --user $U tar -c no_backup/speech-test > speech-test.tar`.
 Keep that file private: it is the household's voices.
 
 | Date | Build | Speaker, place | Takes | Best engine (WER, exact) | Android (WER, exact) | Notes |
@@ -611,14 +614,14 @@ its lines contains what was said.
 ### 2. Voice comes back by itself
 
 Each case twice: with the screen off and locked, and with the lock screen showing. Before each, check voice runs
-(`adb shell dumpsys activity services --user 10 dev.privateassistant.app | grep VoiceService`).
+(`adb shell dumpsys activity services --user $U dev.privateassistant.app | grep VoiceService`).
 
-1. **App update.** `adb install -r --user 10 app/build/outputs/apk/debug/app-debug.apk`; don't touch the tablet.
+1. **App update.** `adb install -r --user $U app/build/outputs/apk/debug/app-debug.apk`; don't touch the tablet.
    Within about 5 s the log shows `VoiceService: Starting voice after an app update`, then the service starting, or
    `Could not start in foreground: …` and `Voice refused in the background; bringing the dashboard forward`. The
    "Assistant is listening" notification is back, and the wake phrase works.
 2. **Process restart.** `adb shell pidof dev.privateassistant.app`, then
-   `adb shell run-as dev.privateassistant.app --user 10 kill -9 <pid>` (not `am force-stop`, which also cancels the
+   `adb shell run-as dev.privateassistant.app --user $U kill -9 <pid>` (not `am force-stop`, which also cancels the
    alarms). Android restarts the service within seconds: `Starting voice after process start`, then as in 1.
 3. **Reboot.** As in [Reboot and power cut](#reboot-and-power-cut): `Starting voice after a reboot`.
 4. **In use.** With another app open, repeat 1. The other app stays in front; a notification says "The wake phrase
@@ -664,8 +667,8 @@ after an update or a reboot without the screen ([SPEECH.md](SPEECH.md), "The tab
 1. `adb shell pm has-feature android.software.voice_recognizers`. If `false`, Android never binds the assistant
    service on this tablet: the gesture still works through the dashboard, but steps 3 and 4 below fall back to the
    screen coming on.
-2. `adb shell settings --user 10 get secure assistant` and `… get secure voice_interaction_service` are empty (Alexa
-   is disabled in user 10), and `adb shell cmd role get-role-holders --user 10 android.app.role.ASSISTANT` prints
+2. `adb shell settings --user $U get secure assistant` and `… get secure voice_interaction_service` are empty (Alexa
+   is disabled in user 10), and `adb shell cmd role get-role-holders --user $U android.app.role.ASSISTANT` prints
    nothing.
 
 1. **Making it the assistant.** Settings → Tablet & privacy → **Assistant** says "None" with **Make this the
@@ -673,7 +676,7 @@ after an update or a reboot without the screen ([SPEECH.md](SPEECH.md), "The tab
    directly). Choose **Home** and confirm. The row says "This app · Press and hold Home to talk", and the log
    `Assistant: Bound as the tablet's assistant`. From the laptop, `get-role-holders` prints
    `dev.privateassistant.app`. Without the app's buttons:
-   `adb shell cmd role add-role-holder --user 10 android.app.role.ASSISTANT dev.privateassistant.app`.
+   `adb shell cmd role add-role-holder --user $U android.app.role.ASSISTANT dev.privateassistant.app`.
 2. **The assist gesture.** Press and hold Home (or swipe up diagonally from a bottom corner), or **press and hold the
    power button** (`settings get global power_button_long_press` is `5`, the assistant; works locked with the screen
    off, tried 28 November), on the dashboard, from another app, and on the lock screen: the dashboard shows listening, over the lock screen without unlocking. With
@@ -683,7 +686,7 @@ after an update or a reboot without the screen ([SPEECH.md](SPEECH.md), "The tab
    `bringing the dashboard forward`. The screen stays off, and the wake phrase brings it on with the answer.
 4. **After a process restart and a reboot**: the same, with the screen off.
 5. **Another assistant.** Only if the owner agrees, enable Alexa for user 10
-   (`adb shell pm enable --user 10 com.amazon.tablet.voiceassistant`) and make it the assistant. Within 3 s the
+   (`adb shell pm enable --user $U com.amazon.tablet.voiceassistant`) and make it the assistant. Within 3 s the
    Assistant row says "Alexa · Competes for the microphone" with red text, and Overview shows it. While Alexa listens
    hands-free, "Another app is listening for its own wake word right now…" may appear. Put it back afterwards.
 
@@ -712,7 +715,7 @@ switch within a minute. Advanced → News feed: pick El País and ask for the ne
 **Goodnight and Do Not Disturb** (`GoodnightTest`, `RoutineStoreTest`). Goodnight turns on Do Not Disturb ("alarms
 only") until 07:00, puts the bedroom at 20 % warm, fades every other light that is on to off over 5 minutes, and
 switches the TV off. Grant access once, in user 10: Settings → Overview → "Allow Do Not Disturb access" → find
-**Private Assistant** in Android's list, or `adb shell cmd notification allow_dnd dev.privateassistant.app --user 10`.
+**Private Assistant** in Android's list, or `adb shell cmd notification allow_dnd dev.privateassistant.app --user $U`.
 Say "good night": the status bar shows Do Not Disturb, and `dumpsys alarm | grep -A3 DND_END` lists the end alarm. A
 household alarm still rings and ends Do Not Disturb. A change made by hand in the night is left alone.
 

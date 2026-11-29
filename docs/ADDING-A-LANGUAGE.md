@@ -743,7 +743,7 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
   name it.
 - **eSpeak NG** (GPL-3.0) phonemises every Piper voice inside sherpa-onnx; README's licence note applies unchanged.
 
-Record each new model's licence in README's model table and, for voices, in SPEECH.md's "Voice licences".
+Record each new model's licence in the model table of [ARCHITECTURE.md](ARCHITECTURE.md#every-model-file) and, for voices, in SPEECH.md's "Voice licences".
 
 ---
 
