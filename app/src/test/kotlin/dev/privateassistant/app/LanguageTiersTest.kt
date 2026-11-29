@@ -126,11 +126,11 @@ class LanguageTiersTest {
         }
     }
 
-    private class Rig(scope: TestScope, commandInstalled: Boolean = true) {
+    private class Rig(scope: TestScope, commandTierInstalled: Boolean = true) {
         val events = ArrayList<String>()
         val resident = LinkedHashSet<String>()
         val violations = ArrayList<String>()
-        val command = FakeModel("command", events, resident, violations, available = commandInstalled)
+        val commandTier = FakeModel("command", events, resident, violations, available = commandTierInstalled)
         var online = true
         var lookups = false
         val searched = ArrayList<String>()
@@ -140,7 +140,7 @@ class LanguageTiersTest {
         )
         /** The model's clock, in milliseconds. */
         var clockMillis = 1_000_000L
-        val llm = AssistantLanguageModel(command, scope.backgroundScope, questions, clock = { clockMillis })
+        val llm = AssistantLanguageModel(commandTier, scope.backgroundScope, questions, clock = { clockMillis })
         private val dim = setOf(Capability.ON_OFF, Capability.DIM)
         val lights = FakeDriver(
             "casambi",
@@ -158,11 +158,11 @@ class LanguageTiersTest {
         suspend fun say(text: String): AssistantReply = assistant.handle(text)
     }
 
-    private fun TestScope.rig(commandInstalled: Boolean = true) = Rig(this, commandInstalled).also { runCurrent() }
+    private fun TestScope.rig(commandTierInstalled: Boolean = true) = Rig(this, commandTierInstalled).also { runCurrent() }
 
     @Test
     fun withoutTheCommandTierTheCommandModelAnswersAlone() = runTest {
-        val rig = rig(commandInstalled = false)
+        val rig = rig(commandTierInstalled = false)
         val reply = rig.say("make it cosy in here")
         assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
         assertEquals(AssistantReply.Route.UNAVAILABLE, reply.route)
@@ -173,14 +173,14 @@ class LanguageTiersTest {
     @Test
     fun theCommandTierAnswersWithTheShortPrompt() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         val reply = rig.say("kitchen off")
         runCurrent()
         assertEquals(1, rig.lights.log.size)
-        assertTrue(rig.command.prompts.single().startsWith(CompactFormat.SHORT_PROMPT_START))
-        assertEquals(CompactFormat.shortPrompt(rig.systemPrompt, rig.tools.specs), rig.command.prompts.single())
+        assertTrue(rig.commandTier.prompts.single().startsWith(CompactFormat.SHORT_PROMPT_START))
+        assertEquals(CompactFormat.shortPrompt(rig.systemPrompt, rig.tools.specs), rig.commandTier.prompts.single())
         assertEquals(listOf("command load", "command open", "command close"), rig.events)
-        assertTrue("stays loaded", rig.command.loaded)
+        assertTrue("stays loaded", rig.commandTier.loaded)
         assertEquals(Tier.COMMAND, rig.llm.lastTier)
         assertEquals("Request: language model (FunctionGemma), done, tools control_lights, 9 ms", reply.logLine(9, rig.llm.lastTier?.label))
     }
@@ -190,18 +190,18 @@ class LanguageTiersTest {
         val rig = rig()
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         rig.events.clear()
-        rig.command.answer = { _, _ -> "chat" }
+        rig.commandTier.answer = { _, _ -> "chat" }
         rig.say("who wrote Hamlet")
         runCurrent()
         assertEquals(listOf("command open", "command close"), rig.events)
-        assertTrue(rig.command.loaded)
+        assertTrue(rig.commandTier.loaded)
     }
 
     /** The owner's table for a `chat` answer (GeneralQuestions), through the app's own route. */
     @Test
     fun aChatAnswerIsDeclinedOrLookedUpAsTheOwnerDecided() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "chat" }
+        rig.commandTier.answer = { _, _ -> "chat" }
         rig.online = false
         assertEquals("I need the internet to look that up.", rig.say("who wrote Hamlet").text)
         rig.online = true
@@ -219,7 +219,7 @@ class LanguageTiersTest {
     @Test
     fun anAcknowledgementIsAnsweredWithoutALookup() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> CompactFormat.REPLY }
+        rig.commandTier.answer = { _, _ -> CompactFormat.REPLY }
         rig.lookups = true
         val reply = rig.say("thanks")
         assertEquals(ACKNOWLEDGEMENT_REPLY, reply.text)
@@ -232,13 +232,13 @@ class LanguageTiersTest {
     @Test
     fun aQuestionBackFromTheCommandTierIsAskedAndNothingChanges() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "ask(Which lamp do you mean?)" }
+        rig.commandTier.answer = { _, _ -> "ask(Which lamp do you mean?)" }
         val reply = rig.say("turn on the lamp")
         assertEquals("Which lamp do you mean?", reply.text)
         assertEquals(AssistantReply.Outcome.ASKED, reply.outcome)
         assertTrue(rig.lights.log.isEmpty())
         // The answer to it goes back to the command tier with the question in the history.
-        rig.command.answer = { _, _ -> "control_lights target=\"Floor Lamp\" action=on" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=\"Floor Lamp\" action=on" }
         rig.say("the floor lamp")
         assertEquals(listOf("casambi:unit:2" to Command.SetPower(true)), rig.lights.log.toList())
     }
@@ -246,7 +246,7 @@ class LanguageTiersTest {
     @Test
     fun theCommandTiersCallsStillPassTheVeto() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         val reply = rig.say("switch it off")
         assertTrue("vetoed: nobody said the kitchen", rig.lights.log.isEmpty())
         assertTrue(reply.text, "say the name" in reply.text)
@@ -255,7 +255,7 @@ class LanguageTiersTest {
     @Test
     fun anInventedActionIsRefusedNotRewritten() = runTest {
         val rig = rig()
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=dim" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=dim" }
         rig.say("dim the kitchen")
         assertTrue(rig.lights.log.isEmpty())
     }
@@ -265,9 +265,9 @@ class LanguageTiersTest {
         val rig = rig()
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         assertEquals(listOf("command load", "command open", "command close"), rig.events)
-        assertEquals(CompactFormat.shortPrompt(rig.systemPrompt, rig.tools.specs), rig.command.prompts.single())
+        assertEquals(CompactFormat.shortPrompt(rig.systemPrompt, rig.tools.specs), rig.commandTier.prompts.single())
 
-        val without = rig(commandInstalled = false)
+        val without = rig(commandTierInstalled = false)
         without.llm.prepare(without.systemPrompt, without.tools.specs)
         assertEquals("nothing to load", emptyList<String>(), without.events)
     }
@@ -276,11 +276,11 @@ class LanguageTiersTest {
     fun gettingReadyShowsOnlyWhileARequestWaitsForALoad() = runTest {
         val rig = rig()
         val gate = CompletableDeferred<Unit>()
-        rig.command.gate = gate
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.commandTier.gate = gate
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         launch { rig.llm.prepare(rig.systemPrompt, rig.tools.specs) }
         runCurrent()
-        assertTrue(rig.command.loading.value)
+        assertTrue(rig.commandTier.loading.value)
         assertFalse("loading at start-up with nobody waiting", rig.llm.loading.value)
         val request = launch { rig.say("kitchen off") }
         runCurrent()
@@ -296,7 +296,7 @@ class LanguageTiersTest {
     fun removingTheCommandTierFileLeavesTheCommandModelAlone() = runTest {
         val rig = rig()
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
-        rig.command.available = false
+        rig.commandTier.available = false
         rig.events.clear()
         assertEquals(Assistant.DIDNT_UNDERSTAND, rig.say("leave the kitchen").text)
         assertEquals(emptyList<String>(), rig.events)
@@ -310,7 +310,7 @@ class LanguageTiersTest {
     @Test
     fun aCommandTierThatWillNotLoadFallsBackToTheCommandModelAlone() = runTest {
         val rig = rig()
-        rig.command.failLoad = true
+        rig.commandTier.failLoad = true
         runCatching { rig.llm.prepare(rig.systemPrompt, rig.tools.specs) }
         val first = rig.say("make it cosy in here")
         assertEquals(Assistant.DIDNT_UNDERSTAND, first.text)
@@ -325,7 +325,7 @@ class LanguageTiersTest {
     @Test
     fun aCommandTierThatFailsOnItsFirstRequestSaysItDidNotUnderstand() = runTest {
         val rig = rig()
-        rig.command.failLoad = true
+        rig.commandTier.failLoad = true
         val reply = rig.say("make it cosy in here")
         assertEquals(Assistant.DIDNT_UNDERSTAND, reply.text)
         rig.say("make it cosy in here")
@@ -356,7 +356,7 @@ class LanguageTiersTest {
     fun aModelUsedAMomentAgoIsNotTouched() = runTest {
         val rig = rig()
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         rig.clockMillis += 30 * 60_000L
         rig.say("kitchen off")
         rig.events.clear()
@@ -370,10 +370,10 @@ class LanguageTiersTest {
 
     @Test
     fun nothingIsTouchedWithoutAWorkingCommandTier() = runTest {
-        val missing = rig(commandInstalled = false)
+        val missing = rig(commandTierInstalled = false)
         assertFalse(missing.llm.warm())
         val broken = rig()
-        broken.command.failLoad = true
+        broken.commandTier.failLoad = true
         runCatching { broken.llm.prepare(broken.systemPrompt, broken.tools.specs) }
         broken.clockMillis += 30 * 60_000L
         assertFalse(broken.llm.warm())
@@ -387,7 +387,7 @@ class LanguageTiersTest {
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         rig.clockMillis += 30 * 60_000L
         val gate = CompletableDeferred<Unit>()
-        rig.command.sendGate = gate
+        rig.commandTier.sendGate = gate
         val request = launch { rig.say("kitchen off") }
         runCurrent()
         assertFalse("the request is already using the model", rig.llm.warm())
@@ -403,10 +403,10 @@ class LanguageTiersTest {
         rig.llm.prepare(rig.systemPrompt, rig.tools.specs)
         rig.events.clear()
         rig.clockMillis += 30 * 60_000L
-        rig.command.touchGate = CompletableDeferred() // never finishes by itself
+        rig.commandTier.touchGate = CompletableDeferred() // never finishes by itself
         assertTrue(rig.llm.warm())
         runCurrent()
-        rig.command.answer = { _, _ -> "control_lights target=Kitchen action=off" }
+        rig.commandTier.answer = { _, _ -> "control_lights target=Kitchen action=off" }
         val reply = rig.say("kitchen off")
         assertEquals(1, rig.lights.log.size)
         assertEquals("Request: language model (FunctionGemma), done, tools control_lights, 1 ms", reply.logLine(1, rig.llm.lastTier?.label))

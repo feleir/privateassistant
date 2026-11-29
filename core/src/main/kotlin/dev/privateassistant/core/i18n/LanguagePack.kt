@@ -75,7 +75,7 @@ enum class ModelRole(val key: String) {
  * - **0.5** (dates, numbers): [locale], through `ClockFormat`. English's is [Locale.ENGLISH], as before.
  * - **0.6** (words, lookups, speech): [Words.of] reads `values.json`, `guards.json`, `lookup.json` and `speech.json`;
  *   0.6b: [Prompts.of] reads `prompts.properties`.
- * - **0.7** (models, speech): [models] (the app's `LanguageModels`), [nluAssets] (AppGraph's command model) and
+ * - **0.7** (models, speech): [models] (the app's `PackModels`), [nluAssets] (AppGraph's command model) and
  *   [recognizerTag].
  */
 class LanguagePack private constructor(
@@ -87,7 +87,7 @@ class LanguagePack private constructor(
     private val recognizer: String,
     /**
      * The models per role, as ids in the app's `ModelCatalog`, the default first (phase 0.7, §2.6), resolved there by
-     * `LanguageModels`. English's: `wake`; `stt`, `stt-better`; the four Piper voices; `command`; `talker`.
+     * `PackModels`. English's: `wake`; `stt`, `stt-better`; the four Piper voices; `command`; `talker`.
      */
     val models: Map<ModelRole, List<String>>,
     /**

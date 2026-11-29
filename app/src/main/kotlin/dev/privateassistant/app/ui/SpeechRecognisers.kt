@@ -28,7 +28,7 @@ import dev.privateassistant.app.models.RecogniserFamily
 fun offlineRecogniserInUse(graph: AppGraph): OfflineRecogniser {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val states by graph.models.states.collectAsStateWithLifecycle()
-    return graph.languageModels.recogniser(settings.offlineSpeech) { states[it.id] == ModelState.Ready }
+    return graph.packModels.recogniser(settings.offlineSpeech) { states[it.id] == ModelState.Ready }
 }
 
 /** The open-source choice's words: "Moonshine (open source)", or the chosen one's name ("Whisper base.en (open source)"). */
@@ -52,7 +52,7 @@ fun OtherRecognisers(graph: AppGraph) {
         QuietButton(stringResource(R.string.setup_speech_other_show)) { open = true }
         return
     }
-    val inUse = graph.languageModels.recogniser(chosen) { states[it.id] == ModelState.Ready }
+    val inUse = graph.packModels.recogniser(chosen) { states[it.id] == ModelState.Ready }
     fun choose(id: String) {
         graph.settings.update { it.copy(offlineSpeech = id) }
         // The voice loop loads its recogniser when it starts.
@@ -68,7 +68,7 @@ fun OtherRecognisers(graph: AppGraph) {
         ) {
             if (chosen.isNotEmpty()) QuietButton(stringResource(R.string.setup_speech_other_use)) { choose("") }
         }
-        for (r in graph.languageModels.recognisers) {
+        for (r in graph.packModels.recognisers) {
             RowGap()
             val state = states[r.spec.id] ?: ModelState.Missing
             val value = when {

@@ -40,7 +40,7 @@ requests the small command model in front of it does not handle.
 
 | File | Bytes | SHA-256 | Notes |
 |---|---|---|---|
-| `functiongemma-home_q8_ekv1024.litertlm` | 300,822,656 | `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | int8, KV cache 1,024, prefill signatures 32/64/128/256. The file the app pins (`ModelCatalog.COMMAND`) |
+| `functiongemma-home_q8_ekv1024.litertlm` | 300,822,656 | `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | int8, KV cache 1,024, prefill signatures 32/64/128/256. The file the app pins (`ModelCatalog.COMMAND_TIER`) |
 | `GEMMA_TERMS.txt`, `NOTICE` | | | the copy of the terms and the notice the Gemma Terms of Use require |
 | `SHA256SUMS` | | | the hashes above |
 

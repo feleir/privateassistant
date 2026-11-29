@@ -342,7 +342,7 @@ object ModelCatalog {
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
      * copying it to `files/models/command.litertlm` (docs/TESTING.md), where it is checked against this hash on start.
      */
-    val COMMAND = ModelSpec(
+    val COMMAND_TIER = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
         notHosted("functiongemma-home-v6-mp"),
         ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
@@ -350,7 +350,7 @@ object ModelCatalog {
     )
 
     val all = listOf(
-        WAKE, VAD, STT, TTS, STT_BETTER, COMMAND, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN,
+        WAKE, VAD, STT, TTS, STT_BETTER, COMMAND_TIER, TALKER, TTS_NORMAN, TTS_ALBA, TTS_NORTHERN,
         STT_WHISPER_TINY, STT_WHISPER_BASE, STT_WHISPER_SMALL, STT_WHISPER_DISTIL, STT_PARAKEET, STT_ZIPFORMER,
     )
 

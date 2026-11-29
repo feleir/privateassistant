@@ -163,9 +163,9 @@ class ReplyWriterTest {
         assertTrue(writer.inputs.single().contains("done: Bedroom on."))
     }
 
-    /** One model for both (a command model that also words replies): its sessions must not overlap. */
+    /** One model for both (the language model that picks tools also words replies): its sessions must not overlap. */
     @Test
-    fun theWriterMayShareTheCommandModelsEngine() = runTest {
+    fun theWriterMayShareTheLanguageModelsEngine() = runTest {
         val rig = Rig(this)
         runCurrent()
         val shared = object : LlmEngine {

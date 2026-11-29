@@ -5,12 +5,25 @@ now, why, how a new model is judged, and the measured rounds that led here. The 
 [NLU.md](NLU.md); so does the talker, [TALKER.md](TALKER.md). Every training and conversion command is in
 [finetune/README.md](../finetune/README.md); the evaluation harness is in [LLM-EVAL.md](LLM-EVAL.md).
 
+## Glossary
+
+The docs and the code use these words for the models. Identifiers follow them; the persisted names do not (they
+predate the words and changing them would break installed files, saved settings and language packs).
+
+| Word | What it is | In the code |
+|---|---|---|
+| **Command model** | The BERT intent classifier that reads every request first and acts when it is sure ([NLU.md](NLU.md)). Not a language model | `Understanding`, `ModelUnderstanding`, `AppGraph.understanding`; the pack's `nlu` folder; `Source.COMMAND_MODEL` |
+| **Command tier** | FunctionGemma 270M, our fine-tune: what the command model passes on. The only model that picks tools | `ModelCatalog.COMMAND_TIER`, `PackModels.commandTier`, `AppGraph.commandTierEngine`, `AssistantLanguageModel` (`commandTier`, `commandTierReady`); log tag `CommandTier`. Persisted as model id `command`, file `command.litertlm`, pack key `models.command` (`ModelRole.COMMAND`) |
+| **Talker** | Qwen3-0.6B, our fine-tune, under llama.cpp ([TALKER.md](TALKER.md)). It only words answers (a lookup, or the tools' sentences when switched on) and never picks tools | `ModelCatalog.TALKER`, `PackModels.talker`, `AppGraph.talker`; pack key `models.talker` |
+| **Pack models** | The models one language pack names in its `pack.properties` (`models.<role>`: wake word, recognisers, voices, command tier, talker), with the voice detection every language shares ([ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) §2.4) | `PackModels` (`AppGraph.packModels`), `ModelRole` |
+| **Language model** | In the request log and `AssistantReply.Source`: the command tier. `Source.LANGUAGE_MODEL` ("language model") means it was asked, whatever came of it; the log line names it, `Request: language model (FunctionGemma), …`, from the one-value `AssistantLanguageModel.Tier` (kept for that line and `LanguageTiersTest`). On screen: "Fast language model" on the Downloads page is the command tier's file; Settings → Advanced → "Language model" holds the veto and the talker switch; in "Check the assistant", "With the language model" and "Skip the command model" mean the command tier | `AssistantLanguageModel` (the command tier as the assistant uses it), `Source.LANGUAGE_MODEL`, `Tier.COMMAND` |
+
 ## Current (29 November 2026)
 
 | Tier | Model | File, pinned | Runtime | Measured on the tablet |
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
-| Command tier | **FunctionGemma 270M v6** (our fine-tune, data v6) | `ModelCatalog.COMMAND`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
+| Command tier | **FunctionGemma 270M v6** (our fine-tune, data v6) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
 | Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.82 s**; lookups' first word **1.14 s** |
 
 - **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
@@ -136,7 +149,7 @@ the stack `llmeval --rules on --format short` scores, with the same code.
   idle for at least a minute: a one-token answer on a clone of the processed instructions
   (`LiteRtLlmEngine.touch`). Android swaps an idle model out, and the first request then pays about 1 s ("A resident
   talker beside FunctionGemma" below); the touch brings it back while the user is still speaking.
-- **The file** is `ModelCatalog.COMMAND`, "Fast language model" on the Downloads page. Its Download fails with a
+- **The file** is `ModelCatalog.COMMAND_TIER`, "Fast language model" on the Downloads page. Its Download fails with a
   note, since it is not hosted; "From file", or a copy to `files/models/command.litertlm`, installs it.
 - **Log.** `Request: language model (FunctionGemma), done, tools control_lights, 370 ms`.
 
@@ -377,7 +390,7 @@ exact (v3 53%); acknowledgements 100% (v3 0%).
 | Blind set 2, whole stack | 135 / 7 / 12 | **136 / 6 / 12** |
 | Blind set 3, whole stack | 159 / 6 / 32 | **162 / 5 / 30** |
 
-Pinned in `ModelCatalog.COMMAND` (id `functiongemma-home-v4-mp`). Its six wrong actions alone are routine words ("ok
+Pinned in `ModelCatalog.COMMAND_TIER` (id `functiongemma-home-v4-mp`). Its six wrong actions alone are routine words ("ok
 I'm up" ran Good morning), "a bit brighter" with nothing before as TV volume, and one except-list that switched off a
 kept room; the command model answers all of them first.
 
@@ -486,7 +499,7 @@ Blind set 5 per category, whole stack, right / wrong of the cases (counts only):
 22 against 4), `bedtime` (8 wrong against 11), `absent` (1 against 3), `noisy`, `remarks` and `lists`, and loses on
 `except` (2 wrong against 1), `schema` (2 against 1), `tvnames` (7 right against 8) and `negative` (10 against 11).
 
-**Decision:** v6 int8 clears every part of the bar and is pinned in `ModelCatalog.COMMAND` (id
+**Decision:** v6 int8 clears every part of the bar and is pinned in `ModelCatalog.COMMAND_TIER` (id
 `functiongemma-home-v6-mp`). The int4 file clears the built-in and blind set 5 parts but not blind sets 2+3+4 (25
 wrong actions against fg-v4's 23), nor the one-more-than-int8 rule (44 against 39), so it is not shipped.
 

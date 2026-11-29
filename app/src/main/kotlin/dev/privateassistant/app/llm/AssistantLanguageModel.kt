@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The language model as the assistant uses it, for what the command model passes on (docs/MODEL-PLAN.md,
- * "In the app"): FunctionGemma 270M fine-tuned on the compact format (ModelCatalog.COMMAND), answering from the short
+ * "In the app"): FunctionGemma 270M fine-tuned on the compact format (ModelCatalog.COMMAND_TIER), answering from the short
  * prompt ([CompactEngine.Style.SHORT]), the stack `llmeval --format short --rules on` scored. It is loaded in the
  * background at start ([prepare]) and stays loaded: no idle unload, and no other language model to make room for.
  *
@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (Assistant). Every session holds [slot], the one lock on the model shared by requests, loads and [warm]'s touch.
  */
 class AssistantLanguageModel(
-    private val command: ManagedEngine,
+    private val commandTier: ManagedEngine,
     private val scope: CoroutineScope,
     /** What a `chat` answer becomes; null says only what the assistant can do. */
     questions: QuestionAnswerer? = null,
@@ -64,7 +64,7 @@ class AssistantLanguageModel(
      * True when FunctionGemma's file failed to load (a file with the right checksum that the runtime refuses): it is
      * not tried again for every request, only when [prepare] runs again (the file reinstalled, or the home renamed).
      */
-    @Volatile private var commandFailed = false
+    @Volatile private var commandTierFailed = false
 
     /** When the model last worked: a request, a load or a touch. Null before the first. */
     @Volatile private var lastUsedAt: Long? = null
@@ -83,18 +83,18 @@ class AssistantLanguageModel(
     )
 
     /** True when FunctionGemma's file is installed and has not failed to load, so it answers commands. */
-    val commandTierReady: Boolean get() = command.isAvailable && !commandFailed
+    val commandTierReady: Boolean get() = commandTier.isAvailable && !commandTierFailed
 
     override val isAvailable: Boolean get() = commandTierReady
 
-    override val lastStats: LlmStats? get() = command.lastStats
+    override val lastStats: LlmStats? get() = commandTier.lastStats
 
     /**
      * True while a request waits for the model to load, for "Getting ready…". FunctionGemma loading in the background
      * at start does not count until a request has to wait for it.
      */
     val loading: StateFlow<Boolean> =
-        combine(command.loading, waiting) { c, w -> c && w > 0 }
+        combine(commandTier.loading, waiting) { c, w -> c && w > 0 }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession =
@@ -106,12 +106,12 @@ class AssistantLanguageModel(
      * marked failed (requests then fall back to the command model alone) and the failure is thrown.
      */
     suspend fun prepare(systemPrompt: String, tools: List<ToolSpec>) {
-        if (!command.isAvailable) return
+        if (!commandTier.isAvailable) return
         val prompt = CompactFormat.shortPrompt(systemPrompt, tools)
-        commandFailed = false
+        commandTierFailed = false
         slot.withLock {
             loadCommandTier()
-            command.newSession(prompt, emptyList()).close()
+            commandTier.newSession(prompt, emptyList()).close()
             lastUsedAt = clock()
         }
     }
@@ -135,7 +135,7 @@ class AssistantLanguageModel(
             // ATOMIC: the lock just taken is always given back, even if the scope is cancelled before this starts.
             warming = scope.launch(start = CoroutineStart.ATOMIC) {
                 try {
-                    command.touch()
+                    commandTier.touch()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -149,16 +149,16 @@ class AssistantLanguageModel(
         return true
     }
 
-    fun setBenchmark(enabled: Boolean) = command.setBenchmark(enabled)
+    fun setBenchmark(enabled: Boolean) = commandTier.setBenchmark(enabled)
 
     /** Inside the slot: loads FunctionGemma, or marks it failed so requests fall back to the command model alone. */
     private suspend fun loadCommandTier() {
         try {
-            command.load()
+            commandTier.load()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            commandFailed = true
+            commandTierFailed = true
             throw LlmUnavailableException("The command tier will not load", e)
         }
     }
@@ -166,10 +166,10 @@ class AssistantLanguageModel(
     /** FunctionGemma as [CompactEngine] sees it: each session holds the slot. */
     private inner class Resident : LlmEngine {
         override val isAvailable: Boolean get() = commandTierReady
-        override val lastStats: LlmStats? get() = command.lastStats
+        override val lastStats: LlmStats? get() = commandTier.lastStats
 
         override suspend fun newSession(systemPrompt: String, tools: List<ToolSpec>, history: List<LlmExchange>): LlmSession {
-            if (commandFailed) throw LlmUnavailableException("The command tier will not load")
+            if (commandTierFailed) throw LlmUnavailableException("The command tier will not load")
             // A touch started by the wake word must not hold this request up.
             synchronized(warmLock) { warming?.cancel() }
             waiting.update { it + 1 }
@@ -177,7 +177,7 @@ class AssistantLanguageModel(
                 slot.lock()
                 try {
                     loadCommandTier()
-                    command.newSession(systemPrompt, tools, history)
+                    commandTier.newSession(systemPrompt, tools, history)
                 } catch (t: Throwable) {
                     slot.unlock()
                     throw t

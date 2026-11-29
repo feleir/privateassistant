@@ -310,7 +310,7 @@ fun VoiceSetup(graph: AppGraph, onVoiceSettingChanged: () -> Unit, compact: Bool
     val models by graph.models.states.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
     // The language's wake word, voice detection and bundled recogniser (docs/ADDING-A-LANGUAGE.md §2.4).
-    val speechModels = graph.languageModels.voiceModels
+    val speechModels = graph.packModels.voiceModels
     val mic = rememberPermissionRequest(Manifest.permission.RECORD_AUDIO) {
         graph.settings.update { it.copy(voiceEnabled = true) }
         onVoiceSettingChanged()
@@ -463,7 +463,7 @@ fun speechSummary(graph: AppGraph): String {
         offline.family == dev.privateassistant.app.models.RecogniserFamily.MOONSHINE -> MOONSHINE
         else -> offline.name
     }
-    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.languageModels).shortLabel(LocalContext.current)
+    val voice = speechRoute(settings.voiceChoice, { models[it.id] == ModelState.Ready }, graph.models::path, graph.packModels).shortLabel(LocalContext.current)
     return "$engine · $voice"
 }
 

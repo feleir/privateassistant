@@ -125,7 +125,7 @@ class SpeechBenchmark {
         // The app's own start-up (FunctionGemma loading, the voice loop) carries on beside the test: wait until this
         // process's memory has stopped moving, so each engine's memory is measured against a still baseline.
         val (last, seconds) = AppTalker.settle()
-        report("talker: ${if (was) "was loaded, unloaded for this run" else "not loaded"}; command model ${if (graph.llm.isAvailable) "available" else "not available"}; " +
+        report("talker: ${if (was) "was loaded, unloaded for this run" else "not loaded"}; command tier ${if (graph.llm.isAvailable) "available" else "not available"}; " +
             "memory settled after $seconds s: $last")
     }
 

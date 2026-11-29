@@ -13,7 +13,7 @@ The dry run needs only the standard library (any python3). It hard-links (or cop
 STAGE/<repo name>/, with its model card as README.md (finetune/model-cards/), the licence files and SHA256SUMS, and
 checks:
   - every file's size and SHA-256 against this script's pins, and the two app models also against the app's own pins
-    (ModelCatalog.COMMAND and ModelCatalog.TALKER in app/src/main/kotlin/.../models/ModelCatalog.kt), so a file that is not
+    (ModelCatalog.COMMAND_TIER and ModelCatalog.TALKER in app/src/main/kotlin/.../models/ModelCatalog.kt), so a file that is not
     the one the app ships is never published by mistake;
   - every card's YAML front matter (license, language, and base_model for a model), and that the card lists each
     file's SHA-256;
@@ -78,7 +78,7 @@ TARGETS = {
         "message": "FunctionGemma home commands v6 (int8 LiteRT-LM, KV 1,024, prefill 32/64/128/256)",
         "files": [
             f(os.path.join(CACHE, "runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm"),
-              "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", 300_822_656, app_pin="COMMAND"),
+              "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", 300_822_656, app_pin="COMMAND_TIER"),
         ],
         "extra": {"GEMMA_TERMS.txt": os.path.join(CARDS, "GEMMA_TERMS.txt")},
         "notice": GEMMA_NOTICE_FILE,

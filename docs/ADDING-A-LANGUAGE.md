@@ -47,7 +47,7 @@ flowchart LR
     Pack --> Replies["replies.properties<br/>(Say, Replies)"]
     Pack --> Words["values.json, guards.json,<br/>lookup.json, speech.json (Words)"]
     Pack --> Prompts["prompts.properties<br/>(Prompts)"]
-    Pack --> Models["models.* ids → ModelCatalog<br/>(app, LanguageModels)"]
+    Pack --> Models["models.* ids → ModelCatalog<br/>(app, PackModels)"]
     Pack --> Nlu["nlu=nlu/es-ES<br/>nlu/assets/nlu/es-ES/"]
     Tablet["Tablet's own language"] --> Screens["res/values-es/strings_*.xml"]
 ```
@@ -321,7 +321,7 @@ SHA-256 and exact size. For each id your `pack.properties` names:
    resource (`licenceRes`) and, when it was fine-tuned from another voice, `lineageRes`. Set `accentRes` too:
    without it the accent is worded by `englishAccent`, which would call a Spanish voice "English (Spain)".
 
-`LanguageModels.of(pack)` resolves the pack's ids; `ModelCatalogTest.everyModelAPackNamesIsInTheCatalogInThePacksLanguage`
+`PackModels.of(pack)` resolves the pack's ids; `ModelCatalogTest.everyModelAPackNamesIsInTheCatalogInThePacksLanguage`
 checks that every id exists with the pack's language and every catalog model belongs to a pack. Some of
 `ModelCatalogTest`'s assertions are written for English being the only language and will need updating in the same
 PR (§5, "ModelCatalogTest assumes one language").
@@ -689,7 +689,7 @@ Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i1
 | The Android voice fallback is English only: `TabletVoices.of` keeps voices whose language is `en`, `Speaker.applyTabletVoice` falls back to `Locale.US`, and `englishAccent` words every accent as English (with country names in `Locale.UK`) | `app/.../voice/SpokenVoice.kt` (`englishAccent`, `TabletVoices.of`), `app/.../voice/Speaker.kt` (`applyTabletVoice`) |
 | The default wake phrase is not in the pack: `ModelCatalog.DEFAULT_WAKE_PHRASE = "hey computer"` (the `AppSettings.wakePhrase` default and VoiceController's fallback), and the suggestions are English | `app/.../models/ModelCatalog.kt` (`DEFAULT_WAKE_PHRASE`, `wakePhraseSuggestions`) |
 | `WakePhraseTokenizer` refuses a phrase with an accent instead of folding it ("señor") | `core/.../WakePhraseTokenizer.kt` |
-| The voice cannot listen until the pack's first offline recogniser is installed (`LanguageModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/LanguageModels.kt` (`LanguageModels.voiceModels`) |
+| The voice cannot listen until the pack's first offline recogniser is installed (`PackModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/PackModels.kt` (`PackModels.voiceModels`) |
 
 **Models and the catalog**
 
