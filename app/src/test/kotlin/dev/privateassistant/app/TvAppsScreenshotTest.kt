@@ -1,10 +1,10 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.WHATS_PLAYING_STEPS
 import dev.privateassistant.app.drivers.TvRules
 import dev.privateassistant.samsungtv.FoundSamsungTv
@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
@@ -42,7 +41,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -75,13 +73,9 @@ class TvAppsScreenshotTest {
     private val day = 86_400_000L
 
     private fun populate(apps: List<TvApp>) {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update {
+        readyTablet(graph) {
             it.copy(
-                onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L,
+                voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L,
                 tvHost = "192.168.1.40", tvName = "MiTV-AFKR0", tvPaired = true,
                 home = it.home.copy(tvApps = apps),
             )

@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.data.AppSettings
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.MicAction
 import dev.privateassistant.app.ui.VoiceStage
@@ -26,7 +26,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -102,9 +101,7 @@ class VoiceUiStateTest {
      */
     @Test
     fun withVoiceOffTheButtonsClickLabelSaysItTurnsVoiceOn() {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", voiceEnabled = false, theme = "midnight") }
+        readyTablet(graph, permissions = listOf(Manifest.permission.RECORD_AUDIO)) { it.copy(homeLayout = "classic", voiceEnabled = false, theme = "midnight") }
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.OFF))
         compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}, nightOverride = false) }
         compose.waitForIdle()

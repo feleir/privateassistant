@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.privateassistant.app.models.ModelCatalog
 import org.robolectric.Shadows
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,6 +27,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.privateassistant.app.testing.FakeDriver
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.ScreenSaverContent
 import dev.privateassistant.app.ui.weatherAsOf
 import dev.privateassistant.app.ui.AppRoot
@@ -39,16 +40,13 @@ import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
-import dev.privateassistant.core.CommandException
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import dev.privateassistant.core.ListBook
 import org.junit.Assert.assertEquals
@@ -75,43 +73,14 @@ class ScreenshotTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
-    /** Behaves like real lights for power and brightness, so screenshots show the result of a tap. */
-    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        /** Devices whose commands fail at once, as a Bluetooth write that isn't acknowledged does. */
-        val failing = mutableSetOf<String>()
-        /** Devices that take a command without ever reporting the result. */
-        val ignoring = mutableSetOf<String>()
-        override suspend fun execute(deviceId: String, command: Command) {
-            if (deviceId in failing) throw CommandException("The lights didn't respond.")
-            if (deviceId in ignoring) return
-            devices.update { all ->
-                val target = all.firstOrNull { it.id == deviceId } ?: return@update all
-                val ids = if (target.memberIds.isNotEmpty()) target.memberIds.toSet() else setOf(deviceId)
-                all.map { d ->
-                    if (d.id !in ids) d else when (command) {
-                        is Command.SetPower -> d.copy(state = d.state.copy(on = command.on))
-                        is Command.SetLevel -> d.copy(state = d.state.copy(on = command.level > 0f, level = command.level))
-                        else -> d
-                    }
-                }
-            }
-        }
-    }
-
     private lateinit var lights: FakeDriver
 
     private fun populate(done: Boolean = true) {
         // A set-up tablet has these permissions; without them every shot would show permission warnings.
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
         // Screenshots of the main screens use Midnight explicitly; the app's own default is Automatic.
         // The card hint and the assistant's example are for a household's first days; most shots show the settled screen.
         // These shots document the assistant bar itself; the full-screen feedback is VoiceFeedbackScreenshotTest.
-        graph.settings.update { it.copy(onboardingDone = done, lookupChoiceMade = true, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar") }
+        readyTablet(graph) { it.copy(onboardingDone = done, homeLayout = "classic", voiceEnabled = true, theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar") }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
@@ -132,12 +101,14 @@ class ScreenshotTest {
                 Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
                 Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
             ),
+            applies = true,
         )
         graph.home.addDriver(lights)
         graph.home.addDriver(
             FakeDriver(
                 "androidtv",
                 listOf(Device("androidtv:main", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = true, currentApp = "Netflix"))),
+                applies = true,
             ),
         )
         val today = LocalDate.of(2026, 11, 23)

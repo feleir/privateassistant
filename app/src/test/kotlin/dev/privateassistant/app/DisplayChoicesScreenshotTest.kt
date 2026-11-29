@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,7 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeLayout
 import dev.privateassistant.app.ui.VoiceFeedbackStyle
@@ -26,7 +25,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -48,13 +46,9 @@ class DisplayChoicesScreenshotTest {
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
     private fun open(page: String, theme: String, layout: HomeLayout = HomeLayout.CLOCK_FIRST, feedback: VoiceFeedbackStyle = VoiceFeedbackStyle.WASH) {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update {
+        readyTablet(graph) {
             it.copy(
-                onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L,
+                voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L,
                 homeLayout = layout.key, voiceFeedback = feedback.key,
             )
         }

@@ -18,18 +18,15 @@ import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.diag.Pin
 import dev.privateassistant.app.diag.PinSession
+import dev.privateassistant.app.testing.FakeDriver
 import dev.privateassistant.app.ui.Screen
 import dev.privateassistant.app.ui.ScreenBrightness
 import dev.privateassistant.app.ui.SettingsSection
 import dev.privateassistant.app.ui.isNight
 import dev.privateassistant.core.Capability
-import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -55,13 +52,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-hdpi")
 class LauncherDutiesTest {
-    private class Lights(list: List<Device>) : DeviceDriver {
-        override val id = "casambi"
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {}
-    }
-
     /** A set-up home with one room, in place before the activity starts. */
     private val home = object : ExternalResource() {
         override fun before() {
@@ -71,7 +61,8 @@ class LauncherDutiesTest {
             app.graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L, voiceEnabled = false) }
             val dim = setOf(Capability.ON_OFF, Capability.DIM)
             app.graph.home.addDriver(
-                Lights(
+                FakeDriver(
+                    "casambi",
                     listOf(
                         Device("casambi:unit:1", "Floor Lamp", DeviceKind.LIGHT, dim, DeviceState(on = true, level = 0.4f), room = "Living Room"),
                         Device("casambi:unit:2", "Dining Pendant", DeviceKind.LIGHT, dim, DeviceState(on = false), room = "Living Room"),

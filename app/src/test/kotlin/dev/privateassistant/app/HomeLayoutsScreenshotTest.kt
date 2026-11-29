@@ -1,6 +1,5 @@
 package dev.privateassistant.app
 
-import android.Manifest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,7 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.FakeDriver
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeLayout
 import dev.privateassistant.app.voice.VoicePhase
@@ -25,7 +25,6 @@ import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
 import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.DriverStatus
@@ -35,7 +34,6 @@ import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,34 +64,12 @@ class HomeLayoutsScreenshotTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
-    /** Behaves like real lights for power and brightness, so a shot shows the result of a tap. */
-    private class FakeDriver(override val id: String, list: List<Device>) : DeviceDriver {
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        val sent = ArrayList<Command>()
-        override suspend fun execute(deviceId: String, command: Command) {
-            sent += command
-            devices.update { all ->
-                all.map { d ->
-                    if (d.id != deviceId) d else when (command) {
-                        is Command.SetPower -> d.copy(state = d.state.copy(on = command.on))
-                        else -> d
-                    }
-                }
-            }
-        }
-    }
-
     private lateinit var lights: FakeDriver
     private lateinit var tv: FakeDriver
 
     private fun populate(layout: HomeLayout, theme: String = "midnight") {
-        Shadows.shadowOf(ApplicationProvider.getApplicationContext<App>()).grantPermissions(
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS,
-        )
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update {
-            it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar", homeLayout = layout.key)
+        readyTablet(graph) {
+            it.copy(voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L, voiceFeedback = "bar", homeLayout = layout.key)
         }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
@@ -115,11 +91,13 @@ class HomeLayoutsScreenshotTest {
                 Device("casambi:scene:2", "Dinner", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
                 Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
             ),
+            applies = true,
         )
         graph.home.addDriver(lights)
         tv = FakeDriver(
             "androidtv",
             listOf(Device("androidtv:main", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = false, currentApp = "Netflix"))),
+            applies = true,
         )
         graph.home.addDriver(tv)
         val today = LocalDate.of(2026, 11, 23)
@@ -239,7 +217,7 @@ class HomeLayoutsScreenshotTest {
         // Without the playback link the state is not known: the combined button, which sends the toggle.
         compose.onNodeWithText("Play/pause").performClick()
         compose.waitForIdle()
-        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY_PAUSE)), tv.sent)
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY_PAUSE)), tv.log.map { it.second })
     }
 
     private fun tvState(playback: Playback?, muted: Boolean = false, title: String? = null) =
@@ -264,7 +242,7 @@ class HomeLayoutsScreenshotTest {
         // The discrete key, not the toggle.
         compose.onNodeWithText("Play").performClick()
         compose.waitForIdle()
-        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.sent)
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.log.map { it.second })
 
         tvState(Playback.STOPPED)
         compose.waitForIdle()
@@ -295,7 +273,7 @@ class HomeLayoutsScreenshotTest {
         // The fake TV ignores the key, yet the button already says what the tap did.
         compose.onNodeWithText("Play").assertExists()
         compose.onNodeWithText("Living room TV · Netflix · paused").assertExists()
-        assertEquals(listOf<Command>(Command.PressKey(TvKey.PAUSE)), tv.sent)
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PAUSE)), tv.log.map { it.second })
         // No reading followed: the real state is back once the guess has run out (on the app's own clock).
         idleMain(dev.privateassistant.app.drivers.PlaybackGuess.HOLD_MILLIS + 200)
         compose.onNodeWithText("Pause").assertExists()
@@ -433,7 +411,7 @@ class HomeLayoutsScreenshotTest {
         val buttons = compose.onAllNodesWithText("Play")
         buttons[buttons.fetchSemanticsNodes().size - 1].performClick()
         compose.waitForIdle()
-        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.sent)
+        assertEquals(listOf<Command>(Command.PressKey(TvKey.PLAY)), tv.log.map { it.second })
         assertTrue(compose.onAllNodesWithText("Pause").fetchSemanticsNodes().isNotEmpty())
     }
 

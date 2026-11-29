@@ -8,15 +8,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import dev.privateassistant.app.testing.FakeDriver
 import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.core.Capability
-import dev.privateassistant.core.Command
 import dev.privateassistant.core.Device
-import dev.privateassistant.core.DeviceDriver
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
-import dev.privateassistant.core.DriverStatus
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,18 +30,12 @@ class BackNavigationTest {
 
     private val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
-    private class Lights(list: List<Device>) : DeviceDriver {
-        override val id = "casambi"
-        override val devices = MutableStateFlow(list)
-        override val status = MutableStateFlow(DriverStatus.CONNECTED)
-        override suspend fun execute(deviceId: String, command: Command) {}
-    }
-
     private fun show() {
         graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, homeLayout = "classic", theme = "midnight", roomTaps = 1, firstUseAtMillis = 1L) }
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
         graph.home.addDriver(
-            Lights(
+            FakeDriver(
+                "casambi",
                 listOf(
                     Device("casambi:unit:1", "Floor Lamp", DeviceKind.LIGHT, dim, DeviceState(on = true, level = 0.4f), room = "Living Room"),
                     Device("casambi:unit:2", "Dining Pendant", DeviceKind.LIGHT, dim, DeviceState(on = false), room = "Living Room"),

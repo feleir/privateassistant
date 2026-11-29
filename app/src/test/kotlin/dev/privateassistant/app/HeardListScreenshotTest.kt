@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.privateassistant.app.models.ModelCatalog
+import dev.privateassistant.app.testing.readyTablet
 import dev.privateassistant.app.voice.HeardEntry
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
@@ -23,7 +23,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
@@ -46,9 +45,7 @@ class HeardListScreenshotTest {
     private fun at(hour: Int, minute: Int) = LocalDateTime.of(2026, 11, 27, hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun populate(theme: String) {
-        Shadows.shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        for (spec in listOf(ModelCatalog.WAKE, ModelCatalog.VAD, ModelCatalog.STT)) graph.models.showReadyForPreview(spec)
-        graph.settings.update { it.copy(onboardingDone = true, lookupChoiceMade = true, voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L) }
+        readyTablet(graph, permissions = listOf(Manifest.permission.RECORD_AUDIO)) { it.copy(voiceEnabled = true, theme = theme, roomTaps = 1, firstUseAtMillis = 1L) }
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, micActive = true))
     }
 
