@@ -9,6 +9,12 @@ are answered only by a Wikipedia lookup, and only when the household has switche
 The app is one APK built from Kotlin modules in this repository, plus the Python scripts that train its models. The
 code is Apache-2.0 ([Licence](#licence)).
 
+[![Asked to make the living room cosy, the tablet listens, works on it and dims the lights to 30 percent](docs/media/demo-preview.gif)](docs/media/demo.mp4)
+
+[Watch the demo video](docs/media/demo.mp4) (70 seconds, with sound): the lights, a timer, a Wikipedia lookup, a
+food-safety question, the TV remote and the night clock. It is made from the app's own screens by a test with a
+pretend home, not filmed on the tablet ([how to make it again](docs/TESTING.md#the-demo-video)).
+
 Contents:
 [Status](#status) ·
 [What it does](#what-it-does) ·

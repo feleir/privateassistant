@@ -110,6 +110,8 @@ android {
                 it.dependsOn("copyRobolectricRuntime")
                 it.systemProperty("robolectric.offline", "true")
                 it.systemProperty("robolectric.dependency.dir", rootProject.layout.projectDirectory.dir(".robolectric").asFile.path)
+                // The demo video's frames (DemoVideoFrames, scripts/demo-video.sh): rendered only when a folder is given.
+                (project.findProperty("demoVideoFrames") as String?)?.let { dir -> it.systemProperty("demoVideo.frames", dir) }
             }
         }
     }
