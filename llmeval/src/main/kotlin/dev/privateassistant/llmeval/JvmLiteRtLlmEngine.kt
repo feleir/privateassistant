@@ -14,6 +14,7 @@ import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.tool
+import dev.privateassistant.assistant.LiteRtSettings
 import dev.privateassistant.assistant.LlmEngine
 import dev.privateassistant.assistant.LlmExchange
 import dev.privateassistant.assistant.LlmPrompt
@@ -24,26 +25,26 @@ import dev.privateassistant.assistant.SerialRunner
 import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.ToolSpec
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The app's `LiteRtLlmEngine`, on the desktop build of the same library (litertlm-jvm).
  *
- * Kept line for line with the Android engine where it matters for answers: the instructions and
- * tools are processed once into a base conversation (`prefillPrefaceOnInit`) and each request runs
- * on a `clone()`; tool calls are handled by the app (`automaticToolCalling = false`); tool results go
- * back as maps; thinking is turned off; the sampler, context and output limits are the same
- * ([EngineSettingsTest] checks the numbers against the app's source). Only Android logging, the idle
- * unload and the GPU option are left out: the evaluation runs on the CPU, as the app does by default.
+ * Kept line for line with the Android engine where it matters for answers: the instructions are
+ * processed once into a base conversation (`prefillPrefaceOnInit`) and each request runs on a
+ * `clone()`; tool calls are handled by the app (`automaticToolCalling = false`); tool results go
+ * back as maps; the sampler is the same ([EngineSettingsTest] checks these lines against the app's
+ * source). The app's engine hosts only the command tier, so it dropped what this one keeps for the
+ * retired models llmeval can still score: tool declarations (`--format native`), thinking turned
+ * off, and a second short prompt (the compact format's chat prompt) read without replacing the
+ * processed instructions. Android logging, the idle unload and the GPU option are left out: the
+ * evaluation runs on the CPU, as the app does.
  *
  * @param threads CPU threads for the native engine, or null for the library's default (as in the app).
- * @param contextTokens, outputTokens the app's limits by default; smaller for the reply writer (`--writer`), as in the app.
+ * @param contextTokens, outputTokens llmeval's own limits by default ([MAX_CONTEXT_TOKENS], [MAX_OUTPUT_TOKENS]),
+ *   larger than the app's command tier's ([LiteRtSettings]); smaller for the reply writer (`--writer`).
  */
 class JvmLiteRtLlmEngine(
     private val modelFile: File,
@@ -65,7 +66,7 @@ class JvmLiteRtLlmEngine(
 
     @Volatile private var stats: LlmStats? = null
 
-    /** Context size the model was actually loaded with: [MAX_CONTEXT_TOKENS], or null for the file's default. */
+    /** Context size the model was actually loaded with: [contextTokens], or null for the file's default. */
     @Volatile override var loadedContext: Int? = null
         private set
 
@@ -237,7 +238,7 @@ class JvmLiteRtLlmEngine(
         }
 
         private fun turn(message: Message): LlmTurn {
-            val calls = message.toolCalls.map { ToolCall(it.name, toJson(it.arguments) as? JsonObject ?: JsonObject(emptyMap())) }
+            val calls = message.toolCalls.map { ToolCall(it.name, LiteRtSettings.toJson(it.arguments) as? JsonObject ?: JsonObject(emptyMap())) }
             val text = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
             return LlmTurn(text, calls)
         }
@@ -258,25 +259,16 @@ class JvmLiteRtLlmEngine(
     }
 
     companion object {
-        /** Same as the app's `LiteRtLlmEngine.MAX_CONTEXT_TOKENS`. */
+        /** llmeval's default context, sized for the retired models' longer prompts; the command tier's is [LiteRtSettings.COMMAND_TIER_CONTEXT_TOKENS]. */
         const val MAX_CONTEXT_TOKENS = 3072
 
-        /** Same as the app's `LiteRtLlmEngine.MAX_OUTPUT_TOKENS`. */
+        /** llmeval's default longest answer; the command tier's is [LiteRtSettings.COMMAND_TIER_OUTPUT_TOKENS]. */
         const val MAX_OUTPUT_TOKENS = 256
 
-        /** Same as the app's `LiteRtLlmEngine.SHORT_PROMPT_CHARS`. */
+        /**
+         * Prompts shorter than this with no tools (the compact format's chat prompt, ~330 characters) are read afresh
+         * and do not replace the base conversation. The app's engine has no such second prompt.
+         */
         const val SHORT_PROMPT_CHARS = 1000
-
-        fun toJson(value: Any?): JsonElement = when (value) {
-            null -> JsonNull
-            is JsonElement -> value
-            is Boolean -> JsonPrimitive(value)
-            is Number -> JsonPrimitive(value)
-            is String -> JsonPrimitive(value)
-            is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to toJson(v) })
-            is Iterable<*> -> JsonArray(value.map { toJson(it) })
-            is Array<*> -> JsonArray(value.map { toJson(it) })
-            else -> JsonPrimitive(value.toString())
-        }
     }
 }

@@ -202,7 +202,8 @@ The tablet is an Amazon Fire tablet: MT8189, 2× Cortex-A78 + 6× Cortex-A55, 7.
 idle, Android 16. The app runs in user profile 10. The benchmarks are instrumented tests in `app/src/androidTest`,
 run inside the app's process with `am instrument` ([TESTING.md](TESTING.md), "Measuring the assistant"):
 `DeviceBenchmark` (the command model and the language model on the built-in cases), `SmallModelBenchmark` (a
-candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker) and `ReplyWriterBenchmark`.
+candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker) and `ReplyWriterBenchmark` (a
+FunctionGemma file through the app's own engine, with `touch()` and a rename; or a `.litertlm` reply writer).
 
 | What | Result | When |
 |---|---|---|
