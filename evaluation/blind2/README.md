@@ -71,3 +71,13 @@ The task runs from `assistant/`, so give the paths in absolute form, as above.
 Language model through llmeval. The task's working directory is `llmeval/`.
 
     ./gradlew :llmeval:run --args="--model /path/model.litertlm --label NAME --variant VARIANT --cases ../evaluation/blind2/cases.json --home ../evaluation/blind2/home.json --out DIR"
+
+## Use: FunctionGemma data v6 (29 November 2026)
+
+Scored with the other blind sets to decide whether fg-v6 ships (docs/MODEL-PLAN.md, "FunctionGemma data v6"), whole
+stack (`--rules on --format short`, iteration 13 in front), totals only; no case or failure was opened.
+
+| Right / wrong actions / rest | fg-v4 | fg-v6 int8 | fg-v6 int4 |
+|---|---|---|---|
+| Whole stack | 134 / 6 / 14 | 138 / 6 / 10 | 135 / 6 / 13 |
+| … wrong on do-nothing cases | 6 of 55 | 6 of 55 | 6 of 55 |

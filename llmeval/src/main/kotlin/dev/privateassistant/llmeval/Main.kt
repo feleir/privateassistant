@@ -42,6 +42,9 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
             --check-lookups FILE.jsonl --out FILE.jsonl     (LookupGuard on each lookup's "candidates")
   dev set:  --generate-dev COUNT --out DIR [--seed 1001] [--held-out FILE.json ...] [--language en]
             (the built-in evaluation templates are always held out)
+            --dev-split FILE.jsonl --model FILE.litertlm|FILE.gguf [--out DIR] [--limit N] [--threads N]
+            (finetune/dev_eval.py's exact match per kind on a compact training-format split, on a converted file:
+            each row's own short prompt and user turn as written; DIR/dev-table.txt and dev-answers.jsonl)
   prompts:  --print-prompts DIR [--language en]
             (the talker's and the chat model's instructions as the app gives them, one exact UTF-8 file each, for the
             training scripts: reply.system.txt, lookup.system.txt, chat.system.txt; finetune/README.md)
@@ -79,6 +82,7 @@ fun main(args: Array<String>) {
             )
             println("Wrote $n cases to ${opts["out"] ?: "build/dev"}")
         }
+        "dev-split" in opts -> DevSplit.run(opts)
         "model" in opts -> run(opts)
         else -> {
             System.err.println(USAGE)
@@ -118,13 +122,16 @@ private fun generateTraining(opts: Map<String, String>) {
     }
     val kinds = TrainingData.generate(
         opts.getValue("generate-training").toInt(), opts["seed"]?.toInt() ?: 1, out, heldOut, compact, TrainingData.phrases(opts["language"] ?: "en"),
+        heldOutEarlier = heldOutPatterns(opts, builtIn = false),
     )
     println("Wrote ${out.absolutePath}")
     kinds.entries.sortedBy { it.key }.forEach { (k, v) -> println("  %-34s %d".format(k, v)) }
 }
 
-private fun heldOutPatterns(opts: Map<String, String>): List<Regex> {
-    val templates = EvalSuite.loadTemplates() + opts["held-out"].orEmpty().split(' ').filter { it.isNotBlank() }.flatMap { EvalSuite.parseTemplates(File(it).readText()) }
+/** The built-in templates (unless [builtIn] is false) and the `--held-out` files' sentences, as patterns. */
+private fun heldOutPatterns(opts: Map<String, String>, builtIn: Boolean = true): List<Regex> {
+    val files = opts["held-out"].orEmpty().split(' ').filter { it.isNotBlank() }.flatMap { EvalSuite.parseTemplates(File(it).readText()) }
+    val templates = (if (builtIn) EvalSuite.loadTemplates() else emptyList()) + files
     return templates.flatMap { listOf(it.say) + it.before }.distinct().map(TrainingData::pattern)
 }
 

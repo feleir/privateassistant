@@ -62,13 +62,13 @@ file is copied over it.
 
 ### Installing the command tier
 
-FunctionGemma v4 with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
-`bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826` (pinned in `ModelCatalog.COMMAND`). On the owner's
-Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/`. It needs a build with data v4's code (the
+FunctionGemma v6, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
+`ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND`). On the owner's
+Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`. It needs a build with data v6's code (`food_safety`, the
 `reply` answer and the veto for "every room but").
 
 ```sh
-F=~/.cache/privateassistant-finetune/runs/fg-v4-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
+F=~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm
 shasum -a 256 $F
 adb push $F /data/local/tmp/command.litertlm
 adb shell run-as dev.privateassistant.app --user 10 sh -c "'mkdir -p files/models && rm -f files/models/.command.ready && cp /data/local/tmp/command.litertlm files/models/command.litertlm'"

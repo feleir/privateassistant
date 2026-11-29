@@ -13,17 +13,17 @@ choosing between two models by their totals is still choosing by the set. So:
 - a set used for several decisions is no longer a fair judge of new work;
 - when the latest set has been used, write a new one before the next training round.
 
-That is why there are five: the fifth was written for data v6, after the fourth had been used once.
+That is why there are five: the fifth was written for data v6, after the fourth had been used once. Set 5 has now been used too, so the next training round (data v7) needs a sixth.
 
 ## What is here
 
 | Folder | Cases | Do nothing or ask | Home | Written | Uses so far |
 |---|---|---|---|---|---|
 | [`blind1/`](blind1/README.md) | 302 | 80 | A house in Hexham, England (6 rooms, 20 devices) | 24 Nov 2026 | Command model iterations 7–13; the Gemma 4 decisions of 24–25 November |
-| [`blind2/`](blind2/README.md) | 154 | 55 (35.7%) | A terraced house in Galway, Ireland (8 rooms) | 25 Nov 2026 | Compact prompt format; FunctionGemma v2; data v3–v5 |
-| [`blind3/`](blind3/README.md) | 197 | 73 (37.1%) | A log cabin on a lake in Minnesota, °F (11 rooms) | 26 Nov 2026 | Data v3, v4 and v5 |
-| [`blind4/`](blind4/README.md) | 208 | 75 (36.1%) | A flat in Valencia, Spain, °C (14 rooms, 29 lights) | 28 Nov 2026 | **Once**: iteration 13 shipped, FunctionGemma v5 not (28 November) |
-| [`blind5/`](blind5/README.md) | 215 | 78 (36.3%) | A farmhouse near Ponte de Lima, Portugal, °C (15 rooms, 32 lights) | 28 Nov 2026 | None yet (written for FunctionGemma data v6) |
+| [`blind2/`](blind2/README.md) | 154 | 55 (35.7%) | A terraced house in Galway, Ireland (8 rooms) | 25 Nov 2026 | Compact prompt format; FunctionGemma v2; data v3–v6 |
+| [`blind3/`](blind3/README.md) | 197 | 73 (37.1%) | A log cabin on a lake in Minnesota, °F (11 rooms) | 26 Nov 2026 | Data v3–v6 |
+| [`blind4/`](blind4/README.md) | 208 | 75 (36.1%) | A flat in Valencia, Spain, °C (14 rooms, 29 lights) | 28 Nov 2026 | Twice: iteration 13 shipped, FunctionGemma v5 not (28 November); FunctionGemma v6 shipped (29 November) |
+| [`blind5/`](blind5/README.md) | 215 | 78 (36.3%) | A farmhouse near Ponte de Lima, Portugal, °C (15 rooms, 32 lights) | 28 Nov 2026 | **Once**: FunctionGemma v6 int8 shipped, its int4 file not (29 November) |
 
 Each folder holds three files:
 - **`cases.json`**: the requests. A case is a sentence (sometimes with the turns before it), its category, and what

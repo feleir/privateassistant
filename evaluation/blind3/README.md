@@ -141,3 +141,14 @@ totals below were read; no case, failure or per-category split was opened, and n
 | Model alone (`--format short`) | 149 / 8 / 40 | 151 / 7 / 39 |
 
 The set has now judged two data rounds. Data v5 needs a new blind set.
+
+## Use: FunctionGemma data v6 (29 November 2026)
+
+Scored with the other blind sets to decide whether fg-v6 ships (docs/MODEL-PLAN.md, "FunctionGemma data v6"), whole
+stack (`--rules on --format short`, iteration 13 in front), totals only; no case or failure was opened. (Data v5's
+use on 28 November is recorded in docs/MODEL-PLAN.md: fg-v4 164 / 6, fg-v5 159 / 9.)
+
+| Right / wrong actions / rest | fg-v4 | fg-v6 int8 | fg-v6 int4 |
+|---|---|---|---|
+| Whole stack | 162 / 6 / 29 | 160 / 6 / 31 | 157 / 8 / 32 |
+| … wrong on do-nothing cases | 4 of 73 | 4 of 73 | 5 of 73 |

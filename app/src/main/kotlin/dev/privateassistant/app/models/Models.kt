@@ -342,12 +342,14 @@ object ModelCatalog {
     )
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v4"): our own fine-tune of
-     * FunctionGemma 270M (Gemma Terms of Use), round 4 ("v4", training data v4: acknowledgements answer `reply`, longer
-     * "everything except" lists, on top of v3's kitchen tools and unmute), converted int8 with a 1,024-token KV cache
-     * and four prefill sizes, 32/64/128/256 (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v4-litertlm-mp`). It
-     * replaced the v3 file of the same size and layout (`069e2b9b…405c`); in the whole stack on blind set 3, under the
-     * data-v4 scorer, v4 gets 162 of 197 right with 5 wrong actions, against 159 and 6 for v3.
+     * The command tier (docs/MODEL-PLAN.md, "In the app" and "FunctionGemma data v6"): our own fine-tune of
+     * FunctionGemma 270M (Gemma Terms of Use), round 6 ("v6", training data v6: bedtime and morning greetings run their
+     * routine beside scenes that share their words, "the TV" alone is the TV in a home with lights named like it,
+     * comparisons are remarks, on top of data v5's `food_safety`, TV-named lights and remarks), converted int8 with a
+     * 1,024-token KV cache and four prefill sizes, 32/64/128/256 (`functiongemma-home_q8_ekv1024.litertlm` from
+     * `fg-v6-litertlm-mp`). It replaced the v4 file of the same size and layout (`bc604ded…0826`); in the whole stack it
+     * gets 595 of 604 built-in cases right with no wrong action (v4: 580, 1) and 177 of blind set 5's 215 with 18 wrong
+     * actions (v4: 156, 23). It is the first file that calls `food_safety`. v6's int4 file did not clear the bar.
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * The file is not hosted anywhere yet, so Download fails with a note, and it is installed with "From file" or by
@@ -355,9 +357,9 @@ object ModelCatalog {
      */
     val COMMAND = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
-        notHosted("functiongemma-home-v4-mp"),
+        notHosted("functiongemma-home-v6-mp"),
         ModelKind.FILE, "command.litertlm", 301, false,
-        sha256 = "bc604ded3f4f042ee679612ef9445749ef758607843d600d756379bb7c010826", sizeBytes = 300_822_656L,
+        sha256 = "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", sizeBytes = 300_822_656L,
     )
 
     val all = listOf(

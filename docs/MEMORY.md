@@ -44,8 +44,8 @@ The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. Th
 | T5, **built** | Drop the in-memory state blobs; restore from file | −26 MB | 16–70 ms when switching prompts | S | high |
 | T6 | ubatch 32 | −19 MiB | slower reading (unmeasured) | S | low |
 | T7 | **Unload the talker when idle** (lookups-only mode) | **−0.5 to −1 GB while idle** | first lookup after idle +2–5 s, or the fallback answer | M | medium |
-| F1 | FunctionGemma int4 (dynamic_int4_block32) | −113 MB of the file-backed cache, file −140 MB; anonymous unchanged | accuracy risk (llama.cpp Q4_0 lost 4 points). **Needs the round-6 retrain** | M (with round 6) | medium |
-| F2 | FunctionGemma KV 512 | −19 MB per conversation | needs re-conversion, so the **round-6 retrain** | S (with round 6) | medium |
+| F1 | FunctionGemma int4 (dynamic_int4_block32) | −113 MB of the file-backed cache, file −140 MB; anonymous unchanged | **Tried with round 6 (29 Nov), not shipped:** file 160,820,032 bytes against 300,822,656; model alone −49 built-in cases and −4 points of dev exact match; whole stack 2 more wrong actions than fg-v4 on blind sets 2–4, 5 more than v6 int8 on sets 2–5 | M | high: not with this recipe |
+| F2 | FunctionGemma KV 512 | −19 MB per conversation | **Too small (29 Nov):** fg-v6 int8's longest conversation is 437 tokens on blind set 5's home (15 rooms, 32 lights), and the int4 + KV 512 file filled all 512 there | S | high: not without a bound on the home's size |
 | F3 | Fewer prefill signatures | ~0 RAM measured; −5.6 MB file each | slower commands | – | high: not worth it |
 | F4, **built** | Move the LiteRT cache to `noBackupFilesDir` | 0 steady; avoids a rebuild spike | none | S | medium |
 | S1 | Split long Piper sentences at commas (≤~4 s a part) | −50 to −130 MB of peak | none; also the latency idea in TALKER.md | S–M | medium |
@@ -127,7 +127,7 @@ The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. Th
 3. **Small fixes:** release Piper after teaching (S2), unload the Moonshine fallback when idle (S5), move the LiteRT cache to `noBackupFilesDir` (F4). **Done.**
 4. **Talker Q4_K_M** (T1), if the tablet speed holds. About −270 MiB more. If reading misses the 1.2 s bar, try Q5_K_M, or Q4_0 knowing it speaks more wrong answers. **Measured: both miss the bar; Q8_0 kept** (section 6). Q4_0 is still untried on the tablet.
 5. **Bigger changes:** the idle-unload talker plus a model budget before trying Parakeet (T7, section 3.7); Piper sentence splitting (S1). (The madvise patch for T2 is done.)
-6. **With FunctionGemma round 6:** evaluate dynamic int4 and KV 512 (F1, F2). The v4 training weights are deleted, so this can't be done for v4 without retraining.
+6. **With FunctionGemma round 6:** evaluate dynamic int4 and KV 512 (F1, F2). **Done on 29 November: neither ships.** The int4 file with a 512-token KV cache acted wrongly more often than the int8 file on the blind sets, and 512 tokens did not hold blind set 5's longest conversation (docs/MODEL-PLAN.md, "FunctionGemma data v6"). The shipped v6 is int8 with KV 1,024, the same size and layout as v4, so FunctionGemma's share of memory is unchanged. If memory calls for it later, the next thing to try is int4 with KV 1,024, which separates the two effects. Round 6's weights are kept (`runs/fg-v6`), so these need no retraining.
 
 ## 5. To measure on the tablet when it's free
 

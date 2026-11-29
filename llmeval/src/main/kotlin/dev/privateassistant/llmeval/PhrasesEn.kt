@@ -1012,6 +1012,64 @@ class PhrasesEn(draw: Draw) : Phrases(draw) {
         "don't turn off the $n lights", "leave the $n lights as they are", "the $n lights are fine", "my son turned the $n lights off",
     )
 
+    // ---- data v6 ------------------------------------------------------------------------------------------
+
+    override val greetingWordScenes = listOf(
+        "Film Night", "Game Night", "Quiz Night", "Late Night", "Night Owl", "Starry Night", "Friday Night", "Midnight Feast",
+        "Bedside Reading", "Sleepover", "Sleepy Time", "Morning Coffee", "Morning Light", "Early Morning", "Sunday Morning",
+        "Lazy Morning", "Morning Yoga", "Sunrise", "Daylight", "Bright Day",
+    )
+
+    override val bedtimeMore = listOf(
+        "night night", "night night everyone", "put the house to bed", "put the house to sleep", "we're going to bed now",
+        "I'm going to sleep now", "we're going to sleep", "I'm off to sleep", "calling it a night", "I'm calling it a night",
+        "time to call it a night", "lights out, I'm going to bed", "I'm hitting the hay", "we're heading up to bed",
+        "going up to bed now", "bed for me", "that's bedtime", "time for bed everyone", "goodnight house", "night, house",
+        "night night, house", "okay, bedtime", "we're all off to bed", "I'm going to bed, good night",
+    )
+
+    override val morningMore = listOf(
+        "morning, house", "good morning, house", "morning house", "morning everyone", "good morning all", "wakey wakey",
+        "rise and shine everyone", "hello, good morning", "morning morning", "let's get the day going", "start the day",
+        "good morning, let's start the day", "it's a new morning", "morning, let's go",
+    )
+
+    override val tvAlone = listOf(
+        "off" to "switch the tv off", "off" to "turn the tv off", "off" to "tv off", "off" to "turn off the tv please",
+        "off" to "can you switch off the tv", "off" to "the tv off please", "off" to "switch the telly off", "off" to "turn the television off",
+        "off" to "power down the tv", "off" to "shut the tv off", "off" to "kill the tv", "off" to "I'm done, tv off",
+        "on" to "switch the tv on", "on" to "turn the tv on please", "on" to "tv on", "on" to "put the tv on",
+        "on" to "can you turn on the telly", "on" to "switch on the television",
+        "mute" to "mute the tv", "volume_up" to "turn the tv up", "volume_down" to "turn the tv down a bit",
+        "pause" to "pause the tv", "play" to "play the tv again",
+    )
+
+    override fun comparisons(light: String, other: String?, room: String?, room2: String?) = buildList {
+        add("the $light is way brighter than the old one"); add("the $light is so much brighter than the old bulb")
+        add("the new $light is brighter than the last one"); add("the $light seems dimmer than it used to be")
+        add("the $light looks warmer than before"); add("the $light isn't as bright as the old one")
+        add("the $light is a lot whiter than I expected"); add("the $light is brighter than it was last week")
+        add("the $light looks more yellow than the old one"); add("wow, the $light is much brighter than before")
+        if (other != null) {
+            add("the $light is brighter than the $other"); add("the $other is dimmer than the $light")
+            add("the $light looks warmer than the $other"); add("the $light is nowhere near as bright as the $other")
+            add("the $other is much whiter than the $light")
+        }
+        if (room != null) {
+            add("the $room is brighter than it used to be"); add("the $room feels darker than before")
+            add("the $room is much brighter since we changed the bulbs"); add("the $room lights are brighter than the old ones")
+            if (room2 != null) {
+                add("the $room is brighter than the $room2"); add("the $room is darker than the $room2")
+                add("the $room lights are warmer than the ones in the $room2")
+            }
+        }
+    }
+
+    override val tvComparisons = listOf(
+        "the new tv is so much brighter than the old one", "this tv is louder than the old one", "the tv is brighter than our last one",
+        "the telly is quieter than it used to be",
+    )
+
     // ---- data v3: do nothing, cut off, vague --------------------------------------------
 
     override val remarks = listOf(
