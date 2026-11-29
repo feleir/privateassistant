@@ -203,6 +203,11 @@ class SettingsStore(private val file: File) {
 
     val value: AppSettings get() = _settings.value
 
+    /**
+     * Applies [transform]; when the value changed, writes the file and fsyncs it ([DurableFiles.write]) on the caller's
+     * thread, under this store's lock, before returning. A failed write keeps the new value in memory and sets
+     * [loadProblem].
+     */
     @Synchronized
     fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value)

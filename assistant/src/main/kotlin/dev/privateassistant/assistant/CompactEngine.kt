@@ -8,18 +8,22 @@ import dev.privateassistant.core.i18n.Say
 
 /**
  * Runs [inner] with the compact command format ([CompactCalls]) instead of native tool declarations:
- * the model sees a short instruction and the home's names and answers with one command line, which
- * is parsed and checked against the tools' schemas. A `chat` answer is handed to a short chat
- * conversation on the same engine; lookups and failures are spoken from the tool's own message.
+ * the model sees a short instruction and the home's names and answers with command lines, which
+ * are parsed and checked against the tools' schemas. Lookups and failures are spoken from the tool's own message.
  *
- * Experimental (docs/MODEL-PLAN.md, "Candidate models with a short prompt"): scored with
- * `llmeval --format compact` before the app uses it.
+ * In the app (AssistantLanguageModel; docs/MODEL-PLAN.md, "In the app"): FunctionGemma with [Style.SHORT],
+ * no [chatEngine], and [questions] set to [GeneralQuestions], so a `chat` answer becomes a Wikipedia lookup or a
+ * decline, never an answer from a model's own knowledge. `llmeval --format short` scores the same prompt and parsing,
+ * with no lookup: the command session's own answer is what is scored.
  *
- * @param style [Style.FULL] describes every tool for a model that was not trained on the format (Gemma 4);
- *   [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on it.
- * @param chatEngine answers a `chat` hand-over; by default the same engine (llmeval's `--chat-model`). Null when
- *   the command model cannot chat (a 270M fine-tune): [noChatReply] is said instead of an answer.
- * @param noChatReply what a `chat` answer says without [chatEngine].
+ * [Style.FULL], a [chatEngine] and [CHAT_PROMPT] are for llmeval only (`--format compact`, `--chat-model`), kept from
+ * the Gemma 4 rounds (docs/MODEL-PLAN.md, "Candidate models with a short prompt").
+ *
+ * @param style [Style.SHORT] gives only the home's names ([CompactFormat.shortPrompt]), for a model fine-tuned on the
+ *   format; [Style.FULL] describes every tool, for a model that was not trained on it (Gemma 4, llmeval only).
+ * @param chatEngine answers a `chat` hand-over when [questions] is null: by default the same engine (llmeval's
+ *   `--chat-model`). Null when the command model cannot chat (a 270M fine-tune): [noChatReply] is said instead.
+ * @param noChatReply what a `chat` answer says without [questions] or [chatEngine].
  * @param questions answers a `chat` hand-over instead of any chat model (in the app [GeneralQuestions]: a lookup,
  *   never an answer from a model's own knowledge), after the command session has closed.
  */
@@ -111,7 +115,7 @@ class CompactEngine(
          */
         val GENERAL_QUESTIONS_OFF_REPLY: String get() = Say.Assistant.noQuestions()
 
-        /** A chat model's instructions for a `chat` hand-over: the language pack's `chat.system`. */
+        /** A chat model's instructions for a `chat` hand-over (llmeval's `--chat-model` only): the language pack's `chat.system`. */
         val CHAT_PROMPT: String get() = Prompts.current.chatSystem()
     }
 }

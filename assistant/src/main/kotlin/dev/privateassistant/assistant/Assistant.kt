@@ -62,6 +62,13 @@ data class AssistantReply(
         Route.UNAVAILABLE -> Source.NONE
     },
 ) {
+    /**
+     * Which path answered. [FAST_PATH]: no language model was asked, which covers the command model's answers (undo
+     * included), the owner's routine phrases and empty input; [source] tells a routine phrase (ROUTINE) from the rest
+     * (COMMAND_MODEL). [MODEL]: the language model was asked, whatever came of it (an answer, a lookup, a timeout or a
+     * failure). [UNAVAILABLE]: the request needed the language model and none could take it. The names stay as they
+     * are: the device log prints them (VoiceController, "Answered by FAST_PATH in …").
+     */
     enum class Route { FAST_PATH, MODEL, UNAVAILABLE }
 
     enum class Source(val label: String) {
@@ -74,7 +81,8 @@ data class AssistantReply(
     /**
      * One line for the device log about a request that took [millis]: what answered it, the outcome and
      * the names of the tools called. Never what was said, the answer or a tool's arguments (device names).
-     * [tier] names the language model that answered (the app has two), when the language model did.
+     * [tier] names the language model that answered, when the language model did: the app has one that picks tools
+     * (FunctionGemma, AssistantLanguageModel.Tier), so it is there for the log's format.
      */
     fun logLine(millis: Long, tier: String? = null): String {
         val tools = actions.map { it.first.name }.ifEmpty { listOf("none") }.joinToString(",")
@@ -145,8 +153,8 @@ class Assistant(
     private val skipReplyAfterActions: Boolean = true,
     /**
      * Separate, longer limit for loading the model and reading its instructions, which [modelTimeoutMillis]
-     * does not include: on the tablet that alone took 30-45 s (docs/MODEL-PLAN.md), so a shared limit
-     * made every first request after a load fail.
+     * does not include: on the tablet that alone took 30-45 s with Gemma 4 E2B (docs/MODEL-PLAN.md), so a shared limit
+     * made every first request after a load fail. FunctionGemma v4 loaded in 0.5 s.
      */
     private val loadTimeoutMillis: Long = 150_000,
     /**
@@ -247,6 +255,13 @@ class Assistant(
 
     private fun talking(): Boolean = lastModelTurn?.let { clock() - it <= contextMillis } == true
 
+    /**
+     * Answers one request and keeps what it did as the context for the next. One request at a time: the context
+     * (last action, pending question, recent exchanges) is not guarded against overlapping calls; in the app the voice
+     * controller, spoken and typed requests alike, cancels the request in hand when a new one takes over. An
+     * [AnswerSpeech] in the caller's coroutine context (the voice loop puts one there) reaches the lookup answerer,
+     * which may then speak a looked-up answer while it is written.
+     */
     suspend fun handle(utterance: String): AssistantReply {
         val text = utterance.trim()
         if (text.isEmpty()) return AssistantReply(Say.Assistant.didntCatch(), AssistantReply.Route.FAST_PATH)
@@ -306,6 +321,7 @@ class Assistant(
         // The model runs detached from the caller so that a timeout or Stop returns at once even
         // if an engine's call does not notice cancellation; the run is cancelled, and it checks
         // before every action, so it cannot act on the home after the user has moved on.
+        // minusKey(Job) drops only the caller's Job: the rest of its context, an AnswerSpeech included, goes to the run.
         val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
         val opened = CompletableDeferred<Unit>()
         val run = scope.async(start = CoroutineStart.UNDISPATCHED) { runModel(engine, text, devices, history, tracker, opened) }
@@ -613,7 +629,9 @@ class Assistant(
             }
             return buildString {
                 // Wording measured with llmeval on Gemma 4 E2B (docs/LLM-EVAL.md, variant v4): each sentence
-                // answers a failure seen with the earlier text. Change it only with a new measurement.
+                // answers a failure seen with the earlier text. Change it only with a new measurement. FunctionGemma
+                // never reads it (the compact formats keep only the name lines below), so in the app it reaches no
+                // model; only llmeval's native format (`--format native`) gives it to one.
                 append(Prompts.current.commandSystem()).append('\n')
                 line(CompactFormat.Labels.LIGHTS, lights.map { it.name })
                 line(CompactFormat.Labels.GROUPS, groups)

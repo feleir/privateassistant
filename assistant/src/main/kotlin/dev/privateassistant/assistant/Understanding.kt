@@ -40,6 +40,10 @@ class LazyUnderstanding(load: () -> Understanding) : Understanding {
         return true
     }
 
+    /**
+     * The loaded model's table. After a failed load it throws that failure: callers read it only once [read] has given a
+     * reading, which a failed load never does.
+     */
     override val table: IntentTable get() = delegate.value.getOrThrow().table
 
     override fun read(utterance: String): Reading? = delegate.value.getOrNull()?.read(utterance)

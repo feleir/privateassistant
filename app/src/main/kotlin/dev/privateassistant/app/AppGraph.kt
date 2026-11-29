@@ -108,7 +108,19 @@ import dev.privateassistant.llamacpp.LlamaCppEngine
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework. */
+/**
+ * Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework.
+ *
+ * Process-wide state it depends on, in the order it is set:
+ * - [App.offline] is set before the graph exists (only TestApp sets it, before `App.onCreate`); both [AllowlistHttp]
+ *   doors read it for every request.
+ * - `Languages.current` (and with it `Replies.current`, `Words.current` and `Prompts.current`) is set by `Languages.use`
+ *   when [language] is built, right after [settings]: everything built below it reads the household's pack.
+ * - [ClockFormat.current] is the default `ClockFormat()` until the first line of `init`, which sets it from
+ *   [clockFormat]; it is kept equal to that on every change of the setting.
+ * - `RoutineDirectory` (the routine names and phrases) is published by `routines.start()`, later in `init`, after
+ *   `keepCommandTierLoaded()` has started.
+ */
 class AppGraph(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -200,17 +212,18 @@ class AppGraph(context: Context) {
             TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
             RunRoutineTool(routines.engine),
             // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
-            // FunctionGemma learned the first two in data v3 and learns food_safety in data v5, so the short prompt, which
-            // names no tools, does not list them. All three only answer: they change nothing in the home.
+            // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
+            // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement },
     )
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([LanguageModels.command], [ModelCatalog.COMMAND] for English) fine-tuned on
      * the compact format, for what the command model passes on. It is the only language model that picks tools; the
-     * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness: with the v2 file
-     * of the same layout, 0.4 s to load and 0.6 s to read its instructions on the tablet, then 0.37 s a command. Its file
-     * was converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
+     * talker (below) only words answers. Loaded at start and kept loaded, never released for idleness. Its file was
+     * converted with a 1,024-token KV cache and four prefill sizes; its answers are a few command lines (2-21 tokens).
+     * The tablet timings so far are for earlier files of the same layout (v2, v4); the shipped v6 file is not benchmarked
+     * yet (docs/MODEL-PLAN.md, "Measure on the tablet").
      */
     private val commandEngine = LiteRtLlmEngine(
         modelFile = { models.path(languageModels.command).takeIf { models.isReady(languageModels.command) } },

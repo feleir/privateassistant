@@ -77,7 +77,7 @@ data class VoiceUiState(
     val notice: String? = null,
     /** True once the model has been working long enough that the user needs reassurance. */
     val slow: Boolean = false,
-    /** True while the language model is being loaded for this request (a cold start of 30-45 s), not yet working on it. */
+    /** True while the language model is being loaded for this request, not yet working on it. */
     val preparing: Boolean = false,
     /** Loudness of what the microphone hears while listening, 0–1, so the screen visibly reacts to speech. */
     val level: Float = 0f,
@@ -103,7 +103,8 @@ data class VoiceUiState(
  * and with false when it ends, whatever the outcome, so e.g. the TV can be turned down meanwhile. With
  * "Listen for a follow-up" on it stays true for the whole spoken conversation ([Conversation.hookOn]):
  * through the answer and every follow-up window, until it goes back to waiting for the wake phrase.
- * It is called on the thread that changed the phase (the microphone thread or main) and must return quickly.
+ * It is called under the phase lock, on the thread that changed the phase (the microphone thread or main), and must
+ * return quickly.
  */
 class VoiceController(
     private val context: Context,
@@ -140,6 +141,17 @@ class VoiceController(
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
 
+    // Who writes and reads the loop's shared fields. All are @Volatile and read without a lock; only run and phase are
+    // written under one (the phase lock: this controller's monitor, taken by its @Synchronized functions).
+    // - run: set by start() and stop(), under the phase lock; read on main and by the microphone thread
+    //   (`running`, and the end of micLoop, which leaves the screen state to a newer loop).
+    // - phase: written only by setPhase, under the phase lock, from main or the microphone thread; read anywhere.
+    // - listenRequested: set on main (listenNow, fail's one retry) and by an interruption (the microphone thread for a
+    //   voice, main for a tap); cleared by stop() and cancel(); taken and cleared by the microphone loop.
+    // - clearAt: written by scheduleClear (main, or the microphone thread through fail); read by resumeClear on main.
+    // - retried, keepNotice: the one automatic retry after a mishearing. fail sets retried and its delayed retry sets
+    //   keepNotice, on main; beginListening, on the microphone thread, reads both, clears keepNotice, and clears
+    //   retried unless it is starting that retry.
     private val mic = MicRunner()
     @Volatile private var run: MicRunner.Run? = null
     private val running: Boolean get() = run?.current == true
@@ -518,8 +530,11 @@ class VoiceController(
         }
     }
 
-    /** Shows why nothing happened, instead of silently going back to idle. */
-    /** Shows [message] as the request's notice. VoiceFeedback.isMishear tells a mishearing by its words ("catch", "hear anything"). */
+    /**
+     * Shows why nothing happened as the request's notice, with the error tone, instead of silently going back to idle.
+     * VoiceFeedback.isMishear tells a mishearing by comparing the notice with the Say keys it comes from
+     * (`Say.Voice.mishear`, `Say.Voice.noSpeech`).
+     */
     private fun fail(message: String, listenAgain: Boolean = false) {
         speaker.chime(false)
         _state.update { it.copy(notice = message, slow = false, level = 0f) }

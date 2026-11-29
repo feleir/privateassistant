@@ -86,7 +86,10 @@ object PressClassifier {
  * engine that runs them through [AppGraph.tools], the alarm for time and sun triggers, and the
  * wall-switch listener.
  *
- * Constructed while [AppGraph] is still being built; it only touches the graph from [start] on.
+ * Constructed while [AppGraph] is still being built, before [AppGraph.tools]. The constructor reads
+ * [AppGraph.scope] and [AppGraph.home], both already set; [engine]'s functions reach [AppGraph.tools] only when a
+ * routine runs, and [recentPresses] reaches [AppGraph.casambi] on first use. Everything else waits for [start], which
+ * AppGraph's `init` calls.
  */
 class RoutinesFeature(private val context: Context, private val graph: AppGraph) {
     val store: RoutineStore = RoutineStore(File(context.filesDir, "routines.json")) { BuiltInRoutines.defaults() }

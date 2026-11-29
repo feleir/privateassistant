@@ -46,7 +46,10 @@ class AssistantLanguageModel(
     /** Milliseconds, for how long the model has been idle ([warm]). */
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : LlmEngine {
-    /** Which model answered, for the request log. */
+    /**
+     * Which model answered, for the request log. One value since FunctionGemma became the only language model that
+     * picks tools; kept for the log line (AssistantReply.logLine) and for LanguageTiersTest, which checks [lastTier].
+     */
     enum class Tier(val label: String) {
         COMMAND("FunctionGemma"),
     }

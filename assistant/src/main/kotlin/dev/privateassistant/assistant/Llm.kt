@@ -42,6 +42,10 @@ interface LlmSession : AutoCloseable {
     /**
      * The user's request. [preamble] is per-request context, such as the current time, that
      * belongs in the same user turn ahead of the text and never in the cached instructions.
+     *
+     * The turn may not be the model's own words: in the app a `chat` answer is handed to GeneralQuestions
+     * (CompactEngine), and the turn is then a Wikipedia lookup or a decline, with [LlmTurn.outsideText] set for a
+     * looked-up answer.
      */
     suspend fun send(userText: String, preamble: String? = null): LlmTurn
 
@@ -58,9 +62,9 @@ interface LlmSession : AutoCloseable {
 }
 
 /**
- * An on-device language model with native tool calling. The app provides the
- * implementation; this module only depends on the contract so it can be tested
- * with a scripted fake.
+ * An on-device language model that may call tools. The app provides the implementation (FunctionGemma through
+ * CompactEngine, which turns its compact command lines into tool calls); this module only depends on the contract
+ * so it can be tested with a scripted fake.
  */
 interface LlmEngine {
     /** False until a model is downloaded and can be loaded. */
