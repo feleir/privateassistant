@@ -11,8 +11,11 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 - **FunctionGemma v6** is pinned (`ca91e617…c513`, int8): data v6, round 6's commands below. It replaced v4
   (`bc604ded…0826`); v5 was trained and not shipped; v6's int4 file did not clear the bar.
 - **The talker** is `talker-v2.gguf` (`6ebaac3f…920b`): round 2 of the commands under "The talker".
-- Both are installed on the tablet by hand ([docs/TESTING.md](../docs/TESTING.md), "Installing the command tier" and
-  "Installing the talker").
+- Both are published on Hugging Face (`Feleir/privateassistant-functiongemma-home`,
+  `Feleir/privateassistant-talker-qwen3-0.6b-gguf`; the BERT command model, which stays in the APK, as
+  `Feleir/privateassistant-command-bert-l4-h256`), and the app downloads them from the upload's commit, checked
+  against their SHA-256 ([docs/PUBLISHING-MODELS.md](../docs/PUBLISHING-MODELS.md), "After the upload"). By hand
+  instead: [docs/TESTING.md](../docs/TESTING.md), "Installing the command tier" and "Installing the talker".
 
 ## Files
 
@@ -24,7 +27,7 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 | `convert_functiongemma.py` | FunctionGemma checkpoint → `.litertlm` the way Google's FunctionGemma notebook does it (litert-torch's Gemma 3 270M, int8, KV cache 1,024). `--prefill 32,64,128,256` writes four prefill signatures. Runs on macOS arm64 |
 | `talker_*.py`, `talker_*.sh` | The talker's data, teacher, training, conversion and evaluation ("The talker" below) |
 | `render.py`, `convert.py`, `make_notebook.py` → `colab_finetune.ipynb` | The native tool-call format and other models ("Native format and other models" below) |
-| `publish_hf.py`, `model-cards/` | Stages the three models (and optionally data v6) for Hugging Face with their cards and licence files, and checks every SHA-256 against the app's pins. A dry run by default; nothing is uploaded until the owner says go ([docs/PUBLISHING-MODELS.md](../docs/PUBLISHING-MODELS.md)) |
+| `publish_hf.py`, `model-cards/` | Stages the three models (and optionally data v6) for Hugging Face with their cards and licence files, and checks every SHA-256 against the app's pins. A dry run by default; `--upload` uploads (first done on 29 November 2026; [docs/PUBLISHING-MODELS.md](../docs/PUBLISHING-MODELS.md)) |
 
 ## Setup on macOS
 
@@ -299,7 +302,8 @@ python3 -I finetune/talker_score.py replay replay-v1.md replay-v2.md
 Measured: the teacher took 35 min for 390 articles' questions, 11 min for 200 articles' number questions and 92 min
 for 4,842 judge calls; training 5,085 rows, 636 steps, 16.0 s a step, 2 h 50 min, 3.5–4.9 GB of MPS memory; conversion
 under a minute, 639,446,976 bytes, SHA-256 `6ebaac3f…920b`. A file that clears the bars is pinned in
-`ModelCatalog.TALKER` and copied onto the tablet by hand; it is never uploaded.
+`ModelCatalog.TALKER` once it is uploaded to the talker's Hugging Face repository (`publish_hf.py`), with the
+upload's pinned address; before that it is copied onto the tablet by hand.
 
 ### The prompts: `llmeval --print-prompts`
 

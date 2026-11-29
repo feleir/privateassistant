@@ -7,8 +7,11 @@ It only words given text, and every answer it writes is checked against that tex
 
 - **File:** `talker-v2.gguf`, round 2 of our fine-tune, Q8_0, 639,446,976 bytes, SHA-256
   `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b`, pinned as `ModelCatalog.TALKER` and installed as
-  `files/models/talker.gguf`. It is not hosted anywhere and must not be uploaded; copy it onto the tablet by hand
-  ([TESTING.md](TESTING.md), "Installing the talker").
+  `files/models/talker.gguf`. Published on Hugging Face as
+  [`Feleir/privateassistant-talker-qwen3-0.6b-gguf`](https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf)
+  (Apache-2.0, with the Q4_K_M and Q5_K_M files beside it), and downloaded by the app from commit
+  `a890e339439d7c1c2ae0fec568d778ff0390e913` (Settings → Tablet & privacy → Downloads → Talker model), checked
+  against the SHA-256 above. By hand instead: [TESTING.md](TESTING.md), "Installing the talker".
 - **Runtime:** llama.cpp **v1.1.0** through JNI (`:llamacpp`; [MODEL-PLAN.md](MODEL-PLAN.md), "The llama.cpp engine").
 - **Measured on the tablet** (the app's own copy, 2 threads, context 1,024 with mmap, 28 November late): replies
   median 1.09 s, **90th percentile 1.77 s**, 118 of 125 passing `ReplyGuard`; lookups' **first word 1.15–1.16 s**

@@ -6,8 +6,8 @@
     python3 -I finetune/publish_hf.py --check-only             # hashes and cards only, nothing staged
     ~/.cache/privateassistant-finetune-venv/bin/python -I finetune/publish_hf.py --upload --hf-user NAME --repo-url URL [--private]
 
-docs/PUBLISHING-MODELS.md says what is published, under which licence, and what the owner does first. Until the
-owner says go, nothing is uploaded (the standing rule).
+docs/PUBLISHING-MODELS.md says what is published, under which licence, and what the owner does first. Nothing is
+uploaded without --upload (the owner said go, and the first upload was made, on 29 November 2026).
 
 The dry run needs only the standard library (any python3). It hard-links (or copies) each file into
 STAGE/<repo name>/, with its model card as README.md (finetune/model-cards/), the licence files and SHA256SUMS, and
@@ -346,7 +346,8 @@ def main():
         ap.error("--upload and --check-only exclude each other")
 
     print("DRY RUN: nothing is uploaded and no network is used." if not args.upload else "UPLOAD RUN.")
-    print("Reminder: the standing rule is that no fine-tuned model is uploaded until the owner says go.")
+    print("Reminder: the app downloads FunctionGemma and the talker at a pinned commit; a new upload needs its "
+          "resolve/<commit>/ address and hash in ModelCatalog in the same change.")
     pins = app_pins()
     failed = False
     staged = []

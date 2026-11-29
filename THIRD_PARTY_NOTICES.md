@@ -95,7 +95,7 @@ Downloaded from the k2-fsa sherpa-onnx releases, pinned by SHA-256. The app show
 | Piper "alba" | Recordings CC BY 4.0 (CSTR, University of Edinburgh) | Fine-tuned from Piper "lessac", whose Blizzard 2013 recordings are licensed for research use only |
 | Piper "northern_english_male" | Recordings CC BY-SA 4.0 (OpenSLR 83) | Fine-tuned from Piper "lessac", as above |
 
-## Models installed by hand (not in the APK)
+## Models downloaded separately (not in the APK; from Hugging Face, or installed by hand)
 
 | Model | Licence | Notice |
 |---|---|---|

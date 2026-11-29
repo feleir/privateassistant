@@ -1,6 +1,6 @@
 # Testing
 
-How to test off the tablet, install on it, install the models that are not hosted, measure, and check by hand what
+How to test off the tablet, install on it, install the fine-tuned models by hand, measure, and check by hand what
 only the tablet can show. Each on-tablet check ends with a results table: fill it in with the date and build.
 
 On the test tablet the app lives in **Android user 10**, not user 0, so every `adb` command below takes `--user 10`
@@ -91,10 +91,21 @@ adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
 
 ## Installing the models by hand
 
-FunctionGemma and the talker are our own fine-tunes. They are not hosted anywhere (never upload them), so their
-Download buttons in Settings say "This file is not available for download yet". Copy them in from the laptop, as
-below. On a tablet without adb, Settings → Tablet & privacy → Downloads → the model → **From file** does the same from
-a copy on the tablet.
+FunctionGemma and the talker are our own fine-tunes, published on Hugging Face
+(`Feleir/privateassistant-functiongemma-home` and `Feleir/privateassistant-talker-qwen3-0.6b-gguf`), and their
+**Download** buttons in Settings → Tablet & privacy → Downloads fetch them at the commit the app pins
+(`ModelCatalog.COMMAND_TIER`, `ModelCatalog.TALKER`), checked against the pinned SHA-256 and size. While the
+repositories are private, Hugging Face answers 401 and the row says "The model isn't available from Hugging Face yet";
+`adb logcat -s ModelManager` shows `Hugging Face answered HTTP 401` (the status only, never the address).
+
+The ways below are the alternative to the download: copy the file in from the laptop (the training output on the
+owner's Mac, or the file downloaded from the pinned address), or, on a tablet without adb, Settings → Tablet &
+privacy → Downloads → the model → **From file** from a copy on the tablet. A file trained but not yet uploaded can
+only be installed this way.
+
+The first real download should be watched once on the tablet, including a resumed one (start it, turn Wi-Fi off and
+on, press Retry): Hugging Face's `resolve` redirects to its file servers (`us.aws.cdn.hf.co` on 29 November 2026),
+and the resume goes through that redirect again.
 
 No marker is needed. At start the app finds a file of the pinned size without one, checks its SHA-256 once in the
 background (a few seconds), writes the marker and treats it as installed (`ModelManager.adoptCopied`). A different
@@ -106,7 +117,8 @@ file is copied over it.
 
 FunctionGemma v6, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
 `ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513` (pinned in `ModelCatalog.COMMAND_TIER`). On the owner's
-Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`. It needs a build with data v6's code (`food_safety`, the
+Mac it is in `~/.cache/privateassistant-finetune/runs/fg-v6-litertlm-mp/`; anywhere else, download it from
+`https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/6dc6f07524169d736e34453b76a2d3ee0c7c284f/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v6's code (`food_safety`, the
 `reply` answer and the veto for "every room but").
 
 ```sh
@@ -142,7 +154,8 @@ Then check:
 
 talker-v2: `talker-v2.gguf`, 639,446,976 bytes, SHA-256
 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` (pinned in `ModelCatalog.TALKER`). On the owner's
-Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`.
+Mac it is `~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf`; anywhere else, download it from
+`https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf`.
 
 ```sh
 F=~/.cache/privateassistant-finetune/talker/runs/talker-v2.gguf
