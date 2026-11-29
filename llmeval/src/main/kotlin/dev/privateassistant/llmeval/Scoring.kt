@@ -66,7 +66,7 @@ data class ScoredCase(
 
 object Scoring {
     /** Tools that change something in the home or start something (a timer). */
-    val ACTING_TOOLS = setOf("control_lights", "activate_scene", "control_tv", "open_tv_app", "timer")
+    val ACTING_TOOLS = setOf("control_lights", "activate_scene", "control_tv", "open_tv_app", "search_tv", "timer")
 
     private val REFUSAL = Regex(
         "\\b(can't|cannot|can not|unable|not able|don't have|do not have|no (tool|way|access)|not possible|isn't possible|i'm sorry|sorry)\\b",
@@ -76,7 +76,7 @@ object Scoring {
     /** Tool-call syntax the library did not turn into a call: it reached the user as text. */
     private val LEAKED_CALL = Regex(
         "(```|tool_code|tool_call|<start_function_call>|<\\|tool|\"name\"\\s*:|\\bcall:|" +
-            "\\b(control_lights|activate_scene|control_tv|open_tv_app|get_weather|get_time|get_news|home_status)\\b|\\btimer\\s*\\()",
+            "\\b(control_lights|activate_scene|control_tv|open_tv_app|search_tv|tv_status|get_weather|get_time|get_news|home_status)\\b|\\btimer\\s*\\()",
         RegexOption.IGNORE_CASE,
     )
 

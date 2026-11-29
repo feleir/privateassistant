@@ -27,6 +27,7 @@ import dev.privateassistant.core.ReminderTool
 import dev.privateassistant.core.RoutineEngine
 import dev.privateassistant.core.RunRoutineTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.StatusTool
 import dev.privateassistant.core.TimeTool
 import dev.privateassistant.core.TimerManager
@@ -37,6 +38,7 @@ import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvAppTool
 import dev.privateassistant.core.TvKey
+import dev.privateassistant.core.TvStatusTool
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherTool
@@ -110,6 +112,12 @@ class EvalRunner(
     private val veto: Boolean = true,
     /** Speak the tools' confirmations after successful actions instead of a second model turn, as the app does. */
     private val skipReplyAfterActions: Boolean = true,
+    /**
+     * The FunctionGemma training data of the file being scored, as the app reads it from `ModelSpec.commandData`: the
+     * language model is given only the tools that data teaches ([ToolRegistry.specsFor]; 6 for fg-v6, which never sees
+     * `search_tv` or `tv_status`, 7 for data v7). The default gives every tool.
+     */
+    private val commandData: Int = Int.MAX_VALUE,
 ) {
     /**
      * The home as judged: a TV that does not say whether it is muted reports that it is not, as the owner's TV does, so
@@ -176,7 +184,13 @@ class EvalRunner(
             tools = ToolRegistry(
                 listOf(
                     LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home),
+                    // Data v7's TV search, judged by what reaches the TV. The stand-in TV never reports a new current app,
+                    // so the tool's wait for an app to come to the front always runs out; a short wait gives the same
+                    // commands as its 8 s (an app already in front is seen at once).
+                    SearchTvTool(home, appWaitMillis = SEARCH_APP_WAIT_MILLIS),
                     stub(StatusTool(home), "The kitchen lights are on."),
+                    // A lookup like home_status: recorded, and the real tool's sentence (it sends nothing to the TV).
+                    recorded(TvStatusTool(home)),
                     stub(TimerTool(TimerManager(scope)), "Timer set."),
                     stub(TimeTool(), "It's 7:05 PM."),
                     stub(WeatherTool(home, WeatherProvider(noHttp)), "It's 12 degrees and cloudy."),
@@ -190,7 +204,7 @@ class EvalRunner(
                 ) + kitchen.map(::recorded),
             )
             registry = tools
-            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto }, skipReplyAfterActions = skipReplyAfterActions)
+            assistant = Assistant(home, tools, llm, modelTimeoutMillis = modelTimeoutMillis, useUnderstanding = !skipUnderstanding, understanding = understanding, vetoUnnamedTargets = { veto }, skipReplyAfterActions = skipReplyAfterActions, commandData = { commandData })
         }
 
         suspend fun effect(call: ToolCall): String =
@@ -370,8 +384,11 @@ class EvalRunner(
         private val SCHEDULING_TOOLS = setOf(TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val AGENDA_TOOLS = setOf(AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val KITCHEN_TOOLS = setOf("convert_units", "cooking_time", "food_safety")
-        private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME)
-        private val INFO_TOOLS = setOf("home_status", "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
+        private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME, SearchTvTool.NAME)
+        private val INFO_TOOLS = setOf("home_status", TvStatusTool.NAME, "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
+
+        /** [SearchTvTool]'s wait for an app to come to the front, in the evaluation (the app's is [SearchTvTool.APP_WAIT_MILLIS]). */
+        private const val SEARCH_APP_WAIT_MILLIS = 50L
 
         /** The kitchen tools with the default Units (metric), deterministic and offline. */
         private val kitchen: List<Tool> = KitchenTools.all()

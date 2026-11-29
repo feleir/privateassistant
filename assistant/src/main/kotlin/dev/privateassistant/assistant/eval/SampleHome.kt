@@ -35,7 +35,8 @@ object SampleHome {
         Device("casambi:scene:3", "Relax", DeviceKind.SCENE, setOf(Capability.ACTIVATE)),
         Device(
             "androidtv:main", "TV", DeviceKind.TV,
-            setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH),
+            // As the household's Android TV box reports itself (TvController): it takes text, so `search_tv` can type.
+            setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.VOLUME, Capability.APP_LAUNCH, Capability.TEXT_INPUT),
             DeviceState(on = true, currentApp = "Netflix", volume = 0.3f),
         ),
     )

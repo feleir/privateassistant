@@ -28,11 +28,15 @@ weights (model.bin, intents.json, vocab.txt), by default the repository's nlu/as
   run:      --model FILE.litertlm|FILE.gguf [--label NAME] [--variant app|NAME] [--cases builtin|FILE.json]
             [--home sample|FILE.json] [--out DIR] [--limit N] [--threads N] [--timeout-ms 45000] [--veto on|off] [--skip-reply on|off] [--format native|compact|short]
             [--rules off|on] [--nlu DIR] [--chat-model FILE.litertlm|FILE.gguf] [--categories a,b] [--per-placeholder 3]
+            [--command-data N]
             [--llama-server PATH] [--llama-args "-ngl 99 ..."] [--llama-url http://127.0.0.1:8190]
             (a .gguf model runs in llama.cpp's llama-server, the bridge engine: CPU unless --llama-args say otherwise;
             --llama-url uses a server already running with that model, e.g. on the tablet through adb forward)
             (--format short: compact lines with only the home's names as instructions, for a model fine-tuned
             on them such as FunctionGemma; a "chat" answer goes to --chat-model, or is only counted without one)
+            (--command-data N: the FunctionGemma training data the file was trained on, as ModelCatalog's commandData:
+            the model is given only the tools that data teaches, ToolRegistry.specsFor(N), as the app does; 6 for
+            fg-v6, 7 for data v7. Left out, every tool)
   compare:  --compare DIR [DIR ...] [--out FILE.md]
   writer:   --writer templates|FILE.litertlm|FILE.gguf [--budget-ms 10000] [--context 1024] [--max-out 64] [--limit N] [--out DIR]
             [--prompting system|inline|plain] [--llama-url ...] (a .gguf runs in llama-server, as for run)
@@ -172,10 +176,13 @@ private fun run(opts: Map<String, String>) {
     val rules = opts["rules"] == "on"
     val understanding = opts["nlu"]?.let { ModelUnderstanding.load(File(it)) } ?: ModelUnderstanding.shared()
     if (rules) System.err.println("Command model in front: ${opts["nlu"] ?: "the repository's nlu/assets/nlu/en"}")
+    val commandData = opts["command-data"]?.toInt()
+    System.err.println("Tools given to the model: ${commandData?.let { "those of data v$it (specsFor($it))" } ?: "all"}")
     val report = runBlocking {
         EvalRunner(
             devices, config, compactEngine ?: recorder, skipUnderstanding = !rules, understanding = understanding,
             modelTimeoutMillis = opts["timeout-ms"]?.toLong() ?: 45_000, veto = opts["veto"] != "off", skipReplyAfterActions = opts["skip-reply"] != "off",
+            commandData = commandData ?: Int.MAX_VALUE,
         )
             .run(cases) { done, total ->
                 synchronized(recorder.sessions) {

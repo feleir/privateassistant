@@ -32,9 +32,46 @@ class EvalJudgeTest {
         }
     }
 
-    private fun run(devices: List<Device>, cases: List<EvalCase>, lines: Map<String, String>) = runBlocking {
+    private fun run(devices: List<Device>, cases: List<EvalCase>, lines: Map<String, String>, commandData: Int = Int.MAX_VALUE) = runBlocking {
         val engine = CompactEngine(Scripted(lines), CompactEngine.Style.SHORT, chatEngine = null)
-        EvalRunner(devices, llm = engine, skipUnderstanding = true, understanding = null).run(cases).outcomes.associate { it.case.utterance to it.passed }
+        EvalRunner(devices, llm = engine, skipUnderstanding = true, understanding = null, commandData = commandData).run(cases).outcomes.associate { it.case.utterance to it.passed }
+    }
+
+    /**
+     * Data v7's TV tools: `search_tv` is judged by what reaches the TV (the sample TV shows Netflix, so a Netflix search
+     * types at once, another app is opened first, and YouTube's link carries the words); `tv_status` is a lookup like
+     * `home_status`. A file trained on data v6 is not given them, so its `search_tv` line does not parse.
+     */
+    @Test
+    fun tvSearchAndStatusAreJudged() {
+        val netflix = ToolCall("search_tv", jsonArgs("query" to "the bear", "app" to "Netflix"))
+        val youtube = ToolCall("search_tv", jsonArgs("query" to "cat videos", "app" to "YouTube"))
+        val status = ToolCall("tv_status", jsonArgs())
+        val cases = listOf(
+            case("search netflix for the bear", netflix), case("search the tv for the bear", netflix), case("search netflix for the bear?", netflix),
+            case("search youtube for cat videos", youtube), case("search youtube for dog videos", youtube),
+            case("what's on the tv", status), case("what's on the tv?", status), case("what's on the tv!", status),
+        )
+        val lines = mapOf(
+            "search netflix for the bear" to "search_tv query=\"the bear\" app=Netflix",
+            // Netflix is in front: its search and the whole TV's both press SEARCH and type, the same on the TV.
+            "search the tv for the bear" to "search_tv query=\"the bear\"",
+            "search netflix for the bear?" to "open_tv_app app=Netflix",
+            "search youtube for cat videos" to "search_tv query=\"cat videos\" app=YouTube",
+            "search youtube for dog videos" to "search_tv query=\"dog videos\" app=YouTube",
+            "what's on the tv" to "tv_status",
+            "what's on the tv?" to "control_tv action=play",
+            "what's on the tv!" to "home_status",
+        )
+        assertEquals(mapOf(
+            "search netflix for the bear" to true, "search the tv for the bear" to true, "search netflix for the bear?" to false,
+            "search youtube for cat videos" to true, "search youtube for dog videos" to false,
+            "what's on the tv" to true, "what's on the tv?" to false, "what's on the tv!" to false,
+        ), run(SampleHome.devices, cases, lines))
+        // Data v6's file is given neither tool: the same lines are not understood.
+        val v6 = run(SampleHome.devices, cases, lines, commandData = 6)
+        assertEquals(false, v6.getValue("search netflix for the bear"))
+        assertEquals(false, v6.getValue("what's on the tv"))
     }
 
     private fun case(say: String, vararg calls: ToolCall, before: List<String> = emptyList()) =
