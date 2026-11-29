@@ -375,7 +375,8 @@ class Speaker(
 
     /**
      * [text] in the natural voice in [voiceDir], or null when it cannot be made; [keep] keeps it for next time. As made,
-     * not [levelled] (a whole answer is levelled where it is played, [playNatural]). [part] (a part of a streamed answer, else a whole one) is for the log.
+     * not [levelled]: a whole answer is levelled where it is played ([playNatural]), a streamed one part by part at one
+     * level for the answer ([QueueVoice], [AnswerLevel]). [part] (a part of a streamed answer, else a whole one) is for the log.
      */
     private suspend fun natural(text: String, voiceDir: File, keep: Boolean, part: Boolean = true): Pair<FloatArray, Int>? {
         val speed = rate()
@@ -398,12 +399,17 @@ class Speaker(
     /**
      * Speaker's voices for a [SpeechQueue], in [route] (read once per answer). A natural voice makes each part while
      * the one before plays; a tablet voice hands each part to Android's engine as soon as it is known, after the one it
-     * is saying, so it follows without a pause. A natural voice that fails says the rest in the tablet's voice.
+     * is saying, so it follows without a pause. A natural voice that fails says the rest in the tablet's voice. Natural
+     * parts are levelled as the whole answer would be ([AnswerLevel]: one gain across the parts), so a quiet voice such
+     * as Cori is as loud streamed as whole.
      */
     private inner class QueueVoice(route: SpeechRoute) : SpeechQueue.Voice {
         private var naturalDir: File? = (route as? SpeechRoute.Natural)?.dir
         private val tabletVoice = (route as? SpeechRoute.Tablet)?.name
         private val queuesOnEngine = route !is SpeechRoute.Natural
+
+        // Parts are made one at a time in the order they play (SpeechQueue's one maker), so one level serves them all.
+        private val level = AnswerLevel()
 
         private inner class Audio(text: String, val samples: FloatArray, val rate: Int) : SpeechQueue.Part(text)
         private inner class Queued(text: String, val utterance: Utterance) : SpeechQueue.Part(text)
@@ -425,7 +431,7 @@ class Speaker(
                     // Only the type: the message could quote the answer.
                     .onFailure { Log.w(TAG, "Neural voice failed (${it.javaClass.name}), using system voice") }
                     .getOrNull()
-                if (made != null) return Audio(text, made.first, made.second)
+                if (made != null) return Audio(text, level.of(made.first), made.second)
                 naturalDir = null
             }
             if (queuesOnEngine) startSystem(text, tabletVoice, TextToSpeech.QUEUE_ADD)?.let { return Queued(text, it) }

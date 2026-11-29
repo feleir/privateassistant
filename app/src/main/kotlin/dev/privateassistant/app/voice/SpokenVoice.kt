@@ -97,9 +97,33 @@ private const val LEVEL_MAX_GAIN = 4f
  * at about 0.7), and a quiet voice is hard to hear over a kitchen at the same volume. Never more than four times louder;
  * silence stays silent.
  */
-fun levelled(samples: FloatArray): FloatArray {
+fun levelled(samples: FloatArray): FloatArray = scaled(samples, peakOf(samples))
+
+/**
+ * One answer said in parts while it is written (a lookup, [SpeechQueue]), levelled as the same answer said whole
+ * ([levelled]): the parts share one gain, set by the loudest part so far, rather than each part being scaled to the
+ * peak on its own. A quiet sentence after a loud one stays as much quieter as it is in the whole answer, from the
+ * loudest part on every part has exactly the whole answer's gain, and no part is played over [LEVEL_PEAK] (a louder
+ * part lowers the gain from there on). One per answer, given its parts in the order they are played.
+ */
+class AnswerLevel {
+    private var loudest = 0f
+
+    /** [samples] (not changed: a part may be kept for later answers) at this answer's level so far. */
+    fun of(samples: FloatArray): FloatArray {
+        loudest = maxOf(loudest, peakOf(samples))
+        return scaled(samples, loudest)
+    }
+}
+
+private fun peakOf(samples: FloatArray): Float {
     var peak = 0f
     for (x in samples) peak = maxOf(peak, kotlin.math.abs(x))
+    return peak
+}
+
+/** [samples] with the gain that brings [peak] to [LEVEL_PEAK], at most [LEVEL_MAX_GAIN]; silence stays silent. */
+private fun scaled(samples: FloatArray, peak: Float): FloatArray {
     if (peak <= 0f) return samples
     val gain = minOf(LEVEL_PEAK / peak, LEVEL_MAX_GAIN)
     return FloatArray(samples.size) { samples[it] * gain }
