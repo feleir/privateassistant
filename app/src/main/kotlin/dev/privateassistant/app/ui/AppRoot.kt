@@ -113,17 +113,7 @@ fun AppRoot(
     val night = nightOverride ?: isNight(now)
     // Late in the evening the dashboard dims whatever theme was chosen: no bright amber, softer text.
     val wanted = if (night) Palettes.Night else Palettes.resolve(themeSettings.theme, Palettes.isDaylight(now, today?.sunrise, today?.sunset), themeSettings.nightTheme)
-    var shown by remember { mutableStateOf(wanted) }
-    var chosen by remember { mutableStateOf(themeSettings.theme to themeSettings.nightTheme) }
-    var appliedAt by remember { mutableIntStateOf(nav.resets) }
-    // A theme the household picks applies at once. A change caused by sunrise, sunset or 22:00 waits until
-    // the dashboard is next shown afresh (back from the screen saver, Home), so it never flips in someone's hands.
-    LaunchedEffect(wanted, nav.resets, themeSettings.theme, themeSettings.nightTheme) {
-        val picked = themeSettings.theme to themeSettings.nightTheme
-        if (picked != chosen || nav.resets != appliedAt || !themeSettings.onboardingDone) shown = wanted
-        chosen = picked
-        appliedAt = nav.resets
-    }
+    val shown = rememberShownPalette(wanted, themeSettings.theme, themeSettings.nightTheme, nav.resets, themeSettings.onboardingDone)
     HomeTheme(shown) { ProvideClockFormat(graph) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
         val voice by graph.voice.state.collectAsStateWithLifecycle()
@@ -241,6 +231,41 @@ fun AppRoot(
             if (!onboarding && !setupBlocked) VoiceFeedbackOverlay(graph)
         }
     } }
+}
+
+/**
+ * The palette the window shows next, given the one it [shown] now and the one the settings and the time of
+ * day make [wanted]. A theme the household picks ([picked] differs from the [chosen] pair of day and night
+ * themes last applied) applies at once, and so does every change before setup is done. A change caused by
+ * sunrise, sunset or 22:00 waits until the dashboard is next shown afresh ([resets] has moved on from
+ * [appliedAt]: back from the screen saver, Home), so it never flips in someone's hands.
+ */
+internal fun themeToShow(
+    shown: Palette,
+    wanted: Palette,
+    picked: Pair<String, String>,
+    chosen: Pair<String, String>,
+    resets: Int,
+    appliedAt: Int,
+    onboardingDone: Boolean,
+): Palette = if (picked != chosen || resets != appliedAt || !onboardingDone) wanted else shown
+
+/**
+ * The palette on screen, following [wanted] as [themeToShow] allows. [theme] and [nightTheme] are the saved
+ * choices, [resets] is [LauncherState.resets].
+ */
+@Composable
+internal fun rememberShownPalette(wanted: Palette, theme: String, nightTheme: String, resets: Int, onboardingDone: Boolean): Palette {
+    var shown by remember { mutableStateOf(wanted) }
+    var chosen by remember { mutableStateOf(theme to nightTheme) }
+    var appliedAt by remember { mutableIntStateOf(resets) }
+    LaunchedEffect(wanted, resets, theme, nightTheme) {
+        val picked = theme to nightTheme
+        shown = themeToShow(shown, wanted, picked, chosen, resets, appliedAt, onboardingDone)
+        chosen = picked
+        appliedAt = resets
+    }
+    return shown
 }
 
 /** True when [text] is already on screen or waiting, so a burst of the same message shows once. */

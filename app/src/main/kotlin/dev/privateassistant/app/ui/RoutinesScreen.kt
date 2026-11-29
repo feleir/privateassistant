@@ -124,7 +124,7 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
     Problem(graph.routines.store.problem)
 }
 
-private enum class StepKind(@StringRes val label: Int) {
+internal enum class StepKind(@StringRes val label: Int) {
     ALL_OFF(R.string.routinesscreen_step_all_off), ROOM(R.string.routinesscreen_step_room), SCENE(R.string.routinesscreen_step_scene),
     TV_OFF(R.string.routinesscreen_step_tv_off), FADE(R.string.routinesscreen_step_fade),
     DND_ON(R.string.routinesscreen_step_dnd_on), DND_OFF(R.string.routinesscreen_step_dnd_off),
@@ -245,62 +245,116 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
     }
 }
 
+/** The minute five before [minute], round the hour: the − of a minute stepper. */
+internal fun minuteDown5(minute: Int): Int = (minute + 55) % 60 / 5 * 5
+
+/** The next whole five minutes after [minute], round the hour: the + of a minute stepper. */
+internal fun minuteUp5(minute: Int): Int = (minute / 5 * 5 + 5) % 60
+
+/**
+ * Everything the step editor holds while one step is being changed. Fields of the other kinds keep their
+ * values, so switching kind and back loses nothing. [of] reads a saved step (or none, for a new one) and
+ * [toStep] writes the step the editor shows.
+ */
+internal data class StepDraft(
+    val kind: StepKind,
+    /** "all" with [except] is "All lights except…"; null is this room. */
+    val room: String?,
+    val except: List<String>,
+    val on: Boolean,
+    val brightness: Int?,
+    val white: String?,
+    val scene: String?,
+    val fromCurrent: Boolean,
+    val from: Int,
+    val to: Int,
+    val minutes: Int,
+    val dndHour: Int,
+    val dndMinute: Int,
+) {
+    /** A scene step needs a scene; every other kind can be kept as it is. */
+    val ready: Boolean get() = kind != StepKind.SCENE || scene != null
+
+    fun toStep(): RoutineStep {
+        val leftOut = if (room == ALL) except else emptyList()
+        return when (kind) {
+            StepKind.ALL_OFF -> RoutineSteps.allLightsOff()
+            StepKind.TV_OFF -> RoutineSteps.tvOff()
+            StepKind.SCENE -> RoutineSteps.scene(scene!!)
+            StepKind.ROOM -> RoutineSteps.lights(room, on, brightness, white, leftOut)
+            StepKind.FADE -> RoutineStep.Fade(room, if (fromCurrent) null else from, to, minutes, leftOut)
+            StepKind.DND_ON -> RoutineSteps.doNotDisturb(dndHour, dndMinute)
+            StepKind.DND_OFF -> RoutineSteps.doNotDisturbOff()
+        }
+    }
+
+    companion object {
+        /** The draft for [initial], or for a new step when null; a scene step starts on the first of [scenes]. */
+        fun of(initial: RoutineStep?, scenes: List<String>): StepDraft {
+            val tool = initial as? RoutineStep.Tool
+            val fade = initial as? RoutineStep.Fade
+            val dnd = initial as? RoutineStep.DoNotDisturb
+            val lightsTool = tool?.tool == LightsTool.NAME
+            val kind = when {
+                fade != null -> StepKind.FADE
+                dnd != null -> if (dnd.on) StepKind.DND_ON else StepKind.DND_OFF
+                tool?.tool == SceneTool.NAME -> StepKind.SCENE
+                tool?.tool == TvTool.NAME -> StepKind.TV_OFF
+                lightsTool && tool.args.str("target") == "all" && tool.args.str("action") == "off" && tool.except().isEmpty() -> StepKind.ALL_OFF
+                lightsTool -> StepKind.ROOM
+                else -> StepKind.ALL_OFF
+            }
+            return StepDraft(
+                kind = kind,
+                room = fade?.target ?: tool?.args?.str("target")?.takeIf { lightsTool && (it != "all" || tool.except().isNotEmpty()) },
+                except = fade?.except ?: tool?.takeIf { lightsTool }?.except().orEmpty(),
+                on = tool?.args?.str("action") != "off",
+                brightness = tool?.args?.int("brightness"),
+                white = tool?.args?.str("white"),
+                scene = tool?.args?.str("scene") ?: scenes.firstOrNull(),
+                // A new fade is a fade-out from where the lights are: "slowly turn off the rest".
+                fromCurrent = if (fade != null) fade.fromPercent == null else true,
+                from = fade?.fromPercent ?: 1,
+                to = fade?.toPercent ?: 0,
+                minutes = fade?.minutes ?: 5,
+                dndHour = dnd?.takeIf { it.on }?.hour ?: 7,
+                dndMinute = dnd?.takeIf { it.on }?.minute ?: 0,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepPicker(
     initial: RoutineStep?, rooms: List<String>, lights: List<String>, scenes: List<String>,
     dndAccess: @Composable () -> Unit, onDone: (RoutineStep) -> Unit, onCancel: () -> Unit,
 ) {
-    val tool = initial as? RoutineStep.Tool
-    val fade = initial as? RoutineStep.Fade
-    val dnd = initial as? RoutineStep.DoNotDisturb
-    val lightsTool = tool?.tool == LightsTool.NAME
-    val startKind = when {
-        fade != null -> StepKind.FADE
-        dnd != null -> if (dnd.on) StepKind.DND_ON else StepKind.DND_OFF
-        tool?.tool == SceneTool.NAME -> StepKind.SCENE
-        tool?.tool == TvTool.NAME -> StepKind.TV_OFF
-        lightsTool && tool.args.str("target") == "all" && tool.args.str("action") == "off" && tool.except().isEmpty() -> StepKind.ALL_OFF
-        lightsTool -> StepKind.ROOM
-        else -> StepKind.ALL_OFF
-    }
-    var kind by remember { mutableStateOf(startKind) }
-    // "all" with [except] is "All lights except…"; null is this room.
-    var room by remember { mutableStateOf(fade?.target ?: tool?.args?.str("target")?.takeIf { lightsTool && (it != "all" || tool.except().isNotEmpty()) }) }
-    var except by remember { mutableStateOf(fade?.except ?: tool?.takeIf { lightsTool }?.except().orEmpty()) }
-    var on by remember { mutableStateOf(tool?.args?.str("action") != "off") }
-    var brightness by remember { mutableStateOf(tool?.args?.int("brightness")) }
-    var white by remember { mutableStateOf(tool?.args?.str("white")) }
-    var scene by remember { mutableStateOf(tool?.args?.str("scene") ?: scenes.firstOrNull()) }
-    // A new fade is a fade-out from where the lights are: "slowly turn off the rest".
-    var fromCurrent by remember { mutableStateOf(if (fade != null) fade.fromPercent == null else true) }
-    var from by remember { mutableStateOf(fade?.fromPercent ?: 1) }
-    var to by remember { mutableStateOf(fade?.toPercent ?: 0) }
-    var minutes by remember { mutableStateOf(fade?.minutes ?: 5) }
-    var dndHour by remember { mutableStateOf(dnd?.takeIf { it.on }?.hour ?: 7) }
-    var dndMinute by remember { mutableStateOf(dnd?.takeIf { it.on }?.minute ?: 0) }
+    var draft by remember { mutableStateOf(StepDraft.of(initial, scenes)) }
 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).border(2.dp, Ink.Outline, RoundedCornerShape(Dim.ControlRadius)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (k in StepKind.entries) ChoiceChip(stringResource(k.label), kind == k, { kind = k })
+            for (k in StepKind.entries) ChoiceChip(stringResource(k.label), draft.kind == k, { draft = draft.copy(kind = k) })
         }
         @Composable
         fun roomChips() {
+            val room = draft.room
+            val except = draft.except
             val allBut = room == ALL
             Text(stringResource(R.string.routinesscreen_which_lights), style = MaterialTheme.typography.bodyLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceChip(stringResource(R.string.routinesscreen_this_room), room == null, { room = null; except = emptyList() })
-                ChoiceChip(stringResource(R.string.routinesscreen_all_except), allBut, { room = ALL })
-                for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights && it != ALL })).distinct()) ChoiceChip(r, room == r, { room = r; except = emptyList() })
+                ChoiceChip(stringResource(R.string.routinesscreen_this_room), room == null, { draft = draft.copy(room = null, except = emptyList()) })
+                ChoiceChip(stringResource(R.string.routinesscreen_all_except), allBut, { draft = draft.copy(room = ALL) })
+                for (r in (rooms + listOfNotNull(room?.takeIf { it !in lights && it != ALL })).distinct()) ChoiceChip(r, room == r, { draft = draft.copy(room = r, except = emptyList()) })
             }
             if (allBut) {
                 // Several rooms may be left out: each chip turns on and off on its own.
                 Text(stringResource(R.string.routinesscreen_leave_out), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (r in (rooms + except).distinct()) ChoiceChip(r, r in except, { except = if (r in except) except - r else except + r })
+                    for (r in (rooms + except).distinct()) ChoiceChip(r, r in except, { draft = draft.copy(except = if (r in draft.except) draft.except - r else draft.except + r) })
                 }
                 Note(
                     if (except.isEmpty()) stringResource(R.string.routinesscreen_nothing_left_out)
@@ -309,53 +363,60 @@ private fun StepPicker(
             } else if (lights.isNotEmpty()) {
                 Text(stringResource(R.string.routinesscreen_or_one_light), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { room = l; except = emptyList() })
+                    for (l in lights.filterNot { it in rooms }) ChoiceChip(l, room == l, { draft = draft.copy(room = l, except = emptyList()) })
                 }
             }
         }
-        when (kind) {
+        when (draft.kind) {
             StepKind.ROOM -> {
                 roomChips()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceChip(stringResource(R.string.routinesscreen_on), on, { on = true })
-                    ChoiceChip(stringResource(R.string.routinesscreen_off), !on, { on = false })
+                    ChoiceChip(stringResource(R.string.routinesscreen_on), draft.on, { draft = draft.copy(on = true) })
+                    ChoiceChip(stringResource(R.string.routinesscreen_off), !draft.on, { draft = draft.copy(on = false) })
                 }
-                if (on) {
+                if (draft.on) {
+                    val brightness = draft.brightness
                     Stepper(stringResource(R.string.routinesscreen_brightness), brightness?.let { stringResource(R.string.routinesscreen_percent, it) } ?: stringResource(R.string.routinesscreen_as_it_was),
-                        onMinus = { brightness = brightness?.let { if (it <= 10) null else it - 10 } },
-                        onPlus = { brightness = ((brightness ?: 0) + 10).coerceAtMost(100) },
+                        onMinus = { draft = draft.copy(brightness = draft.brightness?.let { if (it <= 10) null else it - 10 }) },
+                        onPlus = { draft = draft.copy(brightness = ((draft.brightness ?: 0) + 10).coerceAtMost(100)) },
                         minusEnabled = brightness != null, plusEnabled = (brightness ?: 0) < 100)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         for ((key, label) in listOf(
                             null to R.string.routinesscreen_tone_as_it_was, "warm" to R.string.routinesscreen_warm, "neutral" to R.string.routinesscreen_neutral,
                             "cool" to R.string.routinesscreen_cool, "daylight" to R.string.routinesscreen_daylight,
                         )) {
-                            ChoiceChip(stringResource(label), white == key, { white = key })
+                            ChoiceChip(stringResource(label), draft.white == key, { draft = draft.copy(white = key) })
                         }
                     }
                 }
             }
             StepKind.SCENE -> {
+                val scene = draft.scene
                 if (scenes.isEmpty() && scene == null) Note(stringResource(R.string.routinesscreen_no_scenes))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (s in (scenes + listOfNotNull(scene)).distinct()) ChoiceChip(s, scene == s, { scene = s })
+                    for (s in (scenes + listOfNotNull(scene)).distinct()) ChoiceChip(s, scene == s, { draft = draft.copy(scene = s) })
                 }
             }
             StepKind.FADE -> {
                 roomChips()
                 Text(stringResource(R.string.routinesscreen_start_from), style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceChip(stringResource(R.string.routinesscreen_current_level), fromCurrent, { fromCurrent = true })
-                    ChoiceChip(stringResource(R.string.routinesscreen_set_level), !fromCurrent, { fromCurrent = false })
+                    ChoiceChip(stringResource(R.string.routinesscreen_current_level), draft.fromCurrent, { draft = draft.copy(fromCurrent = true) })
+                    ChoiceChip(stringResource(R.string.routinesscreen_set_level), !draft.fromCurrent, { draft = draft.copy(fromCurrent = false) })
                 }
-                if (fromCurrent) Note(stringResource(R.string.routinesscreen_fade_from_current))
-                else Stepper(stringResource(R.string.routinesscreen_from), stringResource(R.string.routinesscreen_percent, from), { from = if (from <= 10) 1 else from - 10 }, { from = if (from == 1) 10 else (from + 10).coerceAtMost(100) }, from > 1, from < 100)
-                Stepper(stringResource(R.string.routinesscreen_to), if (to == 0) stringResource(R.string.routinesscreen_off) else stringResource(R.string.routinesscreen_percent, to), { to = (to - 10).coerceAtLeast(0) }, { to = (to + 10).coerceAtMost(100) }, to > 0, to < 100)
-                Stepper(stringResource(R.string.routinesscreen_over), pluralStringResource(R.plurals.routinesscreen_minutes_short, minutes, minutes), { minutes = if (minutes <= 5) (minutes - 1).coerceAtLeast(1) else minutes - 5 }, { minutes = if (minutes < 5) minutes + 1 else (minutes + 5).coerceAtMost(120) }, minutes > 1, minutes < 120)
+                val from = draft.from
+                val to = draft.to
+                val minutes = draft.minutes
+                if (draft.fromCurrent) Note(stringResource(R.string.routinesscreen_fade_from_current))
+                else Stepper(stringResource(R.string.routinesscreen_from), stringResource(R.string.routinesscreen_percent, from), { draft = draft.copy(from = draft.from.let { if (it <= 10) 1 else it - 10 }) }, { draft = draft.copy(from = draft.from.let { if (it == 1) 10 else (it + 10).coerceAtMost(100) }) }, from > 1, from < 100)
+                Stepper(stringResource(R.string.routinesscreen_to), if (to == 0) stringResource(R.string.routinesscreen_off) else stringResource(R.string.routinesscreen_percent, to), { draft = draft.copy(to = (draft.to - 10).coerceAtLeast(0)) }, { draft = draft.copy(to = (draft.to + 10).coerceAtMost(100)) }, to > 0, to < 100)
+                Stepper(stringResource(R.string.routinesscreen_over), pluralStringResource(R.plurals.routinesscreen_minutes_short, minutes, minutes), { draft = draft.copy(minutes = draft.minutes.let { if (it <= 5) (it - 1).coerceAtLeast(1) else it - 5 }) }, { draft = draft.copy(minutes = draft.minutes.let { if (it < 5) it + 1 else (it + 5).coerceAtMost(120) }) }, minutes > 1, minutes < 120)
             }
             StepKind.DND_ON -> {
-                Stepper(stringResource(R.string.routinesscreen_hour), LocalClockFormat.current.hour(dndHour), { dndHour = (dndHour + 23) % 24 }, { dndHour = (dndHour + 1) % 24 })
-                Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(dndMinute), { dndMinute = (dndMinute + 55) % 60 / 5 * 5 }, { dndMinute = (dndMinute / 5 * 5 + 5) % 60 })
+                val dndHour = draft.dndHour
+                val dndMinute = draft.dndMinute
+                Stepper(stringResource(R.string.routinesscreen_hour), LocalClockFormat.current.hour(dndHour), { draft = draft.copy(dndHour = (draft.dndHour + 23) % 24) }, { draft = draft.copy(dndHour = (draft.dndHour + 1) % 24) })
+                Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(dndMinute), { draft = draft.copy(dndMinute = minuteDown5(draft.dndMinute)) }, { draft = draft.copy(dndMinute = minuteUp5(draft.dndMinute)) })
                 Note(stringResource(R.string.routinesscreen_dnd_note, RoutineText.clock(dndHour, dndMinute)))
                 dndAccess()
             }
@@ -363,20 +424,8 @@ private fun StepPicker(
             StepKind.ALL_OFF, StepKind.TV_OFF -> {}
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val ready = kind != StepKind.SCENE || scene != null
-            BigButton(stringResource(if (initial == null) R.string.routinesscreen_add_this_step else R.string.routinesscreen_keep_this_step), enabled = ready) {
-                val leftOut = if (room == ALL) except else emptyList()
-                onDone(
-                    when (kind) {
-                        StepKind.ALL_OFF -> RoutineSteps.allLightsOff()
-                        StepKind.TV_OFF -> RoutineSteps.tvOff()
-                        StepKind.SCENE -> RoutineSteps.scene(scene!!)
-                        StepKind.ROOM -> RoutineSteps.lights(room, on, brightness, white, leftOut)
-                        StepKind.FADE -> RoutineStep.Fade(room, if (fromCurrent) null else from, to, minutes, leftOut)
-                        StepKind.DND_ON -> RoutineSteps.doNotDisturb(dndHour, dndMinute)
-                        StepKind.DND_OFF -> RoutineSteps.doNotDisturbOff()
-                    },
-                )
+            BigButton(stringResource(if (initial == null) R.string.routinesscreen_add_this_step else R.string.routinesscreen_keep_this_step), enabled = draft.ready) {
+                onDone(draft.toStep())
             }
             QuietButton(stringResource(R.string.routinesscreen_cancel), onClick = onCancel)
         }
@@ -413,7 +462,7 @@ private fun TriggerPicker(graph: AppGraph, draft: Routine, onChange: (Routine) -
         else Note(stringResource(R.string.routinesscreen_voice_only_note))
         is RoutineTrigger.AtTime -> {
             Stepper(stringResource(R.string.routinesscreen_hour), LocalClockFormat.current.hour(trigger.hour), { set(trigger.copy(hour = (trigger.hour + 23) % 24)) }, { set(trigger.copy(hour = (trigger.hour + 1) % 24)) })
-            Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(trigger.minute), { set(trigger.copy(minute = (trigger.minute + 55) % 60 / 5 * 5)) }, { set(trigger.copy(minute = (trigger.minute / 5 * 5 + 5) % 60)) })
+            Stepper(stringResource(R.string.routinesscreen_minute), "%02d".format(trigger.minute), { set(trigger.copy(minute = minuteDown5(trigger.minute))) }, { set(trigger.copy(minute = minuteUp5(trigger.minute))) })
             DayChips(trigger.days) { set(trigger.copy(days = it)) }
         }
         is RoutineTrigger.Sun -> {
