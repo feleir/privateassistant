@@ -91,10 +91,55 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import dev.privateassistant.app.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+
+// The small pieces every settings page and setup step is written with.
+
+@Composable
+fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary, modifier = Modifier.widthIn(max = Dim.Measure))
+
+/** A problem in words, announced by TalkBack as it appears (WCAG 4.1.3), without moving focus. */
+@Composable
+fun Problem(text: String?) {
+    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Alert, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/** A section's title inside a page: a heading to TalkBack, so it can jump from one to the next. */
+@Composable
+fun SubHeading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+
+@Composable
+fun BigButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) { Text(label) }
+}
+
+@Composable
+fun QuietButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch).focusRing(Dim.Touch / 2)) { Text(label) }
+}
+
+/** A labelled switch that is one focus stop for a screen reader and announces its state. */
+@Composable
+fun ToggleRow(label: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dim.Touch).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Note(detail)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
 
 /** How long a level the user set is shown while waiting for the lights to report it back. */
 const val HOLD_MILLIS = 2_500L
