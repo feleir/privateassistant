@@ -1,8 +1,10 @@
 // Measures the on-device language model on this computer: the same LiteRT-LM library (its desktop
-// build), the same instructions, tools and limits as the app, over the assistant's evaluation cases
-// with the rules skipped. See docs/LLM-EVAL.md.
+// build), tools and limits as the app, over the assistant's evaluation cases. The command model is
+// skipped unless --rules on. FunctionGemma with the app's own prompt (the short format):
 //
-//   ./gradlew :llmeval:run --args="--model /path/to/gemma-4-E2B-it.litertlm --out build/reports/gemma4-e2b"
+//   ./gradlew :llmeval:run --args="--model /path/to/command.litertlm --format short --out build/reports/fg"
+//
+// See docs/LLM-EVAL.md.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)

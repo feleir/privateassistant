@@ -14,6 +14,9 @@ both. In short:
 - **No hand-written rules or accent spellings.** Everything the tablet learns comes from the user's recordings and
   the wake model itself, as agreed with the owner.
 
+The Mac scripts behind the measurements are in `voice-lab/`; [voice-lab/README.md](../voice-lab/README.md) lists
+each one, its inputs and the section below it belongs to.
+
 ---
 
 ## How it works now
@@ -436,7 +439,7 @@ Mac sets measure only coarsely.
 
 ## Reproducing
 
-The accented synthetic voices:
+What each script does and takes is in [voice-lab/README.md](../voice-lab/README.md). The accented synthetic voices:
 
 ```
 uv venv --python 3.12 ~/.cache/privateassistant-wake-venv

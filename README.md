@@ -30,7 +30,7 @@ Contents:
 
 ## Status
 
-As of 28 November 2026. English only; Spanish is planned ([docs/I18N-PLAN.md](docs/I18N-PLAN.md)).
+As of 29 November 2026. English only; Spanish is planned ([docs/I18N-PLAN.md](docs/I18N-PLAN.md)).
 
 **Runs on the household's tablet:** the launcher, lights (Casambi), the TV box and the Samsung TV's sound, timers,
 alarms, lists, routines, voice, FunctionGemma and the talker. Measured or tried there:
@@ -38,7 +38,7 @@ alarms, lists, routines, voice, FunctionGemma and the talker. Measured or tried 
 | What | Result | Doc |
 |---|---|---|
 | Speech recognition | Android's on-device recogniser misheard 2.2–3.3 % of words, Moonshine Tiny 5.5–6.0 %, at about 290 ms a request | [SPEECH.md](docs/SPEECH.md) |
-| Command model, FunctionGemma | 38 ms a sentence for the command model; 0.5 s median a request for FunctionGemma v4 | [MODEL-PLAN.md](docs/MODEL-PLAN.md) |
+| Command model, FunctionGemma | 38 ms a sentence for the command model; 0.5 s median a request for FunctionGemma v4. v6, the shipped file, has the same size and layout and is not benchmarked yet | [MODEL-PLAN.md](docs/MODEL-PLAN.md) |
 | The talker (talker-v2, Q8_0, context 1,024) | Replies: median 1.09 s, 90th percentile 1.77 s, 118 of 125 pass `ReplyGuard`. Lookups: first word after 1.15 s. About 0.76 GB in memory (0.97 GB before the 28 November changes); Q4_K_M would save 0.26 GB more but reads too slowly (first word 1.29 s) | [TALKER.md](docs/TALKER.md), [MEMORY.md](docs/MEMORY.md) |
 | Starting it without the wake phrase | The mic button on Home; press and hold Home (or swipe up from a bottom corner); **press and hold the power button, even locked with the screen off** (tried 28 November; Android's long-press-power is set to the assistant). Double-tapping the dark screen does nothing on this tablet: the touchscreen has a wake-gesture channel, but Fire OS never turns it on | [TESTING.md](docs/TESTING.md), "The tablet's assistant" |
 | Echo while it talks | The tablet's echo canceller removes its own voice almost completely; the wake phrase over an answer works | [SPEECH.md](docs/SPEECH.md) |
@@ -69,12 +69,10 @@ assistant, the wake word after the 28 November changes, and finding the Samsung 
    ([LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md)).
 9. **The two fine-tuned models are not hosted.** FunctionGemma and the talker are installed by hand. Without
    FunctionGemma the command model answers alone; without the talker a lookup reads the start of the summary.
-10. **`food_safety` is not called yet.** FunctionGemma data v5 teaches it, but fg-v5 was not shipped
-    ([MODEL-PLAN.md](docs/MODEL-PLAN.md)).
-11. **Voice after a reboot or an update needs a way round Android.** It starts once Android binds the assistant
+10. **Voice after a reboot or an update needs a way round Android.** It starts once Android binds the assistant
     service, or by bringing the dashboard forward with the screen on, or from a notification
     ([SPEECH.md](docs/SPEECH.md)).
-12. **The weather for "this tablet's location" has no town name.** The position is deliberately not looked up.
+11. **The weather for "this tablet's location" has no town name.** The position is deliberately not looked up.
 
 **Not built:** several light systems or Casambi networks (designed in [LIGHT-PROVIDERS.md](docs/LIGHT-PROVIDERS.md)),
 other languages, sensors, light aliases in the UI (the data model has them), a fine-tuned wake-word model, Matter,
@@ -118,7 +116,7 @@ Voice, touch and typing all go through the same tools, so everything voice can d
 | What was said, and every model's reading of it; no audio or transcript is stored | The town's position (and any place asked about, "weather in Paris"), to `api.open-meteo.com` and `geocoding-api.open-meteo.com` |
 | Light keys, the TV certificate, the PIN hash, settings; excluded from backups and device transfer | News headlines, from the configured feed, only when asked for the news |
 | The command model, FunctionGemma, the talker, the voices | `api.casambi.com`, once, when a Casambi network is added, to fetch its keys |
-| Light control (Bluetooth) and TV control (home Wi-Fi) | Model downloads you start (GitHub, Hugging Face and their download servers) and "Check for updates" when pressed |
+| Light control (Bluetooth) and TV control (home Wi-Fi) | Model downloads you start (GitHub, Hugging Face and their download servers) and "Check for updates" (`api.github.com`) when pressed |
 
 The same list is on Settings → Tablet & privacy → Privacy (`app/.../ui/SettingsTechnical.kt`, `PrivacyPage`). The
 tablet's own software, including Alexa, sends its own data whatever this app does; turn off Alexa hands-free so two
@@ -146,7 +144,21 @@ is tested off the tablet.
 
 Outside Gradle: `nlu/train` (command model training), `finetune/` (FunctionGemma and talker training and
 conversion), `voice-lab/` (wake-word experiments on the Mac), `evaluation/blind*/` (the frozen blind evaluation sets),
-`llmeval/tools/` (tablet llama.cpp helpers, Wikipedia question fixtures), `docs/`.
+`llmeval/tools/` (tablet llama.cpp helpers, Wikipedia question fixtures), `docs/`. The Python folders have their own READMEs:
+[nlu/README.md](nlu/README.md), [finetune/README.md](finetune/README.md), [voice-lab/README.md](voice-lab/README.md).
+
+The Gradle dependencies (`project(...)` in each `build.gradle.kts`):
+
+- `assistant` → `core` (api), `nlu`
+- `llamacpp` → `assistant` (api)
+- `app` → `core`, `assistant`, `casambi`, `androidtv`, `samsungtv`, `llamacpp`
+- `llmeval` → `assistant`
+- `speechcheck` → `core`, `assistant` (tests only)
+- `core`, `nlu`, `casambi`, `androidtv` and `samsungtv` depend on no other module.
+
+The diagram below shows **calls at run time**, not Gradle dependencies. A solid arrow is a call; a dotted one is
+`AppGraph` building a part, or the one network call on this path, the Wikipedia lookup. Weather and news go out
+from the tools in `core`.
 
 ```mermaid
 flowchart LR
@@ -171,6 +183,7 @@ flowchart LR
     CasLib["casambi"]
     TvLib["androidtv"]
     SamLib["samsungtv"]
+    Wiki(["en.wikipedia.org<br/>network call, with consent"])
     UI --> Core
     Voice --> Asst
     Asst --> NLU
@@ -179,6 +192,7 @@ flowchart LR
     Compact --> LiteRT
     Compact --> GQ
     GQ --> Words
+    GQ -. HTTPS .-> Wiki
     Words --> Llama
     Planner --> Core
     Compact --> Core
@@ -296,7 +310,7 @@ Where each number and branch lives:
 | Talker on lookups | 3 s; at most 1,200 characters of the summary; spoken only if `LookupGuard` passes | `AppGraph` (`ModelLookupAnswerer(talker, budgetMillis = 3_000)`), `assistant/.../LookupAnswers.kt` |
 | Talker on replies | 2 s; off by default (the owner's choice: it adds about 1.1 s to every reply); spoken only if `ReplyGuard` passes | `AppGraph` (`ModelReplyWriter(talker, budgetMillis = 2_000)`), `assistant/.../ReplyWriter.kt`, setting `replyWithSmallModel` |
 | Talker loading | loaded while a job is on and its file is installed; its instructions are processed once and restored from `files/llama-state`; warmed on the wake word at most every 2 minutes | `AppGraph.keepTalkerLoaded`, `warmTalker` |
-| Kitchen tools | FunctionGemma calls `convert_units` and `cooking_time` (and `food_safety` once data v5 ships); the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/en/intents.json` |
+| Kitchen tools | FunctionGemma calls `convert_units`, `cooking_time` and `food_safety` (from v6); the command model has no kitchen intent, so without FunctionGemma they are not understood | `core/.../Kitchen.kt`, `nlu/assets/nlu/en/intents.json` |
 
 Each request writes one log line with what answered and the tool names, never what was said
 (`Request: language model (FunctionGemma), done, tools control_lights, 370 ms`).
@@ -341,7 +355,7 @@ Rosetta and gets no MPS and no current torch wheels.
 | What | How | Shipped | Commands and results |
 |---|---|---|---|
 | Command model (BERT) | Fine-tuned on sentences generated from templates (`nlu/train/templates.py`), plus CLINC150 as "not a home command". `nlu/train.sh` makes its own venv, trains in about 5 minutes on an M2, and writes `model.bin`, `vocab.txt` and the parity fixtures | Iteration 13, threshold 0.88 | [docs/NLU.md](docs/NLU.md) |
-| FunctionGemma 270M | Full fine-tune (embeddings frozen) on data generated by the app's own code (`llmeval --generate-training`), in the compact format `CompactCalls.parse` reads; converted to `.litertlm` | v4 (data v4). v5 was trained and not shipped | [finetune/README.md](finetune/README.md), [docs/MODEL-PLAN.md](docs/MODEL-PLAN.md) |
+| FunctionGemma 270M | Full fine-tune (embeddings frozen) on data generated by the app's own code (`llmeval --generate-training`), in the compact format `CompactCalls.parse` reads; converted to `.litertlm` | v6 (data v6); v5 trained, not shipped | [finetune/README.md](finetune/README.md), [docs/MODEL-PLAN.md](docs/MODEL-PLAN.md) |
 | Wake word | Not retrained. Settings → Voice → **Teach it your voice** decodes the user's takes with the wake model's own encoder, keeps the spellings heard twice, and calibrates a bar for each | — | [docs/WAKE-WORD.md](docs/WAKE-WORD.md) |
 | The talker (Qwen3-0.6B) | LoRA fine-tune on rows written by a local Qwen3-4B teacher and checked by the app's own guards; converted to GGUF Q8_0 | talker-v2 (round 2) | [docs/TALKER.md](docs/TALKER.md), [finetune/README.md](finetune/README.md) |
 
@@ -362,15 +376,15 @@ Rosetta and gets no MPS and no current torch wheels.
 7. Ship it: the new SHA-256 and size in `ModelCatalog.COMMAND` (`app/.../models/Models.kt`) and `ModelCatalogTest`,
    then install it on the tablet ([below](#installing-the-models-that-are-not-hosted)).
 
-**The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197) and `evaluation/blind4/` (208)
-are frozen, each on a home the models never saw, written by someone who did not read the prompts, the training code
-or the other sets (see each set's `README.md`). The rules:
+**The blind sets.** `evaluation/blind1/` (302 cases), `evaluation/blind2/` (154), `evaluation/blind3/` (197),
+`evaluation/blind4/` (208) and `evaluation/blind5/` (215) are frozen, each on a home the models never saw, written
+by someone who did not read the prompts, the training code or the other sets (see each set's `README.md`). The rules:
 
 - Never train or tune on them, and never read their failures to fix them. Experiments go on the dev splits.
 - Score a set only for a decision, read only the totals, and write down in its README that it was used.
 - Once a set has judged a training round, its results must not shape the next round's data; the next round needs
-  a new set. Blind set 3 judged data v3; blind set 4 judged command model iteration 13 and FunctionGemma data v5, so
-  the next round needs a fifth set.
+  a new set. Blind set 3 judged data v3; blind set 4 judged command model iteration 13 and FunctionGemma data v5
+  and v6; blind set 5 judged data v6 (its one use), so the next round needs a sixth set.
 
 ## Build, install, test, release
 
@@ -482,9 +496,12 @@ networks.
   the question's words go to English Wikipedia, under a generic User-Agent naming the app and its version.
 - **Nothing from outside steers the home.** News headlines, place names from the weather and looked-up answers are
   spoken but never handed back to a model, so a hostile headline cannot make it act.
-- **Every internet request is allowlisted** in code: weather and news through `AllowlistHttp` (https only, listed
-  hosts only), Wikipedia through its own `AllowlistHttp`, Casambi through its one fixed host, model downloads through
-  `ModelCatalog.isDownloadHost`. The TV links stay on the home network.
+- **Every internet request goes to a known host.** Some paths check the host on every request: weather and news
+  through `AllowlistHttp` (https only, the weather service and the household's own feeds, no redirects), Wikipedia
+  through its own `AllowlistHttp`, and model downloads through `ModelCatalog.isDownloadHost`, which checks each
+  redirect too. Others rely on a fixed constant, with no check: Casambi (`NetworkRepository.API`,
+  `https://api.casambi.com`; redirects are followed) and "Check for updates" (`UpdateCheck.HOST`, `api.github.com`;
+  no redirects, and the repository name is validated). The TV links stay on the home network.
 - **Keys stay on the tablet.** Light keys, the TV certificate and the Settings PIN hash are in app storage, excluded
   from cloud backup and device-to-device transfer. Release builds are not debuggable, so they can't be copied off over
   USB. "Teach it your voice" recordings, if kept, are in the no-backup folder.

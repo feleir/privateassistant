@@ -227,16 +227,22 @@ words" in §5.
 #### `prompts.properties`
 
 The parts of the models' prompts a language translates, read through `Prompts` (`core/.../i18n/Prompts.kt`). Same
-syntax as the replies (`{name}` only; no plural or select). **Translate every key.** Your language's FunctionGemma
-and talker are trained on these exact texts, so change them only before training, not after.
+syntax as the replies (`{name}` only; no plural or select). **Translate every key**, except the two marked
+"llmeval only" below. Your language's FunctionGemma and talker are trained on these exact texts, so change them only
+before training, not after.
+
+`command.system` and `chat.system` never reach a model in the app: FunctionGemma gets only the short prompt (the
+home's names, `CompactFormat.shortPrompt`), and the app has no chat model (`AssistantLanguageModel` passes
+`chatEngine = null`). Only llmeval uses them (`--format native`, `--chat-model`, native training data).
+They may stay English; every key must still be present.
 
 | Key | Placeholders | Used for |
 |---|---|---|
-| `command.system` | | A general model's instructions (native training data) |
+| `command.system` | | **llmeval only, may stay English.** A general model's instructions (`--format native`, native training data) |
 | `command.time`, `command.time_pattern` | `{time}` | FunctionGemma's time line, "Now: Saturday 28 November 2026, 18:25". The pattern is the language's date order: `EEEE d 'de' MMMM 'de' yyyy, HH:mm` |
 | `command.earlier`, `command.user`, `command.you`, `command.request` | `{text}` | The request with the last exchanges |
 | `command.read_out_result`, `command.read_out_lookup` | `{tools}` | Notes in the history in place of outside text |
-| `chat.system` | | A chat model's instructions (llmeval's `--chat-model`) |
+| `chat.system` | | **llmeval only, may stay English.** A chat model's instructions (llmeval's `--chat-model`) |
 | `reply.system` | | The talker's reply instructions and two examples |
 | `reply.plain` | `{request}`, `{report}` | The talker without examples (`--prompting plain`) |
 | `lookup.system` | `{decline}` | The talker's lookup instructions; `{decline}` is `replies.properties`' `lookup.decline` |
@@ -651,40 +657,44 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | **Table words must match how each reader cleans its input** (folded for most, lower case with accents for the kitchen and `ReplyGuard`); nothing checks it | `values.json`, `guards.json`; `Text.fold` (`core/.../Text.kt`); `core/.../Kitchen.kt` (`find`) | §2.1. Better: fold in the kitchen readers too, and a test that every folded reader's words equal `Text.fold(word)` |
 | Amounts: number words only up to twelve | `core/.../Kitchen.kt` (`Amounts`) | Fine for Spanish; check for yours |
 | Lists: "to-do", "tasks", "jobs", "chores" pick the to-do list; "and", "plus" split items; "some", "a", "the" are dropped | `core/.../Lists.kt` (`listKey`, `splitItems`, `clean`) | Move to `values.json` |
-| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning"), the words "the", "my", "our", "routine" when finding one | `core/.../Routines.kt` (the built-ins in `Routines.defaults`, from line 159; `find`, `words`) | Built-ins from the pack, given their names and phrases when the language changes |
+| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning"), the words "the", "my", "our", "routine" when finding one | `core/.../Routines.kt` (the built-ins in `BuiltInRoutines.defaults`; `RoutineDirectory.find`, `words`) | Built-ins from the pack, given their names and phrases when the language changes |
 | `RoutineEngine.clause` lower-cases a sentence's first word by English capitalisation rules | `core/.../RoutineEngine.kt` | Check for your language |
 | TV app fillers ("the", "app", "please") | `core/.../TvApps.kt` (`FILLER`) | Move to the pack |
 | Colour names and white tones | `core/.../HomeTools.kt` (`Colors`) | A language needs its colour words here |
-| Room icons guessed from English room words | `app/.../ui/Icons.kt` | The language's room words |
+| Room icons guessed from English room words: each `RoomIcon`'s `hints` ("kitchen", "bed", "bath") | `app/.../ui/Icons.kt` (`RoomIcons.all`) | A pack should supply the language's room words for each icon key (in order: the first match wins) |
+| The Apps page offers Android's Settings for English words only ("tablet", "settings", "android", "system", "wifi", "bluetooth") | `app/.../ui/AppsPage.kt` (`TabletSettings.WORDS`) | A pack should supply the words someone types looking for the tablet's settings |
 | Gender agreement: the code does not know the gender of "Lámpara de pie" | `replies.properties` | Verb-first replies (§2.1); a per-device gender is a possible later `select`, not planned |
 | Text slots arrive without accents: the command model folds them, so "café" is stored as "cafe" | `nlu/.../WordPiece.kt` (BERT's uncased tokenizer) | A cased or multilingual tokenizer (§3.5, choice B or C) |
 
 **Screens**
 
+Most rows below are marked in the code with `i18n 0.3: left literal`, so `rg 'i18n 0.3: left literal'` finds them;
+`rg 'i18n 0\.'` finds every i18n note, the PIN pad's included.
+
 | Gap | Where |
 |---|---|
-| Left literal in 0.3, each marked `i18n 0.3: left literal` with its reason: `weatherLine`, `forecastTime`, `weatherAsOf` ("Rain", "yesterday", "as of") | `app/.../ui/HomeScreen.kt` (line 280) |
-| `onLine` | `app/.../ui/AmbientScreen.kt` (line 49) |
-| `taughtSummary`, with a hand-made plural | `app/.../ui/TeachWake.kt` (line 115) |
-| `PersonalWake.summary` | `app/.../voice/wake/PersonalWake.kt` (line 222) |
-| `RoutineStore.problem` | `app/.../routines/RoutineStore.kt` (line 32) |
-| `TvRules.samsungAddressProblem` and the Samsung TV sound messages | `app/.../drivers/TvController.kt` (line 166), `app/.../drivers/SamsungSoundController.kt` (line 85) |
-| A wall switch's stand-in name "Switch 3" | `app/.../drivers/CasambiSupport.kt` (line 42) |
-| What I heard: engine and outcome words stored with each entry | `app/.../voice/HeardLog.kt` (line 47) |
-| The saved place name meaning "measured here" | `app/.../data/LocationDetector.kt` (line 30) |
-| The percent after a level ("80%"; Spanish writes "80 %") | `app/.../ui/Components.kt` (line 172) |
-| The PIN pad lower-cases a sentence and capitalises its first letter | `app/.../ui/PinPad.kt` (line 184) |
-| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 811), `app/.../drivers/AndroidBleTransport.kt` (lines 125, 161, 174) |
+| Left literal in 0.3, each marked `i18n 0.3: left literal` with its reason: `weatherLine`, `forecastTime`, `weatherAsOf` ("Rain", "yesterday", "as of") | `app/.../ui/HomeScreen.kt` |
+| `onLine` | `app/.../ui/AmbientScreen.kt` |
+| `taughtSummary`, with a hand-made plural | `app/.../ui/TeachWake.kt` |
+| `PersonalWake.summary` | `app/.../voice/wake/PersonalWake.kt` |
+| `RoutineStore.problem` | `app/.../routines/RoutineStore.kt` |
+| `TvRules.samsungAddressProblem` and the Samsung TV sound messages | `app/.../drivers/TvController.kt` (`TvRules`), `app/.../drivers/SamsungSoundController.kt` (`SamsungSoundController`) |
+| A wall switch's stand-in name "Switch 3" | `app/.../drivers/CasambiSupport.kt` (`SwitchPress.from`) |
+| What I heard: engine and outcome words stored with each entry | `app/.../voice/HeardLog.kt` (`HeardLog`) |
+| The saved place name meaning "measured here" | `app/.../data/LocationDetector.kt` (`LocationDetector.HERE`) |
+| The percent after a level ("80%"; Spanish writes "80 %") | `app/.../ui/Components.kt` (`LevelBar`'s `valueText`) |
+| The PIN pad lower-cases a sentence and capitalises its first letter | `app/.../ui/PinPad.kt` (`PinConfirmButton`) |
+| Technical details kept in English on purpose: HTTP statuses, Bluetooth addresses, the diagnostics report | `app/.../models/Models.kt` (line 811), `app/.../drivers/AndroidBleTransport.kt` (`connect`, `find`, `enableNotifications`) |
 | No language row in Settings or the first-run wizard; screens follow the tablet's language, not `HomeConfig.language` | [I18N-PLAN.md](I18N-PLAN.md#remaining-phases) phase 1.2 |
 
 **Voice and speech**
 
 | Gap | Where |
 |---|---|
-| The Android voice fallback is English only: `TabletVoices.of` keeps voices whose language is `en`, `Speaker.applyTabletVoice` falls back to `Locale.US`, and `englishAccent` words every accent as English (with country names in `Locale.UK`) | `app/.../voice/SpokenVoice.kt` (lines 143, 213), `app/.../voice/Speaker.kt` (line 422) |
-| The default wake phrase is not in the pack: `AppSettings.wakePhrase = "hey computer"`, and the suggestions are English | `app/.../data/Settings.kt` (line 63), `ModelCatalog.wakePhraseSuggestions` |
+| The Android voice fallback is English only: `TabletVoices.of` keeps voices whose language is `en`, `Speaker.applyTabletVoice` falls back to `Locale.US`, and `englishAccent` words every accent as English (with country names in `Locale.UK`) | `app/.../voice/SpokenVoice.kt` (`englishAccent`, `TabletVoices.of`), `app/.../voice/Speaker.kt` (`applyTabletVoice`) |
+| The default wake phrase is not in the pack: `AppSettings.wakePhrase = "hey computer"`, and the suggestions are English | `app/.../data/Settings.kt` (`AppSettings.wakePhrase`), `ModelCatalog.wakePhraseSuggestions` |
 | `WakePhraseTokenizer` refuses a phrase with an accent instead of folding it ("señor") | `core/.../WakePhraseTokenizer.kt` |
-| **`isMishear`** recognises the two "say it again" notices by comparing the text with `voice.mishear` and `voice.no_speech` in the current pack. It works in any language as long as those two replies differ from every other notice | `app/.../ui/VoiceFeedback.kt` (line 168) |
+| **`isMishear`** recognises the two "say it again" notices by comparing the text with `voice.mishear` and `voice.no_speech` in the current pack. It works in any language as long as those two replies differ from every other notice | `app/.../ui/VoiceFeedback.kt` (`isMishear`) |
 | The voice cannot listen until the pack's first offline recogniser is installed (`LanguageModels.voiceModels` = wake, VAD, `speech.first()`), even where Android's recogniser works. English's is bundled, so this never shows; a language whose offline model is a download will wait for it | `app/.../models/Models.kt` (`LanguageModels`) |
 
 **Models and the catalog**
@@ -693,17 +703,17 @@ English behaviour must not change (generated training data and `:assistant:eval`
 |---|---|
 | **`ModelCatalogTest` assumes one language**: `assertEquals(ModelCatalog.all, en.all)`, `assertEquals(ModelCatalog.naturalVoices, en.voices)`, `naturalVoices` of size 4 to 6 with URLs starting `vits-piper-en_`, and only `vad` may be `ANY_LANGUAGE`. Each needs rewriting per pack when a second language's models are added | `app/src/test/.../ModelCatalogTest.kt` |
 | A model cannot be shared between two packs except voice detection, so reusing the English wake model for Spanish (§3.1) needs either `WAKE` marked `ANY_LANGUAGE` (and the test relaxed) or a second spec with its own id | `ModelCatalog.WAKE`, `ModelCatalogTest` |
-| The root build reads only English's `nlu=` (`defaultNluModel`), and `ModelUnderstanding.findModelDir` falls back to the default pack's folder | `build.gradle.kts`, `assistant/.../Understanding.kt` (line 98) |
+| The root build reads only English's `nlu=` (`defaultNluModel`), and `ModelUnderstanding.findModelDir` falls back to the default pack's folder | `build.gradle.kts` (`defaultNluModel`), `assistant/.../Understanding.kt` (`ModelUnderstanding.findModelDir`) |
 
 **Training and evaluation tools**
 
 | Gap | Where |
 |---|---|
-| **The held-out matcher keeps only ASCII**: `TrainingData.normalise` and `pattern` use `[^a-z0-9 ]`, so "salón" becomes "sal n" and a Spanish evaluation sentence is not matched. `routineRequests`' `key` drops non-ASCII too. Fold with `Text.fold` and keep `\p{L}`, checking English data stays byte-identical | `llmeval/.../TrainingData.kt` (lines 708, 1454–1459) |
+| **The held-out matcher keeps only ASCII**: `TrainingData.normalise` and `pattern` use `[^a-z0-9 ]`, so "salón" becomes "sal n" and a Spanish evaluation sentence is not matched. `routineRequests`' `key` drops non-ASCII too. Fold with `Text.fold` and keep `\p{L}`, checking English data stays byte-identical | `llmeval/.../TrainingData.kt` (`routineRequests`, `normalise`, `pattern`) |
 | `ReplyData`'s own request lists are English (the talker's reply data) | `llmeval/.../ReplyData.kt` |
 | `finetune/generate_data.sh` does not pass `--language` | `finetune/generate_data.sh` |
-| `talker_data.py` reads the prompts the pack renders (`TALKER_PROMPTS`, written by `llmeval --print-prompts`), but its own checks are English: `DECLINE` (must equal the pack's `lookup.decline`), the `FILLER` phrases and the `GLUE` words of `invented_words` | `finetune/talker_data.py` (lines 29, 63, 71) |
-| `talker_wiki.py` uses the English dump and English Wikipedia's API | `finetune/talker_wiki.py` (lines 18, 38–39) |
+| `talker_data.py` reads the prompts the pack renders (`TALKER_PROMPTS`, written by `llmeval --print-prompts`), but its own checks are English: `DECLINE` (must equal the pack's `lookup.decline`), the `FILLER` phrases and the `GLUE` words of `invented_words` | `finetune/talker_data.py` (`DECLINE`, `FILLER`, `GLUE`) |
+| `talker_wiki.py` uses the English dump and English Wikipedia's API | `finetune/talker_wiki.py` (the module docstring's dump; `API`, `SUMMARY`) |
 | `:assistant:eval` and `:assistant:evalBlind` have no language option: they score in the English pack (replies, value words), whatever `-Pnlu=` points at. `EvalMain` needs a `--language` that calls `Languages.use` | `assistant/build.gradle.kts`, `assistant/.../eval/EvalMain.kt` |
 | `nlu/train.sh` and `nlu/train/` have no language switch, and the export overwrites English's parity fixtures unless `NLU_FIXTURES` is set | `nlu/train.sh`, `nlu/train/generate.py` |
 | The golden prompts are English only; a language's own goldens are worth adding once its models are trained on them | `assistant/src/test/resources/prompts/` |
@@ -713,8 +723,8 @@ English behaviour must not change (generated training data and `:assistant:eval`
 
 | Gap | Where |
 |---|---|
-| **The Wikipedia host is fixed**: `WikipediaSearch.HOST = "en.wikipedia.org"`; the allowlist uses it (`AppGraph`), and the Privacy page names it as a literal. `es.wikipedia.org` serves the same endpoints. It belongs in the pack (`lookup.json`) | `assistant/.../GeneralQuestions.kt` (line 168), `app/.../AppGraph.kt` (line 250), `app/.../ui/SettingsTechnical.kt` (line 70) |
-| **Geocoding asks for English place names** (`language=en`) | `core/.../Info.kt` (line 101) |
+| **The Wikipedia host is fixed**: `WikipediaSearch.HOST = "en.wikipedia.org"`; the allowlist uses it (`AppGraph`), and the Privacy page names it as a literal. `es.wikipedia.org` serves the same endpoints. It belongs in the pack (`lookup.json`) | `assistant/.../GeneralQuestions.kt` (`WikipediaSearch.HOST`), `app/.../AppGraph.kt` (`generalQuestions`), `app/.../ui/SettingsTechnical.kt` (`PrivacyPage`) |
+| **Geocoding asks for English place names** (`language=en`) | `core/.../Info.kt` (`WeatherProvider.geocode`) |
 | The news feed list is by language (`NewsFeeds.ALL`, English and es-ES feeds); a new language adds its feeds there | `core/.../NewsFeeds.kt` |
 
 ---
@@ -775,7 +785,7 @@ speaker reading the screenshots.
 - [ ] `core/src/main/resources/lang/<tag>/` with exactly the seven `PackFile` files, all keys translated
 - [ ] Replies verb-first, short, using the glossary; `lookup.decline` the sentence the talker is trained to say
 - [ ] Value words written folded; tests for the language's numbers, times, durations, days and amounts
-- [ ] `prompts.properties` translated; the fixed labels kept in English in `reply.system`'s examples
+- [ ] `prompts.properties` translated (`command.system` and `chat.system` may stay English); the fixed labels kept in English in `reply.system`'s examples
 - [ ] Tag in `Languages.TAGS`
 - [ ] `values-<lang>/strings_a.xml`, `strings_b.xml`, `strings_c.xml`, `strings.xml` complete (lint `MissingTranslation`)
 - [ ] Screenshots in the language in `docs/ux/<tag>/`, checked for overflow
@@ -790,6 +800,6 @@ speaker reading the screenshots.
 - [ ] Command model, FunctionGemma and talker trained and over their bars (§3); blind set used once and recorded
 - [ ] English unchanged: training data byte-identical, `:assistant:eval` the same, no English screenshot changed
 - [ ] `LanguagePackTest`, `PromptsTest`, `PromptsGoldenTest`, `HardcodedTextTest`, `ModelCatalogTest`, `./gradlew test` pass
-- [ ] The gaps in §5 that the language hits are fixed, with tests
+- [ ] The gaps in §5 that the language hits are fixed, with tests, including the room-icon hints and the Apps page's settings words
 - [ ] On-tablet walk-through in the language ([TESTING.md](TESTING.md)'s, translated) by a native speaker
 - [ ] README: a "Languages" section, the model table's language column, the Wikipedia edition in the privacy text

@@ -69,8 +69,9 @@ Sampling at temperature 0.3 makes runs vary by about ±1–2 points; read single
 - **Built-in:** `assistant/src/main/resources/eval/templates.json` on `SampleHome`, 483 templates → 604 cases. May be
   read and tuned on; held out of every training set.
 - **Dev:** generated homes and wordings (`--generate-dev`, or the dev split of each data version). May be read.
-- **Blind sets 1–4** (`evaluation/blind*/`): scored for decisions only, totals only; each README records its uses
-  ([MODEL-PLAN.md](MODEL-PLAN.md), "How a new model is judged").
+- **Blind sets 1–5** (`evaluation/blind*/`): scored for decisions only, totals only; each README records its uses
+  ([MODEL-PLAN.md](MODEL-PLAN.md), "How a new model is judged"). Set 5 has judged data v6, so the next round needs a
+  sixth ([evaluation/README.md](../evaluation/README.md)).
 - **Command-model sets** in `nlu/data/` (TV names, near names, remarks): see [NLU.md](NLU.md), "Evaluation".
 
 ## The first evaluation: Gemma 4 E2B (24 November 2026)
