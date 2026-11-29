@@ -219,7 +219,12 @@ FunctionGemma file through the app's own engine, with `touch()` and a rename; or
   size and layout, so v4's 0.5 s median is the expectation.
 - **Data v7** (fg-v6's mistakes on the readable sets, "FunctionGemma data v6" below): greetings in a home without
   the routine sometimes run another routine; refused wishes with a colour word ("she'd like the bedroom a warmer
-  white but it's fine as it is") as remarks; "undo" with nothing before it is never a TV key.
+  white but it's fine as it is") as remarks; "undo" with nothing before it is never a TV key. Also the two TV tools
+  built for it (docs/TV.md, "Search on the TV, and what's on it"): `search_tv query=… app=…` ("search Netflix for the
+  bear", app names from `TvAppCatalog.spokenNames`, near misses that stay `open_tv_app` or `control_tv`) and `tv_status`
+  ("what's on the TV", "what's playing", against `home_status` for the lights). They are in the app's registry with
+  `firstCommandData = 7`; a v7 file turns them on with `commandData = 7` in `ModelCatalog.COMMAND_TIER`. The llmeval
+  sandbox's registry needs them added to train and score them.
 - **Decided by the owner (29 Nov): a goodnight runs the matching routine.** When the home has a routine that matches
   (Goodnight, Good morning), a greeting runs it, as the data and the built-in cases already teach. Blind set 5's 14
   bedtime cases expect nothing, although the scorer gives every home those routines, so on that set a bedtime

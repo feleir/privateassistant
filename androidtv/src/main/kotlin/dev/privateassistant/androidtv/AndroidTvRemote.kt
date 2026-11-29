@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
@@ -99,6 +100,7 @@ class AndroidTvRemote(
     private val _currentApp = MutableStateFlow<String?>(null)
     private val _volumeInfo = MutableStateFlow<VolumeInfo?>(null)
     private val _deviceInfo = MutableStateFlow<DeviceInfo?>(null)
+    private val _textFieldsFocused = MutableStateFlow(0L)
 
     /** State of the remote session. */
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
@@ -122,6 +124,15 @@ class AndroidTvRemote(
 
     /** Manufacturer, model and software version; null until connected once. */
     val deviceInfo: StateFlow<DeviceInfo?> = _deviceInfo.asStateFlow()
+
+    /**
+     * How many times the TV has reported a text field taking focus, counted from 0 for the life of this object: a
+     * `remote_ime_show_request` (the TV asks for a keyboard), or a `remote_ime_key_inject` naming a field other than the
+     * one before. To know that a field opened after something was pressed, read it before and wait for a larger value
+     * ([typeIntoSearch]). Needs [AndroidTvConfig.enableIme]. Which of the two messages a given TV sends is for its probe
+     * (docs/TV.md, "Search on the TV").
+     */
+    val textFieldsFocused: StateFlow<Long> = _textFieldsFocused.asStateFlow()
 
     // ---------------------------------------------------------------- certificate
 
@@ -649,8 +660,10 @@ class AndroidTvRemote(
                 msg.remoteImeKeyInject != null -> {
                     val inject = msg.remoteImeKeyInject
                     _currentApp.value = inject.appInfo?.appPackage ?: ""
+                    val field = inject.textFieldStatus?.counterField ?: 0
+                    if (field != 0 && field != imeFieldCounter) _textFieldsFocused.update { it + 1 }
                     imeCounter = inject.appInfo?.counter ?: 0
-                    imeFieldCounter = inject.textFieldStatus?.counterField ?: 0
+                    imeFieldCounter = field
                     hasImeCounter = imeCounter != 0
                     hasImeFieldCounter = imeFieldCounter != 0
                 }
@@ -659,6 +672,7 @@ class AndroidTvRemote(
                         imeFieldCounter = it.counterField
                         hasImeFieldCounter = true
                     }
+                    _textFieldsFocused.update { it + 1 }
                 }
                 msg.remoteImeBatchEdit != null -> {
                     if (!hasImeCounter) imeCounter = msg.remoteImeBatchEdit.imeCounter

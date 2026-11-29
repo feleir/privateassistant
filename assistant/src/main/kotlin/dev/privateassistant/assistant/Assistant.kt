@@ -19,6 +19,7 @@ import dev.privateassistant.core.EntityResolver
 import dev.privateassistant.core.Home
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.SceneTool
+import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.Routine
 import dev.privateassistant.core.RoutineDirectory
 import dev.privateassistant.core.RunRoutineTool
@@ -170,7 +171,18 @@ class Assistant(
      * passes its saved routines; the default, the built-ins, is for the evaluation run and the desktop tools.
      */
     private val routines: () -> List<Routine> = { RoutineDirectory.current },
+    /**
+     * The FunctionGemma training data the language model was trained on (the app: its command tier's file,
+     * ModelSpec.commandData). It is given only the tools that data teaches ([ToolRegistry.specsFor]), so a tool added for a
+     * later round (`search_tv`, `tv_status`: data v7) is never shown to an older file, and its call would not parse.
+     * Read per session, so a new file applies at once. The default gives every tool: the tests and the evaluation's own
+     * tool lists.
+     */
+    private val commandData: () -> Int = { Int.MAX_VALUE },
 ) {
+    /** The tools the language model is given ([commandData]). */
+    private fun modelSpecs() = tools.specsFor(commandData())
+
     /** What the last command did, for follow-ups and undo. */
     private class LastAction(val call: ToolCall, val before: List<Device>, val at: Long)
 
@@ -224,7 +236,7 @@ class Assistant(
      */
     suspend fun warmUp() {
         val engine = llm?.takeIf { it.isAvailable } ?: return
-        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), tools.specs).close()
+        engine.newSession(systemPrompt(home.devices.value, TvApps.promptNames(home.config.value.tvApps)), modelSpecs()).close()
     }
 
     /**
@@ -361,7 +373,7 @@ class Assistant(
         // overlap, and the writer may run on the same model (a fine-tuned command model that also words replies).
         var toWrite: List<Pair<ToolCall, ToolResult>>? = null
         var acknowledged: AssistantReply? = null
-        engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), tools.specs, history).use { session ->
+        engine.newSession(systemPrompt(devices, TvApps.promptNames(home.config.value.tvApps)), modelSpecs(), history).use { session ->
             opened.complete(Unit)
             // What the user said that a light or scene call may refer to: this request and the one before.
             val said = (history.lastOrNull()?.user.orEmpty() + " " + text).trim()
@@ -580,6 +592,8 @@ class Assistant(
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
             // Their sentences are the whole answer, from fixed tables.
             ConvertUnitsTool.NAME, CookingTimeTool.NAME, FoodSafetyTool.NAME,
+            // "Searching the TV for The Bear.": what was done, in full; the results are on the TV's screen.
+            SearchTvTool.NAME,
         )
 
         /** What a request the command model could not place gets when no language model can take it. */

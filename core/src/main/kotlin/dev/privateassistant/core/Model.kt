@@ -95,6 +95,13 @@ sealed interface Command {
     data class SetVolume(val level: Float) : Command
     data class AdjustVolume(val steps: Int) : Command
     data class TypeText(val text: String) : Command
+
+    /**
+     * Search on the TV by typing, over the remote protocol only (docs/TV.md, "Search on the TV"): the SEARCH key, then,
+     * once the TV reports a focused text field, [query] typed into it and Enter. With an app in front that has its own
+     * search, the key may open that one. The driver throws a [CommandException] when no field takes focus in time.
+     */
+    data class SearchTv(val query: String) : Command
 }
 
 enum class DriverStatus { NOT_CONFIGURED, CONNECTING, CONNECTED, DISCONNECTED, ERROR }
