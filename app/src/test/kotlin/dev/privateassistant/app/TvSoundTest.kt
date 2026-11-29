@@ -1,12 +1,15 @@
 package dev.privateassistant.app
 
 import dev.privateassistant.androidtv.VolumeInfo
+import dev.privateassistant.app.data.FileKeyValueStore
+import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.app.drivers.DuckBox
 import dev.privateassistant.app.drivers.SoundOp
 import dev.privateassistant.app.drivers.SoundTarget
 import dev.privateassistant.app.drivers.SoundUnavailable
 import dev.privateassistant.app.drivers.TvDuck
 import dev.privateassistant.app.drivers.TvDuckMemory
+import dev.privateassistant.app.drivers.TvDuckStore
 import dev.privateassistant.app.drivers.TvSoundRouter
 import dev.privateassistant.core.CommandException
 import kotlinx.coroutines.CompletableDeferred
@@ -18,14 +21,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** Ducking on the box's own volume, and where "TV volume" goes. */
 class TvSoundTest {
@@ -60,6 +67,8 @@ class TvSoundTest {
             muted = !muted
         }
     }
+
+    @get:Rule val tmp = TemporaryFolder()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var memory: TvDuckMemory? = null
@@ -246,6 +255,72 @@ class TvSoundTest {
         duck.exclusive { box.level += 1 }
         restore.join()
         assertEquals(16, box.level)
+    }
+
+    // ------------------------------------------------------------ where the memory is kept
+
+    private fun settingsFile() = File(tmp.root, "settings.json")
+    private fun drivers() = FileKeyValueStore(File(tmp.root, "drivers"))
+
+    /** A duck and its restore write the drivers' store only: the settings, and everything watching them, stay still. */
+    @Test
+    fun duckingNoLongerTouchesTheSettings() = test {
+        val settings = SettingsStore(settingsFile(), warn = {})
+        settings.update { it.copy(tvName = "Living room") }
+        val before = settings.value
+        val written = settingsFile().readText()
+        val store = TvDuckStore(drivers(), settings)
+        val box = FakeBox(level = 15)
+        val duck = TvDuck(scope, { box }, load = store::load, save = store::save)
+        duck.set(true).join()
+        assertEquals(TvDuckMemory(before = 15, loweredTo = 9, settled = true), store.load())
+        duck.set(false).join()
+        assertEquals(15, box.level)
+        assertNull(store.load())
+        assertSame("no new settings value was emitted", before, settings.value)
+        assertEquals(written, settingsFile().readText())
+        assertFalse("the settings were not saved again", File(tmp.root, "settings.json.bak").exists())
+    }
+
+    /** What a crash mid-duck leaves is read back after the restart, from the drivers' store. */
+    @Test
+    fun theMemorySurvivesARestart() {
+        val settings = SettingsStore(settingsFile(), warn = {})
+        TvDuckStore(drivers(), settings).save(TvDuckMemory(before = 12, loweredTo = 7, settled = false))
+        assertEquals(TvDuckMemory(before = 12, loweredTo = 7, settled = false), TvDuckStore(drivers(), settings).load())
+        TvDuckStore(drivers(), settings).save(null)
+        assertNull(TvDuckStore(drivers(), settings).load())
+        assertFalse(settingsFile().exists())
+    }
+
+    /** A duck an older version kept in settings is moved to the drivers' store once, and cleared from settings. */
+    @Test
+    fun aDuckKeptInSettingsByAnOlderVersionIsMovedOnce() {
+        val old = TvDuckMemory(before = 15, loweredTo = 9, settled = true)
+        SettingsStore(settingsFile(), warn = {}).update { it.copy(tvDuck = old) }
+        val settings = SettingsStore(settingsFile(), warn = {})
+        val store = TvDuckStore(drivers(), settings)
+        assertEquals(old, store.load())
+        assertNull(settings.value.tvDuck)
+        assertNull(SettingsStore(settingsFile(), warn = {}).value.tvDuck)
+        assertEquals(old, TvDuckStore(drivers(), SettingsStore(settingsFile(), warn = {})).load())
+    }
+
+    /** Forgetting the TV clears what is kept. */
+    @Test
+    fun clearingRemovesTheEntry() {
+        val store = TvDuckStore(drivers(), SettingsStore(settingsFile(), warn = {}))
+        store.save(TvDuckMemory(muted = true))
+        store.save(null)
+        assertNull(drivers().get(TvDuckStore.KEY))
+    }
+
+    @Test
+    fun aDamagedEntryReadsAsNothingDucked() {
+        drivers().put(TvDuckStore.KEY, "{not json")
+        val logged = CopyOnWriteArrayList<String>()
+        assertNull(TvDuckStore(drivers(), SettingsStore(settingsFile(), warn = {}), log = { m, _ -> logged += m }).load())
+        assertEquals(1, logged.size)
     }
 
     // ------------------------------------------------------------ routing

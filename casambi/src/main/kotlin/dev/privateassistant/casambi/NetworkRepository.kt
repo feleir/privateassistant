@@ -106,7 +106,8 @@ internal class NetworkRepository(
                 offline = true
             }
         }
-        id!!
+        // Every way through the block above without an id has thrown.
+        val networkId = checkNotNull(id)
 
         // --- session ---
         var session = loadSession(uuid)
@@ -117,12 +118,12 @@ internal class NetworkRepository(
                     put("password", password)
                     put("deviceName", config.deviceName)
                 }.toString()
-                val res = http.execute(CasambiHttpRequest("POST", "$API/network/$id/session", jsonBody = body))
+                val res = http.execute(CasambiHttpRequest("POST", "$API/network/$networkId/session", jsonBody = body))
                 if (res.status == 200) {
                     val o = parseObject(res.body) ?: throw CloudAuthenticationException(200, "Login returned no session.")
                     session = CloudSession(
                         session = o.string("session") ?: throw CloudAuthenticationException(200, "Login returned no session."),
-                        network = o.string("network") ?: id,
+                        network = o.string("network") ?: networkId,
                         manager = o.boolean("manager") ?: false,
                         keyId = o.int("keyID") ?: 0,
                         expires = o.long("expires") ?: 0L,
@@ -152,7 +153,7 @@ internal class NetworkRepository(
         if (!offline) {
             val s = session ?: throw CloudAuthenticationException(0, "Not authenticated!")
             try {
-                val url = "$API/network/$id/"
+                val url = "$API/network/$networkId/"
                 val headers = mapOf("X-Casambi-Session" to s.session)
                 val payload = buildJsonObject {
                     put("formatVersion", 1)
@@ -191,7 +192,7 @@ internal class NetworkRepository(
             }
         }
 
-        return parseNetwork(uuid, id, network ?: throw NetworkUpdateException("Network configuration missing."), offline)
+        return parseNetwork(uuid, networkId, network ?: throw NetworkUpdateException("Network configuration missing."), offline)
     }
 
     private suspend fun parseNetwork(uuid: String, id: String, root: JsonObject, offline: Boolean): LoadedNetwork {

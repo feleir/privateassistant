@@ -1,18 +1,21 @@
 package dev.privateassistant.app.drivers
 
 import dev.privateassistant.androidtv.VolumeInfo
+import dev.privateassistant.app.data.FileKeyValueStore
+import dev.privateassistant.app.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * Where listening left the box's volume, kept in settings until it is restored, so a crash or restart mid-duck
+ * Where listening left the box's volume, kept in [TvDuckStore] until it is restored, so a crash or restart mid-duck
  * restores it on the next connect ([TvDuck.resume]).
  */
 @Serializable
@@ -26,6 +29,63 @@ data class TvDuckMemory(
     /** Ducked with the mute key, because the level was not usable. */
     val muted: Boolean = false,
 )
+
+/**
+ * Where [TvDuck] keeps its [TvDuckMemory]: the drivers' store (`files/drivers/tv-duck`), not the settings, so a duck
+ * or a restore neither rewrites the settings file nor wakes everything that watches the settings. A duck an older
+ * version left in the settings ([dev.privateassistant.app.data.AppSettings.tvDuck]) is moved here once, when this is made.
+ *
+ * Like [SettingsStore.update], a write that fails keeps the in-memory value and is logged; the next change tries again.
+ */
+class TvDuckStore(
+    private val store: FileKeyValueStore,
+    settings: SettingsStore,
+    private val log: (String, Throwable?) -> Unit = { _, _ -> },
+) {
+    @Volatile private var memory: TvDuckMemory? = read()
+
+    init {
+        settings.value.tvDuck?.let { old ->
+            if (memory == null) save(old)
+            settings.update { it.copy(tvDuck = null) }
+        }
+    }
+
+    fun load(): TvDuckMemory? = memory
+
+    @Synchronized
+    fun save(m: TvDuckMemory?) {
+        if (m == memory) return
+        memory = m
+        try {
+            store.put(KEY, m?.let { json.encodeToString(TvDuckMemory.serializer(), it) })
+        } catch (e: IOException) {
+            log("The TV's volume from before listening could not be saved (${e.javaClass.name})", null)
+        }
+    }
+
+    private fun read(): TvDuckMemory? {
+        val text = try {
+            store.get(KEY)
+        } catch (e: IOException) {
+            log("The TV's volume from before listening could not be read (${e.javaClass.name})", null)
+            null
+        } ?: return null
+        return try {
+            json.decodeFromString(TvDuckMemory.serializer(), text)
+        } catch (e: IllegalArgumentException) {
+            // SerializationException is one; a damaged entry means nothing to restore, as no entry does.
+            log("The TV's volume from before listening was damaged (${e.javaClass.name})", null)
+            null
+        }
+    }
+
+    companion object {
+        /** The entry's key in the drivers' store. */
+        const val KEY = "tv-duck"
+        private val json = Json { ignoreUnknownKeys = true }
+    }
+}
 
 /** The box as ducking sees it: its own music volume over the remote protocol. */
 interface DuckBox {
@@ -48,7 +108,7 @@ class TvDuck(
     private val load: () -> TvDuckMemory?,
     private val save: (TvDuckMemory?) -> Unit,
     private val log: (String, Throwable?) -> Unit = { _, _ -> },
-    /** Where the work runs: it writes settings, so not the main thread in the app. */
+    /** Where the work runs: it writes a file ([TvDuckStore]), so not the main thread in the app. */
     private val context: CoroutineContext = EmptyCoroutineContext,
 ) {
     private val lock = Mutex()

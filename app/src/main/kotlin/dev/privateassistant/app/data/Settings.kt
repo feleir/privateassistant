@@ -35,8 +35,9 @@ data class AppSettings(
     /** True once the TV has allowed this tablet's debugging key; until then the link opens only when Connect is pressed. */
     val tvPlaybackLinkApproved: Boolean = false,
     /**
-     * Where listening left the box's volume until it is put back ([dev.privateassistant.app.drivers.TvDuck]), so a
-     * crash or restart mid-duck restores it on the next connect. Null when nothing is ducked.
+     * Only read, to move it: where listening left the box's volume, as older versions kept it here. It now lives in the
+     * drivers' store ([dev.privateassistant.app.drivers.TvDuckStore]), which moves a value found here once and sets
+     * this back to null. Kept so a duck left by an older version is still restored after the update.
      */
     val tvDuck: dev.privateassistant.app.drivers.TvDuckMemory? = null,
     /**

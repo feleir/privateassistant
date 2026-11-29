@@ -20,6 +20,7 @@ import dev.privateassistant.androidtv.playback.PlaybackLink
 import dev.privateassistant.androidtv.playback.PlaybackLinkStatus
 import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.R
+import dev.privateassistant.app.data.FileKeyValueStore
 import dev.privateassistant.app.data.SettingsStore
 import dev.privateassistant.core.Playback
 import dev.privateassistant.core.Capability
@@ -242,6 +243,7 @@ object TvRules {
 class TvController(
     private val context: Context,
     private val settings: SettingsStore,
+    driverStore: FileKeyValueStore,
     private val scope: CoroutineScope,
 ) : DeviceDriver {
     override val id = "androidtv"
@@ -264,12 +266,18 @@ class TvController(
     private var pairingServiceName: String? = null
     private var discovery: NsdManager.DiscoveryListener? = null
 
+    /** Where the volume from before listening is kept until it is put back: the drivers' store, not the settings. */
+    private val duckMemory = TvDuckStore(driverStore, settings, log = { message, e -> Log.w(TAG, message, e) })
+
+    /** True while the box's volume is lowered for listening, or a restore waits for the box (the diagnostics report). */
+    val ducked: Boolean get() = duckMemory.load() != null
+
     /** Listening lowers the box's own volume and puts it back (TvDuck, docs/TV.md "Ducking"). */
     private val duck = TvDuck(
         scope,
         box = ::duckBox,
-        load = { settings.value.tvDuck },
-        save = { m -> settings.update { if (it.tvDuck == m) it else it.copy(tvDuck = m) } },
+        load = duckMemory::load,
+        save = duckMemory::save,
         log = { message, e -> Log.w(TAG, message, e) },
         context = kotlinx.coroutines.Dispatchers.IO,
     )
@@ -350,7 +358,7 @@ class TvController(
             return
         }
         stopSession()
-        val r = AndroidTvRemote(host, certificates, clientName = "Home tablet")
+        val r = AndroidTvRemote(host, certificates, clientName = CLIENT_NAME)
         remote = r
         val name = s.tvName ?: context.getString(R.string.tvcontroller_default_name)
         session = scope.launch {
@@ -533,7 +541,8 @@ class TvController(
     fun forget() {
         stopSession()
         // Another TV paired later has not allowed this tablet's key: the link waits for Connect again.
-        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false, tvDuck = null) }
+        settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false) }
+        duckMemory.save(null)
         _error.value = null
         _linkStatus.value = PlaybackLinkStatus.OFF
         _devices.value = emptyList()
@@ -543,7 +552,7 @@ class TvController(
     /** Asks the TV to show a pairing code. Returns an error message, or null on success. */
     suspend fun startPairing(host: String, name: String?): String? {
         cancelPairing()
-        val r = AndroidTvRemote(host, certificates, clientName = "Home tablet")
+        val r = AndroidTvRemote(host, certificates, clientName = CLIENT_NAME)
         return try {
             r.startPairing()
             // Only now does a client certificate exist on a first pairing; the TV's name comes from its certificate.

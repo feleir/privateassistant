@@ -49,7 +49,9 @@ enum class CasambiConnectionState {
  * @property maxProtocolVersion if set, [CasambiClient.setup] / [CasambiClient.loadCached] refuse
  *   networks whose cloud `protocolVersion` is higher with [UnsupportedProtocolVersionException].
  *   The reference only logs a warning above version 11, hence the default of `null`.
- * @property logger optional sink for debug messages (never contains key material).
+ * @property logger optional sink for debug messages (never contains key material). Some carry a BLE exception's text
+ *   (`$e`); that text comes from the Bluetooth stack and the transport (GATT status, addresses, characteristic UUIDs)
+ *   and carries no user text: no names, passwords or session data.
  */
 class CasambiConfig(
     val deviceName: String = "Casambi BT Python",
@@ -341,8 +343,8 @@ class CasambiClient(
 
     /** Turns the target on, restoring its last level. */
     suspend fun turnOn(target: CasambiTarget) = send(
-        evolution = { operation(OpCode.SetLevel, target, byteArrayOf(0xFF.toByte(), 0x05)) },
-        classic = { it.forTarget(target, ClassicOrdinal.UNIT_LEVEL, ClassicOrdinal.GROUP_LEVEL, ClassicOrdinal.ALL_LEVEL, byteArrayOf(0xFF.toByte(), 0x01, 0x00, 0x00, 0x01)) },
+        evolution = { operation(OpCode.SetLevel, target, EVOLUTION_RESTORE_LEVEL) },
+        classic = { it.forTarget(target, ClassicOrdinal.UNIT_LEVEL, ClassicOrdinal.GROUP_LEVEL, ClassicOrdinal.ALL_LEVEL, CLASSIC_RESTORE_LEVEL) },
     )
 
     /** Turns the target off (level 0). */
@@ -495,6 +497,14 @@ class CasambiClient(
     private fun networkUuid(address: String): String {
         val mac = CasambiAdvertisementParser.normalizeMac(address) ?: throw IllegalArgumentException("Not a Bluetooth MAC address: $address")
         return mac.replace(":", "").lowercase()
+    }
+
+    private companion object {
+        // Both only read (copied into each packet), never changed.
+        /** Evolution SetLevel payload for "on at the last level": level 0xFF, flags 0x05, as the reference sends it. */
+        val EVOLUTION_RESTORE_LEVEL = byteArrayOf(0xFF.toByte(), 0x05)
+        /** Classic's level command for the same request: level 0xFF and the four bytes the reference sends with it. */
+        val CLASSIC_RESTORE_LEVEL = byteArrayOf(0xFF.toByte(), 0x01, 0x00, 0x00, 0x01)
     }
 
     // ------------------------------------------------------------------ one BLE connection

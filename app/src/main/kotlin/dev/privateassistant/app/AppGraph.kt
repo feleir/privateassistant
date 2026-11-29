@@ -177,7 +177,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
-    val tv = TvController(context, settings, scope)
+    val tv = TvController(context, settings, driverStore, scope)
 
     /** What the play/pause buttons show right after a tap, until the TV reports (docs/TV.md). */
     val tvGuess = PlaybackGuess(scope, home.devices.map { all -> all.firstOrNull { it.kind == DeviceKind.TV }?.state?.playback })
