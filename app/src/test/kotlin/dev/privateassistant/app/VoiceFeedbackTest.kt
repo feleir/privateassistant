@@ -12,6 +12,7 @@ import dev.privateassistant.app.ui.preparingProgress
 import dev.privateassistant.app.ui.subline
 import dev.privateassistant.app.ui.voiceViewOf
 import dev.privateassistant.app.voice.VoiceDone
+import dev.privateassistant.app.voice.VoiceNotice
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.assistant.AssistantReply
@@ -48,19 +49,19 @@ class VoiceFeedbackTest {
         assertEquals(VoiceStage.DONE, voiceViewOf(VoiceUiState(phase = VoicePhase.SPEAKING, reply = "Kitchen off.", done = VoiceDone(VoiceDone.Kind.LIGHTS, "kitchen", false)))?.stage)
         // The answer stays after the tablet has finished saying it, until it is cleared.
         assertEquals(VoiceStage.ANSWER, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, reply = "Ten past six."))?.stage)
-        assertEquals(VoiceStage.MISSED, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again."))?.stage)
-        assertEquals(VoiceStage.MISSED, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "I didn't hear anything."))?.stage)
-        assertEquals(VoiceStage.PROBLEM, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Something went wrong. Try again."))?.stage)
+        assertEquals(VoiceStage.MISSED, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Didn't catch that. Say it again.", VoiceNotice.Kind.MISHEAR)))?.stage)
+        assertEquals(VoiceStage.MISSED, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("I didn't hear anything.", VoiceNotice.Kind.NO_SPEECH)))?.stage)
+        assertEquals(VoiceStage.PROBLEM, voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Something went wrong. Try again.", VoiceNotice.Kind.FAILURE)))?.stage)
         // Listening again after a mishear keeps the notice as a hint, not as the state.
-        assertEquals(VoiceStage.LISTENING, voiceViewOf(VoiceUiState(phase = VoicePhase.LISTENING, notice = "Didn't catch that. Say it again."))?.stage)
+        assertEquals(VoiceStage.LISTENING, voiceViewOf(VoiceUiState(phase = VoicePhase.LISTENING, notice = VoiceNotice("Didn't catch that. Say it again.", VoiceNotice.Kind.MISHEAR)))?.stage)
     }
 
     @Test
     fun theWordsSayWhatToDo() {
-        val missed = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again."))!!
+        val missed = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Didn't catch that. Say it again.", VoiceNotice.Kind.MISHEAR)))!!
         assertEquals("Didn't catch that", headline(context, missed))
         assertTrue(subline(context, missed, "hey computer")!!.startsWith("Say it again."))
-        val problem = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = "Voice isn't available right now."))!!
+        val problem = voiceViewOf(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Voice isn't available right now.", VoiceNotice.Kind.FAILURE)))!!
         assertTrue(subline(context, problem, "hey computer")!!.contains("Hey computer"))
     }
 

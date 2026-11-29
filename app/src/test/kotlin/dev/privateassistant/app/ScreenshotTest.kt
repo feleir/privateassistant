@@ -34,6 +34,7 @@ import dev.privateassistant.app.ui.AppRoot
 import dev.privateassistant.app.ui.HomeTheme
 import dev.privateassistant.app.ui.LockGate
 import dev.privateassistant.app.ui.LockState
+import dev.privateassistant.app.voice.VoiceNotice
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.app.voice.VoiceUiState
 import dev.privateassistant.core.Capability
@@ -287,7 +288,7 @@ class ScreenshotTest {
         graph.sendToLights("casambi:unit:1", Command.SetPower(false), setOf("casambi:unit:1"), "Kitchen Island")
         graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.SPEAKING, heard = "turn off the kitchen", reply = "Kitchen off.", micActive = true))
         shot("08-assistant-answer")
-        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = "Didn't catch that. Say it again.", micActive = true))
+        graph.voice.showForPreview(VoiceUiState(phase = VoicePhase.IDLE, notice = VoiceNotice("Didn't catch that. Say it again.", VoiceNotice.Kind.MISHEAR), micActive = true))
         shot("09-assistant-didnt-catch")
     }
 

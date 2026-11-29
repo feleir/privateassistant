@@ -2,6 +2,7 @@ package dev.privateassistant.app
 
 import androidx.test.core.app.ApplicationProvider
 import dev.privateassistant.app.voice.VoiceController
+import dev.privateassistant.app.voice.VoiceNotice
 import dev.privateassistant.app.voice.VoicePhase
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.core.i18n.Say
@@ -60,7 +61,7 @@ class QuietTurnsTest {
         val voice = voice { throw IllegalStateException("boom") }
         voice.submitText("what does al dente mean", speak = true)
         withTimeout(5_000) { voice.state.first { it.notice != null && it.phase != VoicePhase.THINKING && it.phase != VoicePhase.SPEAKING } }
-        assertEquals(Say.Voice.wentWrong(), voice.state.value.notice)
+        assertEquals(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE), voice.state.value.notice)
         assertEquals(listOf(Say.Voice.wentWrong()), said.toList())
     }
 
@@ -71,7 +72,7 @@ class QuietTurnsTest {
         voice.submitText("what does al dente mean", speak = true)
         withTimeout(5_000) { voice.state.first { it.notice != null } }
         withTimeout(5_000) { voice.state.first { it.phase != VoicePhase.THINKING && it.phase != VoicePhase.SPEAKING } }
-        assertEquals(Say.Voice.wentWrong(), voice.state.value.notice)
+        assertEquals(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE), voice.state.value.notice)
         assertEquals(listOf(Say.Voice.wentWrong()), said.toList())
     }
 
@@ -81,7 +82,7 @@ class QuietTurnsTest {
         val voice = voice { AssistantReply("  ", AssistantReply.Route.MODEL) }
         voice.submitText("what does al dente mean", speak = true)
         withTimeout(5_000) { voice.state.first { it.notice != null } }
-        assertEquals(Say.Voice.wentWrong(), voice.state.value.notice)
+        assertEquals(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE), voice.state.value.notice)
         assertEquals(listOf(Say.Voice.wentWrong()), said.toList())
 
         // Typed: shown, not said.
@@ -89,7 +90,7 @@ class QuietTurnsTest {
         val typed = voice { AssistantReply("", AssistantReply.Route.MODEL) }
         typed.submitText("what does al dente mean")
         withTimeout(5_000) { typed.state.first { it.notice != null } }
-        assertEquals(Say.Voice.wentWrong(), typed.state.value.notice)
+        assertEquals(VoiceNotice(Say.Voice.wentWrong(), VoiceNotice.Kind.FAILURE), typed.state.value.notice)
         assertEquals(emptyList<String>(), said.toList())
     }
 
