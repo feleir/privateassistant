@@ -1,6 +1,7 @@
 package dev.privateassistant.core
 
 import dev.privateassistant.core.i18n.Say
+import dev.privateassistant.core.i18n.Words
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,10 +109,13 @@ class ListBook(private val store: TextStore? = null) {
         const val TODO = "todo"
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** "to-do", "todo list", "tasks" → [TODO]; anything else is the shopping list. */
+        /** The words of the language pack's `values.json` `slots` table ([Words]): list names, joins, articles, plurals. */
+        private val slots get() = Words.current.values.slots
+
+        /** "to-do", "todo list", "tasks" → [TODO] (the pack's `todo_lists`); anything else is the shopping list. */
         fun listKey(name: String?): String {
             val n = name?.let(Text::fold)?.replace(Regex("[^\\p{L}]"), "") ?: return SHOPPING
-            return if (n.startsWith("todo") || n.startsWith("task") || n.startsWith("jobs") || n.startsWith("chores")) TODO else SHOPPING
+            return if (slots.todoLists.any { n.startsWith(it) }) TODO else SHOPPING
         }
 
         fun spokenName(list: String): String = if (list == TODO) Say.ShoppingLists.todo() else Say.ShoppingLists.shopping()
@@ -121,26 +125,22 @@ class ListBook(private val store: TextStore? = null) {
          * ("call the plumber and the electrician") is kept whole.
          */
         fun splitItems(text: String, list: String): List<String> {
-            val parts = if (list == TODO) listOf(text) else text.split(Regex(",|;|\\band\\b|\\bplus\\b|&"))
+            val parts = if (list == TODO) listOf(text) else text.split(Regex(",|;|\\b(?:${Words.alternatives(slots.itemJoins)})\\b|&"))
             return parts.map { clean(it) }.filter { it.isNotEmpty() }
         }
 
+        /** Single spaces, and one of the pack's `item_articles` dropped from the start. */
         private fun clean(s: String): String =
-            s.trim().replace(Regex("\\s+"), " ").replace(Regex("^(?:some|a|an|the|more|also)\\s+", RegexOption.IGNORE_CASE), "").trim()
+            s.trim().replace(Regex("\\s+"), " ").replace(Regex("^(?:${Words.alternatives(slots.itemArticles)})\\s+", RegexOption.IGNORE_CASE), "").trim()
 
-        /** Same item, ignoring case, articles and a plural s: "Eggs" matches "an egg". */
+        /** Same item, ignoring case, articles and a plural (the pack's `item_plurals`): "Eggs" matches "an egg". */
         fun same(a: String, b: String): Boolean = key(a) == key(b)
 
-        private fun key(s: String): String =
-            clean(Text.fold(s)).replace(Regex("[^\\p{L}0-9 ]"), "").split(' ').filter { it.isNotEmpty() }
-                .joinToString(" ") { w ->
-                    when {
-                        w.length > 4 && w.endsWith("ies") -> w.dropLast(3) + "y"
-                        w.length > 3 && w.endsWith("oes") -> w.dropLast(2)
-                        w.length > 2 && w.endsWith("s") && !w.endsWith("ss") -> w.dropLast(1)
-                        else -> w
-                    }
-                }
+        private fun key(s: String): String {
+            val plurals = slots.itemPluralRules
+            return clean(Text.fold(s)).replace(Regex("[^\\p{L}0-9 ]"), "").split(' ').filter { it.isNotEmpty() }
+                .joinToString(" ") { w -> plurals.firstOrNull { (pattern, _) -> pattern.matches(w) }?.let { (pattern, to) -> pattern.replace(w, to) } ?: w }
+        }
 
         fun display(text: String): String = text.replaceFirstChar { it.titlecase(Locale.ROOT) }
     }

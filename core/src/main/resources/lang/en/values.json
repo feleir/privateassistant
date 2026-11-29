@@ -120,6 +120,21 @@
     "color_fillers": ["the", "colour", "color"],
     "list_fillers": ["the", "my", "our", "list"],
     "shopping_lists": ["shopping", "grocery", "groceries", "shop", "shops", "food", "supermarket"],
+    "todo_lists": ["todo", "task", "jobs", "chores"],
+    "item_joins": ["and", "plus"],
+    "item_articles": ["some", "a", "an", "the", "more", "also"],
+    "item_plurals": [["^(.{2,})ies$", "$1y"], ["^(.+o)es$", "$1"], ["^(.+[^s])s$", "$1"]],
+    "colors": {
+      "red": "red", "green": "green", "blue": "blue", "yellow": "yellow", "orange": "orange", "purple": "purple",
+      "violet": "purple", "pink": "pink", "magenta": "magenta", "cyan": "cyan", "turquoise": "turquoise", "teal": "teal",
+      "white": "white", "amber": "amber", "lime": "lime", "gold": "gold"
+    },
+    "whites": {
+      "candle": "candle", "warm": "warm", "warm white": "warm", "soft white": "soft", "neutral": "neutral",
+      "neutral white": "neutral", "cool": "cool", "cool white": "cool", "cold": "cold", "cold white": "cold",
+      "daylight": "daylight"
+    },
+    "white": ["white"],
     "repeating": ["every", "daily"],
     "repeating_prefixes": ["week"]
   },
@@ -132,7 +147,11 @@
     "tv": ["tv", "the tv", "television", "the television", "telly", "the telly", "mi box", "the mi box", "box", "tv box", "the tv box"],
     "light": ["light", "lamp"],
     "determiners": ["the", "my", "our"],
-    "plural_endings": ["lights"]
+    "plural_endings": ["lights"],
+    "routine_filler": ["the", "my", "our", "routine"],
+    "routine_before": ["the"],
+    "routine_after": ["routine"],
+    "tv_app_filler": ["the", "a", "an", "my", "app", "application", "please"]
   },
   "kitchen": {
     "units": {
@@ -261,6 +280,7 @@
   "reminders": {
     "swap": {"my": "your", "me": "you", "i": "you", "mine": "yours", "myself": "yourself"},
     "stop": ["the", "a", "an", "to", "my", "me", "about", "reminder", "for", "of", "your"],
-    "lead_ins": ["to", "that", "about", "i need to", "i have to", "i should"]
+    "lead_ins": ["to", "that", "about", "i need to", "i have to", "i should"],
+    "generic_alarm_labels": ["alarm", "wake up", "wake-up"]
   }
 }

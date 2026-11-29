@@ -133,8 +133,8 @@ object SlotValues {
             .map { slots.comparatives[it] ?: it }
         if (t.isEmpty()) return null
         val key = t.joinToString(" ")
-        // "white" is the word Colors' white tones end in ("warm white"); the colour names are Colors', in English.
-        val kelvin = Colors.whites[key] ?: Colors.whites[t.filterNot { it == "white" }.joinToString(" ")] ?: return null
+        // A tone may be said with the pack's word for white ("candle white"), which its own words may lack.
+        val kelvin = Colors.kelvinOf(key) ?: Colors.kelvinOf(t.filterNot { it in slots.white }.joinToString(" ")) ?: return null
         return when {
             kelvin <= 3200 -> "warm"
             kelvin <= 4400 -> "neutral"
@@ -146,7 +146,7 @@ object SlotValues {
     /** A colour the lights tool knows, or null. */
     fun color(text: String): String? {
         val fillers = slots.colorFillers
-        return words(text).filterNot { it in fillers }.joinToString(" ").takeIf { it in Colors.named }
+        return words(text).filterNot { it in fillers }.joinToString(" ").takeIf { Colors.rgbOf(it) != null }
     }
 
     /** "today" or "tomorrow"; null for any other day, which the weather tool cannot give. */

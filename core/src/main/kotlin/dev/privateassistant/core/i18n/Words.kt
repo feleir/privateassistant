@@ -266,11 +266,39 @@ class SlotWords(
     val listFillers: List<String>,
     /** Names of the shopping list ("groceries"); "list" alone is the shopping list too. */
     val shoppingLists: List<String>,
+    /**
+     * How the to-do list's names start, folded and with only their letters ("todo" for "To-do list", "task" for
+     * "tasks"); a list name starting with none of them is the shopping list (`ListBook.listKey`).
+     */
+    val todoLists: List<String>,
+    /** Words between two shopping-list items, which split them: "eggs and milk" (`ListBook.splitItems`). */
+    val itemJoins: List<String>,
+    /** One of these is dropped from the start of a list item, case-blind: "some milk" is "milk" (`ListBook`). */
+    val itemArticles: List<String>,
+    /**
+     * How a word of a list item is made singular, so "Tomatoes" matches "a tomato" (`ListBook.same`): `[pattern,
+     * replacement]` pairs, a Java regular expression matched against the whole word and its replacement (`$1` is its
+     * first group), tried in order; the first that matches is used, and a word none matches is kept.
+     */
+    val itemPlurals: List<List<String>>,
+    /** Each colour's word and its key (`Colors.rgb`): "violet" purple. Words are lower case. */
+    val colors: Map<String, String>,
+    /** Each white tone's word and its key (`Colors.kelvin`): "warm white" warm, "candle" candle. Words are lower case. */
+    val whites: Map<String, String>,
+    /** The word a white tone may end in ("warm white"): a tone not found with it is looked up without it (`SlotValues`). */
+    val white: List<String>,
     /** Days that repeat, which no single day can stand for: "every", "daily". */
     val repeating: List<String>,
     /** The start of a word that repeats or is too vague for a day: "week" ("weekdays", "next week"). */
     val repeatingPrefixes: List<String>,
-)
+) {
+    init {
+        require(itemPlurals.all { it.size == 2 }) { "slots.item_plurals: each rule is [pattern, replacement]" }
+    }
+
+    /** [itemPlurals] as regular expressions, in order. */
+    val itemPluralRules: List<Pair<Regex, String>> by lazy { itemPlurals.map { (pattern, to) -> Regex(pattern) to to } }
+}
 
 /** Matching spoken names to the home's lights, scenes and TVs (`EntityResolver`, `LightsTool`). */
 @Serializable
@@ -293,6 +321,14 @@ class NameWords(
     val determiners: List<String>,
     /** A light's label ending in one of these is plural in a reply: "All lights are already on." */
     val pluralEndings: List<String>,
+    /** Not part of a routine's name when it is said with only some of its words: "the", "routine" (`RoutineDirectory`). */
+    val routineFiller: List<String>,
+    /** Said before a routine's name: the first of these that starts the name as said, with a space after it, is dropped ("the"). */
+    val routineBefore: List<String>,
+    /** Said after a routine's name: the first of these that ends the name as said, with a space before it, is dropped ("routine"). */
+    val routineAfter: List<String>,
+    /** Not part of a TV app's name: "the", "app", "please" (`TvApps.words`). */
+    val tvAppFiller: List<String>,
 )
 
 /** The kitchen tools' words (`KitchenUnits`, `Ingredients`, `Amounts`, `CookingTimes`, `FoodSafety`). */
@@ -314,7 +350,7 @@ class KitchenWords(
     val safetyQuestions: Map<String, String>,
 )
 
-/** Reminders (`ReminderTool`). */
+/** Reminders (`ReminderTool`) and alarms (`AlarmTool`). */
 @Serializable
 class ReminderWords(
     /** Words said back from the listener's side: "call my mum" is "call your mum". */
@@ -323,6 +359,8 @@ class ReminderWords(
     val stop: List<String>,
     /** Words before what to be reminded of, dropped: "to", "i need to". */
     val leadIns: List<String>,
+    /** An alarm label that only says it is an alarm ("wake up"): the alarm is set without a label. Lower case. */
+    val genericAlarmLabels: List<String>,
 )
 
 // ---- guards.json -----------------------------------------------------------------------------------------------

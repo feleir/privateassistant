@@ -77,7 +77,7 @@ fails on any other file, so a README or notes file cannot live there.
 |---|---|---|
 | `pack.properties` | `LanguagePack.load` | Identity, models, command-model folder |
 | `replies.properties` | `Replies`, through the typed keys in `Say` | Every sentence the tools, the assistant and the voice loop say, and the texts core builds for a screen (544 keys) |
-| `values.json` | `Words.values` | Number, clock, duration, day and date words, slot values, name fillers, kitchen aliases, the reminders' "my" → "your" |
+| `values.json` | `Words.values` | Number, clock, duration, day and date words, slot values, list-item and colour words, name fillers (lights, scenes, routines, TV apps), kitchen aliases, the reminders' "my" → "your", the alarm labels that are no label |
 | `guards.json` | `Words.guards` | `ReplyGuard`'s, `LookupGuard`'s and `ActionVeto`'s words |
 | `lookup.json` | `Words.lookup` | The lookup ranking's function words and endings, the summary's abbreviations and "may refer to" |
 | `speech.json` | `Words.speech` | The recogniser's command hints and the wake word's carrier sentences |
@@ -173,10 +173,10 @@ snake_case keys (`every_day` for `everyDay`). The shapes, and a KDoc for every k
 | `durations` | `units` (word → seconds: "hrs" 3600), `rewrites` (`[pattern, replacement]` pairs, in order, on the cleaned text with a space at each end: "half an hour" → "0.5 hour") | `ClockWords.parseDurationSeconds`, `SlotValues.seconds` |
 | `days` | `names` (`monday` … `sunday` → their words: "mondays", "mon", "weds"), `none` ("once", "never"), `every_day`, `weekdays_pattern`, `weekends`, `morning` and `evening` (a day word that settles an unclear hour), `today`, `tomorrow`, `said_today` | `ClockWords.parseDays`, `resolve`, `saysToday`; `SlotValues.day`, `isSpokenDay` |
 | `dates` | `long` (Home, the ambient screen), `short` (the forecast's "as of"), `month_day` ("It's Saturday, November 28."), `weekday_short` ("Next: Mon 07:00"), `weekday_date` (What I heard) | `ClockFormat` |
-| `slots` | `full`, `full_phrases`, `low`, `small`, `large`, `half`, `quarter`, `quarters`, `thirds`, `counts` ("couple" 2, "few" 3), `count_article`, `weather_today`, `clock_rewrites` (literal, in order: "a.m." → " am "), `clock_pm`, `clock_am`, `clock_fillers`, `clock_past`, `clock_to`, `white_fillers`, `comparatives` ("warmer" → warm), `color_fillers`, `list_fillers`, `shopping_lists`, `repeating`, `repeating_prefixes` | `SlotValues` |
-| `names` | `filler`, `scene_filler`, `all`, `here`, `plural`, `tv`, `light`, `determiners` ("the", "my", "our"), `plural_endings` (a label ending so takes "are": "All lights are already on.") | `EntityResolver`; `LightsTool`'s "already" sentence |
+| `slots` | `full`, `full_phrases`, `low`, `small`, `large`, `half`, `quarter`, `quarters`, `thirds`, `counts` ("couple" 2, "few" 3), `count_article`, `weather_today`, `clock_rewrites` (literal, in order: "a.m." → " am "), `clock_pm`, `clock_am`, `clock_fillers`, `clock_past`, `clock_to`, `white_fillers`, `comparatives` ("warmer" → warm, a word of `whites`), `color_fillers`, `list_fillers`, `shopping_lists`, `todo_lists` (how the to-do list's names start, letters only: "todo" for "To-do list"; any other name is the shopping list), `item_joins` ("and", "plus": they split shopping items), `item_articles` (one is dropped from an item's start: "some milk"), `item_plurals` (`[pattern, replacement]` pairs, Java regular expressions on a whole word, the first that matches makes it singular: "tomatoes" → "tomato"), `colors` (word → colour key: "violet" → purple), `whites` (word → white-tone key: "warm white" → warm), `white` (the word a white tone may end in), `repeating`, `repeating_prefixes` | `SlotValues`; `ListBook` (`todo_lists`, `item_*`); `LightsTool` (`colors`, `whites`) |
+| `names` | `filler`, `scene_filler`, `all`, `here`, `plural`, `tv`, `light`, `determiners` ("the", "my", "our"), `plural_endings` (a label ending so takes "are": "All lights are already on."), `routine_filler` (not part of a routine's name said with only some of its words), `routine_before` and `routine_after` (one word dropped before and after a routine's name: "the movie routine" is "movie"), `tv_app_filler` ("the", "app": not part of a TV app's name) | `EntityResolver`; `LightsTool`'s "already" sentence; `RoutineDirectory` (`routine_*`); `TvApps` (`tv_app_filler`) |
 | `kitchen` | `units` (unit key → other names), `ingredients` (ingredient key → names), `fractions` ("half" 0.5), `cooking` (food key → names), `cooking_styles` (food key → word → style key), `safety` (food key → names), `safety_questions` (word → `temperature`, `fridge`, `freezer` or `left_out`) | `KitchenUnits`, `Ingredients`, `Amounts`, `CookingTimes`, `FoodSafety` |
-| `reminders` | `swap` ("my" → "your"), `stop` (words that don't pick a reminder to cancel), `lead_ins` ("to", "i need to") | `ReminderTool` |
+| `reminders` | `swap` ("my" → "your"), `stop` (words that don't pick a reminder to cancel), `lead_ins` ("to", "i need to"), `generic_alarm_labels` ("alarm", "wake up": a label that only says it is an alarm, so the alarm gets none) | `ReminderTool`; `AlarmTool` (`generic_alarm_labels`) |
 
 **`guards.json`** (`GuardWords`):
 
@@ -195,8 +195,9 @@ and `wake_carriers` (sentences with `{w}` for the wake phrase's last word; `Wake
 
 What stays in code for every language: the algorithms (how a number word joins a ten, how "quarter to" counts back),
 structure that is not words (digit patterns, the `[metric|US]` measures), the keys the code and the models share
-(units, foods, list names `shopping` and `todo`, day keys, the tools' enums: a pack maps its words onto them), and
-facts (sizes, temperatures, gas marks).
+(units, foods, list names `shopping` and `todo`, day keys, colour and white-tone keys, the tools' enums: a pack maps
+its words onto them), and facts (sizes, temperatures, gas marks, each colour's RGB and each white tone's kelvin in
+`Colors`). `LanguagePackTest` checks that every key a pack's table names is one the code has.
 
 Rules (`Words.load` and `LanguagePackTest` enforce the first four):
 
@@ -656,11 +657,9 @@ English behaviour must not change (generated training data and `:assistant:eval`
 | **Number words beyond "fifty".** `Numbers.wordsToDigits` joins a ten and a unit only when they are adjacent ("twenty five"). Spanish "treinta y cinco" has "y" in between, so it becomes "30 y 5". "veintiuno" … "veintinueve" are one word and can be entries in `numbers.units`. `ClockWords` reads tens only up to fifty | `assistant/.../Numbers.kt`; `core/.../ClockWords.kt` (`tens`, `filterValues { it <= 50 }`) | Teach the readers a joining word (the table already has `numbers.and`, used for "one and a half") |
 | **Table words must match how each reader cleans its input** (folded for most, lower case with accents for the kitchen and `ReplyGuard`); nothing checks it | `values.json`, `guards.json`; `Text.fold` (`core/.../Text.kt`); `core/.../Kitchen.kt` (`find`) | §2.1. Better: fold in the kitchen readers too, and a test that every folded reader's words equal `Text.fold(word)` |
 | Amounts: number words only up to twelve | `core/.../Kitchen.kt` (`Amounts`) | Fine for Spanish; check for yours |
-| Lists: "to-do", "tasks", "jobs", "chores" pick the to-do list; "and", "plus" split items; "some", "a", "the" are dropped | `core/.../Lists.kt` (`listKey`, `splitItems`, `clean`) | Move to `values.json` |
-| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning"), the words "the", "my", "our", "routine" when finding one | `core/.../Routines.kt` (the built-ins in `BuiltInRoutines.defaults`; `RoutineDirectory.find`, `words`) | Built-ins from the pack, given their names and phrases when the language changes |
+| Lists: an item's plural is one ending at a time (`slots.item_plurals`), so a plural that changes the word itself does not match its singular | `core/.../Lists.kt` (`same`) | Write the rules your language needs; check `ListBook.same` |
+| Routines: built-in names and phrases ("Goodnight", "good night", "Good morning") | `core/.../Routines.kt` (the built-ins in `BuiltInRoutines.defaults`) | Built-ins from the pack, given their names and phrases when the language changes |
 | `RoutineEngine.clause` lower-cases a sentence's first word by English capitalisation rules | `core/.../RoutineEngine.kt` | Check for your language |
-| TV app fillers ("the", "app", "please") | `core/.../TvApps.kt` (`FILLER`) | Move to the pack |
-| Colour names and white tones | `core/.../HomeTools.kt` (`Colors`) | A language needs its colour words here |
 | Room icons guessed from English room words: each `RoomIcon`'s `hints` ("kitchen", "bed", "bath") | `app/.../ui/Icons.kt` (`RoomIcons.all`) | A pack should supply the language's room words for each icon key (in order: the first match wins) |
 | The Apps page offers Android's Settings for English words only ("tablet", "settings", "android", "system", "wifi", "bluetooth") | `app/.../ui/AppsPage.kt` (`TabletSettings.WORDS`) | A pack should supply the words someone types looking for the tablet's settings |
 | Gender agreement: the code does not know the gender of "Lámpara de pie" | `replies.properties` | Verb-first replies (§2.1); a per-device gender is a possible later `select`, not planned |

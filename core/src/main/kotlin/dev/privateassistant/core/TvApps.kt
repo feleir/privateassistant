@@ -1,5 +1,6 @@
 package dev.privateassistant.core
 
+import dev.privateassistant.core.i18n.Words
 import kotlinx.serialization.Serializable
 
 /**
@@ -96,10 +97,20 @@ object TvAppCatalog {
     /** Every name and alias, for training data that should see many app names (llmeval, nlu). */
     val spokenNames: List<String> = entries.flatMap { listOf(it.name) + it.aliases }
 
-    private val byKey: Map<String, Entry> = TvAppCatalog.entries.flatMap { e -> (listOf(e.name) + e.aliases).map { TvApps.key(it) to e } }.toMap()
+    /** Every name and alias by its [TvApps.key], made with the words of the language it was made for. */
+    @Volatile
+    private var keyed: Pair<Words, Map<String, Entry>>? = null
+
+    private fun byKey(): Map<String, Entry> {
+        val words = Words.current
+        keyed?.takeIf { it.first === words }?.let { return it.second }
+        val keys = entries.flatMap { e -> (listOf(e.name) + e.aliases).map { TvApps.key(it) to e } }.toMap()
+        keyed = words to keys
+        return keys
+    }
 
     /** The app called [spoken], by its name or an alias, ignoring case, spaces, "+" and "the … app". Never a near miss. */
-    fun byName(spoken: String): Entry? = TvApps.key(spoken).takeIf { it.isNotEmpty() }?.let(byKey::get)
+    fun byName(spoken: String): Entry? = TvApps.key(spoken).takeIf { it.isNotEmpty() }?.let(byKey()::get)
 
     /** The app of [packageName], also when it is another build ("<package>.tv") of a catalog app. */
     fun byPackage(packageName: String): Entry? =
@@ -131,8 +142,6 @@ object TvApps {
     /** Shown on the remote until the household has used any app. */
     private val PANEL_DEFAULTS = listOf("Netflix", "YouTube", "Prime Video", "Disney+", "Spotify")
 
-    private val FILLER = setOf("the", "a", "an", "my", "app", "application", "please")
-
     /** Package segments that say nothing about which app it is. */
     private val GENERIC = setOf(
         "com", "org", "net", "io", "co", "uk", "es", "de", "fr", "it", "nl", "eu", "tv", "air",
@@ -156,9 +165,14 @@ object TvApps {
 
     fun looksLikePackage(text: String): Boolean = PACKAGE.matches(text.trim())
 
-    /** Words of a spoken or written name, lowercase, without filler: "the Disney+ app" → "disney plus". */
-    fun words(text: String): List<String> =
-        Text.fold(text).replace("+", " plus ").replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotBlank() && it !in FILLER }
+    /**
+     * Words of a spoken or written name, lowercase, without the pack's `tv_app_filler`: "the Disney+ app" → "disney plus".
+     * "+" is "plus" in every language: it is part of the brand names ("Disney+", "Movistar Plus+").
+     */
+    fun words(text: String): List<String> {
+        val filler = Words.current.values.names.tvAppFiller
+        return Text.fold(text).replace("+", " plus ").replace(Regex("[^\\p{L}0-9 ]"), " ").split(' ').filter { it.isNotBlank() && it !in filler }
+    }
 
     /** A name for comparing: its [words] run together, so "you tube" and "YouTube" are the same. */
     fun key(text: String): String = words(text).joinToString("")
