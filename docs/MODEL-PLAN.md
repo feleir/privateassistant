@@ -201,15 +201,16 @@ candidate `.litertlm` with the short prompt), `LlamaEngineBenchmark` (the talker
 
 ## Next
 
-- **fg-v6 on the tablet:** its speed and memory (`DeviceBenchmark`, as for v4), to be scheduled. The file has v4's
+- **fg-v6 on the tablet:** installed 29 Nov and loads at start; its speed (`DeviceBenchmark`, as for v4) is still to be scheduled. The file has v4's
   size and layout, so v4's 0.5 s median is the expectation.
 - **Data v7** (fg-v6's mistakes on the readable sets, "FunctionGemma data v6" below): greetings in a home without
   the routine sometimes run another routine; refused wishes with a colour word ("she'd like the bedroom a warmer
   white but it's fine as it is") as remarks; "undo" with nothing before it is never a TV key.
-- **An owner question from blind set 5** (counts only): its 14 bedtime cases all expect nothing, yet the scorer gives
-  every home the built-in Goodnight and Good morning routines, which the data and the built-in cases run on a
-  goodnight. fg-v4 acted on 11 of them, fg-v6 on 8. Whether a goodnight should run Goodnight is a product decision,
-  not one to tune on that set.
+- **Decided by the owner (29 Nov): a goodnight runs the matching routine.** When the home has a routine that matches
+  (Goodnight, Good morning), a greeting runs it, as the data and the built-in cases already teach. Blind set 5's 14
+  bedtime cases expect nothing, although the scorer gives every home those routines, so on that set a bedtime
+  "wrong action" that runs Goodnight or Good morning is the wanted answer. The set stays frozen and is not edited;
+  blind set 6 must expect the routine when the home has it.
 - **Not measured yet:** resident memory over a day; the wake-word warm-up after a long idle spell; a lookup's time on
   the tablet's Wi-Fi; the whole stack on the tablet with requests that reach FunctionGemma.
 - **Open:** corrections of values other than a brightness step ("no, 40") go to FunctionGemma; whether to add a
