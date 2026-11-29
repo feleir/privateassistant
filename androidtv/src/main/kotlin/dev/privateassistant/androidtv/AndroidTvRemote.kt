@@ -85,6 +85,15 @@ class AndroidTvRemote(
     @Volatile
     var logger: ((String) -> Unit)? = null
 
+    /**
+     * Debug only; null (off) by default and set by nothing in the app. Called with every message the TV sends on the
+     * remote session, pings included, before it is handled: the decoded message (null if it could not be decoded) and
+     * its raw bytes. For the on-device search probe (`app/src/androidTest/.../TvSearchProbe.kt`, docs/TV.md "Search
+     * probe"). Called on the reader thread; must not block.
+     */
+    @Volatile
+    var inboundListener: ((RemoteMessage?, ByteArray) -> Unit)? = null
+
     private val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val connectMutex = Mutex()
     private val pairingMutex = Mutex()
@@ -634,8 +643,10 @@ class AndroidTvRemote(
                 RemoteMessage.decode(raw)
             } catch (e: ProtoException) {
                 log { "Couldn't parse as RemoteMessage. $e" }
+                inboundListener?.let { runCatching { it(null, raw) } }
                 return
             }
+            inboundListener?.let { runCatching { it(msg, raw) } }
             if (msg.remotePingRequest == null) log { "Received: $msg" }
 
             when {

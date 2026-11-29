@@ -271,6 +271,9 @@ class TvController(
     val found: StateFlow<List<FoundTv>> = _found.asStateFlow()
 
     private var remote: AndroidTvRemote? = null
+
+    /** The paired box's remote session, for the on-device search probe only (androidTest TvSearchProbe, docs/TV.md). */
+    internal val remoteForProbe: AndroidTvRemote? get() = remote
     private var session: Job? = null
     private var pairing: AndroidTvRemote? = null
     private var pairingName: String? = null

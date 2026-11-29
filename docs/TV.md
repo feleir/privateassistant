@@ -121,6 +121,33 @@ plus for frozen" opens Disney+ without searching, the same kind of grab (`EvalTe
 
 Probes 4–6 need `search_tv` with an app, which only a v7 file or a debug build calls.
 
+### Search probe
+
+`app/src/androidTest/.../TvSearchProbe.kt` answers probes 1, 2, 4, 5 (YouTube) and 6 in one run, while someone
+watches the TV. It runs in the app's process and uses the app's own paired session (`TvController`; it never pairs,
+and fails with a message if the app has no paired TV) and only the remote protocol: keys, `remote_ime_batch_edit`
+and app-link launches. No adb to the box; no POWER, no volume key; it ends on HOME. It reconnects once so the
+handshake (`remote_configure` features, IME bit included, `remote_set_active`, `remote_start`, volume) is logged, then
+logs every message the box sends with its time (`AndroidTvRemote.inboundListener`, debug only, null in the app; pings
+only counted) and every message sent. Steps: 2 SEARCH from home; 3 type `probe`, ENTER, DPAD_CENTER; 4 BACK, BACK,
+HOME; 5 long SEARCH, `KEYCODE_ASSIST`, `KEYCODE_VOICE_ASSIST`; 6 YouTube's results link, Netflix's search and title
+links, the app's own "open Netflix"/"open YouTube" (catalog link, then `market://launch` after 5 s) and both
+`market://launch` links, each timed until the box reports an app in front (only `remote_ime_key_inject` names it);
+7 SEARCH, text and ENTER inside YouTube; 8 a table of step → messages → current app. Each step prints
+`STEP n: <what to look at>`.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r -d --user 10 app/build/outputs/apk/debug/app-debug.apk
+adb install -r -d --user 10 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w --user 10 -e class dev.privateassistant.app.TvSearchProbe -e pause 6000 \
+  dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+`-e pause` (ms between steps, default 6000), `-e capture` (ms listened to after each key, 6000), `-e poll` (ms waited
+for the app in front after a launch, 12000). The lines print as they come, are logged under `TvProbe`
+(`adb logcat -s TvProbe`) and are kept in the app's `files/probe/tv-search.txt`. About four minutes with the defaults.
+
 ### What the remote protocol can and cannot do
 
 From the research behind these tools (29 November 2026). **[D]** marks what a vendor documents, **[C]** what a forum
