@@ -158,25 +158,25 @@ object ModelCatalog {
     val WAKE = ModelSpec(
         "wake", R.string.models_wake_title, R.string.models_wake_purpose,
         "$SHERPA/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", 17, true,
+        ModelKind.ARCHIVE, "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01", sizeMb = 17, required = true,
         sha256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a", sizeBytes = 17_626_723L, bundled = true,
     )
     val VAD = ModelSpec(
         "vad", R.string.models_vad_title, R.string.models_vad_purpose,
-        "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", 1, true,
+        "$SHERPA/asr-models/silero_vad.onnx", ModelKind.FILE, "silero_vad.onnx", sizeMb = 1, required = true,
         sha256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", sizeBytes = 643_854L, bundled = true,
         language = ANY_LANGUAGE,
     )
     val STT = ModelSpec(
         "stt", R.string.models_stt_title, R.string.models_stt_purpose,
         "$SHERPA/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-tiny-en-int8", 105, true,
+        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-tiny-en-int8", sizeMb = 105, required = true,
         sha256 = "d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2", sizeBytes = 107_600_538L, bundled = true,
     )
     val STT_BETTER = ModelSpec(
         "stt-better", R.string.models_stt_better_title, R.string.models_stt_better_purpose,
         "$SHERPA/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", 240, false,
+        ModelKind.ARCHIVE, "sherpa-onnx-moonshine-base-en-int8", sizeMb = 240, required = false,
         sha256 = "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e", sizeBytes = 250_807_309L,
     )
 
@@ -185,16 +185,28 @@ object ModelCatalog {
     // only the int8 graphs and the tokens are unpacked ([ModelSpec.keep]). Licences from each model's own card.
 
     /** OpenAI Whisper tiny.en, int8. Licence: MIT (openai/whisper). 104 MB unpacked. */
-    val STT_WHISPER_TINY = whisper("stt-whisper-tiny", "tiny.en", R.string.models_stt_whisper_tiny_title, 118, "2bd6cf965c8bb3e068ef9fa2191387ee63a9dfa2a4e37582a8109641c20005dd", 118_071_777L)
+    val STT_WHISPER_TINY = whisper(
+        "stt-whisper-tiny", "tiny.en", R.string.models_stt_whisper_tiny_title, sizeMb = 118,
+        sha256 = "2bd6cf965c8bb3e068ef9fa2191387ee63a9dfa2a4e37582a8109641c20005dd", sizeBytes = 118_071_777L,
+    )
 
     /** OpenAI Whisper base.en, int8. Licence: MIT. 161 MB unpacked. */
-    val STT_WHISPER_BASE = whisper("stt-whisper-base", "base.en", R.string.models_stt_whisper_base_title, 209, "475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542", 208_576_005L)
+    val STT_WHISPER_BASE = whisper(
+        "stt-whisper-base", "base.en", R.string.models_stt_whisper_base_title, sizeMb = 209,
+        sha256 = "475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542", sizeBytes = 208_576_005L,
+    )
 
     /** OpenAI Whisper small.en, int8. Licence: MIT. 375 MB unpacked. */
-    val STT_WHISPER_SMALL = whisper("stt-whisper-small", "small.en", R.string.models_stt_whisper_small_title, 636, "0cdba2b8aaab69e04847f3427cc9709574112e67913a1a84b7fec3a8729faa9a", 635_693_775L)
+    val STT_WHISPER_SMALL = whisper(
+        "stt-whisper-small", "small.en", R.string.models_stt_whisper_small_title, sizeMb = 636,
+        sha256 = "0cdba2b8aaab69e04847f3427cc9709574112e67913a1a84b7fec3a8729faa9a", sizeBytes = 635_693_775L,
+    )
 
     /** Hugging Face's distil-whisper distil-small.en, int8. Licence: MIT (distil-whisper/distil-small.en). 299 MB unpacked. */
-    val STT_WHISPER_DISTIL = whisper("stt-whisper-distil-small", "distil-small.en", R.string.models_stt_whisper_distil_title, 454, "1483a4ddd62ea2e892a366262740f4dd5e24fc6effecbdf277c5b2d34600f7f1", 453_710_017L)
+    val STT_WHISPER_DISTIL = whisper(
+        "stt-whisper-distil-small", "distil-small.en", R.string.models_stt_whisper_distil_title, sizeMb = 454,
+        sha256 = "1483a4ddd62ea2e892a366262740f4dd5e24fc6effecbdf277c5b2d34600f7f1", sizeBytes = 453_710_017L,
+    )
 
     /**
      * NVIDIA Parakeet TDT 0.6B v2, int8, English. Licence: CC BY 4.0 (the archive's README and nvidia/parakeet-tdt-0.6b-v2):
@@ -204,7 +216,7 @@ object ModelCatalog {
     val STT_PARAKEET = ModelSpec(
         "stt-parakeet", R.string.models_stt_parakeet_title, R.string.models_stt_parakeet_purpose,
         "$SHERPA/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", 482, false,
+        ModelKind.ARCHIVE, "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", sizeMb = 482, required = false,
         sha256 = "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714", sizeBytes = 482_440_461L,
         keep = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
     )
@@ -219,16 +231,16 @@ object ModelCatalog {
     val STT_ZIPFORMER = ModelSpec(
         "stt-zipformer", R.string.models_stt_zipformer_title, R.string.models_stt_zipformer_purpose,
         "$SHERPA/asr-models/sherpa-onnx-zipformer-gigaspeech-2023-12-12.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-zipformer-gigaspeech-2023-12-12", 310, false,
+        ModelKind.ARCHIVE, "sherpa-onnx-zipformer-gigaspeech-2023-12-12", sizeMb = 310, required = false,
         sha256 = "a1e475bc1eec748c14ad2c73caf3a218d32c92d570bbba53c6a576331769758e", sizeBytes = 310_495_365L,
         keep = listOf("encoder-epoch-30-avg-1.int8.onnx", "decoder-epoch-30-avg-1.onnx", "joiner-epoch-30-avg-1.int8.onnx", "tokens.txt", "bpe.model"),
     )
 
-    private fun whisper(id: String, name: String, @StringRes title: Int, mb: Int, sha256: String, bytes: Long) = ModelSpec(
+    private fun whisper(id: String, name: String, @StringRes title: Int, sizeMb: Int, sha256: String, sizeBytes: Long) = ModelSpec(
         id, title, R.string.models_stt_whisper_purpose,
         "$SHERPA/asr-models/sherpa-onnx-whisper-$name.tar.bz2",
-        ModelKind.ARCHIVE, "sherpa-onnx-whisper-$name", mb, false,
-        sha256 = sha256, sizeBytes = bytes,
+        ModelKind.ARCHIVE, "sherpa-onnx-whisper-$name", sizeMb = sizeMb, required = false,
+        sha256 = sha256, sizeBytes = sizeBytes,
         keep = listOf("$name-encoder.int8.onnx", "$name-decoder.int8.onnx", "$name-tokens.txt"),
     )
 
@@ -261,7 +273,7 @@ object ModelCatalog {
     val TTS = ModelSpec(
         "tts-cori", R.string.models_tts_cori_title, R.string.models_tts_cori_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-cori-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", 67, false,
+        ModelKind.ARCHIVE, "vits-piper-en_GB-cori-medium", sizeMb = 67, required = false,
         sha256 = "49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b", sizeBytes = 67_257_412L, bundled = true,
     )
 
@@ -274,7 +286,7 @@ object ModelCatalog {
     val TTS_NORMAN = ModelSpec(
         "tts-norman", R.string.models_tts_norman_title, R.string.models_tts_norman_purpose,
         "$SHERPA/tts-models/vits-piper-en_US-norman-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_US-norman-medium", 67, false,
+        ModelKind.ARCHIVE, "vits-piper-en_US-norman-medium", sizeMb = 67, required = false,
         sha256 = "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8", sizeBytes = 67_203_672L,
     )
 
@@ -287,7 +299,7 @@ object ModelCatalog {
     val TTS_ALBA = ModelSpec(
         "tts-alba", R.string.models_tts_alba_title, R.string.models_tts_alba_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-alba-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_GB-alba-medium", 67, false,
+        ModelKind.ARCHIVE, "vits-piper-en_GB-alba-medium", sizeMb = 67, required = false,
         sha256 = "fcd45962906933eec4431d3688f7d74aaac8713c87c6717f91fd3b23463aa1a1", sizeBytes = 67_212_349L,
     )
 
@@ -299,7 +311,7 @@ object ModelCatalog {
     val TTS_NORTHERN = ModelSpec(
         "tts-northern-male", R.string.models_tts_northern_male_title, R.string.models_tts_northern_male_purpose,
         "$SHERPA/tts-models/vits-piper-en_GB-northern_english_male-medium.tar.bz2",
-        ModelKind.ARCHIVE, "vits-piper-en_GB-northern_english_male-medium", 67, false,
+        ModelKind.ARCHIVE, "vits-piper-en_GB-northern_english_male-medium", sizeMb = 67, required = false,
         sha256 = "2bb2c1e709f58c11f17c693b3b38f500e110e7f54f2651774ec48b8d41f12c55", sizeBytes = 67_210_490L,
     )
 
@@ -337,7 +349,7 @@ object ModelCatalog {
     val TALKER = ModelSpec(
         "talker", R.string.models_talker_title, R.string.models_talker_purpose,
         notHosted("talker-v2.gguf"),
-        ModelKind.FILE, "talker.gguf", 639, false,
+        ModelKind.FILE, "talker.gguf", sizeMb = 639, required = false,
         sha256 = "6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b", sizeBytes = 639_446_976L,
     )
 
@@ -355,7 +367,7 @@ object ModelCatalog {
     val COMMAND = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
         notHosted("functiongemma-home-v6-mp"),
-        ModelKind.FILE, "command.litertlm", 301, false,
+        ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
         sha256 = "ca91e6171e59b91891ca61cae94a1eb647ba3f3d85f95066a36e83cd7c1ac513", sizeBytes = 300_822_656L,
     )
 
@@ -706,7 +718,7 @@ class ModelManager(
         val children = am.list(assetPath)
         if (children.isEmpty()) {
             target.parentFile?.mkdirs()
-            am.open(assetPath).use { input -> target.outputStream().use { input.copyTo(it, 1 shl 16) } }
+            am.open(assetPath).use { input -> target.outputStream().use { input.copyTo(it, COPY_BUFFER_BYTES) } }
         } else {
             target.mkdirs()
             for (child in children) copyAsset(am, "$assetPath/$child", File(target, child))
@@ -790,7 +802,7 @@ class ModelManager(
             set(spec, ModelState.Downloading(null))
             val tmp = File(root, "${spec.id}.import")
             try {
-                open().use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+                open().use { input -> tmp.outputStream().use { input.copyTo(it, COPY_BUFFER_BYTES) } }
                 set(spec, ModelState.Downloading(null, verifying = true))
                 verify(spec, tmp, imported = true)
                 install(spec, tmp) { set(spec, it) }
@@ -896,7 +908,7 @@ class ModelManager(
         var restarts = 0
         var hops = 0
         while (true) {
-            if (++hops > 8) throw IOException(text.get(R.string.models_too_many_redirects))
+            if (++hops > MAX_REDIRECTS) throw IOException(text.get(R.string.models_too_many_redirects))
             val uri = URI(current)
             val hostOk = allowHost(uri.host)
             if ((requireHttps && uri.scheme != "https") || !hostOk) throw IOException(text.get(R.string.models_host_not_allowed, "${uri.host}"))
@@ -907,8 +919,8 @@ class ModelManager(
                 throw CancellationException("Cancelled")
             }
             conn.instanceFollowRedirects = false
-            conn.connectTimeout = 15000
-            conn.readTimeout = 30000
+            conn.connectTimeout = CONNECT_TIMEOUT_MS
+            conn.readTimeout = READ_TIMEOUT_MS
             // Carry on from where an interrupted download stopped: a large file should not start over.
             val have = if (part.exists()) part.length() else 0L
             val validator = readPartInfo(spec)?.validator
@@ -939,12 +951,10 @@ class ModelManager(
                         val resumed = code == 206
                         val range = parseContentRange(conn.getHeaderField("Content-Range"))
                         if (resumed) {
-                            val newValidator = validatorOf(conn)
-                            val sameEntity = validator == null || newValidator == null || newValidator == validator
-                            if (range == null || range.first != have || !sameEntity) {
+                            if (!resumeMatches(range, have, validator, validatorOf(conn))) {
                                 // Not a continuation of what we hold: start the file again.
                                 discardPart(spec, part)
-                                if (++restarts > 2) throw IOException(text.get(R.string.models_partial_mismatch))
+                                if (++restarts > MAX_RESUME_RESTARTS) throw IOException(text.get(R.string.models_partial_mismatch))
                                 current = url
                                 hops = 0
                                 continue
@@ -960,32 +970,7 @@ class ModelManager(
                             resumed -> range?.third?.takeIf { it > 0 } ?: length?.let { have + it }
                             else -> length
                         } ?: spec.sizeBytes
-                        var done = if (resumed) have else 0L
-                        var lastReport = done
-                        try {
-                            conn.inputStream.use { input ->
-                                FileOutputStream(part, resumed).use { out ->
-                                    val buf = ByteArray(1 shl 16)
-                                    while (true) {
-                                        coroutineContext.ensureActive()
-                                        val n = input.read(buf)
-                                        if (n < 0) break
-                                        if (t.cancelled) throw CancellationException("Cancelled")
-                                        out.write(buf, 0, n)
-                                        done += n
-                                        if (done - lastReport > 1 shl 20) {
-                                            lastReport = done
-                                            progress(if (total > 0) (done.toFloat() / total).coerceAtMost(1f) else null)
-                                        }
-                                    }
-                                    out.fd.sync()
-                                }
-                            }
-                        } catch (e: IOException) {
-                            // Closing the connection is how Cancel stops a blocked read.
-                            if (t.cancelled) throw CancellationException("Cancelled")
-                            throw e
-                        }
+                        val done = copyBody(conn, part, resumed, if (resumed) have else 0L, total, t, progress)
                         if (done < total || done < spec.sizeBytes) throw IOException(text.get(R.string.models_interrupted))
                         return
                     }
@@ -999,9 +984,43 @@ class ModelManager(
         }
     }
 
+    /**
+     * Writes the body of [conn]'s answer to [part], appended when [resumed] (the file then holds [start] bytes), reporting
+     * progress towards [total] every [PROGRESS_STEP_BYTES]. Returns how many bytes [part] holds afterwards.
+     */
+    private suspend fun copyBody(conn: HttpURLConnection, part: File, resumed: Boolean, start: Long, total: Long, t: Transfer, progress: (Float?) -> Unit): Long {
+        var done = start
+        var lastReport = done
+        try {
+            conn.inputStream.use { input ->
+                FileOutputStream(part, resumed).use { out ->
+                    val buf = ByteArray(COPY_BUFFER_BYTES)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (t.cancelled) throw CancellationException("Cancelled")
+                        out.write(buf, 0, n)
+                        done += n
+                        if (done - lastReport > PROGRESS_STEP_BYTES) {
+                            lastReport = done
+                            progress(if (total > 0) (done.toFloat() / total).coerceAtMost(1f) else null)
+                        }
+                    }
+                    out.fd.sync()
+                }
+            }
+        } catch (e: IOException) {
+            // Closing the connection is how Cancel stops a blocked read.
+            if (t.cancelled) throw CancellationException("Cancelled")
+            throw e
+        }
+        return done
+    }
+
     private suspend fun unpack(archive: File, keep: List<String>) {
         val rootPath = root.canonicalFile.toPath()
-        TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered(1 shl 16))).use { tar ->
+        TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered(COPY_BUFFER_BYTES))).use { tar ->
             while (true) {
                 coroutineContext.ensureActive()
                 val entry = tar.nextEntry ?: break
@@ -1015,7 +1034,7 @@ class ModelManager(
                     keep.isNotEmpty() && out.name !in keep -> {}
                     else -> {
                         out.parentFile?.mkdirs()
-                        out.outputStream().use { tar.copyTo(it, 1 shl 16) }
+                        out.outputStream().use { tar.copyTo(it, COPY_BUFFER_BYTES) }
                     }
                 }
             }
@@ -1026,6 +1045,30 @@ class ModelManager(
 
     companion object {
         private const val ASSET_ROOT = "models"
+
+        /** Redirects followed for one download before it is given up ([fetch]). */
+        private const val MAX_REDIRECTS = 8
+        private const val CONNECT_TIMEOUT_MS = 15_000
+        private const val READ_TIMEOUT_MS = 30_000
+
+        /** Times a resumed download may start over because the server's answer did not continue the part file. */
+        private const val MAX_RESUME_RESTARTS = 2
+
+        /** The buffer for copying, unpacking and hashing model files. */
+        private const val COPY_BUFFER_BYTES = 1 shl 16
+
+        /** A download reports its progress after each this many bytes. */
+        private const val PROGRESS_STEP_BYTES = 1 shl 20
+
+        /**
+         * Whether a 206 answer continues the [have] bytes of the part file: its Content-Range ([range], [parseContentRange])
+         * starts there, and the file has not changed since the part was fetched ([validator], stored with the part, and
+         * [newValidator], the answer's; either missing counts as the same file).
+         */
+        private fun resumeMatches(range: Triple<Long, Long, Long>?, have: Long, validator: String?, newValidator: String?): Boolean {
+            val sameEntity = validator == null || newValidator == null || newValidator == validator
+            return range != null && range.first == have && sameEntity
+        }
 
         private fun describeSize(bytes: Long, text: ModelText): String =
             if (bytes >= 10L shl 20) text.get(R.string.models_size_mb, bytes shr 20) else bytes(bytes, text, grouped = false)
@@ -1054,7 +1097,7 @@ class ModelManager(
         suspend fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
-                val buf = ByteArray(1 shl 16)
+                val buf = ByteArray(COPY_BUFFER_BYTES)
                 while (true) {
                     coroutineContext.ensureActive()
                     val n = input.read(buf)
