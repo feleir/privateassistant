@@ -28,6 +28,47 @@ object WidgetItemSelector {
     fun sceneId(id: Int): String = "scene:$id"
     fun unitId(id: Int): String = "unit:$id"
 
+    /** Resolves one item ID (`group:<id>`, `unit:<id>`, `scene:<id>`) against [snapshot]. */
+    fun resolveItem(snapshot: LightsSnapshot, itemId: String): WidgetTile? {
+        if (!snapshot.isConfigured) return null
+        val parts = itemId.split(':')
+        if (parts.size != 2) return null
+        val num = parts[1].toIntOrNull() ?: return null
+        return when (parts[0]) {
+            "group" -> snapshot.groups.firstOrNull { it.id == num }?.let { g ->
+                WidgetTile(
+                    id = groupId(g.id),
+                    kind = WidgetItemKind.GROUP,
+                    targetId = g.id,
+                    label = g.name,
+                    isOn = g.isOn,
+                    levelPercent = if (g.isOn && g.supportsDimmer) levelToPercent(g.level) else null,
+                )
+            }
+            "scene" -> snapshot.scenes.firstOrNull { it.id == num }?.let { s ->
+                WidgetTile(
+                    id = sceneId(s.id),
+                    kind = WidgetItemKind.SCENE,
+                    targetId = s.id,
+                    label = s.name,
+                    isOn = false,
+                    levelPercent = null,
+                )
+            }
+            "unit" -> snapshot.units.firstOrNull { it.id == num }?.let { u ->
+                WidgetTile(
+                    id = unitId(u.id),
+                    kind = WidgetItemKind.UNIT,
+                    targetId = u.id,
+                    label = u.name,
+                    isOn = u.isOn,
+                    levelPercent = if (u.isOn && u.supportsDimmer) levelToPercent(u.level) else null,
+                )
+            }
+            else -> null
+        }
+    }
+
     fun select(snapshot: LightsSnapshot, maxItems: Int = MAX_TILES): List<WidgetTile> {
         if (!snapshot.isConfigured || maxItems <= 0) return emptyList()
 

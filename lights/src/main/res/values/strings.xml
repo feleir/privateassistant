@@ -109,4 +109,10 @@
     <string name="qs_tile_all_off">All off</string>
     <string name="qs_tile_not_set_up">Not set up</string>
     <string name="qs_tile_unassigned">Pin in app</string>
+    <string name="qs_tile_tap_to_choose">Tap to choose</string>
+    <string name="action_quick_tiles">Quick Settings tiles</string>
+    <string name="qs_sheet_title">Quick Settings tiles</string>
+    <string name="qs_sheet_subtitle">Assign a room, light, or scene to each Quick Settings tile. Long-press any tile in the shade to change it later.</string>
+    <string name="qs_sheet_clear">Unassign</string>
+    <string name="qs_sheet_slot_chip">Tile %1$d</string>
 </resources>

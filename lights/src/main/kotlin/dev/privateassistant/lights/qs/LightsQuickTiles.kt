@@ -17,9 +17,11 @@ import kotlinx.coroutines.launch
 
 /**
  * Helper to ask Android SystemUI to refresh all registered Quick Settings tiles whenever light
- * state or pinned favourites change.
+ * state or tile assignments change.
  */
 object QuickTilesUpdater {
+    const val EXTRA_CONFIG_QS_SLOT = "dev.privateassistant.lights.CONFIG_QS_SLOT"
+
     private val TILE_CLASSES = listOf(
         LightsQuickTileService::class.java,
         AllOffQuickTileService::class.java,
@@ -28,6 +30,14 @@ object QuickTilesUpdater {
         QuickSlot3TileService::class.java,
         QuickSlot4TileService::class.java,
     )
+
+    fun slotIndexForComponent(component: ComponentName?): Int? = when (component?.className) {
+        QuickSlot1TileService::class.java.name -> 0
+        QuickSlot2TileService::class.java.name -> 1
+        QuickSlot3TileService::class.java.name -> 2
+        QuickSlot4TileService::class.java.name -> 3
+        else -> null
+    }
 
     fun requestAllUpdates(context: Context) {
         val appCtx = context.applicationContext
@@ -51,21 +61,7 @@ class LightsQuickTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val intent = Intent(this, LightsActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pi = PendingIntent.getActivity(
-            this,
-            401,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        if (Build.VERSION.SDK_INT >= 34) {
-            startActivityAndCollapse(pi)
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
-        }
+        launchLightsActivity(this, requestCode = 401, configSlot = null)
     }
 
     private fun refreshTile() {
@@ -108,7 +104,10 @@ class AllOffQuickTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val app = applicationContext as? LightsApplication ?: return
-        if (!app.manager.snapshot.value.isConfigured) return
+        if (!app.manager.snapshot.value.isConfigured) {
+            launchLightsActivity(this, requestCode = 402, configSlot = null)
+            return
+        }
         val tile = qsTile
         tile?.subtitle = getString(R.string.status_connecting)
         tile?.updateTile()
@@ -125,7 +124,7 @@ class AllOffQuickTileService : TileService() {
         tile.label = getString(R.string.qs_all_off_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_power)
         if (snap == null || !snap.isConfigured) {
-            tile.state = Tile.STATE_UNAVAILABLE
+            tile.state = Tile.STATE_INACTIVE
             tile.subtitle = getString(R.string.qs_tile_not_set_up)
         } else {
             val litCount = snap.units.count { it.isOn }
@@ -141,9 +140,10 @@ class AllOffQuickTileService : TileService() {
 }
 
 /**
- * Base Quick Settings toggle tile bound to favourite slot [slotIndex] (0..3) from
- * [WidgetItemSelector]. Directly toggles that room/light ON or OFF (or activates that scene)
- * straight from the swipe-down shade without opening the app.
+ * Configurable Quick Settings toggle tile (slots 0..3).
+ * - Before assignment: shows "Light N / Tap to choose" and tapping opens the tile picker right to this slot.
+ * - After assignment: displays the room/light/scene's real name & live state, toggles directly on tap,
+ *   and long-pressing opens the picker via Android's native `QS_TILE_PREFERENCES` action.
  */
 abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() {
 
@@ -156,8 +156,17 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
         super.onClick()
         val app = applicationContext as? LightsApplication ?: return
         val snap = app.manager.snapshot.value
-        if (!snap.isConfigured) return
-        val item = WidgetItemSelector.select(snap, 4).getOrNull(slotIndex) ?: return
+        if (!snap.isConfigured) {
+            launchLightsActivity(this, requestCode = 410 + slotIndex, configSlot = slotIndex)
+            return
+        }
+        val assignedId = snap.quickTileIds[slotIndex]
+        val item = assignedId?.let { WidgetItemSelector.resolveItem(snap, it) }
+        if (item == null) {
+            // Add-then-configure: tapping an unassigned tile opens the picker straight to this slot!
+            launchLightsActivity(this, requestCode = 410 + slotIndex, configSlot = slotIndex)
+            return
+        }
 
         val tile = qsTile
         if (tile != null) {
@@ -187,7 +196,7 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
         val fallbackLabel = getString(R.string.qs_slot_label, slotIndex + 1)
 
         if (snap == null || !snap.isConfigured) {
-            tile.state = Tile.STATE_UNAVAILABLE
+            tile.state = Tile.STATE_INACTIVE
             tile.label = fallbackLabel
             tile.subtitle = getString(R.string.qs_tile_not_set_up)
             tile.icon = Icon.createWithResource(this, R.drawable.ic_lightbulb_outline)
@@ -195,11 +204,12 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
             return
         }
 
-        val item = WidgetItemSelector.select(snap, 4).getOrNull(slotIndex)
+        val assignedId = snap.quickTileIds[slotIndex]
+        val item = assignedId?.let { WidgetItemSelector.resolveItem(snap, it) }
         if (item == null) {
-            tile.state = Tile.STATE_UNAVAILABLE
+            tile.state = Tile.STATE_INACTIVE
             tile.label = fallbackLabel
-            tile.subtitle = getString(R.string.qs_tile_unassigned)
+            tile.subtitle = getString(R.string.qs_tile_tap_to_choose)
             tile.icon = Icon.createWithResource(this, R.drawable.ic_lightbulb_outline)
             tile.updateTile()
             return
@@ -226,6 +236,25 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
             }
         }
         tile.updateTile()
+    }
+}
+
+private fun launchLightsActivity(service: TileService, requestCode: Int, configSlot: Int?) {
+    val intent = Intent(service, LightsActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        if (configSlot != null) putExtra(QuickTilesUpdater.EXTRA_CONFIG_QS_SLOT, configSlot)
+    }
+    val pi = PendingIntent.getActivity(
+        service,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    if (Build.VERSION.SDK_INT >= 34) {
+        service.startActivityAndCollapse(pi)
+    } else {
+        @Suppress("DEPRECATION")
+        service.startActivityAndCollapse(intent)
     }
 }
 

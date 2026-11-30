@@ -99,7 +99,11 @@ private sealed interface DimmerTarget {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ControlsScreen(manager: PhoneCasambiManager) {
+fun ControlsScreen(
+    manager: PhoneCasambiManager,
+    initialQuickTileSlot: Int? = null,
+    onClearQuickTileSlot: () -> Unit = {},
+) {
     val snapshot by manager.snapshot.collectAsStateWithLifecycle()
     val phase by manager.phase.collectAsStateWithLifecycle()
     val error by manager.error.collectAsStateWithLifecycle()
@@ -108,8 +112,11 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
 
     var showMenu by remember { mutableStateOf(false) }
     var showWidgetSheet by remember { mutableStateOf(false) }
+    var quickTileSheetSlot by remember { mutableStateOf<Int?>(null) }
     var showForgetDialog by remember { mutableStateOf(false) }
     var dimmerTarget by remember { mutableStateOf<DimmerTarget?>(null) }
+
+    val activeQuickTileSlot = quickTileSheetSlot ?: initialQuickTileSlot
 
     fun runAction(block: suspend () -> Unit) {
         scope.launch { runCatching { block() } }
@@ -195,6 +202,16 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
                                 onClick = {
                                     showMenu = false
                                     showWidgetSheet = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_quick_tiles)) },
+                                leadingIcon = {
+                                    Icon(painter = painterResource(R.drawable.ic_lightbulb), contentDescription = null)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    quickTileSheetSlot = 0
                                 },
                             )
                             DropdownMenuItem(
@@ -376,6 +393,19 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
             onTogglePin = { manager.togglePinned(it) },
             onReset = { manager.setPinnedIds(emptyList()) },
             onDismiss = { showWidgetSheet = false },
+        )
+    }
+
+    if (activeQuickTileSlot != null) {
+        QuickTilePickerSheet(
+            snapshot = snapshot,
+            selectedSlot = activeQuickTileSlot,
+            onSelectSlot = { quickTileSheetSlot = it },
+            onAssign = { slot, itemId -> manager.setQuickTile(slot, itemId) },
+            onDismiss = {
+                quickTileSheetSlot = null
+                onClearQuickTileSlot()
+            },
         )
     }
 
@@ -1132,5 +1162,173 @@ private fun WidgetPinRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickTilePickerSheet(
+    snapshot: LightsSnapshot,
+    selectedSlot: Int,
+    onSelectSlot: (Int) -> Unit,
+    onAssign: (Int, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val currentAssigned = snapshot.quickTileIds[selectedSlot]
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.qs_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.qs_sheet_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+
+            // 4 Quick Settings tile slot pills (showing current assigned name or "Tile N")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (slot in 0 until PhoneCasambiManager.QUICK_TILE_SLOTS) {
+                    val assignedName = snapshot.quickTileIds[slot]
+                        ?.let { WidgetItemSelector.resolveItem(snapshot, it)?.label }
+                    val isSelected = slot == selectedSlot
+                    Surface(
+                        onClick = { onSelectSlot(slot) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.qs_sheet_slot_chip, slot + 1),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = assignedName ?: "—",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (snapshot.groups.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.section_rooms),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    snapshot.groups.forEach { group ->
+                        val id = WidgetItemSelector.groupId(group.id)
+                        WidgetPinRow(
+                            label = group.name,
+                            checked = currentAssigned == id,
+                            enabled = true,
+                            onToggle = { onAssign(selectedSlot, if (currentAssigned == id) null else id) },
+                        )
+                    }
+                }
+
+                if (snapshot.units.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.section_lights),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    snapshot.units.forEach { unit ->
+                        val id = WidgetItemSelector.unitId(unit.id)
+                        WidgetPinRow(
+                            label = unit.name,
+                            checked = currentAssigned == id,
+                            enabled = true,
+                            onToggle = { onAssign(selectedSlot, if (currentAssigned == id) null else id) },
+                        )
+                    }
+                }
+
+                if (snapshot.scenes.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.section_scenes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    snapshot.scenes.forEach { scene ->
+                        val id = WidgetItemSelector.sceneId(scene.id)
+                        WidgetPinRow(
+                            label = scene.name,
+                            checked = currentAssigned == id,
+                            enabled = true,
+                            onToggle = { onAssign(selectedSlot, if (currentAssigned == id) null else id) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (currentAssigned != null) {
+                    TextButton(onClick = { onAssign(selectedSlot, null) }) {
+                        Text(stringResource(R.string.qs_sheet_clear))
+                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+                Button(onClick = onDismiss) {
+                    Text(stringResource(R.string.widget_sheet_done))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }

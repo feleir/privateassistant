@@ -59,6 +59,8 @@ data class LightsSnapshot(
     val scenes: List<CachedScene> = emptyList(),
     /** Pinned widget item IDs in display order (`group:<id>`, `scene:<id>`, `unit:<id>`). */
     val pinnedIds: List<String> = emptyList(),
+    /** Quick Settings tile slot index (0..3) -> item ID (`group:<id>`, `unit:<id>`, `scene:<id>`). */
+    val quickTileIds: Map<Int, String> = emptyMap(),
 ) {
     val isConfigured: Boolean get() = !networkAddress.isNullOrBlank()
 }

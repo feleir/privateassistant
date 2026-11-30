@@ -671,6 +671,15 @@ class PhoneCasambiManager(
         persistAndPublish(current.copy(pinnedIds = ids.distinct().take(MAX_WIDGET_TILES)))
     }
 
+    /** Assigns (or clears when [itemId] is null) Quick Settings tile slot [slotIndex] (0..3). */
+    fun setQuickTile(slotIndex: Int, itemId: String?) {
+        if (slotIndex !in 0 until QUICK_TILE_SLOTS) return
+        val current = _snapshot.value
+        val updated = current.quickTileIds.toMutableMap()
+        if (itemId == null) updated.remove(slotIndex) else updated[slotIndex] = itemId
+        persistAndPublish(current.copy(quickTileIds = updated))
+    }
+
     // ---- high-level commands ------------------------------------------------
 
     suspend fun setAllOff() = runCommand(
@@ -896,6 +905,7 @@ class PhoneCasambiManager(
             units = cachedUnits,
             scenes = cachedScenes,
             pinnedIds = previous.pinnedIds,
+            quickTileIds = previous.quickTileIds,
         )
     }
 
@@ -950,5 +960,6 @@ class PhoneCasambiManager(
         private const val TAG = "LightsManager"
         const val DEFAULT_IDLE_TIMEOUT_MS = 45_000L
         const val MAX_WIDGET_TILES = 6
+        const val QUICK_TILE_SLOTS = 4
     }
 }

@@ -37,13 +37,19 @@ fun LightsApp(
     manager: PhoneCasambiManager,
     hasBluetoothPermission: Boolean,
     onRequestPermission: () -> Unit,
+    quickTileSlot: Int? = null,
+    onClearQuickTileSlot: () -> Unit = {},
 ) {
     val snapshot by manager.snapshot.collectAsStateWithLifecycle()
 
     when {
         !hasBluetoothPermission -> PermissionScreen(onRequestPermission = onRequestPermission)
         !snapshot.isConfigured -> SetupScreen(manager = manager)
-        else -> ControlsScreen(manager = manager)
+        else -> ControlsScreen(
+            manager = manager,
+            initialQuickTileSlot = quickTileSlot,
+            onClearQuickTileSlot = onClearQuickTileSlot,
+        )
     }
 }
 
