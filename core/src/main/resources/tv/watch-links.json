@@ -1,5 +1,5 @@
 {
-  "about": "What to watch (docs/TV.md): Watchmode's streaming sources mapped to the TV box's apps, and how each source's web_url becomes a link the box opens. sourceIds are Watchmode's (https://api.watchmode.com/llms-full.txt, 30 November 2026). packages: the app's TV package first, as in TvAppCatalog; a service shows as on the TV when one of them is in the household's TV apps. link: netflix | primevideo | youtube | passthrough (the web_url as it is, only on the listed hosts). verified: the TV link was opened on the household's box; false until probed.",
+  "about": "What to watch (docs/TV.md): Watchmode's streaming sources mapped to the TV box's apps, and how each source's web_url becomes a link the box opens. sourceIds are Watchmode's (https://api.watchmode.com/llms-full.txt, 30 November 2026). packages: the app's TV package first, as in TvAppCatalog; a service shows as on the TV when one of them is in the household's TV apps. link: netflix | primevideo | youtube | passthrough (the web_url as it is, only on the listed hosts). verified: the TV link was opened on the household's box (data only: the panel says Play on TV either way); false until probed. A service whose first package is in TvAppCatalog but not among the household's TV apps is offered as Try on TV.",
   "countries": ["CH", "ES"],
   "services": [
     {
@@ -17,8 +17,8 @@
       "packages": ["com.amazon.amazonvideo.livingroom"],
       "link": "primevideo",
       "hosts": ["app.primevideo.com", "www.primevideo.com", "primevideo.com", "watch.amazon.com", "watch.amazon.de", "watch.amazon.es", "watch.amazon.co.uk", "www.amazon.com", "www.amazon.de", "www.amazon.es", "www.amazon.co.uk", "www.amazon.fr", "www.amazon.it"],
-      "verified": false,
-      "note": "The gti in the web_url, as https://app.primevideo.com/detail?gti=<gti>. 24 is Amazon's rent and buy, which the Prime Video app sells."
+      "verified": true,
+      "note": "The gti in the web_url, as https://app.primevideo.com/detail?gti=<gti>: opened the title in the box's Prime Video app (30 November 2026, Play on TV). 24 is Amazon's rent and buy, which the Prime Video app sells."
     },
     {
       "name": "Disney+",
@@ -26,8 +26,8 @@
       "packages": ["com.disney.disneyplus"],
       "link": "passthrough",
       "hosts": ["www.disneyplus.com", "disneyplus.com"],
-      "verified": false,
-      "note": "Passed through (https://www.disneyplus.com/browse/entity-<uuid>). The box's Disney+ app may route only / and /f/open-in-app on https: probe."
+      "verified": true,
+      "note": "Passed through (https://www.disneyplus.com/browse/entity-<uuid>): opened the title in the box's Disney+ app (30 November 2026, Play on TV)."
     },
     {
       "name": "HBO Max",
@@ -90,7 +90,7 @@
       "link": "passthrough",
       "hosts": ["www.playsuisse.ch", "playsuisse.ch"],
       "verified": false,
-      "note": "Passed through. The package is not checked against a TV: it shows as on the TV only once the box has reported it."
+      "note": "Passed through. The package is not checked against a TV: until the box reports it, the panel offers Try on TV."
     },
     {
       "name": "YouTube",

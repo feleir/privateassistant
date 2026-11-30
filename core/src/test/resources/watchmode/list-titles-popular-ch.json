@@ -1,0 +1,127 @@
+{
+  "titles": [
+    {
+      "id": 9100001,
+      "title": "Glass House",
+      "year": 2025,
+      "imdb_id": "tt9100000",
+      "tmdb_id": 9100001,
+      "tmdb_type": "tv",
+      "type": "tv_series",
+      "popularity_percentile": 99.9
+    },
+    {
+      "id": 9100002,
+      "title": "The Long Field",
+      "year": 2024,
+      "imdb_id": "tt9100001",
+      "tmdb_id": 9100002,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 99.2
+    },
+    {
+      "id": 9100003,
+      "title": "Harbour Lights",
+      "year": 2026,
+      "imdb_id": "tt9100002",
+      "tmdb_id": 9100003,
+      "tmdb_type": "tv",
+      "type": "tv_miniseries",
+      "popularity_percentile": 98.5
+    },
+    {
+      "id": 9100004,
+      "title": "Quiet Valley",
+      "year": 2023,
+      "imdb_id": "tt9100003",
+      "tmdb_id": 9100004,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 97.8
+    },
+    {
+      "id": 9100005,
+      "title": "Copper Street",
+      "year": 2026,
+      "imdb_id": "tt9100004",
+      "tmdb_id": 9100005,
+      "tmdb_type": "tv",
+      "type": "tv_series",
+      "popularity_percentile": 97.1
+    },
+    {
+      "id": 9100006,
+      "title": "The Ninth Winter",
+      "year": 2025,
+      "imdb_id": "tt9100005",
+      "tmdb_id": 9100006,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 96.4
+    },
+    {
+      "id": 9100007,
+      "title": "Salt and Stone",
+      "year": 2022,
+      "imdb_id": "tt9100006",
+      "tmdb_id": 9100007,
+      "tmdb_type": "tv",
+      "type": "tv_series",
+      "popularity_percentile": 95.7
+    },
+    {
+      "id": 9100008,
+      "title": "Blue Hour",
+      "year": 2026,
+      "imdb_id": "tt9100007",
+      "tmdb_id": 9100008,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 95.0
+    },
+    {
+      "id": 9100009,
+      "title": "Kitchen Orders",
+      "year": 2024,
+      "imdb_id": "tt9100008",
+      "tmdb_id": 9100009,
+      "tmdb_type": "tv",
+      "type": "tv_series",
+      "popularity_percentile": 94.3
+    },
+    {
+      "id": 9100010,
+      "title": "Far Shore",
+      "year": 2021,
+      "imdb_id": "tt9100009",
+      "tmdb_id": 9100010,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 93.6
+    },
+    {
+      "id": 9100011,
+      "title": "The Night Ferry",
+      "year": 2026,
+      "imdb_id": "tt9100010",
+      "tmdb_id": 9100011,
+      "tmdb_type": "tv",
+      "type": "tv_series",
+      "popularity_percentile": 92.9
+    },
+    {
+      "id": 9100012,
+      "title": "Little Engines",
+      "year": 2020,
+      "imdb_id": "tt9100011",
+      "tmdb_id": 9100012,
+      "tmdb_type": "movie",
+      "type": "movie",
+      "popularity_percentile": 92.2
+    }
+  ],
+  "page": 1,
+  "total_results": 4592,
+  "total_pages": 383
+}

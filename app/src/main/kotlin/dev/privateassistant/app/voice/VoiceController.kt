@@ -39,6 +39,7 @@ import dev.privateassistant.app.voice.wake.PersonalWakeStore
 import dev.privateassistant.app.voice.wake.WakeKeywords
 import dev.privateassistant.core.WakePhraseTokenizer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -217,6 +218,10 @@ class VoiceController(
     // Teaching the wake phrase (Settings → Voice → Teach it your voice): while teaching the microphone stays on but the
     // wake phrase is not listened for, and [recordTake] gets one utterance from the same audio the detector hears.
     private val takes = TeachTakes()
+
+    // Dictation (What to watch's mic, [recognise]): a take recorded as teaching records them, waiting here to be
+    // recognised on the microphone thread by the loop's own recognisers. The text is handed back, never acted on.
+    private val dictations = java.util.concurrent.ConcurrentLinkedQueue<Pair<FloatArray, CompletableDeferred<String?>>>()
 
     // Phase changes come from the main and microphone threads; the lock keeps the phase and the
     // listening hook's true/false calls in the same order.
@@ -849,6 +854,20 @@ class VoiceController(
             }
 
             while (r.current) {
+                // A dictated phrase ([recognise]): recognised here, as a request would be, and only handed back. Nothing
+                // acts on it, and neither the heard list nor the log keeps what was said.
+                dictations.poll()?.let { (audio, answer) ->
+                    val started = System.nanoTime()
+                    val text = try {
+                        runBlocking { router.transcribe(audio) }.also { t ->
+                            Log.i(TAG, "Dictation: recognised by ${t.model ?: t.engine.key} in ${nanosToMillis(System.nanoTime() - started)} ms")
+                        }.text
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Dictation: transcription failed: ${e.javaClass.name}")
+                        null
+                    }
+                    answer.complete(text)
+                }
                 // Between turns (recognition runs on this thread): the offline recogniser, unused for five minutes while
                 // Android's recogniser answers, is released; it loads again when Android next fails.
                 if (res.transcriber != null && fallbackIdle.due() &&
@@ -1001,6 +1020,8 @@ class VoiceController(
         } finally {
             // A take in progress ends with the loop (stop, restart); the teaching screen asks again.
             takes.cancel()
+            // So does a dictated phrase waiting to be recognised.
+            while (true) dictations.poll()?.second?.complete(null) ?: break
             // The callback, the recorder, the spotters (unhooked from the barge-in listeners first), the voice detectors and
             // the recogniser, in that order (MicParts).
             res.close()
@@ -1052,6 +1073,29 @@ class VoiceController(
 
     /** Ends the take being recorded, if any: [recordTake] returns null (the screen asked to say one again or skip). */
     fun cancelTake() = takes.cancel()
+
+    /**
+     * Dictation (What to watch's mic): readies the loop for one take with the wake phrase not listened for, as teaching
+     * does ([beginTeaching]); a request under way (listening, answering, speaking) is cancelled first, since the tap
+     * on the mic asked for something else. False when voice cannot run. End it with [endTeaching].
+     */
+    fun beginDictation(): Boolean {
+        if (phase != VoicePhase.IDLE && phase != VoicePhase.OFF) cancel()
+        return beginTeaching()
+    }
+
+    /**
+     * Recognises [audio] (a take from [recordTake]) with the loop's recognisers, on the microphone thread, as a spoken
+     * request is: Android's on-device recogniser or the offline one, so the audio stays on the tablet. The text is only
+     * returned: it is not answered, not shown in the assistant's bar, not kept in the heard list. Null when the loop is
+     * not running or recognition failed.
+     */
+    suspend fun recognise(audio: FloatArray): String? {
+        if (!running) return null
+        val answer = CompletableDeferred<String?>()
+        dictations.add(audio to answer)
+        return answer.await()
+    }
 
     companion object {
         private const val TAG = "Voice"

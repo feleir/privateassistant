@@ -430,7 +430,8 @@
     <string name="tvappspage_none">No apps yet. Open one on the TV, or add it below.</string>
     <!-- %1$s is what was typed. -->
     <string name="tvappspage_unknown_app">“%1$s” isn\'t an app this tablet knows. Type its package name instead, e.g. com.example.app.</string>
-    <string name="tvappspage_add_title">Add an app</string>
+    <string name="tvappspage_add_title">Add an app the TV has</string>
+    <string name="tvappspage_add_note">The TV only tells this tablet which app is in front, so an app not opened since the TV was paired isn’t here yet. Pick it below, or type its name or package.</string>
     <string name="tvappspage_add_label">Name or package, e.g. Filmin or com.filmin.filmin</string>
     <string name="tvappspage_add">Add</string>
     <string name="tvappspage_app_name">App name</string>

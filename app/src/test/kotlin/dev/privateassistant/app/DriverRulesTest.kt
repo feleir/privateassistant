@@ -295,6 +295,7 @@ class DriverRulesTest {
         var cfg = HomeConfig()
         cfg = TvRules.learnCurrentApp(cfg, "com.netflix.ninja", at = 10)
         cfg = TvRules.learnCurrentApp(cfg, "com.google.android.apps.tv.launcherx", at = 20) // the TV's home screen
+        cfg = TvRules.learnCurrentApp(cfg, "com.spocky.projengmenu", at = 25) // Projectivy, the household's launcher
         cfg = TvRules.learnCurrentApp(cfg, "", at = 30)
         cfg = TvRules.learnCurrentApp(cfg, null, at = 40)
         cfg = TvRules.learnCurrentApp(cfg, "com.example.cooking.tv", at = 50)

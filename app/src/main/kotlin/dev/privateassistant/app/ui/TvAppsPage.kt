@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,9 +40,11 @@ import dev.privateassistant.core.TvApps
 
 /**
  * Settings → TV, below the paired TV: the household's TV apps. They are learned from what the TV shows,
- * and their names are what the remote's buttons and voice use. Rename, hide, remove, or add one by name
- * (from [TvAppCatalog]) or by package. [standalone] is Settings → Your home → TV apps, a page of its own
- * with its title above; otherwise it follows the paired TV in setup.
+ * and their names are what the remote's buttons and voice use. Rename, hide, remove, or add an app the TV has: picked
+ * from [TvAppCatalog] (every app it knows that is not on the list yet, never a launcher), or typed by name or package,
+ * for an app the box has not reported since it was paired (the remote protocol cannot list installed apps).
+ * [standalone] is Settings → Your home → TV apps, a page of its own with its title above; otherwise it follows the
+ * paired TV in setup.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,7 +87,8 @@ fun TvAppsSection(graph: AppGraph, standalone: Boolean = false) {
             text = ""
         }
     }
-    Text(stringResource(R.string.tvappspage_add_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.tvappspage_add_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Note(stringResource(R.string.tvappspage_add_note))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = text, onValueChange = { text = it; problem = null },
@@ -92,20 +97,16 @@ fun TvAppsSection(graph: AppGraph, standalone: Boolean = false) {
         BigButton(stringResource(R.string.tvappspage_add), enabled = text.isNotBlank()) { add(text) }
     }
     Problem(problem)
-    val have = apps.map { it.packageName }.toSet()
+    // Every app the catalog knows that is not on the list yet; typing narrows them.
     val typed = TvApps.key(text)
-    val suggestions = TvAppCatalog.entries
-        .filter { e -> e.packages.none { it in have } }
+    val suggestions = TvAppCatalog.choices(apps)
         .filter { e -> typed.isEmpty() || (listOf(e.name) + e.aliases).any { TvApps.key(it).contains(typed) } }
-        .take(MAX_SUGGESTIONS)
     if (suggestions.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (e in suggestions) ChoiceChip(e.name, false, { add(e.name) })
         }
     }
 }
-
-private const val MAX_SUGGESTIONS = 10
 
 @Composable
 private fun TvAppRow(app: TvApp, now: Long, onRename: (String) -> Unit, onHidden: (Boolean) -> Unit, onRemove: () -> Unit) {

@@ -46,6 +46,18 @@
     <string name="watch_searching">Looking…</string>
     <string name="watch_search_action">Find this film or series on Watchmode</string>
     <string name="watch_start_hint">Type a film or series and press Find.</string>
+    <string name="watch_start_hint_voice">Type a film or series and press Find, or tap the microphone and say it.</string>
+    <string name="watch_mic">Say a film or series</string>
+    <string name="watch_mic_stop">Stop listening</string>
+    <string name="watch_listening">Listening… say the title</string>
+    <string name="watch_recognising">Getting the words…</string>
+    <string name="watch_top_popular">Popular in %1$s</string>
+    <string name="watch_top_new">New on streaming</string>
+    <string name="watch_top_loading">Looking up top picks…</string>
+    <string name="watch_top_updated">Updated %1$s</string>
+    <string name="watch_top_back">Top picks</string>
+    <string name="watch_pick_season">Season %1$d</string>
+    <string name="watch_pick_on_tv">On your TV</string>
     <string name="watch_none_found">Nothing found for “%1$s”.</string>
     <string name="watch_kind_film">Film</string>
     <string name="watch_kind_series">Series</string>
@@ -54,6 +66,8 @@
     <string name="watch_results">Results</string>
     <string name="watch_on_your_tv">On your TV in %1$s</string>
     <string name="watch_none_on_tv">None of the TV’s apps has it in %1$s.</string>
+    <string name="watch_to_try">Apps the TV hasn’t shown yet</string>
+    <string name="watch_to_try_note">The TV only tells this tablet which app is in front, so an app not opened since the TV was paired isn’t known yet. Try on TV opens the title; if the app comes up, it’s added to your TV apps.</string>
     <string name="watch_not_on_tv">Not on your TV</string>
     <string name="watch_nowhere">Watchmode knows nowhere to watch it in %1$s.</string>
     <string name="watch_loading_sources">Looking up where to watch it…</string>
@@ -67,10 +81,9 @@
         <item quantity="other">%1$d seasons</item>
     </plurals>
     <string name="watch_play">Play on TV</string>
-    <string name="watch_play_untested">Play on TV (untested)</string>
+    <string name="watch_try">Try on TV</string>
     <string name="watch_open_app">Open %1$s</string>
     <string name="watch_play_label">Open %1$s in %2$s on the TV</string>
-    <string name="watch_untested_note">“Untested” links have not been tried on this TV yet: check the TV after pressing.</string>
     <string name="watch_youtube">Search YouTube for this</string>
     <string name="watch_credit">Data from Watchmode</string>
     <string name="watch_credit_label">Open Watchmode.com</string>
@@ -80,6 +93,9 @@
 
     <!-- RemotePanel.kt -->
     <string name="watch_remote_button">What to watch</string>
+
+    <!-- HomeScreen.kt: the TV strip on Home, beside Play/pause, Vol −, Vol + and More -->
+    <string name="watch_strip_button">What to watch</string>
 
     <!-- SettingsTechnical.kt: Privacy, what uses the internet. %1$s is On or Off. -->
     <string name="watch_privacy_row">What to watch (%1$s): the words you search for, a title, the country and your Watchmode key, to Watchmode only</string>

@@ -143,6 +143,33 @@ class TvAppsScreenshotTest {
         assertEquals("com.filmin.filmin", graph.settings.value.home.tvApps.last().packageName)
     }
 
+    /**
+     * "Add an app the TV has": an app installed on the box but not opened since the tablet was paired is picked from the
+     * catalog (every app it knows that is not on the list, never a launcher), and is then one of the TV apps.
+     */
+    @Test
+    fun settingsAddAnAppTheTvHas() {
+        populate(learned())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onAllNodesWithText("Your home")[0].performClick()
+        compose.onNodeWithText("TV apps").performClick()
+        compose.onNodeWithText("Add an app the TV has").performScrollTo().assertExists()
+        // The catalog's apps not on the list yet: Disney+ and RSI Play are; Netflix (learned) and launchers are not.
+        compose.onNodeWithText("RSI Play").performScrollTo().assertExists()
+        assertTrue(compose.onAllNodesWithText("Projectivy Launcher").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Google TV Home").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, compose.onAllNodesWithText("Netflix").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Disney+").performScrollTo()
+        shot("61-settings-tv-apps-add-from-catalog")
+        compose.onNodeWithText("Disney+").performClick()
+        compose.waitForIdle()
+        val added = graph.settings.value.home.tvApps.last()
+        assertEquals("com.disney.disneyplus" to "Disney+", added.packageName to added.name)
+        // On the list now; no longer offered.
+        compose.onNodeWithText("com.disney.disneyplus", substring = true).performScrollTo().assertExists()
+        assertEquals(1, compose.onAllNodesWithText("Disney+").fetchSemanticsNodes().size)
+    }
+
     /** Fails if [node]'s text is clipped or ends in "…". */
     private fun assertNotCut(node: SemanticsNodeInteraction, what: String) {
         val layouts = mutableListOf<TextLayoutResult>()

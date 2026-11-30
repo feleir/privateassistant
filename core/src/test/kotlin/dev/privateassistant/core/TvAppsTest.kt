@@ -103,6 +103,83 @@ class TvAppsTest {
     }
 
     @Test
+    fun launchersAreNeverLearned() {
+        // Home screens are flagged in the catalog: the household's box runs Projectivy, which it reports like an app.
+        val launchers = listOf(
+            "com.spocky.projengmenu", "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher",
+            "com.google.android.leanbacklauncher", "com.amazon.tv.launcher", "com.android.tv.launcher",
+        )
+        for (pkg in launchers) {
+            assertTrue(TvAppCatalog.isLauncher(pkg), pkg)
+            assertTrue(TvApps.isSystem(pkg), pkg)
+            assertTrue(TvApps.learn(emptyList(), pkg, at = 1).isEmpty(), "$pkg is never learned")
+            assertNull(TvApps.add(emptyList(), pkg, at = 1), "$pkg is not added by hand either")
+        }
+        assertTrue(TvAppCatalog.launchers.all { it.launcher } && TvAppCatalog.launchers.isNotEmpty())
+        // Not apps: never offered, never opened by name, never in the models' or the recogniser's names.
+        assertTrue(TvAppCatalog.entries.none { it.launcher })
+        assertNull(TvAppCatalog.byName("Projectivy Launcher"))
+        assertNull(TvAppCatalog.byName("Google TV Home"))
+        assertFalse(TvAppCatalog.spokenNames.any { it.contains("Projectivy") })
+        assertTrue(TvAppCatalog.choices(emptyList()).none { it.launcher })
+        assertFalse(TvAppCatalog.isLauncher("com.netflix.ninja"))
+    }
+
+    @Test
+    fun anOlderListIsTidiedAtStart() {
+        val kept = listOf(
+            TvApp("com.netflix.ninja", "Netflix", 9),
+            // Learned before launchers were flagged: removed.
+            TvApp("com.spocky.projengmenu", "Projengmenu", 8),
+            TvApp("com.google.android.apps.tv.launcherx", "Launcherx", 7),
+            // Named after its package before the catalog knew it: the catalog's name now.
+            TvApp("ch.rsi.player", "Player", 6),
+            // Renamed by the household: theirs stays.
+            TvApp("com.example.cooking.tv", "Cooking Channel", 5, hidden = true),
+            TvApp("com.disney.disneyplus", "Disney", 4),
+            TvApp("com.example.player", "Player", 3),
+        )
+        assertEquals(
+            listOf(
+                TvApp("com.netflix.ninja", "Netflix", 9),
+                TvApp("ch.rsi.player", "RSI Play", 6),
+                TvApp("com.example.cooking.tv", "Cooking Channel", 5, hidden = true),
+                TvApp("com.disney.disneyplus", "Disney", 4),
+                // Not in the catalog: the name made from the package is all there is.
+                TvApp("com.example.player", "Player", 3),
+            ),
+            TvApps.tidy(kept),
+        )
+        // Tidy twice is tidy once; a tidy list is left as it is.
+        assertEquals(TvApps.tidy(kept), TvApps.tidy(TvApps.tidy(kept)))
+        val clean = listOf(TvApp("com.netflix.ninja", "Netflix", 9))
+        assertEquals(clean, TvApps.tidy(clean))
+    }
+
+    @Test
+    fun catalogNamesForTheBoxsApps() {
+        assertEquals("RSI Play", TvApps.nameFor("ch.rsi.player"))
+        assertEquals("Player", TvApps.madeUpName("ch.rsi.player"))
+        assertEquals("Play Suisse", TvApps.nameFor("ch.srgssr.playsuisse"))
+        assertEquals("RSI Play", TvApps.learn(emptyList(), "ch.rsi.player", at = 1).single().name)
+    }
+
+    @Test
+    fun theCatalogsAppsToAddByHand() {
+        val have = listOf(TvApp("com.netflix.ninja", "Netflix"), TvApp("com.hbo.hbonow", "HBO"), TvApp("com.disney.disneyplus.tv", "Disney+"))
+        val choices = TvAppCatalog.choices(have).map { it.name }
+        // Not what the TV already has (by any of the app's packages, or another build of one).
+        assertFalse("Netflix" in choices)
+        assertFalse("HBO Max" in choices)
+        assertFalse("Disney+" in choices)
+        assertTrue("Prime Video" in choices && "RSI Play" in choices && "Play Suisse" in choices)
+        assertEquals(TvAppCatalog.entries.size - 3, choices.size)
+        // Added by its catalog name: its TV package, never opened yet.
+        val added = TvApps.add(have, "Prime Video", at = 0)
+        assertEquals(TvApp("com.amazon.amazonvideo.livingroom", "Prime Video", 0), added?.last())
+    }
+
+    @Test
     fun learningKeepsTheHouseholdsChoices() {
         val apps = listOf(TvApp("com.netflix.ninja", "Films", lastUsedAt = 1), TvApp("com.example.junk", "Junk", hidden = true))
         val after = TvApps.learn(TvApps.learn(apps, "com.netflix.ninja", at = 50), "com.example.junk", at = 60)

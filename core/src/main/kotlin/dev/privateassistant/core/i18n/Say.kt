@@ -132,11 +132,20 @@ object Say {
         val tvOff = key("tv_off")
         val opening = key<String, String>("opening", "title", "app")
 
-        /** A link the household's box has not been seen to open yet ([dev.privateassistant.core.watch.WatchService.verified]). */
-        val openingUntested = key<String, String>("opening_untested", "title", "app")
-
         /** No link could be made: the app itself was opened. */
         val openedApp = key<String, String>("opened_app", "app", "title")
+
+        /** "Try on TV": sent to an app the box has not reported yet; whether it opens is said next. */
+        val trying = key<String, String>("trying", "title", "app")
+
+        /** After [trying]: the box showed the app, which is now one of the household's TV apps. */
+        val triedOpened = key<String>("tried_opened", "app")
+
+        /** After [trying]: the box did not show the app in time. */
+        val triedMissing = key<String>("tried_missing", "app")
+
+        /** The panel's mic: nothing was recognised. */
+        val dictationNothing = key("dictation_nothing")
     }
 
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */

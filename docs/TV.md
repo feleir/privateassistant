@@ -276,6 +276,31 @@ or GitHub project reports; anything else is unconfirmed and must be tried on the
 - **Developer tools on the box for new features.** Only keys, text input and app links; the read-only "What's
   playing" link is the one exception, and "what's on the TV" may read it.
 
+## The household's TV apps
+
+The remote protocol cannot list the apps installed on the box: it reports only the package of the app in front. So
+the household's TV apps (Settings → Your home → TV apps, `HomeConfig.tvApps`) are learned: every app the box reports
+in front is added (`TvController` → `TvRules.learnCurrentApp` → `TvApps.learn`), named from the catalog
+(`TvAppCatalog`) or, for an app it does not know, from its package. An app installed but not opened since the tablet was
+paired is therefore missing until it is opened once (on 30 November 2026 that was Disney+ on the household's box).
+
+- **Launchers are not apps.** Home screens are entries of the catalog flagged `launcher` (Google TV Home, Android TV
+  Home, Leanback, Projectivy `com.spocky.projengmenu`, FLauncher, Fire TV Home, AOSP's): they are never learned, never
+  added by hand, never offered on the remote, by voice or to the models. Settings, the screensaver, the assistant and
+  makers' system apps stay a short prefix list (`TvApps.isSystem`).
+- **Tidied at start** (`TvApps.tidy`, in `AppGraph`'s start): a list kept by an older version loses any launcher or
+  system package, and a name that was only made from the package becomes the catalog's (`ch.rsi.player` was "Player";
+  it is "RSI Play"). A name the household chose stays.
+- **Add an app the TV has** (Settings → TV apps): every app in the catalog that is not on the list (by any of its
+  packages, or another build of one), as one-tap choices, narrowed by typing; or a name or package typed in. Added by
+  hand, an app is one of the TV apps at once (What to watch offers **Play on TV** for it).
+- **Try on TV** (What to watch, below) adds the app when the box shows it after the link.
+- Catalog apps added on 30 November 2026: Play Suisse (`ch.srgssr.playsuisse`, not seen on a TV yet) and RSI Play
+  (`ch.rsi.player`, seen on the household's box).
+
+Tests: `TvAppsTest` (launchers never learned or added, the tidy, catalog names, the choices), `DriverRulesTest`
+(Projectivy in front is not learned), `TvAppsScreenshotTest` (`61-settings-tv-apps-add-from-catalog.png`).
+
 ## What to watch (Watchmode)
 
 **The owner's decision (30 November 2026):** look films and series up **on the tablet** with
@@ -284,8 +309,9 @@ the country is a setting, **Switzerland (the default) and Spain** first; a tap o
 TV box** by app link. JustWatch (no public API) and TMDB (its terms forbid AI apps) are not used. The TV is still sent
 only app links over the remote protocol: no adb, no intent extras.
 
-Code: `core/.../watch/` (`WatchmodeClient`, `WatchLinks`, `WatchChoices`, `WatchOnTv`), `core/src/main/resources/tv/watch-links.json`,
-`app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, `app/.../ui/WhatToWatchPanel.kt`, `app/.../ui/WatchSettings.kt`.
+Code: `core/.../watch/` (`WatchmodeClient`, `WatchLinks`, `WatchChoices` with `WatchPicks`, `WatchOnTv`), `core/src/main/resources/tv/watch-links.json`,
+`app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, `app/.../ui/WhatToWatchPanel.kt`, `app/.../ui/WatchSettings.kt`,
+`app/.../voice/Dictation.kt` (the search field's microphone), the TV strip on Home (`TvStrip` in `app/.../ui/HomeScreen.kt`).
 
 ### Watchmode's API, as checked on 30 November 2026
 
@@ -304,6 +330,8 @@ written from the documented examples (`core/src/test/resources/watchmode/`).
 | Types | `movie`, `tv_series`, `tv_miniseries`, `tv_special`, `tv_movie`, `short_film` | Film (movie, TV movie, short), Series (series, miniseries), TV special |
 | Where it streams | `/v1/title/{id}/sources/?regions=CH`: one row per service and country: `source_id`, `name`, `type` (`sub`, `rent`, `buy`, `free`, `tve`), `region`, `web_url`, `ios_url`, `android_url`, `tvos_url`, `android_tv_url`, `roku_url`, `format`, `price`, `seasons`, `episodes`. 1 credit with a Watchmode id. "Requested regions must be enabled for your plan" | Asked for the chosen country only |
 | Links on the free plan | `web_url` is a link. `ios_url` and `android_url` are the sentence "Deeplinks available for paid plans only."; `tvos_url`, `android_tv_url`, `roku_url` "TV links available for paid plans only." | Only `web_url` is read; the TV link is made from it (below) |
+| Top picks: `/v1/list-titles/` | Filters by `types`, `regions`, `source_types`, `source_ids`, genres, dates, ratings, people; `sort_by` `popularity_desc` among others ("Watchmode's normalized popularity percentile"); `limit` 1–250; answer `titles` (`id`, `title`, `year`, `imdb_id`, `tmdb_id`, `tmdb_type`, `type`, `popularity_percentile`), `page`, `total_results`, `total_pages`. "1 per requested region per page; 1 when regions are omitted" | `regions=<country>&types=movie,tv_series,tv_miniseries&sort_by=popularity_desc&limit=12`: 1 credit. **No `source_ids` or `source_types`**: they would tell Watchmode which services the household has |
+| Top picks: `/v1/releases/` | "Recently released or upcoming releases on major streaming services … Primarily US release dates, though most major services release globally on the same day." `start_date`, `end_date` (default yesterday to 30 days ahead), `limit` 1–250; answer `releases` (`id`, `title`, `type`, `season_number`, `source_release_date`, `source_id`, `source_name`, `is_original`, `poster_url`, IMDb and TMDB ids). "1 credit per page". No country | The last 14 days, `limit=100`: 1 credit. Kept on the tablet: only releases on a service in `watch-links.json` (US-only services such as Hulu are left out), one card per title, the household's TV apps first |
 | `/v1/sources/`, `/v1/regions/` | Services: `id`, `name`, `type` (`sub`, `purchase`, `free`, `tve`), `regions`, `logo_100px`, `android_scheme`, `host_source`. Regions: `country`, `name`, `flag`, `data_tier`, `plan_enabled`. 1 credit each | Not called: the ids are in `tv/watch-links.json` |
 | Countries | 436 services in 54 countries, **Switzerland and Spain among them**. The free plan has "streaming sources in up to 3 countries", chosen at sign-up | Switzerland and Spain; more are a line in the data file |
 | Services in CH and ES ([llms-full.txt](https://api.watchmode.com/llms-full.txt)) | Netflix 203 (all 54), Prime Video 26, Amazon (rent and buy) 24, Disney+ 372, HBO Max 387, AppleTV+ 371, AppleTV (rent and buy) 349, Paramount Plus 444 (CH), Play Suisse 616 (CH), Movistar+ 456, RTVE Play 653, Atres Player 546, SkyShowtime 464, Filmin 457 (all ES), among others | Mapped in the data file |
@@ -319,25 +347,52 @@ rules below accept the shapes the services use; anything else gets no TV link an
 
 ### On the tablet
 
-- **Where:** the TV remote's **What to watch** button (for a TV that opens app links) opens it in place of the remote;
-  Settings → Your home → TV → **What to watch** holds its settings.
+- **Where:** the **What to watch** button on Home's TV strip (for a paired TV that opens app links, while the strip is
+  shown; it opens the panel straight away, whatever state What to watch is in), and the TV remote's own button, which
+  opens it in place of the remote. Settings → Your home → TV → **What to watch** holds its settings.
 - **Off, no key, or a key that cannot be read:** the panel explains itself and offers **Set up in Settings**; nothing
   is sent.
-- **Search:** type a film or series and press **Find** (or the keyboard's search key). Results are cards: the name,
-  then "Series · 2022". "Looking…" on the button while it waits; "Nothing found for “…”."; the tablet offline, the key
-  refused, too many requests or Watchmode not answering: one fixed sentence each (`watch.*` in `replies.properties`).
+- **Top picks, before any search:** "Popular in Switzerland" (9 cards) and "New on streaming" (6 cards, "Series · Season
+  2 · Netflix", "On your TV" in words for the household's apps, which come first), then "Updated 09:14". The lists are
+  kept on disk and fetched again only when older than 12 hours, so opening the panel normally costs nothing and they
+  cost at most 4 credits a day. Offline or over quota, the last lists are shown with their time (kept at most 7 days);
+  after a failed attempt nothing is asked for 30 minutes. A card opens the title as a search result does; Back returns
+  to the picks.
+- **Search:** type a film or series and press **Find** (or the keyboard's search key), or **say it**: the microphone in
+  the field. Results are cards: the name, then "Series · 2022". "Looking…" on the button while it waits; "Nothing found
+  for “…”."; the tablet offline, the key refused, too many requests or Watchmode not answering: one fixed sentence each
+  (`watch.*` in `replies.properties`).
+- **Saying the title** (`Dictation`, the field's microphone; hidden with Voice off): a tap listens for one phrase, a
+  second tap ("Stop listening") ends it; the field says "Listening… say the title" with the voice level under it, then
+  "Getting the words…". What was said **fills the field and is looked up at once**, as Find would: the household asked
+  to search by voice, and a misheard word is corrected by typing and Find (a search costs 1 credit; the same words again
+  cost nothing for 10 minutes). Nothing heard: "I didn't catch a title. …". It is the app's own voice loop, as for a
+  request: one take recorded as "Teach it your voice" records them (`VoiceController.beginDictation`, `recordTake`), with
+  the wake phrase not listened for meanwhile and a request under way cancelled, recognised on the microphone thread by
+  the same recognisers (Android's on-device one or Moonshine; `VoiceController.recognise`), so the audio stays on the
+  tablet. The words are only typed into the field: never handed to the assistant, not shown in its bar, not kept in the
+  heard list or the log. The TV is turned down while it listens, as for a request. Android's `RecognizerIntent` dialog is
+  not used: on some tablets it sends the voice to Google.
 - **A title:** "On your TV in Switzerland": the services whose app is in the household's TV apps (Settings → TV apps;
   a hidden app counts, it is still on the box), subscription and free first, then with a TV login, rent, buy; the
-  formats and seasons beside each. Each has **Play on TV** (a tested link), **Play on TV (untested)** (a link not yet
-  opened on the household's box, with a note to check the TV), or **Open <app>** when no link could be made from the
-  address. **Not on your TV** lists the other services in the secondary colour, without a button: it answers "where
-  is it?" and sends nothing (chosen over hiding them). **Search YouTube for this** sends YouTube's results link for
-  the title, as the remote's search does. Back (or "‹ Results") returns to the results without a new request.
+  formats and seasons beside each. Each has **Play on TV**, or **Open <app>** when no link could be made from the
+  address. Whether a service's link was opened on the household's box (`verified`) is kept as data only: the button
+  and the reply are the same (the owner's decision, 30 November 2026). **Apps the TV hasn't shown yet** lists the
+  services whose app is in the TV app catalog but not among the TV apps (installed and not opened since pairing, or not
+  installed: the tablet cannot tell), each with **Try on TV**. **Not on your TV** lists services with no known TV app in
+  the secondary colour, without a button: it answers "where is it?" and sends nothing. **Search YouTube for this** sends
+  YouTube's results link for the title, as the remote's search does. Back (or "‹ Results", "‹ Top picks") returns
+  without a new request.
 - **Play on TV** (`WatchOnTv`): the link once, as an app link, trusted like YouTube's search link; the reply is at once
-  ("Opening The Bear on Netflix on the TV.", or "Sent … This link hasn't been tried on this TV yet, so check the TV.").
-  With **Press OK on the profile screen** on (off by default), the OK key follows `PROFILE_OK_DELAY_MILLIS` (4 s) later
-  for a "Who's watching?" screen. The TV off, unable to open links or not answering: the usual sentences; nothing more
-  is sent.
+  ("Opening The Bear on Netflix on the TV."). With **Press OK on the profile screen** on (off by default), the OK key
+  follows `PROFILE_OK_DELAY_MILLIS` (4 s) later for a "Who's watching?" screen. The TV off, unable to open links or not
+  answering: the usual sentences; nothing more is sent.
+- **Try on TV:** the link (or the catalog's package) once, the same way, never followed by OK; "Sent The Bear to
+  Disney+ on the TV. Checking that Disney+ opens…". Then the package the box reports in front is watched, read only,
+  for 10 s (`WatchOnTv.arrival`, `TvController.currentPackage`): when it is the app (or another build of it), the app
+  is added to the TV apps (`TvApps.learn`, as the TV driver does for every app in front) and the panel says "Disney+
+  opened on the TV, so it's one of your TV apps now."; otherwise "Disney+ didn't open on the TV. The app may not be
+  installed there." Nothing more is sent either way.
 - **Settings → Your home → TV → What to watch:** **Find what to watch online** (off by default); **Your Watchmode key**:
   a masked field (paste or type; never kept in the screen's saved state) and **Save key**, then only "•••• " and its
   last four characters with **Replace** and **Remove** (asks first); **Country**: Switzerland, Spain (from the data
@@ -388,49 +443,64 @@ The key never goes into git, a log, a diagnostics report or a chat; tests use a 
 - Its own door to the internet: an `AllowlistHttp` open to `api.watchmode.com` alone, and only while the switch is on
   (the app's other doors never allow it). https only, no redirects, 8 s timeouts, a User-Agent naming the app and its
   version. Only when the switch is on, a readable key is stored and the network is validated.
-- Sent: the words of a search, a title's id with the country, and the key in its header. Not sent: the household's
-  apps, names, or anything else.
+- Sent: the words of a search, a title's id with the country, and the key in its header; for the top picks, the
+  country, the types, two dates and the sizes. Not sent: the household's apps or services (no `source_ids`), names, or
+  anything else.
 - Kept: searches 10 minutes in memory (the same words again send nothing); a title's sources for a country 24 hours in
-  `no_backup/watchmode/sources`, purged whenever touched and at start, so nothing comes near the free plan's 30 days.
+  `no_backup/watchmode/sources`; the top picks in `no_backup/watchmode/top`, fresh for 12 hours and kept at most 7 days.
+  Both are purged whenever touched and at start, so nothing comes near the free plan's 30 days.
+- Credits: each search and each title opened (once a day) 1; the top picks at most 4 a day. A household that opens the
+  panel daily and looks at a few titles stays well under the free plan's 2,500 a month.
 - Logged (tag `WhatToWatch`): `api.watchmode.com: HTTP 200`, `… HTTP 429`, `… failed (SocketTimeoutException)`.
   Never the key, a URL, the words or a title.
 
 ### TV links per service (`tv/watch-links.json`)
 
-A service is "on your TV" when one of its packages is in the household's TV apps. The link is made from Watchmode's
-`web_url` only when its host is one of the service's own, and is always https; anything else gets no link, and the
-button opens the app instead.
+A service is "on your TV" when one of its packages is in the household's TV apps, and "to try" when its first package
+is an app in `TvAppCatalog` (every service in the file is; `WatchLinksTest` checks it). The link is made from
+Watchmode's `web_url` only when its host is one of the service's own, and is always https; anything else gets no link,
+and the button opens the app instead. `verified` records which links were seen to open the title on the household's
+box; the screen does not show it.
 
 | Service (Watchmode ids) | App on the box | `web_url` → link sent to the box | Opened on the box |
 |---|---|---|---|
 | Netflix (203) | `com.netflix.ninja` | `netflix.com/[cc/]title/<id>` or `/watch/<id>` → `https://www.netflix.com/title/<id>?source=30` | **Yes** (29 November 2026, the title page) |
-| Prime Video (26), Amazon rent and buy (24) | `com.amazon.amazonvideo.livingroom` | the `amzn1.dv.gti.<uuid>` in a `primevideo.com` or `watch.amazon.*`/`amazon.*` address → `https://app.primevideo.com/detail?gti=<gti>`; an address with only an ASIN gets no link | No |
-| Disney+ (372) | `com.disney.disneyplus` | passed through (`https://www.disneyplus.com/browse/entity-<uuid>`) | No. The box's app was seen to route only `/` and `/f/open-in-app` on https |
+| Prime Video (26), Amazon rent and buy (24) | `com.amazon.amazonvideo.livingroom` | the `amzn1.dv.gti.<uuid>` in a `primevideo.com` or `watch.amazon.*`/`amazon.*` address → `https://app.primevideo.com/detail?gti=<gti>`; an address with only an ASIN gets no link | **Yes** (30 November 2026, Play on TV, the owner) |
+| Disney+ (372) | `com.disney.disneyplus` | passed through (`https://www.disneyplus.com/browse/entity-<uuid>`) | **Yes** (30 November 2026, Play on TV, the owner), although the box's app had been seen to list only `/` and `/f/open-in-app` |
 | HBO Max (387) | `com.wbd.stream` (`com.hbo.hbonow`) | passed through (`play.hbomax.com/movie/<uuid>`; `play.max.com` before 2025) | No |
 | Apple TV (371 Apple TV+, 349 rent and buy) | `com.apple.atve.androidtv.appletv` | passed through (`tv.apple.com/<cc>/movie/<slug>/umc.cmc.<id>`) | No |
 | SkyShowtime (464) | `com.skyshowtime.skyshowtime.google` | passed through (`www.skyshowtime.com/<cc>/stream/…`) | No. The box's app was seen to list only `/deeplink` |
 | Movistar Plus+ (456) | `es.plus.yomvi` | passed through (`ver.movistarplus.es`, `www.movistarplus.es`) | No |
 | RTVE Play (653) | `com.rtve.androidtv` | passed through (`www.rtve.es`) | No |
 | ATRESplayer (546) | `com.a3.sgt` | passed through (`www.atresplayer.com`) | No |
-| Play Suisse (616) | `ch.srgssr.playsuisse` (package not checked) | passed through (`www.playsuisse.ch`) | No |
+| Play Suisse (616) | `ch.srgssr.playsuisse` (package not checked; in `TvAppCatalog` since 30 November 2026) | passed through (`www.playsuisse.ch`) | No |
 | YouTube (369) | `com.google.android.youtube.tv` | `watch?v=<id>` or `youtu.be/<id>` → `https://www.youtube.com/watch?v=<id>` | No (its results link is) |
 | Filmin (457), MUBI (181), Paramount+ (444), Pluto TV (391), Rakuten TV (417), Crunchyroll (80) | as in `TvAppCatalog` | passed through on their own hosts | No |
 
 Tests: `WatchLinksTest` (each rule from sample addresses, foreign hosts, credentials, ports, placeholders, `intent:`
-and other schemes refused, the file's packages agree with `TvAppCatalog`), `WatchChoicesTest` (country, one row per
-service and offer, the TV's apps first, sub and free before rent and buy, other builds and hidden apps),
-`WatchmodeClientTest` (what is sent, the caches, every failure, the log), `WatchOnTvTest` (the link once, OK only when
-asked and after the delay), `WhatToWatchScreenshotTest` (the screens, `61-watch-set-up.png` to
-`66-settings-watch-key-unreadable.png` in `app/build/screenshots/`).
+and other schemes refused, every service's app in `TvAppCatalog`, the verified three), `WatchChoicesTest` (country,
+one row per service and offer, on the TV, to try and elsewhere, sub and free before rent and buy, other builds and
+hidden apps, the app recognised when the box reports it, the top picks kept on the tablet), `WatchmodeClientTest`
+(what is sent, the caches, every failure, the log; the top picks by country and dates only, kept 12 hours, the last
+ones kept while they cannot be fetched, deleted with the key), `WatchOnTvTest` (the link once, OK only when asked and
+after the delay, no "untested" wording, Try on TV and the 10 s watch), `DictationTest` (one take, its text tidied,
+nothing else, Voice off), `WhatToWatchScreenshotTest` (the screens, `61-watch-set-up.png` to `69-watch-mic-results.png`
+in `app/build/screenshots/`: top picks, Try on TV adding Disney+, the microphone filling the field without the
+assistant), `WatchFromHomeTest` (the strip's button in every layout, upright and at font sizes 1.3 and 2.0,
+`71-home-strip-watch-*.png`). Watchmode's answers are written from its documented examples
+(`core/src/test/resources/watchmode/`); no test calls the real API.
 
 ### Still to do on the box
 
 Open one title per service by its link with the search probe (`-e script "link:<the link the panel sends>;wait:6000"`,
-while someone watches the TV), starting with the household's: Prime Video, Disney+, HBO Max, Apple TV, SkyShowtime,
-Movistar Plus+, RTVE Play, ATRESplayer. For each, write here whether it opened the title, the app's home, or nothing,
-and whether a profile screen came first; set `"verified": true` in `tv/watch-links.json` for those that open the title
-(the button then drops "(untested)"), and change the rule for those that need another form. Measure how long Netflix's
-profile screen takes after a cold start, to check the 4 s of **Press OK on the profile screen**.
+while someone watches the TV), for the household's services not tried yet: HBO Max, Apple TV, SkyShowtime, Movistar
+Plus+, RTVE Play, ATRESplayer, Play Suisse. For each, write here whether it opened the title, the app's home, or
+nothing, and whether a profile screen came first; set `"verified": true` in `tv/watch-links.json` for those that open
+the title (data only), and change the rule for those that need another form. Measure how long Netflix's profile screen
+takes after a cold start, to check the 4 s of **Press OK on the profile screen**. Check that Play Suisse's package on
+the box is `ch.srgssr.playsuisse` (Try on TV adds whatever the box reports). Not verified until the owner's first use:
+what `/v1/list-titles/` with `regions` returns on the free plan (the docs say nothing against it), and how many of
+`/v1/releases/`' US-dated titles are also in Switzerland and Spain.
 
 ## Ducking: the box's own volume while listening
 
@@ -513,7 +583,7 @@ A key burst that breaks after the first key has gone out is not repeated on the 
 
 ## Privacy
 
-The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV puts the words in YouTube's link to the box, which its YouTube app opens as it would a link from a phone; the tablet sends them nowhere else. What to watch, while switched on with a key, sends the words searched for, a title id and the country, with the household's key in a header, to `api.watchmode.com` only; the TV gets only the title's app link. The key is sealed by the Android Keystore in the no-backup folder ([What to watch](#what-to-watch-watchmode)). The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
+The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV puts the words in YouTube's link to the box, which its YouTube app opens as it would a link from a phone; the tablet sends them nowhere else. What to watch, while switched on with a key, sends the words searched for, a title id and the country (for its top picks, the country and dates; never the household's services), with the household's key in a header, to `api.watchmode.com` only; the TV gets only the title's app link. A title said into its microphone is recognised on the tablet, as a request is. The key is sealed by the Android Keystore in the no-backup folder ([What to watch](#what-to-watch-watchmode)). The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
 
 ## On-device test: ducking and TV sound
 

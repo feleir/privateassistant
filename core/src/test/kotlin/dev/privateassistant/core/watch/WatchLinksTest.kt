@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 
 /**
  * `tv/watch-links.json` and the TV link made from each service's `web_url` (docs/TV.md, "What to watch"). The
- * addresses are written in the shapes the services use (30 November 2026), with made-up ids. Only Netflix's link was
- * opened on the household's box; the rest are "untested" until probed.
+ * addresses are written in the shapes the services use (30 November 2026), with made-up ids. Netflix's, Prime Video's
+ * and Disney+'s links were opened on the household's box (`verified`, data only: the screen says "Play on TV" for all).
  */
 class WatchLinksTest {
     private val links = WatchLinks.default
@@ -37,16 +37,19 @@ class WatchLinksTest {
     }
 
     @Test
-    fun onlyNetflixIsVerifiedOnTheBox() {
-        assertEquals(listOf("Netflix"), links.data.services.filter { it.verified }.map { it.name })
+    fun netflixPrimeVideoAndDisneyAreVerifiedOnTheBox() {
+        // Netflix on 29 November, Prime Video and Disney+ on 30 November 2026 (the owner, with Play on TV).
+        assertEquals(listOf("Netflix", "Prime Video", "Disney+"), links.data.services.filter { it.verified }.map { it.name })
     }
 
     @Test
-    fun packagesAgreeWithTheTvAppCatalog() {
-        // Where the catalog knows the app, the file names the same TV package first, so "on the TV" means the same app.
+    fun everyServicesAppIsInTheTvAppCatalog() {
+        // The file names the catalog's TV package first, so "on the TV" means the same app, and a service whose app the
+        // box has not reported yet can be tried (WatchChoices). None is a launcher.
         for (s in links.data.services) {
-            val entry = TvAppCatalog.byPackage(s.packages.first()) ?: continue
+            val entry = assertNotNull(TvAppCatalog.byPackage(s.packages.first()), "${s.name}: ${s.packages.first()} is in TvAppCatalog")
             assertEquals(entry.packageName, s.packages.first(), s.name)
+            assertTrue(!entry.launcher, s.name)
         }
         assertEquals("com.netflix.ninja", links.service(203, null)?.packages?.first())
     }
@@ -107,7 +110,7 @@ class WatchLinksTest {
         assertNull(link(26, "https://www.primevideo.com/region/eu/storefront"))
     }
 
-    // ---- Passed through, untested
+    // ---- Passed through
 
     @Test
     fun theOtherServicesPassTheirAddressThrough() {
