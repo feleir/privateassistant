@@ -99,4 +99,8 @@
     <string name="cd_signal_strength">Signal strength</string>
     <string name="widget_sheet_count">%1$d / %2$d pinned</string>
     <string name="widget_sheet_section_lights">Individual lights</string>
+    <string name="qs_all_off_label">All lights off</string>
+    <string name="qs_tile_lit_count">%1$d on</string>
+    <string name="qs_tile_all_off">All off</string>
+    <string name="qs_tile_not_set_up">Not set up</string>
 </resources>
