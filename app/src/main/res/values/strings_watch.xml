@@ -99,4 +99,10 @@
 
     <!-- SettingsTechnical.kt: Privacy, what uses the internet. %1$s is On or Off. -->
     <string name="watch_privacy_row">What to watch (%1$s): the words you search for, a title, the country and your Watchmode key, to Watchmode only</string>
+
+    <!-- WatchVoicePanel (WhatToWatchPanel.kt): numbered results shown after a spoken search -->
+    <string name="watch_voice_titles_hint">Say a number or tap a title.</string>
+    <string name="watch_voice_confirm_hint">Say “yes” or “play it”, or tap Play on TV.</string>
+    <string name="watch_voice_pick_hint">Say a number or an app, or tap Play on TV.</string>
+    <string name="watch_voice_number">Option %1$d</string>
 </resources>

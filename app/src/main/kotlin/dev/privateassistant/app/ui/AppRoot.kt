@@ -117,8 +117,11 @@ fun AppRoot(
     HomeTheme(shown) { ProvideClockFormat(graph) {
         val settings by graph.settings.settings.collectAsStateWithLifecycle()
         val voice by graph.voice.state.collectAsStateWithLifecycle()
+        val watchSession by graph.watchVoice.session.collectAsStateWithLifecycle()
         val ringing by graph.timeAndLists.agenda.ringing.collectAsStateWithLifecycle()
         val snackbar = remember { SnackbarHostState() }
+
+        LaunchedEffect(nav.resets) { if (nav.resets > 0) graph.watchVoice.dismiss() }
 
         LaunchedEffect(Unit) { graph.messages.collect { if (!snackbar.isShowing(it)) snackbar.showSnackbar(it, duration = SnackbarDuration.Long) } }
         // A light command that didn't take is shown on its card. Only where no card shows it (another
@@ -212,6 +215,11 @@ fun AppRoot(
                                         AppsScreen(graph) { launch -> gate.open(Destination.OTHER_APP, pinSet, go = launch) }
                                     }
                                     Screen.SETTINGS -> PinGate(graph, enabled = pinApplies) { SettingsScreen(graph, nav.section, { nav.section = it }, onVoiceSettingChanged) { nav.rerunSetup = true } }
+                                }
+                                // Spoken What to watch results sit above the current screen and above the AssistantBar
+                                // so the household can see the numbered cards while speaking or tapping a choice.
+                                watchSession?.let { active ->
+                                    WatchVoicePanel(graph, active) { graph.watchVoice.dismiss() }
                                 }
                             }
                             AssistantBar(graph) { go(Screen.SETTINGS, SettingsSection.VOICE) }

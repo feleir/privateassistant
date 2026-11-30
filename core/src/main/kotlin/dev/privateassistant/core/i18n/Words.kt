@@ -99,6 +99,7 @@ class ValueWords(
     val names: NameWords,
     val kitchen: KitchenWords,
     val reminders: ReminderWords,
+    val watch: WatchWords,
 )
 
 /** Numbers in words (`Numbers`, `ClockWords`, `Amounts`, `ReplyGuard`). */
@@ -361,6 +362,19 @@ class ReminderWords(
     val leadIns: List<String>,
     /** An alarm label that only says it is an alarm ("wake up"): the alarm is set without a label. Lower case. */
     val genericAlarmLabels: List<String>,
+)
+
+/** Choosing a film, series or streaming service by voice (`WatchVoiceChoice`, docs/TV.md). */
+@Serializable
+class WatchWords(
+    /** Spoken ordinals (lower case) to 1-based position: "first" 1, "2nd" 2. */
+    val ordinals: Map<String, Int>,
+    /** Words and short phrases that confirm the suggested choice: "yes", "play it", "open it". Lower case. */
+    val yes: List<String>,
+    /** Words and short phrases that cancel or close the choices: "no", "cancel", "never mind". Lower case. */
+    val no: List<String>,
+    /** Words around a number or service name that are not part of it: "the", "number", "option", "play". Lower case. */
+    val fillers: List<String>,
 )
 
 // ---- guards.json -----------------------------------------------------------------------------------------------

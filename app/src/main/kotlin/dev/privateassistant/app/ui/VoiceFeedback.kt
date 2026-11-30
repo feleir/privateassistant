@@ -318,6 +318,7 @@ class AnswerPages {
 fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val watchSession by graph.watchVoice.session.collectAsStateWithLifecycle()
     val ringing by graph.timeAndLists.agenda.ringing.collectAsStateWithLifecycle()
     val devices by graph.home.devices.collectAsStateWithLifecycle()
     val style = VoiceFeedbackStyle.fromKey(settings.voiceFeedback)
@@ -339,7 +340,7 @@ fun VoiceFeedbackOverlay(graph: AppGraph, modifier: Modifier = Modifier) {
             putAway = view.resultKey
         }
     }
-    val shown = view?.takeIf { it.resultKey != putAway && ringing.isEmpty() }
+    val shown = view?.takeIf { it.resultKey != putAway && ringing.isEmpty() && watchSession == null }
     // What was last shown, drawn while the overlay fades out.
     val last = remember { mutableStateOf(shown) }
     SideEffect { if (shown != null) last.value = shown }

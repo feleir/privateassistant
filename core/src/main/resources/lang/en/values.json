@@ -282,5 +282,18 @@
     "stop": ["the", "a", "an", "to", "my", "me", "about", "reminder", "for", "of", "your"],
     "lead_ins": ["to", "that", "about", "i need to", "i have to", "i should"],
     "generic_alarm_labels": ["alarm", "wake up", "wake-up"]
+  },
+  "watch": {
+    "ordinals": {
+      "first": 1, "1st": 1,
+      "second": 2, "2nd": 2,
+      "third": 3, "3rd": 3,
+      "fourth": 4, "4th": 4,
+      "fifth": 5, "5th": 5,
+      "sixth": 6, "6th": 6
+    },
+    "yes": ["yes", "yeah", "yep", "sure", "ok", "okay", "please", "play", "play it", "play it on the tv", "open", "open it", "open it on the tv", "put it on", "put it on the tv", "watch", "watch it", "go ahead", "do it", "that one", "yes please"],
+    "no": ["no", "nope", "nah", "cancel", "never mind", "nevermind", "close", "dismiss", "forget it", "stop", "none", "leave it", "no thanks", "not that"],
+    "fillers": ["the", "number", "option", "choice", "one", "play", "open", "watch", "put", "on", "try", "pick", "choose", "please", "in", "it", "card", "result"]
   }
 }

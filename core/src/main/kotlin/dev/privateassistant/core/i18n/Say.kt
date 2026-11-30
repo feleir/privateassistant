@@ -146,6 +146,51 @@ object Say {
 
         /** The panel's mic: nothing was recognised. */
         val dictationNothing = key("dictation_nothing")
+
+        /** Voice search: Watchmode found no title for [query]. */
+        val nothingFound = key<String>("nothing_found", "query")
+
+        /** Voice search: several title matches ([count] shown on screen, [titles] the first few read aloud). */
+        val foundTitles = key<Number, String>("found_titles", "count", "titles")
+
+        /** One numbered title in [foundTitles]: "1, The Bear". */
+        val titleItem = key<Number, String>("title_item", "number", "name")
+
+        /** One numbered title with its year in [foundTitles]: "1, The Bear from 2022". */
+        val titleItemYear = key<Number, String, Number>("title_item_year", "number", "name", "year")
+
+        /** Voice search: single playable match on the TV's apps ("The Bear is on Disney+. Open it on the TV?"). */
+        val confirmOne = key<String, String>("confirm_one", "title", "app")
+
+        /** Voice search: single match on an app the TV has not shown yet ("Try it on the TV?"). */
+        val confirmTry = key<String, String>("confirm_try", "title", "app")
+
+        /** Voice search: user asked for [wanted], title is only on [app] instead. */
+        val notOnAppOne = key<String, String, String>("not_on_app_one", "title", "wanted", "app")
+
+        /** Voice search: user asked for [wanted], title is on [apps] (joined by `list.and`) instead. */
+        val notOnAppMany = key<String, String, String>("not_on_app_many", "title", "wanted", "apps")
+
+        /** Voice search: multiple TV apps have the title ([apps] joined by `list.and`). */
+        val pickService = key<String, String>("pick_service", "title", "apps")
+
+        /** Voice search: multiple catalog apps not yet seen on the TV ([apps] joined by `list.and`). */
+        val pickTry = key<String, String>("pick_try", "title", "apps")
+
+        /** Voice search: only on services with no known TV app in [country] ([services] joined by `list.and`). */
+        val notOnTvElsewhere = key<String, String, String>("not_on_tv_elsewhere", "title", "country", "services")
+
+        /** Voice search: Watchmode knows no source in [country]. */
+        val nowhere = key<String, String>("nowhere", "title", "country")
+
+        /** Voice choice out of range or ambiguous while titles are shown. */
+        val whichNumber = key<Number>("which_number", "count")
+
+        /** Voice choice ambiguous while multiple services are shown ([apps] joined by `list.or`). */
+        val whichApp = key<String>("which_app", "apps")
+
+        /** Voice choice cancelled ("no", "cancel"). */
+        val cancelled = key("cancelled")
     }
 
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */

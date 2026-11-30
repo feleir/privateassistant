@@ -78,6 +78,7 @@ import dev.privateassistant.app.watch.WhatToWatch
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.watch.Offer
 import dev.privateassistant.core.watch.WatchAnswer
+import dev.privateassistant.core.watch.WatchChoiceState
 import dev.privateassistant.core.watch.WatchKind
 import dev.privateassistant.core.watch.WatchOption
 import dev.privateassistant.core.watch.WatchOptions
@@ -367,8 +368,100 @@ private fun kindAndYear(title: WatchTitle): String {
     return listOfNotNull(kind, title.year?.toString()).joinToString(" · ")
 }
 
+/**
+ * Numbered What to watch choices shown after a spoken search (docs/TV.md, "What to watch by voice"). The household
+ * can say a number, ordinal, app name or "play it" (resolved before the models while this is on screen) or tap any
+ * card or button directly.
+ */
 @Composable
-private fun TitleCard(title: WatchTitle, line: String = kindAndYear(title), mark: String? = null, onClick: () -> Unit) {
+fun WatchVoicePanel(graph: AppGraph, session: WatchChoiceState, onClose: () -> Unit) {
+    val busy by graph.watchVoice.busy.collectAsStateWithLifecycle()
+    val status by graph.watchVoice.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    SidePanel(stringResource(R.string.watch_title), onClose, maxWidth = 1040.dp) {
+        BackHandler(enabled = session is WatchChoiceState.Options && session.backTo != null) { graph.watchVoice.backToTitles() }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+            when (session) {
+                is WatchChoiceState.Titles -> {
+                    Note(stringResource(R.string.watch_voice_titles_hint))
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                        session.titles.forEachIndexed { i, title ->
+                            TitleCard(title, number = i + 1) { scope.launch { graph.watchVoice.pickTitleByTouch(title) } }
+                        }
+                    }
+                }
+                is WatchChoiceState.Options -> {
+                    if (session.backTo != null) BackLink(stringResource(R.string.watch_results)) { graph.watchVoice.backToTitles() }
+                    Column {
+                        Text(session.title.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                        Text(kindAndYear(session.title), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
+                    }
+                    if (session.choices.isNotEmpty()) {
+                        Note(stringResource(if (session.suggested != null) R.string.watch_voice_confirm_hint else R.string.watch_voice_pick_hint))
+                    }
+                    val options = session.options
+                    val countryName = session.countryName
+                    SubHeading(stringResource(R.string.watch_on_your_tv, countryName))
+                    when {
+                        options.isEmpty -> Note(stringResource(R.string.watch_nowhere, countryName))
+                        options.onTv.isEmpty() -> Note(stringResource(R.string.watch_none_on_tv, countryName))
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            options.onTv.forEachIndexed { i, o ->
+                                OptionRow(o, session.title.name, enabled = !busy, number = i + 1) {
+                                    scope.launch { graph.watchVoice.playByTouch(o, session.title) }
+                                }
+                            }
+                        }
+                    }
+                    if (options.toTry.isNotEmpty()) {
+                        val numbered = options.onTv.isEmpty()
+                        SubHeading(stringResource(R.string.watch_to_try))
+                        Note(stringResource(R.string.watch_to_try_note))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            options.toTry.forEachIndexed { i, o ->
+                                OptionRow(o, session.title.name, enabled = !busy, number = if (numbered) i + 1 else null) {
+                                    scope.launch { graph.watchVoice.playByTouch(o, session.title) }
+                                }
+                            }
+                        }
+                    }
+                    if (options.elsewhere.isNotEmpty()) {
+                        SubHeading(stringResource(R.string.watch_not_on_tv))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (o in options.elsewhere) OptionRow(o, session.title.name, enabled = false, onPlay = null)
+                        }
+                    }
+                    QuietButton(stringResource(R.string.watch_youtube), enabled = !busy) {
+                        scope.launch {
+                            graph.searchOnTv(session.title.name)
+                            onClose()
+                        }
+                    }
+                }
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            WatchmodeCredit()
+        }
+    }
+}
+
+@Composable
+private fun ChoiceNumberBadge(number: Int) {
+    val label = stringResource(R.string.watch_voice_number, number)
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Ink.Assistant)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(number.toString(), style = MaterialTheme.typography.titleMedium, color = Ink.Background)
+    }
+}
+
+@Composable
+private fun TitleCard(title: WatchTitle, line: String = kindAndYear(title), mark: String? = null, number: Int? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .width(300.dp)
@@ -382,7 +475,11 @@ private fun TitleCard(title: WatchTitle, line: String = kindAndYear(title), mark
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(if (title.kind == WatchKind.FILM) Icons.Default.Movie else Icons.Default.Tv, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(36.dp))
+        if (number != null) {
+            ChoiceNumberBadge(number)
+        } else {
+            Icon(if (title.kind == WatchKind.FILM) Icons.Default.Movie else Icons.Default.Tv, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(36.dp))
+        }
         Column {
             Text(title.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
@@ -485,7 +582,7 @@ private fun offerLine(o: WatchOption): String {
  * ([onPlay] null) is listed in the secondary colour without a button.
  */
 @Composable
-private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, onPlay: (() -> Unit)?) {
+private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, number: Int? = null, onPlay: (() -> Unit)?) {
     val shown = o.appName ?: o.name
     Row(
         Modifier
@@ -499,6 +596,7 @@ private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, onPlay: (
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val ink = if (onPlay != null) Ink.Text else Ink.TextSecondary
+        if (number != null) ChoiceNumberBadge(number)
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(shown, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(offerLine(o), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)

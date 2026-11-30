@@ -1,5 +1,6 @@
 package dev.privateassistant.app.voice
 
+import dev.privateassistant.app.watch.WatchVoice
 import dev.privateassistant.assistant.AssistantReply
 import dev.privateassistant.core.AlarmTool
 import dev.privateassistant.core.ListTool
@@ -40,7 +41,7 @@ data class VoiceDone(
                     AlarmTool.NAME -> if (action == "list") null else VoiceDone(Kind.ALARM, on = action != "cancel" && action != "cancel_all")
                     ReminderTool.NAME -> if (action == "list") null else VoiceDone(Kind.REMINDER, on = action != "cancel" && action != "cancel_all")
                     ListTool.NAME -> if (action == "read") null else VoiceDone(Kind.LIST)
-                    TvTool.NAME, TvAppTool.NAME -> VoiceDone(Kind.TV, on = when (action) { "on" -> true; "off" -> false; else -> null })
+                    TvTool.NAME, TvAppTool.NAME, WatchVoice.PLAY_ACTION -> VoiceDone(Kind.TV, on = when (action) { "on" -> true; "off" -> false; else -> null })
                     RunRoutineTool.NAME -> VoiceDone(Kind.ROUTINE, call.args.str("name"))
                     else -> null
                 }

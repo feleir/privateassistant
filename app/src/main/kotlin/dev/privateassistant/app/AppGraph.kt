@@ -57,6 +57,7 @@ import dev.privateassistant.core.watch.WatchmodeClient
 import dev.privateassistant.app.data.AndroidKeystoreCipher
 import dev.privateassistant.app.data.ApiKeyVault
 import dev.privateassistant.app.data.KeyCipher
+import dev.privateassistant.app.watch.WatchVoice
 import dev.privateassistant.app.watch.WhatToWatch
 import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ClockStyle
@@ -267,32 +268,6 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         weather = weatherFeature.weather, runTool = { call -> tools.invoke(call) }, showProblem = ::report,
     )
 
-    val tools = ToolRegistry(
-        listOf(
-            LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
-            TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
-            // The saved routines, read for every call and every description, so the prompts name the current ones.
-            RunRoutineTool(routines.engine) { routines.store.value },
-            // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
-            // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
-            // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
-        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement } + listOf(
-            // Search on the TV (YouTube only) and what the TV is doing (docs/TV.md, "Search on the TV"). The remote panel's
-            // search calls the first; FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
-            SearchTvTool(home), TvStatusTool(home),
-        ),
-    )
-
-    /**
-     * The tools the command tier is given: those its file was trained on (ModelSpec.commandData, ToolSpec.firstCommandData).
-     * The shipped v6 file never sees `search_tv` or `tv_status`; its short prompt names no tools, so it is byte for byte
-     * what v6 was trained on either way (PromptsGoldenTest), and its answers are parsed against this list only.
-     */
-    private fun commandTierTools(): List<ToolSpec> = tools.specsFor(packModels.commandTier.commandData)
-
-    /** The remote panel's "Search YouTube": the same tool the assistant calls, with the panel's words and no app. */
-    suspend fun searchOnTv(query: String): ToolResult = tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to query)))
-
     /**
      * What to watch (docs/TV.md): films and series looked up on Watchmode with the household's own key, sealed in the
      * no-backup folder, and opened on the TV box by app link. Its own door to the internet, open to Watchmode alone and
@@ -314,6 +289,39 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         // "Try on TV" watches, read only, which app the box reports in front (TvController.currentPackage).
         inFront = { tv.currentPackage },
     )
+
+    /**
+     * What to watch by voice (docs/TV.md): handles non-YouTube `search_tv` calls when "Find what to watch online" is on,
+     * shows numbered cards on the tablet, and resolves spoken choices before the models run while results are on screen.
+     */
+    val watchVoice = WatchVoice(settings, whatToWatch, scope)
+
+    val tools = ToolRegistry(
+        listOf(
+            LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
+            TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            // The saved routines, read for every call and every description, so the prompts name the current ones.
+            RunRoutineTool(routines.engine) { routines.store.value },
+            // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;
+            // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
+            // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
+        ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement } + listOf(
+            // Search on the TV (YouTube, or What to watch when switched on) and what the TV is doing (docs/TV.md).
+            // FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
+            SearchTvTool(home, catalogue = watchVoice::searchFromTool), TvStatusTool(home),
+        ),
+    )
+
+    /**
+     * The tools the command tier is given: those its file was trained on (ModelSpec.commandData, ToolSpec.firstCommandData).
+     * The shipped v6 file never sees `search_tv` or `tv_status`; its short prompt names no tools, so it is byte for byte
+     * what v6 was trained on either way (PromptsGoldenTest), and its answers are parsed against this list only.
+     */
+    private fun commandTierTools(): List<ToolSpec> = tools.specsFor(packModels.commandTier.commandData)
+
+    /** The remote panel's "Search YouTube" and What to watch's "Search YouTube for this": always YouTube directly. */
+    suspend fun searchOnTv(query: String): ToolResult =
+        tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to query, "app" to "YouTube")))
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([PackModels.commandTier], [ModelCatalog.COMMAND_TIER] for English) fine-tuned on
@@ -434,8 +442,12 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         context, settings, models, speaker, scope,
         packModels = packModels,
         wakeStore = wakeStore,
-        // The recogniser's alternatives, read by the command model: "Blake" gives way to "play" (docs/SPEECH.md).
-        choose = { hypotheses, addressed -> assistant.choose(hypotheses, addressed).index },
+        // The recogniser's alternatives: while What to watch choices are on screen, prefer one that picks a choice
+        // ("two" over "to"); otherwise the command model decides ("Blake" gives way to "play", docs/SPEECH.md).
+        choose = { hypotheses, addressed ->
+            val watchPick = if (watchVoice.hasActiveChoices()) hypotheses.indexOfFirst { watchVoice.matchesChoice(it.text) } else -1
+            if (watchPick >= 0) watchPick else assistant.choose(hypotheses, addressed).index
+        },
         heardLog = heardLog,
         // Mute a playing TV while someone is talking to the tablet, and restore it afterwards.
         // The wake phrase with the screen off switches it on and shows the assistant over the lock screen.
@@ -457,10 +469,19 @@ class AppGraph(context: Context, private val options: GraphOptions) {
         speechHints = { withSpokenNames(SpeechHints::build) },
     ) { text ->
         val started = SystemClock.elapsedRealtime()
-        val reply = assistant.handle(text)
-        // What answered (and which language model), the outcome and the tool names only: never the transcript or device names.
-        Log.i(TAG_ASSISTANT, reply.logLine(SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
-        reply
+        // While What to watch results are on screen, resolve a choice (number, ordinal, service, yes/"play it", no)
+        // BEFORE the command model or FunctionGemma runs; any other request dismisses the choices and runs normally.
+        val watchReply = watchVoice.tryHandle(text)
+        if (watchReply != null) {
+            Log.i(TAG_ASSISTANT, watchReply.logLine(SystemClock.elapsedRealtime() - started, "watch choice"))
+            watchReply
+        } else {
+            if (watchVoice.hasActiveChoices()) watchVoice.dismiss()
+            val reply = assistant.handle(text)
+            // What answered (and which language model), the outcome and the tool names only: never the transcript or device names.
+            Log.i(TAG_ASSISTANT, reply.logLine(SystemClock.elapsedRealtime() - started, llm.lastTier?.label))
+            reply
+        }
     }
 
     val wakeTeacher = WakeTeacher(context, settings, models, voice, speaker, scope, wakeStore, packModels)

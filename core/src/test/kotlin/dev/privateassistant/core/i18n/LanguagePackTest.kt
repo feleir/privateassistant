@@ -165,9 +165,11 @@ class LanguagePackTest {
             known("slots.whites", slots.whites.values.toSet(), Colors.kelvin.keys)
             // A comparative ("warmer") is read as a white tone's word.
             known("slots.comparatives", slots.comparatives.values.toSet(), slots.whites.keys)
-            for (word in slots.colors.keys + slots.whites.keys + values.reminders.genericAlarmLabels) {
+            for (word in slots.colors.keys + slots.whites.keys + values.reminders.genericAlarmLabels +
+                values.watch.ordinals.keys + values.watch.yes + values.watch.no + values.watch.fillers) {
                 assertEquals(word.lowercase(Locale.ROOT), word, "${pack.tag}: \"$word\" is compared in lower case")
             }
+            assertTrue(values.watch.ordinals.values.all { it >= 1 }, "${pack.tag}: watch.ordinals are 1-based")
             for (start in slots.todoLists) {
                 assertTrue(start.all(Char::isLetter) && Text.fold(start) == start, "${pack.tag}: slots.todo_lists \"$start\" is compared with a name's letters only, folded")
             }

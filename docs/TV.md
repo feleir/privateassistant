@@ -397,8 +397,20 @@ rules below accept the shapes the services use; anything else gets no TV link an
   a masked field (paste or type; never kept in the screen's saved state) and **Save key**, then only "•••• " and its
   last four characters with **Replace** and **Remove** (asks first); **Country**: Switzerland, Spain (from the data
   file, named in the tablet's language); **On the TV**: **Press OK on the profile screen**.
-- **Not yet by voice.** A later FunctionGemma round can add a tool; `WatchmodeClient`, `WatchChoices` and `WatchOnTv`
-  are plain JVM code it can call as the screen does, with the same sentences.
+- **By voice** (`WatchVoice`, `WatchVoiceChoice`): when **Find what to watch online** is on, non-YouTube `search_tv`
+  requests (no app, "the TV", Netflix, Disney+, …) search Watchmode on the tablet instead of sending YouTube's link
+  (saying "search YouTube for …" and the remote panel's **Search YouTube** button still open YouTube directly).
+  - A single exact title match fetches its streaming options at once, opens the numbered What to watch panel on the
+    tablet (`WatchVoicePanel`, leaving the `AssistantBar` visible underneath) and asks e.g. *"The Bear is on Disney+.
+    Open it on the TV?"* (or lists the TV's apps when several have it). Multiple title matches show up to six numbered
+    cards (`1`–`6`) and read the first three aloud.
+  - While the results are on screen (up to 90 s, or until dismissed), spoken or typed choices — a number or ordinal
+    (*"1"*, *"the second one"*), a service name (*"Netflix"*, *"Disney plus"*), a title name, confirmation
+    (*"yes"*, *"play it"*), or cancellation (*"no"*, *"never mind"*) — are resolved by app code (`WatchVoice.tryHandle`,
+    using pack words from `values.json`'s `watch` table) **before** the command model or FunctionGemma runs, so *"play
+    it"* opens the chosen title instead of pressing OK, and then speaks *"Opening The Bear on Disney+ on the TV."*
+    Any unrelated command (*"turn off the kitchen"*) dismisses the choices and passes straight to the assistant. Every
+    card and Play on TV button stays touchable too.
 
 ### The key
 
