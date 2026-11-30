@@ -1,6 +1,6 @@
 # The TV
 
-The tablet talks to the household's Android TV box (a Xiaomi TV Box, "MiTV-AFKR0", Android 11) over two links on the home network, and, for volume and mute, to the Samsung TV the box is plugged into (a Q60AA 85", QE85Q60AAUXXN, Tizen 2021), which passes its sound to a soundbar on ARC. None of it uses the internet.
+The tablet talks to the household's Android TV box (a Xiaomi TV Box, "MiTV-AFKR0", Android 11) over two links on the home network, and, for volume and mute, to the Samsung TV the box is plugged into (a Q60AA 85", QE85Q60AAUXXN, Tizen 2021), which passes its sound to a soundbar on ARC. None of these links uses the internet; only **What to watch** (below) looks titles up online, on Watchmode, with the household's own key, and still sends the TV nothing but an app link.
 
 | | Remote protocol (always) | Debugging link ("What's playing", optional) | Samsung TV ("TV sound", optional) |
 |---|---|---|---|
@@ -182,12 +182,170 @@ or GitHub project reports; anything else is unconfirmed and must be tried on the
   truth instead. Of the sources compared, TMDB's terms forbid use "in connection with … a machine learning (ML) or
   artificial intelligence (AI) based Application"; JustWatch sells its API to businesses only and forbids scraping;
   Trakt's availability data is limited; the Streaming Availability API (a free key per household) was the candidate.
+  **Reversed on 30 November 2026:** built as [What to watch](#what-to-watch-watchmode), with Watchmode and the
+  household's own key. TMDB and JustWatch stay unused.
 - **The TV's own voice search fed with audio** (`remote_voice_*`, implemented in androidtvremote2 0.3.0): it would send
   the household's voice to Google through the TV, and gives the tablet no result.
 - **Launching the Samsung TV's own apps**: it switches the TV away from the box's input. `samsungtv/` stays volume and
   mute only.
 - **Developer tools on the box for new features.** Only keys, text input and app links; the read-only "What's
   playing" link is the one exception, and "what's on the TV" may read it.
+
+## What to watch (Watchmode)
+
+**The owner's decision (30 November 2026):** look films and series up **on the tablet** with
+[Watchmode](https://api.watchmode.com/), using the household's **own free key**, stored **encrypted** on the tablet;
+the country is a setting, **Switzerland (the default) and Spain** first; a tap on a result opens that title **on the
+TV box** by app link. JustWatch (no public API) and TMDB (its terms forbid AI apps) are not used. The TV is still sent
+only app links over the remote protocol: no adb, no intent extras.
+
+Code: `core/.../watch/` (`WatchmodeClient`, `WatchLinks`, `WatchChoices`, `WatchOnTv`), `core/src/main/resources/tv/watch-links.json`,
+`app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, `app/.../ui/WhatToWatchPanel.kt`, `app/.../ui/WatchSettings.kt`.
+
+### Watchmode's API, as checked on 30 November 2026
+
+From the OpenAPI description (version 1.11.0, [openapi.json](https://api.watchmode.com/openapi.json), which the
+[docs page](https://api.watchmode.com/docs) renders), [llms.txt](https://api.watchmode.com/llms.txt),
+[llms-full.txt](https://api.watchmode.com/llms-full.txt) (every service with its id and countries),
+[pricing](https://api.watchmode.com/pricing), the [terms](https://api.watchmode.com/tc) (updated 24 October 2026),
+[app deep links](https://api.watchmode.com/use-cases/app-deep-links) and the
+[key sign-up page](https://api.watchmode.com/requestApiKey). Nothing was called with a key: the app's tests use answers
+written from the documented examples (`core/src/test/resources/watchmode/`).
+
+| | What Watchmode documents | What the app does |
+|---|---|---|
+| Base and key | `https://api.watchmode.com/v1`. The key in the `X-API-Key` header ("recommended"), or `Authorization: Bearer`; the `?apiKey=` query parameter is "legacy … prefer X-API-Key" | `X-API-Key`, so the key is in no URL |
+| Title search | `/v1/autocomplete-search/?search_value=…&search_type=2` (titles only): `name`, `relevance`, `type`, `id`, `year`, `result_type`, `imdb_id`, `tmdb_id`, `tmdb_type`, `image_url`. `/v1/search/?search_field=name&search_value=…` gives `title_results` (`id`, `name`, `type`, `year`, IMDb and TMDB ids) without images. 1 credit each | Autocomplete, on Find only (never per keystroke): ranked by relevance and forgiving of a partial name. At most 12 titles; people left out |
+| Types | `movie`, `tv_series`, `tv_miniseries`, `tv_special`, `tv_movie`, `short_film` | Film (movie, TV movie, short), Series (series, miniseries), TV special |
+| Where it streams | `/v1/title/{id}/sources/?regions=CH`: one row per service and country: `source_id`, `name`, `type` (`sub`, `rent`, `buy`, `free`, `tve`), `region`, `web_url`, `ios_url`, `android_url`, `tvos_url`, `android_tv_url`, `roku_url`, `format`, `price`, `seasons`, `episodes`. 1 credit with a Watchmode id. "Requested regions must be enabled for your plan" | Asked for the chosen country only |
+| Links on the free plan | `web_url` is a link. `ios_url` and `android_url` are the sentence "Deeplinks available for paid plans only."; `tvos_url`, `android_tv_url`, `roku_url` "TV links available for paid plans only." | Only `web_url` is read; the TV link is made from it (below) |
+| `/v1/sources/`, `/v1/regions/` | Services: `id`, `name`, `type` (`sub`, `purchase`, `free`, `tve`), `regions`, `logo_100px`, `android_scheme`, `host_source`. Regions: `country`, `name`, `flag`, `data_tier`, `plan_enabled`. 1 credit each | Not called: the ids are in `tv/watch-links.json` |
+| Countries | 436 services in 54 countries, **Switzerland and Spain among them**. The free plan has "streaming sources in up to 3 countries", chosen at sign-up | Switzerland and Spain; more are a line in the data file |
+| Services in CH and ES ([llms-full.txt](https://api.watchmode.com/llms-full.txt)) | Netflix 203 (all 54), Prime Video 26, Amazon (rent and buy) 24, Disney+ 372, HBO Max 387, AppleTV+ 371, AppleTV (rent and buy) 349, Paramount Plus 444 (CH), Play Suisse 616 (CH), Movistar+ 456, RTVE Play 653, Atres Player 546, SkyShowtime 464, Filmin 457 (all ES), among others | Mapped in the data file |
+| Free plan | 2,500 credits a month; "120 requests/minute on the free plan"; headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-Account-Quota`, `X-Account-Quota-Used` | Searches kept 10 minutes in memory, sources 24 hours on disk |
+| Errors | 401 bad key; 429 "account quota, concurrency or request rate limit exceeded" (with `Retry-After` when supplied); 404 title not found; JSON with `statusCode`/`statusMessage` or `errorMessage`. No 402 is documented | Fixed sentences; after a 429 (or a 402) nothing is sent for a minute; 404 is "nowhere to watch it". The server's own text is never shown |
+| Terms | Free plan: "Non-commercial use, with attribution": "Free use must credit and link to Watchmode.com wherever its data is displayed." Use in "a software application that you own"; no reselling or sharing the data with third parties; free-plan data cached at most 30 days; all data deleted when the account is cancelled | "Data from Watchmode", a link to watchmode.com, on the panel and its Settings page, and in the licences. Each household uses its own key in its own app. The cache is deleted with the key or the switch |
+| Images | Poster and `image_url` fields "may point to a third-party host. Watchmode does not grant any license to the underlying image"; "Direct linking (hotlinking) to images hosted on Watchmode's CDN … is prohibited." The examples use a placeholder host; `cdn.watchmode.com` serves logos and flags | **No posters**: text cards (name, year, film or series). No image host is on the allowlist |
+
+**Not verified until the owner's first search:** what a sources request for a country the key does not include
+returns (an error, which the app shows as "check that your Watchmode account includes the country", or an empty list,
+which would read as "nowhere to watch it"), and the exact shape of each service's `web_url` in CH and ES (the link
+rules below accept the shapes the services use; anything else gets no TV link and opens the app instead).
+
+### On the tablet
+
+- **Where:** the TV remote's **What to watch** button (for a TV that opens app links) opens it in place of the remote;
+  Settings → Your home → TV → **What to watch** holds its settings.
+- **Off, no key, or a key that cannot be read:** the panel explains itself and offers **Set up in Settings**; nothing
+  is sent.
+- **Search:** type a film or series and press **Find** (or the keyboard's search key). Results are cards: the name,
+  then "Series · 2022". "Looking…" on the button while it waits; "Nothing found for “…”."; the tablet offline, the key
+  refused, too many requests or Watchmode not answering: one fixed sentence each (`watch.*` in `replies.properties`).
+- **A title:** "On your TV in Switzerland": the services whose app is in the household's TV apps (Settings → TV apps;
+  a hidden app counts, it is still on the box), subscription and free first, then with a TV login, rent, buy; the
+  formats and seasons beside each. Each has **Play on TV** (a tested link), **Play on TV (untested)** (a link not yet
+  opened on the household's box, with a note to check the TV), or **Open <app>** when no link could be made from the
+  address. **Not on your TV** lists the other services in the secondary colour, without a button: it answers "where
+  is it?" and sends nothing (chosen over hiding them). **Search YouTube for this** sends YouTube's results link for
+  the title, as the remote's search does. Back (or "‹ Results") returns to the results without a new request.
+- **Play on TV** (`WatchOnTv`): the link once, as an app link, trusted like YouTube's search link; the reply is at once
+  ("Opening The Bear on Netflix on the TV.", or "Sent … This link hasn't been tried on this TV yet, so check the TV.").
+  With **Press OK on the profile screen** on (off by default), the OK key follows `PROFILE_OK_DELAY_MILLIS` (4 s) later
+  for a "Who's watching?" screen. The TV off, unable to open links or not answering: the usual sentences; nothing more
+  is sent.
+- **Settings → Your home → TV → What to watch:** **Find what to watch online** (off by default); **Your Watchmode key**:
+  a masked field (paste or type; never kept in the screen's saved state) and **Save key**, then only "•••• " and its
+  last four characters with **Replace** and **Remove** (asks first); **Country**: Switzerland, Spain (from the data
+  file, named in the tablet's language); **On the TV**: **Press OK on the profile screen**.
+- **Not yet by voice.** A later FunctionGemma round can add a tool; `WatchmodeClient`, `WatchChoices` and `WatchOnTv`
+  are plain JVM code it can call as the screen does, with the same sentences.
+
+### The key
+
+- **Sealed:** AES-256-GCM with a key generated in the **Android Keystore** (`AndroidKeystoreCipher`, alias
+  `privateassistant.watchmode`, no user authentication, a fresh IV from the Keystore for every write), in
+  `no_backup/watchmode/key` (a version byte, the IV, the ciphertext). Never in `settings.json`, a backup (the app backs
+  up nothing, and the no-backup folder never), a diagnostics report, a log or a screenshot. It is opened for each request
+  and not kept in memory; Settings keeps only its last four characters.
+- **A damaged file**, a restored one or a reset Keystore: the key reads as missing, and the panel and Settings say "The
+  saved Watchmode key can't be read on this tablet any more. Enter it again …"; nothing is sent.
+- **Removing it** deletes the file and every answer kept from Watchmode. Switching the feature off deletes the answers too.
+- **Tests:** `ApiKeyVaultTest` (with a fake cipher, as Robolectric has no Keystore: nothing of the key in the file, a
+  fresh IV per write, remove deletes the file, a damaged or foreign file reads as no key, nothing stored that is not a
+  key), `WhatToWatchScreenshotTest` (the key never on screen, in `settings.json` or in a log line).
+
+### Putting the key on the tablet
+
+1. **Get a key:** sign up at [api.watchmode.com/requestApiKey](https://api.watchmode.com/requestApiKey) (free, no card).
+   When it asks for countries, choose **Switzerland** and **Spain** (the free plan allows three).
+2. **Type or paste it** in Settings → Your home → TV → What to watch → Your Watchmode key → **Save key**, then switch
+   **Find what to watch online** on.
+3. **Or import it without typing** (test code only, in the androidTest APK: `ImportWatchmodeKey`). Put the key alone in
+   a file on the laptop, then:
+
+   ```sh
+   adb push watchmode.key /data/local/tmp/watchmode.key
+   adb shell am instrument -w --user 10 -e class dev.privateassistant.app.ImportWatchmodeKey \
+     -e file /data/local/tmp/watchmode.key -e country CH -e enable true \
+     dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner
+   rm watchmode.key
+   ```
+
+   It stores the key through the app's own `ApiKeyVault`, deletes `/data/local/tmp/watchmode.key` (through the
+   instrumentation's shell, also when something fails) and reports only "stored, ends in ••••XXXX" and whether the
+   file is gone; if it says it could not delete it, run `adb shell rm /data/local/tmp/watchmode.key`. `-e country`
+   (CH or ES) and `-e enable true` are optional.
+
+The key never goes into git, a log, a diagnostics report or a chat; tests use a made-up one.
+
+### Network and caches
+
+- Its own door to the internet: an `AllowlistHttp` open to `api.watchmode.com` alone, and only while the switch is on
+  (the app's other doors never allow it). https only, no redirects, 8 s timeouts, a User-Agent naming the app and its
+  version. Only when the switch is on, a readable key is stored and the network is validated.
+- Sent: the words of a search, a title's id with the country, and the key in its header. Not sent: the household's
+  apps, names, or anything else.
+- Kept: searches 10 minutes in memory (the same words again send nothing); a title's sources for a country 24 hours in
+  `no_backup/watchmode/sources`, purged whenever touched and at start, so nothing comes near the free plan's 30 days.
+- Logged (tag `WhatToWatch`): `api.watchmode.com: HTTP 200`, `… HTTP 429`, `… failed (SocketTimeoutException)`.
+  Never the key, a URL, the words or a title.
+
+### TV links per service (`tv/watch-links.json`)
+
+A service is "on your TV" when one of its packages is in the household's TV apps. The link is made from Watchmode's
+`web_url` only when its host is one of the service's own, and is always https; anything else gets no link, and the
+button opens the app instead.
+
+| Service (Watchmode ids) | App on the box | `web_url` → link sent to the box | Opened on the box |
+|---|---|---|---|
+| Netflix (203) | `com.netflix.ninja` | `netflix.com/[cc/]title/<id>` or `/watch/<id>` → `https://www.netflix.com/title/<id>?source=30` | **Yes** (29 November 2026, the title page) |
+| Prime Video (26), Amazon rent and buy (24) | `com.amazon.amazonvideo.livingroom` | the `amzn1.dv.gti.<uuid>` in a `primevideo.com` or `watch.amazon.*`/`amazon.*` address → `https://app.primevideo.com/detail?gti=<gti>`; an address with only an ASIN gets no link | No |
+| Disney+ (372) | `com.disney.disneyplus` | passed through (`https://www.disneyplus.com/browse/entity-<uuid>`) | No. The box's app was seen to route only `/` and `/f/open-in-app` on https |
+| HBO Max (387) | `com.wbd.stream` (`com.hbo.hbonow`) | passed through (`play.hbomax.com/movie/<uuid>`; `play.max.com` before 2025) | No |
+| Apple TV (371 Apple TV+, 349 rent and buy) | `com.apple.atve.androidtv.appletv` | passed through (`tv.apple.com/<cc>/movie/<slug>/umc.cmc.<id>`) | No |
+| SkyShowtime (464) | `com.skyshowtime.skyshowtime.google` | passed through (`www.skyshowtime.com/<cc>/stream/…`) | No. The box's app was seen to list only `/deeplink` |
+| Movistar Plus+ (456) | `es.plus.yomvi` | passed through (`ver.movistarplus.es`, `www.movistarplus.es`) | No |
+| RTVE Play (653) | `com.rtve.androidtv` | passed through (`www.rtve.es`) | No |
+| ATRESplayer (546) | `com.a3.sgt` | passed through (`www.atresplayer.com`) | No |
+| Play Suisse (616) | `ch.srgssr.playsuisse` (package not checked) | passed through (`www.playsuisse.ch`) | No |
+| YouTube (369) | `com.google.android.youtube.tv` | `watch?v=<id>` or `youtu.be/<id>` → `https://www.youtube.com/watch?v=<id>` | No (its results link is) |
+| Filmin (457), MUBI (181), Paramount+ (444), Pluto TV (391), Rakuten TV (417), Crunchyroll (80) | as in `TvAppCatalog` | passed through on their own hosts | No |
+
+Tests: `WatchLinksTest` (each rule from sample addresses, foreign hosts, credentials, ports, placeholders, `intent:`
+and other schemes refused, the file's packages agree with `TvAppCatalog`), `WatchChoicesTest` (country, one row per
+service and offer, the TV's apps first, sub and free before rent and buy, other builds and hidden apps),
+`WatchmodeClientTest` (what is sent, the caches, every failure, the log), `WatchOnTvTest` (the link once, OK only when
+asked and after the delay), `WhatToWatchScreenshotTest` (the screens, `61-watch-set-up.png` to
+`66-settings-watch-key-unreadable.png` in `app/build/screenshots/`).
+
+### Still to do on the box
+
+Open one title per service by its link with the search probe (`-e script "link:<the link the panel sends>;wait:6000"`,
+while someone watches the TV), starting with the household's: Prime Video, Disney+, HBO Max, Apple TV, SkyShowtime,
+Movistar Plus+, RTVE Play, ATRESplayer. For each, write here whether it opened the title, the app's home, or nothing,
+and whether a profile screen came first; set `"verified": true` in `tv/watch-links.json` for those that open the title
+(the button then drops "(untested)"), and change the rule for those that need another form. Measure how long Netflix's
+profile screen takes after a cold start, to check the 4 s of **Press OK on the profile screen**.
 
 ## Ducking: the box's own volume while listening
 
@@ -270,7 +428,7 @@ A key burst that breaks after the first key has gone out is not repeated on the 
 
 ## Privacy
 
-The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV puts the words in YouTube's link to the box, which its YouTube app opens as it would a link from a phone; the tablet sends them nowhere else. The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
+The link stays on the home network and reads only playback state; what it reads stays on the tablet. The Privacy page says so. Search on the TV puts the words in YouTube's link to the box, which its YouTube app opens as it would a link from a phone; the tablet sends them nowhere else. What to watch, while switched on with a key, sends the words searched for, a title id and the country, with the household's key in a header, to `api.watchmode.com` only; the TV gets only the title's app link. The key is sealed by the Android Keystore in the no-backup folder ([What to watch](#what-to-watch-watchmode)). The Samsung link stays on the home network too: it sends volume and mute keys and reads the volume, and the token stays in the app's private storage. Finding it is an SSDP search on the Wi-Fi (TTL 2) and `/api/v2/` at home-network addresses that answered, nothing else. The diagnostics report leaves out the TV's name, address and id.
 
 ## On-device test: ducking and TV sound
 

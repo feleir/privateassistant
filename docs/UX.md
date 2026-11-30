@@ -55,9 +55,11 @@ first (the default, above), Rooms first (below) and Bands, each with a portrait 
 ![Home, Rooms first layout, lights on](media/screenshots/31-home-lights-on.png)
 
 **One tap away.** A room's panel lists each light with its own switch, its level in words, and its bar and white tone
-(warm, neutral, cool, daylight) only while it is on. The TV remote has navigation, playback, volume, app shortcuts and
-a **Search YouTube** field, and fits without scrolling. Deleting an alarm or reminder offers Undo, as ticking off a
-list item does.
+(warm, neutral, cool, daylight) only while it is on. The TV remote has navigation, playback, volume and app shortcuts,
+and, for a TV that opens app links, a **What to watch** button and a **Search YouTube** field below them, which it
+scrolls to. **What to watch** replaces the remote with a wider panel: a search field, text cards for the titles found
+(no posters), and a title's ways to watch on the TV's apps with **Play on TV** ([TV.md](TV.md#what-to-watch-watchmode)).
+Deleting an alarm or reminder offers Undo, as ticking off a list item does.
 
 ![A room's panel](media/screenshots/04-room-panel.png)
 ![The TV remote](media/screenshots/05-tv-remote.png)
