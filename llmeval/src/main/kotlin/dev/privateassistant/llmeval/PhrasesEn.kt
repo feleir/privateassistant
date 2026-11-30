@@ -1515,4 +1515,101 @@ class PhrasesEn(draw: Draw) : Phrases(draw) {
         "undo", "undo please", "undo it", "undo the last thing", "can you undo that", "take that back", "undo the last change", "reverse it",
         "put it back", "undo what you did", "cancel that last change", "go back to how it was",
     )
+
+    // ---- data v8: what to watch, streaming search phrasings -----------------------------------------
+
+    override val watchTitles = listOf(
+        "the bear", "the crown", "stranger things", "breaking bad", "dune", "severance", "ted lasso", "bluey", "succession",
+        "the last of us", "squid game", "bridgerton", "the mandalorian", "slow horses", "the boys", "the expanse", "oppenheimer",
+        "barbie", "interstellar", "inception", "parasite", "spirited away", "the matrix", "lord of the rings", "shogun", "fallout",
+        "andor", "the white lotus", "only murders in the building", "yellowstone", "peaky blinders", "fleabag", "dark", "chernobyl",
+        "paddington", "encanto", "inside out", "moana", "top gun", "gladiator", "the godfather", "goodfellas", "fargo",
+        "better call saul", "true detective", "the sopranos", "the wire", "mad men", "game of thrones", "house of the dragon",
+        "reacher", "the night agent", "silo", "for all mankind", "wednesday", "beef", "baby reindeer", "the penguin", "doctor who",
+        "sherlock", "line of duty", "planet earth", "the lion king", "frozen", "harry potter", "star wars", "the office",
+    )
+
+    override fun watchWhereToWatch(title: String) = listOf(
+        "where can I watch $title", "where is $title streaming", "where can I stream $title", "what app has $title",
+        "which app has $title", "where's $title streaming", "which streaming service has $title", "where can we watch $title",
+        "is $title streaming anywhere", "what streaming service is $title on", "check where $title is streaming",
+        "see where I can watch $title", "where do I watch $title", "find where $title is streaming", "what's $title streaming on",
+        "can I stream $title anywhere", "where can I find $title to watch",
+    )
+
+    override fun watchIsOnApp(app: String, title: String) = listOf(
+        "is $title on $app", "is $title streaming on $app", "can I watch $title on $app", "can we watch $title on $app",
+        "find $title on $app", "does $app have $title", "is $title available on $app", "check if $title is on $app",
+        "see if $title is on $app", "is $title still on $app", "can you check $app for $title", "do they have $title on $app",
+    )
+
+    override val youtubeQueries = listOf(
+        "cat videos", "cooking videos", "football highlights", "yoga for beginners", "how to fix a tap", "lego videos",
+        "piano music", "rain sounds", "gardening", "f1 highlights", "baking videos", "space documentaries", "planet earth",
+        "wildlife documentaries", "jazz", "nature documentaries", "guitar lessons", "sourdough bread",
+    )
+
+    override val watchPopular = listOf(
+        "what's popular to watch", "what's trending to watch", "show me popular movies", "top shows right now",
+        "popular series on streaming", "what's popular right now to watch", "what films are popular at the moment",
+        "what's trending on streaming", "popular films to watch", "show me the top movies", "most popular shows right now",
+        "what's hot to watch", "top films on streaming", "popular tv shows right now", "what are the top shows at the moment",
+        "show me what's popular to watch", "what movies are trending", "what series are popular right now",
+        "show me trending shows", "what's at the top of streaming right now", "popular movies to watch tonight",
+    )
+
+    override val watchNew = listOf(
+        "what's new on streaming", "what's new to watch", "any new releases", "what movies came out recently",
+        "new releases to watch", "what new shows are out", "anything new to watch", "what's just come out on streaming",
+        "new films on streaming", "show me new releases", "what new series came out", "any new films out to watch",
+        "what's recently added on streaming", "new movies out right now", "what new movies are streaming",
+        "any new shows to watch", "what's new to stream", "show me what just came out to watch", "latest streaming releases",
+    )
+
+    override fun watchNewOnApp(app: String) = listOf(
+        "what's new on $app", "anything new on $app", "new releases on $app", "new shows on $app", "new movies on $app",
+        "any new films on $app", "what just came out on $app", "show me what's new on $app", "what's recently added on $app",
+        "new series on $app", "is there anything new on $app", "what's just landed on $app", "any new releases on $app",
+        "what new stuff is on $app", "latest releases on $app",
+    )
+
+    override val watchBoth = listOf(
+        "what should I watch", "what to watch tonight", "recommend something to watch", "give me something good to watch",
+        "what's good to watch", "what should we watch tonight", "suggest something to watch", "pick something to watch",
+        "any recommendations for what to watch", "I don't know what to watch", "help me find something to watch",
+        "what's good to watch tonight", "suggest a film or show to watch", "give me ideas for what to watch",
+        "what can we watch tonight", "find me something good to watch", "recommend a movie or show",
+        "what's worth watching tonight", "recommend a film to watch", "got any ideas for what to watch",
+    )
+
+    override fun watchPopularOnApp(app: String) = listOf(
+        "what's popular on $app", "what's trending on $app", "top shows on $app", "popular movies on $app",
+        "most popular on $app", "show me popular shows on $app",
+    )
+
+    override fun watchBothOnApp(app: String) = listOf(
+        "what should I watch on $app", "what's good to watch on $app", "recommend something on $app",
+        "what's worth watching on $app", "suggest something to watch on $app", "what's good on $app tonight",
+    )
+
+    override val watchNewsNearMisses = listOf(
+        "what's new in the news", "what's the latest news", "anything new in the news", "what's new today in the news",
+        "any new headlines today", "what's trending in the news", "give me the new headlines",
+    )
+
+    override fun watchRemarksNearMisses(app: String, title: String) = listOf(
+        "I watched a great new series on $app last night", "we watched a brilliant film on $app yesterday",
+        "what's the new password for $app", "my friend recommended a great show on $app",
+        "there's a new season of $title coming next year", "I saw the trailer for the new $title film",
+        "we never know what to watch on Fridays", "I watched $title twice already", "$app keeps putting out new shows",
+        "did you hear what's new with Sam", "the kids are arguing about what to watch",
+        "I'm going to watch $title on my laptop later", "I don't like the new $app layout",
+    )
+
+    override val watchChatNearMisses = listOf(
+        "recommend a good book to read", "what's a good podcast about history", "where can I buy fresh sourdough bread",
+        "what's the most popular song in the world", "what's a good restaurant in London", "where can I find cheap flights",
+        "what's new in astronomy", "recommend a board game for families", "what's the best novel of the year",
+        "where can I learn Spanish online", "what's the most popular sport in the world",
+    )
 }

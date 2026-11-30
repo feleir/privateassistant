@@ -50,8 +50,8 @@ data class EvalCase(
 object EvalSuite {
     private val json = Json { ignoreUnknownKeys = true }
     /** Templates that need a TV: skipped in a home without one. */
-    private val TV_CATEGORIES = setOf("tv", "tvsearch", "tvstatus")
-    private val TV_TOOLS = setOf("control_tv", "open_tv_app", "search_tv", "tv_status")
+    private val TV_CATEGORIES = setOf("tv", "tvsearch", "tvstatus", "whattowatch")
+    private val TV_TOOLS = setOf("control_tv", "open_tv_app", "search_tv", "tv_status", "what_to_watch")
     private val PLACEHOLDER = Regex("\\{(room2|room|light|group|scene)\\}") // Both braces escaped: Android's ICU regex rejects a bare "}".
 
 

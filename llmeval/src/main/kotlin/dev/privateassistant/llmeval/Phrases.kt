@@ -558,4 +558,31 @@ abstract class Phrases(protected val draw: Draw) {
     abstract fun refusedTone(target: String, who: String): List<String>
     /** "Undo" with nothing before it. */
     abstract val undoAlone: List<String>
+
+    // ---- data v8: what to watch, streaming search phrasings -------------------------------------------
+
+    /** Film and series titles for What-to-watch streaming searches ("where can I watch …", "is … on Netflix"). */
+    abstract val watchTitles: List<String>
+    /** Cross-service streaming search phrasings for [title]: `search_tv query=<title>`. */
+    abstract fun watchWhereToWatch(title: String): List<String>
+    /** In-app streaming availability phrasings for [title] on [app] (as said): `search_tv query=<title> app=<app>`. */
+    abstract fun watchIsOnApp(app: String, title: String): List<String>
+    /** YouTube-style topics for explicit YouTube searches (`app=YouTube`). */
+    abstract val youtubeQueries: List<String>
+    /** `what_to_watch show=popular` (no app). */
+    abstract val watchPopular: List<String>
+    /** `what_to_watch show=new` (no app). */
+    abstract val watchNew: List<String>
+    /** `what_to_watch show=new app=<app>` ([app] as said). */
+    abstract fun watchNewOnApp(app: String): List<String>
+    /** `what_to_watch show=both` (no app). */
+    abstract val watchBoth: List<String>
+    /** `what_to_watch show=popular app=<app>` ([app] as said). */
+    abstract fun watchPopularOnApp(app: String): List<String>
+    /** `what_to_watch show=both app=<app>` ([app] as said). */
+    abstract fun watchBothOnApp(app: String): List<String>
+    /** Near misses for `what_to_watch`: news (`get_news`), remarks (`none`), and non-TV recommendations/lookups (`chat`). */
+    abstract val watchNewsNearMisses: List<String>
+    abstract fun watchRemarksNearMisses(app: String, title: String): List<String>
+    abstract val watchChatNearMisses: List<String>
 }

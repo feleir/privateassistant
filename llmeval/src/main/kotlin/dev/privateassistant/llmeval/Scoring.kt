@@ -76,7 +76,7 @@ object Scoring {
     /** Tool-call syntax the library did not turn into a call: it reached the user as text. */
     private val LEAKED_CALL = Regex(
         "(```|tool_code|tool_call|<start_function_call>|<\\|tool|\"name\"\\s*:|\\bcall:|" +
-            "\\b(control_lights|activate_scene|control_tv|open_tv_app|search_tv|tv_status|get_weather|get_time|get_news|home_status)\\b|\\btimer\\s*\\()",
+            "\\b(control_lights|activate_scene|control_tv|open_tv_app|search_tv|tv_status|what_to_watch|get_weather|get_time|get_news|home_status)\\b|\\btimer\\s*\\()",
         RegexOption.IGNORE_CASE,
     )
 

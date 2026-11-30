@@ -7709,5 +7709,223 @@
     }
    ]
   ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "what's popular to watch",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "popular"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "show me popular shows to watch",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "popular"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "what's new to watch",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "new"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "any new streaming releases",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "new"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "what's new on netflix",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "new",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "anything new on disney plus",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "new",
+      "app": "Disney+"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "new releases on prime video",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "new",
+      "app": "Prime Video"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "what should I watch tonight",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "both"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "recommend something to watch",
+  "expect": [
+   [
+    {
+     "tool": "what_to_watch",
+     "args": {
+      "show": "both"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "what's new in the news",
+  "expect": [
+   [
+    {
+     "tool": "get_news",
+     "args": {}
+    }
+   ]
+  ]
+ },
+ {
+  "category": "whattowatch",
+  "say": "I watched a great new series on netflix last night",
+  "expectNothing": true
+ },
+ {
+  "category": "tvsearch",
+  "say": "where can I watch severance",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "severance"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "where is dune streaming",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "dune"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "what app has ted lasso",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "ted lasso"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "is stranger things on netflix",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "stranger things",
+      "app": "Netflix"
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "category": "tvsearch",
+  "say": "can I watch the mandalorian on disney plus",
+  "expect": [
+   [
+    {
+     "tool": "search_tv",
+     "args": {
+      "query": "the mandalorian",
+      "app": "Disney+"
+     }
+    }
+   ]
+  ]
  }
 ]

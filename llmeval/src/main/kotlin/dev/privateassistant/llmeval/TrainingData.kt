@@ -50,6 +50,7 @@ import dev.privateassistant.core.TvStatusTool
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.WhatToWatchTool
 import dev.privateassistant.core.jsonArgs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +101,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
 
     /** The household's routine names for one generated home. */
     fun routines(): List<String> {
-        val base = if (random.nextInt(10) < 8) ph.builtInRoutines else ph.builtInRoutines.shuffled(random).take(random.nextInt(0, 3))
+        val base = if (random.nextInt(10) < 7) ph.builtInRoutines else ph.builtInRoutines.shuffled(random).take(random.nextInt(0, 3))
         return base + ph.ownRoutines.shuffled(random).take(random.nextInt(0, 3))
     }
 
@@ -187,6 +188,21 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
 
     private val catalogApps = TvAppCatalog.entries.map { it.name }
     private val otherApps = ph.apps.filter { TvAppCatalog.byName(it) == null }
+    /** Streaming video services in [TvAppCatalog] for `what_to_watch` and What-to-watch streaming searches. */
+    private val streamingApps = listOf(
+        "Netflix", "Prime Video", "Disney+", "HBO Max", "Apple TV", "Paramount+", "SkyShowtime",
+        "Crunchyroll", "BBC iPlayer", "Pluto TV", "Tubi", "Rakuten TV", "MUBI",
+        "Movistar Plus+", "RTVE Play", "ATRESplayer", "Mitele", "Filmin", "Play Suisse", "RSI Play",
+    )
+    private val commonStreamingApps = listOf("Netflix", "Prime Video", "Disney+", "HBO Max", "Apple TV", "Paramount+", "BBC iPlayer")
+
+    /** Spoken forms of [app]: its catalog aliases plus `"… plus"` for names ending in `+` ("disney plus", "paramount plus"). */
+    private fun spokenApp(app: String): String {
+        val base = TvAppCatalog.byName(app)?.takeIf { it.name.equals(app, true) }?.aliases.orEmpty()
+        val plus = if (app.endsWith("+")) listOf(app.removeSuffix("+").lowercase() + " plus") else emptyList()
+        val aliases = (base + plus).distinct()
+        return if (aliases.isNotEmpty() && random.nextInt(5) < 2) aliases.pick() else lc(app)
+    }
 
     /** TV apps of the home made by the last [home] call (empty without a TV, or when it has no list yet). */
     var homeApps: List<String> = emptyList()
@@ -450,6 +466,8 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         out += dataV6(devices, lights, rooms, scenes, routines)
         // Data v7 (docs/MODEL-PLAN.md, "FunctionGemma data v7").
         out += dataV7(devices, lights, rooms, scenes, routines, tvApps)
+        // Data v8 (docs/MODEL-PLAN.md, "FunctionGemma data v8").
+        out += dataV8(devices, tvApps)
         out += kitchen()
         out += generalQuestions()
         // Data v4 (docs/MODEL-PLAN.md, "FunctionGemma data v4").
@@ -1066,11 +1084,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         val hasTv = devices.any { it.kind == DeviceKind.TV }
         if (hasTv) {
             val apps = installed.ifEmpty { catalogApps }
-            // The app as said: its name, or one of the catalog's other names for it.
-            fun spoken(app: String): String {
-                val aliases = TvAppCatalog.byName(app)?.takeIf { it.name.equals(app, true) }?.aliases.orEmpty()
-                return if (aliases.isNotEmpty() && random.nextInt(3) == 0) aliases.pick() else lc(app)
-            }
+            fun spoken(app: String) = spokenApp(app)
             fun query() = ph.tvQueries.pick()
             // Searches, in an app or on the whole TV.
             repeat(if (random.nextBoolean()) 3 else 2) {
@@ -1138,7 +1152,7 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         val morningScene = scenes.firstOrNull { it.name.lowercase() in ph.morningScenes }?.name
         for (bed in listOf(true, false)) {
             if ((if (bed) night else morning) != null) continue
-            repeat(if (routines.isNotEmpty()) 2 else 1) {
+            repeat(if (routines.isNotEmpty()) 3 else 2) {
                 val say = if (bed) (ph.bedtime + ph.bedtimeMore).pick() else (ph.morningGreetings + ph.morningMore).pick()
                 val scene = if (bed) nightScene else morningScene
                 out += if (scene != null) Example("greeting_no_routine", say, listOf(ToolCall(SceneTool.NAME, jsonArgs("scene" to scene))))
@@ -1154,6 +1168,89 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
 
         // "Undo" with nothing before it.
         if (random.nextBoolean()) out += ask("undo_alone", ph.undoAlone.pick(), ph.nothingToUndo)
+        return out
+    }
+
+    // ---- data v8 ---------------------------------------------------------------
+
+    /**
+     * Data v8: adds [WhatToWatchTool] (`what_to_watch`, `ToolSpec.firstCommandData = 8`), natural What-to-watch
+     * streaming search phrasings for [SearchTvTool] ("where can I watch …", "is … on Netflix"), stronger YouTube
+     * search representation, and What-to-watch near-misses in `tv_near_miss`.
+     */
+    private fun dataV8(devices: List<Device>, installed: List<String>): List<Example> {
+        val out = ArrayList<Example>()
+        fun none(kind: String, say: String) = Example(kind, say, emptyList(), ph.okay, compact = CompactFormat.NOTHING)
+        fun watch(show: String, app: String? = null) = listOf(ToolCall(WhatToWatchTool.NAME, jsonArgs("show" to show, "app" to app)))
+        fun search(q: String, app: String?) = listOf(ToolCall(SearchTvTool.NAME, jsonArgs("query" to q, "app" to app)))
+        val hasTv = devices.any { it.kind == DeviceKind.TV }
+        val installedStreaming = installed.filter { a -> streamingApps.any { it.equals(a, true) } }
+        fun streamingApp(): String = when {
+            installedStreaming.isNotEmpty() -> {
+                val common = installedStreaming.filter { a -> commonStreamingApps.any { it.equals(a, true) } }
+                if (common.isNotEmpty() && random.nextBoolean()) common.pick() else installedStreaming.pick()
+            }
+            else -> if (random.nextInt(3) < 2) commonStreamingApps.pick() else streamingApps.pick()
+        }
+
+        if (hasTv) {
+            val apps = installed.ifEmpty { catalogApps }
+            // Browse popular titles, new releases, new on an app, or general "what should I watch".
+            repeat(if (random.nextBoolean()) 4 else 3) {
+                val r = random.nextInt(100)
+                out += when {
+                    r < 24 -> Example("what_to_watch", ph.watchPopular.pick(), watch("popular"))
+                    r < 44 -> Example("what_to_watch", ph.watchNew.pick(), watch("new"))
+                    r < 74 -> streamingApp().let { app -> Example("what_to_watch", ph.watchNewOnApp(spokenApp(app)).pick(), watch("new", app)) }
+                    r < 92 -> Example("what_to_watch", ph.watchBoth.pick(), watch("both"))
+                    r < 96 -> streamingApp().let { app -> Example("what_to_watch", ph.watchPopularOnApp(spokenApp(app)).pick(), watch("popular", app)) }
+                    else -> streamingApp().let { app -> Example("what_to_watch", ph.watchBothOnApp(spokenApp(app)).pick(), watch("both", app)) }
+                }
+            }
+            // Natural What-to-watch streaming phrasings for search_tv ("where can I watch …", "is … on Netflix").
+            repeat(2) {
+                val title = ph.watchTitles.pick()
+                if (random.nextBoolean()) {
+                    out += Example("tv_search", ph.watchWhereToWatch(title).pick(), search(title, null))
+                } else {
+                    val app = streamingApp()
+                    out += Example("tv_search", ph.watchIsOnApp(spokenApp(app), title).pick(), search(title, app))
+                }
+            }
+            // Explicit YouTube searches so `app=YouTube` stays solid even when the home has no "TV apps:" line.
+            if (random.nextInt(3) == 0 && (installed.isEmpty() || installed.any { it.equals("YouTube", true) })) {
+                val q = ph.youtubeQueries.pick()
+                out += Example("tv_search", ph.searchInApp(lc("YouTube"), q).pick(), search(q, "YouTube"))
+            }
+            // What-to-watch near-misses: news, TV status, lists, opening an app, watch remarks, and non-TV recommendations.
+            repeat(2) {
+                out += when (random.nextInt(12)) {
+                    0, 1 -> Example("tv_near_miss", ph.watchNewsNearMisses.pick(), listOf(ToolCall(NewsTool.NAME, jsonArgs())))
+                    2, 3 -> Example("tv_near_miss", ph.tvStatusQuestions.pick(), listOf(ToolCall(TvStatusTool.NAME, jsonArgs())))
+                    4 -> ph.listNearMisses.pick().let { (list, say) ->
+                        Example("tv_near_miss", say, listOf(ToolCall(ListTool.NAME, jsonArgs("action" to "read", "list" to list))))
+                    }
+                    5, 6 -> apps.pick().let { app ->
+                        Example("tv_near_miss", ph.openAppNearMisses(spokenApp(app)).pick(), listOf(ToolCall(TvAppTool.NAME, jsonArgs("app" to app))))
+                    }
+                    7, 8, 9 -> none("tv_near_miss", ph.watchRemarksNearMisses(spokenApp(streamingApp()), ph.watchTitles.pick()).pick())
+                    else -> Example("tv_near_miss", ph.watchChatNearMisses.pick(), emptyList(), ph.lookUp, compact = CompactFormat.CHAT)
+                }
+            }
+        } else {
+            if (random.nextInt(4) == 0) {
+                out += Example("no_tv", (ph.watchPopular + ph.watchNew + ph.watchBoth).pick(), emptyList(), ph.noTvAnswer)
+            }
+            if (random.nextBoolean()) {
+                out += when (random.nextInt(3)) {
+                    0 -> Example("tv_near_miss", ph.watchNewsNearMisses.pick(), listOf(ToolCall(NewsTool.NAME, jsonArgs())))
+                    1 -> ph.listNearMisses.pick().let { (list, say) ->
+                        Example("tv_near_miss", say, listOf(ToolCall(ListTool.NAME, jsonArgs("action" to "read", "list" to list))))
+                    }
+                    else -> Example("tv_near_miss", ph.watchChatNearMisses.pick(), emptyList(), ph.lookUp, compact = CompactFormat.CHAT)
+                }
+            }
+        }
         return out
     }
 
@@ -1472,7 +1569,9 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
         // tools as the app adds them (AppGraph); the evaluation has none of those, and none of its cases needs them.
         val tools = ToolRegistry(
             listOf(
-                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), SearchTvTool(home), StatusTool(home), TvStatusTool(home),
+                LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), SearchTvTool(home),
+                WhatToWatchTool(home) { show, app -> ToolResult(true, "Showing ${show ?: "popular"} titles${app?.let { " on $it" } ?: ""}.") },
+                StatusTool(home), TvStatusTool(home),
                 TimerTool(TimerManager(scope, clock = { SANDBOX_MILLIS })),
                 // 12-hour, as the data was made before the Clock setting (core/ClockFormat.kt); the tablet says what Settings chose.
                 TimeTool({ ClockFormat(ClockStyle.H12) }) { SANDBOX_NOW },

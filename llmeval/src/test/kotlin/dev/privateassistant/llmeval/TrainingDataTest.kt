@@ -401,6 +401,51 @@ class TrainingDataTest {
     }
 
     @Test
+    fun dataV8TeachesWhatToWatchStreamingSearchesAndNearMisses() {
+        val gen = TrainingData(Random(43))
+        val shows = HashSet<String>()
+        var withApp = 0
+        var withoutApp = 0
+        var streamingWhere = 0
+        var streamingIsOn = 0
+        val nearMissTools = HashSet<String>()
+        var greetingNoRoutine = 0
+        repeat(200) {
+            val (devices, config) = gen.home()
+            val routines = gen.homeRoutines
+            val tvApps = gen.homeApps
+            for (ex in gen.examples(devices, config, routines, tvApps)) {
+                when (ex.kind) {
+                    "what_to_watch" -> {
+                        val call = ex.calls.single()
+                        assertEquals("what_to_watch", call.name, ex.say)
+                        val show = call.args.str("show")!!
+                        assertTrue(show in setOf("popular", "new", "both"), ex.say)
+                        shows += show
+                        val app = call.args.str("app")
+                        if (app != null) withApp++ else withoutApp++
+                    }
+                    "tv_search" -> {
+                        val s = ex.say.lowercase()
+                        val call = ex.calls.singleOrNull()
+                        if (call != null) {
+                            if (s.startsWith("where ") || s.startsWith("what app has ") || s.startsWith("which app has ")) streamingWhere++
+                            if ((s.startsWith("is ") && " on " in s) || s.startsWith("can i watch ") || s.startsWith("does ")) streamingIsOn++
+                        }
+                    }
+                    "tv_near_miss" -> nearMissTools += ex.calls.firstOrNull()?.name ?: ex.compact ?: "none"
+                    "greeting_no_routine" -> greetingNoRoutine++
+                }
+            }
+        }
+        assertEquals(setOf("popular", "new", "both"), shows)
+        assertTrue(withApp >= 100 && withoutApp >= 150, "withApp=$withApp withoutApp=$withoutApp")
+        assertTrue(streamingWhere >= 40 && streamingIsOn >= 40, "where=$streamingWhere isOn=$streamingIsOn")
+        assertTrue(nearMissTools.containsAll(listOf("get_news", "tv_status", "lists", "open_tv_app", "none", "chat")), nearMissTools.toString())
+        assertTrue(greetingNoRoutine >= 150, "greeting_no_routine=$greetingNoRoutine")
+    }
+
+    @Test
     fun theNativeFormatStillRendersEveryKind() {
         val gen = TrainingData(Random(13))
         repeat(10) {

@@ -81,6 +81,41 @@ class EvalJudgeTest {
         assertEquals(false, v6.getValue("what's on the tv"))
     }
 
+    /** Data v8's `what_to_watch` browse tool is judged by its arguments and gated to `commandData >= 8`. */
+    @Test
+    fun whatToWatchIsJudgedAndGatedToDataV8() {
+        val pop = ToolCall("what_to_watch", jsonArgs("show" to "popular"))
+        val newNetflix = ToolCall("what_to_watch", jsonArgs("show" to "new", "app" to "Netflix"))
+        val both = ToolCall("what_to_watch", jsonArgs("show" to "both"))
+        val cases = listOf(
+            case("what's popular to watch", pop),
+            case("what's popular to watch?", pop),
+            case("what's new on netflix", newNetflix),
+            case("what's new on netflix?", newNetflix),
+            case("what should I watch tonight", both),
+        )
+        val lines = mapOf(
+            "what's popular to watch" to "what_to_watch show=popular",
+            "what's popular to watch?" to "what_to_watch show=new",
+            "what's new on netflix" to "what_to_watch show=new app=Netflix",
+            "what's new on netflix?" to "what_to_watch show=new app=\"Prime Video\"",
+            "what should I watch tonight" to "what_to_watch show=both",
+        )
+        assertEquals(
+            mapOf(
+                "what's popular to watch" to true,
+                "what's popular to watch?" to false,
+                "what's new on netflix" to true,
+                "what's new on netflix?" to false,
+                "what should I watch tonight" to true,
+            ),
+            run(SampleHome.devices, cases, lines, commandData = 8),
+        )
+        val v7 = run(SampleHome.devices, cases, lines, commandData = 7)
+        assertEquals(false, v7.getValue("what's popular to watch"))
+        assertEquals(false, v7.getValue("what's new on netflix"))
+    }
+
     private fun case(say: String, vararg calls: ToolCall, before: List<String> = emptyList()) =
         EvalCase("test", say, listOf(calls.toList()), expectNothing = false, before = before)
 

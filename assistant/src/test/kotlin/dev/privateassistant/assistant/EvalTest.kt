@@ -20,11 +20,16 @@ import kotlin.test.assertTrue
 
 class EvalTest {
     /**
-     * Wrong actions of the shipped command model (iteration 13) on built-in cases added for FunctionGemma data v7: it
-     * opens Disney+ for "search disney plus for …" without searching, as it reads "search for the bear on the tv" as
-     * opening an app (docs/TV.md, "Search on the TV"; docs/NLU.md, iteration 14, not shipped). Left for its next round.
+     * Wrong actions of the shipped command model (iteration 13) on built-in cases added for FunctionGemma data v7/v8: it
+     * opens Disney+ or Prime Video on "search disney plus for …", "anything new on disney plus" and "new releases on
+     * prime video" without searching/browsing (docs/TV.md, "Search on the TV"; docs/NLU.md, iteration 14). Left for its
+     * next round.
      */
-    private val KNOWN_GAPS = setOf("can you search disney plus for frozen")
+    private val KNOWN_GAPS = setOf(
+        "can you search disney plus for frozen",
+        "anything new on disney plus",
+        "new releases on prime video",
+    )
 
     private val cases = EvalSuite.build(EvalSuite.loadTemplates(), SampleHome.devices)
 
