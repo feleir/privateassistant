@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -1011,65 +1013,72 @@ private fun WidgetFavouritesSheet(
             )
             Spacer(Modifier.height(14.dp))
 
-            if (snapshot.groups.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.section_rooms),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-                snapshot.groups.forEach { group ->
-                    val id = WidgetItemSelector.groupId(group.id)
-                    val checked = id in pinned
-                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
-                    WidgetPinRow(
-                        label = group.name,
-                        checked = checked,
-                        enabled = canCheck,
-                        onToggle = { onTogglePin(id) },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (snapshot.groups.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.section_rooms),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
+                    snapshot.groups.forEach { group ->
+                        val id = WidgetItemSelector.groupId(group.id)
+                        val checked = id in pinned
+                        val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                        WidgetPinRow(
+                            label = group.name,
+                            checked = checked,
+                            enabled = canCheck,
+                            onToggle = { onTogglePin(id) },
+                        )
+                    }
                 }
-            }
 
-            if (snapshot.scenes.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.section_scenes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-                snapshot.scenes.forEach { scene ->
-                    val id = WidgetItemSelector.sceneId(scene.id)
-                    val checked = id in pinned
-                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
-                    WidgetPinRow(
-                        label = scene.name,
-                        checked = checked,
-                        enabled = canCheck,
-                        onToggle = { onTogglePin(id) },
+                if (snapshot.units.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.section_lights),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
+                    snapshot.units.forEach { unit ->
+                        val id = WidgetItemSelector.unitId(unit.id)
+                        val checked = id in pinned
+                        val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                        WidgetPinRow(
+                            label = unit.name,
+                            checked = checked,
+                            enabled = canCheck,
+                            onToggle = { onTogglePin(id) },
+                        )
+                    }
                 }
-            }
 
-            if (snapshot.groups.isEmpty() && snapshot.units.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.section_lights),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-                snapshot.units.take(12).forEach { unit ->
-                    val id = WidgetItemSelector.unitId(unit.id)
-                    val checked = id in pinned
-                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
-                    WidgetPinRow(
-                        label = unit.name,
-                        checked = checked,
-                        enabled = canCheck,
-                        onToggle = { onTogglePin(id) },
+                if (snapshot.scenes.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.section_scenes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
+                    snapshot.scenes.forEach { scene ->
+                        val id = WidgetItemSelector.sceneId(scene.id)
+                        val checked = id in pinned
+                        val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                        WidgetPinRow(
+                            label = scene.name,
+                            checked = checked,
+                            enabled = canCheck,
+                            onToggle = { onTogglePin(id) },
+                        )
+                    }
                 }
             }
 
