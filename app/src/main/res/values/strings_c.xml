@@ -437,13 +437,13 @@
     <string name="speechtest_done_note">Thank you. The recordings stay on this tablet and are used to compare the recognisers.</string>
 
     <!-- ui/Licences.kt: Settings → Tablet & privacy → Privacy → Open-source licences. Licence names are their official
-         names; keep "eSpeak NG", "GPL-3.0-or-later", "Open-Meteo.com", "Wikipedia", "LiteRT-LM" and "ONNX Runtime" as they are. -->
+         names; keep "eSpeak NG", "GPL-3.0-or-later", "Open-Meteo.com", "Wikipedia", "Watchmode", "LiteRT-LM" and "ONNX Runtime" as they are. -->
     <string name="licences_intro">This app is made from open-source software, voices and models. Each is listed in the notices below with its licence, and every licence text is here in full.</string>
     <string name="licences_gpl_heading">The app as a whole</string>
     <string name="licences_gpl">This app includes eSpeak NG, which is licensed under the GNU General Public License version 3 or later. The app as distributed is therefore licensed under GPL-3.0-or-later as a whole. Its own source code is also available under the Apache License 2.0. The complete source code of this version, with eSpeak NG and sherpa-onnx, is attached to its release:</string>
     <string name="licences_gpl_source_note">A build that was not made from a release has its source in the same repository, at the commit it was built from.</string>
     <string name="licences_data_heading">Information from online sources</string>
-    <string name="licences_data">Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 licence. Answers to general questions use text from Wikipedia, by Wikipedia contributors, under CC BY-SA 4.0. News headlines are from the publisher named before them.</string>
+    <string name="licences_data">Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 licence. Answers to general questions use text from Wikipedia, by Wikipedia contributors, under CC BY-SA 4.0. News headlines are from the publisher named before them. What to watch: data from Watchmode (Watchmode.com), used with the household’s own free, non-commercial key; Watchmode is not affiliated with this app.</string>
     <string name="licences_texts_heading">Notices and licence texts</string>
     <string name="licences_doc_third_party">Third-party notices</string>
     <string name="licences_doc_notice">This project\'s notice</string>

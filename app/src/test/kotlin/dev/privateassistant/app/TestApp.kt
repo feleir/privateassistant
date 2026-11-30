@@ -1,6 +1,7 @@
 package dev.privateassistant.app
 
 import android.provider.Settings
+import dev.privateassistant.app.testing.FakeKeyCipher
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -30,7 +31,7 @@ class TestApp : App() {
     companion object {
         val NOW: LocalDateTime = LocalDateTime.of(2026, 11, 26, 23, 34)
 
-        /** No driver started, no host reachable. */
-        val OPTIONS = GraphOptions(startDrivers = false, online = { false })
+        /** No driver started, no host reachable; the Watchmode key sealed by a fake, as Robolectric has no Android Keystore. */
+        val OPTIONS = GraphOptions(startDrivers = false, online = { false }, keyCipher = { FakeKeyCipher() })
     }
 }

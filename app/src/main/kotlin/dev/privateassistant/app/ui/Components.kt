@@ -369,7 +369,14 @@ fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled
  * in from the right and back out when closed ([Motion]), so it is clear where it came from and went.
  */
 @Composable
-fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+fun SidePanel(
+    title: String,
+    onClose: () -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+    /** How wide it may grow: 600 dp for a list of controls; wider for a panel of cards (What to watch). */
+    maxWidth: Dp = 600.dp,
+    content: @Composable () -> Unit,
+) {
     val motion = rememberMotion()
     val shown = remember { MutableTransitionState(!motion).apply { targetState = true } }
     val latestClose by rememberUpdatedState(onClose)
@@ -393,11 +400,12 @@ fun SidePanel(title: String, onClose: () -> Unit, leading: (@Composable () -> Un
         Column(
             Modifier
                 .fillMaxHeight()
-                .widthIn(max = 600.dp)
+                .widthIn(max = maxWidth)
                 .fillMaxWidth()
                 .background(Ink.Card)
-                // Swallow taps so touching the panel itself does not close it.
-                .clickable(enabled = false) {}
+                // Swallow taps so touching the panel itself does not close it. A pointer handler, not a disabled
+                // clickable: that would merge every text in the panel, headings included, into one TalkBack node.
+                .pointerInput(Unit) { detectTapGestures { } }
                 // A pane to TalkBack: its title is announced as it opens, and it is read as one group.
                 .semantics { paneTitle = title; isTraversalGroup = true }
                 .padding(Dim.Pad),

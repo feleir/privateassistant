@@ -197,9 +197,12 @@ fun LightsSetup(graph: AppGraph) {
     Problem(setupError)
 }
 
-/** [withApps] false in Settings, where the TV's apps are a page of their own beside it. */
+/**
+ * [withApps] false in Settings, where the TV's apps are a page of their own beside it. [onWhatToWatch], in Settings,
+ * opens What to watch from a row under the TV's sound.
+ */
 @Composable
-fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
+fun TvSetup(graph: AppGraph, withApps: Boolean = true, onWhatToWatch: (() -> Unit)? = null) {
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val status by graph.tv.status.collectAsStateWithLifecycle()
     val error by graph.tv.error.collectAsStateWithLifecycle()
@@ -233,6 +236,10 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
             HorizontalDivider(color = Ink.Hairline)
             TvSoundSection(graph)
             HorizontalDivider(color = Ink.Hairline)
+            if (onWhatToWatch != null) {
+                WatchSettingsRow(graph, onWhatToWatch)
+                HorizontalDivider(color = Ink.Hairline)
+            }
         }
         PinConfirmButton(
             graph,
@@ -298,6 +305,8 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true) {
         TextButton(onClick = { searchedLongEnough = true }) { Text(stringResource(R.string.setup_tv_enter_address)) }
     }
     Problem(pairError)
+    // Its key and country can be set up before the TV is paired.
+    if (onWhatToWatch != null) WatchSettingsRow(graph, onWhatToWatch)
 }
 
 /**

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Screen text for What to watch (docs/TV.md): the panel opened from the TV remote, its Settings page, and its lines on
+    other pages. Its own file so that parallel work does not conflict. Spoken and problem sentences are in the replies
+    catalogue (watch.*). Keep "Watchmode", "Watchmode.com" and "api.watchmode.com/requestApiKey" as they are, and the
+    typographic characters ’ … — · “ ” •.
+-->
+<resources>
+    <!-- SettingsNav.kt: the page's name, under Your home -->
+    <string name="settingsnav_section_watch">What to watch</string>
+
+    <!-- SettingsScreen.kt: the row on Your home -->
+    <string name="watch_row_off">Off</string>
+    <string name="watch_row_on">On · %1$s</string>
+    <string name="watch_row_hint">Find films and series, play them on the TV</string>
+
+    <!-- WatchSettings.kt: Settings → Your home → What to watch -->
+    <string name="watch_settings_intro">Search for films and series on this tablet, see which of the TV’s apps has them, and open them on the TV. The search uses Watchmode, with your own free key.</string>
+    <string name="watch_switch">Find what to watch online</string>
+    <string name="watch_switch_hint">Sends the words you search for and the country to Watchmode</string>
+    <string name="watch_key_heading">Your Watchmode key</string>
+    <string name="watch_key_title">Key</string>
+    <string name="watch_key_masked">•••• %1$s</string>
+    <string name="watch_key_stored_hint">Kept encrypted on this tablet only</string>
+    <string name="watch_key_none">No key yet</string>
+    <string name="watch_key_replace">Replace</string>
+    <string name="watch_key_remove">Remove</string>
+    <string name="watch_key_remove_question">Remove the Watchmode key from this tablet?</string>
+    <string name="watch_key_field">Watchmode API key</string>
+    <string name="watch_key_save">Save key</string>
+    <string name="watch_key_cancel">Cancel</string>
+    <string name="watch_key_saved">Key saved.</string>
+    <string name="watch_key_invalid">That doesn’t look like a key. Paste the key from your Watchmode account, without spaces.</string>
+    <string name="watch_key_how">Get a free key at api.watchmode.com/requestApiKey. When it asks for countries, choose Switzerland and Spain. The free plan is for non-commercial use, with 2,500 requests a month.</string>
+    <string name="watch_country_heading">Country</string>
+    <string name="watch_country_note">Where the streaming services are looked up. Your Watchmode key must include this country.</string>
+    <string name="watch_tv_heading">On the TV</string>
+    <string name="watch_press_ok">Press OK on the profile screen</string>
+    <string name="watch_press_ok_hint">About %1$d s after a title opens, for a “Who’s watching?” screen</string>
+
+    <!-- WhatToWatch.kt (ui): the panel -->
+    <string name="watch_title">What to watch</string>
+    <string name="watch_search_label">Film or series</string>
+    <string name="watch_search_hint">The Bear</string>
+    <string name="watch_search_button">Find</string>
+    <string name="watch_searching">Looking…</string>
+    <string name="watch_search_action">Find this film or series on Watchmode</string>
+    <string name="watch_start_hint">Type a film or series and press Find.</string>
+    <string name="watch_none_found">Nothing found for “%1$s”.</string>
+    <string name="watch_kind_film">Film</string>
+    <string name="watch_kind_series">Series</string>
+    <string name="watch_kind_special">TV special</string>
+    <string name="watch_card_open">Show where to watch %1$s</string>
+    <string name="watch_results">Results</string>
+    <string name="watch_on_your_tv">On your TV in %1$s</string>
+    <string name="watch_none_on_tv">None of the TV’s apps has it in %1$s.</string>
+    <string name="watch_not_on_tv">Not on your TV</string>
+    <string name="watch_nowhere">Watchmode knows nowhere to watch it in %1$s.</string>
+    <string name="watch_loading_sources">Looking up where to watch it…</string>
+    <string name="watch_offer_sub">Subscription</string>
+    <string name="watch_offer_free">Free</string>
+    <string name="watch_offer_tve">With a TV provider login</string>
+    <string name="watch_offer_rent">Rent</string>
+    <string name="watch_offer_buy">Buy</string>
+    <plurals name="watch_seasons">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <string name="watch_play">Play on TV</string>
+    <string name="watch_play_untested">Play on TV (untested)</string>
+    <string name="watch_open_app">Open %1$s</string>
+    <string name="watch_play_label">Open %1$s in %2$s on the TV</string>
+    <string name="watch_untested_note">“Untested” links have not been tried on this TV yet: check the TV after pressing.</string>
+    <string name="watch_youtube">Search YouTube for this</string>
+    <string name="watch_credit">Data from Watchmode</string>
+    <string name="watch_credit_label">Open Watchmode.com</string>
+    <string name="watch_setup_title">Find something to watch</string>
+    <string name="watch_setup_off">Search for films and series here, see which of the TV’s apps has them, and play them on the TV. It looks them up on Watchmode with your own free key, which you add in Settings.</string>
+    <string name="watch_setup_button">Set up in Settings</string>
+
+    <!-- RemotePanel.kt -->
+    <string name="watch_remote_button">What to watch</string>
+
+    <!-- SettingsTechnical.kt: Privacy, what uses the internet. %1$s is On or Off. -->
+    <string name="watch_privacy_row">What to watch (%1$s): the words you search for, a title, the country and your Watchmode key, to Watchmode only</string>
+</resources>

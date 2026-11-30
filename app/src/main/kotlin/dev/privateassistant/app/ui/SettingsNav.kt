@@ -45,6 +45,9 @@ enum class SettingsSection(
     LIGHTS(R.string.settingsnav_section_lights, SettingsGroup.HOME),
     TV(R.string.settingsnav_section_tv, SettingsGroup.HOME),
     TV_APPS(R.string.settingsnav_section_tv_apps, SettingsGroup.HOME),
+
+    /** Films and series looked up on Watchmode and opened on the TV (docs/TV.md); a row on the TV page opens it. */
+    WATCH(R.string.settingsnav_section_watch, SettingsGroup.HOME, parentName = "TV"),
     ROUTINES(R.string.settingsnav_section_routines, SettingsGroup.HOME),
     TABLET_ROOM(R.string.settingsnav_section_tablet_room, SettingsGroup.HOME),
     UNITS(R.string.settingsnav_section_units, SettingsGroup.HOME),

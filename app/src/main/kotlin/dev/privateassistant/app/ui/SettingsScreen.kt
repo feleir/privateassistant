@@ -117,8 +117,10 @@ private fun SettingsPage(
             LightsSetup(graph)
             SwitchPressesSection(graph)
         }
-        SettingsSection.TV -> TvSetup(graph, withApps = false)
+        // What to watch (docs/TV.md) is the TV's: a row there, as Your home has no room for another.
+        SettingsSection.TV -> TvSetup(graph, withApps = false, onWhatToWatch = { onSection(SettingsSection.WATCH) })
         SettingsSection.TV_APPS -> TvAppsSection(graph, standalone = true)
+        SettingsSection.WATCH -> WatchSettingsPage(graph)
         SettingsSection.ROUTINES -> RoutinesPage(graph)
         SettingsSection.TABLET_ROOM -> TabletRoomPage(graph)
 
