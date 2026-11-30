@@ -685,13 +685,15 @@ class AndroidTvRemote(
                 msg.remoteSetActive != null -> send(RemoteMessage(remoteSetActive = RemoteSetActive(activeFeatures)))
                 msg.remoteImeKeyInject != null -> {
                     val inject = msg.remoteImeKeyInject
-                    _currentApp.value = inject.appInfo?.appPackage ?: ""
                     val field = inject.textFieldStatus?.counterField ?: 0
                     if (field != 0 && field != imeFieldCounter) _textFieldsFocused.update { it + 1 }
                     imeCounter = inject.appInfo?.counter ?: 0
                     imeFieldCounter = field
                     hasImeCounter = imeCounter != 0
                     hasImeFieldCounter = imeFieldCounter != 0
+                    // Publish the foreground app after the IME counters and focused-field count, so anyone
+                    // waiting on currentApp already sees the updated counters from the same message.
+                    _currentApp.value = inject.appInfo?.appPackage ?: ""
                 }
                 msg.remoteImeShowRequest != null -> {
                     msg.remoteImeShowRequest.remoteTextFieldStatus?.let {
