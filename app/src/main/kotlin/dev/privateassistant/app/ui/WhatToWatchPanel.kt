@@ -366,5 +366,6 @@ private const val WATCHMODE_SITE = "https://www.watchmode.com"
 @Composable
 internal fun countryName(code: String): String {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    return Locale("", code).getDisplayCountry(locale).ifEmpty { code }
+    val region = runCatching { Locale.Builder().setRegion(code).build() }.getOrNull() ?: return code
+    return region.getDisplayCountry(locale).ifEmpty { code }
 }

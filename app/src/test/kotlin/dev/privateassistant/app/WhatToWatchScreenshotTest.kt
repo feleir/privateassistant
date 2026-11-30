@@ -156,7 +156,7 @@ class WhatToWatchScreenshotTest {
         shot("61-watch-set-up")
         compose.onNodeWithText("Set up in Settings").performClick()
         compose.waitForIdle()
-        // Settings → Your home → What to watch, its switch off.
+        // Settings → Your home → TV → What to watch, its switch off.
         compose.onNodeWithText("Find what to watch online").assertExists()
         compose.onNodeWithText("No key yet").assertExists()
         assertTrue(watchmode.requests.isEmpty())
