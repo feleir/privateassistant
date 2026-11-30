@@ -676,8 +676,25 @@ class PhoneCasambiManager(
         if (slotIndex !in 0 until QUICK_TILE_SLOTS) return
         val current = _snapshot.value
         val updated = current.quickTileIds.toMutableMap()
-        if (itemId == null) updated.remove(slotIndex) else updated[slotIndex] = itemId
-        persistAndPublish(current.copy(quickTileIds = updated))
+        val updatedIcons = current.quickTileIcons.toMutableMap()
+        if (itemId == null) {
+            updated.remove(slotIndex)
+            updatedIcons.remove(slotIndex)
+        } else {
+            updated[slotIndex] = itemId
+            // Reset custom icon override when changing target so auto-matching picks the right room icon.
+            updatedIcons.remove(slotIndex)
+        }
+        persistAndPublish(current.copy(quickTileIds = updated, quickTileIcons = updatedIcons))
+    }
+
+    /** Sets a custom icon key (or null for automatic name matching) for Quick Settings tile [slotIndex]. */
+    fun setQuickTileIcon(slotIndex: Int, iconKey: String?) {
+        if (slotIndex !in 0 until QUICK_TILE_SLOTS) return
+        val current = _snapshot.value
+        val updatedIcons = current.quickTileIcons.toMutableMap()
+        if (iconKey == null) updatedIcons.remove(slotIndex) else updatedIcons[slotIndex] = iconKey
+        persistAndPublish(current.copy(quickTileIcons = updatedIcons))
     }
 
     // ---- high-level commands ------------------------------------------------
@@ -906,6 +923,7 @@ class PhoneCasambiManager(
             scenes = cachedScenes,
             pinnedIds = previous.pinnedIds,
             quickTileIds = previous.quickTileIds,
+            quickTileIcons = previous.quickTileIcons,
         )
     }
 

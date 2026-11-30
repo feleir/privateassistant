@@ -216,23 +216,27 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
         }
 
         tile.label = item.label
+        val iconRes = QuickTileIcons.resolveDrawable(
+            overrideKey = snap.quickTileIcons[slotIndex],
+            name = item.label,
+            kind = item.kind,
+            isOn = item.isOn,
+        )
+        tile.icon = Icon.createWithResource(this, iconRes)
         when {
             item.kind == WidgetItemKind.SCENE -> {
                 tile.state = Tile.STATE_INACTIVE
                 tile.subtitle = getString(R.string.widget_scene_subtitle)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_scene)
             }
             item.isOn -> {
                 tile.state = Tile.STATE_ACTIVE
                 tile.subtitle = item.levelPercent?.let {
                     getString(R.string.widget_state_percent, it)
                 } ?: getString(R.string.widget_state_on)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_lightbulb)
             }
             else -> {
                 tile.state = Tile.STATE_INACTIVE
                 tile.subtitle = getString(R.string.widget_state_off)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_lightbulb_outline)
             }
         }
         tile.updateTile()

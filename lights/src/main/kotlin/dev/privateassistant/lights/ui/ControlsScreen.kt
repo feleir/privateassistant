@@ -82,6 +82,7 @@ import dev.privateassistant.lights.casambi.CachedUnit
 import dev.privateassistant.lights.casambi.ConnectionPhase
 import dev.privateassistant.lights.casambi.LightsSnapshot
 import dev.privateassistant.lights.casambi.PhoneCasambiManager
+import dev.privateassistant.lights.qs.QuickTileIcons
 import dev.privateassistant.lights.widget.WidgetItemSelector
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -402,6 +403,7 @@ fun ControlsScreen(
             selectedSlot = activeQuickTileSlot,
             onSelectSlot = { quickTileSheetSlot = it },
             onAssign = { slot, itemId -> manager.setQuickTile(slot, itemId) },
+            onSelectIcon = { slot, iconKey -> manager.setQuickTileIcon(slot, iconKey) },
             onDismiss = {
                 quickTileSheetSlot = null
                 onClearQuickTileSlot()
@@ -1172,10 +1174,15 @@ private fun QuickTilePickerSheet(
     selectedSlot: Int,
     onSelectSlot: (Int) -> Unit,
     onAssign: (Int, String?) -> Unit,
+    onSelectIcon: (Int, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val currentAssigned = snapshot.quickTileIds[selectedSlot]
+    val resolvedAssigned = currentAssigned?.let { WidgetItemSelector.resolveItem(snapshot, it) }
+    val activeIconKey = snapshot.quickTileIcons[selectedSlot]
+        ?: resolvedAssigned?.let { QuickTileIcons.autoKey(it.label, it.kind) }
+        ?: "bulb"
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1246,7 +1253,42 @@ private fun QuickTilePickerSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
+
+            // Icon chooser row for the selected Quick Settings tile
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(QuickTileIcons.ALL, key = { it.key }) { opt ->
+                    val chosen = opt.key == activeIconKey
+                    Surface(
+                        onClick = { onSelectIcon(selectedSlot, opt.key) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (chosen) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (chosen) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(opt.onRes),
+                                contentDescription = opt.label,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             Column(
                 modifier = Modifier
