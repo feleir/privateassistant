@@ -96,12 +96,18 @@ enum class Rediscovery {
     SETTINGS,
     /** A while after a check that did not find it. */
     RETRY,
+    /**
+     * A sign it may be back: the box behind it answers again (the TV wakes with it), the box moved to a new address
+     * (a new lease for the TV too, perhaps), or the tablet's network came back.
+     */
+    HINT,
 }
 
 /**
  * When a check may search the network (a check always first asks the saved address, which is one HTTP request).
- * Searches are short and rare: on start, when Settings opens, and on a failure, never more than once a minute
- * ([minGapMillis]; Settings 10 s); while the TV is not found, again after 2, 4, 8, … minutes, at most every 30.
+ * Searches are short and rare: on start, when Settings opens, on a failure and on a [Rediscovery.HINT], never more
+ * than once a minute ([minGapMillis]; Settings 10 s); while the TV is not found, again after 2, 4, 8, … minutes, at
+ * most every 30.
  */
 class RediscoverySchedule(
     val minGapMillis: Long = 60_000,
@@ -163,6 +169,11 @@ class SamsungTvFollower(
 
     fun wanted() {
         events.trySend(Rediscovery.WANTED)
+    }
+
+    /** It may be back, perhaps elsewhere ([Rediscovery.HINT]): checked now rather than at the next retry. */
+    fun hint() {
+        events.trySend(Rediscovery.HINT)
     }
 
     /** Settings → TV opened. */

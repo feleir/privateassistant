@@ -2,6 +2,8 @@ package dev.privateassistant.app
 
 import dev.privateassistant.app.drivers.CasambiNodePicker
 import dev.privateassistant.app.drivers.FoundTv
+import dev.privateassistant.app.drivers.Reach
+import dev.privateassistant.androidtv.ConnectionState
 import dev.privateassistant.app.drivers.ScanStartLimiter
 import dev.privateassistant.app.drivers.SeenNode
 import dev.privateassistant.app.drivers.SwitchPress
@@ -247,6 +249,45 @@ class DriverRulesTest {
         assertEquals("192.168.1.31", TvRules.rediscoveredHost(found, null, "Mi Box"))
         assertNull(TvRules.rediscoveredHost(found, "Kitchen TV", null))
         assertNull(TvRules.rediscoveredHost(found + FoundTv("Mi Box", "192.168.1.32"), "Mi Box", null))
+    }
+
+    @Test
+    fun theBoxesThatMayBeThePairedOneComeBestNameFirst() {
+        val found = listOf(
+            FoundTv("Xiaomi TV Box (2)", "192.0.2.61"),
+            FoundTv("Bedroom TV", "192.0.2.20"),
+            FoundTv("MiTV-AFKR0", "192.0.2.62"),
+            FoundTv("Xiaomi TV Box", "192.0.2.60"),
+            FoundTv("Xiaomi TV Box (Living room)", "192.0.2.63"),
+            FoundTv("Xiaomi TV Box 2", "192.0.2.64"),
+        )
+        // The saved service name, then the TV's name, then the names mDNS gives a second box of either name.
+        assertEquals(
+            listOf("192.0.2.60", "192.0.2.62", "192.0.2.61"),
+            TvRules.pairedCandidates(found, "Xiaomi TV Box", "MiTV-AFKR0").map { it.host },
+        )
+        assertEquals(listOf("192.0.2.62"), TvRules.pairedCandidates(found, null, "MiTV-AFKR0").map { it.host })
+        assertEquals(emptyList<FoundTv>(), TvRules.pairedCandidates(found, "Kitchen TV", null))
+        assertEquals(emptyList<FoundTv>(), TvRules.pairedCandidates(found, null, null))
+        assertTrue(TvRules.isRenamed("Xiaomi TV Box (12)", "Xiaomi TV Box"))
+        assertFalse(TvRules.isRenamed("Xiaomi TV Box ()", "Xiaomi TV Box"))
+        assertFalse(TvRules.isRenamed("Xiaomi TV Box", "Xiaomi TV Box"))
+    }
+
+    @Test
+    fun logsShowOnlyTheEndOfAnAddress() {
+        assertEquals("…58", TvRules.shortHost("192.168.68.58"))
+        assertEquals("…:1a2", TvRules.shortHost("fe80::1a2"))
+        assertEquals("none", TvRules.shortHost(null))
+    }
+
+    @Test
+    fun connectingAndDisconnectedAreBothAway() {
+        // Each attempt of the reconnect loop flips between them; neither may restart looking for the box.
+        assertEquals(Reach.AWAY, TvRules.reach(ConnectionState.CONNECTING))
+        assertEquals(Reach.AWAY, TvRules.reach(ConnectionState.DISCONNECTED))
+        assertEquals(Reach.CONNECTED, TvRules.reach(ConnectionState.CONNECTED))
+        assertEquals(Reach.REFUSED, TvRules.reach(ConnectionState.PAIRING_REQUIRED))
     }
 
     @Test

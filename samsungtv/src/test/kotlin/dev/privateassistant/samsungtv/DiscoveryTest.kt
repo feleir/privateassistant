@@ -266,6 +266,35 @@ class DiscoveryTest {
     }
 
     @Test
+    fun aHintThatTheTvMayBeBackLooksAtOnceNotAtTheNextRetry() = runTest {
+        // Off for the night: the retries are many minutes apart by morning.
+        val (f, _) = follower()
+        val job = launch { f.run() }
+        advanceTimeBy(60 * 60_000L)
+        val searches = lan.looks.size
+        // The box wakes the TV with it, at a new address: the box answering again is the hint.
+        lan.tv("192.168.1.91")
+        f.hint()
+        runCurrent()
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertEquals(searches + 1, lan.looks.size)
+        assertEquals(Whereabouts("192.168.1.91", identified = true), f.state.value)
+        // Hints search like failures: at most one a minute.
+        lan.devices.clear()
+        f.failed()
+        runCurrent()
+        repeat(3) { f.hint() }
+        advanceTimeBy(30_000)
+        assertEquals(searches + 1, lan.looks.size, "not within a minute of the last search")
+        advanceTimeBy(31_000)
+        f.hint()
+        runCurrent()
+        assertEquals(searches + 2, lan.looks.size)
+        job.cancel()
+    }
+
+    @Test
     fun aRestartAfterAnUpdateLearnsTheIdOfTheTvItWasPairedWith() = runTest {
         // Paired before ids were kept: the TV at the saved address is taken as the one.
         lan.tv("192.168.1.54")

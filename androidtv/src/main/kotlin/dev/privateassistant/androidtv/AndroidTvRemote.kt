@@ -28,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,9 @@ class AndroidTvRemote(
     @Volatile private var session: RemoteSession? = null
     @Volatile private var pairing: PairingSession? = null
     @Volatile private var reconnectJob: Job? = null
+
+    /** Ends the reconnect loop's current wait ([retryNow]). */
+    private val retrySoon = Channel<Unit>(Channel.CONFLATED)
 
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
     private val _isOn = MutableStateFlow<Boolean?>(null)
@@ -398,8 +402,9 @@ class AndroidTvRemote(
 
     /**
      * Keeps the TV connected: connects if needed and reconnects whenever the connection is
-     * lost, first after 0.1 s, then with a delay doubling after every failure up to 30 s.
-     * Stops, calling [onInvalidAuth], when the TV rejects the certificate; pair again then.
+     * lost, first after 0.1 s, then with a delay doubling after every failure up to 30 s
+     * ([retryNow] ends a wait early). Stops, calling [onInvalidAuth], when the TV rejects the
+     * certificate; pair again then.
      *
      * The loop runs in [scope] and ends when the returned job or the scope is cancelled (the
      * connection is closed then), on [disconnect], [startPairing] or [close], or when this is
@@ -432,7 +437,8 @@ class AndroidTvRemote(
             var delayMillis = config.reconnectInitialDelayMillis
             while (true) {
                 log { "Trying to connect to $host in $delayMillis ms" }
-                delay(delayMillis)
+                // [retryNow] ends the wait early: something is about to be sent, or the TV was just seen on the network.
+                withTimeoutOrNull(delayMillis) { retrySoon.receive() }
                 // Someone else (a direct connect() call) may have replaced the session meanwhile.
                 val replaced = session
                 if (replaced != null && replaced !== current && !replaced.closed.isCompleted) break
@@ -449,6 +455,15 @@ class AndroidTvRemote(
                 }
             }
         }
+    }
+
+    /**
+     * Makes [keepConnected]'s next attempt now instead of after its current wait (up to 30 s): for a command waiting to
+     * be sent, or a TV just seen on the network. The backoff goes on from where it was if this attempt fails too. Does
+     * nothing without the loop, and while connected only shortens the first wait after the next drop (0.1 s).
+     */
+    fun retryNow() {
+        retrySoon.trySend(Unit)
     }
 
     /** Whether a remote session is established. */

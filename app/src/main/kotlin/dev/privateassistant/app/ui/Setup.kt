@@ -63,6 +63,7 @@ import dev.privateassistant.app.voice.voiceChoice
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Slider
 import dev.privateassistant.core.DeviceKind
+import dev.privateassistant.app.drivers.Lookup
 import dev.privateassistant.core.DriverStatus
 import dev.privateassistant.core.MeasurementSystem
 import kotlinx.coroutines.delay
@@ -215,17 +216,21 @@ fun TvSetup(graph: AppGraph, withApps: Boolean = true, onWhatToWatch: (() -> Uni
     var pairError by remember { mutableStateOf<String?>(null) }
     var searchedLongEnough by remember { mutableStateOf(false) }
 
-    if (settings.tvPaired && settings.tvHost != null) {
+    val lastLook by graph.tv.lastLook.collectAsStateWithLifecycle()
+    val pairedHost = settings.tvHost
+    if (settings.tvPaired && pairedHost != null) {
         Text(settings.tvName ?: stringResource(R.string.setup_tv), style = MaterialTheme.typography.titleLarge)
         Text(
             when (status) {
                 DriverStatus.CONNECTED -> stringResource(R.string.setup_tv_connected)
                 DriverStatus.CONNECTING -> stringResource(R.string.setup_connecting)
                 DriverStatus.ERROR -> stringResource(R.string.setup_tv_refused)
-                else -> stringResource(R.string.setup_tv_not_answering)
+                else -> stringResource(if (lastLook == Lookup.NotFound) R.string.setup_tv_not_found else R.string.setup_tv_not_answering)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
+        // Where it is, for information: the box is found by its name, so there is no address to type (docs/TV.md).
+        Note(stringResource(if (status == DriverStatus.CONNECTED) R.string.setup_tv_address_now else R.string.setup_tv_address_last, pairedHost))
         Problem(error)
         if (withApps) {
             TvAppsSection(graph)

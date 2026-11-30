@@ -216,6 +216,15 @@ class SamsungSoundController(
     }
 
     /**
+     * A sign the TV may be back, perhaps at a new address: the box behind it answers again (the TV wakes with it over
+     * HDMI-CEC), the box moved, or the tablet's network came back. Looked for now, rather than at the next retry
+     * (up to 30 minutes away), if it is not answering where it was; nothing when it is.
+     */
+    fun lookAgain() {
+        if (status.value != SamsungLinkStatus.CONNECTED) follower.value?.hint()
+    }
+
+    /**
      * Settings → TV opened: lists the Samsung TVs on the network while one is to be connected ([needsConnect]), and
      * looks for the paired one if it is not where it was.
      */

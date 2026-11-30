@@ -1,8 +1,6 @@
 package dev.privateassistant.app.drivers
 
 import android.content.Context
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
 import android.util.Log
 import dev.privateassistant.androidtv.AndroidTvException
 import dev.privateassistant.androidtv.AndroidTvRemote
@@ -42,17 +40,20 @@ import dev.privateassistant.samsungtv.SamsungTvInfo
 import dev.privateassistant.samsungtv.SoundShown
 import dev.privateassistant.samsungtv.Whereabouts
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -177,8 +178,9 @@ object TvRules {
         if (Lan.isLocal(address.trim())) null else Say.Driver.samsungAddress()
 
     /**
-     * The address of the paired TV among [found]: matched by its saved service name, else by its
-     * name. Null if it is not there or the match is ambiguous.
+     * The address of the paired TV among [found] by name alone: matched by its saved service name, else by its
+     * name. Null if it is not there or the match is ambiguous. A look stops listening once this is known
+     * ([TvLocator.look]); the box there is still checked before it is followed.
      */
     fun rediscoveredHost(found: List<FoundTv>, serviceName: String?, tvName: String?): String? {
         for (wanted in listOfNotNull(serviceName, tvName)) {
@@ -187,6 +189,39 @@ object TvRules {
             if (hosts.size > 1) return null
         }
         return null
+    }
+
+    /**
+     * The services among [found] that may be the paired box, best first: its saved service name, then the TV's name,
+     * then either as mDNS renames a second box that announced a name already taken ("Xiaomi TV Box (2)"). Which of
+     * them is the paired box is for its certificate check to say ([TvLocator]).
+     */
+    fun pairedCandidates(found: List<FoundTv>, serviceName: String?, tvName: String?): List<FoundTv> {
+        val names = listOfNotNull(serviceName, tvName).distinct()
+        val exact = names.flatMap { n -> found.filter { it.name == n } }
+        val renamed = names.flatMap { n -> found.filter { isRenamed(it.name, n) } }
+        return (exact + renamed).distinct()
+    }
+
+    /** "Xiaomi TV Box (2)" for [name] "Xiaomi TV Box": the name mDNS gives a box whose name another already had. */
+    fun isRenamed(candidate: String, name: String): Boolean {
+        if (!candidate.startsWith("$name (") || !candidate.endsWith(")")) return false
+        val number = candidate.substring(name.length + 2, candidate.length - 1)
+        return number.isNotEmpty() && number.all { it.isDigit() }
+    }
+
+    /** An address for the log: "…58" for 192.168.68.58, the end of anything else. The full address stays out of logs. */
+    fun shortHost(host: String?): String = when {
+        host.isNullOrEmpty() -> "none"
+        '.' in host && ':' !in host -> "…" + host.substringAfterLast('.')
+        else -> "…" + host.takeLast(4)
+    }
+
+    /** The session's state as finding the box needs it: connecting and disconnected are both "away". */
+    fun reach(state: ConnectionState): Reach = when (state) {
+        ConnectionState.CONNECTED -> Reach.CONNECTED
+        ConnectionState.PAIRING_REQUIRED -> Reach.REFUSED
+        ConnectionState.CONNECTING, ConnectionState.DISCONNECTED -> Reach.AWAY
     }
 
     /** The household's apps after the TV reported [packageName] as its current app [at] (epoch millis). */
@@ -249,12 +284,18 @@ object TvRules {
     }
 }
 
-/** Adapts the Android TV remote protocol to the home model and handles discovery and pairing. */
+/**
+ * Adapts the Android TV remote protocol to the home model and handles discovery and pairing. The box is known by who
+ * it is (its service name and the certificate its pairing accepted), its address only a hint ([TvLocator]; docs/TV.md,
+ * "Finding the box"). [networkBack] signals when the tablet's network comes back.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TvController(
     private val context: Context,
     private val settings: SettingsStore,
     driverStore: FileKeyValueStore,
     private val scope: CoroutineScope,
+    private val networkBack: Flow<Unit> = emptyFlow(),
 ) : DeviceDriver {
     override val id = "androidtv"
 
@@ -262,14 +303,15 @@ class TvController(
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     private val _status = MutableStateFlow(DriverStatus.NOT_CONFIGURED)
     private val _error = MutableStateFlow<String?>(null)
-    private val _found = MutableStateFlow<List<FoundTv>>(emptyList())
 
     override val devices: StateFlow<List<Device>> = _devices.asStateFlow()
     override val status: StateFlow<DriverStatus> = _status.asStateFlow()
     val error: StateFlow<String?> = _error.asStateFlow()
-    val found: StateFlow<List<FoundTv>> = _found.asStateFlow()
 
-    private var remote: AndroidTvRemote? = null
+    @Volatile private var remote: AndroidTvRemote? = null
+
+    /** [remote] as a flow, for the finder: each session's connection state in turn. */
+    private val remoteNow = MutableStateFlow<AndroidTvRemote?>(null)
 
     /** The paired box's remote session, for the on-device search probe only (androidTest TvSearchProbe, docs/TV.md). */
     internal val remoteForProbe: AndroidTvRemote? get() = remote
@@ -277,7 +319,42 @@ class TvController(
     private var pairing: AndroidTvRemote? = null
     private var pairingName: String? = null
     private var pairingServiceName: String? = null
-    private var discovery: NsdManager.DiscoveryListener? = null
+
+    /** DNS-SD for the box and, in the Samsung's search, for `_samsungmsf._tcp`: the app's one NsdManager user. */
+    private val mdns = AndroidMdns(context)
+
+    /** Finds the paired box by its name and certificate, wherever its address went. */
+    private val locator = TvLocator(
+        browser = mdns,
+        paired = {
+            val s = settings.value
+            val host = s.tvHost
+            if (s.tvPaired && host != null) PairedBox(host, s.tvServiceName, s.tvName) else null
+        },
+        accepts = ::accepts,
+        follow = ::moveTo,
+        learnName = { name -> settings.update { if (it.tvPaired && it.tvServiceName != name) it.copy(tvServiceName = name) else it } },
+        connectedHost = { remote?.takeIf { it.isConnected }?.host },
+        refusedAtSaved = { remote?.connectionState?.value == ConnectionState.PAIRING_REQUIRED },
+        log = { Log.i(TAG, it) },
+    )
+
+    /** The boxes announcing the remote service on the network, by name (Setup lists them to pair with). */
+    val found: StateFlow<List<FoundTv>> = locator.found
+
+    /** How the last look for the paired box ended while it was away ([Lookup.NotFound]: not on the network). */
+    val lastLook: StateFlow<Lookup?> = locator.lastLook
+
+    /** The session's state as the finder reads it, across sessions. */
+    private val reach: Flow<Reach> =
+        remoteNow.flatMapLatest { r -> r?.connectionState ?: flowOf(ConnectionState.DISCONNECTED) }.map { TvRules.reach(it) }
+
+    /** The browse: while a TV is paired, or Setup lists TVs ([listing]). */
+    private var watching: Job? = null
+
+    /** Looking for the paired box while it is away: while a TV is paired. */
+    private var looking: Job? = null
+    private var listing = false
 
     /** Where the volume from before listening is kept until it is put back: the drivers' store, not the settings. */
     private val duckMemory = TvDuckStore(driverStore, settings, log = { message, e -> Log.w(TAG, message, e) })
@@ -306,7 +383,7 @@ class TvController(
     /** Read every few seconds while someone may be looking at the TV controls or talking to the tablet. */
     private val lookedAt = MutableStateFlow(false)
     /** The Samsung TV behind the box: "TV volume" and mute go to it while it is paired and answering (docs/TV.md). */
-    val sound = SamsungSoundController(File(context.filesDir, "drivers/samsung").apply { mkdirs() }, settings, scope, lookedAt, AndroidSamsungNetwork(context))
+    val sound = SamsungSoundController(File(context.filesDir, "drivers/samsung").apply { mkdirs() }, settings, scope, lookedAt, AndroidSamsungNetwork(context, mdns = mdns))
 
     private val router = TvSoundRouter(
         samsung = { sound.target() },
@@ -360,7 +437,10 @@ class TvController(
     /** Whether a pairing is open and waiting for the code. False after the TV rejected a code: start again. */
     val isPairing: Boolean get() = pairing?.isPairing == true
 
-    /** Connects to the paired TV, if there is one, and keeps reconnecting. */
+    /**
+     * Connects to the paired TV, if there is one, and keeps reconnecting; keeps a browse running and looks for the box
+     * while it is away, so a new address is followed ([TvLocator]).
+     */
     @Synchronized
     fun start() {
         val s = settings.value
@@ -368,11 +448,14 @@ class TvController(
         if (!s.tvPaired || host == null) {
             _status.value = DriverStatus.NOT_CONFIGURED
             _devices.value = emptyList()
+            stopFinding()
             return
         }
         stopSession()
         val r = AndroidTvRemote(host, certificates, clientName = CLIENT_NAME)
         remote = r
+        remoteNow.value = r
+        keepFinding()
         val name = s.tvName ?: context.getString(R.string.tvcontroller_default_name)
         session = scope.launch {
             // The app in front and what the playback link last read, as one input.
@@ -432,18 +515,7 @@ class TvController(
             }
             // Every app the TV shows becomes one of the household's TV apps (Settings → Your home → TV apps).
             launch { r.currentApp.collect { pkg -> learn(pkg) } }
-            // If the TV stops answering, it may have a new address: look for it by name.
-            launch {
-                r.connectionState.collectLatest { state ->
-                    if (state == ConnectionState.CONNECTED || state == ConnectionState.PAIRING_REQUIRED) return@collectLatest
-                    var wait = REDISCOVER_AFTER_MS
-                    while (true) {
-                        delay(wait)
-                        if (rediscover(host)) return@collectLatest
-                        wait = (wait * 2).coerceAtMost(REDISCOVER_MAX_MS)
-                    }
-                }
-            }
+            // A new address is found by the finder (keepFinding), not here: this session is for one address.
             r.keepConnected(this) {
                 _error.value = context.getString(R.string.tvcontroller_no_longer_accepted)
                 _status.value = DriverStatus.ERROR
@@ -452,59 +524,115 @@ class TvController(
     }
 
     /**
-     * Searches the network for the paired TV by its service name. If it answers at another
-     * address, the stored address is updated and the connection restarted.
-     * @return true if the TV was found at a new address.
+     * Under the lock: the browse ([TvLocator.watch]) and the looks while the box is away ([TvLocator.keepLooking]) run
+     * while a TV is paired, across sessions. The Samsung behind the box is looked for too when the box answers again
+     * (the TV likely woke with it) and when the network comes back, if it is not answering where it was.
      */
-    private suspend fun rediscover(oldHost: String): Boolean {
-        val s = settings.value
-        if (!s.tvPaired || s.tvHost != oldHost) return false
-        if (s.tvServiceName == null && s.tvName == null) return false
-        val found = discoverOnce(REDISCOVER_SCAN_MS)
-        val host = TvRules.rediscoveredHost(found, s.tvServiceName, s.tvName) ?: return false
-        if (host == oldHost) return false
-        Log.i(TAG, "The TV moved to a new address")
-        val serviceName = s.tvServiceName ?: found.firstOrNull { it.host == host }?.name
-        settings.update { if (it.tvHost == oldHost) it.copy(tvHost = host, tvServiceName = serviceName) else it }
-        // Restarting cancels this session, so it runs outside it.
-        scope.launch { start() }
-        return true
+    private fun keepFinding() {
+        updateWatch()
+        if (looking != null) return
+        looking = scope.launch {
+            launch { locator.keepLooking(reach, networkBack) }
+            launch { networkBack.collect { sound.lookAgain() } }
+            reach.distinctUntilChanged().filter { it == Reach.CONNECTED }.collect { sound.lookAgain() }
+        }
     }
 
-    /** Runs one network search for [millis] and returns every TV that could be resolved. */
-    private suspend fun discoverOnce(millis: Long): List<FoundTv> {
-        val nsd = context.getSystemService(NsdManager::class.java) ?: return emptyList()
-        val results = java.util.concurrent.CopyOnWriteArrayList<FoundTv>()
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) {}
-            override fun onDiscoveryStopped(serviceType: String) {}
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onServiceLost(service: NsdServiceInfo) {}
-            override fun onServiceFound(service: NsdServiceInfo) {
-                resolve(nsd, service) { results.add(it) }
+    /** Under the lock: no TV paired any more. */
+    private fun stopFinding() {
+        looking?.cancel()
+        looking = null
+        updateWatch()
+    }
+
+    /** Under the lock: the browse runs while a TV is paired or Setup lists TVs. */
+    private fun updateWatch() {
+        val wanted = listing || settings.value.let { it.tvPaired && it.tvHost != null }
+        if (wanted && watching == null) {
+            watching = scope.launch { locator.watch(networkBack) }
+        } else if (!wanted) {
+            watching?.cancel()
+            watching = null
+        }
+    }
+
+    /** The finder found the paired box at [host] and it accepted this tablet there: kept, and the session moves. */
+    private fun moveTo(host: String, serviceName: String) {
+        val before = settings.value
+        if (!before.tvPaired) return
+        Log.i(TAG, "The TV moved to a new address (${TvRules.shortHost(before.tvHost)} → ${TvRules.shortHost(host)}); kept")
+        settings.update { if (it.tvPaired) it.copy(tvHost = host, tvServiceName = serviceName) else it }
+        _error.value = null
+        start()
+        // A new lease for the box: the Samsung's may have changed too.
+        sound.lookAgain()
+    }
+
+    /**
+     * Whether the box at [host] accepts this tablet's certificate: one remote connection, closed again, with nothing
+     * sent. Only boxes announcing the paired box's name are asked ([TvLocator]).
+     */
+    private suspend fun accepts(host: String): Attempt {
+        val probe = AndroidTvRemote(host, certificates, clientName = CLIENT_NAME)
+        return try {
+            withTimeoutOrNull(CHECK_MILLIS) {
+                probe.connect()
+                Attempt.CONNECTED
+            } ?: Attempt.NO_ANSWER
+        } catch (e: InvalidAuthException) {
+            Attempt.REFUSED
+        } catch (e: AndroidTvException) {
+            Attempt.NO_ANSWER
+        } finally {
+            probe.close()
+        }
+    }
+
+    /** The session, connected now if it can be: the reconnect loop's wait (up to 30 s) is skipped. */
+    private val sessionLink = object : TvLink {
+        override val isConnected: Boolean get() = remote?.isConnected == true
+
+        override suspend fun connectNow(): Attempt {
+            val r = remote ?: return Attempt.NO_ANSWER
+            when (r.connectionState.value) {
+                ConnectionState.CONNECTED -> return Attempt.CONNECTED
+                ConnectionState.PAIRING_REQUIRED -> return Attempt.REFUSED
+                else -> {}
+            }
+            r.retryNow()
+            var tried = false
+            val end = withTimeoutOrNull(CONNECT_WAIT_MILLIS) {
+                r.connectionState.first { state ->
+                    if (state == ConnectionState.CONNECTING) tried = true
+                    state == ConnectionState.CONNECTED || state == ConnectionState.PAIRING_REQUIRED || (tried && state == ConnectionState.DISCONNECTED)
+                }
+            }
+            return when (end) {
+                ConnectionState.CONNECTED -> Attempt.CONNECTED
+                ConnectionState.PAIRING_REQUIRED -> Attempt.REFUSED
+                else -> Attempt.NO_ANSWER
             }
         }
-        if (runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) return emptyList()
-        try {
-            delay(millis)
-        } finally {
-            runCatching { nsd.stopServiceDiscovery(listener) }
-        }
-        return results.toList()
     }
 
-    private fun resolve(nsd: NsdManager, service: NsdServiceInfo, onResolved: (FoundTv) -> Unit) {
-        @Suppress("DEPRECATION")
-        runCatching {
-            nsd.resolveService(service, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                override fun onServiceResolved(info: NsdServiceInfo) {
-                    val host = info.host?.hostAddress ?: return
-                    onResolved(FoundTv(info.serviceName, host))
-                }
-            })
-        }
+    /**
+     * The connected session for a command. While not connected, the TV is looked up first (≤ [TvLocator.LOOK_MILLIS],
+     * beside an attempt at its address), so a TV that moved or just woke is reached; only then is the command refused,
+     * saying plainly whether the TV is on the network at all.
+     */
+    private suspend fun connectedRemote(): AndroidTvRemote {
+        remote?.takeIf { it.isConnected }?.let { return it }
+        // Not started (no TV paired, or the JVM tests): nothing to look for.
+        if (remote == null) throw CommandException(Say.Driver.tvUnreachable())
+        val check = locator.beforeSend(sessionLink)
+        remote?.takeIf { it.isConnected }?.let { return it }
+        throw CommandException(
+            when (check) {
+                SendCheck.NOT_FOUND -> Say.Driver.tvNotFound()
+                SendCheck.REFUSED -> Say.Driver.tvRefused()
+                SendCheck.READY, SendCheck.NOT_ANSWERING -> Say.Driver.tvUnreachable()
+            },
+        )
     }
 
     /**
@@ -533,7 +661,7 @@ class TvController(
      * lowered for listening, [TvDuck.command] counts the change from the level from before (docs/TV.md "Ducking").
      */
     private suspend fun boxSound(op: SoundOp) {
-        val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())
+        val r = connectedRemote()
         try {
             duck.command(op) {
                 when (op) {
@@ -558,6 +686,7 @@ class TvController(
         session = null
         remote?.close()
         remote = null
+        remoteNow.value = null
     }
 
     @Synchronized
@@ -565,6 +694,8 @@ class TvController(
         stopSession()
         // Another TV paired later has not allowed this tablet's key: the link waits for Connect again.
         settings.update { it.copy(tvHost = null, tvName = null, tvPaired = false, tvServiceName = null, tvPlaybackLinkApproved = false) }
+        stopFinding()
+        locator.forget()
         duckMemory.save(null)
         _error.value = null
         _linkStatus.value = PlaybackLinkStatus.OFF
@@ -580,7 +711,8 @@ class TvController(
             r.startPairing()
             // Only now does a client certificate exist on a first pairing; the TV's name comes from its certificate.
             pairingName = r.pairingTvIdentity?.name?.takeIf { it.isNotBlank() } ?: name
-            pairingServiceName = _found.value.firstOrNull { it.host == host }?.name ?: name
+            // Its service name is what finds it again after its address changes (docs/TV.md, "Finding the box").
+            pairingServiceName = found.value.firstOrNull { it.host == host }?.name ?: name
             pairing = r
             null
         } catch (e: AndroidTvException) {
@@ -597,7 +729,9 @@ class TvController(
             val host = r.host
             r.close()
             pairing = null
-            settings.update { it.copy(tvHost = host, tvName = pairingName ?: context.getString(R.string.tvcontroller_default_name), tvPaired = true, tvServiceName = pairingServiceName) }
+            // A typed address: the box may have been found meanwhile; if not, the browse learns its name once connected.
+            val serviceName = pairingServiceName ?: found.value.firstOrNull { it.host == host }?.name
+            settings.update { it.copy(tvHost = host, tvName = pairingName ?: context.getString(R.string.tvcontroller_default_name), tvPaired = true, tvServiceName = serviceName) }
             _error.value = null
             start()
             null
@@ -625,7 +759,7 @@ class TvController(
     override suspend fun execute(deviceId: String, command: Command) {
         // Volume and mute: the Samsung while it is paired and answering, else the box (docs/TV.md).
         TvRules.soundOp(command)?.let { return router.run(it) }
-        val r = remote?.takeIf { it.isConnected } ?: throw CommandException(Say.Driver.tvUnreachable())
+        val r = connectedRemote()
         try {
             when (command) {
                 is Command.SetPower -> if (r.isOn.value != command.on) r.sendKey(KeyCode.POWER)
@@ -705,35 +839,18 @@ class TvController(
 
     // ---- discovery ----------------------------------------------------------
 
-    /** Looks for TVs announcing the remote service on the local network. */
+    /** Setup lists the boxes announcing the remote service ([found]) until [stopDiscovery]. */
     @Synchronized
     fun startDiscovery() {
-        if (discovery != null) return
-        val nsd = context.getSystemService(NsdManager::class.java) ?: return
-        _found.value = emptyList()
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) {}
-            override fun onDiscoveryStopped(serviceType: String) {}
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Log.w(TAG, "TV discovery failed: $errorCode")
-            }
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onServiceLost(service: NsdServiceInfo) {}
-            override fun onServiceFound(service: NsdServiceInfo) {
-                resolve(nsd, service) { tv ->
-                    _found.update { list -> (list.filterNot { it.host == tv.host } + tv).sortedBy { it.name } }
-                }
-            }
-        }
-        runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
-            .onSuccess { discovery = listener }
+        listing = true
+        updateWatch()
     }
 
+    /** Setup closed: the browse goes on only while a TV is paired. */
     @Synchronized
     fun stopDiscovery() {
-        val listener = discovery ?: return
-        discovery = null
-        runCatching { context.getSystemService(NsdManager::class.java)?.stopServiceDiscovery(listener) }
+        listing = false
+        updateWatch()
     }
 
     companion object {
@@ -741,11 +858,13 @@ class TvController(
 
         /** Netflix and YouTube came up within 3 s of a launch on the household's TV. */
         private const val LAUNCH_CHECK_MILLIS = 5_000L
-        private const val SERVICE_TYPE = "_androidtvremote2._tcp"
         const val DEVICE_ID = "androidtv:main"
-        private const val REDISCOVER_AFTER_MS = 30_000L
-        private const val REDISCOVER_MAX_MS = 10 * 60_000L
-        private const val REDISCOVER_SCAN_MS = 8_000L
+
+        /** A command waits this long for the session to connect: one attempt (5 s to connect and shake hands) and a little. */
+        private const val CONNECT_WAIT_MILLIS = 6_000L
+
+        /** Whether a box accepts this tablet ([accepts]): one connection, given up after this. */
+        private const val CHECK_MILLIS = 8_000L
         private val MEDIA_KEYS = setOf(TvKey.PLAY, TvKey.PAUSE, TvKey.PLAY_PAUSE, TvKey.STOP, TvKey.NEXT, TvKey.PREVIOUS)
     }
 }
