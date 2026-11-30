@@ -72,9 +72,13 @@ Disney+**. Still to verify with the TV in view:
     ([SPEECH.md](SPEECH.md)).
 12. **The weather for "this tablet's location" has no town name.** The position is deliberately not looked up.
 
-## Not built
+## Roadmap / What's next
 
-Several light systems or Casambi networks (designed in [LIGHT-PROVIDERS.md](LIGHT-PROVIDERS.md)), other languages,
-sensors, light aliases in the UI (the data model has them), a fine-tuned wake-word model, Matter, several tablets,
-a dedicated FunctionGemma tool for What to watch (voice search currently works through `search_tv` and numbered choice
-cards without retraining).
+- **Languages:** Spanish (`es-ES`) is the planned second language; the language-pack architecture is in place ([I18N-PLAN.md](I18N-PLAN.md), [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md)).
+- **Light providers:** a provider registry for additional ecosystems (Hue, Shelly, Home Assistant, Matter) and multiple Casambi networks ([LIGHT-PROVIDERS.md](LIGHT-PROVIDERS.md)).
+- **Wake word:** retraining the keyword spotter on permissively licensed (CC BY / CC0) audio ([WAKE-WORD.md](WAKE-WORD.md)).
+- **What to watch:** verifying the remaining streaming app links in `tv/watch-links.json` ([TV.md](TV.md#what-to-watch-watchmode)) and shipping voice browse queries (*"what's new on Netflix"*, *"what's popular to watch"*) with FunctionGemma v8.
+- **UI & polish:** room detail pane, unified time pickers, hardware keyboard PIN support, and other items in [UX.md](UX.md#still-open).
+- **Not yet built:** sensors, light aliases in the UI (already in the data model), Matter, multi-tablet sync.
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) if you'd like to help with any of these.

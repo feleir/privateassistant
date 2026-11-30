@@ -224,6 +224,7 @@ the talker), [nlu/README.md](nlu/README.md) (the command model).
 | [UX.md](docs/UX.md) | The UI's rules and screens |
 | [ADDING-A-LANGUAGE.md](docs/ADDING-A-LANGUAGE.md), [I18N-PLAN.md](docs/I18N-PLAN.md) | How to add a language; the plan for Spanish |
 | [LICENSING.md](docs/LICENSING.md), [PUBLISHING-MODELS.md](docs/PUBLISHING-MODELS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | The licensing audit; publishing the models; what the APK contains |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Project rules, good areas to contribute, and reporting security issues |
 
 ## Acknowledgements
 

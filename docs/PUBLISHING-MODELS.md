@@ -168,63 +168,25 @@ Checked on 29 November 2026 in the code and in the data files themselves:
 | Command model's generated data | No | (would be CC BY 3.0 for the CLINC150 part) | `nlu/train.sh` rebuilds it exactly, CLINC150 downloaded at a pinned revision |
 | Blind sets 1–5 (`evaluation/blind*/`) | **No, not on Hugging Face** | (in git under the repository's Apache-2.0) | A Hugging Face dataset is crawled into future base models' pre-training, which would end their blindness for any future base. They are already readable in the git repository if it is public; that is enough for anyone checking our numbers |
 | Built-in and readable sets (`assistant/.../eval/templates.json`, `nlu/data/*-test.json`, `ReplyCases`) | No separate upload | Apache-2.0, in git | Not blind; they come with the code |
-| `nlu/data/tv-names-quirks.json`, `near-names-quirks.json` | No separate upload | Apache-2.0, in git | Anonymised on the owner's answer to open question 4 (29 November 2026): a home with a real report's quirks (generic light names, a room "Bedroom" and a scene spelled "beedrom", "TV" as a light group, a scene and the TV, four common TV apps), no dates, brands or descriptions of the owner's home. Not blind; they come with the code |
+| `nlu/data/tv-names-quirks.json`, `near-names-quirks.json` | No separate upload | Apache-2.0, in git | Anonymised fixture homes preserving tricky naming layouts (generic light names, a room "Bedroom" and a scene spelled "beedrom", "TV" as a light group, a scene and the TV, four common TV apps). Not blind; they come with the code |
 
-## 7. The app downloads from Hugging Face
+## 7. How the app downloads from Hugging Face
 
-**Done (29 November 2026, the owner's decision)** for the command tier and the talker, so anyone building the
-open-source app can get them; copying them by hand (adb or "From file") stays the alternative. The command model
-stays bundled in the APK as it is. Until the repositories are public, Hugging Face answers 401 and the Downloads row
-says "The model isn't available from Hugging Face yet" (the log has the HTTP status only).
+The app downloads FunctionGemma and the talker directly from Hugging Face (copying by hand via adb or **From file**
+stays as an offline fallback). The command model stays bundled inside the APK.
 
-What was changed, item by item:
-
-1. **`ModelCatalog.COMMAND_TIER` and `ModelCatalog.TALKER`** (`app/.../models/ModelCatalog.kt`): replace
-   `notHosted("functiongemma-home-v6-mp")` and `notHosted("talker-v2.gguf")` with addresses **pinned to the upload's
-   commit**, which the script prints:
-   `https://huggingface.co/<hf-user>/privateassistant-functiongemma-home/resolve/<commit>/functiongemma-home_q8_ekv1024.litertlm`
-   and `https://huggingface.co/<hf-user>/privateassistant-talker-qwen3-0.6b-gguf/resolve/<commit>/talker-v2.gguf`.
-   A commit, not `main`, so a later push can never change what an installed app fetches; the SHA-256 and size pins
-   stay as they are and are still checked after every download. `hosted` becomes true by itself. *Done, with
-   `Feleir` and the commits below.*
-2. **`isDownloadHost` needs no change.** It already allows `huggingface.co` and `hf.co` and every subdomain, and
-   checks every redirect hop (`fetch` follows redirects by hand). Hugging Face's `resolve` answers with a redirect to
-   its file servers, which are under `hf.co` or `huggingface.co` (`cas-bridge.xethub.hf.co` for Xet storage, the
-   `cdn-lfs` hosts for LFS). *Checked on 29 November 2026 with requests for public files (Qwen3-0.6B and BERT at
-   pinned commits): `resolve` answered 302 to `us.aws.cdn.hf.co/xet-bridge-us/…` (a signed address, different every
-   time), which answered a `Range` request with 206, a strong ETag and `Content-Range`; a small file answered 307 to
-   a relative `/api/resolve-cache/…` on huggingface.co. All under `hf.co` or `huggingface.co`, so no change was needed.
-   `ModelManagerTest` covers a redirect to a file server, a resume through it, a wrong file refused by its hash and a
-   redirect to a host that is not allowed.*
-   The first real download should be watched once on the tablet, including a resumed one (`Range` / `If-Range`).
-3. **Public, ungated repositories only.** The app sends no token; a private or gated repository answers 401
-   (`google/functiongemma-270m-it`, which is gated, answered 401 to the same request). A 401, 403 or 404 from a
-   Hugging Face host says "The model isn't available from Hugging Face yet. Try again later, or install the file with
-   From file." and logs `Hugging Face answered HTTP <status>`, without the address.
-4. **The Gemma notice in the app.** When the app fetches the FunctionGemma file for a user, show the notice beside
-   it, as the voices and recognisers show their licences: the Downloads page row or Settings → Voice → Speech's
-   licence line gets "Gemma Terms of Use" with the notice sentence and a link to the terms and the Prohibited Use
-   Policy (a new string resource; the licence names are not translated). The talker's line says Apache-2.0. *Done on
-   the Downloads row (`ModelCatalog.GEMMA_NOTICE`): "Gemma is provided under and subject to the Gemma Terms of Use
-   found at gemma.ai/resources/terms." with links to https://gemma.ai/resources/terms/ and
-   https://gemma.ai/resources/prohibited-use/ (the address the terms give, gemma.ai/resources/prohibited_use_policy,
-   answered 404 on 29 November 2026; ai.google.dev/gemma/prohibited_use_policy redirects to the one used). The
-   Downloads rows show no licence for other models, so the talker's row has none either; its card and THIRD_PARTY
-   notices say Apache-2.0.*
-5. **Tests:** `ModelCatalogTest.theCommandTierIsTheFourPrefillV6FileAndIsNotHosted` and
-   `theTalkerIsTheRoundTwoFineTuneAndIsNotHosted` assert `hosted` is false and that the two fine-tunes are the only
-   files not hosted; they become "hosted at a pinned commit on huggingface.co". `ModelManagerTest`'s not-hosted test
-   keeps its own fake spec. *Done: `theCommandTierIsTheFourPrefillV6FileFromHuggingFaceAtAPinnedCommit`,
-   `theTalkerIsTheRoundTwoFineTuneFromHuggingFaceAtAPinnedCommit`, `everyModelHasADownload`; `DownloadsNoticeTest` for
-   the notice on the row.*
-6. **Words to update:** "not hosted" and "must not be uploaded" in `ModelCatalog.kt` (COMMAND_TIER, TALKER, `notHosted`),
-   [TALKER.md](TALKER.md), [TESTING.md](TESTING.md) ("Installing the command tier", "Installing the talker": keep the
-   by-hand steps as the fallback), [MODEL-PLAN.md](MODEL-PLAN.md), [MEMORY.md](MEMORY.md) section 6,
-   [I18N-PLAN.md](I18N-PLAN.md), [finetune/README.md](../finetune/README.md) and the top-level README's model table
-   and "Installing the models that are not hosted". *Done; the README's section is now "The fine-tuned models" and
-   "Installing the fine-tuned models by hand".*
-7. **Each later round** (fg-v7, talker-v3) is a new commit in the same repository (or a new file name beside the old
-   one), and a new pinned address and hash in the same change that pins it.
+- **Commit-pinned URLs (`ModelCatalog.COMMAND_TIER`, `ModelCatalog.TALKER`):** every download points to a specific
+  `resolve/<commit>/...` URL — never `main` — and verifies the file's exact byte size and SHA-256 after download.
+- **Redirect host allow-list (`ModelManager`):** `isDownloadHost` allows `huggingface.co`, `hf.co`, and their
+  subdomains on every redirect hop (`us.aws.cdn.hf.co`, `cas-bridge.xethub.hf.co`, `/api/resolve-cache/...`), supports
+  resumable `Range` / `If-Range` downloads, and refuses redirects to unknown hosts (`ModelManagerTest`).
+- **Public, ungated repositories only:** the app sends no token. A 401, 403, or 404 from Hugging Face displays *"The
+  model isn't available from Hugging Face yet. Try again later, or install the file with From file."*
+- **Gemma notice (`ModelCatalog.GEMMA_NOTICE`):** the Downloads row for FunctionGemma always shows the required Gemma
+  Terms of Use notice with links to the [Gemma Terms of Use](https://gemma.ai/resources/terms/) and the
+  [Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/) (`DownloadsNoticeTest`).
+- **Updating to a new round:** each new model release gets a new commit in its repository and a matching commit URL,
+  byte size, and SHA-256 update in `ModelCatalog`.
 
 ## 8. How an upload is done
 

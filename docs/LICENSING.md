@@ -406,108 +406,16 @@ whole because it includes eSpeak NG.** Models keep their own licences.
 
 ---
 
-## 7. Checklist of fixes, in priority order
+## 7. Compliance summary and follow-ups
 
-**Before the first public APK (tag `v*` or a public Actions artifact):**
+All launch-blocking items from this audit were implemented before the public release:
 
-1. [x] **GPL compliance for the APK.** *Done 29 November 2026.*
-   - Add `LICENSES/GPL-3.0-or-later.txt` to the app assets. *Done: `assets/licenses/GPL-3.0-or-later.txt`, the
-     unmodified text from gnu.org.*
-   - Add a line in the licences screen: "This app includes eSpeak NG (GPL-3.0-or-later); the app as distributed is
-     licensed under GPL-3.0-or-later; source at <repository URL>/releases/tag/<tag>". *Done: "The app as a whole" on
-     the Open-source licences page, with `Project.releaseUrl(versionName)`.*
-   - Extend `release.yml` to attach the eSpeak NG fork zip (`csukuangfj/espeak-ng@ed530aa1`) and the sherpa-onnx
-     `v1.13.8` source tarball, and to write the directions above into the release notes. *Done: both pinned in the
-     workflow's `env` (it fails if `libs.versions.toml` pins another sherpa-onnx), attached as
-     `espeak-ng-ed530aa1.zip` and `sherpa-onnx-v1.13.8.tar.gz`; the notes list all the Corresponding Source.*
-   - Fix README's "for that part" wording. *Done (README, "Licence").*
-2. [x] **Stop stripping notices.** *Done.*
-   - In `app/build.gradle.kts`, replace the `META-INF/LICENSE*` and `META-INF/NOTICE*` excludes with
-     `resources.merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")`, or keep the excludes and copy their text
-     into `assets/licenses/`. *Done both ways: the merges (the jars' `META-INF/LICENSE*`, `NOTICE*` are in the APK,
-     checked with `unzip -l`), and the Commons NOTICE texts are in `THIRD_PARTY_NOTICES.txt`.*
-   - `META-INF/{AL2.0,LGPL2.1}` is the Android Studio template's exclude. No jar in the release classpath carries
-     those files (checked), so it removes nothing; leave it.
-3. [x] **Open-source licences screen** (a new Settings entry, e.g. under Tablet & privacy: "Open-source licences"). It shows
-   `assets/licenses/THIRD_PARTY_NOTICES.txt`, the licence texts, LiteRT-LM's `THIRD_PARTY_NOTICE.txt` (extract it
-   from the AAR with a small Gradle task) and ONNX Runtime's `ThirdPartyNotices.txt`. Plain text and a scroll view are
-   enough; no Play services plugin. *Done: Settings → Tablet & privacy → Privacy → Open-source licences
-   (`ui/Licences.kt`), filled by the `licenceAssets` Gradle task from NOTICE, THIRD_PARTY_NOTICES.md, LICENSES/, the
-   LiteRT-LM AAR and `app/licenses/onnxruntime/` (ONNX Runtime's own files, from its 1.28.0 release: sherpa-onnx's
-   AAR carries none, and 1.28.2 was never published on its own). Long texts are shown 300 lines a page.*
-4. [x] **`fetchSpeechModels`:** also keep `*/LICENSE` and `*/README.md` from the Moonshine archive and `*/README.md`
-   from the KWS archive (a few KB), and list Silero VAD's MIT notice and piper-voices' MIT notice in the notices file.
-   *Done; the archives' SHA-256 checks are unchanged.*
-5. [x] **Open-Meteo attribution:** "Weather data by Open-Meteo.com" with a link (CC BY 4.0) next to the weather on
-   Home and in the notices; one README line for forks about the non-commercial free tier. *Done: under the weather on
-   Home (every layout) and in the forecast panel, as a string resource; in the notices and on the licences page;
-   README "Licence" tells forks. The idle clock and the screen saver also show the temperature without the line:
-   decide whether they need it too.*
+- **APK GPL compliance:** `assets/licenses/GPL-3.0-or-later.txt` is bundled, Settings → Tablet & privacy → Privacy → **Open-source licences** shows the combined-work GPL notice and every third-party notice (including extracted LiteRT-LM and ONNX Runtime notices), `app/build.gradle.kts` merges jar `META-INF/LICENSE*`/`NOTICE*`, and `.github/workflows/release.yml` attaches the pinned eSpeak NG fork (`ed530aa1`) and sherpa-onnx `v1.13.8` source archives to every release.
+- **Repository & data hygiene:** root `LICENSE` (Apache-2.0), `NOTICE` ("the PrivateAssistant authors"), `THIRD_PARTY_NOTICES.md`, `LICENSES/`, `REUSE.toml`, CC BY-SA 4.0 credit on the demo video, Open-Meteo / Wikipedia / news / Watchmode attributions, Casambi non-affiliation disclaimer, and trademark hygiene on all four Hugging Face cards.
+- **Model notices:** the Downloads screen displays the required Gemma Terms of Use notice and Prohibited Use Policy links alongside FunctionGemma (`DownloadsNoticeTest`).
+- **AI-assisted training templates:** the phrase lists and generators in `TrainingData.kt` and `nlu/train/templates.py` were written with AI coding assistance (no training row was sampled from Claude; talker targets were generated locally with Qwen3-4B). This is a narrow 270M/11M home-control stack for a kitchen tablet, not a competing service.
 
-**Before or soon after making the repository public:**
-
-6. [x] Root `NOTICE`, `LICENSES/`, `REUSE.toml` (§6.4); README "Licence" rewrite with the trademark paragraph.
-   *Done. `LICENSES/` also holds `LicenseRef-Gemma-Terms-of-Use.txt` (a copy of `GEMMA_TERMS.txt`) for REUSE.*
-7. [x] Credit line under the demo video in README (Umami, Wikipedia, CC BY-SA 4.0; voices Cori and Norman, public
-   domain recordings). *Done; the video is CC BY-SA 4.0 (owner's decision) and marked so in REUSE.toml.*
-8. [x] `WikipediaSearch.CONTACT` = the public repository URL (the User-Agent policy; it also lifts the rate limit).
-   *Done: `Project.REPOSITORY_URL`, https://github.com/feleir/privateassistant.*
-9. [x] Spoken and on-screen news attribution ("From BBC News: …"). *Done: `Say.News.headlinesFrom`, with the name from
-   `NewsFeeds` by the feed's address; a custom feed is said as before, without a name.*
-10. [x] Casambi disclaimer in README; decide whether to ask Casambi (§8). *Done; the owner chose to publish with the
-    disclaimer, without asking.*
-11. [x] Confirm `samsungtv/` contains no code translated from samsungtvws (LGPL-3.0). *Settled: written from the
-    protocol (own Kotlin design, own HTTP client, UPnP, token store); §1.4.*
-12. [x] Talker card: teacher model name (Qwen3-4B or 8B, whichever ran for round 2). *Qwen3-4B: the teacher server's
-    log of round 2 (28 November 2026) loaded `Qwen3-4B-Q4_K_M.gguf`, as finetune/README.md's commands pass it. The
-    card already said 4B; the scripts' default (8B) was what was wrong, and now says 4B.*
-13. [x] Hugging Face cards: add "not affiliated with or endorsed by Google / Alibaba" (trademark hygiene). *Done in all
-    four cards (nothing uploaded).*
-14. [x] When the app downloads FunctionGemma from Hugging Face (PUBLISHING-MODELS §7.4): show "Gemma Terms of Use"
-    with the notice sentence and links to the terms and the Prohibited Use Policy on the Downloads row. *Done
-    (29 November 2026): the app downloads it from `Feleir/privateassistant-functiongemma-home` at a pinned commit, and
-    the row shows "Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms."
-    with the links "Gemma Terms of Use" (https://gemma.ai/resources/terms/) and "Prohibited Use Policy"
-    (https://gemma.ai/resources/prohibited-use/), in every state of the row (`ModelCatalog.GEMMA_NOTICE`,
-    `DownloadsNoticeTest`).*
-
-**Later:**
-
-15. [ ] Retrain the wake-word spotter on CC BY / CC0 audio, which settles GigaSpeech (WAKE-WORD.md plan, step 5).
-16. [ ] Switch Alba and Northern English to upstream's retrained models once sherpa-onnx converts them; drop the
-    Lessac note.
-17. [x] Drop the unused `onnxruntime` entry from `gradle/libs.versions.toml` (cosmetic). *Done; no module used it.*
-18. [ ] Re-run this audit when a dependency, model or data source is added. The quick checks are the Gradle
-    `releaseRuntimeClasspath` tree, `unzip -l` of the APK for `lib/` and `assets/models/`, and each new model's own
-    card.
-
----
-
-## 8. Decisions for the owner
-
-**Decided on 29 November 2026:** every recommendation below. The source stays Apache-2.0 and the APK is
-GPL-3.0-or-later as a whole (1); the Casambi code is published with the "not affiliated" disclaimer (2); the demo
-video is CC BY-SA 4.0 with a credit line (3); the GigaSpeech-trained wake model stays for now, with the note in the
-notices (4); the copyright holder is "the PrivateAssistant authors" (6).
-
-1. **Accept that the APK is GPL-3.0-or-later** (recommended; it costs nothing for an open project). Or drop the
-   natural voice and use Android's system TTS to keep the APK Apache-only.
-2. **Casambi.** Publish as is with the disclaimer (recommended; matches what casambi-bt has done since 2022), or
-   first ask Casambi support for a developer key or a no-objection.
-3. **The demo video's licence:** CC BY-SA 4.0 (simplest, because it contains Wikipedia text), or re-record it with a
-   question whose answer is not Wikipedia text.
-4. **GigaSpeech:** accept the bundled wake model for now with the note in the notices (recommended), or make the
-   retrain a release blocker.
-5. **Claude-written training data.** Most of the code, including the phrase lists in `TrainingData.kt` and
-   `nlu/train/templates.py` that FunctionGemma and the command model were trained on, was written with Claude Code
-   (nearly every commit carries a Claude co-author line: 459 of 484 on 29 November 2026).
-   - Anthropic's [consumer terms](https://www.anthropic.com/legal/consumer-terms) (§3, effective 8 October 2025)
-     forbid using the services "to develop any products or services that compete with our Services, including to
-     develop or train any artificial intelligence or machine learning algorithms or models". The commercial terms
-     have a similar competing-product clause.
-   - A home-command classifier and a 270M home-control model for one kitchen tablet are not plausibly "competing"
-     with Claude, so the risk is **low**.
-   - The talker's targets came from Qwen, not Claude.
-   - The owner may want to confirm which terms their plan is under.
-6. **Copyright holder wording** for NOTICE: "the PrivateAssistant authors" (recommended: no personal name in the
-   repository), or a name of the owner's choosing.
+**Future follow-ups:**
+- Retrain the wake-word spotter on permissively licensed (CC BY / CC0) audio to replace the GigaSpeech-trained k2-fsa model ([WAKE-WORD.md](WAKE-WORD.md)).
+- Switch optional Alba and Northern English voices to upstream's retrained models once converted by sherpa-onnx.
+- Re-run this audit whenever a dependency, model, or external data source is added (`:app:dependencies --configuration releaseRuntimeClasspath` and `unzip -l` on the built APK).

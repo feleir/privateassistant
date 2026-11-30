@@ -222,59 +222,48 @@ they run on the app's sherpa-onnx 1.13.8.
 
 ## Remaining phases
 
-Estimates are agent working days, each including review and tests. "Owner" is the owner's own time. Each phase also
-fixes the gaps in ADDING-A-LANGUAGE.md §5 that it runs into, with tests, keeping English byte-identical.
+Each phase also fixes the gaps in [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) §5 that it runs into, with tests,
+keeping English byte-identical.
 
 ### Phase 1: Spanish screens and voice
 
-| # | Work | Effort | Who |
-|---|---|---|---|
-| 1.1 | `values-es/strings_*.xml`, in the debug source set until release (guide §7), following the glossary | 2–3 d | agent drafts; owner reviews |
-| 1.2 | The language row in Settings and a first-run wizard step (`LocaleManager.setApplicationLocales`, `generateLocaleConfig`), so screens follow `HomeConfig.language` | 1 d | agent |
-| 1.3 | es_ES davefx (and optionally sharvard) in `ModelCatalog`, pinned; the Android voice fallback filtered by the pack's language | 1–2 d | agent |
-| 1.4 | Spanish screenshots (`app/build/screenshots/es-ES/`, a change to the screenshot tests) and fixes for text that runs too long | 1 d | agent; owner looks |
-| | **Total** | **5–7 agent-days** | owner 3–4 h |
+- `values-es/strings_*.xml` (in the debug source set until release, guide §7), following the glossary.
+- Language row in Settings and first-run wizard step (`LocaleManager.setApplicationLocales`, `generateLocaleConfig`),
+  so screens follow `HomeConfig.language`.
+- `es_ES davefx` (and optionally `sharvard`) in `ModelCatalog`, pinned; Android voice fallback filtered by the pack's
+  language.
+- Spanish screenshots (`app/build/screenshots/es-ES/`) and layout fixes for longer strings.
 
 A milestone, not a release: Spanish screens with an English-only assistant would confuse (decision 4).
 
-### Phase 2: the Spanish voice pipeline
+### Phase 2: Spanish voice pipeline
 
-| # | Work | Effort | Who |
-|---|---|---|---|
-| 2.1 | Tablet check: install the es-ES recogniser pack (`triggerModelDownload`), recognise Spanish, and look for an offline Spanish Android voice | 0.5 d + 15 min | agent; **owner on the tablet** |
-| 2.2 | Wake word: "holi", "topo" and "oye Topo" measured on the Mac (`voice-lab/`, Spanish Piper voices), Spanish carriers and teach texts, `WakePhraseTokenizer` folding accents, a default wake phrase per pack; then Teach on the tablet | 2–3 d | agent; owner 30 min |
-| 2.3 | FastConformer es as the offline fallback, measured with `SpeechBenchmark` in Spanish | 2–3 d | agent; owner runs it |
-| 2.4 | `speechcheck` in Spanish | 1–2 d | agent |
-| 2.5 | The owner records the 42 Spanish commands and 10 wake takes across the kitchen | — | **owner 45 min** |
-| | **Total** | **6–9 agent-days** | owner 2 h |
+- Tablet check: install the `es-ES` recogniser pack (`triggerModelDownload`), recognise Spanish, and check for an
+  offline Spanish Android voice.
+- Wake word: evaluate Spanish phrases on the Mac (`voice-lab/`, Spanish Piper voices), add Spanish carriers and teach
+  texts, fold accents in `WakePhraseTokenizer`, and add a default wake phrase per pack.
+- FastConformer `es` as the offline fallback, measured with `SpeechBenchmark` in Spanish.
+- `speechcheck` in Spanish and real-kitchen recordings from native speakers.
 
 ### Phase 3: Spanish understanding
 
-| # | Work | Effort | Who |
-|---|---|---|---|
-| 3.1 | The rest of `lang/es-ES/` (replies, word tables, prompts), with tests for "las cinco y media de la tarde", "treinta y cinco", "en veinte minutos", "entre semana", "una taza y media", "1,5" | 2–3 d | agent; owner reviews the test list |
-| 3.2 | Command model: Spanish templates (authored, about 400), name pools and noise, MASSIVE es-ES, a language switch in `nlu/train/`; experiment A against B | 6–9 d | agent; owner reviews a sample (1 h) |
-| 3.3 | Spanish evaluation sets: the built-in templates, a hand-written set (about 140), ask-and-nothing (about 55), `:assistant:eval` with a language option | 2–3 d | agent drafts; owner reviews |
-| 3.4 | FunctionGemma es: `PhrasesEs`, the held-out matcher folding accents, normalised values, data, training (2–3 h on the M2), conversion, `llmeval` in Spanish | 6–9 d + Mac time | agent |
-| 3.5 | Talker es: Spanish data (`ReplyData` requests, the Spanish Wikipedia dump and host), a stemmer in `LookupGuard`, 40 lookup and 125 reply fixtures, measured on the tablet | 3–5 d | agent |
-| 3.6 | **Spanish blind set**, per decision 6: the English blind sets translated and frozen before 3.2 and 3.4 start, by an agent that has not read the Spanish templates or phrases; the owner's 30 sentences added | 1 d | agent; **owner 1 h** |
-| | **Total** | **20–30 agent-days** | owner 3–4 h |
+- Complete `lang/es-ES/` (replies, word tables, prompts) with unit tests for Spanish times, numbers, weekdays and
+  measurements ("las cinco y media de la tarde", "treinta y cinco", "en veinte minutos", "una taza y media", "1,5").
+- **Spanish blind set** (decision 6): translate and freeze the blind sets *before* writing Spanish training templates or
+  phrases, adding native-speaker sentences.
+- Command model: Spanish templates (~400), name pools and noise, MASSIVE `es-ES`, language switch in `nlu/train/`, and
+  evaluation sets (built-in, hand-written, ask-and-nothing).
+- FunctionGemma `es`: `PhrasesEs`, accent-folding held-out matcher, data generation, training, conversion, and `llmeval`
+  in Spanish.
+- Talker `es`: Spanish reply data, Spanish Wikipedia dump, Spanish stemmer in `LookupGuard`, fixtures, and on-tablet
+  latency verification.
 
 ### Phase 4: evaluation and release
 
-| # | Work | Effort | Who |
-|---|---|---|---|
-| 4.1 | The Spanish blind set scored once, recorded in its README | 0.5 d | agent |
-| 4.2 | On-tablet walk-through in Spanish (TESTING.md's, translated) | 1 d | **owner 1–2 h** |
-| 4.3 | Docs: a README "Languages" section, a language column in the model table, the Wikipedia edition in the privacy text, the results and SHA-256s; `values-es` moved from the debug to the main source set | 1–2 d | agent |
-| | **Total** | **3–5 agent-days** | owner 2 h |
-
-**Altogether:** about 34–51 agent-days (5–8 calendar weeks with agents in parallel) and about 10–12 hours of the
-owner's time. A third language costs about the same, since phase 0 is done once.
-
-**What needs the owner:** reviews of strings, replies and templates (does it sound like a kitchen in Spain?), the 30
-native blind-set sentences, the tablet checks (2.1, 2.2, 2.3, 2.5, 3.5's speed check, 4.2), and the regional word
-choices ("ordenador" or "computadora", "salón" or "sala").
+- Score the frozen Spanish blind set once and record the result in its README.
+- Complete the on-tablet walk-through in Spanish ([TESTING.md](TESTING.md)).
+- Update docs (README Languages section, model table, Wikipedia edition in privacy text, SHA-256 pins) and move
+  `values-es` from the debug to the main source set.
 
 ---
 
