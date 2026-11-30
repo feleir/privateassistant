@@ -3,8 +3,6 @@ package dev.privateassistant.app.drivers
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.util.Log
 import dev.privateassistant.samsungtv.Lan
@@ -17,22 +15,22 @@ import dev.privateassistant.samsungtv.Ssdp
 import dev.privateassistant.samsungtv.UdpSsdp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The home network for finding the Samsung TV (docs/TV.md, "Finding the Samsung"): an SSDP search sent from the
- * tablet's Wi-Fi (or Ethernet) address, and mDNS for `_samsungmsf._tcp` alongside, both for the length of one search
- * under a [WifiManager.MulticastLock] that is released right after. Without a home-network address nothing is sent.
- * One search at a time.
+ * tablet's Wi-Fi (or Ethernet) address, and mDNS for `_samsungmsf._tcp` alongside ([mdns], the box's own browser),
+ * both for the length of one search under a [WifiManager.MulticastLock] that is released right after. Without a
+ * home-network address nothing is sent. One search at a time.
  */
 class AndroidSamsungNetwork(
     private val context: Context,
     private val config: SamsungTvConfig = SamsungTvConfig(),
+    private val mdns: ServiceBrowser = AndroidMdns(context),
 ) : SamsungNetwork {
     private val oneAtATime = Mutex()
 
@@ -45,7 +43,7 @@ class AndroidSamsungNetwork(
             try {
                 coroutineScope {
                     val ssdp = async { UdpSsdp(local).search(Ssdp.SAMSUNG_TARGETS, millis) }
-                    val mdns = async { mdns(millis) }
+                    val mdns = async { samsungMdns(millis) }
                     val answers = ssdp.await()
                     Log.i(TAG, "Search: ${answers.size} SSDP answer(s) (${answers.mapNotNull { it.st }.distinct().joinToString()}), mDNS ${mdns.await().size}")
                     (Ssdp.sightings(answers) + mdns.await()).distinctBy { it.host }
@@ -77,36 +75,16 @@ class AndroidSamsungNetwork(
             .firstOrNull { it is Inet4Address && !it.isLoopbackAddress && Lan.isLocal(it.hostAddress.orEmpty()) }
     }.getOrNull()
 
-    /** Samsung's multiscreen service over mDNS, as the box is found ([TvController]); best effort. */
-    private suspend fun mdns(millis: Long): List<Sighting> {
-        val nsd = context.getSystemService(NsdManager::class.java) ?: return emptyList()
-        val results = CopyOnWriteArrayList<Sighting>()
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) {}
-            override fun onDiscoveryStopped(serviceType: String) {}
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onServiceLost(service: NsdServiceInfo) {}
-            override fun onServiceFound(service: NsdServiceInfo) {
-                @Suppress("DEPRECATION")
-                runCatching {
-                    nsd.resolveService(service, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            val host = (info.host as? Inet4Address)?.hostAddress ?: return
-                            if (Lan.isLocal(host)) results += Sighting(host, samsung = true)
-                        }
-                    })
-                }
+    /** Samsung's multiscreen service over mDNS, through the box's own browser ([AndroidMdns]); best effort. */
+    private suspend fun samsungMdns(millis: Long): List<Sighting> {
+        val results = LinkedHashSet<String>()
+        withTimeoutOrNull(millis) {
+            // The search above holds the multicast lock already.
+            mdns.browse(MDNS_TYPE).collect { e ->
+                if (e is MdnsEvent.Resolved) results += e.hosts.filter { Lan.isLocal(it) }
             }
         }
-        if (runCatching { nsd.discoverServices(MDNS_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) return emptyList()
-        try {
-            delay(millis)
-        } finally {
-            runCatching { nsd.stopServiceDiscovery(listener) }
-        }
-        return results.toList()
+        return results.map { Sighting(it, samsung = true) }
     }
 
     private companion object {

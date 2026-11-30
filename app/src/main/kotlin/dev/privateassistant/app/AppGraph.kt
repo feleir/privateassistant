@@ -196,7 +196,13 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     val home = Home(scope, settings.value.home)
     val casambi = CasambiController(context, driverStore, settings, scope)
-    val tv = TvController(context, settings, driverStore, scope)
+
+    /**
+     * Whether the internet is reachable (the lookups) and when the network comes back (the weather, and the TV, looked
+     * for at once). Watching starts with the weather.
+     */
+    private val network = NetworkWatch(appContext)
+    val tv = TvController(context, settings, driverStore, scope, networkBack = network.back)
 
     /** What the play/pause buttons show right after a tap, until the TV reports (docs/TV.md). */
     val tvGuess = PlaybackGuess(scope, home.devices.map { all -> all.firstOrNull { it.kind == DeviceKind.TV }?.state?.playback })
@@ -221,9 +227,6 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     /** Sets the weather location automatically ([detectLocation]). */
     private val locationPolicy = LocationPolicy(settings, location::hasPermission, location::detect, scope, ::report)
-
-    /** Whether the internet is reachable (the lookups) and when it comes back (the weather). Watching starts with the weather. */
-    private val network = NetworkWatch(appContext)
 
     /**
      * The forecast on show (weather/WeatherFeature.kt), kept fresh once it is started in `init`. Built before the

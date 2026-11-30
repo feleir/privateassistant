@@ -565,6 +565,24 @@ class AndroidTvRemoteEndToEndTest {
     }
 
     @Test
+    fun retryNowEndsTheReconnectWaitAtOnce() = test {
+        // A loop that would wait a minute before reconnecting: a command, or the TV seen on the network, should not wait.
+        val tv = fakeTv()
+        val remote = pairedRemote(tv, AndroidTvConfig(reconnectInitialDelayMillis = 60_000, reconnectMaxDelayMillis = 60_000))
+        remote.connect()
+        remote.keepConnected(scope)
+        tv.dropConnections()
+        remote.connectionState.awaitValue(ConnectionState.DISCONNECTED)
+        delay(300)
+        assertEquals(1, tv.remoteConnections.get(), "still waiting")
+        remote.retryNow()
+        remote.connectionState.awaitValue(ConnectionState.CONNECTED)
+        assertEquals(2, tv.remoteConnections.get())
+        remote.sendKey(KeyCode.HOME)
+        assertEquals(3, tv.keys.await().keyCode)
+    }
+
+    @Test
     fun keepConnectedStopsOnInvalidAuth() = test {
         val tv = fakeTv()
         val remote = pairedRemote(tv)

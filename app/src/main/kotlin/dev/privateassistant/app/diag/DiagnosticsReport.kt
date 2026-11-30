@@ -102,7 +102,8 @@ object DiagnosticsReport {
         val drivers = buildMap {
             val lights = devices.filter { it.kind == DeviceKind.LIGHT }
             put("lights (casambi)", "${graph.casambi.status.value}, ${lights.size} lights, ${lights.count { !it.state.online }} without signal" + (graph.casambi.error.value?.let { ", error: $it" } ?: ""))
-            put("tv (androidtv)", "${graph.tv.status.value}, paired=${settings.tvPaired}")
+            // Finding the box (docs/TV.md): whether its service name is kept, and how the last look while away ended.
+            put("tv (androidtv)", "${graph.tv.status.value}, paired=${settings.tvPaired}, service name kept=${settings.tvServiceName != null}, last look=${graph.tv.lastLook.value?.let { it::class.simpleName } ?: "none"}")
             put("tv playback link", "${graph.tv.linkStatus.value}, on=${settings.tvPlaybackLink}, allowed=${settings.tvPlaybackLinkApproved}")
             put("tv sound (samsung)", "${graph.tv.sound.status.value}, paired=${settings.samsungPaired}, upnp follows keys: volume=${settings.samsungVolumeFollowsKeys}, mute=${settings.samsungMuteFollowsKeys}, id kept=${settings.samsungId != null}, ducked=${graph.tv.ducked}")
         }

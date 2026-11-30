@@ -522,6 +522,12 @@ object Say {
      */
     object Driver : ReplyGroup("driver") {
         val tvUnreachable = key("tv_unreachable")
+
+        /** A command while the TV is away, and a short look found it nowhere on the network. */
+        val tvNotFound = key("tv_not_found")
+
+        /** The box at the TV's address refuses this tablet's pairing, and the paired box is nowhere else. */
+        val tvRefused = key("tv_refused")
         val tvNoVolume = key("tv_no_volume")
         val tvVolumeUnchanged = key("tv_volume_unchanged")
         val tvNoResponse = key("tv_no_response")

@@ -62,6 +62,9 @@
     <string name="setup_tv_connected">Connected</string>
     <string name="setup_tv_refused">The TV no longer accepts this tablet.</string>
     <string name="setup_tv_not_answering">Not answering. Trying again automatically.</string>
+    <string name="setup_tv_not_found">Can\'t find the TV on the network. Is it on? Still looking.</string>
+    <string name="setup_tv_address_now">On the network at %1$s. Found by its name, so a new address needs nothing from you.</string>
+    <string name="setup_tv_address_last">Last seen at %1$s. Looked for by its name.</string>
     <string name="setup_tv_remove">Remove this TV</string>
     <!-- %1$s: the TV's name. -->
     <string name="setup_tv_remove_question">Remove %1$s? You will need its on-screen code to pair again.</string>

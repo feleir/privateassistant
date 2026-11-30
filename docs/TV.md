@@ -4,13 +4,98 @@ The tablet talks to the household's Android TV box (a Xiaomi TV Box, "MiTV-AFKR0
 
 | | Remote protocol (always) | Debugging link ("What's playing", optional) | Samsung TV ("TV sound", optional) |
 |---|---|---|---|
-| Code | `androidtv/` (`AndroidTvRemote`), `app/.../drivers/TvController.kt` | `androidtv/.../playback/` (`TvShell`, `MediaSessions`, `PlaybackLink`) | `samsungtv/` (`SamsungTvRemote`, `RenderingControl`, `SamsungSound`), `app/.../drivers/SamsungSoundController.kt` |
+| Code | `androidtv/` (`AndroidTvRemote`), `app/.../drivers/TvController.kt`, `TvLocator.kt` and `Mdns.kt` (finding the box) | `androidtv/.../playback/` (`TvShell`, `MediaSessions`, `PlaybackLink`) | `samsungtv/` (`SamsungTvRemote`, `RenderingControl`, `SamsungSound`), `app/.../drivers/SamsungSoundController.kt` |
 | Protocol | Android TV Remote v2, TLS, port 6466, paired with the code the TV shows | Classic ADB over TCP, port 5555, an RSA key the TV allows once, through [dadb](https://github.com/mobile-dev-inc/dadb) 2.0.0 | Samsung's remote WebSocket, TLS, port 8002, a token the TV hands out once Allow is chosen; UPnP RenderingControl, plain HTTP, port 9197, no pairing |
 | Knows | power, the app in front, the box's own volume and mute | whether the app plays, is paused, stopped or loading; the position; sometimes the title | the TV's volume (0..100) and mute, if they follow its keys (below) |
 | Does | every key, app launch, the box's volume, text, power | nothing: one read-only command (below) | volume up, volume down, mute; an exact volume over UPnP |
 | Can't know | whether anything is playing | anything the app does not put in its media session | what the soundbar does, if UPnP reports the TV's own speaker |
 
 Control goes over the remote protocol, except volume and mute, which go to the Samsung while it is paired and answering. The debugging link exists only because the remote protocol never reports playback. Where each part is checked on the tablet, and what was found, is at the end: [On-device test](#on-device-test-ducking-and-tv-sound) and [Results for this TV](#results-for-this-tv).
+
+## Finding the box
+
+The app knows the box by **who it is**, not by where it was. Two things identify it: its mDNS service instance name, and the certificate its pairing accepted. The name is announced as `_androidtvremote2._tcp`, "Xiaomi TV Box" here, and kept at pairing as `tvServiceName`. The saved address (`tvHost`) is only a hint: the place to connect first.
+
+The code is in three parts. `TvLocator` makes the decisions; it has no Android code and is tested on the JVM. `AndroidMdns` wraps NsdManager. `TvController` connects the two.
+
+**Why.** On 30 November 2026 the box came back from a long sleep with a new DHCP lease (.55 → .58). The app kept the old address and said "The TV isn't reachable." The old rediscovery waited 30 s after the connection dropped, doubling up to 10 minutes. That wait also started again at every CONNECTING ↔ DISCONNECTED flip of the reconnect loop, which tries at least every 30 s. So the lookup never ran, not even in the 100 s after a restart of the app on the tablet. Nothing was logged either.
+
+**What runs.** All of this runs only while a TV is paired and the app runs. Setup's list of boxes uses the same browse while it is open.
+
+| When | What | Cost |
+|---|---|---|
+| Always, while paired (`TvLocator.watch`) | A browse for `_androidtvremote2._tcp`. When the paired box announces another address, that address is checked and followed right away, from the announcement itself. The browse starts over when the tablet's network comes back. | Next to nothing (below) |
+| The session drops, or the app starts (`keepLooking`) | A look at once. Then one every 45 s while the box is away, on a fixed period from the first look; the reconnect loop's flips do not reset it. Also a look at once when the network comes back (`NetworkWatch.back`). | A 3 s look: a fresh browse plus a resolve of the saved name, under a Wi-Fi multicast lock for those 3 s |
+| A command while not connected (`beforeSend`): a key, an app link from What to watch, search, volume | A look, and side by side an attempt at the saved address. The attempt uses `AndroidTvRemote.retryNow`, which skips the reconnect loop's wait of up to 30 s. The command goes ahead as soon as either one connects. | At most one look (3 s), or one connection attempt (5 s) if that is longer |
+| The box at the saved address refuses this tablet | One look: another box may have taken the address | One look |
+
+**Android versions.**
+- **Android 14 and later (API 34+; the tablet runs Android 16).** `discoverServices` runs the browse. Each service found is followed with `registerServiceInfoCallback`, which reports the address again whenever it changes, until the service is lost. A look also resolves the saved name directly with the same callback, without a browse.
+- **Android 13 (API 33, the app's minimum).** `resolveService`, once for each service found. Resolves run one at a time across the app, because it fails with `FAILURE_ALREADY_ACTIVE` while another is running. The 45 s looks cover address changes.
+- **IPv4 only.** Only IPv4 addresses are used. On Android 14+ `getHost()` can return an IPv6 link-local address; the old code could have saved one as the TV's address.
+
+**Cost.** The browse is Android's own mDNS stack. It sends queries with a growing gap and listens to the network's announcements, and the app's code runs only when a box is found, moves or is lost. No multicast lock is held for the browse, so with the screen off the Wi-Fi chip may filter announcements; the looks, which hold the lock for their 3 s, cover that. While the box is away, a look is a few packets every 45 s: about 640 looks of 3 s in 8 hours with the box unplugged. While connected there are no looks at all. Android allows an app only a few NsdManager requests at once (`FAILURE_MAX_LIMIT`), and each service followed is one. So once a TV is paired and its service name is known, a browse resolves only the services under its names; other boxes are seen, but not resolved. Before pairing, Setup's list resolves them all. The Samsung's mDNS search (below) uses the same `AndroidMdns`, so the app has one NsdManager user.
+
+**Matching** (`TvRules.pairedCandidates`, `TvLocator.decide`):
+1. **Names, best first.** The saved service name. Then the TV's name, from its certificate. Then either of them as mDNS renames a second box that announced a name already taken, for example "Xiaomi TV Box (2)".
+2. **Still at the saved address.** If the saved address is announced under one of those names, and the box there does not refuse this tablet, the box is there and nothing is checked.
+3. **Somewhere else.** Each other address under those names is checked, best name first. A check is one remote connection with this tablet's certificate, closed again with nothing sent (`TvController.accepts`). The first box that accepts it is followed: `tvHost` and `tvServiceName` are updated and the session moves there. A box that refuses the certificate is another box; it is logged and left alone.
+4. **Two boxes that both accept this tablet** (both paired with it): the better name wins.
+5. **Other boxes.** A box under another name is never contacted. A box under one of these names but unrelated is asked once, at most, whether it knows this tablet; it refuses, and the pairing certificate means it could never be controlled anyway.
+
+**Learning the name.** A pairing made by typing the address has no service name. The TV's name comes from its certificate, and that is not the mDNS name. While connected, the service announced at the connected address is the paired box, so its name is kept. The same rule picks up a box that was renamed since.
+
+**What the household sees.**
+- **A command while the box is away.**
+  - "I can't find the TV on the network. Is it on?" when nothing announced it during the 3 s look and nothing answered at the saved address. The message comes after about 3 s, or at most one connection attempt (5 s).
+  - "The TV isn't reachable." when the box is announced but its remote service does not answer.
+  - "The TV no longer accepts this tablet. Pair it again in Settings." when the box refuses the certificate and the paired box is nowhere else.
+- **Settings → TV.** "On the network at …. Found by its name, so a new address needs nothing from you." This is information only; there is nothing to type. When the TV is away the line reads "Last seen at …". After a look that found nothing, the status reads "Can't find the TV on the network. Is it on? Still looking."
+
+**Logs.** These are under the tag `TvController`, one line per event. Addresses show only their last part ("…58"). Examples:
+- `Watch: browsing _androidtvremote2._tcp`
+- `Watch: 'Xiaomi TV Box' at …58 (the paired box's name)`
+- `Watch: 'Xiaomi TV Box' at …58 accepts this tablet: followed there from …55`
+- `The TV moved to a new address (…55 → …58); kept`
+- `Look (send): 2 service(s) seen ('Xiaomi TV Box', 'Bedroom TV'); the paired box is not announced (saved …55)`
+- `Watch: browse failed (code 0)`
+
+In the failure codes, 0–6 are NsdManager's `FAILURE_*` values. The app adds three of its own: -1, no NsdManager; -2, Android refused the call; -3, an Android 13 resolve gave no answer in 10 s.
+
+**Possible causes of the 30 November failure that were checked.** None of these can be tested from the Mac; the logs above now show each case.
+- **The flip-restarted wait (above).** This was the cause: it alone is enough for the lookup never to run.
+- **Android 16's local network protection.** On Android 16 it is opt-in, and this app targets SDK 36. Once the address was right the remote connection worked, and the protection gates mDNS and sockets alike. A later target SDK will need `ACCESS_LOCAL_NETWORK`.
+- **NsdManager in a secondary user (user 10).** DNS-SD needs no permission. If the browse fails, the log now says `browse failed`.
+- **A resolve that never answered.** This can happen with concurrent `resolveService` calls on Android 13, as the old code made them; resolves now run one at a time. Android 14+ resolves through the callback.
+- **No saved service name, or an IPv6 address.** Both are possible with the old code. The name is now learnt while connected, and only IPv4 addresses are used.
+
+**The Samsung** follows its TV by id (below, "Following the paired TV"). It is now also looked for at once in three cases: when the box answers again (the TV wakes with it over HDMI-CEC), when the box moves (a new lease for the TV too, perhaps), and when the network comes back. This is `SamsungSoundController.lookAgain`, using `Rediscovery.HINT`, and it applies only while the Samsung is not answering where it was. So after a night off it is found within seconds of the box waking, not at the next retry, which can be up to 30 minutes away. A volume request while the Samsung is away still goes to the box and starts a search; the next request goes to the Samsung.
+
+**Tests.**
+- `TvLocatorTest`, against a fake network, fake boxes and a fake session, in virtual time. Documentation addresses (192.0.2.x) only, and nothing opens a socket. It covers:
+  - an address change while connected, followed from the announcement itself;
+  - a command while disconnected: looked up, followed, then sent;
+  - a TV that is off, reported as not found after the 3 s look;
+  - a TV that is announced but not answering;
+  - two boxes with similar names, where the paired one is picked by its certificate;
+  - another box at the saved address;
+  - looks every 45 s without drift while the reconnect loop flips, and at once when the network comes back;
+  - a name learnt while connected;
+  - the browse starting over.
+- `DriverRulesTest`: candidates, renamed names, short addresses, and how the session's states map to the finder's.
+- `AndroidTvRemoteEndToEndTest.retryNowEndsTheReconnectWaitAtOnce`.
+- `DiscoveryTest.aHintThatTheTvMayBeBackLooksAtOnceNotAtTheNextRetry`.
+
+### On-device test: finding the box
+
+With the box on and paired. A laptop with `adb logcat -s TvController` helps.
+
+1. Open the app. Within a few seconds the log shows `Watch: browsing …` and `Watch: 'Xiaomi TV Box' at …NN (the paired box's name)`. Settings → TV shows the address under "Connected".
+2. Give the box another address in the router: change its DHCP reservation, or remove its lease and restart the box. As soon as it announces itself, the log shows `… accepts this tablet: followed there from …` and the TV is Connected again. Settings → TV shows the new address.
+3. Do step 2 again with the app closed, then open it. It is Connected within a few seconds of starting, because a look runs at once.
+4. Unplug the box, then say "pause the TV". After about 3–5 s the answer is "I can't find the TV on the network. Is it on?", and the log shows `Look (send): … the paired box is not announced`. Settings → TV says "Can't find the TV on the network. Is it on? Still looking."
+5. Plug the box back in. It is Connected within 45 s, or at once when a command is sent.
+6. Write down what happened, with the date, in "Results for this TV".
 
 ## Switching the TV off with the box (HDMI-CEC)
 
@@ -378,7 +463,7 @@ Unit tests: `TvSoundTest` (app; ducking against a fake box), `DriverRulesTest` (
 
 ### Finding the Samsung
 
-**The search** (`SamsungTvFinder`, `UdpSsdp`, `AndroidSamsungNetwork`). The box is found by mDNS (`_androidtvremote2._tcp`, NsdManager). Samsung TVs answer SSDP, so the app sends one M-SEARCH (`239.255.255.250:1900`, MX 3) for each of `urn:samsung.com:device:RemoteControlReceiver:1`, `urn:dial-multiscreen-org:service:dial:1` and `urn:schemas-upnp-org:device:MediaRenderer:1`, twice in case UDP loses one, and listens for 3 s. At the same time it browses mDNS for `_samsungmsf._tcp` (Samsung's multiscreen service; cheap, since NsdManager is already used for the box). Each address that answered is asked `/api/v2/` (1.5 s timeout); only what answers as a Samsung TV is listed, once per TV id. The box answers DIAL too, and is dropped there.
+**The search** (`SamsungTvFinder`, `UdpSsdp`, `AndroidSamsungNetwork`). The box is found by mDNS ([Finding the box](#finding-the-box)). Samsung TVs answer SSDP, so the app sends one M-SEARCH (`239.255.255.250:1900`, MX 3) for each of `urn:samsung.com:device:RemoteControlReceiver:1`, `urn:dial-multiscreen-org:service:dial:1` and `urn:schemas-upnp-org:device:MediaRenderer:1`, twice in case UDP loses one, and listens for 3 s. At the same time it browses mDNS for `_samsungmsf._tcp` (Samsung's multiscreen service, through the box's own `AndroidMdns`). Each address that answered is asked `/api/v2/` (1.5 s timeout); only what answers as a Samsung TV is listed, once per TV id. The box answers DIAL too, and is dropped there.
 
 **Network rules.**
 - A `WifiManager.MulticastLock` is held for the 3 s of a search only, and released in a `finally`.
@@ -394,7 +479,7 @@ Unit tests: `TvSoundTest` (app; ducking against a fake box), `DriverRulesTest` (
 - **The token at the new address.** Samsung tokens belong to the client (the name "Home tablet" and its token), not to the address, so the token is kept. It is checked once there by opening the remote channel with it and closing it (`SamsungTvRemote.check`, nothing sent). If the TV refuses it, or starts asking on screen, Settings says "The TV no longer allows this tablet. Press Connect the Samsung TV and choose Allow." and volume goes to the box.
 - **A pairing from before ids were kept** takes the id of the Samsung of that name at its saved address, at the first check after the update. If that address does not answer, it takes the one TV of that name (and model, if known) found; two of them, and neither is taken.
 
-**When it checks.** On start (and after pairing); when a reading or a key fails at the address (UPnP stops answering); when UPnP answers again after a failure (to confirm it is still the TV); when a volume request comes while the TV is away; and when Settings → TV opens. A check searches only if the saved address did not confirm the TV. Searches are short (3 s) and rare: at most one a minute (Settings: one per 10 s), and while the TV is not found, again after 2, 4, 8 and 16 minutes, then every 30 minutes. A TV off for the night means about 20 searches of 3 s in 8 hours, and none once it answers again. There is no other polling for discovery; the UPnP reading (every 2.5 s or 30 s) is what notices a failure.
+**When it checks.** On start (and after pairing); when a reading or a key fails at the address (UPnP stops answering); when UPnP answers again after a failure (to confirm it is still the TV); when a volume request comes while the TV is away; when Settings → TV opens; and, while it is not answering, when the box answers again, when the box moves, or when the network comes back (`Rediscovery.HINT`, [Finding the box](#finding-the-box)). A check searches only if the saved address did not confirm the TV. Searches are short (3 s) and rare: at most one a minute (Settings: one per 10 s), and while the TV is not found, again after 2, 4, 8 and 16 minutes, then every 30 minutes. A TV off for the night means about 20 searches of 3 s in 8 hours, and none once it answers again. There is no other polling for discovery; the UPnP reading (every 2.5 s or 30 s) is what notices a failure.
 
 Tests: `SsdpTest` (the M-SEARCH, answers in the shape Samsung TVs give them in `samsungtv/src/test/resources/samsung/ssdp-*.txt` with fake uuids, home-network addresses, and one search over UDP against a responder on localhost), `DiscoveryTest` (a fake network: the list by name and model, an IP change, another device on the old IP, a token rejected at the new address, a TV off for the night, pairings without an id, the schedule), `SamsungTvRemoteTest.checkingTheTokenOpensAndClosesWithoutSendingAKey`, and `DriverRulesTest` (the route, the status, keeping the token, typed addresses). The SSDP answers are written in the documented shape, not recorded from this TV; the log line `Search: n SSDP answer(s) (…)` on the tablet shows what it really answers.
 
