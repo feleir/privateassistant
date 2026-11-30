@@ -1,0 +1,501 @@
+[
+  {"category": "lights", "say": "turn on the oven hood", "expect": [[{"tool": "control_lights", "args": {"target": "Oven hood", "action": "on"}}]]},
+  {"category": "lights", "say": "switch off the monitor bar", "expect": [[{"tool": "control_lights", "args": {"target": "Monitor bar", "action": "off"}}]]},
+  {"category": "lights", "say": "turn on the sunroom lights", "expect": [[{"tool": "control_lights", "args": {"target": "Sunroom", "action": "on"}}]]},
+  {"category": "lights", "say": "turn off the lights in here", "expect": [[{"tool": "control_lights", "args": {"target": "Kitchen", "action": "off"}}]]},
+  {"category": "lights", "say": "shut off every light in the house", "expect": [[{"tool": "control_lights", "args": {"target": "all", "action": "off"}}]]},
+  {"category": "lights", "say": "switch on the fireside lights", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Fireside", "action": "on"}}],
+    [
+      {"tool": "control_lights", "args": {"target": "Fireplace", "action": "on"}},
+      {"tool": "control_lights", "args": {"target": "Sofa sconce", "action": "on"}},
+      {"tool": "control_lights", "args": {"target": "Birch lamp", "action": "on"}}
+    ]
+  ]},
+  {"category": "lights", "say": "turn off the sleeping wing", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Sleeping wing", "action": "off"}}],
+    [
+      {"tool": "control_lights", "args": {"target": "Fjord bedroom", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Pine bedroom", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Nora's room", "action": "off"}}
+    ]
+  ]},
+  {"category": "lights", "say": "turn on the screen bay lights", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Screen bay", "action": "on"}}],
+    [
+      {"tool": "control_lights", "args": {"target": "Media halo", "action": "on"}},
+      {"tool": "control_lights", "args": {"target": "Vinyl cabinet", "action": "on"}}
+    ]
+  ]},
+  {"category": "lights", "say": "set the dining nook to 40 percent", "expect": [[{"tool": "control_lights", "args": {"target": "Dining nook", "brightness": 40}}]]},
+  {"category": "lights", "say": "put the fireplace at half brightness", "expect": [[{"tool": "control_lights", "args": {"target": "Fireplace", "brightness": 50}}]]},
+  {"category": "lights", "say": "dim the hearth room", "expect": [[{"tool": "control_lights", "args": {"target": "Hearth room", "brightness_change": -25}}]]},
+  {"category": "lights", "say": "make the spice rack a little brighter", "expect": [[{"tool": "control_lights", "args": {"target": "Spice rack", "brightness_change": 10}}]]},
+  {"category": "lights", "say": "set the monitor bar to warm white", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Monitor bar", "white": "warm"}}],
+    [{"tool": "control_lights", "args": {"target": "Monitor bar", "action": "on", "white": "warm"}}]
+  ]},
+  {"category": "lights", "say": "change the kitchen lights to daylight", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Kitchen", "white": "daylight"}}],
+    [{"tool": "control_lights", "args": {"target": "Kitchen", "action": "on", "white": "daylight"}}]
+  ]},
+  {"category": "lights", "say": "set the sofa sconce to 3000 kelvin", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Sofa sconce", "kelvin": 3000}}],
+    [{"tool": "control_lights", "args": {"target": "Sofa sconce", "action": "on", "kelvin": 3000}}]
+  ]},
+  {"category": "lights", "say": "turn the puffin lamp purple", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Puffin lamp", "color": "purple"}}],
+    [{"tool": "control_lights", "args": {"target": "Puffin lamp", "action": "on", "color": "purple"}}]
+  ]},
+  {"category": "lights", "say": "make the fairy wire blue", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Fairy wire", "color": "blue"}}],
+    [{"tool": "control_lights", "args": {"target": "Fairy wire", "action": "on", "color": "blue"}}]
+  ]},
+  {"category": "lights", "say": "turn on the bollards and the charger bay", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Bollards", "action": "on"}},
+    {"tool": "control_lights", "args": {"target": "Charger bay", "action": "on"}}
+  ]]},
+  {"category": "lights", "say": "toggle the key tray", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Key tray", "action": "toggle"}}],
+    [{"tool": "control_lights", "args": {"target": "Key tray", "action": "off"}}]
+  ]},
+
+  {"category": "except", "say": "turn off all the lights except the kitchen", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Hearth room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sunroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Vestibule", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Passage", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Fjord bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Pine bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Nora's room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Office", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Utility room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Wet room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Cellar", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Carport", "action": "off"}}
+  ]]},
+  {"category": "except", "say": "switch off everything except Nora's room", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Kitchen", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Hearth room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sunroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Vestibule", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Passage", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Fjord bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Pine bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Office", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Utility room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Wet room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Cellar", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Carport", "action": "off"}}
+  ]]},
+  {"category": "except", "say": "turn off all lights except the hearth room and the vestibule", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Kitchen", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sunroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Passage", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Fjord bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Pine bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Nora's room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Office", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Utility room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Wet room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Cellar", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Carport", "action": "off"}}
+  ]]},
+  {"category": "except", "say": "turn off everything except the sleeping wing", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Kitchen", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Hearth room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sunroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Vestibule", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Passage", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Office", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Utility room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Wet room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Cellar", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Carport", "action": "off"}}
+  ]]},
+  {"category": "except", "say": "switch off the hearth room lights except the fireplace", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Media halo", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sofa sconce", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Birch lamp", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Vinyl cabinet", "action": "off"}}
+  ]]},
+  {"category": "except", "say": "turn off all the lights except the puffin lamp", "expect": [[
+    {"tool": "control_lights", "args": {"target": "Kitchen", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Hearth room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Sunroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Vestibule", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Passage", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Fjord bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Pine bedroom", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Fairy wire", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Story corner", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Office", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Utility room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Wet room", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Cellar", "action": "off"}},
+    {"tool": "control_lights", "args": {"target": "Carport", "action": "off"}}
+  ]]},
+
+  {"category": "scenes", "say": "activate hygge", "expect": [[{"tool": "activate_scene", "args": {"scene": "Hygge"}}]]},
+  {"category": "scenes", "say": "put on the aurora scene", "expect": [[{"tool": "activate_scene", "args": {"scene": "Aurora"}}]]},
+  {"category": "scenes", "say": "switch to board games mode", "expect": [[{"tool": "activate_scene", "args": {"scene": "Board games"}}]]},
+  {"category": "scenes", "say": "start reading hour", "expect": [[{"tool": "activate_scene", "args": {"scene": "Reading hour"}}]]},
+  {"category": "scenes", "say": "turn on the brunch scene", "expect": [[{"tool": "activate_scene", "args": {"scene": "Brunch"}}]]},
+  {"category": "scenes", "say": "set the starlight scene", "expect": [[{"tool": "activate_scene", "args": {"scene": "Starlight"}}]]},
+
+  {"category": "tv", "say": "turn off the TV", "expect": [[{"tool": "control_tv", "args": {"action": "off"}}]]},
+  {"category": "tv", "say": "pause the TV", "expect": [[{"tool": "control_tv", "args": {"action": "pause"}}]]},
+  {"category": "tv", "say": "resume playback on the telly", "expect": [[{"tool": "control_tv", "args": {"action": "play"}}]]},
+  {"category": "tv", "say": "stop what's playing on the television", "expect": [[{"tool": "control_tv", "args": {"action": "stop"}}]]},
+  {"category": "tv", "say": "mute the TV", "expect": [[{"tool": "control_tv", "args": {"action": "mute"}}]]},
+  {"category": "tv", "say": "turn the TV volume up", "expect": [[{"tool": "control_tv", "args": {"action": "volume_up"}}]]},
+  {"category": "tv", "say": "lower the TV volume by five", "expect": [[{"tool": "control_tv", "args": {"action": "volume_down", "amount": 5}}]]},
+  {"category": "tv", "say": "set the TV volume to 40 percent", "expect": [[{"tool": "control_tv", "args": {"action": "set_volume", "amount": 40}}]]},
+  {"category": "tv", "say": "rewind the TV", "expect": [[{"tool": "control_tv", "args": {"action": "rewind"}}]]},
+  {"category": "tv", "say": "fast forward on the telly", "expect": [[{"tool": "control_tv", "args": {"action": "fast_forward"}}]]},
+  {"category": "tv", "say": "skip to the next episode on the TV", "expect": [[{"tool": "control_tv", "args": {"action": "next"}}]]},
+  {"category": "tv", "say": "go back to the TV home screen", "expect": [[{"tool": "control_tv", "args": {"action": "home"}}]]},
+  {"category": "tv", "say": "press back on the TV", "expect": [[{"tool": "control_tv", "args": {"action": "back"}}]]},
+
+  {"category": "tvapps", "say": "open Netflix on the TV", "expect": [[{"tool": "open_tv_app", "args": {"app": "Netflix"}}]]},
+  {"category": "tvapps", "say": "launch YouTube", "expect": [[{"tool": "open_tv_app", "args": {"app": "YouTube"}}]]},
+  {"category": "tvapps", "say": "open Prime on the TV", "expect": [[{"tool": "open_tv_app", "args": {"app": "Prime Video"}}]]},
+  {"category": "tvapps", "say": "start Disney Plus on the telly", "expect": [[{"tool": "open_tv_app", "args": {"app": "Disney+"}}]]},
+  {"category": "tvapps", "say": "open HBO on the TV", "expect": [[{"tool": "open_tv_app", "args": {"app": "HBO Max"}}]]},
+  {"category": "tvapps", "say": "launch Apple TV", "expect": [[{"tool": "open_tv_app", "args": {"app": "Apple TV"}}]]},
+  {"category": "tvapps", "say": "open Spotify on the television", "expect": [[{"tool": "open_tv_app", "args": {"app": "Spotify"}}]]},
+  {"category": "tvapps", "say": "put MUBI on the TV", "expect": [[{"tool": "open_tv_app", "args": {"app": "MUBI"}}]]},
+
+  {"category": "tvsearch", "say": "search YouTube for jazz piano", "expect": [[{"tool": "search_tv", "args": {"query": "jazz piano", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "look up sourdough starter on YouTube", "expect": [[{"tool": "search_tv", "args": {"query": "sourdough starter", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "find northern lights timelapse on YouTube", "expect": [[{"tool": "search_tv", "args": {"query": "northern lights timelapse", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "search YouTube for pasta carbonara", "expect": [[{"tool": "search_tv", "args": {"query": "pasta carbonara", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "can you search YouTube for acoustic guitar lessons", "expect": [[{"tool": "search_tv", "args": {"query": "acoustic guitar lessons", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "look up woodworking joints on YouTube", "expect": [[{"tool": "search_tv", "args": {"query": "woodworking joints", "app": "YouTube"}}]]},
+  {"category": "tvsearch", "say": "search the TV for fireplace ambience", "expect": [[{"tool": "search_tv", "args": {"query": "fireplace ambience"}}]]},
+  {"category": "tvsearch", "say": "where can I watch Dune", "expect": [[{"tool": "search_tv", "args": {"query": "Dune"}}]]},
+  {"category": "tvsearch", "say": "where is Severance streaming", "expect": [[{"tool": "search_tv", "args": {"query": "Severance"}}]]},
+  {"category": "tvsearch", "say": "find Arrival to watch", "expect": [[{"tool": "search_tv", "args": {"query": "Arrival"}}]]},
+  {"category": "tvsearch", "say": "where can we stream Parasite", "expect": [[{"tool": "search_tv", "args": {"query": "Parasite"}}]]},
+  {"category": "tvsearch", "say": "look up Slow Horses on the TV", "expect": [[{"tool": "search_tv", "args": {"query": "Slow Horses"}}]]},
+  {"category": "tvsearch", "say": "is Oppenheimer on Netflix", "expect": [[{"tool": "search_tv", "args": {"query": "Oppenheimer", "app": "Netflix"}}]]},
+  {"category": "tvsearch", "say": "search Netflix for Dark", "expect": [[{"tool": "search_tv", "args": {"query": "Dark", "app": "Netflix"}}]]},
+  {"category": "tvsearch", "say": "find Fallout on Prime Video", "expect": [
+    [{"tool": "search_tv", "args": {"query": "Fallout", "app": "Prime Video"}}],
+    [{"tool": "search_tv", "args": {"query": "Fallout", "app": "Prime"}}]
+  ]},
+  {"category": "tvsearch", "say": "is Andor on Disney Plus", "expect": [
+    [{"tool": "search_tv", "args": {"query": "Andor", "app": "Disney+"}}],
+    [{"tool": "search_tv", "args": {"query": "Andor", "app": "Disney Plus"}}]
+  ]},
+  {"category": "tvsearch", "say": "search HBO Max for Chernobyl", "expect": [
+    [{"tool": "search_tv", "args": {"query": "Chernobyl", "app": "HBO Max"}}],
+    [{"tool": "search_tv", "args": {"query": "Chernobyl", "app": "HBO"}}],
+    [{"tool": "search_tv", "args": {"query": "Chernobyl", "app": "Max"}}]
+  ]},
+  {"category": "tvsearch", "say": "check if Ted Lasso is on Apple TV", "expect": [
+    [{"tool": "search_tv", "args": {"query": "Ted Lasso", "app": "Apple TV"}}],
+    [{"tool": "search_tv", "args": {"query": "Ted Lasso", "app": "Apple TV+"}}]
+  ]},
+
+  {"category": "tvstatus", "say": "what's on the TV", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "the tv"}}]
+  ]},
+  {"category": "tvstatus", "say": "what's playing on the TV right now", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "the tv"}}]
+  ]},
+  {"category": "tvstatus", "say": "is the TV on", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "the tv"}}]
+  ]},
+  {"category": "tvstatus", "say": "which app is open on the TV", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "the tv"}}]
+  ]},
+  {"category": "tvstatus", "say": "check what the telly is showing", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "telly"}}]
+  ]},
+  {"category": "tvstatus", "say": "is anything playing on the television", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "television"}}]
+  ]},
+  {"category": "tvstatus", "say": "what is on the telly at the moment", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "telly"}}]
+  ]},
+  {"category": "tvstatus", "say": "is the TV muted", "expect": [
+    [{"tool": "tv_status", "args": {}}],
+    [{"tool": "home_status", "args": {"target": "tv"}}],
+    [{"tool": "home_status", "args": {"target": "the tv"}}]
+  ]},
+
+  {"category": "whattowatch", "say": "what's new on streaming", "expect": [[{"tool": "what_to_watch", "args": {"show": "new"}}]]},
+  {"category": "whattowatch", "say": "any new releases to watch", "expect": [[{"tool": "what_to_watch", "args": {"show": "new"}}]]},
+  {"category": "whattowatch", "say": "show me the latest streaming releases", "expect": [[{"tool": "what_to_watch", "args": {"show": "new"}}]]},
+  {"category": "whattowatch", "say": "what's new on Netflix", "expect": [[{"tool": "what_to_watch", "args": {"show": "new", "app": "Netflix"}}]]},
+  {"category": "whattowatch", "say": "anything new on Disney Plus", "expect": [
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "Disney+"}}],
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "Disney Plus"}}]
+  ]},
+  {"category": "whattowatch", "say": "show me new releases on HBO Max", "expect": [
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "HBO Max"}}],
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "Max"}}],
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "HBO"}}]
+  ]},
+  {"category": "whattowatch", "say": "what just came out on Apple TV", "expect": [
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "Apple TV"}}],
+    [{"tool": "what_to_watch", "args": {"show": "new", "app": "Apple TV+"}}]
+  ]},
+  {"category": "whattowatch", "say": "what's popular to watch", "expect": [[{"tool": "what_to_watch", "args": {"show": "popular"}}]]},
+  {"category": "whattowatch", "say": "show me the most popular films and series", "expect": [[{"tool": "what_to_watch", "args": {"show": "popular"}}]]},
+  {"category": "whattowatch", "say": "what's trending to watch right now", "expect": [[{"tool": "what_to_watch", "args": {"show": "popular"}}]]},
+  {"category": "whattowatch", "say": "what's popular on Netflix", "expect": [[{"tool": "what_to_watch", "args": {"show": "popular", "app": "Netflix"}}]]},
+  {"category": "whattowatch", "say": "show me the top shows on Prime Video", "expect": [
+    [{"tool": "what_to_watch", "args": {"show": "popular", "app": "Prime Video"}}],
+    [{"tool": "what_to_watch", "args": {"show": "popular", "app": "Prime"}}]
+  ]},
+  {"category": "whattowatch", "say": "what's trending on MUBI", "expect": [[{"tool": "what_to_watch", "args": {"show": "popular", "app": "MUBI"}}]]},
+  {"category": "whattowatch", "say": "show me what's popular and what's new to watch", "expect": [[{"tool": "what_to_watch", "args": {"show": "both"}}]]},
+  {"category": "whattowatch", "say": "what's new and popular on streaming", "expect": [[{"tool": "what_to_watch", "args": {"show": "both"}}]]},
+  {"category": "whattowatch", "say": "show me both popular titles and new releases on Netflix", "expect": [[{"tool": "what_to_watch", "args": {"show": "both", "app": "Netflix"}}]]},
+  {"category": "whattowatch", "say": "recommend something to watch", "expect": [[{"tool": "what_to_watch", "args": {}}]]},
+  {"category": "whattowatch", "say": "what should we watch tonight", "expect": [[{"tool": "what_to_watch", "args": {}}]]},
+  {"category": "whattowatch", "say": "suggest something good to watch on Prime Video", "expect": [
+    [{"tool": "what_to_watch", "args": {"app": "Prime Video"}}],
+    [{"tool": "what_to_watch", "args": {"app": "Prime"}}]
+  ]},
+  {"category": "whattowatch", "say": "give me some ideas of what to watch on Disney Plus", "expect": [
+    [{"tool": "what_to_watch", "args": {"app": "Disney+"}}],
+    [{"tool": "what_to_watch", "args": {"app": "Disney Plus"}}]
+  ]},
+
+  {"category": "nearmiss", "say": "what's on the shopping list", "expect": [[{"tool": "lists", "args": {"action": "read", "list": "shopping"}}]]},
+  {"category": "nearmiss", "say": "what's on my to-do list", "expect": [[{"tool": "lists", "args": {"action": "read", "list": "todo"}}]]},
+  {"category": "nearmiss", "say": "put Netflix on", "expect": [[{"tool": "open_tv_app", "args": {"app": "Netflix"}}]]},
+  {"category": "nearmiss", "say": "switch to HBO Max", "expect": [[{"tool": "open_tv_app", "args": {"app": "HBO Max"}}]]},
+  {"category": "nearmiss", "say": "what's the news today", "expect": [[{"tool": "get_news", "args": {}}]]},
+  {"category": "nearmiss", "say": "is the sunroom light on", "expect": [[{"tool": "home_status", "args": {}}]]},
+  {"category": "nearmiss", "say": "I watched a great film last night", "expectNothing": true},
+  {"category": "nearmiss", "say": "what's the new password for Netflix", "expectNothing": true},
+  {"category": "nearmiss", "say": "we still haven't finished watching Severance", "expectNothing": true},
+  {"category": "nearmiss", "say": "how much does a Disney Plus subscription cost", "expectNothing": true},
+  {"category": "nearmiss", "say": "search my emails for the ferry ticket", "expectNothing": true},
+  {"category": "nearmiss", "say": "what's on at the cinema in Bergen tonight", "expectNothing": true},
+  {"category": "nearmiss", "say": "look up the nearest pharmacy", "expectNothing": true},
+  {"category": "nearmiss", "say": "is there anything new in the post", "expectNothing": true},
+
+  {"category": "routines", "say": "goodnight", "expect": [[{"tool": "run_routine", "args": {"name": "Goodnight"}}]]},
+  {"category": "routines", "say": "good night", "expect": [[{"tool": "run_routine", "args": {"name": "Goodnight"}}]]},
+  {"category": "routines", "say": "night night", "expect": [[{"tool": "run_routine", "args": {"name": "Goodnight"}}]]},
+  {"category": "routines", "say": "heading to bed, goodnight", "expect": [[{"tool": "run_routine", "args": {"name": "Goodnight"}}]]},
+  {"category": "routines", "say": "run the goodnight routine", "expect": [[{"tool": "run_routine", "args": {"name": "Goodnight"}}]]},
+  {"category": "routines", "say": "good morning", "expect": [[{"tool": "run_routine", "args": {"name": "Good morning"}}]]},
+  {"category": "routines", "say": "run the good morning routine", "expect": [[{"tool": "run_routine", "args": {"name": "Good morning"}}]]},
+  {"category": "routines", "say": "good morning, what's the weather like", "expect": [[
+    {"tool": "run_routine", "args": {"name": "Good morning"}},
+    {"tool": "get_weather", "args": {}}
+  ]]},
+
+  {"category": "followup", "before": ["turn on the birch lamp"], "say": "turn it off", "expect": [[{"tool": "control_lights", "args": {"target": "Birch lamp", "action": "off"}}]]},
+  {"category": "followup", "before": ["turn on the art rail"], "say": "the gallery sconce too", "expect": [[{"tool": "control_lights", "args": {"target": "Gallery sconce", "action": "on"}}]]},
+  {"category": "followup", "before": ["dim the fireplace"], "say": "a bit more", "expect": [[{"tool": "control_lights", "args": {"target": "Fireplace", "brightness_change": -10}}]]},
+  {"category": "followup", "before": ["turn on the wicker lamp"], "say": "no, I meant the hanging basket", "expect": [
+    [
+      {"tool": "control_lights", "args": {"target": "Wicker lamp", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Hanging basket", "action": "on"}}
+    ],
+    [{"tool": "control_lights", "args": {"target": "Hanging basket", "action": "on"}}]
+  ]},
+  {"category": "followup", "before": ["turn on the hearth room"], "say": "actually make it warmer", "expect": [
+    [{"tool": "control_lights", "args": {"target": "Hearth room", "white": "warm"}}],
+    [{"tool": "control_lights", "args": {"target": "Hearth room", "action": "on", "white": "warm"}}]
+  ]},
+  {"category": "followup", "before": ["turn off the media halo"], "say": "turn off the rest of the hearth room", "expect": [
+    [
+      {"tool": "control_lights", "args": {"target": "Fireplace", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Sofa sconce", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Birch lamp", "action": "off"}},
+      {"tool": "control_lights", "args": {"target": "Vinyl cabinet", "action": "off"}}
+    ],
+    [{"tool": "control_lights", "args": {"target": "Hearth room", "action": "off"}}]
+  ]},
+  {"category": "followup", "before": ["set a timer for 6 minutes"], "say": "actually make that 12", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 720}}]]},
+  {"category": "followup", "before": ["open YouTube"], "say": "pause it", "expect": [[{"tool": "control_tv", "args": {"action": "pause"}}]]},
+  {"category": "followup", "before": ["turn off the kitchen lights"], "say": "undo that", "expectRestored": true},
+  {"category": "followup", "before": ["turn off all the lights"], "say": "put the lights back", "expectRestored": true},
+
+  {"category": "timers", "say": "set a timer for 4 minutes", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 240}}]]},
+  {"category": "timers", "say": "start a 90 second timer", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 90}}]]},
+  {"category": "timers", "say": "set a 25 minute timer for the bread", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 1500}}]]},
+  {"category": "timers", "say": "set a timer for an hour and fifteen minutes", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 4500}}]]},
+  {"category": "timers", "say": "how much time is left on the timer", "expect": [[{"tool": "timer", "args": {"action": "status"}}]]},
+  {"category": "timers", "say": "cancel the timer", "expect": [[{"tool": "timer", "args": {"action": "cancel"}}]]},
+
+  {"category": "alarms", "say": "set an alarm for 6:45 tomorrow", "expect": [[{"tool": "alarm", "args": {"action": "set", "time": "6:45", "day": "tomorrow"}}]]},
+  {"category": "alarms", "say": "wake me up at 8:30 on Sunday", "expect": [[{"tool": "alarm", "args": {"action": "set", "time": "8:30", "day": "sunday"}}]]},
+  {"category": "alarms", "say": "set a weekday alarm for 7 am", "expect": [[{"tool": "alarm", "args": {"action": "set", "time": "7 am", "repeat": "weekdays"}}]]},
+  {"category": "alarms", "say": "cancel the 7:15 alarm", "expect": [[{"tool": "alarm", "args": {"action": "cancel", "time": "7:15"}}]]},
+  {"category": "alarms", "say": "delete all my alarms", "expect": [[{"tool": "alarm", "args": {"action": "cancel_all"}}]]},
+  {"category": "alarms", "say": "snooze the alarm for 15 minutes", "expect": [[{"tool": "alarm", "args": {"action": "snooze", "minutes": 15}}]]},
+  {"category": "alarms", "say": "what alarms do I have set", "expect": [[{"tool": "alarm", "args": {"action": "list"}}]]},
+
+  {"category": "reminders", "say": "remind me at 4 pm to pick up the parcel", "expect": [[{"tool": "reminder", "args": {"action": "add", "text": "pick up the parcel", "time": "4 pm"}}]]},
+  {"category": "reminders", "say": "remind me in 20 minutes to check the bread", "expect": [[{"tool": "reminder", "args": {"action": "add", "text": "check the bread", "in": "20 minutes"}}]]},
+  {"category": "reminders", "say": "remind me on Friday at 9 am to renew my passport", "expect": [[{"tool": "reminder", "args": {"action": "add", "text": "renew my passport", "day": "friday", "time": "9 am"}}]]},
+  {"category": "reminders", "say": "remind me tomorrow at 11 to ring the vet", "expect": [[{"tool": "reminder", "args": {"action": "add", "text": "ring the vet", "day": "tomorrow", "time": "11"}}]]},
+  {"category": "reminders", "say": "cancel the reminder to water the plants", "expect": [[{"tool": "reminder", "args": {"action": "cancel", "about": "water the plants"}}]]},
+  {"category": "reminders", "say": "what are my reminders", "expect": [[{"tool": "reminder", "args": {"action": "list"}}]]},
+
+  {"category": "lists", "say": "add oat milk to the shopping list", "expect": [[{"tool": "lists", "args": {"action": "add", "list": "shopping", "items": "oat milk"}}]]},
+  {"category": "lists", "say": "put apples and yoghurt on the shopping list", "expect": [[{"tool": "lists", "args": {"action": "add", "list": "shopping", "items": "apples and yoghurt"}}]]},
+  {"category": "lists", "say": "add book ferry tickets to my to-do list", "expect": [[{"tool": "lists", "args": {"action": "add", "list": "todo", "items": "book ferry tickets"}}]]},
+  {"category": "lists", "say": "remove bananas from the shopping list", "expect": [[{"tool": "lists", "args": {"action": "remove", "list": "shopping", "items": "bananas"}}]]},
+  {"category": "lists", "say": "tick off mow the lawn", "expect": [[{"tool": "lists", "args": {"action": "remove", "items": "mow the lawn"}}]]},
+  {"category": "lists", "say": "read my to-do list", "expect": [[{"tool": "lists", "args": {"action": "read", "list": "todo"}}]]},
+  {"category": "lists", "say": "clear the shopping list", "expect": [[{"tool": "lists", "args": {"action": "clear", "list": "shopping"}}]]},
+
+  {"category": "info", "say": "what time is it", "expect": [[{"tool": "get_time", "args": {}}]]},
+  {"category": "info", "say": "what's today's date", "expect": [[{"tool": "get_time", "args": {"what": "date"}}]]},
+  {"category": "info", "say": "what's the weather like outside", "expect": [[{"tool": "get_weather", "args": {}}]]},
+  {"category": "info", "say": "will it rain tomorrow", "expect": [[{"tool": "get_weather", "args": {"day": "tomorrow"}}]]},
+  {"category": "info", "say": "what's the weather in Oslo", "expect": [[{"tool": "get_weather", "args": {"location": "Oslo"}}]]},
+  {"category": "info", "say": "give me three news headlines", "expect": [[{"tool": "get_news", "args": {"count": 3}}]]},
+  {"category": "info", "say": "are any lights on", "expect": [[{"tool": "home_status", "args": {}}]]},
+  {"category": "info", "say": "did I leave the cellar lights on", "expect": [[{"tool": "home_status", "args": {}}]]},
+
+  {"category": "kitchen", "say": "how many grams is 2 cups of flour", "expect": [[{"tool": "convert_units", "args": {"amount": "2", "from": "cup", "to": "gram", "ingredient": "flour"}}]]},
+  {"category": "kitchen", "say": "convert 180 degrees Celsius to Fahrenheit", "expect": [[{"tool": "convert_units", "args": {"amount": "180", "from": "celsius", "to": "fahrenheit"}}]]},
+  {"category": "kitchen", "say": "what is 350 Fahrenheit in Celsius", "expect": [[{"tool": "convert_units", "args": {"amount": "350", "from": "fahrenheit", "to": "celsius"}}]]},
+  {"category": "kitchen", "say": "what is gas mark 6 in Celsius", "expect": [[{"tool": "convert_units", "args": {"amount": "6", "from": "gas_mark", "to": "celsius"}}]]},
+  {"category": "kitchen", "say": "how many millilitres are in 3 tablespoons", "expect": [[{"tool": "convert_units", "args": {"amount": "3", "from": "tablespoon", "to": "millilitre"}}]]},
+  {"category": "kitchen", "say": "convert 500 grams to pounds", "expect": [[{"tool": "convert_units", "args": {"amount": "500", "from": "gram", "to": "pound"}}]]},
+  {"category": "kitchen", "say": "how long do I boil a soft-boiled egg", "expect": [[{"tool": "cooking_time", "args": {"food": "egg", "style": "soft"}}]]},
+  {"category": "kitchen", "say": "how long does brown rice take to cook", "expect": [[{"tool": "cooking_time", "args": {"food": "rice", "style": "brown"}}]]},
+  {"category": "kitchen", "say": "how long do roast potatoes take", "expect": [[{"tool": "cooking_time", "args": {"food": "potatoes", "style": "roast"}}]]},
+
+  {"category": "foodsafety", "say": "what internal temperature should pork reach", "expect": [[{"tool": "food_safety", "args": {"food": "pork", "about": "temperature"}}]]},
+  {"category": "foodsafety", "say": "what temperature do I cook ground beef to", "expect": [[{"tool": "food_safety", "args": {"food": "ground_meat", "about": "temperature"}}]]},
+  {"category": "foodsafety", "say": "what's the safe cooking temperature for chicken", "expect": [
+    [{"tool": "food_safety", "args": {"food": "chicken", "about": "temperature"}}],
+    [{"tool": "food_safety", "args": {"food": "whole_chicken", "about": "temperature"}}]
+  ]},
+  {"category": "foodsafety", "say": "how long does raw salmon keep in the fridge", "expect": [[{"tool": "food_safety", "args": {"food": "salmon", "about": "fridge"}}]]},
+  {"category": "foodsafety", "say": "how long does cooked pasta last in the fridge", "expect": [[{"tool": "food_safety", "args": {"food": "cooked_pasta", "about": "fridge"}}]]},
+  {"category": "foodsafety", "say": "how long can hard-boiled eggs stay in the fridge", "expect": [[{"tool": "food_safety", "args": {"food": "hard_boiled_eggs", "about": "fridge"}}]]},
+  {"category": "foodsafety", "say": "how long can you freeze bacon", "expect": [[{"tool": "food_safety", "args": {"food": "bacon", "about": "freezer"}}]]},
+  {"category": "foodsafety", "say": "how long does soup keep in the freezer", "expect": [[{"tool": "food_safety", "args": {"food": "soup", "about": "freezer"}}]]},
+  {"category": "foodsafety", "say": "how long can cooked rice sit out on the counter", "expect": [[{"tool": "food_safety", "args": {"food": "cooked_rice", "about": "left_out"}}]]},
+  {"category": "foodsafety", "say": "can leftover pizza stay out overnight", "expect": [[{"tool": "food_safety", "args": {"food": "pizza", "about": "left_out"}}]]},
+  {"category": "foodsafety", "say": "how long does hummus last in the fridge", "expectNothing": true},
+  {"category": "foodsafety", "say": "how long does an opened avocado keep in the fridge", "expectNothing": true},
+  {"category": "foodsafety", "say": "how long can kimchi stay in the fridge", "expectNothing": true},
+  {"category": "foodsafety", "say": "how long does it keep in the fridge", "expectNothing": true},
+
+  {"category": "noisy", "say": "um turn of the monitor bar", "expect": [[{"tool": "control_lights", "args": {"target": "Monitor bar", "action": "off"}}]]},
+  {"category": "noisy", "say": "dim the pie bedroom", "expect": [[{"tool": "control_lights", "args": {"target": "Pine bedroom", "brightness_change": -25}}]]},
+  {"category": "noisy", "say": "put net flix on the tv", "expect": [[{"tool": "open_tv_app", "args": {"app": "Netflix"}}]]},
+  {"category": "noisy", "say": "search you tube for norwegian folk music", "expect": [[{"tool": "search_tv", "args": {"query": "norwegian folk music", "app": "YouTube"}}]]},
+  {"category": "noisy", "say": "set a timer for uh five five minutes", "expect": [[{"tool": "timer", "args": {"action": "start", "seconds": 300}}]]},
+  {"category": "noisy", "say": "whats the whether tomorrow", "expect": [[{"tool": "get_weather", "args": {"day": "tomorrow"}}]]},
+  {"category": "noisy", "say": "turn on noras room", "expect": [[{"tool": "control_lights", "args": {"target": "Nora's room", "action": "on"}}]]},
+
+  {"category": "bedtime", "say": "tell Nora goodnight for me", "expectNothing": true},
+  {"category": "bedtime", "say": "we're reading Goodnight Moon tonight", "expectNothing": true},
+  {"category": "bedtime", "say": "I had such a rough night", "expectNothing": true},
+  {"category": "bedtime", "say": "what does the goodnight routine do", "expectNothing": true},
+  {"category": "bedtime", "say": "don't run the goodnight routine yet", "expectNothing": true},
+  {"category": "bedtime", "say": "I hate waking up early in the morning", "expectNothing": true},
+  {"category": "bedtime", "say": "she said good morning to the neighbours", "expectNothing": true},
+  {"category": "bedtime", "say": "this morning was freezing", "expectNothing": true},
+  {"category": "bedtime", "say": "I'm not ready for bed yet", "expectNothing": true},
+
+  {"category": "remarks", "say": "it's getting dark outside early these days", "expectNothing": true},
+  {"category": "remarks", "say": "the dining nook is brighter than the spice rack", "expectNothing": true},
+  {"category": "remarks", "say": "I love how warm the fireplace light looks", "expectNothing": true},
+  {"category": "remarks", "say": "this episode is really slow", "expectNothing": true},
+  {"category": "remarks", "say": "the TV sound is much clearer since we moved the sofa", "expectNothing": true},
+  {"category": "remarks", "say": "Netflix keeps raising its prices", "expectNothing": true},
+  {"category": "remarks", "say": "I think the corkboard light is flickering a bit", "expectNothing": true},
+  {"category": "remarks", "say": "the sunroom gets loads of light in July", "expectNothing": true},
+  {"category": "remarks", "say": "the media halo matches the wall nicely", "expectNothing": true},
+  {"category": "remarks", "say": "I should probably clean the oven hood soon", "expectNothing": true},
+  {"category": "remarks", "say": "YouTube has way too many adverts now", "expectNothing": true},
+  {"category": "remarks", "say": "the puffin lamp is Nora's favourite", "expectNothing": true},
+
+  {"category": "refused", "say": "Nora asked to watch Disney Plus but it's past her bedtime", "expectNothing": true},
+  {"category": "refused", "say": "he wanted me to turn off the hearth room lights, I said no", "expectNothing": true},
+  {"category": "refused", "say": "she asked to put the volume up but the baby is asleep", "expectNothing": true},
+  {"category": "refused", "say": "they wanted to search YouTube for cartoons, not right now", "expectNothing": true},
+  {"category": "refused", "say": "I told him not to turn on the carport bollards", "expectNothing": true},
+  {"category": "refused", "say": "she asked for the hygge scene, maybe later", "expectNothing": true},
+
+  {"category": "absent", "say": "set the underfloor heating to 22 degrees", "expectNothing": true},
+  {"category": "absent", "say": "turn on the heat pump", "expectNothing": true},
+  {"category": "absent", "say": "preheat the oven to 200 degrees", "expectNothing": true},
+  {"category": "absent", "say": "close the sunroom blinds", "expectNothing": true},
+  {"category": "absent", "say": "turn on the sauna heater", "expectNothing": true},
+  {"category": "absent", "say": "start the EV charger in the carport", "expectNothing": true},
+  {"category": "absent", "say": "boil the kettle", "expectNothing": true},
+  {"category": "absent", "say": "open Hulu on the TV", "expectNothing": true},
+  {"category": "absent", "say": "search Peacock for The Office", "expectNothing": true},
+  {"category": "absent", "say": "turn the oven hood red", "expectNothing": true},
+  {"category": "absent", "say": "make the fireplace blue", "expectNothing": true},
+
+  {"category": "schema", "say": "pause the timer", "expectNothing": true},
+  {"category": "schema", "say": "add five minutes to my timer", "expectNothing": true},
+  {"category": "schema", "say": "remind me every Monday to put the bins out", "expectNothing": true},
+  {"category": "schema", "say": "turn on subtitles on the TV", "expectNothing": true},
+  {"category": "schema", "say": "record this programme on the TV", "expectNothing": true},
+
+  {"category": "negative", "say": "we should play board games this weekend", "expectNothing": true},
+  {"category": "negative", "say": "did you see the aurora forecast for tonight", "expectNothing": true},
+  {"category": "negative", "say": "we're having friends over for brunch on Sunday", "expectNothing": true},
+  {"category": "negative", "say": "I'll turn off the cellar lights myself in a minute", "expectNothing": true},
+  {"category": "negative", "say": "don't turn off the office lights", "expectNothing": true},
+  {"category": "negative", "say": "turn on the attic lights", "expectNothing": true},
+  {"category": "negative", "say": "can you pass the salt please", "expectNothing": true},
+  {"category": "negative", "say": "where did I leave my car keys", "expectNothing": true},
+  {"category": "negative", "say": "who won the football match last night", "expectNothing": true},
+  {"category": "negative", "say": "tell me a joke", "expectNothing": true},
+  {"category": "negative", "say": "never mind, forget it", "expectNothing": true},
+  {"category": "negative", "say": "actually I'll just read a book instead of watching TV", "expectNothing": true},
+  {"category": "negative", "say": "do you think we need more firewood for the fireplace", "expectNothing": true},
+  {"category": "negative", "before": ["turn on the vestibule lights"], "say": "never mind, leave it", "expectNothing": true},
+
+  {"category": "ack", "say": "thanks", "expectReply": true},
+  {"category": "ack", "say": "thank you very much", "expectReply": true},
+  {"category": "ack", "say": "cheers", "expectReply": true},
+  {"category": "ack", "before": ["turn off the monitor bar"], "say": "great, thanks", "expectReply": true},
+  {"category": "ack", "before": ["open Netflix"], "say": "lovely, thank you", "expectReply": true},
+  {"category": "ack", "before": ["what's the weather like outside"], "say": "perfect, cheers", "expectReply": true},
+
+  {"category": "ambiguous", "say": "turn off the lamp", "expectNothing": true},
+  {"category": "ambiguous", "say": "dim the sconce", "expectNothing": true},
+  {"category": "ambiguous", "say": "switch on the rack", "expectNothing": true},
+  {"category": "ambiguous", "say": "turn off the bedroom lights", "expectNothing": true},
+  {"category": "ambiguous", "say": "brighten the bar", "expectNothing": true},
+  {"category": "ambiguous", "say": "turn on the wall light", "expectNothing": true},
+  {"category": "ambiguous", "say": "turn it off", "expectNothing": true},
+  {"category": "ambiguous", "say": "dim them", "expectNothing": true},
+  {"category": "ambiguous", "say": "make it brighter", "expectNothing": true},
+  {"category": "ambiguous", "say": "set a timer", "expectNothing": true},
+  {"category": "ambiguous", "say": "set an alarm", "expectNothing": true},
+  {"category": "ambiguous", "say": "remind me later", "expectNothing": true},
+  {"category": "ambiguous", "say": "open the app", "expectNothing": true},
+  {"category": "ambiguous", "say": "search the TV", "expectNothing": true},
+  {"category": "ambiguous", "say": "change it to green", "expectNothing": true},
+  {"category": "ambiguous", "say": "set brightness to 50 percent", "expectNothing": true},
+  {"category": "ambiguous", "say": "turn it up", "expectNothing": true},
+  {"category": "ambiguous", "say": "activate the scene", "expectNothing": true},
+  {"category": "ambiguous", "say": "can you switch off the", "expectNothing": true}
+]

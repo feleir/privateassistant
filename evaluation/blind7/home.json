@@ -1,0 +1,355 @@
+{
+  "_format": "HomeFile (EvalMain.kt): core HomeConfig + List<Device>. A hillside timber house overlooking the fjord in Bergen, Norway (metric, °C). Frozen blind evaluation set 7.",
+  "config": {
+    "defaultRoom": "Kitchen",
+    "locationName": "Bergen",
+    "latitude": 60.3913,
+    "longitude": 5.3221,
+    "usMeasures": false,
+    "tvApps": [
+      { "packageName": "com.netflix.ninja", "name": "Netflix", "lastUsedAt": 1764500800000 },
+      { "packageName": "com.google.android.youtube.tv", "name": "YouTube", "lastUsedAt": 1764500700000 },
+      { "packageName": "com.amazon.amazonvideo.livingroom", "name": "Prime Video", "lastUsedAt": 1764500600000 },
+      { "packageName": "com.disney.disneyplus", "name": "Disney+", "lastUsedAt": 1764500500000 },
+      { "packageName": "com.wbd.stream", "name": "HBO Max", "lastUsedAt": 1764500400000 },
+      { "packageName": "com.apple.atve.androidtv.appletv", "name": "Apple TV", "lastUsedAt": 1764500300000 },
+      { "packageName": "com.spotify.tv.android", "name": "Spotify", "lastUsedAt": 1764500200000 },
+      { "packageName": "com.mubi", "name": "MUBI", "lastUsedAt": 1764500100000 }
+    ]
+  },
+  "devices": [
+    {
+      "id": "casambi:unit:1",
+      "name": "Oven hood",
+      "kind": "LIGHT",
+      "room": "Kitchen",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:2",
+      "name": "Spice rack",
+      "kind": "LIGHT",
+      "room": "Kitchen",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": true, "level": 0.7, "colorTempK": 3000 }
+    },
+    {
+      "id": "casambi:unit:3",
+      "name": "Dining nook",
+      "kind": "LIGHT",
+      "room": "Kitchen",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": true, "level": 0.8, "colorTempK": 3000 }
+    },
+    {
+      "id": "casambi:unit:4",
+      "name": "Fireplace",
+      "kind": "LIGHT",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": true, "level": 0.6, "colorTempK": 2700 }
+    },
+    {
+      "id": "casambi:unit:5",
+      "name": "Media halo",
+      "kind": "LIGHT",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP", "COLOR"],
+      "state": { "on": true, "level": 0.5, "colorTempK": 2700 }
+    },
+    {
+      "id": "casambi:unit:6",
+      "name": "Sofa sconce",
+      "kind": "LIGHT",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": true, "level": 0.6, "colorTempK": 2700 }
+    },
+    {
+      "id": "casambi:unit:7",
+      "name": "Birch lamp",
+      "kind": "LIGHT",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:8",
+      "name": "Vinyl cabinet",
+      "kind": "LIGHT",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP", "COLOR"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:9",
+      "name": "Hanging basket",
+      "kind": "LIGHT",
+      "room": "Sunroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:10",
+      "name": "Wicker lamp",
+      "kind": "LIGHT",
+      "room": "Sunroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:11",
+      "name": "Glass wall",
+      "kind": "LIGHT",
+      "room": "Sunroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:12",
+      "name": "Key tray",
+      "kind": "LIGHT",
+      "room": "Vestibule",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": true, "level": 0.5 }
+    },
+    {
+      "id": "casambi:unit:13",
+      "name": "Shoe rack",
+      "kind": "LIGHT",
+      "room": "Vestibule",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:14",
+      "name": "Art rail",
+      "kind": "LIGHT",
+      "room": "Passage",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:15",
+      "name": "Gallery sconce",
+      "kind": "LIGHT",
+      "room": "Passage",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:16",
+      "name": "Window lamp",
+      "kind": "LIGHT",
+      "room": "Fjord bedroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:17",
+      "name": "Cedar sconce",
+      "kind": "LIGHT",
+      "room": "Fjord bedroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:18",
+      "name": "Hanger bar",
+      "kind": "LIGHT",
+      "room": "Fjord bedroom",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:19",
+      "name": "Moss lamp",
+      "kind": "LIGHT",
+      "room": "Pine bedroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:20",
+      "name": "Timber beam",
+      "kind": "LIGHT",
+      "room": "Pine bedroom",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:21",
+      "name": "Puffin lamp",
+      "kind": "LIGHT",
+      "room": "Nora's room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP", "COLOR"],
+      "state": { "on": true, "level": 0.2, "colorTempK": 2700 }
+    },
+    {
+      "id": "casambi:unit:22",
+      "name": "Fairy wire",
+      "kind": "LIGHT",
+      "room": "Nora's room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP", "COLOR"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:23",
+      "name": "Story corner",
+      "kind": "LIGHT",
+      "room": "Nora's room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:24",
+      "name": "Monitor bar",
+      "kind": "LIGHT",
+      "room": "Office",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": true, "level": 0.9, "colorTempK": 4000 }
+    },
+    {
+      "id": "casambi:unit:25",
+      "name": "Corkboard",
+      "kind": "LIGHT",
+      "room": "Office",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:26",
+      "name": "Washer tube",
+      "kind": "LIGHT",
+      "room": "Utility room",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:27",
+      "name": "Drying rack",
+      "kind": "LIGHT",
+      "room": "Utility room",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:28",
+      "name": "Pebble wall",
+      "kind": "LIGHT",
+      "room": "Wet room",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:29",
+      "name": "Rain head",
+      "kind": "LIGHT",
+      "room": "Wet room",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:30",
+      "name": "Ski rack",
+      "kind": "LIGHT",
+      "room": "Cellar",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:31",
+      "name": "Root shelf",
+      "kind": "LIGHT",
+      "room": "Cellar",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:32",
+      "name": "Bollards",
+      "kind": "LIGHT",
+      "room": "Carport",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:unit:33",
+      "name": "Charger bay",
+      "kind": "LIGHT",
+      "room": "Carport",
+      "capabilities": ["ON_OFF", "DIM"],
+      "state": { "on": false, "level": 0.0 }
+    },
+    {
+      "id": "casambi:group:1",
+      "name": "Screen bay",
+      "kind": "LIGHT_GROUP",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP", "COLOR"],
+      "memberIds": ["casambi:unit:5", "casambi:unit:8"]
+    },
+    {
+      "id": "casambi:group:2",
+      "name": "Fireside",
+      "kind": "LIGHT_GROUP",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "memberIds": ["casambi:unit:4", "casambi:unit:6", "casambi:unit:7"]
+    },
+    {
+      "id": "casambi:group:3",
+      "name": "Sleeping wing",
+      "kind": "LIGHT_GROUP",
+      "capabilities": ["ON_OFF", "DIM", "COLOR_TEMP"],
+      "memberIds": [
+        "casambi:unit:16", "casambi:unit:17", "casambi:unit:18",
+        "casambi:unit:19", "casambi:unit:20",
+        "casambi:unit:21", "casambi:unit:22", "casambi:unit:23"
+      ]
+    },
+    {
+      "id": "casambi:scene:1",
+      "name": "Hygge",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "casambi:scene:2",
+      "name": "Aurora",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "casambi:scene:3",
+      "name": "Board games",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "casambi:scene:4",
+      "name": "Reading hour",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "casambi:scene:5",
+      "name": "Brunch",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "casambi:scene:6",
+      "name": "Starlight",
+      "kind": "SCENE",
+      "capabilities": ["ACTIVATE"]
+    },
+    {
+      "id": "androidtv:hearth",
+      "name": "Hearth room TV",
+      "kind": "TV",
+      "room": "Hearth room",
+      "capabilities": ["ON_OFF", "MEDIA_REMOTE", "VOLUME", "APP_LAUNCH", "TEXT_INPUT"],
+      "state": { "on": true, "muted": false, "volume": 0.3, "currentApp": "HBO Max" }
+    }
+  ]
+}
