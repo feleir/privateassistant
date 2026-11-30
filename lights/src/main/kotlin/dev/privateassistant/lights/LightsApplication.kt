@@ -9,6 +9,7 @@ import dev.privateassistant.lights.casambi.LightsStore
 import dev.privateassistant.lights.casambi.PhoneBleTransport
 import dev.privateassistant.lights.casambi.PhoneCasambiManager
 import dev.privateassistant.lights.casambi.RealCasambiSession
+import dev.privateassistant.lights.qs.QuickTilesUpdater
 import dev.privateassistant.lights.widget.CasambiLightsWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ class LightsApplication : Application() {
             onStateChanged = {
                 runCatching { CasambiLightsWidget.requestUpdate(this) }
                     .onFailure { Log.w(TAG, "Widget refresh failed (${it.javaClass.simpleName})") }
+                QuickTilesUpdater.requestAllUpdates(this)
             },
         )
     }
