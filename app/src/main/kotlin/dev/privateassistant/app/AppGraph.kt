@@ -90,6 +90,7 @@ import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.WhatToWatchTool
 import dev.privateassistant.core.i18n.Languages
 import dev.privateassistant.core.i18n.Replies
 import dev.privateassistant.core.i18n.Say
@@ -306,9 +307,10 @@ class AppGraph(context: Context, private val options: GraphOptions) {
             // FunctionGemma learned the first two in data v3 and food_safety in data v5 (first shipped in v6), so the short
             // prompt, which names no tools, does not list them. All three only answer: they change nothing in the home.
         ) + timeAndLists.tools + KitchenTools.all { settings.value.home.measurement } + listOf(
-            // Search on the TV (YouTube, or What to watch when switched on) and what the TV is doing (docs/TV.md).
-            // FunctionGemma is given them only from a file trained on data v7 ([commandTierTools]).
+            // Search on the TV (YouTube, or What to watch when switched on), what the TV is doing (data v7), and
+            // browsing popular/new streaming picks (data v8; docs/TV.md).
             SearchTvTool(home, catalogue = watchVoice::searchFromTool), TvStatusTool(home),
+            WhatToWatchTool(home, browse = watchVoice::browseFromTool),
         ),
     )
 

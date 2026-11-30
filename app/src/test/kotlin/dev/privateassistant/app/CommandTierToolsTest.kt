@@ -6,7 +6,9 @@ import dev.privateassistant.app.models.ModelCatalog
 import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.ToolSpec
 import dev.privateassistant.core.TvStatusTool
+import dev.privateassistant.core.WhatToWatchTool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +40,8 @@ class CommandTierToolsTest {
 
         val names = given.last().map { it.name }.toSet()
         assertTrue("v7 was given $names", names.containsAll(newTools))
-        assertEquals(graph.tools.specs.map { it.name }, given.last().map { it.name })
+        assertFalse("v7 must not see v8's tool", WhatToWatchTool.NAME in names)
+        assertEquals(graph.tools.specsFor(7).map { it.name }, given.last().map { it.name })
+        assertTrue(WhatToWatchTool.NAME in graph.tools.specsFor(8).map { it.name })
     }
 }

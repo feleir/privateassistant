@@ -191,6 +191,18 @@ object Say {
 
         /** Voice choice cancelled ("no", "cancel"). */
         val cancelled = key("cancelled")
+
+        /** Voice browse: popular titles in [country] ([titles] numbered 1..3). */
+        val popular = key<String, String>("popular", "country", "titles")
+
+        /** Voice browse: new streaming releases ([titles] numbered 1..3). */
+        val newReleases = key<String>("new_releases", "titles")
+
+        /** Voice browse: new releases on [app] ([titles] numbered 1..3). */
+        val newOnApp = key<String, String>("new_on_app", "app", "titles")
+
+        /** Voice browse: no recent releases on [app] in the kept list. */
+        val noneNewOnApp = key<String>("none_new_on_app", "app")
     }
 
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */

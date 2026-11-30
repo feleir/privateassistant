@@ -87,6 +87,47 @@ class WatchVoice(
     }
 
     /**
+     * Called by `WhatToWatchTool` ("what's new on Netflix?", "what's popular to watch?"): fetches top picks, shows up
+     * to [WatchVoiceChoice.MAX_TITLES] numbered cards on the tablet and reads the first three aloud.
+     */
+    suspend fun browseFromTool(show: String?, wantedApp: String?): ToolResult {
+        val top = watch.top()
+        val picks = top.picks ?: return ToolResult(false, (top.problem ?: dev.privateassistant.core.watch.WatchProblem.UNREACHABLE).said())
+        if (picks.isEmpty) return ToolResult(false, (top.problem ?: dev.privateassistant.core.watch.WatchProblem.UNREACHABLE).said())
+
+        val focusNew = show == "new" || (show != "popular" && !wantedApp.isNullOrBlank())
+        if (focusNew) {
+            val filtered = if (!wantedApp.isNullOrBlank()) {
+                val want = WatchVoiceChoice.norm(wantedApp)
+                picks.released.filter { p ->
+                    val svc = p.service?.let(WatchVoiceChoice::norm) ?: return@filter false
+                    svc == want || svc.replace("+", " plus").trim() == want || svc.replace("+", "").trim() == want ||
+                        (want.length >= 4 && svc.split(' ').any { it == want })
+                }
+            } else {
+                picks.released
+            }
+            if (!wantedApp.isNullOrBlank() && filtered.isEmpty()) {
+                return ToolResult(false, Say.Watch.noneNewOnApp(wantedApp))
+            }
+            val titles = filtered.map { it.title }.take(WatchVoiceChoice.MAX_TITLES)
+            if (titles.isEmpty()) return ToolResult(false, Say.Watch.unreachable())
+            show(WatchChoiceState.Titles(wantedApp ?: "new", titles, wantedApp, clock()))
+            val spoken = WatchVoiceChoice.numberedTitles(titles)
+            val msg = if (!wantedApp.isNullOrBlank()) Say.Watch.newOnApp(wantedApp, spoken) else Say.Watch.newReleases(spoken)
+            return ToolResult(true, msg)
+        }
+
+        val combined = when (show) {
+            "popular" -> picks.popular.map { it.title }
+            else -> (picks.popular.take(3) + picks.released.take(3)).map { it.title }.distinctBy { it.id }
+        }.take(WatchVoiceChoice.MAX_TITLES)
+        if (combined.isEmpty()) return ToolResult(false, Say.Watch.unreachable())
+        show(WatchChoiceState.Titles(show ?: "popular", combined, wantedApp, clock()))
+        return ToolResult(true, Say.Watch.popular(countryName(watch.country), WatchVoiceChoice.numberedTitles(combined)))
+    }
+
+    /**
      * Tries to resolve [utterance] against the active choices before the models run. Returns an [AssistantReply] when
      * handled, or null when [utterance] is not a choice (the caller then passes it to the assistant).
      */

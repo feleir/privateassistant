@@ -85,14 +85,15 @@ object WatchVoiceChoice {
     }
 
     /** Spoken summary of up to [MAX_SPOKEN_TITLES] numbered titles ("I found 4 matches: 1, Dune from 2021; …"). */
-    fun describeTitles(titles: List<WatchTitle>): String {
-        val shown = titles.take(MAX_SPOKEN_TITLES)
-        val items = shown.mapIndexed { i, t ->
+    fun describeTitles(titles: List<WatchTitle>): String =
+        Say.Watch.foundTitles(titles.size, numberedTitles(titles))
+
+    /** Numbered list of up to [MAX_SPOKEN_TITLES] titles ("1, Dune from 2021; 2, Dune: Part Two from 2024"). */
+    fun numberedTitles(titles: List<WatchTitle>): String =
+        titles.take(MAX_SPOKEN_TITLES).mapIndexed { i, t ->
             val n = i + 1
             if (t.year != null) Say.Watch.titleItemYear(n, t.name, t.year) else Say.Watch.titleItem(n, t.name)
-        }
-        return Say.Watch.foundTitles(titles.size, items.joinToString("; "))
-    }
+        }.joinToString("; ")
 
     /**
      * Spoken summary for [title]'s [options] in [countryName], and the single [WatchOption] that "yes" / "play it"
@@ -295,7 +296,7 @@ object WatchVoiceChoice {
     }
 
     /** Lower-case, accents folded, keeping letters, digits and `+` (for Disney+, Apple TV+). */
-    internal fun norm(text: String): String =
+    fun norm(text: String): String =
         Text.fold(text).replace(Regex("[^\\p{L}\\p{N}+]+"), " ").replace(Regex("\\s+"), " ").trim()
 
     private fun joinAnd(items: List<String>): String = when (items.size) {

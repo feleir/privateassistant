@@ -494,3 +494,40 @@ class TvStatusTool(private val home: Home) : Tool {
         const val NAME = "tv_status"
     }
 }
+
+/**
+ * "What's new on Netflix?", "What's popular to watch?", "Recommend something to watch" (docs/TV.md, "What to watch"):
+ * opens Watchmode's popular titles or recent streaming releases as numbered cards on the tablet so the household can
+ * pick one by voice or touch. First taught to FunctionGemma in data v8 ([FIRST_COMMAND_DATA]); older files never see it.
+ */
+class WhatToWatchTool(
+    private val home: Home,
+    private val browse: (suspend (show: String?, app: String?) -> ToolResult)? = null,
+) : Tool {
+    override val spec = ToolSpec(
+        NAME,
+        "Show popular films and series or new streaming releases on the tablet so the user can pick something to watch on the TV.",
+        schema {
+            string("show", "What to show: \"popular\" for popular titles, \"new\" for new streaming releases, or \"both\".", enum = listOf("popular", "new", "both"))
+            string("app", "Optional streaming service or TV app name to focus on, e.g. Netflix or Disney+.")
+        },
+        firstCommandData = FIRST_COMMAND_DATA,
+    )
+
+    override suspend fun invoke(args: JsonObject): ToolResult {
+        EntityResolver(home.config.value).resolveTv(null, home.devices.value)
+            ?: return ToolResult(false, Say.Tv.none(), notApplicable = true)
+        val show = args.str("show")?.lowercase()?.takeIf { it in setOf("popular", "new", "both") }
+        val app = args.str("app")?.trim()?.takeIf { it.isNotEmpty() }
+            ?.takeUnless { EntityResolver(home.config.value).isTvPhrase(it) }
+        val handler = browse ?: return ToolResult(false, Say.Watch.off())
+        return handler(show, app)
+    }
+
+    companion object {
+        const val NAME = "what_to_watch"
+
+        /** The FunctionGemma training data that first teaches it ([ToolSpec.firstCommandData]). */
+        const val FIRST_COMMAND_DATA = 8
+    }
+}

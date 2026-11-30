@@ -94,6 +94,8 @@ class WatchVoiceTest {
                 "/autocomplete-search/" in url && "search_value=bear" in url -> fixture("autocomplete-the-bear.json")
                 "/autocomplete-search/" in url -> fixture("autocomplete-the-bear.json")
                 "/title/9000001/sources/" in url -> fixture("sources-the-bear-ch.json")
+                "/list-titles/" in url -> fixture("list-titles-popular-ch.json")
+                "/releases/" in url -> fixture("releases.json")
                 else -> throw HttpStatusException(404, "api.watchmode.com")
             }
         }
@@ -193,5 +195,19 @@ class WatchVoiceTest {
         compose.onNodeWithText("Disney+").assertIsDisplayed()
         compose.onNodeWithText("Play on TV").assertIsDisplayed()
         compose.onNodeWithText("Data from Watchmode").assertExists()
+    }
+
+    @Test
+    fun whatToWatchBrowseShowsPopularAndNewOnApp() = runBlocking {
+        setup()
+        val pop = graph.tools.invoke(ToolCall(dev.privateassistant.core.WhatToWatchTool.NAME, jsonArgs("show" to "popular")))
+        assertTrue(pop.message, pop.ok)
+        assertTrue(pop.message, pop.message.startsWith("Popular in "))
+        assertTrue(graph.watchVoice.session.value is WatchChoiceState.Titles)
+
+        val newNetflix = graph.tools.invoke(ToolCall(dev.privateassistant.core.WhatToWatchTool.NAME, jsonArgs("show" to "new", "app" to "Netflix")))
+        assertTrue(newNetflix.message, newNetflix.ok)
+        assertTrue(newNetflix.message, newNetflix.message.startsWith("New on Netflix:"))
+        assertTrue(graph.watchVoice.session.value is WatchChoiceState.Titles)
     }
 }

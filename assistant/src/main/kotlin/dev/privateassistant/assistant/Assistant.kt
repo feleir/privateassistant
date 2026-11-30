@@ -27,6 +27,7 @@ import dev.privateassistant.core.ToolCall
 import dev.privateassistant.core.ToolRegistry
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvTool
+import dev.privateassistant.core.WhatToWatchTool
 import dev.privateassistant.core.i18n.Prompts
 import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.jsonArgs
@@ -592,8 +593,8 @@ class Assistant(
             TimerTool.NAME, AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME,
             // Their sentences are the whole answer, from fixed tables.
             ConvertUnitsTool.NAME, CookingTimeTool.NAME, FoodSafetyTool.NAME,
-            // "Searching YouTube for The Bear.": what was done, in full; the results are on the TV's screen.
-            SearchTvTool.NAME,
+            // "Searching YouTube for The Bear." or What to watch numbered results on the tablet.
+            SearchTvTool.NAME, WhatToWatchTool.NAME,
         )
 
         /** What a request the command model could not place gets when no language model can take it. */

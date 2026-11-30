@@ -42,6 +42,7 @@ import dev.privateassistant.core.TvStatusTool
 import dev.privateassistant.core.TvTool
 import dev.privateassistant.core.WeatherProvider
 import dev.privateassistant.core.WeatherTool
+import dev.privateassistant.core.WhatToWatchTool
 import dev.privateassistant.core.num
 import dev.privateassistant.core.str
 import kotlinx.coroutines.CoroutineScope
@@ -186,6 +187,8 @@ class EvalRunner(
                     LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home),
                     // Data v7's TV search, judged by what reaches the TV: YouTube's results link, or nothing for another app.
                     SearchTvTool(home),
+                    // Data v8's browse tool: recorded like an information lookup, touches nothing on the TV.
+                    stub(WhatToWatchTool(home), "Popular titles shown."),
                     stub(StatusTool(home), "The kitchen lights are on."),
                     // A lookup like home_status: recorded, and the real tool's sentence (it sends nothing to the TV).
                     recorded(TvStatusTool(home)),
@@ -383,7 +386,7 @@ class EvalRunner(
         private val AGENDA_TOOLS = setOf(AlarmTool.NAME, ReminderTool.NAME, ListTool.NAME)
         private val KITCHEN_TOOLS = setOf("convert_units", "cooking_time", "food_safety")
         private val TV_TOOLS = setOf(TvTool.NAME, TvAppTool.NAME, SearchTvTool.NAME)
-        private val INFO_TOOLS = setOf("home_status", TvStatusTool.NAME, "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
+        private val INFO_TOOLS = setOf("home_status", TvStatusTool.NAME, WhatToWatchTool.NAME, "get_time", "get_weather", "get_news") + SCHEDULING_TOOLS + KITCHEN_TOOLS
 
         /** The kitchen tools with the default Units (metric), deterministic and offline. */
         private val kitchen: List<Tool> = KitchenTools.all()
