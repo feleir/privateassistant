@@ -30,7 +30,8 @@ class CasambiLightsWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val snapshot = readSnapshot(context)
         for (widgetId in appWidgetIds) {
-            appWidgetManager.updateAppWidget(widgetId, buildRemoteViews(context, snapshot))
+            val options = appWidgetManager.getAppWidgetOptions(widgetId)
+            appWidgetManager.updateAppWidget(widgetId, buildRemoteViews(context, snapshot, options))
         }
     }
 
@@ -41,7 +42,7 @@ class CasambiLightsWidget : AppWidgetProvider() {
         newOptions: Bundle,
     ) {
         val snapshot = readSnapshot(context)
-        appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, snapshot))
+        appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, snapshot, newOptions))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -100,6 +101,8 @@ class CasambiLightsWidget : AppWidgetProvider() {
         const val ACTION_ALL_OFF = "dev.privateassistant.lights.widget.ALL_OFF"
         const val ACTION_TRIGGER_ITEM = "dev.privateassistant.lights.widget.TRIGGER_ITEM"
         const val EXTRA_ITEM_ID = "item_id"
+        private const val TWO_ROW_MIN_DP = 110
+        private const val HEADER_MIN_DP = 175
 
         private data class TileSlot(
             val containerId: Int,
@@ -124,13 +127,23 @@ class CasambiLightsWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val app = context.applicationContext as? LightsApplication
             val snapshot = app?.manager?.snapshot?.value ?: LightsSnapshot()
-            val views = buildRemoteViews(context, snapshot)
             for (id in ids) {
-                appWidgetManager.updateAppWidget(id, views)
+                val options = appWidgetManager.getAppWidgetOptions(id)
+                appWidgetManager.updateAppWidget(id, buildRemoteViews(context, snapshot, options))
             }
         }
 
-        fun buildRemoteViews(context: Context, snapshot: LightsSnapshot): RemoteViews {
+        /**
+         * Builds the widget layout adapted to its launcher height:
+         * - 1 launcher row (`minHeightDp` in 1..109): 3 tiles in a single row (no header) so tiles stay crisp and unstretched.
+         * - 2 launcher rows (`minHeightDp` in 110..174): 6 tiles in 2 rows of 3 (no header).
+         * - 3+ rows (or unspecified height): header with network name + All Off, plus up to 6 tiles in 2 rows.
+         */
+        fun buildRemoteViews(
+            context: Context,
+            snapshot: LightsSnapshot,
+            options: Bundle? = null,
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_lights)
             val openAppIntent = PendingIntent.getActivity(
                 context,
@@ -148,8 +161,14 @@ class CasambiLightsWidget : AppWidgetProvider() {
                 return views
             }
 
+            val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            val singleRow = minHeightDp in 1 until TWO_ROW_MIN_DP
+            val showHeader = minHeightDp == 0 || minHeightDp >= HEADER_MIN_DP
+            val maxTiles = if (singleRow) 3 else SLOTS.size
+
             views.setViewVisibility(R.id.widget_empty_state, View.GONE)
             views.setViewVisibility(R.id.widget_content, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_header, if (showHeader) View.VISIBLE else View.GONE)
             views.setTextViewText(
                 R.id.widget_title,
                 snapshot.networkName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.app_name),
@@ -164,9 +183,9 @@ class CasambiLightsWidget : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_all_off, allOffIntent)
 
-            val tiles = WidgetItemSelector.select(snapshot, SLOTS.size)
+            val tiles = WidgetItemSelector.select(snapshot, maxTiles)
             views.setViewVisibility(R.id.widget_row_0, if (tiles.isNotEmpty()) View.VISIBLE else View.GONE)
-            views.setViewVisibility(R.id.widget_row_1, if (tiles.size > 3) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_row_1, if (!singleRow && tiles.size > 3) View.VISIBLE else View.GONE)
 
             val primaryColor = context.getColor(R.color.widget_text_primary)
             val secondaryColor = context.getColor(R.color.widget_text_secondary)

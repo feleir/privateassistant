@@ -129,4 +129,36 @@ class WidgetStateTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun widgetAdaptsBetweenOneRowThreeTilesAndTwoRowsSixTiles() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val snap = richSnapshot()
+
+        // 1 launcher row (~60dp): 3 tiles, compact (no header, row 1 hidden)
+        val oneRowOpts = android.os.Bundle().apply {
+            putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 60)
+        }
+        val oneRow = CasambiLightsWidget.buildRemoteViews(ctx, snap, oneRowOpts).apply(ctx, FrameLayout(ctx))
+        assertEquals(View.GONE, oneRow.findViewById<View>(R.id.widget_header).visibility)
+        assertEquals(View.VISIBLE, oneRow.findViewById<View>(R.id.widget_row_0).visibility)
+        assertEquals(View.GONE, oneRow.findViewById<View>(R.id.widget_row_1).visibility)
+
+        // 2 launcher rows (~130dp): 6 tiles in 2 rows of 3, no header
+        val twoRowOpts = android.os.Bundle().apply {
+            putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 130)
+        }
+        val twoRow = CasambiLightsWidget.buildRemoteViews(ctx, snap, twoRowOpts).apply(ctx, FrameLayout(ctx))
+        assertEquals(View.GONE, twoRow.findViewById<View>(R.id.widget_header).visibility)
+        assertEquals(View.VISIBLE, twoRow.findViewById<View>(R.id.widget_row_0).visibility)
+        assertEquals(View.VISIBLE, twoRow.findViewById<View>(R.id.widget_row_1).visibility)
+
+        // 3+ launcher rows (~200dp): header + 6 tiles
+        val tallOpts = android.os.Bundle().apply {
+            putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 200)
+        }
+        val tall = CasambiLightsWidget.buildRemoteViews(ctx, snap, tallOpts).apply(ctx, FrameLayout(ctx))
+        assertEquals(View.VISIBLE, tall.findViewById<View>(R.id.widget_header).visibility)
+        assertEquals(View.VISIBLE, tall.findViewById<View>(R.id.widget_row_1).visibility)
+    }
 }
