@@ -18,13 +18,13 @@ predate the words and changing them would break installed files, saved settings 
 | **Pack models** | The models one language pack names in its `pack.properties` (`models.<role>`: wake word, recognisers, voices, command tier, talker), with the voice detection every language shares ([ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) §2.4) | `PackModels` (`AppGraph.packModels`), `ModelRole` |
 | **Language model** | In the request log and `AssistantReply.Source`: the command tier. `Source.LANGUAGE_MODEL` ("language model") means it was asked, whatever came of it; the log line names it, `Request: language model (FunctionGemma), …`, from the one-value `AssistantLanguageModel.Tier` (kept for that line and `LanguageTiersTest`). On screen: "Fast language model" on the Downloads page is the command tier's file; Settings → Advanced → "Language model" holds the veto and the talker switch; in "Check the assistant", "With the language model" and "Skip the command model" mean the command tier | `AssistantLanguageModel` (the command tier as the assistant uses it), `Source.LANGUAGE_MODEL`, `Tier.COMMAND` |
 
-## Current (29 November 2026)
+## Current (30 November 2026)
 
 | Tier | Model | File, pinned | Runtime | Measured on the tablet |
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
-| Command tier | **FunctionGemma 270M v7** (our fine-tune, data v7) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
-| Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.77 s**; lookups' first word **1.15–1.16 s** |
+| Command tier | **FunctionGemma 270M v7** (our fine-tune, data v7) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | **60 / 60 right**, **0.5 s** median (load 0.2 s, first reply 0.6 s; 422–424 read / 35 tok/s write; +0.2 GB RSS) |
+| Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.77–1.91 s** (118/125 pass); lookups first word **1.15–1.17 s** |
 
 - **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
   blind set 5 and on blind sets 2–4 combined ("FunctionGemma data v6" below). Its speed and memory on the tablet are
@@ -36,9 +36,9 @@ predate the words and changing them would break installed files, saved settings 
   6 of 9 status questions) and every data v7 dev kind, but made more wrong actions than v6 on blind set 6 (9.3 vs 8.7,
   within noise) and on blind sets 2–5 combined (45.7 vs 42.3; 35.7 vs 34.0 without blind set 5's bedtime cases, which the
   owner counts as right). The owner chose v7 for its right answers and the TV tools ("FunctionGemma data v7" below).
-  `ModelCatalog.COMMAND_TIER.commandData = 7` gives it `search_tv` and `tv_status`. Its speed and memory on the tablet
-  are still to be measured. Command model iteration 14 did not ship ([NLU.md](NLU.md)), so "what's on the TV" still
-  goes to the lists until a later iteration.
+  `ModelCatalog.COMMAND_TIER.commandData = 7` gives it `search_tv` and `tv_status`. Measured on the tablet on
+  30 November: 60 / 60 right, 0.5 s median both alone and beside the talker ([MEMORY.md](MEMORY.md) §7). Command model
+  iteration 14 did not ship ([NLU.md](NLU.md)), so "what's on the TV" still goes to the lists until a later iteration.
 - **Blind set 6** has been used once (29 November), set 5 twice. Sets 1–4 have been used for several decisions each.
 - Both model files are published on Hugging Face (29 November 2026) and downloaded by the app from the commit of the
   upload, checked against their SHA-256 and size ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md), "After the upload"):
@@ -229,25 +229,18 @@ FunctionGemma file through the app's own engine, with `touch()` and a rename; or
 |---|---|---|
 | Command model | median 38 ms (whole stack, 60 built-in cases, all handled by it) | 28 November |
 | Command model, alone | load 0.5 s; first sentence 367 ms, then median 31.5 ms, 90th percentile 49 ms | 24 November |
-| FunctionGemma v4 alone, 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth over 0.6 s; load 0.5 s, 1.1 s to the first reply; reads 418 and writes 35 tokens/s; process RSS 653 MB → 1,887 MB (peak 1,932 MB); thermal status 0 | 28 November |
+| FunctionGemma v7 alone (`-e talker off`), 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth > 0.6 s; load 0.2 s, 0.6 s to the first reply; reads 422 and writes 35.2 tokens/s; RSS 1,465 → 1,677 MB (anon 1,034 → 1,084 MB); thermal status 0 | 30 November ([MEMORY.md](MEMORY.md) §7) |
+| FunctionGemma v7 beside talker (`-e talker on`), 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth > 0.5 s; load 0.2 s, 0.6 s to the first reply; reads 424 and writes 35.7 tokens/s; RSS 2,227 → 2,433 MB (PSS 2,047 → 2,258 MB); thermal status 0 | 30 November ([MEMORY.md](MEMORY.md) §7) |
+| FunctionGemma v4 alone, 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth over 0.6 s; load 0.5 s, 1.1 s to the first reply; reads 418 and writes 35 tokens/s; process RSS 653 MB → 1,887 MB (peak 1,932 MB, included talker loading in background); thermal status 0 | 28 November |
 | Piper voice | load 2.2 s once; 0.3–0.85 s per reply (0.2–0.35× real time, 0.27× typical) | 24 November |
-| Talker (`talker-v2`, shipped config) | replies median 1.09 s, p90 1.77 s (118/125 pass); lookups first word 1.15–1.16 s, whole answer 1.45–1.48 s; +757 MB anon/RSS, load 1.3 s | 28 November ([MEMORY.md](MEMORY.md) §6, [TALKER.md](TALKER.md)) |
+| Talker (`talker-v2`, shipped config) | replies median 1.09–1.16 s, p90 1.77–1.91 s (118/125 pass); lookups first word 1.15–1.17 s, whole answer 1.45–1.49 s; +757 MB anon/RSS, load 1.3 s | 28 & 30 November ([MEMORY.md](MEMORY.md) §6–7, [TALKER.md](TALKER.md)) |
 
 ## Next
 
-- **fg-v6 on the tablet:** installed 29 Nov and loads at start; its speed (`DeviceBenchmark`, as for v4) is still to be scheduled. The file has v4's
-  size and layout, so v4's 0.5 s median is the expectation.
-- **Data v8** (not started): data v7 ("FunctionGemma data v7" below) with what keeps its wrong actions at fg-v6's on the
-  older blind sets, read from the readable sets and the dev splits only; command model iteration 14 again, from variant b
-  ([NLU.md](NLU.md)), without losing "dim the lamp". A new blind set before its scores, since sets 5 and 6 have now been
-  used to decide. Uploading a v7 file is not needed until one ships.
-- **Data v7 (done, not shipped)** (fg-v6's mistakes on the readable sets, "FunctionGemma data v6" below): greetings in a home without
-  the routine sometimes run another routine; refused wishes with a colour word ("she'd like the bedroom a warmer
-  white but it's fine as it is") as remarks; "undo" with nothing before it is never a TV key. Also the two TV tools
-  built for it (docs/TV.md, "Search on the TV, and what's on it"): `search_tv query=… app=…` ("search Netflix for the
-  bear", app names from `TvAppCatalog.spokenNames`, near misses that stay `open_tv_app` or `control_tv`) and `tv_status`
-  ("what's on the TV", "what's playing", against `home_status` for the lights). They are in the app's registry with
-  `firstCommandData = 7`; a v7 file turns them on with `commandData = 7` in `ModelCatalog.COMMAND_TIER`. The llmeval
+- **Data v8** (in progress): extends data v7 with the `what_to_watch` browse tool (`firstCommandData = 8`), natural
+  What-to-watch streaming phrasings for `search_tv` ("where can I watch …", "is … on Netflix"), and dev-split fixes to
+  reduce wrong actions on older blind sets; paired with command model iteration 14 again (fixing the three TV/search
+  misroutes without losing "dim the lamp"). Scored against a fresh frozen blind set 7.
   sandbox's registry needs them added to train and score them.
 - **Decided by the owner (29 Nov): a goodnight runs the matching routine.** When the home has a routine that matches
   (Goodnight, Good morning), a greeting runs it, as the data and the built-in cases already teach. Blind set 5's 14
@@ -675,9 +668,9 @@ front (not shipped), built-in 605 / 0 and 618 / 0, blind set 6 206 / 8 and 229 /
 more than the noise and still 35.7 against 34.0 with blind set 5's bedtime cases left out. Built-in wrong actions pass
 (0.3 against 0.7).
 
-**Decision: fg-v7 is not shipped; fg-v6 stays pinned** (`commandData = 6`, so `search_tv` and `tv_status` stay hidden
-from the command tier). v7 answers the TV tools and more of every set, and acts wrongly a few times more on the older
-blind sets, mostly on blind set 5 (22.7 against 19.0) and blind set 2 (6.7 against 6.0). No blind failure was opened.
+**Decision:** fg-v7 initially failed bar (b) (a few more wrong actions on blind sets 2–5, mostly blind set 5), **and
+was then shipped by the owner's decision (29 November)** for its higher accuracy across built-in and blind set 6 and
+the live `search_tv` / `tv_status` tools (`ModelCatalog.COMMAND_TIER.commandData = 7`). No blind failure was opened.
 
 ### Replacing Gemma 4: resident models (26 November)
 

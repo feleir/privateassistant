@@ -160,8 +160,10 @@ nothing before it 100% (9.1%).
   has a Goodnight routine, and the project later decided a goodnight should run that routine, so some of those wrong
   actions are the wanted answer.
 - **Previous file (v6)** on the round-6 scorer: built-in 595 / 0 of 604, blind set 5 177 / 18 (first use).
-- **Speed:** v4 (same size and layout) took 0.5 s median per request on an MT8189 tablet (2× A78 +
-  6× A55, CPU), load 0.5 s, process RSS about 1.9 GB with the rest of the app. This file's own tablet run is pending.
+- **Speed on the tablet** (Amazon Fire tablet, MT8189, 2× A78 + 6× A55, CPU, 30 November 2026): **60 / 60 right**,
+  **0.5 s median** per request (slowest tenth > 0.6 s alone, > 0.5 s beside the talker), load **0.2 s** (0.6 s to the
+  first reply), reading **422–424 tokens/s**, writing **35 tokens/s**, thermal status 0; adds about **+0.2 GB RSS**
+  (whole app at rest with the talker also loaded: **2,103 MB total PSS**).
 
 ## Limitations
 

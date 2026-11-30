@@ -6,11 +6,12 @@ llama.cpp). Results and decisions are in [docs/MODEL-PLAN.md](../docs/MODEL-PLAN
 [docs/TALKER.md](../docs/TALKER.md). No weights or generated data are committed; everything below writes under
 `~/.cache/privateassistant-finetune/`.
 
-## Current (29 November 2026)
+## Current (30 November 2026)
 
-- **FunctionGemma v6** is pinned (`ca91e617…c513`, int8): data v6, round 6's commands below. It replaced v4
-  (`bc604ded…0826`); v5 was trained and not shipped; v6's int4 file did not clear the bar. v7 (data v7, `search_tv` and
-  `tv_status`, round 6's recipe) was trained on 29 November and not shipped (docs/MODEL-PLAN.md, "FunctionGemma data v7").
+- **FunctionGemma v7** is pinned (`3b6070a6…7e40`, int8, `commandData = 7`): data v7 (`search_tv` and `tv_status`,
+  round 6's recipe), shipped by the owner's decision on 29 November and benchmarked on the tablet on 30 November
+  (60/60 right, 0.5 s median). It replaced v6 (`ca91e617…c513`), which replaced v4 (`bc604ded…0826`); v5 and v6's
+  int4 file were trained and not shipped ([docs/MODEL-PLAN.md](../docs/MODEL-PLAN.md), "FunctionGemma data v7").
 - **The talker** is `talker-v2.gguf` (`6ebaac3f…920b`): round 2 of the commands under "The talker".
 - Both are published on Hugging Face (`Feleir/privateassistant-functiongemma-home`,
   `Feleir/privateassistant-talker-qwen3-0.6b-gguf`; the BERT command model, which stays in the APK, as
@@ -153,8 +154,8 @@ measured on the M2:
 | v3 (27 Nov) | v3 | 24,000, 750 | 9.7 s | 2 h 2 min | 3.3–4.6 GB, 10.3 GB | batch 2 × 16, `--bucket 32`, watermark 0.8 |
 | v4 (27 Nov) | v4 | 24,000, 750 | 17.8 s | 3 h 42 min | 3.5–4.5 GB, 10.1 GB | shared Mac; pinned until 29 Nov |
 | v5 (28 Nov) | v5 | 24,000, 750 | 13.1 s | 2 h 44 min | 4.2–4.4 GB, 10.2 GB | not shipped |
-| v6 (29 Nov) | v6 | 24,000, 750 | 10.2 s | 2 h 7 min | 3.9–4.5 GB, 10.4 GB | **pinned** (int8, `ca91e617…c513`); int4 + KV 512 file 160.8 MB, not shipped |
-| v7 (29 Nov) | v7 | 24,000, 750 | 10.3 s | 2 h 8 min | 3.7–5.5 GB, 10.4 GB | not shipped (int8, `3b6070a6…7e40`): more wrong actions on blind sets 2–6 |
+| v6 (29 Nov) | v6 | 24,000, 750 | 10.2 s | 2 h 7 min | 3.9–4.5 GB, 10.4 GB | int8 (`ca91e617…c513`), replaced by v7; int4 + KV 512 file 160.8 MB, not shipped |
+| v7 (29 Nov) | v7 | 24,000, 750 | 10.3 s | 2 h 8 min | 3.7–5.5 GB, 10.4 GB | **pinned** (int8, `3b6070a6…7e40`, `commandData = 7`): shipped by owner's decision for `search_tv` and `tv_status` |
 
 The data versions held out the built-in cases and every blind set that existed: sets 1–2 for v2, 1–3 from v3, and
 the TV-names set from v5, all five from v6. Blind set 4 did not exist when v5's data was made. From v6 a held-out
