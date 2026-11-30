@@ -117,7 +117,7 @@ kitchen-tablet questions with saved Wikipedia texts, 9 of which the text answers
 | Fixture: answerable questions right, of 9 (bar: at least 8) | 4.0 | 8.7 | **8.7** |
 | Fixture: answers spoken where the text doesn't answer, of 31 (bar: at most 1) | 1.0 | 3.0 | **0.3** |
 | 604 dev lookups: answered of 234 / declined correctly of 370 / wrong answers spoken | – | 215 / 342 / 27 | 207 / 356 / **14** |
-| Tablet (MT8189, 2 threads): reply 90th percentile / lookup first word | 1.64 s / 1.16 s | – | **1.82 s / 1.14 s** |
+| Tablet (MT8189, 2 threads, shipped config: context 1,024, mmap): reply 90th percentile / lookup first word | 1.64 s / 1.16 s | – | **1.77 s / 1.15–1.16 s** |
 
 **The smaller files**, same harness: Q4_K_M 122 replies, 9.0 right, 1.0 spoken on the 31, 217 / 14 on dev; Q5_K_M 121,
 9.0, 0.7, 212 / 14. Both are as good as Q8_0 on the Mac, but on the tablet they read the request more slowly (lookup

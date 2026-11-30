@@ -2,7 +2,7 @@
 license: apache-2.0
 language:
   - en
-pretty_name: PrivateAssistant home commands (FunctionGemma data v6)
+pretty_name: PrivateAssistant home commands (FunctionGemma data v7)
 size_categories:
   - 10K<n<100K
 task_categories:
@@ -16,17 +16,17 @@ configs:
   - config_name: default
     data_files:
       - split: train
-        path: compact6-train.jsonl
+        path: compact7-train.jsonl
       - split: validation
-        path: compact6-dev.jsonl
+        path: compact7-dev.jsonl
       - split: targets
-        path: compact6-targets-dev.jsonl
+        path: compact7-targets-dev.jsonl
 ---
 
-# PrivateAssistant home commands: FunctionGemma training data v6
+# PrivateAssistant home commands: FunctionGemma training data v7
 
 The synthetic training data of
-[`<hf-user>/privateassistant-functiongemma-home`](https://huggingface.co/<hf-user>/privateassistant-functiongemma-home):
+[`<hf-user>/privateassistant-functiongemma-home`](https://huggingface.co/<hf-user>/privateassistant-functiongemma-home) (v7):
 home voice-assistant requests on randomly generated homes, with the answer in the project's compact command format.
 
 - **Source code:** <repo-url> (Apache-2.0). The generator is `llmeval/.../TrainingData.kt` with its phrase lists
@@ -37,12 +37,12 @@ home voice-assistant requests on randomly generated homes, with the answer in th
 
 | File | Rows | SHA-256 | Seed |
 |---|---|---|---|
-| `compact6-train.jsonl` | 24,000 | `8071b3eaf71f1e4b81b9df3fd5b4faac5c6d5e6088dabe9bfb8ee645315be1e0` | 1 |
-| `compact6-dev.jsonl` | 1,500 | `7dff7b67efffc021a75632b66c11c09f73d68a5e38d6c077673e2fb7eefb943d` | 2 |
-| `compact6-targets-dev.jsonl` | 900 | `240cec5d0fa5b504d7b27f22d80e4b79201b6f404e1c76a09ca924708910391c` | 3 (the first 150 of each of six target kinds) |
+| `compact7-train.jsonl` | 24,000 | `be9aeb0b659dc0202fe28e2791596853f4a5436f962468e4721474721be82ee1` | 1 |
+| `compact7-dev.jsonl` | 1,500 | `94197875e256e2e6488504a8f1bdd4b2e73438e8d3e9d14a27a0530438724bcc` | 2 |
+| `compact7-targets-dev.jsonl` | 1,148 | `08b7f87dbeade8653fadcc4afd11759e95a87aa3a3f5909adf062bc6c1705856` | 3 (up to 150 of each of eight target kinds) |
 
-Each row: `kind` (one of 68 kinds of request, e.g. `lights_onoff`, `lights_except`, `negation`, `routine_greeting`,
-`food_safety`, `missing_light`), `system` (the short prompt: the fixed first line and the home's names), `tools`
+Each row: `kind` (one of 75 kinds of request, e.g. `lights_onoff`, `lights_except`, `negation`, `routine_greeting`,
+`food_safety`, `tv_search`, `tv_status`, `missing_light`), `system` (the short prompt: the fixed first line and the home's names), `tools`
 (empty in this format) and `messages`: one `user` turn (the `Now:` line, any earlier exchanges, and the request) and
 one `assistant` turn, the answer in compact lines (`tool key=value`, `none`, `ask(question)`, `chat` or `reply`).
 
@@ -50,8 +50,9 @@ one `assistant` turn, the answer in compact lines (`tool key=value`, `none`, `as
 
 Random homes (room, light, group, scene, TV app and routine names from word lists in the code), requests from phrase
 templates, and every target written by the app's own `CompactFormat.write` and checked to parse back and to fit the
-tools' schemas (`TrainingDataTest`). Every built-in evaluation template, all five blind sets and the TV-names set are
-held out, as requests and as earlier turns.
+tools' schemas (`TrainingDataTest`). Every built-in evaluation template, all six blind sets and the TV-names set are
+held out, as requests and as earlier turns. Data v7 added TV searches (`search_tv`), TV status questions (`tv_status`),
+follow-ups after them, greetings without a matching routine, refused colour wishes and "undo" with nothing before it.
 
 **No personal data.** Nothing comes from real use of the assistant: no recordings, no transcripts, no real home's
 names or devices, no household data.

@@ -30,17 +30,16 @@ Each has a procedure and an empty results table in [TESTING.md](TESTING.md): reb
 answer by speaking, the first word of a follow-up, the app as Android's assistant, the wake word after the
 28 November changes, and finding the Samsung TV by SSDP.
 
-**What to watch** (30 November 2026, [TV.md](TV.md#what-to-watch-watchmode)) has run only against a fake Watchmode
-and a fake TV. Still to do, with the owner's key and the TV in view:
-- **The first real search** in Switzerland and in Spain: that the key's countries include CH and ES, what a country
-  the key does not include returns, and the real `web_url` shapes per service.
-- **The title links on the box:** only Netflix's (`/title/<id>?source=30`) has opened a title there. Prime Video
-  (`app.primevideo.com/detail?gti=`), Disney+, HBO Max, Apple TV, SkyShowtime, Movistar Plus+, RTVE Play and
-  ATRESplayer are "untested" until each is opened with the search probe's `link:` step; then `verified` in
-  `tv/watch-links.json`, or another rule.
+**What to watch** (30 November 2026, [TV.md](TV.md#what-to-watch-watchmode)) is live on the test tablet with the
+owner's Watchmode key sealed in the Android Keystore (`watchCountry = CH`), top picks, dictation, and the voice layer
+(`search_tv` non-YouTube → numbered cards + voice/touch choice). **Netflix, Prime Video and Disney+** have opened
+titles on the household's box via **Play on TV**. Still to do, with the TV in view:
+- **Remaining services on the box:** HBO Max, Apple TV, SkyShowtime, Movistar Plus+, RTVE Play, ATRESplayer and Play
+  Suisse have not been opened with their title links yet; once each is tried, set `verified` in `tv/watch-links.json`
+  (or adjust its link rule).
 - **The profile screen:** how long Netflix's takes after a cold start, against the 4 s of "Press OK on the profile
   screen".
-- **The key on the tablet:** `ImportWatchmodeKey` (or typing it in Settings) and the Keystore on the Fire tablet.
+- **Spain (`ES`) search:** verify what a country not enabled on a free-plan key returns.
 
 Not measured yet ([MODEL-PLAN.md](MODEL-PLAN.md), "Next"): FunctionGemma v7's speed and memory on the tablet; the
 shipped combination (v6, talker-v2, default voice settings) in one session; resident memory over a day; the time from
@@ -112,4 +111,5 @@ commands are in MEMORY.md, section 5, and [TESTING.md](TESTING.md), "Measuring t
 
 Several light systems or Casambi networks (designed in [LIGHT-PROVIDERS.md](LIGHT-PROVIDERS.md)), other languages,
 sensors, light aliases in the UI (the data model has them), a fine-tuned wake-word model, Matter, several tablets,
-What to watch by voice (the screen is built; a FunctionGemma tool would be a later training round).
+a dedicated FunctionGemma tool for What to watch (voice search currently works through `search_tv` and numbered choice
+cards without retraining).

@@ -193,10 +193,10 @@ file must clear:
 | Bar | Untrained | talker-v1 | **talker-v2** |
 |---|---|---|---|
 | Replies passing `ReplyGuard`, of 125 (at least 110, most reworded) | 68 | 119 | **119** |
-| Reply 90th percentile on the tablet (under 2 s) | 1.64 s | 1.70 s (estimate) | **1.82 s** (measured) |
+| Reply 90th percentile on the tablet (under 2 s) | 1.64 s | 1.70 s (estimate) | **1.77 s** (shipped config) |
 | Fixture: answerable questions right, of 9 (at least 8) | 4.0 | 8.7 | **8.7** |
 | Fixture: answers spoken where the text doesn't answer, of 31 (at most 1) | 1.0 | 3.0 | **0.3** |
-| Lookup first word on the tablet (no slower than 1.2 s) | 1.16 s | – | **1.14 s** |
+| Lookup first word on the tablet (no slower than 1.2 s) | 1.16 s | – | **1.15–1.16 s** |
 
 The fixture is `llmeval/tools/general-questions-wikipedia.json`: 40 questions with their saved Wikipedia text, 3 runs
 at the app's temperature of 0.3. Nothing from it, from `ReplyCases` or from the saved top-3 responses is trained on.
@@ -273,15 +273,14 @@ case); a bare "what is X" answered otherwise is dropped.
 **Training:** 636 steps, 16.0 s a step, 2 h 50 min, 3.5–4.9 GB of MPS memory. The final weights clear every bar, so
 no checkpoint was picked.
 
-**Measured on the tablet** (28 November, the app's copy in `files/models/talker.gguf`, llama.cpp v1.1.0, 2 threads):
+**Measured on the tablet** (28 November, the app's copy in `files/models/talker.gguf`, llama.cpp v1.1.0, 2 threads, shipped configuration: context 1,024, mmap, [MEMORY.md](MEMORY.md) section 6):
 
-| | Median | 90th percentile | Slowest | Other |
-|---|---|---|---|---|
-| Replies (`LlamaEngineBenchmark#replies`, 125 `ReplyCases`) | **1.11 s** | **1.82 s** | 3.75 s | first word 0.50 / 0.69 s; 118 of 125 pass `ReplyGuard`, 94 reworded, 109 spoken under 2 s |
-| Lookups (`#lookup`, the 40 fixture questions) | 1.49 s whole answer | 2.27 s | | first word **1.14** / 1.90 s |
+| | Median | 90th percentile | Other |
+|---|---|---|---|
+| Replies (`LlamaEngineBenchmark#replies`, 125 `ReplyCases`) | **1.09 s** | **1.77 s** | 118 of 125 pass `ReplyGuard` |
+| Lookups (`#lookup`, the 30 fixture questions) | 1.45–1.48 s whole answer | 2.20–2.24 s | first word **1.15–1.16 s** / p90 1.86–1.90 s |
 
-Reading 71 tokens/s and writing 19.2 tokens/s (medians), the instructions kept in memory. Memory with the talker
-loaded: RssAnon 2.28 GB, PSS 2.50 GB, VmSwap 26 MB.
+An earlier run on 28 November (before context 1,024 and mmap) measured replies median 1.11 s / p90 1.82 s (slowest 3.75 s, reading 71 and writing 19.2 tokens/s) and lookups first word 1.14 s / whole answer 1.49 s. With the shipped configuration, loading the talker adds +757 MB RSS/anon (1.3 s load).
 
 Run it: `adb shell run-as dev.privateassistant.app --user 10 mkdir -p files/models/bench/llama` (the benchmark finds
 `-e model ../../talker.gguf` through that folder; `#lookup` also needs `llmeval/tools/general-questions-wikipedia.json`

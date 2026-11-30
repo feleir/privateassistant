@@ -32,9 +32,10 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
   brightness, white tone; wall switches can start routines.
 - **TV.** An Android TV box over the Android TV Remote protocol on the home network (keys, apps, power, search on
   YouTube), and the Samsung TV behind it for volume and mute.
-- **What to watch.** Find a film or series on the tablet, see which of the TV's apps has it in your country
-  (Switzerland or Spain), and open it on the TV by link. Looked up on [Watchmode](https://api.watchmode.com/) with the
-  household's own free key, kept encrypted on the tablet; off until set up ([docs/TV.md](docs/TV.md#what-to-watch-watchmode)).
+- **What to watch.** Find a film or series on the tablet — by touch, dictation or voice ("search the TV for The Bear",
+  then pick by number, app name or "play it") — see which of the TV's apps has it in your country (Switzerland or
+  Spain), and open it on the TV by link. Looked up on [Watchmode](https://api.watchmode.com/) with the household's own
+  free key, kept encrypted on the tablet; off until set up ([docs/TV.md](docs/TV.md#what-to-watch-watchmode)).
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists, and routines (Goodnight, Good morning,
   your own), stored on the tablet.
 - **Kitchen.** Unit conversions, cooking times and food-safety advice from small cited tables (USDA FSIS,
@@ -172,9 +173,10 @@ FunctionGemma the command model answers alone; without the talker a lookup reads
 - **Accuracy comes from written test sets and synthetic voices**, not real voices in a real kitchen. The wake word's
   false-wake rate over hours of household noise is unknown.
 - **General questions answer only what a Wikipedia intro says.**
-- **Search on the TV is YouTube only:** Netflix and the other apps have no search link the box opens.
-- **What to watch has run only against a fake Watchmode:** of its title links, only Netflix's has opened a title on the
-  box; the others say "untested" until each is tried there.
+- **Direct TV search is YouTube only; other apps go through What to watch:** Netflix and other streaming apps have no
+  search link the box opens. With What to watch enabled (using your own free Watchmode key), title searches look up
+  streaming availability on the tablet and open verified title links on the box (Netflix, Prime Video and Disney+
+  verified on the test box; other services are still being checked).
 - **English only.** Spanish is planned ([docs/I18N-PLAN.md](docs/I18N-PLAN.md)).
 - No alarm rings between a reboot and the first unlock (the app is not direct-boot aware).
 

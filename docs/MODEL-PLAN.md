@@ -24,7 +24,7 @@ predate the words and changing them would break installed files, saved settings 
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
 | Command tier | **FunctionGemma 270M v7** (our fine-tune, data v7) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | not yet (v4, same size and layout: 0.5 s median per request) |
-| Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.82 s**; lookups' first word **1.14 s** |
+| Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.77 s**; lookups' first word **1.15–1.16 s** |
 
 - **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
   blind set 5 and on blind sets 2–4 combined ("FunctionGemma data v6" below). Its speed and memory on the tablet are
@@ -231,7 +231,7 @@ FunctionGemma file through the app's own engine, with `touch()` and a rename; or
 | Command model, alone | load 0.5 s; first sentence 367 ms, then median 31.5 ms, 90th percentile 49 ms | 24 November |
 | FunctionGemma v4 alone, 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth over 0.6 s; load 0.5 s, 1.1 s to the first reply; reads 418 and writes 35 tokens/s; process RSS 653 MB → 1,887 MB (peak 1,932 MB); thermal status 0 | 28 November |
 | Piper voice | load 2.2 s once; 0.3–0.85 s per reply (0.2–0.35× real time, 0.27× typical) | 24 November |
-| Talker (`talker-v2`) | replies median 1.11 s, p90 1.82 s; lookups first word 1.14 s, whole answer 1.49 s; reading 71, writing 19.2 tokens/s; with it loaded RssAnon 2.28 GB, PSS 2.50 GB | 28 November ([TALKER.md](TALKER.md)) |
+| Talker (`talker-v2`, shipped config) | replies median 1.09 s, p90 1.77 s (118/125 pass); lookups first word 1.15–1.16 s, whole answer 1.45–1.48 s; +757 MB anon/RSS, load 1.3 s | 28 November ([MEMORY.md](MEMORY.md) §6, [TALKER.md](TALKER.md)) |
 
 ## Next
 

@@ -103,12 +103,12 @@ TARGETS = {
         "type": "dataset",
         "card": "functiongemma-home-data.md",
         "licence": "apache-2.0",
-        "message": "FunctionGemma training data v6 (synthetic)",
+        "message": "FunctionGemma training data v7 (synthetic)",
         "files": [
             # The .counts.txt files are left out: they hold a local path.
-            f(os.path.join(CACHE, "compact6-train.jsonl"), "8071b3eaf71f1e4b81b9df3fd5b4faac5c6d5e6088dabe9bfb8ee645315be1e0", 17_997_156),
-            f(os.path.join(CACHE, "compact6-dev.jsonl"), "7dff7b67efffc021a75632b66c11c09f73d68a5e38d6c077673e2fb7eefb943d", 1_098_573),
-            f(os.path.join(CACHE, "compact6-targets-dev.jsonl"), "240cec5d0fa5b504d7b27f22d80e4b79201b6f404e1c76a09ca924708910391c", 653_065),
+            f(os.path.join(CACHE, "compact7-train.jsonl"), "be9aeb0b659dc0202fe28e2791596853f4a5436f962468e4721474721be82ee1", 17_625_191),
+            f(os.path.join(CACHE, "compact7-dev.jsonl"), "94197875e256e2e6488504a8f1bdd4b2e73438e8d3e9d14a27a0530438724bcc", 1_107_650),
+            f(os.path.join(CACHE, "compact7-targets-dev.jsonl"), "08b7f87dbeade8653fadcc4afd11759e95a87aa3a3f5909adf062bc6c1705856", 847_887),
         ],
         "extra": {"LICENSE": os.path.join(ROOT, "LICENSE")},
     },

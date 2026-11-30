@@ -16,9 +16,9 @@ repositories and commits). The app downloads FunctionGemma and the talker from t
 | Model | Ours to publish? | Licence of the published files | Repository | Files, total |
 |---|---|---|---|---|
 | Command model, iteration 13 (BERT L4-H256, int8) | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-command-bert-l4-h256` | 3 files, 11.5 MB |
-| FunctionGemma v6, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `Feleir/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
+| FunctionGemma v7, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `Feleir/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
 | Talker v2 GGUF Q8_0, plus Q4_K_M and Q5_K_M | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | 3 model files, 1.48 GB |
-| FunctionGemma training data v6 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.7 MB |
+| FunctionGemma training data v7 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.6 MB |
 | Wake word, voice detection, speech recognisers, voices | **No: not ours** | (third party, already hosted by k2-fsa) | none | |
 | The owner's voice recordings, personal wake profile, anything trained on them | **Never** | | none | |
 
@@ -163,7 +163,7 @@ Checked on 29 November 2026 in the code and in the data files themselves:
 
 | What | Publish? | Licence | Why |
 |---|---|---|---|
-| FunctionGemma data v6 (train 24,000, dev 1,500, targets 900) | **Optional, recommended** | Apache-2.0 | Fully synthetic, made by our Apache-2.0 code; lets others check or reuse the format. Prepared: `--model functiongemma-data`, [card](../finetune/model-cards/functiongemma-home-data.md). Reproducible from the code anyway |
+| FunctionGemma data v7 (train 24,000, dev 1,500, targets 1,148) | **Optional, recommended** | Apache-2.0 | Fully synthetic, made by our Apache-2.0 code; lets others check or reuse the format. Prepared: `--model functiongemma-data`, [card](../finetune/model-cards/functiongemma-home-data.md). Reproducible from the code anyway |
 | Talker data round 2 (5,085 rows, 604 dev lookups) | Not now; possible later | **CC BY-SA 4.0** if published (Wikipedia text; CC BY-SA 3.0 allows a later version), with attribution to Wikipedia contributors and a link to the dump revision | Holds Wikipedia text and teacher outputs; its value to others is small; [TALKER.md](TALKER.md) says the data is not published, so publishing it changes that statement |
 | Command model's generated data | No | (would be CC BY 3.0 for the CLINC150 part) | `nlu/train.sh` rebuilds it exactly, CLINC150 downloaded at a pinned revision |
 | Blind sets 1–5 (`evaluation/blind*/`) | **No, not on Hugging Face** | (in git under the repository's Apache-2.0) | A Hugging Face dataset is crawled into future base models' pre-training, which would end their blindness for any future base. They are already readable in the git repository if it is public; that is enough for anyone checking our numbers |
