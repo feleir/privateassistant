@@ -34,8 +34,17 @@ object TvAppCatalog {
      * @param packages the app's Android TV package first; any others are other builds of it
      *        (older, regional or phone builds that some TVs run), recognised but never launched.
      * @param link a deep link the app is registered for, used only when [LAUNCH_ORDER] puts links first.
+     * @param launcher a home screen (Google TV Home, Projectivy), not an app: never learned as one of the household's TV
+     *        apps ([TvApps.learn]), removed from the list if an older version learned it ([TvApps.tidy]), never offered
+     *        or opened by name. Listed so that its package is recognised.
      */
-    data class Entry(val name: String, val packages: List<String>, val aliases: List<String> = emptyList(), val link: String? = null) {
+    data class Entry(
+        val name: String,
+        val packages: List<String>,
+        val aliases: List<String> = emptyList(),
+        val link: String? = null,
+        val launcher: Boolean = false,
+    ) {
         val packageName: String get() = packages.first()
     }
 
@@ -50,7 +59,8 @@ object TvAppCatalog {
      */
     val LAUNCH_ORDER: List<Launch> = listOf(Launch.LINK, Launch.PACKAGE)
 
-    val entries: List<Entry> = listOf(
+    /** Everything the catalog knows, apps and [Entry.launcher]s. */
+    private val known: List<Entry> = listOf(
         // Streaming
         Entry("Netflix", listOf("com.netflix.ninja"), link = "https://www.netflix.com/title"),
         Entry("YouTube", listOf("com.google.android.youtube.tv"), link = "https://www.youtube.com"),
@@ -77,6 +87,10 @@ object TvAppCatalog {
         Entry("ATRESplayer", listOf("com.a3.sgt"), listOf("atres", "antena 3", "antena tres")), // unsure: TV build
         Entry("Mitele", listOf("es.mediaset.mitele", "com.mediaset.mitele"), listOf("telecinco")), // unsure
         Entry("Filmin", listOf("com.filmin.filmin")), // unsure
+        // Switzerland
+        Entry("Play Suisse", listOf("ch.srgssr.playsuisse")), // unsure: not seen on a TV yet
+        // Seen on the household's box (30 November 2026); without an entry it was named "Player" after its package.
+        Entry("RSI Play", listOf("ch.rsi.player"), listOf("rsi")),
         // United Kingdom
         Entry("BBC iPlayer", listOf("uk.co.bbc.iplayer", "bbc.iplayer.android"), listOf("iplayer", "bbc")), // unsure: TV build
         // Music
@@ -92,7 +106,22 @@ object TvAppCatalog {
         Entry("SmartTube", listOf("com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv.beta")),
         // The TV itself
         Entry("Play Store", listOf("com.android.vending"), listOf("google play", "google play store")),
+        // Home screens: the TV reports them as its current app, but they are not apps anyone opens (Entry.launcher).
+        Entry("Google TV Home", listOf("com.google.android.apps.tv.launcherx"), launcher = true),
+        Entry("Android TV Home", listOf("com.google.android.tvlauncher"), launcher = true),
+        Entry("Leanback Launcher", listOf("com.google.android.leanbacklauncher"), launcher = true),
+        // Seen on the household's box (30 November 2026), where it had been learned as an app ("Projengmenu").
+        Entry("Projectivy Launcher", listOf("com.spocky.projengmenu"), launcher = true),
+        Entry("FLauncher", listOf("me.efesser.flauncher"), launcher = true), // unsure
+        Entry("Fire TV Home", listOf("com.amazon.tv.launcher", "com.amazon.firetv.launcher"), launcher = true),
+        Entry("Android TV Launcher", listOf("com.android.tv.launcher", "com.android.launcher"), launcher = true),
     )
+
+    /** The apps: what the remote, voice, Settings and the models are offered. No [Entry.launcher] is among them. */
+    val entries: List<Entry> = known.filterNot { it.launcher }
+
+    /** Home screens ([Entry.launcher]): recognised by package, never learned or offered as apps. */
+    val launchers: List<Entry> = known.filter { it.launcher }
 
     /** Every name and alias, for training data that should see many app names (llmeval, nlu). */
     val spokenNames: List<String> = entries.flatMap { listOf(it.name) + it.aliases }
@@ -112,10 +141,20 @@ object TvAppCatalog {
     /** The app called [spoken], by its name or an alias, ignoring case, spaces, "+" and "the … app". Never a near miss. */
     fun byName(spoken: String): Entry? = TvApps.key(spoken).takeIf { it.isNotEmpty() }?.let(byKey()::get)
 
-    /** The app of [packageName], also when it is another build ("<package>.tv") of a catalog app. */
+    /** The app (or [Entry.launcher]) of [packageName], also when it is another build ("<package>.tv") of a catalog one. */
     fun byPackage(packageName: String): Entry? =
-        entries.firstOrNull { packageName in it.packages }
-            ?: entries.firstOrNull { e -> e.packages.any { packageName.startsWith("$it.") } }
+        known.firstOrNull { packageName in it.packages }
+            ?: known.firstOrNull { e -> e.packages.any { packageName.startsWith("$it.") } }
+
+    /** [packageName] is a home screen, not an app ([Entry.launcher]). */
+    fun isLauncher(packageName: String): Boolean = byPackage(packageName)?.launcher == true
+
+    /**
+     * Settings → TV apps, "Add an app the TV has": the catalog's apps that are not already among [apps] (by any of
+     * their packages, or another build of one), in the catalog's order. Never a launcher.
+     */
+    fun choices(apps: List<TvApp>): List<Entry> =
+        entries.filter { e -> apps.none { a -> a.packageName in e.packages || byPackage(a.packageName) === e } }
 
     /** What to send to the TV to open [packageName], following [order]. */
     fun launchTarget(packageName: String, order: List<Launch> = LAUNCH_ORDER): String = launchTargets(packageName, order).first()
@@ -149,16 +188,15 @@ object TvApps {
     )
 
     /**
-     * Not apps anyone asks for: launchers, settings, the screensaver, the assistant and input pickers.
-     * The TV reports them as its current app like any other.
+     * Not apps anyone asks for: settings, the screensaver, the assistant, input pickers and makers' system apps. The TV
+     * reports them as its current app like any other. Home screens are the catalog's [TvAppCatalog.Entry.launcher]s.
      */
     private val SYSTEM_PREFIXES = listOf(
-        "com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx", "com.google.android.leanbacklauncher",
         "com.google.android.backdrop", "com.google.android.katniss", "com.google.android.tungsten", "com.google.android.apps.tv.dreamx",
         "com.google.android.tv.remote", "com.google.android.inputmethod", "com.google.android.gms", "com.google.android.tv.overlay",
-        "com.android.tv.settings", "com.android.systemui", "com.android.tv.launcher", "com.android.launcher", "com.android.settings",
+        "com.android.tv.settings", "com.android.systemui", "com.android.settings",
         "com.android.providers", "com.android.packageinstaller", "com.android.permissioncontroller", "com.android.tv.inputs",
-        "com.mitv.", "com.xiaomi.mitv.", "com.amazon.tv.launcher", "com.amazon.firetv.launcher", "com.sony.dtv.", "com.tcl.", "com.nvidia.tegrazone",
+        "com.mitv.", "com.xiaomi.mitv.", "com.sony.dtv.", "com.tcl.", "com.nvidia.tegrazone",
     )
 
     private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
@@ -177,13 +215,16 @@ object TvApps {
     /** A name for comparing: its [words] run together, so "you tube" and "YouTube" are the same. */
     fun key(text: String): String = words(text).joinToString("")
 
-    fun isSystem(packageName: String): Boolean = SYSTEM_PREFIXES.any { p ->
+    /** Not an app anyone opens: a system screen, or a home screen ([TvAppCatalog.isLauncher]). Never learned. */
+    fun isSystem(packageName: String): Boolean = TvAppCatalog.isLauncher(packageName) || SYSTEM_PREFIXES.any { p ->
         if (p.endsWith('.')) packageName.startsWith(p) else packageName == p || packageName.startsWith("$p.")
     }
 
     /** The catalog's name for [packageName], or one made from the package: "com.example.cooking.tv" → "Cooking". */
-    fun nameFor(packageName: String): String {
-        TvAppCatalog.byPackage(packageName)?.let { return it.name }
+    fun nameFor(packageName: String): String = TvAppCatalog.byPackage(packageName)?.name ?: madeUpName(packageName)
+
+    /** A name made from the package alone, as [nameFor] gives for an app the catalog does not know. */
+    fun madeUpName(packageName: String): String {
         val segments = packageName.split('.').filter { it.isNotBlank() }
         val telling = segments.filterNot { it.lowercase() in GENERIC }
         val pick = telling.lastOrNull() ?: segments.lastOrNull() ?: packageName
@@ -205,10 +246,25 @@ object TvApps {
         return trim(apps + TvApp(pkg, nameFor(pkg), lastUsedAt = at))
     }
 
-    /** Adds an app by its catalog name or alias, or by package. Null if [nameOrPackage] is neither. A hidden app is shown again. */
+    /**
+     * The household's list as it should be, for a list kept by an older version (applied once at start): system and home
+     * screens are removed ([isSystem]: they are never learned now), and a name that was only made from the package
+     * ([madeUpName], "Player" for `ch.rsi.player`) becomes the catalog's ("RSI Play"). A name the household chose stays.
+     */
+    fun tidy(apps: List<TvApp>): List<TvApp> = apps
+        .filterNot { isSystem(it.packageName) }
+        .map { app ->
+            val catalog = TvAppCatalog.byPackage(app.packageName)?.name
+            if (catalog != null && app.name != catalog && app.name == madeUpName(app.packageName)) app.copy(name = catalog) else app
+        }
+
+    /**
+     * Adds an app by its catalog name or alias, or by package. Null if [nameOrPackage] is neither, or is a system or home
+     * screen. A hidden app is shown again.
+     */
     fun add(apps: List<TvApp>, nameOrPackage: String, at: Long): List<TvApp>? {
         val text = nameOrPackage.trim()
-        val pkg = TvAppCatalog.byName(text)?.packageName ?: text.takeIf(::looksLikePackage) ?: return null
+        val pkg = TvAppCatalog.byName(text)?.packageName ?: text.takeIf(::looksLikePackage)?.takeUnless(::isSystem) ?: return null
         if (apps.any { it.packageName == pkg }) return apps.map { if (it.packageName == pkg) it.copy(lastUsedAt = at, hidden = false) else it }
         return trim(apps + TvApp(pkg, nameFor(pkg), lastUsedAt = at))
     }

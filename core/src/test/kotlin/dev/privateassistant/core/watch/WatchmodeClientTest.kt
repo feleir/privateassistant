@@ -186,4 +186,101 @@ class WatchmodeClientTest {
         val disney = sources.first()
         assertEquals(WatchSource(372, "Disney+", Offer.SUB, "CH", "https://www.disneyplus.com/browse/entity-00000000-0000-4000-8000-000000000001", "4K", 3, 28), disney)
     }
+
+    // ---- Top picks: by country and dates only, kept on disk, fetched at most twice a day
+
+    private val today = java.time.LocalDate.of(2026, 11, 30)
+
+    private fun topAnswers(url: String): Any = when {
+        "/list-titles/" in url -> WatchmodeFixtures.read("list-titles-popular-ch.json")
+        "/releases/" in url -> WatchmodeFixtures.read("releases.json")
+        else -> 404
+    }
+
+    private fun topClient(http: FakeWatchmode, top: SourcesStore? = SourcesStore(File(dir, "top"), WatchmodeClient.TOP_KEEP_MILLIS)) =
+        WatchmodeClient(http, key = { WatchmodeFixtures.KEY }, store = SourcesStore(dir), clock = { now }, log = { logs += it }, topStore = top)
+
+    @Test
+    fun topPicksAskByCountryAndDatesOnly() = runTest {
+        val http = watchmode(::topAnswers)
+        val found = topClient(http).top("ch", today) as WatchAnswer.Found
+        assertEquals(
+            listOf(
+                "https://api.watchmode.com/v1/list-titles/?regions=CH&types=movie,tv_series,tv_miniseries&sort_by=popularity_desc&limit=12",
+                "https://api.watchmode.com/v1/releases/?start_date=2026-11-16&end_date=2026-11-30&limit=100",
+            ),
+            http.requests.map { it.url },
+        )
+        for (r in http.requests) {
+            // Never the household's services: no source_ids or source_types, and the key only in its header.
+            assertFalse("source_ids" in r.url || "source_types" in r.url || "203" in r.url, r.url)
+            assertFalse(WatchmodeFixtures.KEY in r.url)
+            assertEquals(WatchmodeFixtures.KEY, r.headers["X-API-Key"])
+        }
+        val top = found.value
+        assertEquals(WatchTitle(9100001, "Glass House", 2025, WatchKind.SERIES), top.popular.first())
+        assertEquals(12, top.popular.size)
+        assertEquals(WatchRelease(WatchTitle(9200001, "North Ridge", null, WatchKind.SERIES), 203, "Netflix", 2, "2026-11-28"), top.released[2])
+        assertEquals(now, top.updatedAt)
+    }
+
+    @Test
+    fun topPicksAreKeptTwelveHoursThenFetchedAgain() = runTest {
+        val http = watchmode(::topAnswers)
+        val watch = topClient(http)
+        watch.top("CH", today)
+        now += WatchmodeClient.TOP_FRESH_MILLIS - 60_000
+        assertTrue(watch.top("CH", today) is WatchAnswer.Found)
+        assertEquals(2, http.requests.size, "opening the panel again costs nothing")
+        // A new client (the app restarted) reads them from disk.
+        assertTrue(topClient(http).top("CH", today) is WatchAnswer.Found)
+        assertEquals(2, http.requests.size)
+        now += 120_000
+        val again = watch.top("CH", today.plusDays(1)) as WatchAnswer.Found
+        assertEquals(4, http.requests.size, "older than 12 hours: both lists again")
+        assertEquals(now, again.value.updatedAt)
+    }
+
+    @Test
+    fun theLastTopPicksStayWhenTheyCannotBeFetched() = runTest {
+        var failWith: Int? = null
+        val http = watchmode { url -> failWith ?: topAnswers(url) }
+        val watch = topClient(http)
+        val first = (watch.top("CH", today) as WatchAnswer.Found).value
+        now += WatchmodeClient.TOP_FRESH_MILLIS + 1
+        failWith = 429
+        assertEquals(WatchAnswer.Failed(WatchProblem.QUOTA), watch.top("CH", today))
+        // What was kept is still there, with when it was fetched.
+        assertEquals(first, watch.keptTop("CH"))
+        // No new attempt for half an hour after a failed one.
+        val sent = http.requests.size
+        now += WatchmodeClient.TOP_RETRY_MILLIS - 1
+        assertEquals(WatchAnswer.Failed(WatchProblem.QUOTA), watch.top("CH", today))
+        assertEquals(sent, http.requests.size)
+        failWith = null
+        now += 2
+        assertTrue(watch.top("CH", today) is WatchAnswer.Found)
+        // Kept at most a week, then deleted.
+        now += WatchmodeClient.TOP_KEEP_MILLIS
+        assertEquals(null, watch.keptTop("CH"))
+    }
+
+    @Test
+    fun forgettingDeletesTheTopPicks() = runTest {
+        val watch = topClient(watchmode(::topAnswers))
+        watch.top("CH", today)
+        assertTrue(watch.keptTop("CH") != null)
+        watch.forget()
+        assertEquals(null, watch.keptTop("CH"))
+        assertTrue(File(dir, "top").listFiles().isNullOrEmpty())
+    }
+
+    @Test
+    fun topPicksWithoutAKeyOrForABadCountrySendNothing() = runTest {
+        val http = watchmode(::topAnswers)
+        val noKey = WatchmodeClient(http, key = { null }, clock = { now })
+        assertEquals(WatchAnswer.Failed(WatchProblem.NO_KEY), noKey.top("CH", today))
+        assertEquals(WatchAnswer.Failed(WatchProblem.NOT_ALLOWED), topClient(http).top("Switzerland", today))
+        assertTrue(http.requests.isEmpty())
+    }
 }

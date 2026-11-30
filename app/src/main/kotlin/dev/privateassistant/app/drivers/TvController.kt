@@ -317,6 +317,14 @@ class TvController(
     /** Settings → TV → "What's playing". */
     val linkStatus: StateFlow<PlaybackLinkStatus> = _linkStatus.asStateFlow()
 
+    // ---- What to watch (docs/TV.md): read only, nothing here sends anything ----
+
+    /**
+     * The package the box reports in front on the current connection (null without one). What to watch watches it for a
+     * few seconds after "Try on TV" to see whether the app opened; learning stays [learn]'s, as for every app in front.
+     */
+    val currentPackage: StateFlow<String?> get() = remote?.currentApp ?: MutableStateFlow<String?>(null).asStateFlow()
+
     /** The app's screen is in front (MainActivity started) or not. */
     fun setForeground(inFront: Boolean) {
         foreground.value = inFront

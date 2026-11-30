@@ -1,0 +1,102 @@
+{
+  "releases": [
+    {
+      "id": 9100001,
+      "title": "Glass House",
+      "type": "tv_series",
+      "tmdb_id": 9100001,
+      "tmdb_type": "tv",
+      "imdb_id": "tt9200001",
+      "season_number": 3,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-30",
+      "source_id": 203,
+      "source_name": "Netflix",
+      "is_original": 1
+    },
+    {
+      "id": 9200006,
+      "title": "Some Hulu Show",
+      "type": "tv_series",
+      "tmdb_id": 9200006,
+      "tmdb_type": "tv",
+      "imdb_id": "tt9200006",
+      "season_number": 1,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-29",
+      "source_id": 157,
+      "source_name": "Hulu",
+      "is_original": 1
+    },
+    {
+      "id": 9200001,
+      "title": "North Ridge",
+      "type": "tv_series",
+      "tmdb_id": 9200001,
+      "tmdb_type": "tv",
+      "imdb_id": "tt9200001",
+      "season_number": 2,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-28",
+      "source_id": 203,
+      "source_name": "Netflix",
+      "is_original": 1
+    },
+    {
+      "id": 9200002,
+      "title": "Small Hours",
+      "type": "movie",
+      "tmdb_id": 9200002,
+      "tmdb_type": "movie",
+      "imdb_id": "tt9200002",
+      "season_number": null,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-26",
+      "source_id": 371,
+      "source_name": "AppleTV+",
+      "is_original": 1
+    },
+    {
+      "id": 9200004,
+      "title": "Paper Moons",
+      "type": "movie",
+      "tmdb_id": 9200004,
+      "tmdb_type": "movie",
+      "imdb_id": "tt9200004",
+      "season_number": null,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-21",
+      "source_id": 26,
+      "source_name": "Prime Video",
+      "is_original": 0
+    },
+    {
+      "id": 9200003,
+      "title": "The Lantern Keepers",
+      "type": "tv_series",
+      "tmdb_id": 9200003,
+      "tmdb_type": "tv",
+      "imdb_id": "tt9200003",
+      "season_number": 1,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-20",
+      "source_id": 372,
+      "source_name": "Disney+",
+      "is_original": 1
+    },
+    {
+      "id": 9200002,
+      "title": "Small Hours",
+      "type": "movie",
+      "tmdb_id": 9200002,
+      "tmdb_type": "movie",
+      "imdb_id": "tt9200002",
+      "season_number": null,
+      "poster_url": "https://images.example.invalid/poster.jpg",
+      "source_release_date": "2026-11-19",
+      "source_id": 349,
+      "source_name": "AppleTV",
+      "is_original": 0
+    }
+  ]
+}

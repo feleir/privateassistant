@@ -10,16 +10,23 @@ import dev.privateassistant.core.TvKey
 import dev.privateassistant.core.i18n.Say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "Play on TV" (docs/TV.md, "What to watch"): sends a title's link to the TV box as an app link over the remote
  * protocol, the way "open Netflix" and YouTube's search are sent (`Command.LaunchApp` with the URI). Nothing else: no
  * developer tool on the box, no extras. Plain JVM, so a future assistant tool can call it as the screen does.
  *
- * Sent once and trusted, like YouTube's search link: nothing waits for the box to report the app in front. With
- * [pressOk] (Settings → What to watch, off by default) the OK key follows [PROFILE_OK_DELAY_MILLIS] later, for a
- * "Who's watching?" screen that would otherwise stop at the profile. The reply does not wait for it.
+ * Sent once and trusted, like YouTube's search link: the reply does not wait for the box to report the app in front.
+ * With [pressOk] (Settings → What to watch, off by default) the OK key follows [PROFILE_OK_DELAY_MILLIS] later, for a
+ * "Who's watching?" screen that would otherwise stop at the profile. The reply does not wait for it either.
+ *
+ * "Try on TV" ([WatchOption.canTry]: an app the catalog knows that the box has not reported) is sent the same way; then
+ * [arrival] watches, read only, whether the box reports the app in front within [ARRIVAL_MILLIS], so the screen can say
+ * whether it is installed.
  *
  * @param scope where that later OK is pressed; it outlives the screen that asked.
  */
@@ -37,6 +44,7 @@ class WatchOnTv(private val home: Home, private val scope: CoroutineScope) {
         } catch (e: CommandException) {
             return ToolResult(false, e.message ?: Say.Driver.tvNoResponse())
         }
+        if (option.canTry) return ToolResult(true, Say.Watch.trying(title, app))
         if (option.tvLink == null) return ToolResult(true, Say.Watch.openedApp(app, title))
         if (pressOk) {
             scope.launch {
@@ -45,10 +53,24 @@ class WatchOnTv(private val home: Home, private val scope: CoroutineScope) {
                 runCatching { home.execute(tv.id, Command.PressKey(TvKey.OK)) }
             }
         }
-        return ToolResult(true, if (option.verified) Say.Watch.opening(title, app) else Say.Watch.openingUntested(title, app))
+        // Whether the link was tried on the household's box (WatchService.verified) is data only: the reply is the same.
+        return ToolResult(true, Say.Watch.opening(title, app))
     }
 
     companion object {
+        /** How long after "Try on TV" the box has to report the app in front before the screen says it may not be installed. */
+        const val ARRIVAL_MILLIS = 10_000L
+
+        /**
+         * After "Try on TV": the package of [option]'s app once [inFront] (the package the box reports in front, read only)
+         * shows it, or null when it has not within [within]. Sends nothing.
+         */
+        suspend fun arrival(option: WatchOption, inFront: Flow<String?>, within: Long = ARRIVAL_MILLIS): String? =
+            withTimeoutOrNull(within) { inFront.first { WatchChoices.isApp(option, it) } }
+
+        /** What the screen says once [arrival] has answered for [app]: now one of the TV apps, or perhaps not installed. */
+        fun arrived(app: String, came: Boolean): String = if (came) Say.Watch.triedOpened(app) else Say.Watch.triedMissing(app)
+
         /**
          * How long after the link the OK key is pressed, when asked to: a cold Netflix start reaches its profile screen
          * in about 3 s on the household's box. A guess until measured there (docs/STATUS.md).

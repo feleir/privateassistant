@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,16 +26,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -55,18 +63,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
+import dev.privateassistant.app.voice.DictationPhase
+import dev.privateassistant.app.voice.Dictated
+import dev.privateassistant.app.watch.WhatToWatch
+import dev.privateassistant.core.i18n.Say
 import dev.privateassistant.core.watch.Offer
 import dev.privateassistant.core.watch.WatchAnswer
 import dev.privateassistant.core.watch.WatchKind
 import dev.privateassistant.core.watch.WatchOption
 import dev.privateassistant.core.watch.WatchOptions
+import dev.privateassistant.core.watch.WatchPick
 import dev.privateassistant.core.watch.WatchProblem
 import dev.privateassistant.core.watch.WatchTitle
 import dev.privateassistant.core.watch.said
@@ -74,9 +89,11 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * What to watch (docs/TV.md), opened from the TV remote: a search field, the titles found as cards (name, year, film or
- * series; no posters, which Watchmode's terms do not license), and for a title the ways to watch it in the chosen
- * country, the TV's apps first, each with "Play on TV". Back steps from a title to the results, then closes the panel.
+ * What to watch (docs/TV.md), opened from the TV strip on Home or the TV remote: a search field (typed, or said with
+ * its microphone), top picks before any search (popular in the chosen country, new on streaming), the titles found as
+ * cards (name, year, film or series; no posters, which Watchmode's terms do not license), and for a title the ways to
+ * watch it in the chosen country: the TV's apps first with "Play on TV", then apps the TV has not shown yet with "Try on
+ * TV". Back steps from a title to the results or the top picks, then closes the panel.
  *
  * Until it is switched on with a key, it explains itself and opens Settings → Your home → What to watch.
  */
@@ -88,6 +105,8 @@ fun WhatToWatchPanel(graph: AppGraph, onOpenSettings: () -> Unit, onClose: () ->
     val notReady = remember(settings.watchOnline, key) { watch.notReady() }
     val search = remember { WatchSearch() }
     var picked by remember { mutableStateOf<WatchTitle?>(null) }
+    // The top picks, once each time the panel opens: kept ones cost nothing; fresh ones at most twice a day.
+    LaunchedEffect(notReady) { if (notReady == null && search.top == null) search.top = watch.top() }
     SidePanel(stringResource(R.string.watch_title), onClose, maxWidth = 1040.dp) {
         // After the panel's own: Back leaves a title for the results before it closes the panel.
         BackHandler(enabled = picked != null) { picked = null }
@@ -96,7 +115,7 @@ fun WhatToWatchPanel(graph: AppGraph, onOpenSettings: () -> Unit, onClose: () ->
             when {
                 notReady != null -> SetUp(notReady, onOpenSettings)
                 title == null -> SearchView(graph, search) { picked = it }
-                else -> TitleView(graph, title) { picked = null }
+                else -> TitleView(graph, title, backTo = stringResource(if (search.titles == null) R.string.watch_top_back else R.string.watch_results)) { picked = null }
             }
             WatchmodeCredit()
         }
@@ -113,6 +132,12 @@ private class WatchSearch {
     var searched by mutableStateOf<String?>(null)
     var titles by mutableStateOf<List<WatchTitle>?>(null)
     var problem by mutableStateOf<String?>(null)
+
+    /** The top picks shown before any search; null until they have been looked up. */
+    var top by mutableStateOf<WhatToWatch.Top?>(null)
+
+    /** What the microphone came to when it did not fill the field: nothing heard, or why voice cannot listen. */
+    var heard by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -136,6 +161,11 @@ private fun SetUp(problem: WatchProblem, onOpenSettings: () -> Unit) {
 private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle) -> Unit) {
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val dictation = graph.dictation
+    val hearing by dictation.phase.collectAsStateWithLifecycle()
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    // "Voice off": no microphone in the field.
+    val mic = settings.voiceEnabled
     fun find() {
         val words = search.words.trim()
         if (words.isEmpty() || search.busy) return
@@ -156,34 +186,83 @@ private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle
             }
         }
     }
+    // The microphone: a tap listens for one title (a second tap ends it); what was said fills the field and is looked
+    // up at once, as Find would. It is never a request to the assistant.
+    fun dictate() {
+        if (hearing != DictationPhase.IDLE) {
+            dictation.finish()
+            return
+        }
+        keyboard?.hide()
+        search.heard = null
+        scope.launch {
+            when (val said = dictation.once()) {
+                is Dictated.Text -> {
+                    search.words = said.text
+                    find()
+                }
+                Dictated.Nothing -> search.heard = Say.Watch.dictationNothing()
+                is Dictated.Unavailable -> search.heard = said.problem
+            }
+        }
+    }
+    // Leaving the panel while it listens ends the take; the wake phrase is listened for again.
+    DisposableEffect(Unit) { onDispose { dictation.cancel() } }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val listening = hearing == DictationPhase.LISTENING
         OutlinedTextField(
             value = search.words,
             onValueChange = { search.words = it },
             modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
             singleLine = true,
+            readOnly = hearing != DictationPhase.IDLE,
             textStyle = MaterialTheme.typography.bodyLarge,
-            label = { Text(stringResource(R.string.watch_search_label)) },
-            placeholder = { Text(stringResource(R.string.watch_search_hint), color = Ink.TextSecondary) },
+            label = {
+                Text(
+                    stringResource(
+                        when (hearing) {
+                            DictationPhase.IDLE -> R.string.watch_search_label
+                            DictationPhase.LISTENING -> R.string.watch_listening
+                            DictationPhase.RECOGNISING -> R.string.watch_recognising
+                        },
+                    ),
+                    color = if (hearing == DictationPhase.IDLE) Color.Unspecified else Ink.Assistant,
+                )
+            },
+            placeholder = { if (hearing == DictationPhase.IDLE) Text(stringResource(R.string.watch_search_hint), color = Ink.TextSecondary) },
+            trailingIcon = if (mic) {
+                { MicButton(hearing, onClick = ::dictate) }
+            } else null,
+            supportingText = if (listening) {
+                { VoiceLevel(graph) }
+            } else null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { find() }),
             shape = RoundedCornerShape(Dim.ControlRadius),
-            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Ink.Card, focusedContainerColor = Ink.Card, unfocusedBorderColor = Ink.Outline),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = Ink.Card, focusedContainerColor = Ink.Card,
+                unfocusedBorderColor = if (hearing == DictationPhase.IDLE) Ink.Outline else Ink.Assistant,
+                focusedBorderColor = if (hearing == DictationPhase.IDLE) Color.Unspecified else Ink.Assistant,
+            ),
         )
         val action = stringResource(R.string.watch_search_action)
         Button(
-            onClick = { find() }, enabled = search.words.isNotBlank() && !search.busy,
+            onClick = { find() }, enabled = search.words.isNotBlank() && !search.busy && hearing == DictationPhase.IDLE,
             modifier = Modifier.height(Dim.Touch).semantics { contentDescription = action },
         ) {
             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(stringResource(if (search.busy) R.string.watch_searching else R.string.watch_search_button), modifier = Modifier.padding(start = 8.dp))
         }
     }
+    search.heard?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     val problem = search.problem
     val titles = search.titles
     when {
         problem != null -> Problem(problem)
-        titles == null -> Note(stringResource(R.string.watch_start_hint))
+        titles == null -> TopPicks(
+            search.top, graph.whatToWatch.country,
+            start = stringResource(if (mic) R.string.watch_start_hint_voice else R.string.watch_start_hint), onPick = onPick,
+        )
         titles.isEmpty() -> Text(
             stringResource(R.string.watch_none_found, search.searched.orEmpty()), style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -193,6 +272,87 @@ private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle
         }
     }
 }
+
+/**
+ * The microphone in the search field: "Say a film or series"; while it listens, a filled stop button in the assistant's
+ * blue ("Stop listening"), which ends the take with what was said. 56 dp, like every control here.
+ */
+@Composable
+private fun MicButton(hearing: DictationPhase, onClick: () -> Unit) {
+    val listening = hearing == DictationPhase.LISTENING
+    val label = stringResource(if (listening) R.string.watch_mic_stop else R.string.watch_mic)
+    // The touch target is 56 dp; the filled circle inside it is smaller, clear of the field's outline.
+    Box(
+        Modifier
+            .size(Dim.Touch)
+            .clip(CircleShape)
+            .focusRing()
+            .clickable(enabled = hearing != DictationPhase.RECOGNISING, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(if (listening) Ink.Assistant else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (listening) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null,
+                tint = if (listening) Ink.Background else Ink.Text, modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+/** How loud the voice is while the microphone listens, as a bar under the field (the assistant's level). */
+@Composable
+private fun VoiceLevel(graph: AppGraph) {
+    val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val heard = stringResource(R.string.watch_listening)
+    LinearProgressIndicator(
+        progress = { voice.level.coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().height(6.dp).semantics { stateDescription = heard },
+        color = Ink.Assistant,
+        trackColor = Ink.Raised,
+    )
+}
+
+/**
+ * Before any search: popular in the chosen country, then new on streaming (the household's TV apps first), as text
+ * cards, and when they were fetched. While offline or over quota the last ones kept are shown, with their time.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TopPicks(top: WhatToWatch.Top?, country: String, start: String, onPick: (WatchTitle) -> Unit) {
+    Note(start)
+    val picks = top?.picks
+    when {
+        top == null -> Note(stringResource(R.string.watch_top_loading))
+        picks == null || picks.isEmpty -> top.problem?.let { Note(it.said()) }
+        else -> {
+            if (picks.popular.isNotEmpty()) {
+                SubHeading(stringResource(R.string.watch_top_popular, countryName(country)))
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                    for (p in picks.popular) TitleCard(p.title, pickLine(p)) { onPick(p.title) }
+                }
+            }
+            if (picks.released.isNotEmpty()) {
+                SubHeading(stringResource(R.string.watch_top_new))
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                    for (p in picks.released) TitleCard(p.title, pickLine(p), if (p.onTv) stringResource(R.string.watch_pick_on_tv) else null) { onPick(p.title) }
+                }
+            }
+            Text(
+                stringResource(R.string.watch_top_updated, forecastTime(picks.updatedAt, AppClock.millis(), clock = LocalClockFormat.current)),
+                style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary,
+            )
+        }
+    }
+}
+
+/** A pick's line: "Series · 2022", or for a release "Series · Season 2 · Netflix". */
+@Composable
+private fun pickLine(p: WatchPick): String =
+    listOfNotNull(kindAndYear(p.title), p.season?.let { stringResource(R.string.watch_pick_season, it) }, p.service).joinToString(" · ")
 
 /** "Series · 2022": what the title is, and its year when known. */
 @Composable
@@ -208,7 +368,7 @@ private fun kindAndYear(title: WatchTitle): String {
 }
 
 @Composable
-private fun TitleCard(title: WatchTitle, onClick: () -> Unit) {
+private fun TitleCard(title: WatchTitle, line: String = kindAndYear(title), mark: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .width(300.dp)
@@ -225,18 +385,22 @@ private fun TitleCard(title: WatchTitle, onClick: () -> Unit) {
         Icon(if (title.kind == WatchKind.FILM) Icons.Default.Movie else Icons.Default.Tv, contentDescription = null, tint = Ink.TextSecondary, modifier = Modifier.size(36.dp))
         Column {
             Text(title.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(kindAndYear(title), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+            mark?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Ink.Text) }
         }
     }
 }
 
 @Composable
-private fun TitleView(graph: AppGraph, title: WatchTitle, onBack: () -> Unit) {
+private fun TitleView(graph: AppGraph, title: WatchTitle, backTo: String, onBack: () -> Unit) {
     val watch = graph.whatToWatch
     val scope = rememberCoroutineScope()
     val country = watch.country
     val countryName = countryName(country)
-    val answer by produceState<WatchAnswer<WatchOptions>?>(null, title.id, country) { value = watch.options(title) }
+    // Again when the TV apps change (an app tried and seen on the box moves to "On your TV"); the sources are kept, so
+    // that sends nothing.
+    val tvApps = graph.settings.settings.collectAsStateWithLifecycle().value.home.tvApps
+    val answer by produceState<WatchAnswer<WatchOptions>?>(null, title.id, country, tvApps) { value = watch.options(title) }
     var said by remember(title.id) { mutableStateOf<String?>(null) }
     var busy by remember(title.id) { mutableStateOf(false) }
     fun run(action: suspend () -> String) {
@@ -250,7 +414,7 @@ private fun TitleView(graph: AppGraph, title: WatchTitle, onBack: () -> Unit) {
             }
         }
     }
-    BackLink(stringResource(R.string.watch_results), onBack)
+    BackLink(backTo, onBack)
     Column {
         Text(title.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(kindAndYear(title), style = MaterialTheme.typography.bodyLarge, color = Ink.TextSecondary)
@@ -268,7 +432,24 @@ private fun TitleView(graph: AppGraph, title: WatchTitle, onBack: () -> Unit) {
                     for (o in options.onTv) OptionRow(o, title.name, enabled = !busy) { run { watch.play(o, title).message } }
                 }
             }
-            if (options.onTv.any { it.tvLink != null && !it.verified }) Note(stringResource(R.string.watch_untested_note))
+            if (options.toTry.isNotEmpty()) {
+                // Apps the catalog knows that the box has not reported: tried, then watched for, read only.
+                SubHeading(stringResource(R.string.watch_to_try))
+                Note(stringResource(R.string.watch_to_try_note))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (o in options.toTry) OptionRow(o, title.name, enabled = !busy) {
+                        run {
+                            val sent = watch.play(o, title)
+                            if (!sent.ok) {
+                                sent.message
+                            } else {
+                                said = sent.message
+                                watch.confirmTried(o)
+                            }
+                        }
+                    }
+                }
+            }
             if (options.elsewhere.isNotEmpty()) {
                 SubHeading(stringResource(R.string.watch_not_on_tv))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -299,9 +480,9 @@ private fun offerLine(o: WatchOption): String {
 }
 
 /**
- * One way to watch: the service, how it is offered, and for an app on the TV its button: "Play on TV" for a tested
- * link, "Play on TV (untested)" for one not yet tried on the household's box, "Open <app>" with no link. A service not
- * on the TV ([onPlay] null) is listed in the secondary colour without a button.
+ * One way to watch: the service, how it is offered, and its button: "Play on TV" for one of the TV's apps, "Try on TV"
+ * for an app the TV has not shown yet, "Open <app>" when no link could be made. A service with no app on the TV
+ * ([onPlay] null) is listed in the secondary colour without a button.
  */
 @Composable
 private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, onPlay: (() -> Unit)?) {
@@ -324,11 +505,11 @@ private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, onPlay: (
         }
         if (onPlay != null) {
             val label = when {
+                o.canTry -> stringResource(R.string.watch_try)
                 o.tvLink == null -> stringResource(R.string.watch_open_app, shown)
-                o.verified -> stringResource(R.string.watch_play)
-                else -> stringResource(R.string.watch_play_untested)
+                else -> stringResource(R.string.watch_play)
             }
-            val description = if (o.tvLink == null) label else stringResource(R.string.watch_play_label, title, shown) + " · " + label
+            val description = if (o.tvLink == null && !o.canTry) label else stringResource(R.string.watch_play_label, title, shown) + " · " + label
             Button(onClick = onPlay, enabled = enabled, modifier = Modifier.heightIn(min = Dim.Touch).semantics { contentDescription = description }) {
                 Text(label)
             }

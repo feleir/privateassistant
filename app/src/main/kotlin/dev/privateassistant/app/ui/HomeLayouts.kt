@@ -241,6 +241,8 @@ internal class HomeModel(
     val onOpenSettings: (SettingsSection) -> Unit,
     val onOpenRoom: (Room) -> Unit,
     val onRemote: () -> Unit,
+    /** Opens What to watch from the TV strip ([TvStrip]'s button, for a TV that opens app links). */
+    val onWatch: () -> Unit,
     val onAgenda: () -> Unit,
     val onForecast: () -> Unit,
     val onAllOff: () -> Unit,
@@ -363,7 +365,7 @@ private fun ClockFirstUpright(m: HomeModel, now: LocalDateTime, hasNow: Boolean)
 @Composable
 private fun HappeningNow(m: HomeModel) {
     for (timer in m.timers) TimerCard(timer) { m.onStopTimer(timer) }
-    if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
+    if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote, onWatch = m.onWatch)
     TimeAndListsPane(m.graph, onOpen = m.onAgenda)
 }
 
@@ -401,7 +403,7 @@ internal fun BandsHome(m: HomeModel) {
             // Only what exists, side by side; a TV playing gets the room its controls need.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
                 for (timer in m.timers) TimerCard(timer, Modifier.weight(1f)) { m.onStopTimer(timer) }
-                if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, Modifier.weight(2f), onRemote = m.onRemote)
+                if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, Modifier.weight(2f), onRemote = m.onRemote, onWatch = m.onWatch)
                 if (today > 0) TimeAndListsPane(m.graph, Modifier.weight(today.toFloat()), horizontal = true, onOpen = m.onAgenda)
             }
         }

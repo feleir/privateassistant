@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Tv
@@ -78,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -183,6 +185,7 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         roomIcons = settings.home.roomIcons,
         showHint = settings.roomTaps < 1,
         onOpenSettings = onOpenSettings, onOpenRoom = { panels.room = it.name }, onRemote = { panels.remote = true },
+        onWatch = { panels.remote = false; panels.watch = true },
         onAgenda = { panels.agenda = true }, onForecast = { panels.forecast = true }, onAllOff = allOff.toggle,
         onScene = { graph.act(it.id, Command.Activate) },
         onStopTimer = { graph.timers.cancel(it.id) },
@@ -208,7 +211,7 @@ private class HomePanels {
     var room by mutableStateOf<String?>(null)
     var remote by mutableStateOf(false)
 
-    /** What to watch, opened from the remote (it replaces the remote panel). */
+    /** What to watch, opened from the TV strip or the remote (it replaces the remote panel). */
     var watch by mutableStateOf(false)
     var agenda by mutableStateOf(false)
     var forecast by mutableStateOf(false)
@@ -307,9 +310,9 @@ private fun RowScope.ClassicActing(m: HomeModel) {
         }
         when {
             m.tv == null || m.tvStatus == DriverStatus.NOT_CONFIGURED -> TvNotPaired { m.onOpenSettings(SettingsSection.TV) }
-            m.showTvStrip -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
+            m.showTvStrip -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote, onWatch = m.onWatch)
             // No rooms to put a TV button beside: keep a strip so the TV can still be switched on by touch.
-            m.rooms.isEmpty() -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote)
+            m.rooms.isEmpty() -> TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote, onWatch = m.onWatch)
         }
     }
 }
@@ -1068,11 +1071,13 @@ private fun TvNotPaired(onPair: () -> Unit) {
 
 /**
  * Shown while the TV is on (or its state is not known yet): what is playing, a dominant Play or Pause (as the TV's
- * playback state says, see [playPause]), volume, and "More" for Mute, the full remote and switching off. Every button
- * says what it does.
+ * playback state says, see [playPause]), volume, "More" for Mute, the full remote and switching off, and, for a TV that
+ * opens app links, What to watch ([onWatch]: the panel straight away, whatever state What to watch is in). Every button
+ * says what it does. One row while the words keep room beside the buttons ([TvStripOneRow], larger with larger text);
+ * otherwise the words and What to watch above, the playback controls below.
  */
 @Composable
-internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier: Modifier = Modifier, onRemote: () -> Unit) {
+internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier: Modifier = Modifier, onRemote: () -> Unit, onWatch: (() -> Unit)? = null) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     val context = LocalContext.current
     val connected = status == DriverStatus.CONNECTED
@@ -1081,34 +1086,33 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
     var more by remember { mutableStateOf(false) }
     val shown = shownPlayback(graph, tv.state.playback)
     val button = playPause(context, shown)
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val what = when {
-            status == DriverStatus.CONNECTING -> stringResource(R.string.homescreen_connecting)
-            !connected -> stringResource(R.string.homescreen_not_answering)
-            !isOn -> stringResource(if (tv.state.on == null) R.string.homescreen_checking else R.string.homescreen_off)
-            // "Netflix · The Crown · paused · muted": the title only while something is on screen.
-            else -> listOfNotNull(
-                tv.state.currentApp ?: stringResource(R.string.homescreen_on),
-                tv.state.mediaTitle?.takeIf { shown == Playback.PLAYING || shown == Playback.PAUSED },
-                playbackWord(context, shown),
-                stringResource(R.string.homescreen_muted).takeIf { tv.state.muted == true },
-            ).joinToString(" · ")
-        }
+    val watch = onWatch?.takeIf { tv.can(Capability.APP_LAUNCH) }
+    val what = when {
+        status == DriverStatus.CONNECTING -> stringResource(R.string.homescreen_connecting)
+        !connected -> stringResource(R.string.homescreen_not_answering)
+        !isOn -> stringResource(if (tv.state.on == null) R.string.homescreen_checking else R.string.homescreen_off)
+        // "Netflix · The Crown · paused · muted": the title only while something is on screen.
+        else -> listOfNotNull(
+            tv.state.currentApp ?: stringResource(R.string.homescreen_on),
+            tv.state.mediaTitle?.takeIf { shown == Playback.PLAYING || shown == Playback.PAUSED },
+            playbackWord(context, shown),
+            stringResource(R.string.homescreen_muted).takeIf { tv.state.muted == true },
+        ).joinToString(" · ")
+    }
+    val words: @Composable (Modifier) -> Unit = { m ->
         Text(
             "${tv.name} · $what",
             style = MaterialTheme.typography.titleLarge,
             // Three lines: upright, "Living room TV · Netflix · paused · muted" needs them.
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { stateDescription = what },
+            modifier = m.padding(start = 8.dp).semantics { stateDescription = what },
         )
-        // Play/pause is what is reached for most while watching: larger and filled.
+    }
+    // Play/pause is what is reached for most while watching: larger and filled.
+    val playButton: @Composable (Modifier) -> Unit = { m ->
         Column(
-            Modifier
+            m
                 .widthIn(min = 148.dp)
                 .heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(Dim.ControlRadius))
@@ -1126,6 +1130,8 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             PlayPauseIcon(button.look, ink, 36.dp)
             Text(button.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
         }
+    }
+    val volumeAndMore: @Composable () -> Unit = {
         LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.homescreen_volume_down), { key(TvKey.VOLUME_DOWN) }, enabled = ready)
         LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.homescreen_volume_up), { key(TvKey.VOLUME_UP) }, enabled = ready)
         Box {
@@ -1149,4 +1155,38 @@ internal fun TvStrip(tv: Device, status: DriverStatus, graph: AppGraph, modifier
             }
         }
     }
+    // What to watch needs no TV to browse: it is never greyed out, and the panel explains itself until it is set up.
+    val watchButton: @Composable () -> Unit = {
+        if (watch != null) LabeledButton(Icons.Default.Movie, stringResource(R.string.watch_strip_button), watch)
+    }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(12.dp),
+    ) {
+        val oneRow = watch == null || maxWidth >= TvStripOneRow * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (oneRow) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                words(Modifier.weight(1f))
+                watchButton()
+                playButton(Modifier)
+                volumeAndMore()
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    words(Modifier.weight(1f))
+                    watchButton()
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    playButton(Modifier.weight(1f))
+                    volumeAndMore()
+                }
+            }
+        }
+    }
 }
+
+/**
+ * The TV strip keeps one row from this width (at Android's normal font size; it grows with the font scale): enough for
+ * the words beside What to watch, Play/pause, Vol −, Vol + and More. Narrower, the controls go to a second row.
+ */
+internal val TvStripOneRow = 760.dp

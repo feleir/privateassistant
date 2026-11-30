@@ -46,8 +46,11 @@ Decisions the reviewers argued about, settled:
 
 **Home.** One card per room: the status word, the switch, and for a lit room − / + and the bar. The scene row; "All
 lights off" appears only while a light is on, and becomes "Turn lights back on" for 20 seconds. The TV strip shows
-only while the TV is on ("Living room TV · Netflix · paused", Play or Pause, Vol − and Vol +, More); with the TV off, a
-"TV" button in the scene row switches it on. The weather is one line that opens a four-day forecast; the last good
+only while the TV is on ("Living room TV · Netflix · paused", Play or Pause, Vol − and Vol +, More, and **What to
+watch** for a TV that opens app links); with the TV off, a "TV" button in the scene row switches it on. The strip keeps
+one row while its words have room beside the buttons (760 dp, more with larger text: Rooms first and Bands at the normal
+size); narrower (Clock first, upright, larger text) the words and What to watch go above and the playback controls
+below, Play or Pause widest. The weather is one line that opens a four-day forecast; the last good
 forecast is kept, and an old one says "as of 17:36". The left column shows only what is happening: a running timer,
 an alarm or reminder within 12 hours, the shopping list. Three layouts (Settings → Display → Home layout): Clock
 first (the default, above), Rooms first (below) and Bands, each with a portrait arrangement where it applies.
@@ -57,8 +60,12 @@ first (the default, above), Rooms first (below) and Bands, each with a portrait 
 **One tap away.** A room's panel lists each light with its own switch, its level in words, and its bar and white tone
 (warm, neutral, cool, daylight) only while it is on. The TV remote has navigation, playback, volume and app shortcuts,
 and, for a TV that opens app links, a **What to watch** button and a **Search YouTube** field below them, which it
-scrolls to. **What to watch** replaces the remote with a wider panel: a search field, text cards for the titles found
-(no posters), and a title's ways to watch on the TV's apps with **Play on TV** ([TV.md](TV.md#what-to-watch-watchmode)).
+scrolls to. **What to watch** (from the TV strip, or from the remote in its place) is a wider panel: a search field with
+a microphone (hidden with Voice off) whose words fill the field and are looked up at once, top picks before any search
+("Popular in Switzerland", "New on streaming", "Updated 09:14"), text cards for the titles (no posters), and a title's
+ways to watch: the TV's apps with **Play on TV**, apps the TV has not shown yet with **Try on TV**, and services with no
+TV app listed without a button ([TV.md](TV.md#what-to-watch-watchmode)). While the microphone listens the field says
+so in the assistant's blue, with the voice level under it, and the microphone becomes **Stop listening**.
 Deleting an alarm or reminder offers Undo, as ticking off a list item does.
 
 ![A room's panel](media/screenshots/04-room-panel.png)
@@ -88,9 +95,9 @@ is shown it once, on its own. An unfinished step offers "Skip for now"; "Next" a
 
 ![The lookup step of the first run](media/screenshots/15-setup-lookups.png)
 
-**Settings.** Five groups, by who uses them: Overview; Your home (rooms, lights, TV, TV apps, routines, this tablet's
-room, units and clock); Voice (the switch, wake phrase, speech, teaching it a voice, the opt-in list of what it
-heard); Display (theme, home layout, voice feedback, screen saver, weather); Tablet & privacy (home screen, the
+**Settings.** Five groups, by who uses them: Overview; Your home (rooms, lights, TV, TV apps with "Add an app the TV
+has" from the catalog, routines, this tablet's room, units and clock); Voice (the switch, wake phrase, speech, teaching
+it a voice, the opt-in list of what it heard); Display (theme, home layout, voice feedback, screen saver, weather); Tablet & privacy (home screen, the
 tablet's assistant, Do Not Disturb access, PIN, privacy, downloads, and Advanced for the installer).
 - Overview puts what needs you first, each as a card with its one action, then every part's state in a word or two.
   Lights that don't answer are neutral there: "7 of 8 answering — No signal from Wardrobe. Check the wall switch."
@@ -121,7 +128,8 @@ them off. A card switches its Casambi group with one command only while the room
 otherwise it switches each light.
 
 **Larger text.** Home, a room's panel, an answer and two Settings pages are also rendered at Android's font scales
-1.3 and 2.0.
+1.3 and 2.0, and the TV strip with What to watch in every layout (`WatchFromHomeTest`: the button whole, at least 56 dp,
+a named button to TalkBack, beside Play or Pause, Vol −, Vol + and More).
 
 ## Voice feedback
 

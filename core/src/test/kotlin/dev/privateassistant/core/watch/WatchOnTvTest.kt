@@ -12,6 +12,7 @@ import dev.privateassistant.core.Home
 import dev.privateassistant.core.HomeConfig
 import dev.privateassistant.core.ToolResult
 import dev.privateassistant.core.TvKey
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -20,11 +21,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
  * "Play on TV" against a fake TV (the TV driver's place): the title's link once as an app link, the app itself when
- * there is no link, and the OK key only when asked and only after the delay. Nothing else is sent; no light is touched.
+ * there is no link, and the OK key only when asked and only after the delay. "Try on TV" the same way, then the app in
+ * front is watched, read only. Nothing else is sent; no light is touched.
  */
 class WatchOnTvTest {
     private class Tv(
@@ -52,6 +55,12 @@ class WatchOnTvTest {
         tvLink = "https://www.disneyplus.com/browse/entity-1",
     )
     private val primeRent = WatchOption("Prime Video", Offer.RENT, appName = "Prime Video", packageName = "com.amazon.amazonvideo.livingroom")
+
+    /** Disney+ installed on the box but not reported since the tablet was paired: the catalog's package, to try. */
+    private val disneyToTry = WatchOption(
+        "Disney+", Offer.SUB, appName = "Disney+", packageName = "com.disney.disneyplus",
+        tvLink = "https://www.disneyplus.com/browse/entity-1", reach = WatchOption.Reach.TRY, packages = listOf("com.disney.disneyplus"),
+    )
 
     private suspend fun TestScope.player(tv: Tv): WatchOnTv {
         val home = Home(backgroundScope, HomeConfig()).also { it.addDriver(tv) }
@@ -81,11 +90,48 @@ class WatchOnTvTest {
     }
 
     @Test
-    fun anUntestedLinkSaysSo() = runTest {
+    fun aLinkNotYetTriedOnTheBoxSaysTheSame() = runTest {
+        // Whether a service's link was opened on the household's box is data only: no "untested" wording.
         val tv = Tv()
-        val result = player(tv).play(disney, "The Bear", pressOk = false)
-        assertEquals(ToolResult(true, "Sent The Bear to Disney Plus on the TV. This link hasn't been tried on this TV yet, so check the TV."), result)
+        val result = player(tv).play(disney.copy(verified = false), "The Bear", pressOk = false)
+        assertEquals(ToolResult(true, "Opening The Bear on Disney Plus on the TV."), result)
         assertEquals(listOf<Command>(Command.LaunchApp("https://www.disneyplus.com/browse/entity-1")), tv.sent)
+    }
+
+    @Test
+    fun tryOnTvSendsTheLinkOnceAndNoOk() = runTest {
+        val tv = Tv()
+        val result = player(tv).play(disneyToTry, "The Bear", pressOk = true)
+        assertEquals(ToolResult(true, "Sent The Bear to Disney+ on the TV. Checking that Disney+ opens…"), result)
+        advanceTimeBy(60_000)
+        runCurrent()
+        // No OK: whatever is in front may not be the app.
+        assertEquals(listOf<Command>(Command.LaunchApp("https://www.disneyplus.com/browse/entity-1")), tv.sent)
+    }
+
+    @Test
+    fun theAppTriedIsSeenWhenTheBoxReportsIt() = runTest {
+        val inFront = MutableStateFlow<String?>("com.spocky.projengmenu")
+        val waiting = async { WatchOnTv.arrival(disneyToTry, inFront) }
+        advanceTimeBy(3_000)
+        inFront.value = "com.netflix.ninja"
+        runCurrent()
+        assertTrue(waiting.isActive, "another app is not it")
+        inFront.value = "com.disney.disneyplus"
+        assertEquals("com.disney.disneyplus", waiting.await())
+        assertEquals("Disney+ opened on the TV, so it's one of your TV apps now.", WatchOnTv.arrived("Disney+", came = true))
+    }
+
+    @Test
+    fun theAppTriedThatNeverComesMayNotBeInstalled() = runTest {
+        val inFront = MutableStateFlow<String?>("com.spocky.projengmenu")
+        val waiting = async { WatchOnTv.arrival(disneyToTry, inFront) }
+        advanceTimeBy(WatchOnTv.ARRIVAL_MILLIS - 1)
+        runCurrent()
+        assertTrue(waiting.isActive, "still within the time")
+        advanceTimeBy(2)
+        assertNull(waiting.await())
+        assertEquals("Disney+ didn't open on the TV. The app may not be installed there.", WatchOnTv.arrived("Disney+", came = false))
     }
 
     @Test

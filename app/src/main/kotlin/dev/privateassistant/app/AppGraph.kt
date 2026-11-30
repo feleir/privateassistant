@@ -25,6 +25,8 @@ import dev.privateassistant.app.models.ModelText
 import dev.privateassistant.app.routines.RoutinesFeature
 import dev.privateassistant.app.time.TimeAndLists
 import dev.privateassistant.app.voice.AndroidSpeech
+import dev.privateassistant.app.voice.Dictation
+import dev.privateassistant.app.voice.DictationSource
 import dev.privateassistant.app.voice.HeardLog
 import dev.privateassistant.app.voice.VoiceRestart
 import dev.privateassistant.app.voice.Speaker
@@ -306,6 +308,8 @@ class AppGraph(context: Context, private val options: GraphOptions) {
             timeoutMillis = 8_000,
         ),
         log = { line -> Log.i(TAG_WATCH, line) },
+        // "Try on TV" watches, read only, which app the box reports in front (TvController.currentPackage).
+        inFront = { tv.currentPackage },
     )
 
     /**
@@ -465,6 +469,25 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     val speechTestStore = SpeechTestStore(File(context.noBackupFilesDir, "speech-test"))
     val speechTest = SpeechTestRecorder(voice, speechTestStore, scope) { withSpokenNames(SpeechTestPrompts::build) }
 
+    /**
+     * The mic in What to watch's search field: one phrase, recorded and recognised by the voice loop as a request is
+     * (on the tablet), with the wake phrase not listened for meanwhile, and only typed into the field: never a request.
+     */
+    val dictation = Dictation(
+        object : DictationSource {
+            override fun begin() = voice.beginDictation()
+            override suspend fun record() = voice.recordTake()
+            override fun finish() = voice.finishTake()
+            override fun cancel() = voice.cancelTake()
+            override suspend fun recognise(audio: FloatArray) = voice.recognise(audio)
+            override fun end() = voice.endTeaching()
+            override val problem: String? get() = voice.state.value.problem
+        },
+        voiceOn = { settings.value.voiceEnabled },
+        // As for a request: the TV is turned down while someone speaks to the tablet.
+        duck = { tv.setDucked(it) },
+    )
+
     /** Voice back by itself after an update, a reboot or a restart of the process (docs/SPEECH.md). */
     val voiceRestart = VoiceRestart(context, settings)
 
@@ -489,6 +512,8 @@ class AppGraph(context: Context, private val options: GraphOptions) {
             }
         }
         if (settings.value.firstUseAtMillis == 0L) settings.update { it.copy(firstUseAtMillis = System.currentTimeMillis()) }
+        // TV apps kept by an older version: home screens (Projectivy) out, names made from a package made the catalog's.
+        settings.update { s -> TvApps.tidy(s.home.tvApps).let { apps -> if (apps == s.home.tvApps) s else s.copy(home = s.home.copy(tvApps = apps)) } }
         scope.launch(Dispatchers.Default) {
             // Only the type: every sentence then goes to the language model, and this is the one trace of why.
             if (!understanding.preload()) Log.w(TAG_ASSISTANT, "The command model did not load: ${understanding.failure?.javaClass?.simpleName}")
