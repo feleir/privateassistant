@@ -150,6 +150,20 @@ object WatchVoiceChoice {
     }
 
     /**
+     * When the user already picked a title from a list by voice, returns the single option to open directly on the TV
+     * without a second confirmation prompt: an app already on the household's TV that is either the only playable
+     * choice or the specific [wantedApp] they asked for. Returns null when several apps match, the app is only a
+     * "Try on TV" candidate, or the title is not on [wantedApp].
+     */
+    fun autoPlayOption(options: WatchOptions, wantedApp: String? = null): WatchOption? {
+        val onTv = options.onTv
+        if (onTv.isEmpty()) return null
+        if (!wantedApp.isNullOrBlank()) return findOptionByService(wantedApp, onTv)
+        val distinct = onTv.distinctBy { norm(it.appName ?: it.name) }
+        return if (distinct.size == 1) distinct.single() else null
+    }
+
+    /**
      * Resolves [utterance] against the [state] currently on screen, or returns null when [utterance] is not a choice
      * for it (e.g. a lights or timer command), so the assistant handles it normally.
      */

@@ -145,9 +145,7 @@ class WatchVoice(
             }
             is WatchChoice.PickTitle -> {
                 val back = current as? WatchChoiceState.Titles
-                val result = openTitle(choice.title, back?.wantedApp, backTo = back)
-                val outcome = if (result.ok) AssistantReply.Outcome.ASKED else AssistantReply.Outcome.DONE
-                AssistantReply(result.message, AssistantReply.Route.FAST_PATH, outcome = outcome)
+                pickTitleByVoice(choice.title, back?.wantedApp, backTo = back)
             }
             is WatchChoice.PickOption -> {
                 val title = (current as WatchChoiceState.Options).title
@@ -210,6 +208,41 @@ class WatchVoice(
         expiryJob = null
         _session.value = null
         _status.value = null
+    }
+
+    private suspend fun pickTitleByVoice(
+        title: WatchTitle,
+        wantedApp: String?,
+        backTo: WatchChoiceState.Titles?,
+    ): AssistantReply {
+        return when (val answer = watch.options(title)) {
+            is WatchAnswer.Failed -> AssistantReply(
+                answer.problem.said(),
+                AssistantReply.Route.FAST_PATH,
+                outcome = AssistantReply.Outcome.DONE,
+            )
+            is WatchAnswer.Found -> {
+                WatchVoiceChoice.autoPlayOption(answer.value, wantedApp)?.let { option ->
+                    val played = playOption(option, title)
+                    dismiss()
+                    return AssistantReply(
+                        played.message,
+                        AssistantReply.Route.FAST_PATH,
+                        actions = listOf(ToolCall(PLAY_ACTION) to played),
+                        outcome = AssistantReply.Outcome.DONE,
+                    )
+                }
+                val where = countryName(watch.country)
+                val (summary, suggested) = WatchVoiceChoice.describeOptions(title, answer.value, where, wantedApp)
+                show(WatchChoiceState.Options(title, answer.value, where, wantedApp, suggested, clock(), backTo))
+                val playable = answer.value.onTv.isNotEmpty() || answer.value.toTry.isNotEmpty()
+                AssistantReply(
+                    summary,
+                    AssistantReply.Route.FAST_PATH,
+                    outcome = if (playable) AssistantReply.Outcome.ASKED else AssistantReply.Outcome.DONE,
+                )
+            }
+        }
     }
 
     private suspend fun openTitle(title: WatchTitle, wantedApp: String?, backTo: WatchChoiceState.Titles?): ToolResult {

@@ -407,10 +407,12 @@ rules below accept the shapes the services use; anything else gets no TV link an
   - While the results are on screen (up to 90 s, or until dismissed), spoken or typed choices — a number or ordinal
     (*"1"*, *"the second one"*), a service name (*"Netflix"*, *"Disney plus"*), a title name, confirmation
     (*"yes"*, *"play it"*), or cancellation (*"no"*, *"never mind"*) — are resolved by app code (`WatchVoice.tryHandle`,
-    using pack words from `values.json`'s `watch` table) **before** the command model or FunctionGemma runs, so *"play
-    it"* opens the chosen title instead of pressing OK, and then speaks *"Opening The Bear on Disney+ on the TV."*
-    Any unrelated command (*"turn off the kitchen"*) dismisses the choices and passes straight to the assistant. Every
-    card and Play on TV button stays touchable too.
+    using pack words from `values.json`'s `watch` table) **before** the command model or FunctionGemma runs. Picking a
+    title from a numbered list by voice opens it straight on the TV when a single household TV app (or the app asked
+    for) has it — no second *"Open it on the TV?"* confirmation — and asks which app only when several apps carry it
+    or the app has not been tried yet. Saying *"play it"* on an options card opens the suggested title instead of
+    pressing OK, speaking *"Opening The Bear on Disney+ on the TV."* Any unrelated command (*"turn off the kitchen"*)
+    dismisses the choices and passes straight to the assistant. Every card and Play on TV button stays touchable too.
 
 ### The key
 

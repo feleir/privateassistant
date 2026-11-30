@@ -132,7 +132,7 @@ class WatchVoiceTest {
     }
 
     @Test
-    fun multipleMatchesShowNumberedTitlesAndVoicePicksNumberThenService() = runBlocking {
+    fun multipleMatchesShowNumberedTitlesAndVoicePickPlaysDirectlyWhenOneApp() = runBlocking {
         val tv = setup()
 
         // Partial query "bear" has no unique exact title match → shows numbered list 1..4.
@@ -142,13 +142,36 @@ class WatchVoiceTest {
         val titles = graph.watchVoice.session.value as WatchChoiceState.Titles
         assertEquals(4, titles.titles.size)
 
-        // Pick "the first one" → loads options for The Bear.
+        // Pick "the first one" → single known TV app (Disney+) plays straight away without a second prompt.
+        val played = graph.watchVoice.tryHandle("the first one")!!
+        assertEquals("Opening The Bear on Disney+ on the TV.", played.text)
+        assertEquals(AssistantReply.Outcome.DONE, played.outcome)
+        assertEquals(VoiceDone.Kind.TV, VoiceDone.of(played)?.kind)
+        assertEquals(1, tv.sent.size)
+        assertNull(graph.watchVoice.session.value)
+    }
+
+    @Test
+    fun pickingTitleWithMultipleTvAppsAsksWhichServiceThenPlays() = runBlocking {
+        val tv = setup()
+        val bothAppsJson = """
+            [
+              {"source_id":203,"name":"Netflix","type":"sub","region":"CH","web_url":"https://www.netflix.com/title/80057281","format":"HD"},
+              {"source_id":372,"name":"Disney+","type":"sub","region":"CH","web_url":"https://www.disneyplus.com/browse/entity-00000000-0000-4000-8000-000000000001","format":"HD"}
+            ]
+        """.trimIndent()
+        val prev = graph.whatToWatch.http
+        graph.whatToWatch.http = HeaderHttp { url, headers ->
+            if ("/title/9000001/sources/" in url) bothAppsJson else prev.get(url, headers)
+        }
+
+        graph.tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to "bear")))
         val picked = graph.watchVoice.tryHandle("the first one")!!
-        assertEquals("The Bear is on Disney+. Open it on the TV?", picked.text)
+        assertEquals("The Bear is on Disney+ and Netflix. Say a number or the app.", picked.text)
         assertEquals(AssistantReply.Outcome.ASKED, picked.outcome)
         assertTrue(graph.watchVoice.session.value is WatchChoiceState.Options)
+        assertTrue(tv.sent.isEmpty())
 
-        // Confirm with "Disney plus" → opens on TV.
         val played = graph.watchVoice.tryHandle("Disney plus")!!
         assertEquals("Opening The Bear on Disney+ on the TV.", played.text)
         assertEquals(1, tv.sent.size)
