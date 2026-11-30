@@ -116,6 +116,29 @@ object Say {
         val youtubeOnly = key<String>("youtube_only", "query")
     }
 
+    /**
+     * What to watch (docs/TV.md): the screen's fixed sentences for each `WatchProblem`, and "Play on TV". [title] is a
+     * film's or series' name as Watchmode gives it, [app] the household's name for the TV app.
+     */
+    object Watch : ReplyGroup("watch") {
+        val off = key("off")
+        val noKey = key("no_key")
+        val keyUnreadable = key("key_unreadable")
+        val offline = key("offline")
+        val badKey = key("bad_key")
+        val quota = key("quota")
+        val notAllowed = key("not_allowed")
+        val unreachable = key("unreachable")
+        val tvOff = key("tv_off")
+        val opening = key<String, String>("opening", "title", "app")
+
+        /** A link the household's box has not been seen to open yet ([dev.privateassistant.core.watch.WatchService.verified]). */
+        val openingUntested = key<String, String>("opening_untested", "title", "app")
+
+        /** No link could be made: the app itself was opened. */
+        val openedApp = key<String, String>("opened_app", "app", "title")
+    }
+
     /** `home_status`. [state] is `playing`, `paused` or `loading`. */
     object Status : ReplyGroup("status") {
         val noTv = key("no_tv")
@@ -648,7 +671,7 @@ object Say {
 
     /** Every group, for the tests. */
     val groups: List<ReplyGroup> = listOf(
-        Common, Tool, Lists, Lights, Scene, Tv, TvApp, TvSearch, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
+        Common, Tool, Lists, Lights, Scene, Tv, TvApp, TvSearch, Watch, Status, Duration, Timer, Days, When, Alarm, Reminder, ShoppingLists,
         Weather, News, Time, Dnd, Routine, Ring, Kitchen, Assistant, Planner, Lookup, Voice, Settings, SavedRoutines, Shown,
         Driver, Teach, RoutineScreen, SpeechTest,
     )

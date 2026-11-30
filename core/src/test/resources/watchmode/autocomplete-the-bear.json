@@ -1,0 +1,64 @@
+{
+  "results": [
+    {
+      "name": "The Bear",
+      "relevance": 512.4,
+      "type": "tv_series",
+      "id": 9000001,
+      "year": 2022,
+      "result_type": "title",
+      "imdb_id": "tt0000001",
+      "tmdb_id": 1000001,
+      "tmdb_type": "tv",
+      "image_url": "https://images.example.invalid/poster-1.jpg"
+    },
+    {
+      "name": "Bear Witness",
+      "relevance": 140.2,
+      "type": "movie",
+      "id": 9000002,
+      "year": 2015,
+      "result_type": "title",
+      "imdb_id": "tt0000002",
+      "tmdb_id": 1000002,
+      "tmdb_type": "movie",
+      "image_url": "https://images.example.invalid/poster-2.jpg"
+    },
+    {
+      "name": "Jeremy Example",
+      "relevance": 120.0,
+      "type": null,
+      "id": 700000001,
+      "year": null,
+      "result_type": "person",
+      "imdb_id": "nm0000001",
+      "tmdb_id": 2000001,
+      "tmdb_type": null,
+      "image_url": "https://images.example.invalid/person-1.jpg"
+    },
+    {
+      "name": "The Bear: Behind the Kitchen",
+      "relevance": 88.7,
+      "type": "tv_special",
+      "id": 9000003,
+      "year": 2024,
+      "result_type": "title",
+      "imdb_id": null,
+      "tmdb_id": null,
+      "tmdb_type": null,
+      "image_url": null
+    },
+    {
+      "name": "Bear Country",
+      "relevance": 60.1,
+      "type": "tv_miniseries",
+      "id": 9000004,
+      "year": null,
+      "result_type": "title",
+      "imdb_id": null,
+      "tmdb_id": null,
+      "tmdb_type": null,
+      "image_url": null
+    }
+  ]
+}
