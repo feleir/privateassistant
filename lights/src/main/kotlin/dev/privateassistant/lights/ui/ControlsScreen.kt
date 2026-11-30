@@ -546,15 +546,15 @@ private fun LightSquareTile(
     }
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         color = containerColor,
         contentColor = contentColor,
         border = if (isOn) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         tonalElevation = if (isOn) 2.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1.1f)
-            .clip(RoundedCornerShape(24.dp))
+            .height(78.dp)
+            .clip(RoundedCornerShape(22.dp))
             .combinedClickable(
                 role = Role.Button,
                 onClick = onToggle,
@@ -562,83 +562,80 @@ private fun LightSquareTile(
             ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle bottom-up fill indicator when lit, like Google Home tiles
+            // Subtle bottom fill indicator when lit, like Google Home tiles
             if (isOn && supportsDimmer) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(levelFraction)
-                        .height(5.dp)
+                        .height(4.dp)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                 )
             }
 
-            Column(
-                verticalArrangement = Arrangement.SpaceBetween,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp),
+                    .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 10.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
+                Surface(
+                    shape = CircleShape,
+                    color = if (isOn) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier.size(38.dp),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isOn) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
-                                ),
-                                contentDescription = null,
-                                tint = if (isOn) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-
-                    if (supportsDimmer) {
-                        IconButton(
-                            onClick = onOpenDimmer,
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_tune),
-                                contentDescription = stringResource(R.string.cd_adjust_brightness, name),
-                                tint = contentColor.copy(alpha = 0.72f),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(
+                                if (isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
+                            ),
+                            contentDescription = null,
+                            tint = if (isOn) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
 
-                Column {
+                Spacer(Modifier.width(10.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(1.dp))
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = if (isOn) FontWeight.Bold else FontWeight.Normal,
                         color = if (isOn) contentColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
+                }
+
+                if (supportsDimmer) {
+                    IconButton(
+                        onClick = onOpenDimmer,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tune),
+                            contentDescription = stringResource(R.string.cd_adjust_brightness, name),
+                            tint = contentColor.copy(alpha = 0.72f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
