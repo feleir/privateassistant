@@ -1,16 +1,20 @@
 package dev.privateassistant.lights.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,8 +22,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,8 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -38,21 +43,19 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,9 +64,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +84,17 @@ import dev.privateassistant.lights.widget.WidgetItemSelector
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+private sealed interface DimmerTarget {
+    data class Group(val groupId: Int) : DimmerTarget
+    data class Unit(val unitId: Int) : DimmerTarget
+}
+
+/**
+ * Google Home–inspired Material You lighting grid:
+ * - Clean 2-column grid of rounded square tiles for Rooms/Groups and individual Lights.
+ * - Tap any tile to toggle ON / OFF immediately.
+ * - Long-press any tile (or tap its corner dimmer icon) to open the brightness & warmth bottom sheet.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ControlsScreen(manager: PhoneCasambiManager) {
@@ -86,41 +102,65 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
     val phase by manager.phase.collectAsStateWithLifecycle()
     val error by manager.error.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val haptic = LocalHapticFeedback.current
 
     var showMenu by remember { mutableStateOf(false) }
     var showWidgetSheet by remember { mutableStateOf(false) }
     var showForgetDialog by remember { mutableStateOf(false) }
-    val expandedGroups = remember { mutableStateMapOf<Int, Boolean>() }
+    var dimmerTarget by remember { mutableStateOf<DimmerTarget?>(null) }
 
     fun runAction(block: suspend () -> Unit) {
         scope.launch { runCatching { block() } }
     }
 
-    val groupedUnitIds = remember(snapshot.groups) {
-        snapshot.groups.flatMap { it.unitIds }.toSet()
-    }
-    val ungroupedUnits = remember(snapshot.units, groupedUnitIds) {
-        snapshot.units.filter { it.id !in groupedUnitIds }
-    }
-    val unitsById = remember(snapshot.units) {
-        snapshot.units.associateBy { it.id }
-    }
+    val unitsById = remember(snapshot.units) { snapshot.units.associateBy { it.id } }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = {
-                    Text(
-                        text = snapshot.networkName?.takeIf { it.isNotBlank() }
-                            ?: stringResource(R.string.app_name),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = phase != ConnectionPhase.CONNECTING) { manager.reconnect() }
+                            .padding(vertical = 2.dp, horizontal = 2.dp),
+                    ) {
+                        Text(
+                            text = snapshot.networkName?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        InlineConnectionStatus(phase = phase)
+                    }
                 },
                 actions = {
+                    FilledTonalButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            runAction { manager.setAllOff() }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_power),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.all_off),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                     IconButton(onClick = { showWidgetSheet = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_widgets),
@@ -138,10 +178,7 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_reconnect)) },
                                 leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_refresh),
-                                        contentDescription = null,
-                                    )
+                                    Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null)
                                 },
                                 onClick = {
                                     showMenu = false
@@ -151,10 +188,7 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_widget_favourites)) },
                                 leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_widgets),
-                                        contentDescription = null,
-                                    )
+                                    Icon(painter = painterResource(R.drawable.ic_widgets), contentDescription = null)
                                 },
                                 onClick = {
                                     showMenu = false
@@ -171,7 +205,6 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -179,53 +212,24 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
             )
         },
     ) { padding ->
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "hero_bar") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ConnectionStatusPill(
-                        phase = phase,
-                        onReconnect = { manager.reconnect() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    FilledTonalButton(
-                        onClick = { runAction { manager.setAllOff() } },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_power),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.all_off),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-            }
-
             if (error != null) {
-                item(key = "error") {
+                item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { manager.reconnect() },
                     ) {
                         Text(
                             text = error.orEmpty(),
@@ -238,15 +242,18 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
             }
 
             if (snapshot.scenes.isNotEmpty()) {
-                item(key = "scenes_header") {
+                item(key = "scenes_header", span = { GridItemSpan(maxLineSpan) }) {
                     SectionLabel(stringResource(R.string.section_scenes))
                 }
-                item(key = "scenes_row") {
+                item(key = "scenes_row", span = { GridItemSpan(maxLineSpan) }) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(snapshot.scenes, key = { it.id }) { scene ->
                             SceneChipCard(
                                 scene = scene,
-                                onClick = { runAction { manager.activateScene(scene.id) } },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    runAction { manager.activateScene(scene.id) }
+                                },
                             )
                         }
                     }
@@ -254,59 +261,57 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
             }
 
             if (snapshot.groups.isNotEmpty()) {
-                item(key = "rooms_header") {
-                    SectionLabel(stringResource(R.string.section_rooms))
+                item(key = "rooms_header", span = { GridItemSpan(maxLineSpan) }) {
+                    SectionLabel(
+                        title = stringResource(R.string.section_rooms),
+                        hint = stringResource(R.string.tile_hint_press_dim),
+                    )
                 }
                 items(snapshot.groups, key = { "group:${it.id}" }) { group ->
-                    val members = group.unitIds.mapNotNull { unitsById[it] }
-                    val expanded = expandedGroups[group.id] == true
-                    GroupCard(
-                        group = group,
-                        members = members,
-                        expanded = expanded,
-                        onToggleExpand = { expandedGroups[group.id] = !expanded },
-                        onToggleGroup = { on -> runAction { manager.setGroupOn(group.id, on) } },
-                        onGroupLevel = { level -> runAction { manager.setGroupLevel(group.id, level) } },
-                        onToggleUnit = { uid, on -> runAction { manager.setUnitOn(uid, on) } },
-                        onUnitLevel = { uid, level -> runAction { manager.setUnitLevel(uid, level) } },
-                        onUnitColorTemp = { uid, kelvin -> runAction { manager.setUnitColorTemp(uid, kelvin) } },
+                    LightSquareTile(
+                        name = group.name,
+                        isOn = group.isOn,
+                        level = group.level,
+                        supportsDimmer = group.supportsDimmer,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            runAction { manager.setGroupOn(group.id, !group.isOn) }
+                        },
+                        onOpenDimmer = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            dimmerTarget = DimmerTarget.Group(group.id)
+                        },
                     )
                 }
             }
 
-            if (ungroupedUnits.isNotEmpty()) {
-                item(key = "other_header") {
-                    SectionLabel(stringResource(R.string.section_other_lights))
-                }
-                items(ungroupedUnits, key = { "unit:${it.id}" }) { unit ->
-                    val containerColor by animateColorAsState(
-                        targetValue = if (unit.isOn) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerLow,
-                        label = "unitCardBg",
+            if (snapshot.units.isNotEmpty()) {
+                item(key = "lights_header", span = { GridItemSpan(maxLineSpan) }) {
+                    SectionLabel(
+                        title = stringResource(R.string.section_lights),
+                        hint = if (snapshot.groups.isEmpty()) stringResource(R.string.tile_hint_press_dim) else null,
                     )
-                    val contentColor = if (unit.isOn) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = containerColor,
-                            contentColor = contentColor,
-                        ),
-                        border = if (unit.isOn) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        UnitControlRow(
-                            unit = unit,
-                            showBulbBadge = true,
-                            onToggle = { on -> runAction { manager.setUnitOn(unit.id, on) } },
-                            onLevel = { level -> runAction { manager.setUnitLevel(unit.id, level) } },
-                            onColorTemp = { kelvin -> runAction { manager.setUnitColorTemp(unit.id, kelvin) } },
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
+                }
+                items(snapshot.units, key = { "unit:${it.id}" }) { unit ->
+                    LightSquareTile(
+                        name = unit.name,
+                        isOn = unit.isOn,
+                        level = unit.level,
+                        supportsDimmer = unit.supportsDimmer || unit.supportsColorTemp,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            runAction { manager.setUnitOn(unit.id, !unit.isOn) }
+                        },
+                        onOpenDimmer = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            dimmerTarget = DimmerTarget.Unit(unit.id)
+                        },
+                    )
                 }
             }
 
             if (snapshot.groups.isEmpty() && snapshot.units.isEmpty() && snapshot.scenes.isEmpty()) {
-                item(key = "empty") {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(22.dp),
@@ -322,10 +327,45 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
                 }
             }
 
-            item(key = "bottom_spacer") {
+            item(key = "bottom_spacer", span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+
+    when (val target = dimmerTarget) {
+        is DimmerTarget.Group -> {
+            val group = snapshot.groups.firstOrNull { it.id == target.groupId }
+            if (group != null) {
+                val members = group.unitIds.mapNotNull { unitsById[it] }
+                GroupDimmerSheet(
+                    group = group,
+                    members = members,
+                    onToggle = { on -> runAction { manager.setGroupOn(group.id, on) } },
+                    onLevel = { lvl -> runAction { manager.setGroupLevel(group.id, lvl) } },
+                    onPickUnit = { uid -> dimmerTarget = DimmerTarget.Unit(uid) },
+                    onToggleUnit = { uid, on -> runAction { manager.setUnitOn(uid, on) } },
+                    onDismiss = { dimmerTarget = null },
+                )
+            } else {
+                dimmerTarget = null
+            }
+        }
+        is DimmerTarget.Unit -> {
+            val unit = unitsById[target.unitId]
+            if (unit != null) {
+                UnitDimmerSheet(
+                    unit = unit,
+                    onToggle = { on -> runAction { manager.setUnitOn(unit.id, on) } },
+                    onLevel = { lvl -> runAction { manager.setUnitLevel(unit.id, lvl) } },
+                    onColorTemp = { kelvin -> runAction { manager.setUnitColorTemp(unit.id, kelvin) } },
+                    onDismiss = { dimmerTarget = null },
+                )
+            } else {
+                dimmerTarget = null
+            }
+        }
+        null -> Unit
     }
 
     if (showWidgetSheet) {
@@ -363,21 +403,7 @@ fun ControlsScreen(manager: PhoneCasambiManager) {
 }
 
 @Composable
-private fun SectionLabel(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-    )
-}
-
-@Composable
-private fun ConnectionStatusPill(
-    phase: ConnectionPhase,
-    onReconnect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun InlineConnectionStatus(phase: ConnectionPhase) {
     val label = when (phase) {
         ConnectionPhase.CONNECTED -> stringResource(R.string.status_connected)
         ConnectionPhase.CONNECTING -> stringResource(R.string.status_connecting)
@@ -391,44 +417,56 @@ private fun ConnectionStatusPill(
         ConnectionPhase.ERROR -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.outline
     }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = phase != ConnectionPhase.CONNECTING) { onReconnect() },
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            if (phase == ConnectionPhase.CONNECTING) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (phase == ConnectionPhase.CONNECTING) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(10.dp),
+                strokeWidth = 1.6.dp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (phase == ConnectionPhase.ERROR) {
+                MaterialTheme.colorScheme.error
             } else {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(dotColor),
-                )
-            }
-            Spacer(Modifier.width(10.dp))
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(title: String, hint: String? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, start = 4.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hint != null) {
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (phase == ConnectionPhase.ERROR) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
             )
         }
     }
@@ -454,11 +492,11 @@ private fun SceneChipCard(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         tonalElevation = 1.dp,
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = 44.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Icon(
                 painter = painterResource(iconRes),
@@ -476,159 +514,254 @@ private fun SceneChipCard(
     }
 }
 
+/**
+ * Square Material You lighting tile:
+ * - Tap anywhere on the square to toggle ON / OFF.
+ * - Long-press anywhere (or tap the corner dimmer icon) to adjust brightness / warmth.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GroupCard(
-    group: CachedGroup,
-    members: List<CachedUnit>,
-    expanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onToggleGroup: (Boolean) -> Unit,
-    onGroupLevel: (Int) -> Unit,
-    onToggleUnit: (Int, Boolean) -> Unit,
-    onUnitLevel: (Int, Int) -> Unit,
-    onUnitColorTemp: (Int, Int) -> Unit,
+private fun LightSquareTile(
+    name: String,
+    isOn: Boolean,
+    level: Int,
+    supportsDimmer: Boolean,
+    onToggle: () -> Unit,
+    onOpenDimmer: () -> Unit,
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (group.isOn) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerLow,
-        label = "groupCardBg",
+        targetValue = if (isOn) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "tileBg",
     )
-    val contentColor = if (group.isOn) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface
-    val secondaryTextColor = if (group.isOn) {
-        contentColor.copy(alpha = 0.85f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    var sliderValue by remember(group.level, group.isOn) {
-        mutableFloatStateOf(if (group.isOn) group.level / 255f else 0f)
+    val contentColor = if (isOn) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface
+    val levelFraction by animateFloatAsState(
+        targetValue = if (isOn) (level / 255f).coerceIn(0.05f, 1f) else 0f,
+        label = "tileLevel",
+    )
+    val pct = ((level / 255f) * 100f).roundToInt().coerceIn(0, 100)
+    val statusText = when {
+        !isOn -> stringResource(R.string.widget_state_off)
+        supportsDimmer -> stringResource(R.string.widget_state_percent, pct)
+        else -> stringResource(R.string.widget_state_on)
     }
 
-    Card(
+    Surface(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-        ),
-        border = if (group.isOn) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (group.isOn) 2.dp else 0.dp),
-        modifier = Modifier.fillMaxWidth(),
+        color = containerColor,
+        contentColor = contentColor,
+        border = if (isOn) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = if (isOn) 2.dp else 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1.1f)
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onToggle,
+                onLongClick = if (supportsDimmer) onOpenDimmer else null,
+            ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle bottom-up fill indicator when lit, like Google Home tiles
+            if (isOn && supportsDimmer) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(levelFraction)
+                        .height(5.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                )
+            }
+
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp),
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (group.isOn) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier.size(44.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(
-                                if (group.isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
-                            ),
-                            contentDescription = null,
-                            tint = if (group.isOn) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(22.dp),
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isOn) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(
+                                    if (isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
+                                ),
+                                contentDescription = null,
+                                tint = if (isOn) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+
+                    if (supportsDimmer) {
+                        IconButton(
+                            onClick = onOpenDimmer,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_tune),
+                                contentDescription = stringResource(R.string.cd_adjust_brightness, name),
+                                tint = contentColor.copy(alpha = 0.72f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clickable(enabled = members.isNotEmpty()) { onToggleExpand() },
-                    verticalArrangement = Arrangement.Center,
-                ) {
+
+                Column {
                     Text(
-                        text = group.name,
+                        text = name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val pct = (sliderValue * 100f).roundToInt()
-                    val status = when {
-                        !group.isOn -> stringResource(R.string.widget_state_off)
-                        group.supportsDimmer -> stringResource(R.string.widget_state_percent, pct)
-                        else -> stringResource(R.string.widget_state_on)
-                    }
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = status,
+                        text = statusText,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (group.isOn) FontWeight.Bold else FontWeight.Normal,
-                        color = secondaryTextColor,
+                        fontWeight = if (isOn) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isOn) contentColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (members.isNotEmpty()) {
-                    IconButton(onClick = onToggleExpand) {
-                        Icon(
-                            painter = painterResource(
-                                if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
-                            ),
-                            contentDescription = stringResource(
-                                if (expanded) R.string.cd_collapse_room else R.string.cd_expand_room,
-                                group.name,
-                            ),
-                        )
-                    }
-                }
-                Switch(
-                    checked = group.isOn,
-                    onCheckedChange = onToggleGroup,
-                )
-            }
-
-            if (group.supportsDimmer) {
-                Spacer(Modifier.height(4.dp))
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { sliderValue = it },
-                    onValueChangeFinished = { onGroupLevel((sliderValue * 255f).roundToInt()) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            AnimatedVisibility(visible = expanded && members.isNotEmpty()) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
-                    members.forEach { unit ->
-                        UnitControlRow(
-                            unit = unit,
-                            showBulbBadge = false,
-                            onToggle = { on -> onToggleUnit(unit.id, on) },
-                            onLevel = { lvl -> onUnitLevel(unit.id, lvl) },
-                            onColorTemp = { k -> onUnitColorTemp(unit.id, k) },
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UnitControlRow(
+private fun GroupDimmerSheet(
+    group: CachedGroup,
+    members: List<CachedUnit>,
+    onToggle: (Boolean) -> Unit,
+    onLevel: (Int) -> Unit,
+    onPickUnit: (Int) -> Unit,
+    onToggleUnit: (Int, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var sliderValue by remember(group.level, group.isOn) {
+        mutableFloatStateOf(if (group.isOn) group.level / 255f else 0f)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+        ) {
+            DimmerSheetHeader(
+                name = group.name,
+                isOn = group.isOn,
+                pct = (sliderValue * 100f).roundToInt(),
+                supportsDimmer = group.supportsDimmer,
+                onToggle = { onToggle(!group.isOn) },
+            )
+
+            if (group.supportsDimmer) {
+                Spacer(Modifier.height(20.dp))
+                BrightnessSliderBlock(
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it },
+                    onCommit = { onLevel((it * 255f).roundToInt()) },
+                )
+            }
+
+            if (members.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.section_lights_in_room),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                members.forEach { unit ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onToggleUnit(unit.id, !unit.isOn) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (unit.isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
+                            ),
+                            contentDescription = null,
+                            tint = if (unit.isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = unit.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val pct = ((unit.level / 255f) * 100f).roundToInt()
+                            Text(
+                                text = if (unit.isOn) {
+                                    if (unit.supportsDimmer) stringResource(R.string.widget_state_percent, pct)
+                                    else stringResource(R.string.widget_state_on)
+                                } else {
+                                    stringResource(R.string.widget_state_off)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (unit.supportsDimmer || unit.supportsColorTemp) {
+                            IconButton(onClick = { onPickUnit(unit.id) }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_tune),
+                                    contentDescription = stringResource(R.string.cd_adjust_brightness, unit.name),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitDimmerSheet(
     unit: CachedUnit,
-    showBulbBadge: Boolean,
     onToggle: (Boolean) -> Unit,
     onLevel: (Int) -> Unit,
     onColorTemp: (Int) -> Unit,
-    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var levelValue by remember(unit.level, unit.isOn) {
         mutableFloatStateOf(if (unit.isOn) unit.level / 255f else 0f)
     }
@@ -639,115 +772,190 @@ private fun UnitControlRow(
         mutableFloatStateOf((unit.colorTempK ?: ((minK + maxK) / 2)).coerceIn(minK, maxK).toFloat())
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .padding(horizontal = 24.dp),
         ) {
-            if (showBulbBadge) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (unit.isOn) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(
-                                if (unit.isOn) R.drawable.ic_lightbulb else R.drawable.ic_lightbulb_outline,
-                            ),
-                            contentDescription = null,
-                            tint = if (unit.isOn) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = unit.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val statusText = when {
-                    !unit.isOn -> stringResource(R.string.widget_state_off)
-                    unit.supportsDimmer -> stringResource(R.string.widget_state_percent, (levelValue * 100f).roundToInt())
-                    else -> stringResource(R.string.widget_state_on)
-                }
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (unit.isOn) FontWeight.SemiBold else FontWeight.Normal,
-                )
-            }
-            Switch(checked = unit.isOn, onCheckedChange = onToggle)
-        }
-
-        if (unit.supportsDimmer) {
-            Slider(
-                value = levelValue,
-                onValueChange = { levelValue = it },
-                onValueChangeFinished = { onLevel((levelValue * 255f).roundToInt()) },
-                modifier = Modifier.fillMaxWidth(),
+            DimmerSheetHeader(
+                name = unit.name,
+                isOn = unit.isOn,
+                pct = (levelValue * 100f).roundToInt(),
+                supportsDimmer = unit.supportsDimmer,
+                onToggle = { onToggle(!unit.isOn) },
             )
-        }
 
-        if (hasValidTempRange) {
-            Spacer(Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.label_warm),
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Text(
-                    text = stringResource(R.string.label_kelvin, tempValue.roundToInt()),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.label_cool),
-                    style = MaterialTheme.typography.labelSmall,
+            if (unit.supportsDimmer) {
+                Spacer(Modifier.height(20.dp))
+                BrightnessSliderBlock(
+                    value = levelValue,
+                    onValueChange = { levelValue = it },
+                    onCommit = { onLevel((it * 255f).roundToInt()) },
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                LightsColors.WarmKelvin,
-                                LightsColors.NeutralKelvin,
-                                LightsColors.CoolKelvin,
+
+            if (hasValidTempRange) {
+                Spacer(Modifier.height(22.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.label_warm),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.label_kelvin, tempValue.roundToInt()),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.label_cool),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    LightsColors.WarmKelvin,
+                                    LightsColors.NeutralKelvin,
+                                    LightsColors.CoolKelvin,
+                                ),
                             ),
                         ),
-                    ),
+                )
+                Slider(
+                    value = tempValue,
+                    onValueChange = { tempValue = it },
+                    valueRange = minK.toFloat()..maxK.toFloat(),
+                    onValueChangeFinished = { onColorTemp(tempValue.roundToInt()) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun DimmerSheetHeader(
+    name: String,
+    isOn: Boolean,
+    pct: Int,
+    supportsDimmer: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Slider(
-                value = tempValue,
-                onValueChange = { tempValue = it },
-                valueRange = minK.toFloat()..maxK.toFloat(),
-                onValueChangeFinished = { onColorTemp(tempValue.roundToInt()) },
-                modifier = Modifier.fillMaxWidth(),
+            val status = when {
+                !isOn -> stringResource(R.string.widget_state_off)
+                supportsDimmer -> stringResource(R.string.widget_state_percent, pct)
+                else -> stringResource(R.string.widget_state_on)
+            }
+            Text(
+                text = status,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
             )
+        }
+        Spacer(Modifier.width(12.dp))
+        FilledTonalButton(
+            onClick = onToggle,
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = if (isOn) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (isOn) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_power),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (isOn) stringResource(R.string.action_turn_off) else stringResource(R.string.action_turn_on),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrightnessSliderBlock(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
+) {
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = { onCommit(value) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(0.25f, 0.50f, 0.75f, 1.0f).forEach { preset ->
+            val pct = (preset * 100).roundToInt()
+            val selected = kotlin.math.abs(value - preset) < 0.06f
+            Surface(
+                onClick = {
+                    onValueChange(preset)
+                    onCommit(preset)
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$pct%",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
         }
     }
 }
@@ -801,93 +1009,98 @@ private fun WidgetFavouritesSheet(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.widget_sheet_subtitle),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(14.dp))
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (snapshot.groups.isNotEmpty()) {
-                    item(key = "hdr_rooms") {
-                        SectionLabel(stringResource(R.string.section_rooms))
-                    }
-                    items(snapshot.groups, key = { "pin_group:${it.id}" }) { group ->
-                        val id = WidgetItemSelector.groupId(group.id)
-                        PinRow(
-                            label = group.name,
-                            subtitle = stringResource(R.string.controls_group_subtitle),
-                            checked = id in pinned,
-                            enabled = id in pinned || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES,
-                            onToggle = { onTogglePin(id) },
-                        )
-                    }
+            if (snapshot.groups.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.section_rooms),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                snapshot.groups.forEach { group ->
+                    val id = WidgetItemSelector.groupId(group.id)
+                    val checked = id in pinned
+                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                    WidgetPinRow(
+                        label = group.name,
+                        checked = checked,
+                        enabled = canCheck,
+                        onToggle = { onTogglePin(id) },
+                    )
                 }
-                if (snapshot.scenes.isNotEmpty()) {
-                    item(key = "hdr_scenes") {
-                        SectionLabel(stringResource(R.string.section_scenes))
-                    }
-                    items(snapshot.scenes, key = { "pin_scene:${it.id}" }) { scene ->
-                        val id = WidgetItemSelector.sceneId(scene.id)
-                        PinRow(
-                            label = scene.name,
-                            subtitle = stringResource(R.string.controls_scene_subtitle),
-                            checked = id in pinned,
-                            enabled = id in pinned || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES,
-                            onToggle = { onTogglePin(id) },
-                        )
-                    }
+            }
+
+            if (snapshot.scenes.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.section_scenes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                snapshot.scenes.forEach { scene ->
+                    val id = WidgetItemSelector.sceneId(scene.id)
+                    val checked = id in pinned
+                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                    WidgetPinRow(
+                        label = scene.name,
+                        checked = checked,
+                        enabled = canCheck,
+                        onToggle = { onTogglePin(id) },
+                    )
                 }
-                if (snapshot.units.isNotEmpty()) {
-                    item(key = "hdr_units") {
-                        SectionLabel(stringResource(R.string.widget_sheet_section_lights))
-                    }
-                    items(snapshot.units, key = { "pin_unit:${it.id}" }) { unit ->
-                        val id = WidgetItemSelector.unitId(unit.id)
-                        PinRow(
-                            label = unit.name,
-                            subtitle = stringResource(R.string.controls_light_subtitle),
-                            checked = id in pinned,
-                            enabled = id in pinned || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES,
-                            onToggle = { onTogglePin(id) },
-                        )
-                    }
+            }
+
+            if (snapshot.groups.isEmpty() && snapshot.units.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.section_lights),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                snapshot.units.take(12).forEach { unit ->
+                    val id = WidgetItemSelector.unitId(unit.id)
+                    val checked = id in pinned
+                    val canCheck = checked || pinned.size < PhoneCasambiManager.MAX_WIDGET_TILES
+                    WidgetPinRow(
+                        label = unit.name,
+                        checked = checked,
+                        enabled = canCheck,
+                        onToggle = { onTogglePin(id) },
+                    )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
-                    onClick = onReset,
-                    enabled = pinned.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.widget_sheet_reset))
+                if (pinned.isNotEmpty()) {
+                    TextButton(onClick = onReset) {
+                        Text(stringResource(R.string.widget_sheet_reset))
+                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
                 }
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
+                Button(onClick = onDismiss) {
                     Text(stringResource(R.string.widget_sheet_done))
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun PinRow(
+private fun WidgetPinRow(
     label: String,
-    subtitle: String,
     checked: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
@@ -896,20 +1109,22 @@ private fun PinRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled) { onToggle() }
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onToggle)
+            .padding(horizontal = 4.dp),
     ) {
-        Checkbox(checked = checked, onCheckedChange = { onToggle() }, enabled = enabled)
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Checkbox(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = { onToggle() },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

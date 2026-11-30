@@ -37,9 +37,12 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @SuppressLint("MissingPermission") // Caller checks BLUETOOTH_CONNECT before invoking.
 class PhoneBleTransport(private val context: Context) : BleTransport {
+    private enum class PendingOp { DISCOVER_SERVICES, MTU, READ, WRITE, DESCRIPTOR }
+    private class PendingRequest(val op: PendingOp, val deferred: CompletableDeferred<Any>)
+
     private val operation = Mutex()
     private var gatt: BluetoothGatt? = null
-    @Volatile private var pending: CompletableDeferred<Any>? = null
+    @Volatile private var pending: PendingRequest? = null
     @Volatile private var connected = false
     @Volatile private var lastStatus = BluetoothGatt.GATT_SUCCESS
 
@@ -77,45 +80,50 @@ class PhoneBleTransport(private val context: Context) : BleTransport {
             }
         }
 
-        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = finish(status, Unit)
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) =
+            finish(PendingOp.DISCOVER_SERVICES, status, Unit)
 
-        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = finish(status, mtu)
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) =
+            finish(PendingOp.MTU, status, mtu)
 
         override fun onCharacteristicRead(
             g: BluetoothGatt,
             c: BluetoothGattCharacteristic,
             value: ByteArray,
             status: Int,
-        ) = finish(status, value)
+        ) = finish(PendingOp.READ, status, value)
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) =
-            finish(status, Unit)
+            finish(PendingOp.WRITE, status, Unit)
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) =
-            finish(status, Unit)
+            finish(PendingOp.DESCRIPTOR, status, Unit)
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
             _notifications.tryEmit(BleNotification(c.uuid, value))
         }
     }
 
-    private fun finish(status: Int, value: Any) {
-        val p = pending ?: return
+    private fun finish(op: PendingOp, status: Int, value: Any) {
+        val req = pending ?: return
+        // Android 14+ (e.g. Pixel) fires an unsolicited onMtuChanged during connect/discoverServices;
+        // ignore callbacks that do not match the operation currently awaited.
+        if (req.op != op) return
         if (status == BluetoothGatt.GATT_SUCCESS) {
-            p.complete(value)
+            req.deferred.complete(value)
         } else {
-            p.completeExceptionally(IOException(context.getString(R.string.ble_operation_failed, status)))
+            req.deferred.completeExceptionally(IOException(context.getString(R.string.ble_operation_failed, status)))
         }
     }
 
     private fun fail(message: String) {
-        pending?.completeExceptionally(IOException(message))
+        pending?.deferred?.completeExceptionally(IOException(message))
     }
 
-    private suspend fun <T> op(timeoutMs: Long = 10_000, start: (BluetoothGatt) -> Boolean): T = operation.withLock {
+    private suspend fun <T> op(kind: PendingOp, timeoutMs: Long = 10_000, start: (BluetoothGatt) -> Boolean): T = operation.withLock {
         val g = gatt ?: throw IOException(context.getString(R.string.ble_not_connected))
         val deferred = CompletableDeferred<Any>()
-        pending = deferred
+        pending = PendingRequest(kind, deferred)
         try {
             if (!start(g)) throw IOException(context.getString(R.string.ble_refused))
             @Suppress("UNCHECKED_CAST")
@@ -143,7 +151,7 @@ class PhoneBleTransport(private val context: Context) : BleTransport {
         }
         operation.withLock {
             val deferred = CompletableDeferred<Any>()
-            pending = deferred
+            pending = PendingRequest(PendingOp.DISCOVER_SERVICES, deferred)
             lastStatus = BluetoothGatt.GATT_SUCCESS
             try {
                 gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
@@ -172,16 +180,16 @@ class PhoneBleTransport(private val context: Context) : BleTransport {
         }
     }
 
-    override suspend fun requestMtu(mtu: Int): Int = op { it.requestMtu(mtu) }
+    override suspend fun requestMtu(mtu: Int): Int = op(PendingOp.MTU) { it.requestMtu(mtu) }
 
     private fun find(g: BluetoothGatt, uuid: UUID): BluetoothGattCharacteristic =
         g.services.firstNotNullOfOrNull { it.getCharacteristic(uuid) }
             ?: throw IOException("Characteristic $uuid not found")
 
-    override suspend fun read(characteristic: UUID): ByteArray = op { it.readCharacteristic(find(it, characteristic)) }
+    override suspend fun read(characteristic: UUID): ByteArray = op(PendingOp.READ) { it.readCharacteristic(find(it, characteristic)) }
 
     override suspend fun write(characteristic: UUID, value: ByteArray, withResponse: Boolean) {
-        op<Unit> { g ->
+        op<Unit>(PendingOp.WRITE) { g ->
             val c = find(g, characteristic)
             val props = c.properties
             val type = when {
@@ -198,7 +206,7 @@ class PhoneBleTransport(private val context: Context) : BleTransport {
     }
 
     override suspend fun enableNotifications(characteristic: UUID) {
-        op<Unit> { g ->
+        op<Unit>(PendingOp.DESCRIPTOR) { g ->
             val c = find(g, characteristic)
             if (!g.setCharacteristicNotification(c, true)) return@op false
             val descriptor = c.getDescriptor(CCCD)

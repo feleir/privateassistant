@@ -150,22 +150,19 @@ class LightsUiTest {
                 }
             }
 
+            // Square tiles show both Rooms and Lights directly
             composeRule.onNodeWithText("Home Lights").assertIsDisplayed()
             composeRule.onNodeWithText("All off").assertIsDisplayed()
             composeRule.onNodeWithText("Evening").assertIsDisplayed()
             composeRule.onNodeWithText("Living Room").assertIsDisplayed()
-            composeRule.onNodeWithText("75%").assertIsDisplayed()
             composeRule.onNodeWithText("Kitchen").assertIsDisplayed()
-
-            // Expand Living Room to reveal Floor Lamp and its Kelvin warmth readout
-            composeRule.onNodeWithContentDescription("Show lights in Living Room").performClick()
             composeRule.onNodeWithText("Floor Lamp").assertIsDisplayed()
-            composeRule.onNodeWithText("3200 K").assertIsDisplayed()
 
-            // Open Widget favourites bottom sheet
-            composeRule.onNodeWithContentDescription("Widget favourites").performClick()
-            composeRule.onNodeWithText("Widget favourites").assertIsDisplayed()
-            composeRule.onNodeWithText("0 / 6 pinned").assertIsDisplayed()
+            // Open dimmer sheet for Floor Lamp to verify brightness presets & Kelvin readout
+            composeRule.onNodeWithContentDescription("Adjust Floor Lamp brightness").performClick()
+            composeRule.onNodeWithText("3200 K").assertIsDisplayed()
+            composeRule.onNodeWithText("50%").assertIsDisplayed()
+            composeRule.onNodeWithText("Turn off").performClick()
         } finally {
             scope.cancel()
         }

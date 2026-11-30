@@ -68,7 +68,13 @@
     <string name="status_error">Disconnected</string>
     <string name="section_scenes">Scenes</string>
     <string name="section_rooms">Rooms</string>
+    <string name="section_lights">Lights</string>
+    <string name="section_lights_in_room">Lights in this room</string>
     <string name="section_other_lights">Other lights</string>
+    <string name="tile_hint_press_dim">Tap to toggle · Hold to dim</string>
+    <string name="action_turn_on">Turn on</string>
+    <string name="action_turn_off">Turn off</string>
+    <string name="cd_adjust_brightness">Adjust %1$s brightness</string>
     <string name="all_off">All off</string>
     <string name="action_widget_favourites">Widget favourites</string>
     <string name="action_reconnect">Reconnect</string>
