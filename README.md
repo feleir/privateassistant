@@ -187,7 +187,8 @@ Everything measured, every check still open and every known gap: [docs/STATUS.md
 
 | Module | What it is |
 |---|---|
-| `app` | The Android app: launcher UI (Compose), setup, settings, the voice loop, the drivers, the LiteRT-LM engine, model downloads, `AppGraph` (all wiring) |
+| `app` | The Android tablet app: launcher UI (Compose), setup, settings, the voice loop, the drivers, the LiteRT-LM engine, model downloads, `AppGraph` (all wiring) |
+| `lights` | Lightweight standalone Android phone companion APK for Casambi lights: on-demand BLE, Material You home-screen widget, and Android Quick Settings Device Controls (no speech/LLM models) |
 | `core` | The device model, the home, name matching, every tool, the language packs |
 | `assistant` | Sentence to actions and answer: `CommandPlanner`, the FunctionGemma loop with its checks and veto, general questions, the talker's guards, the evaluation harness |
 | `nlu` | The command model at run time (WordPiece and a 4-layer BERT in plain Kotlin); training in `nlu/train` |

@@ -43,7 +43,7 @@ jobs:
           PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
           PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
           PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
-        run: ./gradlew -Pllamacpp.native=true :app:assembleDebug :app:assembleRelease
+        run: ./gradlew -Pllamacpp.native=true :app:assembleDebug :app:assembleRelease :lights:assembleDebug :lights:assembleRelease
       # APK artifacts. Each APK is about 0.4 GB; uploading both on every push filled the artifact storage quota and
       # failed every run after it (November 2026). They are uploaded only when the workflow is run by hand, and are
       # kept for 7 days.

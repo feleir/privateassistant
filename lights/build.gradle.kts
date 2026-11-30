@@ -78,7 +78,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
-                it.dependsOn("copyRobolectricRuntime")
+                it.dependsOn(":app:copyRobolectricRuntime")
                 it.systemProperty("robolectric.offline", "true")
                 it.systemProperty("robolectric.dependency.dir", rootProject.layout.projectDirectory.dir(".robolectric").asFile.path)
             }
@@ -95,24 +95,18 @@ android {
     }
 }
 
+// Compose UI tests use the debug-only test manifest; disable release unit tests as in :app.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
-val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
-val robolectricDir = rootProject.layout.projectDirectory.dir(".robolectric")
-
-tasks.register<Copy>("copyRobolectricRuntime") {
-    onlyIf { robolectricDir.asFile.listFiles { f -> f.name.endsWith(".jar") }.isNullOrEmpty() }
-    from(robolectricRuntime)
-    into(robolectricDir)
-}
-
 dependencies {
-    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
-
     implementation(project(":casambi"))
 
     implementation(libs.coroutines.android)
