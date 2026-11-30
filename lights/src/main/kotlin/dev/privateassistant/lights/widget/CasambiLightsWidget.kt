@@ -1,0 +1,226 @@
+package dev.privateassistant.lights.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.RemoteViews
+import android.widget.Toast
+import dev.privateassistant.lights.LightsActivity
+import dev.privateassistant.lights.LightsApplication
+import dev.privateassistant.lights.R
+import dev.privateassistant.lights.casambi.LightsSnapshot
+import kotlinx.coroutines.launch
+
+/**
+ * Home-screen widget for one-tap Casambi rooms/groups, scenes, and All Off.
+ *
+ * Renders immediately from the persisted [LightsSnapshot] without waking BLE. Tapping a tile
+ * executes the command through [dev.privateassistant.lights.casambi.PhoneCasambiManager] using
+ * on-demand BLE connection and automatic idle disconnect.
+ */
+class CasambiLightsWidget : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val snapshot = readSnapshot(context)
+        for (widgetId in appWidgetIds) {
+            appWidgetManager.updateAppWidget(widgetId, buildRemoteViews(context, snapshot))
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val snapshot = readSnapshot(context)
+        appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, snapshot))
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val action = intent.action ?: return
+        if (action != ACTION_ALL_OFF && action != ACTION_TRIGGER_ITEM) return
+
+        val app = context.applicationContext as? LightsApplication ?: return
+        val pendingResult = goAsync()
+        app.appScope.launch {
+            try {
+                if (!app.manager.snapshot.value.isConfigured) {
+                    showToast(context, context.getString(R.string.widget_toast_not_configured))
+                    return@launch
+                }
+                when (action) {
+                    ACTION_ALL_OFF -> app.manager.setAllOff()
+                    ACTION_TRIGGER_ITEM -> {
+                        val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return@launch
+                        executeItem(app, itemId)
+                    }
+                }
+            } catch (e: Exception) {
+                val detail = app.manager.describeError(e)
+                showToast(context, context.getString(R.string.widget_toast_failed, detail))
+            } finally {
+                requestUpdate(context)
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private suspend fun executeItem(app: LightsApplication, itemId: String) {
+        val parts = itemId.split(':')
+        if (parts.size != 2) return
+        val id = parts[1].toIntOrNull() ?: return
+        when (parts[0]) {
+            "group" -> app.manager.toggleGroup(id)
+            "unit" -> app.manager.toggleUnit(id)
+            "scene" -> app.manager.activateScene(id)
+        }
+    }
+
+    private fun showToast(context: Context, message: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun readSnapshot(context: Context): LightsSnapshot {
+        val app = context.applicationContext as? LightsApplication
+        return app?.manager?.snapshot?.value ?: LightsSnapshot()
+    }
+
+    companion object {
+        const val ACTION_ALL_OFF = "dev.privateassistant.lights.widget.ALL_OFF"
+        const val ACTION_TRIGGER_ITEM = "dev.privateassistant.lights.widget.TRIGGER_ITEM"
+        const val EXTRA_ITEM_ID = "item_id"
+
+        private data class TileSlot(
+            val containerId: Int,
+            val iconId: Int,
+            val titleId: Int,
+            val subtitleId: Int,
+        )
+
+        private val SLOTS = listOf(
+            TileSlot(R.id.tile_0, R.id.tile_0_icon, R.id.tile_0_title, R.id.tile_0_subtitle),
+            TileSlot(R.id.tile_1, R.id.tile_1_icon, R.id.tile_1_title, R.id.tile_1_subtitle),
+            TileSlot(R.id.tile_2, R.id.tile_2_icon, R.id.tile_2_title, R.id.tile_2_subtitle),
+            TileSlot(R.id.tile_3, R.id.tile_3_icon, R.id.tile_3_title, R.id.tile_3_subtitle),
+            TileSlot(R.id.tile_4, R.id.tile_4_icon, R.id.tile_4_title, R.id.tile_4_subtitle),
+            TileSlot(R.id.tile_5, R.id.tile_5_icon, R.id.tile_5_title, R.id.tile_5_subtitle),
+        )
+
+        fun requestUpdate(context: Context) {
+            val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
+            val component = ComponentName(context, CasambiLightsWidget::class.java)
+            val ids = appWidgetManager.getAppWidgetIds(component)
+            if (ids.isEmpty()) return
+            val app = context.applicationContext as? LightsApplication
+            val snapshot = app?.manager?.snapshot?.value ?: LightsSnapshot()
+            val views = buildRemoteViews(context, snapshot)
+            for (id in ids) {
+                appWidgetManager.updateAppWidget(id, views)
+            }
+        }
+
+        fun buildRemoteViews(context: Context, snapshot: LightsSnapshot): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_lights)
+            val openAppIntent = PendingIntent.getActivity(
+                context,
+                100,
+                Intent(context, LightsActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            if (!snapshot.isConfigured) {
+                views.setViewVisibility(R.id.widget_empty_state, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_content, View.GONE)
+                views.setOnClickPendingIntent(R.id.widget_empty_state, openAppIntent)
+                return views
+            }
+
+            views.setViewVisibility(R.id.widget_empty_state, View.GONE)
+            views.setViewVisibility(R.id.widget_content, View.VISIBLE)
+            views.setTextViewText(
+                R.id.widget_title,
+                snapshot.networkName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.app_name),
+            )
+            views.setOnClickPendingIntent(R.id.widget_title, openAppIntent)
+
+            val allOffIntent = PendingIntent.getBroadcast(
+                context,
+                101,
+                Intent(context, CasambiLightsWidget::class.java).setAction(ACTION_ALL_OFF),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            views.setOnClickPendingIntent(R.id.widget_all_off, allOffIntent)
+
+            val tiles = WidgetItemSelector.select(snapshot, SLOTS.size)
+            views.setViewVisibility(R.id.widget_row_0, if (tiles.isNotEmpty()) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_row_1, if (tiles.size > 3) View.VISIBLE else View.GONE)
+
+            val primaryColor = context.getColor(R.color.widget_text_primary)
+            val secondaryColor = context.getColor(R.color.widget_text_secondary)
+            val litColor = context.getColor(R.color.widget_text_on_lit)
+            val sceneColor = context.getColor(R.color.widget_text_on_scene)
+
+            for (index in SLOTS.indices) {
+                val slot = SLOTS[index]
+                val tile = tiles.getOrNull(index)
+                if (tile == null) {
+                    views.setViewVisibility(slot.containerId, View.INVISIBLE)
+                    continue
+                }
+                views.setViewVisibility(slot.containerId, View.VISIBLE)
+                views.setTextViewText(slot.titleId, tile.label)
+
+                when {
+                    tile.kind == WidgetItemKind.SCENE -> {
+                        views.setInt(slot.containerId, "setBackgroundResource", R.drawable.widget_tile_scene)
+                        views.setImageViewResource(slot.iconId, R.drawable.ic_widget_scene)
+                        views.setTextColor(slot.titleId, sceneColor)
+                        views.setTextColor(slot.subtitleId, sceneColor)
+                        views.setTextViewText(slot.subtitleId, context.getString(R.string.widget_scene_subtitle))
+                    }
+                    tile.isOn -> {
+                        views.setInt(slot.containerId, "setBackgroundResource", R.drawable.widget_tile_on)
+                        views.setImageViewResource(slot.iconId, R.drawable.ic_widget_lamp_on)
+                        views.setTextColor(slot.titleId, litColor)
+                        views.setTextColor(slot.subtitleId, litColor)
+                        val subtitle = tile.levelPercent?.let {
+                            context.getString(R.string.widget_state_percent, it)
+                        } ?: context.getString(R.string.widget_state_on)
+                        views.setTextViewText(slot.subtitleId, subtitle)
+                    }
+                    else -> {
+                        views.setInt(slot.containerId, "setBackgroundResource", R.drawable.widget_tile_off)
+                        views.setImageViewResource(slot.iconId, R.drawable.ic_widget_lamp_off)
+                        views.setTextColor(slot.titleId, primaryColor)
+                        views.setTextColor(slot.subtitleId, secondaryColor)
+                        views.setTextViewText(slot.subtitleId, context.getString(R.string.widget_state_off))
+                    }
+                }
+
+                val clickIntent = PendingIntent.getBroadcast(
+                    context,
+                    200 + index,
+                    Intent(context, CasambiLightsWidget::class.java)
+                        .setAction(ACTION_TRIGGER_ITEM)
+                        .putExtra(EXTRA_ITEM_ID, tile.id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                views.setOnClickPendingIntent(slot.containerId, clickIntent)
+            }
+            return views
+        }
+    }
+}

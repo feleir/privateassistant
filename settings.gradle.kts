@@ -14,4 +14,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "privateassistant"
-include(":core", ":casambi", ":androidtv", ":samsungtv", ":nlu", ":assistant", ":app", ":voicepipeline", ":speechcheck", ":llmeval", ":llamacpp")
+include(":core", ":casambi", ":androidtv", ":samsungtv", ":nlu", ":assistant", ":app", ":lights", ":voicepipeline", ":speechcheck", ":llmeval", ":llamacpp")

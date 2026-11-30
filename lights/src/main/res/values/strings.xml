@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lights</string>
+    <string name="widget_name">Casambi Lights</string>
+    <string name="widget_description">Quick controls for your Casambi rooms, scenes, and All Off.</string>
+    <string name="widget_empty_title">Connect Casambi lights</string>
+    <string name="widget_empty_subtitle">Tap to pair your Casambi network</string>
+    <string name="widget_all_off">All off</string>
+    <string name="widget_scene_subtitle">Scene</string>
+    <string name="widget_state_on">On</string>
+    <string name="widget_state_off">Off</string>
+    <string name="widget_state_percent">%1$d%%</string>
+    <string name="widget_toast_failed">Could not reach lights: %1$s</string>
+    <string name="widget_toast_not_configured">Set up a Casambi network in Lights first.</string>
+
+    <!-- BLE & connection messages -->
+    <string name="ble_no_bluetooth">Bluetooth is not available on this device.</string>
+    <string name="ble_off">Bluetooth is turned off.</string>
+    <string name="ble_not_connected">Not connected to the light network.</string>
+    <string name="ble_refused">Bluetooth refused the request.</string>
+    <string name="ble_discovery_failed">Could not discover Bluetooth services.</string>
+    <string name="ble_connection_lost">Bluetooth connection lost (status %1$d).</string>
+    <string name="ble_operation_failed">Bluetooth operation failed (status %1$d).</string>
+    <string name="ble_could_not_open">Could not open Bluetooth connection.</string>
+    <string name="ble_could_not_connect">Could not connect over Bluetooth: %1$s</string>
+
+    <!-- Casambi setup & status -->
+    <string name="casambi_permission_needed">Allow Bluetooth access to control Casambi lights.</string>
+    <string name="casambi_saved_incomplete">Saved network configuration is incomplete. Please set up again.</string>
+    <string name="casambi_none_nearby">No Casambi lights found nearby.</string>
+    <string name="casambi_wrong_password">Incorrect network password.</string>
+    <string name="casambi_network_unknown">This Casambi network was not found.</string>
+    <string name="casambi_cloud_unreachable">Cannot reach Casambi cloud. Internet is required once during setup.</string>
+    <string name="casambi_no_response">Lights did not respond.</string>
+    <string name="casambi_bluetooth_problem">Bluetooth communication error.</string>
+    <string name="casambi_network_default">Casambi network</string>
+    <string name="casambi_signal_strong">%1$s (strong · %2$s)</string>
+    <string name="casambi_signal_medium">%1$s (medium · %2$s)</string>
+    <string name="casambi_signal_weak">%1$s (weak · %2$s)</string>
+
+    <!-- Device Controls -->
+    <string name="controls_all_off_title">All lights off</string>
+    <string name="controls_all_off_subtitle">Turn off every light</string>
+    <string name="controls_scenes_zone">Scenes</string>
+    <string name="controls_scene_subtitle">Scene</string>
+    <string name="controls_group_subtitle">Room</string>
+    <string name="controls_light_subtitle">Light</string>
+    <string name="controls_tap_to_run">Tap to run</string>
+    <string name="controls_connecting">Connecting…</string>
+
+    <!-- Phone UI -->
+    <string name="permission_title">Bluetooth access needed</string>
+    <string name="permission_body">Lights talks directly to your Casambi mesh over Bluetooth Low Energy. Location is never requested.</string>
+    <string name="permission_grant">Allow Bluetooth</string>
+    <string name="setup_title">Connect your lights</string>
+    <string name="setup_subtitle">Scan for a nearby Casambi network and enter its network password once. After setup, all light control runs locally over Bluetooth.</string>
+    <string name="setup_scan">Scan for networks</string>
+    <string name="setup_scanning">Scanning nearby…</string>
+    <string name="setup_stop_scan">Stop</string>
+    <string name="setup_empty">No Casambi networks found yet. Stand near a light and tap Scan.</string>
+    <string name="setup_password_title">Enter network password</string>
+    <string name="setup_password_label">Network password</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_cancel">Cancel</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_idle">Standby</string>
+    <string name="status_error">Disconnected</string>
+    <string name="section_scenes">Scenes</string>
+    <string name="section_rooms">Rooms</string>
+    <string name="section_other_lights">Other lights</string>
+    <string name="all_off">All off</string>
+    <string name="action_widget_favourites">Widget favourites</string>
+    <string name="action_reconnect">Reconnect</string>
+    <string name="action_forget_network">Forget network</string>
+    <string name="forget_confirm_title">Forget Casambi network?</string>
+    <string name="forget_confirm_body">This removes the saved network keys and cached lights from this phone.</string>
+    <string name="forget_confirm_action">Forget</string>
+    <string name="widget_sheet_title">Widget favourites</string>
+    <string name="widget_sheet_subtitle">Choose up to 6 rooms, scenes, or lights for your home-screen widget. Leave empty for automatic selection.</string>
+    <string name="widget_sheet_reset">Reset to automatic</string>
+    <string name="widget_sheet_done">Done</string>
+    <string name="label_brightness">Brightness</string>
+    <string name="label_color_temp">Warmth</string>
+    <string name="label_kelvin">%1$d K</string>
+    <string name="label_warm">Warm</string>
+    <string name="label_cool">Cool</string>
+    <string name="empty_lights">No lights in this network yet.</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_toggle_password">Toggle password visibility</string>
+    <string name="cd_expand_room">Show lights in %1$s</string>
+    <string name="cd_collapse_room">Hide lights in %1$s</string>
+    <string name="cd_signal_strength">Signal strength</string>
+    <string name="widget_sheet_count">%1$d / %2$d pinned</string>
+    <string name="widget_sheet_section_lights">Individual lights</string>
+</resources>
