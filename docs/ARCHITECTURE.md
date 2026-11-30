@@ -18,6 +18,10 @@ measured rounds are in [MODEL-PLAN.md](MODEL-PLAN.md); what is measured and what
 - **TV.** An Android TV box over the Android TV Remote protocol v2 on the home network (`androidtv/`): keys, volume,
   power, app launch, current app. Optional: a read-only debugging link that reads whether something is playing, and
   the Samsung TV behind the box for volume and mute (`samsungtv/`, [TV.md](TV.md)).
+- **What to watch.** A film or series looked up on Watchmode with the household's own key, the ways to watch it in
+  the chosen country on the TV's apps, and "Play on TV" by app link (`core/.../watch/`, `tv/watch-links.json`,
+  `app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, [TV.md](TV.md#what-to-watch-watchmode)). Touch only
+  for now; the client is plain JVM code a future tool can call.
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists (`core/Timers.kt`, `core/TimeTools.kt`,
   `core/Lists.kt`), all stored on the tablet and re-armed after a reboot.
 - **Kitchen.** Unit conversions (cups, spoons, grams, ounces, °C/°F, gas marks, grams ↔ cups for flour, sugar,
@@ -44,7 +48,7 @@ is tested off the tablet.
 
 | Module | What it is |
 |---|---|
-| `core` | The device model (`Device`, `Capability`, `DeviceState`, `Command`), `Home` (merges drivers, applies the household's rooms), name matching (`EntityResolver`), every tool (lights, scenes, TV, timers, alarms, reminders, lists, time, weather, news, routines, kitchen), the language packs (`core/src/main/resources/lang/`), allowlisted HTTP, the wake-phrase tokenizer |
+| `core` | The device model (`Device`, `Capability`, `DeviceState`, `Command`), `Home` (merges drivers, applies the household's rooms), name matching (`EntityResolver`), every tool (lights, scenes, TV, timers, alarms, reminders, lists, time, weather, news, routines, kitchen), the language packs (`core/src/main/resources/lang/`), allowlisted HTTP, the Watchmode client and TV links for What to watch (`watch/`), the wake-phrase tokenizer |
 | `nlu` | The command model at run time: WordPiece tokenizer and a 4-layer BERT encoder (intent + slots + confidence) in plain Kotlin. Its files are in `nlu/assets/nlu/en` (the English pack's folder, `nlu=nlu/en` in `lang/en/pack.properties`); its training code is in `nlu/train` |
 | `assistant` | Turns a sentence into actions and an answer: the command model's reading → `CommandPlanner` → tool call, follow-ups and undo; the language-model loop (`CompactEngine`, `ActionVeto`); general questions (`GeneralQuestions`, `ModelLookupAnswerer`); reply wording (`ModelReplyWriter`, `ReplyGuard`); the evaluation harness (`eval/`) |
 | `casambi` | The Casambi Bluetooth protocol, Evolution and Classic, a Kotlin port of `casambi-bt` (Apache-2.0, see `casambi/NOTICE`) |
@@ -286,14 +290,21 @@ networks.
   repository (no person's details).
 - **Nothing from outside steers the home.** News headlines, place names from the weather and looked-up answers are
   spoken but never handed back to a model, so a hostile headline cannot make it act.
+- **What to watch goes out only when set up**: with "Find what to watch online" on (off by default), a key stored and a
+  network, only the words searched for, a title's id and the country go to `api.watchmode.com`, with the household's
+  key in the `X-API-Key` header (never in a URL). Its log lines have the host and the HTTP status only. Answers are
+  kept 10 minutes (searches, in memory) and 24 hours (sources, in the no-backup folder), and deleted with the key.
 - **Every internet request goes to a known host.** Some paths check the host on every request: weather and news
   through `AllowlistHttp` (https only, the weather service and the household's own feeds, no redirects), Wikipedia
-  through its own `AllowlistHttp`, and model downloads through `ModelCatalog.isDownloadHost`, which checks each
+  through its own `AllowlistHttp`, Watchmode through its own (`api.watchmode.com` only, and only while What to watch
+  is on; no image host, as the app shows no posters), and model downloads through `ModelCatalog.isDownloadHost`, which checks each
   redirect too. Others rely on a fixed constant, with no check: Casambi (`NetworkRepository.API`,
   `https://api.casambi.com`; redirects are followed) and "Check for updates" (`UpdateCheck.HOST`, `api.github.com`;
   no redirects, and the repository name is validated). The TV links stay on the home network.
 - **Keys stay on the tablet.** Light keys, the TV certificate and the Settings PIN hash are in app storage, excluded
-  from cloud backup and device-to-device transfer. Release builds are not debuggable, so they can't be copied off over
+  from cloud backup and device-to-device transfer. The household's Watchmode key is sealed with AES-256-GCM by a key
+  in the Android Keystore (`ApiKeyVault`) in the no-backup folder; it is never in `settings.json`, a diagnostics
+  report, a log or on screen (Settings shows its last four characters). Release builds are not debuggable, so they can't be copied off over
   USB. "Teach it your voice" recordings, if kept, are in the no-backup folder.
 - **What the app cannot control**: the tablet's own software, Android's location service (used only for "use this
   tablet's location"), and the one-time Android language pack download.

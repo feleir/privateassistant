@@ -1,0 +1,159 @@
+{
+  "about": "What to watch (docs/TV.md): Watchmode's streaming sources mapped to the TV box's apps, and how each source's web_url becomes a link the box opens. sourceIds are Watchmode's (https://api.watchmode.com/llms-full.txt, 30 November 2026). packages: the app's TV package first, as in TvAppCatalog; a service shows as on the TV when one of them is in the household's TV apps. link: netflix | primevideo | youtube | passthrough (the web_url as it is, only on the listed hosts). verified: the TV link was opened on the household's box; false until probed.",
+  "countries": ["CH", "ES"],
+  "services": [
+    {
+      "name": "Netflix",
+      "sourceIds": [203],
+      "packages": ["com.netflix.ninja"],
+      "link": "netflix",
+      "hosts": ["www.netflix.com", "netflix.com"],
+      "verified": true,
+      "note": "https://www.netflix.com/title/<id>?source=30 opened the title page on the box (29 November 2026)."
+    },
+    {
+      "name": "Prime Video",
+      "sourceIds": [26, 24],
+      "packages": ["com.amazon.amazonvideo.livingroom"],
+      "link": "primevideo",
+      "hosts": ["app.primevideo.com", "www.primevideo.com", "primevideo.com", "watch.amazon.com", "watch.amazon.de", "watch.amazon.es", "watch.amazon.co.uk", "www.amazon.com", "www.amazon.de", "www.amazon.es", "www.amazon.co.uk", "www.amazon.fr", "www.amazon.it"],
+      "verified": false,
+      "note": "The gti in the web_url, as https://app.primevideo.com/detail?gti=<gti>. 24 is Amazon's rent and buy, which the Prime Video app sells."
+    },
+    {
+      "name": "Disney+",
+      "sourceIds": [372],
+      "packages": ["com.disney.disneyplus"],
+      "link": "passthrough",
+      "hosts": ["www.disneyplus.com", "disneyplus.com"],
+      "verified": false,
+      "note": "Passed through (https://www.disneyplus.com/browse/entity-<uuid>). The box's Disney+ app may route only / and /f/open-in-app on https: probe."
+    },
+    {
+      "name": "HBO Max",
+      "sourceIds": [387],
+      "packages": ["com.wbd.stream", "com.hbo.hbonow"],
+      "link": "passthrough",
+      "hosts": ["play.hbomax.com", "play.max.com"],
+      "verified": false,
+      "note": "Passed through (https://play.hbomax.com/movie/<uuid>; play.max.com before 2025)."
+    },
+    {
+      "name": "Apple TV",
+      "sourceIds": [371, 349],
+      "packages": ["com.apple.atve.androidtv.appletv"],
+      "link": "passthrough",
+      "hosts": ["tv.apple.com"],
+      "verified": false,
+      "note": "Passed through (https://tv.apple.com/<cc>/movie/<slug>/umc.cmc.<id>). 371 is Apple TV+, 349 Apple's rent and buy."
+    },
+    {
+      "name": "SkyShowtime",
+      "sourceIds": [464],
+      "packages": ["com.skyshowtime.skyshowtime.google"],
+      "link": "passthrough",
+      "hosts": ["www.skyshowtime.com", "skyshowtime.com"],
+      "verified": false,
+      "note": "Passed through. The box's app was seen to list only /deeplink in its link filter: probe."
+    },
+    {
+      "name": "Movistar Plus+",
+      "sourceIds": [456],
+      "packages": ["es.plus.yomvi"],
+      "link": "passthrough",
+      "hosts": ["ver.movistarplus.es", "www.movistarplus.es", "movistarplus.es"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "RTVE Play",
+      "sourceIds": [653],
+      "packages": ["com.rtve.androidtv", "com.rtve.rtveplay"],
+      "link": "passthrough",
+      "hosts": ["www.rtve.es", "rtve.es"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "ATRESplayer",
+      "sourceIds": [546],
+      "packages": ["com.a3.sgt"],
+      "link": "passthrough",
+      "hosts": ["www.atresplayer.com", "atresplayer.com"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "Play Suisse",
+      "sourceIds": [616],
+      "packages": ["ch.srgssr.playsuisse"],
+      "link": "passthrough",
+      "hosts": ["www.playsuisse.ch", "playsuisse.ch"],
+      "verified": false,
+      "note": "Passed through. The package is not checked against a TV: it shows as on the TV only once the box has reported it."
+    },
+    {
+      "name": "YouTube",
+      "sourceIds": [369],
+      "packages": ["com.google.android.youtube.tv"],
+      "link": "youtube",
+      "hosts": ["www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"],
+      "verified": false,
+      "note": "https://www.youtube.com/watch?v=<id>; YouTube's results link is verified on the box, its watch link is not."
+    },
+    {
+      "name": "Filmin",
+      "sourceIds": [457],
+      "packages": ["com.filmin.filmin"],
+      "link": "passthrough",
+      "hosts": ["www.filmin.es", "filmin.es"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "MUBI",
+      "sourceIds": [181],
+      "packages": ["com.mubi"],
+      "link": "passthrough",
+      "hosts": ["mubi.com", "www.mubi.com"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "Paramount+",
+      "sourceIds": [444],
+      "packages": ["com.cbs.ott"],
+      "link": "passthrough",
+      "hosts": ["www.paramountplus.com", "paramountplus.com"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "Pluto TV",
+      "sourceIds": [391],
+      "packages": ["tv.pluto.android"],
+      "link": "passthrough",
+      "hosts": ["pluto.tv", "www.pluto.tv"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "Rakuten TV",
+      "sourceIds": [417],
+      "packages": ["tv.wuaki.apptv", "tv.wuaki"],
+      "link": "passthrough",
+      "hosts": ["www.rakuten.tv", "rakuten.tv"],
+      "verified": false,
+      "note": "Passed through."
+    },
+    {
+      "name": "Crunchyroll",
+      "sourceIds": [80],
+      "packages": ["com.crunchyroll.crunchyroid"],
+      "link": "passthrough",
+      "hosts": ["www.crunchyroll.com", "crunchyroll.com"],
+      "verified": false,
+      "note": "Passed through."
+    }
+  ]
+}

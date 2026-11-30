@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -77,10 +78,13 @@ import dev.privateassistant.core.TvApps
 import dev.privateassistant.core.TvKey
 import kotlinx.coroutines.launch
 
-/** Navigation, transport and app shortcuts: what is needed to choose something to watch, not while watching. */
+/**
+ * Navigation, transport and app shortcuts: what is needed to choose something to watch, not while watching.
+ * [onWhatToWatch] opens What to watch (docs/TV.md) in its place; its button shows for a TV that opens app links.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
+fun RemotePanel(tv: Device, graph: AppGraph, onWhatToWatch: (() -> Unit)? = null, onClose: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     SidePanel(tv.name, onClose) {
         // Scrolls when it does not fit: with many apps and the search field, or with the tablet's keyboard up.
@@ -124,8 +128,11 @@ fun RemotePanel(tv: Device, graph: AppGraph, onClose: () -> Unit) {
                 LabeledButton(Icons.Default.SkipNext, stringResource(R.string.remote_next), { key(TvKey.NEXT) }, Modifier.weight(1f))
             }
             TvAppButtons(graph) { app -> graph.act(tv.id, Command.LaunchApp(app.packageName)) }
-            // YouTube's results link goes as an app link.
-            if (tv.can(Capability.APP_LAUNCH)) TvSearchRow(graph)
+            // YouTube's results link, and What to watch's title links, go as app links.
+            if (tv.can(Capability.APP_LAUNCH)) {
+                if (onWhatToWatch != null) WhatToWatchButton(onWhatToWatch)
+                TvSearchRow(graph)
+            }
         }
     }
 }
@@ -217,6 +224,27 @@ private fun TvAppButtons(graph: AppGraph, onOpen: (TvApp) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Text(app.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+    }
+}
+
+/** Opens What to watch: one wide button with its name written out, above the YouTube search. */
+@Composable
+private fun WhatToWatchButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.watch_remote_button)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dim.Touch)
+            .clip(RoundedCornerShape(Dim.ControlRadius))
+            .background(Ink.Raised)
+            .focusRing()
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(28.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }
 

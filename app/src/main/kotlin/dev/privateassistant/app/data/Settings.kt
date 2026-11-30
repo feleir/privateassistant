@@ -61,6 +61,19 @@ data class AppSettings(
      */
     val samsungVolumeFollowsKeys: Boolean? = null,
     val samsungMuteFollowsKeys: Boolean? = null,
+    /**
+     * Settings → Your home → What to watch → "Find what to watch online" (docs/TV.md): look films and series up on
+     * Watchmode with the household's own key, which is kept sealed in the no-backup folder
+     * ([dev.privateassistant.app.data.ApiKeyVault]), never here. Off by default.
+     */
+    val watchOnline: Boolean = false,
+    /** The country whose streaming services are shown, one of `tv/watch-links.json`'s `countries`. Switzerland until changed. */
+    val watchCountry: String = "CH",
+    /**
+     * Press OK once, about 4 s after a title opens on the TV ([dev.privateassistant.core.watch.WatchOnTv]), for a
+     * "Who's watching?" profile screen. Off by default: on a TV without one, OK could start something else.
+     */
+    val watchPressOk: Boolean = false,
     val voiceEnabled: Boolean = false,
     val wakeWordEnabled: Boolean = true,
     /** Longer phrases are detected more reliably; "hey computer" scored 8 of 8 in testing where "hey home" scored 3 of 8. */

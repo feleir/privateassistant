@@ -32,6 +32,9 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
   brightness, white tone; wall switches can start routines.
 - **TV.** An Android TV box over the Android TV Remote protocol on the home network (keys, apps, power, search on
   YouTube), and the Samsung TV behind it for volume and mute.
+- **What to watch.** Find a film or series on the tablet, see which of the TV's apps has it in your country
+  (Switzerland or Spain), and open it on the TV by link. Looked up on [Watchmode](https://api.watchmode.com/) with the
+  household's own free key, kept encrypted on the tablet; off until set up ([docs/TV.md](docs/TV.md#what-to-watch-watchmode)).
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists, and routines (Goodnight, Good morning,
   your own), stored on the tablet.
 - **Kitchen.** Unit conversions, cooking times and food-safety advice from small cited tables (USDA FSIS,
@@ -119,6 +122,7 @@ That is one of each. Other Android 13+ arm64 tablets should work but are untried
 | Every model and every model's reading of a request | The town's position (or a place asked about), to Open-Meteo, for the weather |
 | Light keys, the TV certificate, the PIN hash and settings, excluded from backups | News headlines from the chosen feed, only when asked for the news |
 | Light control (Bluetooth) and TV control (home Wi-Fi) | `api.casambi.com`, once, when a Casambi network is added, to fetch its keys |
+| Your Watchmode key, sealed by the Android Keystore in the no-backup folder | What you search for in What to watch, a title's id and the country, with your own key, to `api.watchmode.com`, only while "Find what to watch online" is on |
 | | Model downloads you start (GitHub, Hugging Face), and "Check for updates" when pressed |
 
 The same list is in the app: Settings → Tablet & privacy → Privacy. Logs record what answered and how long it took,
@@ -169,6 +173,8 @@ FunctionGemma the command model answers alone; without the talker a lookup reads
   false-wake rate over hours of household noise is unknown.
 - **General questions answer only what a Wikipedia intro says.**
 - **Search on the TV is YouTube only:** Netflix and the other apps have no search link the box opens.
+- **What to watch has run only against a fake Watchmode:** of its title links, only Netflix's has opened a title on the
+  box; the others say "untested" until each is tried there.
 - **English only.** Spanish is planned ([docs/I18N-PLAN.md](docs/I18N-PLAN.md)).
 - No alarm rings between a reboot and the first unlock (the app is not direct-boot aware).
 
@@ -238,7 +244,7 @@ Google's BERT and [FunctionGemma](https://huggingface.co/google/functiongemma-27
 [casambi-bt](https://github.com/lkempf/casambi-bt) and its forks, androidtvremote2,
 [dadb](https://github.com/mobile-dev-inc/dadb), Bouncy Castle, Kotlin and Jetpack Compose,
 [Hugging Face](https://huggingface.co) (hosting, transformers, PEFT), [Wikipedia](https://www.wikipedia.org),
-[Open-Meteo](https://open-meteo.com), USDA FSIS and FoodKeeper, CLINC150, and LibriVox's public-domain recordings.
+[Open-Meteo](https://open-meteo.com), [Watchmode](https://www.watchmode.com), USDA FSIS and FoodKeeper, CLINC150, and LibriVox's public-domain recordings.
 The full list, with licences, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
@@ -263,11 +269,14 @@ The full list, with licences, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES
 - **Data files under other licences** are marked in [REUSE.toml](REUSE.toml): saved Wikipedia text in the tests and
   `llmeval/tools/`, and the demo video, are CC BY-SA 4.0 (© Wikipedia contributors).
 - **Attribution the app gives while running:** "Weather data by Open-Meteo.com" (CC BY 4.0) under the weather,
-  "Wikipedia says:" before a looked-up answer, and the news publisher's name before its headlines.
+  "Wikipedia says:" before a looked-up answer, the news publisher's name before its headlines, and "Data from
+  Watchmode", linking to watchmode.com, wherever What to watch shows Watchmode's data (its free plan asks for it).
+- **What to watch** uses each household's own Watchmode key. Watchmode's free plan is for non-commercial use, with
+  attribution, and covers up to three countries; commercial use needs a paid plan.
 - **For forks:** Open-Meteo's free API is for non-commercial use only. An app with subscriptions or advertising, or any
   commercial product, needs an [Open-Meteo plan](https://open-meteo.com/en/pricing) (and must keep the attribution).
 
-**Trademarks.** Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix, YouTube, BBC and other
+**Trademarks.** Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix, YouTube, BBC, Watchmode and other
 names are trademarks of their owners, used here only to say what the app works with. This project is not affiliated
 with or endorsed by any of them.
 

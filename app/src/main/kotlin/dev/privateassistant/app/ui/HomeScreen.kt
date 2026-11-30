@@ -207,17 +207,25 @@ private class HomePanels {
     /** The room whose lights are shown, by [Room.name]. */
     var room by mutableStateOf<String?>(null)
     var remote by mutableStateOf(false)
+
+    /** What to watch, opened from the remote (it replaces the remote panel). */
+    var watch by mutableStateOf(false)
     var agenda by mutableStateOf(false)
     var forecast by mutableStateOf(false)
 }
 
-/** The panels [panels] has open: a room's lights, the TV remote, alarms and lists, the forecast. */
+/** The panels [panels] has open: a room's lights, the TV remote, what to watch, alarms and lists, the forecast. */
 @Composable
 private fun OpenPanels(panels: HomePanels, m: HomeModel, graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     m.rooms.firstOrNull { it.name == panels.room }?.let { room ->
         RoomPanel(room, m.requests, graph, onEditRooms = { panels.room = null; onOpenSettings(SettingsSection.ROOMS) }) { panels.room = null }
     }
-    if (panels.remote && m.tv != null) RemotePanel(m.tv, graph) { panels.remote = false }
+    if (panels.remote && m.tv != null) {
+        RemotePanel(m.tv, graph, onWhatToWatch = { panels.remote = false; panels.watch = true }) { panels.remote = false }
+    }
+    if (panels.watch && m.tv != null) {
+        WhatToWatchPanel(graph, onOpenSettings = { panels.watch = false; onOpenSettings(SettingsSection.WATCH) }) { panels.watch = false }
+    }
     if (panels.agenda) AgendaPanel(graph) { panels.agenda = false }
     if (panels.forecast && m.weather != null) {
         ForecastPanel(m.weather, weatherAsOf(m.weatherFetchedAt, AppClock.millis(), clock = LocalClockFormat.current)) { panels.forecast = false }

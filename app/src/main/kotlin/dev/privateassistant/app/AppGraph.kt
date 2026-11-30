@@ -51,6 +51,11 @@ import dev.privateassistant.assistant.ModelUnderstanding
 import dev.privateassistant.assistant.RecentReadings
 import dev.privateassistant.assistant.WikipediaSearch
 import dev.privateassistant.core.AllowlistHttp
+import dev.privateassistant.core.watch.WatchmodeClient
+import dev.privateassistant.app.data.AndroidKeystoreCipher
+import dev.privateassistant.app.data.ApiKeyVault
+import dev.privateassistant.app.data.KeyCipher
+import dev.privateassistant.app.watch.WhatToWatch
 import dev.privateassistant.core.ClockFormat
 import dev.privateassistant.core.ClockStyle
 import dev.privateassistant.core.Command
@@ -118,7 +123,15 @@ import kotlin.math.roundToInt
  *   refuses every host, as with no network. The JVM tests answer false, so a screenshot never shows the real weather
  *   or a town found from the computer's time zone.
  */
-class GraphOptions(val startDrivers: Boolean, val online: () -> Boolean)
+class GraphOptions(
+    val startDrivers: Boolean,
+    val online: () -> Boolean,
+    /**
+     * What seals the household's Watchmode key ([ApiKeyVault]): the Android Keystore in the app; a fake in the JVM tests,
+     * where Robolectric has no Keystore.
+     */
+    val keyCipher: () -> KeyCipher = { AndroidKeystoreCipher(ApiKeyVault.WATCHMODE_ALIAS) },
+)
 
 /**
  * Everything long-lived in the app, built once. Plain constructor wiring instead of a DI framework.
@@ -274,6 +287,26 @@ class AppGraph(context: Context, private val options: GraphOptions) {
 
     /** The remote panel's "Search YouTube": the same tool the assistant calls, with the panel's words and no app. */
     suspend fun searchOnTv(query: String): ToolResult = tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to query)))
+
+    /**
+     * What to watch (docs/TV.md): films and series looked up on Watchmode with the household's own key, sealed in the
+     * no-backup folder, and opened on the TV box by app link. Its own door to the internet, open to Watchmode alone and
+     * only while "Find what to watch online" is on; the key goes in a header, and the log has the host and status only.
+     */
+    val whatToWatch = WhatToWatch(
+        settings = settings,
+        vault = ApiKeyVault(ApiKeyVault.watchmodeFile(context.noBackupFilesDir), options.keyCipher),
+        home = home,
+        sourcesDir = File(context.noBackupFilesDir, "watchmode/sources"),
+        scope = scope,
+        online = { network.validated() },
+        http = AllowlistHttp(
+            { if (options.online() && settings.value.watchOnline) setOf(WatchmodeClient.HOST) else emptySet() },
+            userAgent = WhatToWatch.userAgent(runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"),
+            timeoutMillis = 8_000,
+        ),
+        log = { line -> Log.i(TAG_WATCH, line) },
+    )
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): FunctionGemma 270M ([PackModels.commandTier], [ModelCatalog.COMMAND_TIER] for English) fine-tuned on
@@ -698,6 +731,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     companion object {
         private const val TAG_ASSISTANT = "Assistant"
         private const val TAG_LOOKUP = "Lookup"
+        private const val TAG_WATCH = "WhatToWatch"
         private const val TAG_SPEAKER = "Speaker"
         private const val TAG_TALKER = "Talker"
 

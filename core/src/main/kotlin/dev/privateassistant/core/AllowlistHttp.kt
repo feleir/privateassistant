@@ -15,6 +15,15 @@ fun interface HttpFetcher {
     suspend fun get(url: String): String
 }
 
+/**
+ * A GET with request headers, through the same allowlist: for a service that takes its key in a header
+ * (`X-API-Key`, Watchmode), so the key is never part of a URL that could be logged.
+ */
+fun interface HeaderHttp {
+    /** As [HttpFetcher.get]; [headers] are added to the request and never logged. */
+    suspend fun get(url: String, headers: Map<String, String>): String
+}
+
 /** A server answered [status] instead of 200, for example 429 when it asks the client to slow down. */
 class HttpStatusException(val status: Int, host: String) : IOException("HTTP $status from $host")
 
@@ -29,8 +38,10 @@ class AllowlistHttp(
     private val allowedHosts: () -> Set<String>,
     private val userAgent: String = "privateassistant",
     private val timeoutMillis: Int = 8000,
-) : HttpFetcher {
-    override suspend fun get(url: String): String {
+) : HttpFetcher, HeaderHttp {
+    override suspend fun get(url: String): String = get(url, emptyMap())
+
+    override suspend fun get(url: String, headers: Map<String, String>): String {
         val uri = URI(url)
         val host = uri.host?.lowercase() ?: throw IOException("Bad URL")
         if (uri.scheme != "https") throw IOException("Only https is allowed")
@@ -52,6 +63,7 @@ class AllowlistHttp(
                     conn.readTimeout = timeoutMillis
                     conn.instanceFollowRedirects = false
                     conn.setRequestProperty("User-Agent", userAgent)
+                    for ((name, value) in headers) conn.setRequestProperty(name, value)
                     if (conn.responseCode != 200) throw HttpStatusException(conn.responseCode, host)
                     conn.inputStream.bufferedReader().use { it.readText() }
                 }

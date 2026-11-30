@@ -48,6 +48,7 @@ import dev.privateassistant.assistant.eval.SampleHome
 import dev.privateassistant.casambi.CasambiCloud
 import dev.privateassistant.core.AllowlistHttp
 import dev.privateassistant.core.NewsFeeds
+import dev.privateassistant.core.watch.WatchmodeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -74,6 +75,8 @@ internal fun PrivacyPage(graph: AppGraph, onSection: (SettingsSection) -> Unit =
         stringResource(R.string.settingstech_internet_news, NewsFeeds.byUrl(settings.home.newsFeeds.firstOrNull())?.name ?: stringResource(R.string.settingstech_feed_you_entered)) to
             newsHosts.joinToString(", ").ifEmpty { stringResource(R.string.settingstech_hosts_none) },
         stringResource(R.string.settingstech_internet_lookup, lookUpTitle, stringResource(if (settings.lookUpOnline) R.string.settingstech_on else R.string.settingstech_off)) to WikipediaSearch.HOST,
+        // What to watch (docs/TV.md): Watchmode with the household's key, in a header. No posters, so no image host.
+        stringResource(R.string.watch_privacy_row, stringResource(if (settings.watchOnline) R.string.settingstech_on else R.string.settingstech_off)) to WatchmodeClient.HOST,
         stringResource(R.string.settingstech_internet_lights) to CasambiCloud.HOST,
         stringResource(R.string.settingstech_internet_downloads) to stringResource(R.string.settingstech_internet_downloads_where),
         stringResource(R.string.settingstech_internet_updates, settings.updateRepository) to UpdateCheck.HOST,

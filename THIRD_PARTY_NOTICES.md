@@ -109,6 +109,7 @@ Downloaded from the k2-fsa sherpa-onnx releases, pinned by SHA-256. The app show
 | Weather and place search | Open-Meteo (https://open-meteo.com/), data under CC BY 4.0; the free API is for non-commercial use only | "Weather data by Open-Meteo.com", shown under the weather on Home and in the forecast |
 | General questions | Wikipedia text, CC BY-SA 4.0 | "Wikipedia says:" before each answer; text by Wikipedia contributors |
 | News headlines | Each publisher's own RSS feed (BBC News by default) | The publisher's name before its headlines: "From BBC News: …" |
+| What to watch: films and series, and where they stream | Watchmode (https://www.watchmode.com), queried with each household's own key. The free plan is for non-commercial use with attribution ("Free use must credit and link to Watchmode.com wherever its data is displayed"); terms at https://api.watchmode.com/tc. No images are used. Watchmode is not affiliated with this project | "Data from Watchmode", linking to watchmode.com, on the What to watch panel and its Settings page |
 | Kitchen safety and storage tables | USDA FSIS and FoodKeeper data: US government works, public domain | Cited in `core/.../Kitchen.kt` |
 
 ## Files in this repository under other licences
@@ -124,7 +125,7 @@ Marked in [REUSE.toml](REUSE.toml):
 
 ## Trademarks
 
-Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix, YouTube, BBC and other names are
+Casambi, Samsung, Android, Google TV, Gemma, Amazon, Fire, Alexa, Netflix, YouTube, BBC, Watchmode and other names are
 trademarks of their owners, used only to say what the app works with. This project is not affiliated with or
 endorsed by any of them. In particular, the Casambi support is an independent implementation, not affiliated with,
 endorsed by or supported by Casambi Technologies Oy.
