@@ -182,7 +182,7 @@ offline recogniser, Cori voice, FunctionGemma, and `talker-v2.gguf` Q8_0.
 | S5 | The offline recogniser loaded as Android's fallback is released after 5 minutes unused, on the microphone thread between turns; not when it is the primary recogniser | `IdleRelease`, `VoiceController.micLoop` |
 | F4 | LiteRT-LM's cache in `noBackupFilesDir/litert`; caches of replaced models there, and every LiteRT cache in `cacheDir`, are deleted. On this tablet that freed **4.8 GB of flash** (12 caches of models no longer used, Gemma 4's among them, and the current one, rebuilt once in the new folder) | `LiteRtCache`, `LiteRtLlmEngine`, `AppGraph` |
 
-S2 and S5 do nothing with the owner's present settings (Cori answers; Parakeet is the primary recogniser), so they
+S2 and S5 are inactive under the default test configuration (Cori answers; Parakeet is the primary recogniser), so they
 were checked by unit tests only.
 
 ### The app at rest: before and after

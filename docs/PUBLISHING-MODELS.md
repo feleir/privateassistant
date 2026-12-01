@@ -20,7 +20,7 @@ repositories and commits). The app downloads FunctionGemma and the talker from t
 | Talker v2 GGUF Q8_0, plus Q4_K_M and Q5_K_M | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | 3 model files, 1.48 GB |
 | FunctionGemma training data v8 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.7 MB |
 | Wake word, voice detection, speech recognisers, voices | **No: not ours** | (third party, already hosted by k2-fsa) | none | |
-| The owner's voice recordings, personal wake profile, anything trained on them | **Never** | | none | |
+| Personal voice recordings, personal wake profile, anything trained on them | **Never** | | none | |
 
 The names say what each is
 (`privateassistant-` + what it does + the base), so a search for the base model finds them.
@@ -95,7 +95,7 @@ The names say what each is
 - **Not published by default:**
   - the transformers checkpoint `runs/fg-v6/` (`model.safetensors`, 1,072,419,256 bytes, float32,
     `6b5f7bac…01ca1`). It is publishable under the same terms and useful to anyone who wants to convert or train it
-    further. If the owner wants it, publish it as its own repository (`Feleir/privateassistant-functiongemma-home-transformers`)
+    further. It can optionally be published as its own repository (`Feleir/privateassistant-functiongemma-home-transformers`)
     without `train_args.json`, which holds local paths;
   - the int4 file (`fg-v6-litertlm-int4`, 160,820,032 bytes), which did not clear the bar and has a KV cache too
     small for large homes.
@@ -128,13 +128,13 @@ releases): the wake-word spotter (`sherpa-onnx-kws-zipformer-gigaspeech-3.3M`), 
 Parakeet, the zipformer recogniser and the Piper voices (`ModelCatalog`, with each licence beside it). We did not
 train any of them, and nothing about them goes on Hugging Face.
 
-**The owner's voice is never published**, in any form:
-- recordings of the owner: `~/.cache/privateassistant-wake/owner-takes/` on the Mac, and on the tablet
-  `noBackupFilesDir/wake/recordings/` when "Keep the recordings" is on ([WAKE-WORD.md](WAKE-WORD.md));
-- the personal wake profile (`no_backup/wake/personal.json`: spellings and bars learnt from the owner's takes);
+**Personal voice recordings are never published**, in any form:
+- local wake-phrase recordings (`~/.cache/privateassistant-wake/owner-takes/` on a development Mac, and on the tablet
+  `noBackupFilesDir/wake/recordings/` when "Keep the recordings" is on; [WAKE-WORD.md](WAKE-WORD.md));
+- the personal wake profile (`no_backup/wake/personal.json`: spellings and bars learnt from personal takes);
 - any model trained on them, such as the openWakeWord heads of `voice-lab/oww_train.py` (`owner` variants). The
-  `synth` heads have no owner audio, but were trained on openWakeWord's ACAV100M features (CC BY-NC-SA), so they are
-  not ours to publish either. (None of these heads is on the Mac now.)
+  `synth` heads have no personal audio, but were trained on openWakeWord's ACAV100M features (CC BY-NC-SA), so they are
+  not ours to publish either. (None of these heads is kept on the Mac now.)
 
 `finetune/publish_hf.py` knows only the three models and one dataset above; it has no way to stage anything else.
 

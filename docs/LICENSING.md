@@ -317,7 +317,7 @@ Risk today: **low** (attribution exists in code comments, not where a reuser loo
 | **Android TV Remote v2 + polo pairing** (`androidtv/`) | Pairs with the code the TV shows, like Google's TV remote app | Google's protocol, published as AOSP code under Apache-2.0; port of androidtvremote2 (Apache-2.0) | None | — |
 | **ADB over TCP** (dadb) | Optional "What's playing", after the user allows the RSA key on the box | User-enabled developer feature of their own device | None | — |
 | **Samsung remote WebSocket + UPnP RenderingControl** (`samsungtv/`) | Pairs after the user presses Allow on the TV | Undocumented but widely implemented (samsungtvws, Home Assistant); UPnP is an open standard | Low | None: no samsungtvws (LGPL-3.0) code was copied (§1.4, settled) |
-| **Amazon Fire tablet** | Runs as launcher and assistant; TESTING.md uses `adb shell pm enable --user 10 com.amazon.tablet.voiceassistant` (Alexa) | The owner's own device. No Amazon SDK, no Amazon Appstore distribution, no circumvention | None | — |
+| **Amazon Fire tablet** | Runs as launcher and assistant; TESTING.md uses `adb shell pm enable --user 10 com.amazon.tablet.voiceassistant` (Alexa) | User's own device. No Amazon SDK, no Amazon Appstore distribution, no circumvention | None | — |
 | **Google Play services** | Not used (no `com.google.android.gms` in the graph) | — | None | — |
 | **Hugging Face, GitHub** | Hosting models and APKs | Their ToS; repositories must stay ungated for the app (PUBLISHING-MODELS §7) | None | — |
 

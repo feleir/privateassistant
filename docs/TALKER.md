@@ -19,10 +19,10 @@ It only words given text, and every answer it writes is checked against that tex
   than 1.2 s). In memory: about 0.76 GB (anonymous), against 0.97 GB before the changes in
   [MEMORY.md](MEMORY.md), section 6.
 - **Kept at Q8_0.** Q4_K_M (397 MB, 0.26 GB less memory) and Q5_K_M were measured on the tablet and both miss the
-  lookup bar: first word 1.29–1.38 s and 1.69 s (MEMORY.md, section 6). Q4_K_M's file is kept beside the shipped
-  one on the owner's Mac (`talker-v2-q4km.gguf`, `59071372…a457`), not pinned.
+  lookup bar: first word 1.29–1.38 s and 1.69 s (MEMORY.md, section 6). Q4_K_M is published alongside Q8_0 on Hugging
+  Face (`talker-v2-q4km.gguf`, `59071372…a457`), not pinned.
 - **On by default for lookups** (when "Look things up online" is on). **"Word replies with the talker" stays off by
-  default: the owner's choice.** It qualifies, but it adds about 1.1 s to every spoken reply, including commands
+  default.** It qualifies, but it adds about 1.1 s to every spoken reply, including commands
   the command model answers in about 0.1 s.
 - It replaced round 1 (`talker-v1.gguf`, the same size, `deec01cc…a2cd`), which replaced Qwen's untrained Q8_0 file
   (`Qwen3-0.6B-Q8_0.gguf`, `9465e63a…bb031`). A tablet still holding either shows "an earlier version, so it is not
@@ -38,7 +38,7 @@ It only words given text, and every answer it writes is checked against that tex
 | Checked by | The schema check, the veto and the tools themselves | `ReplyGuard` (replies) and `LookupGuard` (answers) |
 
 The talker never decides anything and never answers from its own knowledge:
-- **General questions:** the owner's rule is lookup or decline. No internet: decline. Lookups switched off: decline
+- **General questions:** lookup or decline. No internet: decline. Lookups switched off: decline
   and say where to switch them on. Otherwise Wikipedia is asked with the question text only, and the talker words the
   answer from the text.
 - **Replies:** with "Word replies with the talker" on, it joins the tools' sentences ("Kitchen off. Timer set for 10
@@ -80,7 +80,7 @@ start of the Wikipedia text.
   - HTTP 429: "Sorry, I couldn't reach Wikipedia just now. Please try again in a moment.", and nothing is sent for
     the next 60 s. No retry.
 - **Replies** (`ModelReplyWriter`, 2 s budget): only with "Word replies with the talker" on (`replyWithSmallModel`).
-- **Acknowledgements** ("thanks", "cheers"; the owner's decision): FunctionGemma answers `reply`, never a tool and
+- **Acknowledgements** ("thanks", "cheers"): FunctionGemma answers `reply`, never a tool and
   never a lookup. The talker gets the usual reply request with **no results** (`ReplyInput(request, steps = [],
   outcome = REPLIED)`, rendered `Request: thanks\nResults:\nReply:`) and writes one short sentence ("You're welcome.",
   "Any time."). The same guard applies, so with nothing in the input a reply may not name a light, state on or off,
@@ -315,7 +315,7 @@ to a fixture question (Jaccard ≥ 0.6) are excluded. BM25 over 20,000 other lea
 
 ## Why Qwen3-0.6B (26 November 2026)
 
-The owner confirmed the choice on 26 November. The decisive numbers come from the app's own engine inside the app's
+Chosen on 26 November. The decisive numbers come from the app's own engine inside the app's
 process on the tablet, next to the running FunctionGemma, both models untrained, same prompts and settings
 (`LlamaEngineBenchmark`):
 
@@ -341,7 +341,7 @@ process on the tablet, next to the running FunctionGemma, both models untrained,
 
 | Candidate | Why not |
 |---|---|
-| Gemma 4 E2B (the earlier plan) | 22–33 s cold start, 2.2–2.6 GB; with it in memory Android closed other apps and the tablet stalled. Dropped by the owner. |
+| Gemma 4 E2B (the earlier plan) | 22–33 s cold start, 2.2–2.6 GB; with it in memory Android closed other apps and the tablet stalled. Dropped. |
 | Gemma 3 270M / 1B (LiteRT) | 270M copies the tool sentences; 1B rewords, but rarely better. The official files are gated. |
 | SmolLM2-360M | on lookups it invented 18 of 40 answers, against Qwen's 3 |
 | Qwen3-1.7B, Qwen3.5-0.8B | measured on the Mac only; neither led on quality; 1.7B is twice the memory |

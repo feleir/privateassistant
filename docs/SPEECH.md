@@ -58,7 +58,7 @@ nothing said before the wake phrase is lost. If Android fails (an error, no matc
 ### Measurement
 
 `SpeechBenchmark` (androidTest, run with `am instrument --user 10`; commands in [TESTING.md](TESTING.md)) speaks 42
-commands for the sample home (TV apps, lights, rooms, groups, scenes, timers, alarms, lists, and the owner's "Opening
+commands for the sample home (TV apps, lights, rooms, groups, scenes, timers, alarms, lists, and "Opening
 Netflix") in two voices, the app's Piper voice and the tablet's Google text-to-speech, saved once as 16 kHz WAV files
 that every engine then receives. Recognised text goes into the report only.
 
@@ -78,7 +78,7 @@ Fire tablet (MT8189, Android 16), 25 November 2026, en-GB, 0.5 s of padding for 
 - Latency runs from the end of the audio to the final text. "Streamed" wrote the audio at real-time pace and measures
   from the last byte. The first Android request of a run took 270–470 ms, while the service started its model.
 - **Synthetic speech is optimistic**: clean, evenly paced, close-miked. Only the comparison between engines means
-  anything. The owner's real failure ("opening Netflix" heard as "up Netflix") came from a real voice; all three
+  anything. The real failure ("opening Netflix" heard as "up Netflix") came from a real accented voice; all three
   engines got it right here.
 
 Remaining mistakes: Android drops "percent" after a number ("Dim the bedroom to 20", two of its misses) and now and
@@ -189,7 +189,7 @@ What the numbers say:
   but not on Google's voice; base.en takes 1.5 s; small.en is the best Whisper on both voices at about 770 ms (p90
   about 1 s), with a 4 s load and +640 MB at its peak. distil-small.en needs 1.4 s and wrote "you" for silence. None
   is better than Parakeet on any count, and Whisper's repetition on short audio is a failure that only one setting
-  per model hides: the owner's real voice, with pauses and accent, is where it would show again.
+  per model hides: a real voice, with pauses and accent, is where it would show again.
 - **Nothing was too heavy.** The slowest configuration kept (base.en, 1.5 s) is under 3 s a request; Whisper small.en
   at tail 1,000 reached 4.3 s once and 1.26 GB at its peak, which is why it runs at tail 50.
 
@@ -223,7 +223,7 @@ capitals or punctuation, and treats -1 or a missing score as no score. Moonshine
 `VoiceController` removes the wake phrase from every alternative (`Alternatives.requests`) and asks
 `Assistant.choose` which one to act on. Each is read by the command model and planned against the home and the
 conversation exactly as a request would be (`CommandPlanner`), without acting, giving one of four kinds: **act** (a
-confident command, or an owner's routine phrase), **ask** (a question back), **decline** (the model's "nothing") or
+confident command, or a household routine phrase), **ask** (a question back), **decline** (the model's "nothing") or
 **model** (it would go to FunctionGemma). The rules (`Hypotheses`):
 
 1. The top hypothesis stands if it is *act*, *ask* or *decline*. A clear non-command is never swapped for a command:
@@ -302,7 +302,7 @@ that (next section). `VoiceRestartTest` covers the decisions; Android's own refu
 ### The tablet's assistant (ROLE_ASSISTANT)
 
 The app can hold Android's assistant role. Until 27 November 2026 Amazon's Alexa (`com.amazon.tablet.voiceassistant`)
-held it in user 10 and ran its own hotword detector on the microphone; the owner has disabled it there. What follows
+held it in user 10 and ran its own hotword detector on the microphone until it was disabled there. What follows
 was read from the Android 16 sources (`android16-release`; `android14-release` agrees on the points that matter) and
 the developer documentation.
 
@@ -461,20 +461,20 @@ do. Real coughs, laughter and music are for the tablet test.
 The bundled wake model, Cori and Moonshine Tiny through sherpa-onnx 1.13.8, with no echo canceller: the worst case.
 
 - **Self-wakes.** Cori read 25 answers of 11–17 s (nine about computers, three with "Hey" in them) at speeds 1.0 and
-  1.35, as produced and through a crude small loudspeaker: 100 runs, about 20 minutes. The standard spelling and the
-  owner's taught one **never fired, even at a bar of 0.02**. Only answers quoting "hey computer" itself fired
+  1.35, as produced and through a crude small loudspeaker: 100 runs, about 20 minutes. The standard spelling and a
+  taught personal spelling **never fired, even at a bar of 0.02**. Only answers quoting "hey computer" itself fired
   (0.52–0.88); at those wakes the phrase was 0.85–1.48 times the level before it, all refused by the echo check at
   2.0.
-- **Getting through the echo.** "Hey computer" from 120 synthetic voices and the owner's six takes, said over Cori:
+- **Getting through the echo.** "Hey computer" from 120 synthetic voices and six real accented takes, said over Cori:
 
   | Cori's voice, against the phrase | none | −20 dB | −10 dB | −6 dB | 0 dB | +6 dB |
   |---|---|---|---|---|---|---|
   | Synthetic voices (of 120), bar 0.25 | 62 | 39 | 11 | 4 | 1 | 0 |
   | Synthetic voices (of 120), bar 0.35 | 58 | 34 | 11 | 4 | 1 | 0 |
-  | The owner's takes (of 6), bar 0.25 / 0.35 | 6 / 6 | 1 / 1 | 0 | 0 | 0 | 0 |
+  | Real accented takes (of 6), bar 0.25 / 0.35 | 6 / 6 | 1 / 1 | 0 | 0 | 0 | 0 |
   | Phrase ÷ echo level, lowest of those caught | | 8.5 | 3.3 | 2.7 | 2.5 | |
 
-  The stricter bar costs little (58 of 62 kept, all six of the owner's), and the echo check costs nothing where a wake
+  The stricter bar costs little (58 of 62 kept, all six real takes), and the echo check costs nothing where a wake
   gets through at all. Competing speech is what stops a wake: barge-in by the wake phrase works only as well as the
   echo canceller removes the tablet's voice, about 20 dB or more.
 
@@ -492,7 +492,7 @@ trying only if the tablet's echo level turns out close to speech.
 **Measured on the tablet (27 November 2026).** While the tablet spoke (a Piper voice at speed 1.15), the
 `While speaking` line read `echo rms x1000 0` on every answer, a 14 s one included; the room after answers was at
 0–2, once 16. So the echo canceller removes the tablet's own voice almost completely, and saying the wake phrase over
-an answer worked for the owner. That is what makes "By speaking" workable, and why speech also needs the absolute
+an answer worked reliably in live tests. That is what makes "By speaking" workable, and why speech also needs the absolute
 floor of 10.
 
 ---

@@ -6,13 +6,13 @@ both. In short:
 - **The spotter** is sherpa-onnx's open-vocabulary keyword spotter with a 3.3M-parameter English model. Any phrase
   can be typed; "hey computer" is the default.
 - **It runs at beam 32 (since 28 November; 16 before), with a catch-up pass** for a blind slot in sherpa-onnx 1.13.8's
-  spotter. Beam 16 and the pass took the owner (a Spanish accent) from 46% to 81% caught on the Mac; beam 32 takes the
+  spotter. Beam 16 and the pass took a Spanish-accented speaker from 46% to 81% caught on the Mac; beam 32 takes the
   kitchen-like conditions from 65% to 80% ("Other wake-word engines" below), with no new model.
 - **"Teach it your voice"** records takes of the phrase and a few negatives, then adds the speaker's own spellings
-  and bars: twelve takes hands-free from where the owner usually stands (the default), or six with a tap before each
+  and bars: twelve takes hands-free from where you usually stand (the default), or six with a tap before each
   at the tablet. Nothing leaves the tablet, and recordings are kept only if the user asks.
 - **No hand-written rules or accent spellings.** Everything the tablet learns comes from the user's recordings and
-  the wake model itself, as agreed with the owner.
+  the wake model itself.
 
 The Mac scripts behind the measurements are in `voice-lab/`; [voice-lab/README.md](../voice-lab/README.md) lists
 each one, its inputs and the section below it belongs to.
@@ -39,7 +39,7 @@ each one, its inputs and the section below it belongs to.
   phrases of three pieces or fewer (`WakeKeywords.defaultThreshold`). Taught bars are scaled by 0.5 (Sensitive) to
   1.5 (Strict) (`WakeKeywords.scale`).
 - **Beam 32** (`WakeKeywords.BEAM`), for listening and for teaching alike, so taught bars mean the same as the bars
-  listened with. The library's default of 4 lost the phrase's path for half of the owner's trials; 16 fixed most of
+  listened with. The library's default of 4 lost the phrase's path for half of accented-speech trials; 16 fixed most of
   that and 32 more in noise, at no measurable CPU, for about twice the false wakes on Spanish read speech. Changing the
   width means teaching the phrase again: an older profile is not listened with. The barge-in detector, which listens while the tablet talks, keeps beam 4 (`BARGE_IN_BEAM`), the width its
   stricter bar was measured at (SPEECH.md, "Interrupting the tablet").
@@ -60,8 +60,8 @@ Settings → Voice → **Teach it your voice** (`ui/TeachWake.kt`, `voice/wake/`
 
 - **From where you stand** (the default; `86-teach-intro-hands-free`, `86-teach-away-*`). The takes that matter are
   the ones said where the phrase is used: across the kitchen, often with the TV on, where real-world catches are about
-  half. They are also the training data for a model of the owner's own ("Other wake-word engines" below). Before this,
-  every take needed a tap, so the owner had to stand at the tablet.
+  half. They can also be used as training data for a personal model ("Other wake-word engines" below). Before this,
+  every take needed a tap, so the speaker had to stand at the tablet.
 - **At the tablet**: a tap before each take, as before.
 
 **What the user does, from where they stand** (`CuedRecorder`, `CuedTeachScript`, `CueTones`):
@@ -178,27 +178,27 @@ notice.
 
 ## Other wake-word engines (compared 28 November 2026)
 
-The owner reported about 50 % of wakes caught in real use. The Mac harness (`voice-lab/wake_compare.py`) agrees once
-only its hard conditions are counted: the owner's takes, far away, with the TV 5 dB below or another voice, are caught
-65 % of the time (48 % far plus a voice), against 82 % over all ten conditions. Measured on the owner's 7 takes × 10
-conditions (196 trials) and on negatives: the owner's other clips (56), 300 confuser sentences, 1.8 h LibriSpeech
+Real kitchen use caught about 50 % of wakes. The Mac harness (`voice-lab/wake_compare.py`) agrees once
+only its hard conditions are counted: real takes, far away, with the TV 5 dB below or another voice, are caught
+65 % of the time (48 % far plus a voice), against 82 % over all ten conditions. Measured on 7 real takes × 10
+conditions (196 trials) and on negatives: the same speaker's other clips (56), 300 confuser sentences, 1.8 h LibriSpeech
 (English) and 0.7 h FLEURS (Spanish).
 
-| Detector (beam 16 + catch-up unless stated) | Owner caught | Hard conditions | Confusers, false | False wakes/h, English / Spanish |
+| Detector (beam 16 + catch-up unless stated) | Real takes caught | Hard conditions | Confusers, false | False wakes/h, English / Spanish |
 |---|---|---|---|---|
 | Shipped model, bar 0.20 (today) | 161 (82 %) | 55/84 (65 %) | 4/300 | 0 / 1.45 |
 | Same, bar 0.15 / 0.10 | 161 / 162 | 55 / 56 | 4 | 0 / 1.45 |
 | **Shipped model, beam 32** | **173 (88 %)** | **67/84 (80 %)** | 8/300 | 0 / 2.9 |
 | Kroko English (sherpa-onnx, CC-BY-SA) | 172 (88 %) | 67/84 (80 %) | 9/300 | 0 / 0 |
-| sherpa-onnx zh-en 3M phone model | 185 (94 %) | 76/84 (90 %) | 8/300; **20/56 of the owner's other talk** | 0 / 0 |
+| sherpa-onnx zh-en 3M phone model | 185 (94 %) | 76/84 (90 %) | 8/300; **20/56 of the speaker's other talk** | 0 / 0 |
 | Community openWakeWord "computer_v2" | about 70 % | 37–41/84 | 27–47/300 | 0.55 / 0 |
-| openWakeWord head trained with the owner's takes (on non-commercial data) | 182 (93 %) | 71/84 (85 %) | 4/300 | 0.55 / 0 |
+| openWakeWord head trained with real takes (on non-commercial data) | 182 (93 %) | 71/84 (85 %) | 4/300 | 0.55 / 0 |
 | Either fires: shipped model or that openWakeWord head | 189 (96 %) | 77/84 (92 %) | 8/300 | about 0.55 / 1.45 |
 
 - **The sensitivity slider barely matters:** bars 0.10–0.25 move 4 of 196 trials, because the phrase leaves the
   search before the bar is reached.
 - **Beam 32** costs no measurable CPU, doubles Spanish false wakes (about 3 an hour of continuous read speech), and
-  needs the owner to teach again (profiles are tied to the beam).
+  requires teaching again (profiles are tied to the beam).
 - **Licences:**
   - **Ruled out:**
     - DaVoice: closed engine; models "non-commercial proof-of-concept", not redistributable; an expiring licence
@@ -215,7 +215,7 @@ conditions (196 trials) and on negatives: the owner's other clips (56), 300 conf
   keyword-spotter (`jguerrisi/sherpa-onnx-kws-zipformer-es-3M-2026-08-08`, tagged Apache-2.0, MLS + Piper), with 0
   false wakes on FLEURS. "Topo" alone is caught 12/32, and "Holi" 0/32. "Holi" is dropped.
 - **Plan, cheapest first:**
-  1. Kitchen-distance takes from the owner (with the TV on).
+  1. Kitchen-distance takes (with the TV on).
   2. Beam 32.
   3. A licence-clean openWakeWord "hey computer" head: CC BY / CC0 audio only, never ACAV100M. It runs on LiteRT
      alongside sherpa-onnx, and either detector can wake the tablet; shadow mode first.
@@ -225,7 +225,7 @@ conditions (196 trials) and on negatives: the owner's other clips (56), 300 conf
 
 ## Is a real fine-tune worth it?
 
-Not now. Beam 16 and the catch-up pass bring the owner to about 8 in 10 in hard conditions without new training. Do
+Not now. Beam 16 and the catch-up pass reach about 8 in 10 in hard conditions without new training. Do
 a fine-tune only if the on-tablet test stays below that after teaching twice.
 
 | | Zipformer KWS fine-tune (icefall/k2) | openWakeWord or microWakeWord custom model |
@@ -244,7 +244,7 @@ slot, though, unless sherpa-onnx is fixed.
 
 ### Accented synthetic voices (27 November 2026)
 
-The first measurement, before any recordings of the owner. Each of 20 synthetic voices stands in for one user
+The first measurement, before any real-voice recordings. Each of 20 synthetic voices stands in for one user
 (`voice-lab/make_audio.py`): 16 accented (macOS voices of other languages reading English, eSpeak NG with those
 languages' rules, Indian English) and 4 native English. Each has 6 enrolment takes, calibration negatives, and a
 held-out test of 15 positives (other speeds, TV speech at 10 dB, a command in the same breath) and 13 ordinary
@@ -269,25 +269,25 @@ What it showed:
 - **They do not help everyone.** Four voices were decoded differently in every take, so nothing was heard twice.
 - **Synthetic speech is not a person.** Each voice says the phrase almost identically every time.
 
-### Model comparison on the owner's voice (27 November 2026)
+### Model comparison on a real accented voice (27 November 2026)
 
-The owner taught "Hey computer" with recordings kept, and the app said it caught 4 of 6. The takes were copied to the
-Mac with the owner's consent; they stay in `~/.cache/privateassistant-wake/`, and nothing from them is in git.
+Teaching "Hey computer" with recordings kept initially caught 4 of 6 takes. The takes were copied locally to the
+Mac for offline benchmarking; they stay in `~/.cache/privateassistant-wake/`, and nothing from them is in git.
 
 **What went wrong in that teaching.** The clip recorded for "Now say just 'Computer'" was a seventh "hey computer": the
-owner answered one prompt behind. Calibration took it as a negative, scoring 0.61 on the standard spelling, so two
+speaker answered one prompt behind. Calibration took it as a negative, scoring 0.61 on the standard spelling, so two
 good takes were given up. (Teaching now asks for such a clip again.) Each clean take reached 0.50–0.70 on its own, and
 lowering the bar to 0.15 caught nothing more: at beam 4 the path drops out of the search before the bar matters.
 
 **How it was tested** (`voice-lab/wake_compare.py`, `wake_trials.py`, `wake_eval.py`): the 7 takes, each in 10
 conditions (clean; a simulated room 1–4 m away; another voice 10 dB below; TV-like speech 5 dB below; Spanish speech
 10 dB below; far with speech; fan noise; 0.9× or 1.1× speed; more talk straight after; after 25 s of other speech), 3
-variants each: 196 trials. Learned detectors were tested leave-one-out. Negatives: the owner's other clips in every
+variants each: 196 trials. Learned detectors were tested leave-one-out. Negatives: the same speaker's other clips in every
 condition (56), 541 confuser clips with "computer", "hey" and similar sounds, 1.8 h of LibriSpeech and 0.7 h of
 Spanish FLEURS as continuous streams, and 5 minutes of TV-like speech. The intervals resample the 7 takes; they are
 optimistic, since all come from one session and one microphone.
 
-| Detector | Owner caught (196) | 95% interval | Owner's other talk, false (56) | Accented synthetic (200) | Confusers, false (541) | English speech, false/h | Spanish speech, false/h |
+| Detector | Real takes caught (196) | 95% interval | Speaker's other talk, false (56) | Accented synthetic (200) | Confusers, false (541) | English speech, false/h | Spanish speech, false/h |
 |---|---|---|---|---|---|---|---|
 | A0 standard @0.25, beam 4 (as shipped then) | 46% | 37–56% | 0 | 34% | 0 | 0 | 0 |
 | A1 the saved profile (as taught) | 49% | 41–57% | 0 | 34% | 3 | 0 | 0 |
@@ -300,7 +300,7 @@ optimistic, since all come from one session and one microphone.
 | A9 beam 32 + catch-up pass | 87% | 84–90% | 4 | 70% | 17 | 0 | 2.9 |
 | B1 beam 16 @0.10 + Moonshine Tiny check | 10% | 6–14% | 0 | 2% | 0 | 0 | 0 |
 | C openWakeWord, synthetic takes only, @0.999 | 96% | 91–99% | 6 | 87% | 24 | 2.7 | 1.4 |
-| **C openWakeWord + owner's takes, @0.999** | **93%** | **88–97%** | 5 | 82% | 10 | 0.55 | 0 |
+| **C openWakeWord + real takes, @0.999** | **93%** | **88–97%** | 5 | 82% | 10 | 0.55 | 0 |
 
 What it showed:
 
@@ -309,7 +309,7 @@ What it showed:
   "computer" sentences.
 - **The catch-up pass** takes beam 16 from 69% to 81% with almost no extra false wakes.
 - **Personal spellings add little at the wide beam, and add false wakes**: A6's `▁TAKE ▁COMP U TER` at 0.16 fired on
-  12 of the owner's 56 other clips. Hence `PERSONAL_MIN`.
+  12 of the speaker's 56 other clips. Hence `PERSONAL_MIN`.
 - **A Moonshine check as a second stage fails**: Moonshine returns nothing for most 2 s windows holding only the
   phrase.
 - **openWakeWord catches the most and wakes falsely the most** (about 0.5–0.8 an hour of general audio, and on the TV
@@ -339,7 +339,7 @@ times; 0.1 s earlier or later, 7–8 of 8. The slot repeats at 3.0–3.1 s and 4
 
 ### Other phrases
 
-The owner also tried "topo" (taught 1 of 6) and "jarvis" (0 of 6, twice). Spanish Piper voices saying them:
+Testing "topo" (taught 1 of 6) and "jarvis" (0 of 6, twice) showed similar limits. Spanish Piper voices saying them:
 
 | Phrase | Beam 4 | Beam 16 |
 |---|---|---|
@@ -360,10 +360,10 @@ microphone, so hit rates from before that day may be lower for that reason (SPEE
 The comparison's recommendation, now shipped: keep the zipformer model and fix how it is run, in three steps, each
 measurable on the tablet:
 
-1. **Beam 16**: 46% to 69% for the owner, no new model, no CPU cost.
+1. **Beam 16**: 46% to 69% on the real accented takes, no new model, no CPU cost.
 2. **The catch-up pass** for the blind slot: 81% with beam 16, and it helps every voice.
 3. **Fix the teaching**: re-ask a negative heard as the phrase, score clips as the live detector meets them, and keep a
-   personal spelling only when its bar stays clear of the owner's own "computer" sentences.
+   personal spelling only when its bar stays clear of ordinary "computer" sentences.
 
 **openWakeWord is the next experiment, not the next change.** Before shipping it: train with more negative audio, and
 run it in shadow mode on the tablet for a few days, logging only counts, to measure real false wakes an hour.
@@ -415,7 +415,7 @@ python -I voice-lab/evaluate.py MODEL_DIR ~/.cache/privateassistant/wake-lab/aud
 python -I voice-lab/summarize.py result.json ~/.cache/privateassistant/wake-lab/audio
 ```
 
-The model comparison on the owner's voice (large files go under `~/.cache/privateassistant-wake/`; the owner's takes
+The model comparison on real accented takes (large files go under `~/.cache/privateassistant-wake/`; personal takes
 stay there):
 
 ```

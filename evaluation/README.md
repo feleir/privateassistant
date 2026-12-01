@@ -72,7 +72,7 @@ Follow [`blind4/README.md`](blind4/README.md), "How it was written":
   devices.
 - Commit it frozen, with a README in the same shape.
 
-For another language, the owner's rule is a translation of an existing set, frozen before that language's training
+For another language, the rule is a translation of an existing set, frozen before that language's training
 data, plus about 30 sentences in the speaker's own words ([../docs/ADDING-A-LANGUAGE.md](../docs/ADDING-A-LANGUAGE.md)).
 
 ## The other test sets (not blind, kept next to the code that uses them)

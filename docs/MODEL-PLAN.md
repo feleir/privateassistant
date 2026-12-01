@@ -51,7 +51,7 @@ predate the words and changing them would break installed files, saved settings 
 1. **The command model** reads the intent and slots, and acts only when the row of `intents.json` fits and its
    confidence is at least 0.88. It also declines (`nothing`), asks back (`ask`) and corrects the last lights
    command. Anything else goes on. See [NLU.md](NLU.md).
-2. **The owner's routine phrases** ("movie time") run their routine by exact lookup. They come after the command
+2. **The household's routine phrases** ("movie time") run their routine by exact lookup. They come after the command
    model, so a routine phrase never takes over a device command.
 3. **FunctionGemma** gets the rest, with `CompactFormat.shortPrompt` (the home's names, about 110 tokens, no tool
    declarations). It answers in compact lines (`tool key=value`, one per line) or with `none`, `ask(question)`,
@@ -123,7 +123,7 @@ the stack `llmeval --rules on --format short` scores, with the same code.
   `DECLINED`; `reply` is `REPLIED` (an acknowledgement, below); `chat` goes to the general questions.
 - **A file that fails to load** is not tried again on every request, only when it is installed again or the home's
   names change.
-- **General questions, as the owner decided** (`assistant/.../GeneralQuestions.kt`). A `chat` answer never comes from a
+- **General questions** (`assistant/.../GeneralQuestions.kt`). A `chat` answer never comes from a
   model's own knowledge:
 
   | Internet (a validated network) | "Look things up online" (first-run wizard; Settings → Tablet & privacy → Privacy) | Spoken | Sent |
@@ -146,7 +146,7 @@ the stack `llmeval --rules on --format short` scores, with the same code.
 
   The household's Units setting (Metric by default: a 250 ml cup, grams, °C; or US: 240 ml, ounces, °F) sets the
   cup and the units of an answer when `to` is left out; a unit the user names always wins.
-- **Acknowledgements** ("thanks", "cheers", "great, thanks"; the owner's decision): FunctionGemma answers `reply`
+- **Acknowledgements** ("thanks", "cheers", "great, thanks"): FunctionGemma answers `reply`
   (data v4). The talker words it from the request alone when "Word replies with the talker" is on; otherwise, or
   when its reply fails `ReplyGuard`, the reply is "You're welcome." (`ACKNOWLEDGEMENT_REPLY`). No tool, no lookup,
   and no follow-up window after it.
@@ -407,7 +407,7 @@ fg-v4 itself added "turn the heat up to sixty eight" as TV volume 608.
 #### FunctionGemma data v5 (28 November): trained, not shipped
 
 Data v5 adds, each as its own kind (`TrainingData.dataV5`):
-- **`tv_named_lights`** (planned as "data v5 (pending)" on 27 November after the owner's report that "turn off the
+- **`tv_named_lights`** (planned on 27 November after a real-use report that "turn off the
   TV lights" turned off the TV): in a quarter of homes with a TV, a room and group "TV" with a scene of the same
   name; "the TV lights" is the group, "the TV" alone is the TV;
 - **`food_safety`**: `food_safety food=<one of 38 keys> [about=temperature|fridge|freezer|left_out]`, with foods in
@@ -552,7 +552,7 @@ Data v7 keeps everything data v6 has and adds, each as its own kind (`TrainingDa
   are `none`, and talk about searching or watching ("I searched Netflix for it yesterday") is `none`;
 - **`greeting_no_routine`**: bedtime and morning greetings in a home without the matching routine (two in a home with
   other routines, one otherwise): its bedtime or morning scene, else `chat`, never another or an invented routine.
-  Where the routine exists the greeting runs it (`routine_greeting`, the owner's decision of 29 November);
+  Where the routine exists the greeting runs it (`routine_greeting`, decided 29 November);
 - **`refused_tone`**: someone else's wish for a white tone or a colour that the speaker turned down ("she'd like the
   bedroom a warmer white but it's fine as it is"): `none`;
 - **`undo_alone`**: "undo" with nothing before it: `ask(There's nothing I can undo.)`, never a TV key.
@@ -591,7 +591,7 @@ on`, one scorer for both files, v6 with `--command-data 6` and v7 with `--comman
 
 Sampling is on (temperature 0.3, ±1 wrong action between runs): where a criterion is within that noise, both files
 are run three times and the means compared, and the report says so. v7 is also scored with iteration 13 in front, so
-the two changes can be told apart. For blind set 5's bedtime category the owner's decision stands: a Goodnight or
+the two changes can be told apart. For blind set 5's bedtime category the rule stands: a Goodnight or
 Good morning run there is the wanted answer (its README). Blind sets are read for totals and per-category counts
 only.
 
@@ -681,8 +681,8 @@ were held out: 0 overlaps across all 1,516 sentences in `evaluation/blind1..7/ca
 
 ### Replacing Gemma 4: resident models (26 November)
 
-The owner: "I don't think we can afford that cold start and unloading them after idle makes it unusable as a
-product." The goal became models that stay loaded: no cold start during use, no unload after idle.
+Because a 22–33 s cold start and unloading models after idle makes a kitchen assistant unusable, the goal became
+models that stay loaded: no cold start during use, no unload after idle.
 
 **Candidates**, Mac, all 552 built-in cases, model alone, veto on. Fine-tuned models use the short prompt; untrained
 ones compact v4's full instructions. Memory is llama.cpp's own load report at a 1,024 context.
@@ -756,7 +756,7 @@ the talker's fine-tune.
 
 ### A resident talker beside FunctionGemma (26 November)
 
-**The owner's decision on general questions:** no internet, decline; internet but lookups off, decline and say
+**Policy on general questions:** no internet, decline; internet but lookups off, decline and say
 where to switch them on; lookups on, look the question up (Wikipedia, only the question text sent) and word a short
 answer from the result. Never facts from a model's own knowledge, and no Gemma 4. So the talker's two jobs are
 rewriting: tool results into a reply, a looked-up text into an answer.
@@ -775,7 +775,7 @@ candidate beside FunctionGemma, requests from the laptop. Replies are the 125 `R
 | Qwen3-0.6B (Q8_0) | Apache-2.0 | Mac only | 72 / 61 (Mac) | – | 24 |
 
 Granite H was best worded but slow (its Mamba layers) and invented reasons; LFM2.5 was natural and fast. Closed-book
-scores are context only, since the owner ruled that out.
+scores are context only, since closed-book answers from model memory were ruled out.
 
 **FunctionGemma in llama.cpp on the tablet:** 92% on the 552 cases, 0.39 s median, 0.53 GB PSS with `-lm none`: the
 same accuracy as LiteRT-LM. With LiteRT-LM's four-prefill file at 0.37 s, switching FunctionGemma's runtime was not

@@ -2,7 +2,7 @@
 
 This guide is for a contributor who wants the assistant to work in a new language. It follows the code as it is.
 English is the only language pack today. Spanish (Spain, `es-ES`) is the example all the way through, because it is
-the language planned next. For another language, put your own tag where it says `es-ES`. The owner's decisions, the
+the language planned next. For another language, put your own tag where it says `es-ES`. Design decisions, the
 model research for Spanish and the remaining phases are in [I18N-PLAN.md](I18N-PLAN.md).
 
 The project rule holds for every language: **models decide what a request means; code only validates, normalises
@@ -27,7 +27,7 @@ Contents:
 - **One pack per language.** A pack is a folder of data, `core/src/main/resources/lang/<tag>/`, plus one line in the
   registry (`Languages.TAGS`). `core`, `assistant`, `llmeval` and the app all read it from the class path.
 - **One model set per language.** Each pack names its own wake-word model, offline recogniser, voices, FunctionGemma
-  file, talker file and command model. There is no bilingual model (the owner's decision 10 in
+  file, talker file and command model. There is no bilingual model (decision 10 in
   [I18N-PLAN.md](I18N-PLAN.md#design-decisions)). A Spanish round never touches the English models, so English
   needs no new gates or blind sets for it.
 - **One language per tablet.** The household's language is `HomeConfig.language` (`core/.../Model.kt`), a BCP 47
@@ -141,7 +141,7 @@ timer.set={minutes, plural, one {Temporizador de # minuto.} other {Temporizador 
 
 How to write them:
 
-- **Verb first, no agreement with the owner's names.** Names come in as typed, and the code does not know their
+- **Verb first, no agreement with custom device names.** Names come in as typed, and the code does not know their
   gender. "He apagado {name}" works for "Salón" and "Lámpara de pie"; "{name} apagado" does not.
 - **Short, spoken sentences.** They are said aloud in a kitchen. One or two short sentences, no lists.
 - **Settings names must match the screens.** `lookup.switched_off` names a setting ("Look things up online, in
@@ -379,7 +379,7 @@ The machine everything was measured on is an Apple M2 MacBook (16 GB); the table
 
 **Where it comes from.** sherpa-onnx's `kws-models` release has English, Chinese and Chinese-English models, and no
 Spanish or multilingual one. The English model is open-vocabulary over English BPE pieces, so a Spanish phrase can
-be spelt with them, and "Teach it your voice" learns spellings from the speaker's own takes. The owner's Spanish
+be spelt with them, and "Teach it your voice" learns spellings from the speaker's own takes. Candidate Spanish
 choices are "Holi" (default) and "Topo"; one short word tends to wake falsely more than a longer phrase, so measure
 them against a longer one ("oye Topo") before choosing. Spanish Piper voices saying "topo" were already caught 0 of
 20 times on the English model, at beam 4 and 16 (WAKE-WORD.md, "Other phrases"): words rare in English audio may be
@@ -394,7 +394,7 @@ commercial.
   which are also the sentence the user records (`teach.sentence`, "Ahí está {word}.").
 - Measure Teach on the tablet with a native speaker.
 
-**Bar.** The level English reached for the owner: the phrase caught about 8 in 10 times in hard conditions, with
+**Bar.** The level English reached in real-voice tests: the phrase caught about 8 in 10 times in hard conditions, with
 false wakes rare on ordinary talk and TV audio (WAKE-WORD.md, "Recommendation"). A zipformer fine-tune (icefall) is
 costed in WAKE-WORD.md, "Is a real fine-tune worth it?", and is only worth doing if the English model with Teach
 misses more than about 2 in 10 ([I18N-PLAN.md](I18N-PLAN.md#models-for-spanish), "Wake word").
@@ -407,7 +407,7 @@ Silero VAD is language-independent (trained on over 6,000 languages). Nothing to
 
 **Android's on-device recogniser is the first choice**, as for English (SPEECH.md, "Decision"). The app asks for the
 pack's tag (`SpeechEngine.language`, `LanguagePack.recognizerTag`), checks support with `checkRecognitionSupport` and
-offers the download through `triggerModelDownload` (`app/.../voice/AndroidSpeech.kt`). On the owner's Fire tablet,
+offers the download through `triggerModelDownload` (`app/.../voice/AndroidSpeech.kt`). On the test Fire tablet,
 the on-device recogniser lists **es-ES and es-US among its downloadable language packs** (its log line at start,
 seen 28 November 2026). Installing it and recognising Spanish has not been tried yet: that is the first thing to test
 for Spanish ([I18N-PLAN.md](I18N-PLAN.md#remaining-phases), 2.1). Check your language on a real tablet the same way.
@@ -603,7 +603,7 @@ The blind sets are the only honest test, and the easiest rule to break. Read `ev
 - **Held out of the training data**: pass it to the generator as `--held-out`. The generator only matches against
   it; it never copies from it.
 
-**What the owner decided for a new language** (decision 6): **a translation of the English blind sets is
+**Blind-set policy for a new language** (decision 6): **a translation of the English blind sets is
 acceptable**, written and frozen **before any training data in the language exists**, and the data generator and
 whoever writes the phrase sets never read it. A translation keeps English word order ("enciende las luces del salón,
 por favor") more than native speech does ("dale a la luz", "apaga la tele"), so **a native speaker adds about 30
@@ -748,7 +748,7 @@ Record each new model's licence in the model table of [ARCHITECTURE.md](ARCHITEC
 
 ## 7. The smallest useful first PR
 
-The owner's rule: **release a language only when everything works** (decision 4). Screens in Spanish while the
+Release policy: **release a language only when everything works** (decision 4). Screens in Spanish while the
 assistant still only understands English would confuse. So the first PR is screens only, and it must not reach a
 release build.
 

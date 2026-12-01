@@ -15,11 +15,11 @@ answer is in [TALKER.md](TALKER.md); the grounding rule (lookup or decline, neve
 - **Measured** on 42 questions: 11.7 right answers in 3 runs against 8.7 with the old top-hit lookup, wrong facts 1.0
   → 0.3 with `talker-v2`, and 51 requests to Wikipedia instead of 84 ("Measured on the 42 questions" below).
 - **Open:** Wiktionary and Wikidata, and any paid or offline source. The User-Agent carries the project's
-  repository as its contact (`WikipediaSearch.CONTACT`, since 29 November 2026) ("Decisions for the owner").
+  repository as its contact (`WikipediaSearch.CONTACT`).
 
-## What was built (28 November 2026)
+## What was built
 
-The owner approved "keep Wikipedia and change how it is asked". The code:
+Keep Wikipedia and improve how queries are framed and ranked. The code:
 - `WikipediaSearch` and `GeneralQuestions` (`GeneralQuestions.kt`);
 - `LookupRanking` and `LookupLanguage` (`LookupRanking.kt`);
 - `ModelLookupAnswerer` (`LookupAnswers.kt`).

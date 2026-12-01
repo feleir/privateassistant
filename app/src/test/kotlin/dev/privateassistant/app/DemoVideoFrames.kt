@@ -2,10 +2,16 @@ package dev.privateassistant.app
 
 import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.privateassistant.app.testing.FakeDriver
@@ -26,17 +32,22 @@ import dev.privateassistant.core.Device
 import dev.privateassistant.core.DeviceKind
 import dev.privateassistant.core.DeviceState
 import dev.privateassistant.core.FoodSafetyTool
+import dev.privateassistant.core.HeaderHttp
+import dev.privateassistant.core.HttpStatusException
 import dev.privateassistant.core.LightsTool
 import dev.privateassistant.core.ListBook
 import dev.privateassistant.core.Playback
+import dev.privateassistant.core.SearchTvTool
 import dev.privateassistant.core.TimerTool
 import dev.privateassistant.core.ToolCall
+import dev.privateassistant.core.TvApp
 import dev.privateassistant.core.WeatherDay
 import dev.privateassistant.core.WeatherNow
 import dev.privateassistant.core.WeatherReport
 import dev.privateassistant.core.jsonArgs
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -84,6 +95,17 @@ class DemoVideoFrames {
     private lateinit var lights: FakeDriver
     private lateinit var tv: FakeDriver
 
+    @After
+    fun cleanUpWatch() {
+        graph.watchVoice.dismiss()
+        graph.whatToWatch.removeKey()
+    }
+
+    private fun watchFixture(name: String): String =
+        sequenceOf(File("../core/src/test/resources/watchmode/$name"), File("core/src/test/resources/watchmode/$name"))
+            .first { it.isFile }
+            .readText()
+
     private fun at(hour: Int, minute: Int) {
         val zone = ZoneId.systemDefault()
         AppClock.fixed = Clock.fixed(LocalDateTime.of(2026, 11, 26, hour, minute).atZone(zone).toInstant(), zone)
@@ -96,13 +118,22 @@ class DemoVideoFrames {
     }
 
     private fun populate() {
-        // The app's defaults for the layout and the voice feedback; Paper by day, and lookups switched on.
+        // The app's defaults for the layout and the voice feedback; Paper by day, lookups and What to watch switched on.
+        val tvApps = listOf(
+            TvApp("com.netflix.ninja", "Netflix", 4),
+            TvApp("com.disney.disneyplus", "Disney+", 3),
+            TvApp("com.amazon.amazonvideo.livingroom", "Prime Video", 2),
+            TvApp("com.apple.atve.androidtv.appletv", "Apple TV", 1),
+            TvApp("com.google.android.youtube.tv", "YouTube", 1),
+        )
         readyTablet(graph) {
             it.copy(
-                lookUpOnline = true, voiceEnabled = true, theme = "paper", roomTaps = 1,
+                lookUpOnline = true, watchOnline = true, watchCountry = "CH", voiceEnabled = true, theme = "paper", roomTaps = 1,
                 firstUseAtMillis = 1L, homeLayout = HomeLayout.DEFAULT.key, voiceFeedback = VoiceFeedbackStyle.DEFAULT.key,
+                home = it.home.copy(tvApps = tvApps),
             )
         }
+        graph.home.updateConfig { it.copy(tvApps = tvApps) }
         val full = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP, Capability.COLOR)
         val white = setOf(Capability.ON_OFF, Capability.DIM, Capability.COLOR_TEMP)
         val dim = setOf(Capability.ON_OFF, Capability.DIM)
@@ -128,10 +159,28 @@ class DemoVideoFrames {
         graph.home.addDriver(lights)
         tv = FakeDriver(
             "androidtv",
-            listOf(Device("androidtv:main", "Living room TV", DeviceKind.TV, setOf(Capability.MEDIA_REMOTE), DeviceState(on = false, currentApp = "Netflix"))),
+            listOf(
+                Device(
+                    "androidtv:main", "Living room TV", DeviceKind.TV,
+                    setOf(Capability.ON_OFF, Capability.MEDIA_REMOTE, Capability.APP_LAUNCH),
+                    DeviceState(on = false, currentApp = "Netflix"),
+                ),
+            ),
             applies = true,
         )
         graph.home.addDriver(tv)
+        graph.whatToWatch.online = { true }
+        assertTrue(graph.whatToWatch.storeKey("0123456789abcdef0123456789abcdef01234567"))
+        graph.whatToWatch.setOn(true)
+        graph.whatToWatch.http = HeaderHttp { url, _ ->
+            when {
+                "/autocomplete-search/" in url -> watchFixture("autocomplete-the-bear.json")
+                "/title/9000001/sources/" in url -> watchFixture("sources-the-bear-ch.json")
+                "/list-titles/" in url -> watchFixture("list-titles-popular-ch.json")
+                "/releases/" in url -> watchFixture("releases.json")
+                else -> throw HttpStatusException(404, "api.watchmode.com")
+            }
+        }
         val today = LocalDate.of(2026, 11, 26)
         graph.showWeatherForPreview(
             WeatherReport(
@@ -284,15 +333,59 @@ class DemoVideoFrames {
             rice.second.message to null
         }
 
-        // 6. The TV: playing, and its remote one tap away.
+        // 6. The TV & What to watch: voice search -> pick service -> open on TV, plus touch top picks & search.
         tv.devices.update { all -> all.map { it.copy(state = it.state.copy(on = true, playback = Playback.PLAYING, mediaApp = "Netflix")) } }
         later(18, 42)
         frame(ms = 2_000, caption = "The TV, from Home")
+
+        // 6a. What to watch panel by touch: top picks, search, and Play on TV links.
+        compose.mainClock.autoAdvance = true
+        compose.onNode(hasText("What to watch") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Popular in Switzerland").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        advance(300)
+        frame(ms = 3_000, xfade = 300, caption = "What to watch: top picks and search")
+
+        compose.mainClock.autoAdvance = true
+        compose.onNode(hasSetTextAction()).performTextInput("The Bear")
+        compose.onNode(hasContentDescription("Find this film or series on Watchmode") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Looking…").fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        advance(300)
+        frame(ms = 2_200, xfade = 250, caption = "Search titles on the tablet")
+
+        compose.mainClock.autoAdvance = true
+        compose.onNode(hasText("The Bear") and hasText("Series · 2022") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("On your TV in Switzerland").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        advance(300)
+        frame(ms = 3_000, xfade = 250, caption = "See your TV apps and play straight by link")
+
+        tap("Done")
+        advance(500)
+
+        // 6b. What to watch by voice: search -> pick a streaming app -> opens on TV.
+        request(heard = "where can i watch the bear", said = "Where can I watch The Bear?", xfade = 300) {
+            val found = call(SearchTvTool.NAME, "query" to "The Bear")
+            found.second.message to null
+        }
+        frame(ms = 1_800, caption = "Numbered voice choices stay on screen")
+        request(heard = "disney plus", said = "Disney Plus.") {
+            val chosen = runBlocking { graph.watchVoice.tryHandle("disney plus") }
+            assertTrue("Expected WatchVoice to handle service pick", chosen != null)
+            chosen!!.text to VoiceDone.of(chosen)
+        }
+        frame(ms = 1_500)
+
+        // 6c. And the TV remote one tap away.
         tap("More")
         advance(300)
         tap("Remote")
         advance(600)
-        frame(ms = 3_000, xfade = 300, caption = "and its remote")
+        frame(ms = 2_600, xfade = 300, caption = "and the TV remote one tap away")
 
         // 7. Late at night, everything off: the screen saver's dim clock (and a forecast fetched since).
         call(TimerTool.NAME, "action" to "cancel")

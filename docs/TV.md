@@ -173,7 +173,7 @@ The dump is a debugging format, not an API; the parser (`MediaSessions`) reads t
 - **Any other app, or one nobody knows** (Netflix, Prime Video, Disney+, HBO Max, YouTube Kids, "Zattoo"): nothing is sent. "I can only search YouTube on the TV. Say "search YouTube for the bear"." (not done, `ok = false`).
 - **No words**: "What should I search for on the TV?" **The TV off**: "The TV is off. Turn it on, then ask again." (as before; `open_tv_app` does not turn the TV on either). **A TV that cannot open links** (no `APP_LAUNCH`): "The TV can't do that." **The box not answering**: the driver's own sentence ("The TV isn't reachable.").
 
-Until 29 November 2026 a search pressed SEARCH and typed the words through the remote protocol's text input, and for YouTube sent the link and waited up to 8 s for the box to report YouTube in front, searching the whole TV when it did not. With YouTube already in front no report came, so the wait ran out and SEARCH opened the Google Assistant on top of the results: the bug the owner hit. The typing path (`typeIntoSearch`, `Command.SearchTv`, the per-app table `tv/search.json` and its probe states) is gone; `AndroidTvRemote.sendText` and `textFieldsFocused` stay for `Command.TypeText` and the search probe.
+Until 29 November 2026 a search pressed SEARCH and typed the words through the remote protocol's text input, and for YouTube sent the link and waited up to 8 s for the box to report YouTube in front, searching the whole TV when it did not. With YouTube already in front no report came, so the wait ran out and SEARCH opened the Google Assistant on top of the results. The typing path (`typeIntoSearch`, `Command.SearchTv`, the per-app table `tv/search.json` and its probe states) is gone; `AndroidTvRemote.sendText` and `textFieldsFocused` stay for `Command.TypeText` and the search probe.
 
 **Who calls them.** The remote panel's **Search YouTube** field (label "Search YouTube", button "Search", read by TalkBack as "Search YouTube on the TV") calls `search_tv` with no app through the tool registry, as the assistant does, and shows its sentence under the field (read out by TalkBack); it is there for a TV that opens app links (`Capability.APP_LAUNCH`). By voice, which tool and which words are FunctionGemma's choice, never a word list. Both tools are first taught in data v7 (`ToolSpec.firstCommandData = 7`); the app gives the command tier only `ToolRegistry.specsFor(ModelSpec.commandData)`, and the shipped FunctionGemma v7 (`commandData = 7` in `ModelCatalog.COMMAND_TIER`) is given both. An older file is not, its answers are parsed against its own list only (so `search_tv …` from v6 would be "not understood"), and the short prompt names no tools, so it is byte for byte the same either way (`PromptsGoldenTest`, `CommandTierToolsTest`, `TvSearchCommandTierTest`).
 
@@ -192,8 +192,8 @@ YouTube-only replies.
 
 ### What was tried on the box
 
-The household's box: a Xiaomi Google TV box, Android 11, with Projectivy as its home screen; the owner has disabled
-Google TV Home and the Google Assistant. Tried by the owner on 29 November 2026 with the search probe below and the app:
+The test box: a Xiaomi Google TV box, Android 11, with Projectivy as its home screen, and Google TV Home and the
+Google Assistant disabled. Tried on 29 November 2026 with the search probe below and the app:
 
 | What | Result |
 |---|---|
@@ -478,8 +478,8 @@ box; the screen does not show it.
 | Service (Watchmode ids) | App on the box | `web_url` → link sent to the box | Opened on the box |
 |---|---|---|---|
 | Netflix (203) | `com.netflix.ninja` | `netflix.com/[cc/]title/<id>` or `/watch/<id>` → `https://www.netflix.com/title/<id>?source=30` | **Yes** (29 November 2026, the title page) |
-| Prime Video (26), Amazon rent and buy (24) | `com.amazon.amazonvideo.livingroom` | the `amzn1.dv.gti.<uuid>` in a `primevideo.com` or `watch.amazon.*`/`amazon.*` address → `https://app.primevideo.com/detail?gti=<gti>`; an address with only an ASIN gets no link | **Yes** (30 November 2026, Play on TV, the owner) |
-| Disney+ (372) | `com.disney.disneyplus` | passed through (`https://www.disneyplus.com/browse/entity-<uuid>`) | **Yes** (30 November 2026, Play on TV, the owner), although the box's app had been seen to list only `/` and `/f/open-in-app` |
+| Prime Video (26), Amazon rent and buy (24) | `com.amazon.amazonvideo.livingroom` | the `amzn1.dv.gti.<uuid>` in a `primevideo.com` or `watch.amazon.*`/`amazon.*` address → `https://app.primevideo.com/detail?gti=<gti>`; an address with only an ASIN gets no link | **Yes** (30 November 2026, Play on TV) |
+| Disney+ (372) | `com.disney.disneyplus` | passed through (`https://www.disneyplus.com/browse/entity-<uuid>`) | **Yes** (30 November 2026, Play on TV), although the box's app had been seen to list only `/` and `/f/open-in-app` |
 | HBO Max (387) | `com.wbd.stream` (`com.hbo.hbonow`) | passed through (`play.hbomax.com/movie/<uuid>`; `play.max.com` before 2025) | No |
 | Apple TV (371 Apple TV+, 349 rent and buy) | `com.apple.atve.androidtv.appletv` | passed through (`tv.apple.com/<cc>/movie/<slug>/umc.cmc.<id>`) | No |
 | SkyShowtime (464) | `com.skyshowtime.skyshowtime.google` | passed through (`www.skyshowtime.com/<cc>/stream/…`) | No. The box's app was seen to list only `/deeplink` |
@@ -511,15 +511,15 @@ Plus+, RTVE Play, ATRESplayer, Play Suisse. For each, write here whether it open
 nothing, and whether a profile screen came first; set `"verified": true` in `tv/watch-links.json` for those that open
 the title (data only), and change the rule for those that need another form. Measure how long Netflix's profile screen
 takes after a cold start, to check the 4 s of **Press OK on the profile screen**. Check that Play Suisse's package on
-the box is `ch.srgssr.playsuisse` (Try on TV adds whatever the box reports). Not verified until the owner's first use:
+the box is `ch.srgssr.playsuisse` (Try on TV adds whatever the box reports). Still to verify in live use:
 what `/v1/list-titles/` with `regions` returns on the free plan (the docs say nothing against it), and how many of
 `/v1/releases/`' US-dated titles are also in Switzerland and Spain.
 
 ## Ducking: the box's own volume while listening
 
-While the assistant listens, the box's own music volume (STREAM_MUSIC, 0..15) is lowered and then put back. The box's volume is what the room hears through the TV and the soundbar: on 26 November 2026, with Netflix playing, 15 → 9 for 3 s was clearly quieter, the owner said. The box reports its level, maximum and mute over the remote protocol (`remote_set_volume_level`, `AndroidTvRemote.volumeInfo`, which matched `dumpsys audio` on the box), and its volume keys change STREAM_MUSIC (`adjustSuggestedStreamVolume` in its `dumpsys audio`). So this needs nothing from the Samsung and is exact.
+While the assistant listens, the box's own music volume (STREAM_MUSIC, 0..15) is lowered and then put back. The box's volume is what the room hears through the TV and the soundbar: on 26 November 2026, with Netflix playing, 15 → 9 for 3 s was clearly quieter in room testing. The box reports its level, maximum and mute over the remote protocol (`remote_set_volume_level`, `AndroidTvRemote.volumeInfo`, which matched `dumpsys audio` on the box), and its volume keys change STREAM_MUSIC (`adjustSuggestedStreamVolume` in its `dumpsys audio`). So this needs nothing from the Samsung and is exact.
 
-- **How far:** to 60 % of the level (`TvRules.DUCK_FRACTION`), and at least 2 steps down (`DUCK_MIN_STEPS`): 15 → 9, 10 → 6, 5 → 3, 3 → 1. A share rather than a fixed number of steps keeps a quiet TV from going silent and a loud one from staying loud. 15 → 9 is the step the owner tried.
+- **How far:** to 60 % of the level (`TvRules.DUCK_FRACTION`), and at least 2 steps down (`DUCK_MIN_STEPS`): 15 → 9, 10 → 6, 5 → 3, 3 → 1. A share rather than a fixed number of steps keeps a quiet TV from going silent and a loud one from staying loud. 15 → 9 is the step tested on the living-room TV.
 - **How:** volume keys, one at a time, each waiting for the box to report the new level (`AndroidTvRemote.setVolume`). Lowering from 15 takes about six key presses; the box shows its volume bar meanwhile.
 - **Restore:** to exactly the level from before, but only if the level is still where ducking left it (or where a volume command below left it). The box's volume is read before restoring, and compared with the level ducking reached, as the box reported it after the last key; so the duck itself never reads as someone else's change. If the level moved for another reason (the TV's own remote), theirs stands.
 - **Volume commands while it is lowered** (`TvDuck.command`; the assistant's "volume up", "set the volume to …", "mute", and the remote panel's volume and mute keys, whenever they go to the box): they count from the level from before, so the restore does not undo them. With "Listen for a follow-up" on, listening (and so the duck) lasts through the answer, which is when this matters; without it the restore starts as soon as the request is heard, and the command waits for it and applies from the household's level.
@@ -552,7 +552,7 @@ Unit tests: `TvSoundTest` (app; ducking against a fake box), `DriverRulesTest` (
 - A `WifiManager.MulticastLock` is held for the 3 s of a search only, and released in a `finally`.
 - The search goes out from the tablet's Wi-Fi (or Ethernet) IPv4 address, on that interface, with a multicast TTL of 2. Without a home-network address on Wi-Fi or Ethernet, nothing is sent at all.
 - Only answers from home-network addresses are contacted, and only by their source address: the `LOCATION` URLs in answers are never fetched. Nothing goes off the local network.
-- No addresses are written in the code; the household's TV is only ever an address from a search, the settings, or what the owner typed.
+- No addresses are written in the code; the household's TV is only ever an address from a search, the settings, or what the user typed.
 
 **Its id.** `/api/v2/` gives the TV's uuid as `device.duid`, `device.id` and the top-level `id` (on this TV the same value), and the UPnP `device.udn`. The first of them (`duid`) is kept at pairing as `samsungId`, and a device is the paired TV if any of its uuids matches (case and the `uuid:` prefix ignored). The SSDP `USN` uuids are not relied on: the media renderer's can differ from the TV's id.
 
@@ -633,4 +633,4 @@ Write the answers to 2, 3 and 4 in "Results for this TV", with the date.
 Samsung Q60AA 85" (QE85Q60AAUXXN, Tizen 2021), soundbar on ARC.
 
 - **26 November 2026:** paired over `wss://…:8002` with `TokenAuthSupport`; volume and mute keys work. `GetVolume` 32, `GetMute` 0.
-- **27 November 2026:** the app learnt `SamsungSound: Learnt: UPnP volume follows the keys=false, mute=null`. The TV's UPnP volume is the TV speakers', not the soundbar's: the keys change the soundbar and UPnP's reading stays where it was. So Home and the assistant show the Samsung's volume as unknown, and "set the TV volume to 20" is refused ("The TV can only turn the sound up or down, not to a number."), as designed. Whether mute follows its key is not known yet (`mute=null`: learnt only from a mute key press with a reading before and after; on-device test step 7). The owner had to type the TV's address, which can change on this network; finding it by SSDP and following it by id (above) is the answer to that, pending the on-device test.
+- **27 November 2026:** the app learnt `SamsungSound: Learnt: UPnP volume follows the keys=false, mute=null`. The TV's UPnP volume is the TV speakers', not the soundbar's: the keys change the soundbar and UPnP's reading stays where it was. So Home and the assistant show the Samsung's volume as unknown, and "set the TV volume to 20" is refused ("The TV can only turn the sound up or down, not to a number."), as designed. Whether mute follows its key is not known yet (`mute=null`: learnt only from a mute key press with a reading before and after; on-device test step 7). Previously the TV's address had to be typed by hand even though DHCP can reassign it; finding it by SSDP and following it by id (above) solves that.

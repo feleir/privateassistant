@@ -10,9 +10,10 @@ Nothing leaves the tablet unless a request needs the internet, and general quest
 
 [![Asked to make the living room cosy, the tablet listens, works on it and dims the lights to 30 percent](docs/media/demo-preview.gif)](docs/media/demo.mp4)
 
-[Watch the demo video](docs/media/demo.mp4) (70 seconds, with sound): the lights, a timer, a Wikipedia lookup, a
-food-safety question, the TV remote and the night clock. **It is rendered from the app's own screens by its tests,
-with a pretend home; it was not filmed on a tablet** ([how it is made](docs/TESTING.md#the-demo-video)).
+[Watch the demo video](docs/media/demo.mp4) (103 seconds, with sound): the lights, a timer, a Wikipedia lookup, a
+food-safety question, **What to watch** (browsing, searching and voice search onto the TV), the TV remote and the night
+clock. **It is rendered from the app's own screens by its tests, with a pretend home; it was not filmed on a tablet**
+([how it is made](docs/TESTING.md#the-demo-video)).
 
 > **A filmed demo of the real tablet will be added here.**
 

@@ -48,11 +48,13 @@ NO_AUDIO=1 scripts/demo-video.sh # captions only
 
 - **Frames.** `DemoVideoFrames` (app tests) tells one evening with the same fake home as the screenshot tests: Home,
   "make it cosy in the living room" and the room panel after it, a ten-minute timer, "what is umami" looked up on
-  Wikipedia, a food-safety question, the TV remote, and the night clock. The replies are the app's own: the lights,
-  timer and food-safety tools run against the fake home, and the lookup answer is worded by `ExtractiveAnswerer` from
-  a fixed copy of the Wikipedia summary. The listening, working and answer screens are taken 100 ms apart with the
-  Compose clock paused, so their animation plays. The test is skipped unless `-PdemoVideoFrames=<folder>` is given, and
-  it writes only to `build/demo-video/frames`, never to the screenshots.
+  Wikipedia, a food-safety question, **What to watch** (top picks, searching "The Bear", seeing its TV apps, and asking
+  "where can I watch The Bear?" by voice to pick Disney+ onto the TV), the TV remote, and the night clock. The replies
+  are the app's own: the lights, timer, Watchmode search (against offline fixture JSON) and food-safety tools run
+  against the fake home, and the lookup answer is worded by `ExtractiveAnswerer` from a fixed copy of the Wikipedia
+  summary. The listening, working and answer screens are taken 100 ms apart with the Compose clock paused, so their
+  animation plays. The test is skipped unless `-PdemoVideoFrames=<folder>` is given, and it writes only to
+  `build/demo-video/frames`, never to the screenshots.
 - **Video.** `scripts/demo_video.py` (in its own venv under `build/demo-video`) speaks the lines, holds each answer
   until it has been said, draws the captions, and encodes 1280×800 (the tablet's 16:10) H.264 with `+faststart`, and a
   640×400 looping GIF of the first request. The script prints the length and sizes; keep the MP4 under 8 MB and the
@@ -99,12 +101,12 @@ adb install -r -d --user $U app/build/outputs/apk/debug/app-debug.apk
 FunctionGemma and the talker are our own fine-tunes, published on Hugging Face
 (`Feleir/privateassistant-functiongemma-home` and `Feleir/privateassistant-talker-qwen3-0.6b-gguf`), and their
 **Download** buttons in Settings → Tablet & privacy → Downloads fetch them at the commit the app pins
-(`ModelCatalog.COMMAND_TIER`, `ModelCatalog.TALKER`), checked against the pinned SHA-256 and size. While the
-repositories are private, Hugging Face answers 401 and the row says "The model isn't available from Hugging Face yet";
+(`ModelCatalog.COMMAND_TIER`, `ModelCatalog.TALKER`), checked against the pinned SHA-256 and size. If a repository is
+private or unavailable, Hugging Face answers 401 and the row says "The model isn't available from Hugging Face yet";
 `adb logcat -s ModelManager` shows `Hugging Face answered HTTP 401` (the status only, never the address).
 
-The ways below are the alternative to the download: copy the file in from the laptop (the training output on the
-owner's Mac, or the file downloaded from the pinned address), or, on a tablet without adb, Settings → Tablet &
+The ways below are the alternative to the download: copy the file in from a laptop (a local training output,
+or the file downloaded from the pinned address), or, on a tablet without adb, Settings → Tablet &
 privacy → Downloads → the model → **From file** from a copy on the tablet. A file trained but not yet uploaded can
 only be installed this way.
 
@@ -367,7 +369,7 @@ apps ask for Android's unlock first; Apps and Settings carry a padlock meanwhile
 
 ### Reboot and power cut
 
-Only with the owner present. Before you start: set an alarm about 10 minutes ahead and a 15-minute timer, and note
+Only when someone is at the tablet to unlock it afterwards. Before you start: set an alarm about 10 minutes ahead and a 15-minute timer, and note
 `adb shell dumpsys alarm | grep -A3 dev.privateassistant.app`.
 
 1. Cut the power or run `adb reboot`. Do not touch the tablet.
@@ -440,7 +442,7 @@ speech"). With the talker installed, lookups on and Cori chosen, run `adb logcat
 
 Settings → Voice → Teach it your voice ([WAKE-WORD.md](WAKE-WORD.md)). Builds from 28 November search 16 ways at
 once instead of 4 and take a second look at speech the spotter missed (the catch-up pass). A profile taught before
-that is ignored, and the Voice row says "Teach it again": **the owner teaches it again once**. Unit tests:
+that is ignored, and the Voice row says "Teach it again": **teach it again once**. Unit tests:
 `WakeCatchUpTest`, `PersonalWakeTest`, `TeachFlowTest`, `TapTakeTest`, and for teaching from where you stand
 `CuedTakeTest`, `CuedRecorderTest`, `TeachFromWhereYouStandTest`. On the Mac: `voice-lab/kws_dead_zone.py` and
 `voice-lab/teach_check.py`.
@@ -601,7 +603,7 @@ removing our playback, voice barge-in will rarely work, and "Only by the wake ph
 
 ## Speech robustness
 
-The changes for the owner's accent and the follow-up window ([SPEECH.md](SPEECH.md#robustness)). Unit tests: `HypothesesTest` and `ChooseHypothesisTest` (assistant), `AlternativesTest`,
+The changes for accented speech and the follow-up window ([SPEECH.md](SPEECH.md#robustness)). Unit tests: `HypothesesTest` and `ChooseHypothesisTest` (assistant), `AlternativesTest`,
 `VoiceRestartTest` and `HeardLogTest` (app), `PreRollTest` (voicepipeline). With the TV on and the speech engine on "Android
 on-device", keep a log running (`adb logcat -s Voice AndroidSpeech VoiceService Assistant AndroidRuntime`). None of
 its lines contains what was said.
@@ -612,7 +614,7 @@ its lines contains what was said.
 
 ### 1. Alternatives ("Blake" for "play")
 
-1. With the TV playing, say the wake phrase, then "play" ten times as the owner says it (pause it by touch between).
+1. With the TV playing, say the wake phrase, then "play" ten times naturally (pause it by touch between).
    Then "pause" ten times, then "mute", "next", "open Netflix" five times each.
 2. After each, the log shows `Voice: Recognised by android in N ms, K alternatives`. If K is always 1, Android gives
    no alternatives on this tablet.
@@ -696,7 +698,7 @@ after an update or a reboot without the screen ([SPEECH.md](SPEECH.md), "The tab
    `Bound as the tablet's assistant`, then `VoiceService: Starting voice as the tablet's assistant`, and **no**
    `bringing the dashboard forward`. The screen stays off, and the wake phrase brings it on with the answer.
 4. **After a process restart and a reboot**: the same, with the screen off.
-5. **Another assistant.** Only if the owner agrees, enable Alexa for user 10
+5. **Another assistant.** On a test tablet where Alexa is installed, optionally enable Alexa for user 10
    (`adb shell pm enable --user $U com.amazon.tablet.voiceassistant`) and make it the assistant. Within 3 s the
    Assistant row says "Alexa · Competes for the microphone" with red text, and Overview shows it. While Alexa listens
    hands-free, "Another app is listening for its own wake word right now…" may appear. Put it back afterwards.

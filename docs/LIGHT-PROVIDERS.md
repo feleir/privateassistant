@@ -6,7 +6,7 @@ Casambi is the only light system today. This page has two parts:
   is added with the code as it is. There is no provider registry yet, so Casambi is wired into `AppGraph` and a few
   screens by name, and the guide lists those places.
 - **§2 onwards, a design proposal that is not built**: a provider registry, so that a new system is "implement one
-  interface, register it in one place", and **several Casambi networks** (the owner has two). The user would pick
+  interface, register it in one place", and **several Casambi networks** (for households with more than one). The user would pick
   their systems in the first-run flow and in Settings.
 
 ## 1. Adding a provider today
@@ -17,7 +17,7 @@ Casambi is the only light system today. This page has two parts:
 flowchart LR
     Sys["Light system<br/>bridge, mesh or hub"] <--> Client["Protocol client<br/>own JVM module, e.g. casambi/"]
     Client <--> Driver["Driver: DeviceDriver<br/>app/.../drivers/"]
-    Driver -- "devices and status<br/>as StateFlows" --> Home["core Home<br/>merges drivers,<br/>applies the owner's rooms"]
+    Driver -- "devices and status<br/>as StateFlows" --> Home["core Home<br/>merges drivers,<br/>applies custom rooms"]
     Home --> Tools["LightsTool, SceneTool,<br/>StatusTool"]
     Home --> Cards["Room cards,<br/>All lights off"]
     Tools --> Asst["Assistant and<br/>both models"]
@@ -40,7 +40,7 @@ interface DeviceDriver {
 
 - **Ids.** Every device id starts with the driver's id and a colon: `casambi:unit:12`, `casambi:group:3`,
   `casambi:scene:1`. `Home.execute` sends a command to the driver whose `id + ":"` starts the device id. Pick a short,
-  stable, lower-case id (`hue`, `shelly`). The owner's rooms, aliases, hidden lights and routines are keyed by device
+  stable, lower-case id (`hue`, `shelly`). Custom rooms, aliases, hidden lights and routines are keyed by device
   id, so it must never change.
 - **Devices** (`core/.../Model.kt`). A light is `DeviceKind.LIGHT` with its `Capability` set: `ON_OFF`, `DIM`,
   `COLOR_TEMP` (give `colorTempRangeK` if known), `COLOR`. A group is `LIGHT_GROUP` with `memberIds` and its `room`.
@@ -492,7 +492,7 @@ Fit notes:
 | Topic | Today | With several systems | Change needed |
 |---|---|---|---|
 | Device ids | `casambi:unit:N` | `<instanceId>:<kind>:<native>`; the first Casambi network keeps `casambi`. | Exact-prefix dispatch in `Home` (§2). No change in tools or the assistant: they never parse ids (only `AppGraph.act` does). |
-| Same light name in two systems ("Ceiling" downstairs and upstairs) | `EntityResolver.best` returns the first match. | Wrong light, silently. | When several lights tie on the same exact name: if they are in different rooms, prefer the default room, otherwise answer "Which ceiling light: Kitchen or Hall?" (a not-found reply with options). If they are in the same room, switch them all. Unit tests in `CoreTest`. Rooms editor: show "· Upstairs" after duplicate names so the owner can rename or alias them. |
+| Same light name in two systems ("Ceiling" downstairs and upstairs) | `EntityResolver.best` returns the first match. | Wrong light, silently. | When several lights tie on the same exact name: if they are in different rooms, prefer the default room, otherwise answer "Which ceiling light: Kitchen or Hall?" (a not-found reply with options). If they are in the same room, switch them all. Unit tests in `CoreTest`. Rooms editor: show "· Upstairs" after duplicate names so the user can rename or alias them. |
 | Same group name | Group "Kitchen" in both networks | Two `LIGHT_GROUP`s, one room "Kitchen" (room names merge by text). | `Rooms.kt` `targets` already falls back to per-light commands when no single group matches. The resolver's group preference (`EntityResolver`) should yield to the room when two groups share the name. One small change plus a test. |
 | Scenes | Network-wide, one name each | "Relax" may exist in Casambi and in a Hue room. | Scene devices may carry `room`. `resolveScene` prefers the scene in the named room, then the default room; if two remain, it activates all scenes of that name (one per system), which matches what people mean by "Relax". The `SceneTool` schema stays the same. |
 | System prompt | `Assistant.systemPrompt` lists names | Duplicates are listed twice. | Show each name once (`distinct()`). |
@@ -505,7 +505,7 @@ Fit notes:
 
 ## 6. Migration plan
 
-Each step ships on its own, keeps the owner's pairing, and comes with tests.
+Each step ships on its own, preserves existing pairings, and comes with tests.
 
 | # | Step | Touches | Tests | Effort |
 |---|---|---|---|---|
@@ -542,7 +542,7 @@ Each step ships on its own, keeps the owner's pairing, and comes with tests.
 1. `LightSystemConfig` + migration + exact dispatch (step 1).
 2. `LightSystem`/`LightProvider`/registry, with Casambi as the only provider and `graph.casambi` gone (step 2).
 3. The generic setup flow and the Settings → Lights list, which look like today's screen while only Casambi exists (step 3).
-4. The second Casambi network: shared scanner, button events with a system id (step 4). This is the owner's real need.
+4. The second Casambi network: shared scanner, button events with a system id (step 4) — useful for multi-network homes.
 
 Do step 5 (resolver) along with step 4, since two Casambi networks are the first time duplicate names can occur.
 

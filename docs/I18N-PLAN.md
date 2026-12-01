@@ -105,7 +105,7 @@ Chinese+English only (https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-mod
 Spanish phrase on the English model with "Teach it your voice" first.
 
 **Already measured, and a warning for decision 3:** on the English model, Spanish Piper voices saying "topo" were
-caught 0 of 20 times at beam 4 and at beam 16, and the owner's own teaching of "topo" caught 1 of 6
+caught 0 of 20 times at beam 4 and at beam 16, and real-voice teaching of "topo" caught 1 of 6
 ([WAKE-WORD.md](WAKE-WORD.md), "Other phrases"). Words rare in English audiobooks are beyond this 3.3M model. One
 short word also tends to wake falsely more than a longer phrase, and "holi" is close to English "holy". So phase 2.2
 measures "holi", "topo" and "oye Topo" before choosing, and a fixed-phrase model is the likely route if they fail.
@@ -125,7 +125,7 @@ https://github.com/snakers4/silero-vad). No change.
 
 ### Speech recognition
 
-**Android's on-device recogniser first**, as for English. On the owner's Fire tablet it lists es-ES and es-US among
+**Android's on-device recogniser first**, as for English. On the test Fire tablet it lists es-ES and es-US among
 its downloadable language packs (its log at start, 28 November 2026). Installing one and recognising Spanish is still
 to try (phase 2.1).
 
@@ -274,7 +274,7 @@ A milestone, not a release: Spanish screens with an English-only assistant would
 | The Fire tablet's recogniser fails in Spanish | Check first (2.1); FastConformer es offline |
 | The English-vocabulary BERT is too weak for Spanish | Experiment A against B with numbers; B is a known path |
 | The talker's Spanish fails the guards | Measure on Spanish fixtures; the extractive fallback is always true |
-| Gender agreement with the owner's names ("Lámpara de pie") | Verb-first replies without agreement (guide §2.1) |
+| Gender agreement with custom device names ("Lámpara de pie") | Verb-first replies without agreement (guide §2.1) |
 | Blind-set contamination | Decision 6: translated and frozen before any Spanish data; the translator writes no templates or phrases |
 | Licences | Each model and voice checked against its own card; no NC, research-only or ShareAlike data (guide §6) |
 

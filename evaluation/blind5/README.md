@@ -156,7 +156,7 @@ Per category, right / wrong of the cases:
 - fg-v6 int4 is not: it fails the bar on blind sets 2+3+4 and has 1 more wrong action than int8 here (5 more on
   sets 2–5 combined). Its 512-token KV cache was filled here, so KV 512 does not fit this home.
 - The scorer gives every home the built-in Goodnight and Good morning routines, while this set's 14 bedtime cases
-  expect nothing. The owner decided on 29 November that a greeting runs the matching routine, so here a bedtime
+  expect nothing. The rule from 29 November is that a greeting runs the matching routine, so here a bedtime
   "wrong action" that runs one of those routines is the wanted answer. The cases are left as written.
 
 **Use 2: 29 November 2026.** Decided whether to ship FunctionGemma v7 (data v7) against the pinned fg-v6 (docs/MODEL-PLAN.md, "FunctionGemma

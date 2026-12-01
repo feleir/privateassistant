@@ -33,7 +33,7 @@ sentence ──► WordPiece tokenizer ──► BERT encoder (4 layers, 256 wid
 ```
 
 Before anything reads it, a word spelled letter by letter is joined back into one (`SpelledLetters`, in
-`Assistant.handle` and `Assistant.choose`, typed and spoken requests alike): Parakeet wrote the owner's "turn on the
+`Assistant.handle` and `Assistant.choose`, typed and spoken requests alike): Parakeet wrote "turn on the
 TV lights" as "T V lights", and "t v" matched no name of the home. Two or more single capital letters separated by
 spaces or dots become one word ("T V", "T.V.", "B B C" → "TV", "BBC"); single letters in any case ("t v", from the
 zipformer, whose capitals are made small) are joined only into a word of the home's own names (lights, groups, rooms,
@@ -81,7 +81,7 @@ words; text without such letters goes on unchanged, and the screen and the heard
      back and asks which; `correct_less` ("not that much") takes back half of the last brightness change. "No, go
      back" is `undo`. A correction after the TV, a scene or an absolute level goes to FunctionGemma. The model reads
      only the current sentence, so "no" alone is not seen as a correction.
-   - An owner's exact routine phrase still wins over a question or a refusal ("the usual").
+   - A household's exact routine phrase still wins over a question or a refusal ("the usual").
 
 Nothing in the assistant looks at the words of a sentence to decide what it means. The old hand-written rules
 (`FastPath.kt`, `FollowUp.kt`, a mishearing table) are gone; mishearings ("twitch the lights on", a lost first word)
@@ -314,7 +314,7 @@ the house") give 1,900 `other` sentences. Iteration 10 had read "switch everythi
 templates each moved "dim the lamp" below the threshold and were discarded. Tested in `ExceptUnderstandingTest` and
 `AcknowledgementTest`.
 
-**Iteration 11.** The owner's home has a group and room "TV", a scene "TV" and the TV; "turn off the TV lights"
+**Iteration 11.** Some homes have a group, room, or scene named "TV" alongside the TV itself; "turn off the TV lights"
 sometimes turned off the TV, and "set the TV lights to 30 percent" set every light. In training, every "tv" had
 been the TV. The data now has rooms, groups and scenes named after a device (`names.DEVICE_NAMES`), always said with a
 light or room word, or with "scene" or "mode"; 2,398 sentences added on top. The planner reads the TV's name in a
@@ -347,7 +347,7 @@ Most of the safety comes from the planner, not the threshold: even at 0 the mode
 hand-written negatives, because names outside the home, values that do not convert and unused slots all go on. The
 blind wrong actions are confident mistakes, which the threshold removes only slowly. **Why 0.88:** it is the highest
 value at which the spoken commands of `:speechcheck:test` still pass (the recogniser's "Turn off the kitchen island."
-scores 0.89). This is the owner's judgement, not a measurement.
+scores 0.89). This is a pragmatic engineering threshold, not an optimal sweep.
 
 ### Model choice
 

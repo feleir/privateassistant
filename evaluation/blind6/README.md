@@ -2,7 +2,7 @@
 
 259 cases (`cases.json`) on a sixth home the models never saw (`home.json`). 83 of them (32.0 %) are cases where nothing should change: either nothing was requested (65), or the request is ambiguous and the assistant should ask (18). Six of the 83 are acknowledgements, which also need a spoken reply.
 
-It is the first set with the two TV tools of data v7, `search_tv(query, app?)` and `tv_status()`, and the first written after the owner's decision of 29 November 2026 that a goodnight or good morning greeting runs the matching routine.
+It is the first set with the two TV tools of data v7, `search_tv(query, app?)` and `tv_status()`, and the first written after the 29 November 2026 rule that a goodnight or good morning greeting runs the matching routine.
 
 **Frozen.** Use it only to judge the next training round (FunctionGemma data v7) and for later final decisions. Never tune on it: no training, prompt or threshold changes made because of its failures, and no reading its failures to fix them. Experiments go on the dev sets.
 

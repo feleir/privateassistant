@@ -9,7 +9,7 @@ and the commands in order.
   version. Each script's docstring has its exact `Run:` line.
 - **Run with `python -I`**, as the docstrings do.
 - **Data stays out of git.** Audio, downloads and results go under `~/.cache/privateassistant-wake/` (and
-  `~/.cache/privateassistant/wake-lab/` for the synthetic set). The owner's takes, copied off the tablet with consent,
+  `~/.cache/privateassistant/wake-lab/` for the synthetic set). Real wake takes copied off a test tablet
   stay in `~/.cache/privateassistant-wake/owner-takes/`.
 - **The app's speech models.** Scripts that need Moonshine or the Cori voice read `APP_MODELS`, by default
   `app/build/speechModels/models` of this checkout. A worktree has none, so point it at a checkout that has built
@@ -29,20 +29,20 @@ and the commands in order.
 | `peek.py` | Quick look at one speaker: each take's score and how the model hears it | `MODEL_DIR AUDIO_DIR SPEAKER_ID` | — |
 | `decode.py` | Decodes recordings with the wake model as a plain recogniser (also a library for the others) | `MODEL_DIR a.wav [b.wav ...]` | — |
 | `fetch_wake_data.sh` | Downloads the comparison's data from official sources: openWakeWord features, Piper voices, LibriSpeech, FLEURS. bash 3.2 compatible | none; writes `~/.cache/privateassistant-wake/dl/` | "Reproducing" |
-| `make_synth.py` | Synthetic takes and confusers for training and testing a fixed-phrase model, voices split train/test | `OUT_DIR [JOBS]` | "Model comparison on the owner's voice" |
-| `wake_compare.py` | Compares wake detectors on the owner's takes (leave-one-out), synthetic takes and long negatives | `teach`, `run SPEC [JOBS]`, `report`; env `APP_MODELS`, `OWW_DIR` | "Other wake-word engines", "Model comparison on the owner's voice" |
-| `oww_train.py` | Trains openWakeWord heads for "hey computer" on CPU | `features`, `train synth\|owner\|synth-mined\|owner-mined` | "Other wake-word engines", "Model comparison on the owner's voice" |
-| `wake_cost.py` | CPU cost of each always-on detector, fed in the app's 100 ms pieces | `[OWW_HEAD.onnx]` | "Model comparison on the owner's voice" |
+| `make_synth.py` | Synthetic takes and confusers for training and testing a fixed-phrase model, voices split train/test | `OUT_DIR [JOBS]` | "Model comparison on a real accented voice" |
+| `wake_compare.py` | Compares wake detectors on real takes (leave-one-out), synthetic takes and long negatives | `teach`, `run SPEC [JOBS]`, `report`; env `APP_MODELS`, `OWW_DIR` | "Other wake-word engines", "Model comparison on a real accented voice" |
+| `oww_train.py` | Trains openWakeWord heads for "hey computer" on CPU | `features`, `train synth\|owner\|synth-mined\|owner-mined` | "Other wake-word engines", "Model comparison on a real accented voice" |
+| `wake_cost.py` | CPU cost of each always-on detector, fed in the app's 100 ms pieces | `[OWW_HEAD.onnx]` | "Model comparison on a real accented voice" |
 | `kws_dead_zone.py` | Reproduces the spotter's blind slot: speech starting about 1.5 s into a fresh stream is missed | `[TAKES_DIR]` | "The spotter's blind slot" |
 | `kws_feed_size.py` | Whether the blind slot depends on the size of the audio pieces | none | "The spotter's blind slot" |
 | `kws_blind_cause.py` | Whether the blind slot comes from the encoder or the keyword search | none | "The spotter's blind slot" |
-| `teach_check.py` | The app's teaching mirrored on the owner's kept takes, as it was and as it is | `before\|after\|phases [SESSION]`; env `APP_MODELS` | "Tonight's 2 of 12" |
+| `teach_check.py` | The app's teaching mirrored on real kept takes, as it was and as it is | `before\|after\|phases [SESSION]`; env `APP_MODELS` | "What was changed after the comparison" |
 
 Libraries, not run on their own:
 
 | Module | What it holds |
 |---|---|
 | `wakelab.py` | Spot, score, decode and calibrate: the app's calibration rules |
-| `wake_eval.py` | The comparison's shared pieces: the owner's takes, rooms, noise, and the detectors behind one interface |
+| `wake_eval.py` | The comparison's shared pieces: real takes, rooms, noise, and the detectors behind one interface |
 | `wake_trials.py` | The comparison's test material: the ten conditions for positive trials, the negative streams and clips |
 | `piper_synth.py` | Piper voices run with ONNX Runtime and phonemised by espeak-ng, so voice and accent can be chosen apart |
