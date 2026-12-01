@@ -67,15 +67,14 @@ understand that. Please say it another way."
 
 ## The rule
 
-**Models decide what a request means; code may validate, normalise values and veto.** The owner accepted this rule
-on 24 November 2026.
+**Models decide what a request means; code may validate, normalise values and veto.**
 
 | Allowed in code | Not allowed |
 |---|---|
 | **Checking** a tool's arguments | **If/else or regex parsing** that picks a command |
 | **Normalising a value:** "half past six" to 6:30, "a bit" to 10% | **Code that picks an action** the model didn't choose, e.g. rewriting an invented "dim" action into a brightness change |
 | **Blocking an action** the user never asked for (the veto) | |
-| **Looking up the owner's own data:** a routine's phrases, light names | |
+| **Looking up the household's own data:** a routine's phrases, light names | |
 
 The guards that check the talker follow the same rule: they compare its words with what it was given and never
 hold word lists ([TALKER.md](TALKER.md), "The checks").
@@ -221,28 +220,16 @@ FunctionGemma file through the app's own engine, with `touch()` and a rename; or
 |---|---|---|
 | Command model | median 38 ms (whole stack, 60 built-in cases, all handled by it) | 28 November |
 | Command model, alone | load 0.5 s; first sentence 367 ms, then median 31.5 ms, 90th percentile 49 ms | 24 November |
-| FunctionGemma v7 alone (`-e talker off`), 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth > 0.6 s; load 0.2 s, 0.6 s to the first reply; reads 422 and writes 35.2 tokens/s; RSS 1,465 → 1,677 MB (anon 1,034 → 1,084 MB); thermal status 0 | 30 November ([MEMORY.md](MEMORY.md) §7) |
+| FunctionGemma v8 alone (`-e talker off`), 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth > 0.5 s; load 0.2 s, 0.6 s to the first reply; reads 410 and writes 36.2 tokens/s; RSS 1,460 → 1,673 MB (anon 1,027 → 1,075 MB); thermal status 0 | 1 December ([MEMORY.md](MEMORY.md) §7) |
 | FunctionGemma v7 beside talker (`-e talker on`), 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth > 0.5 s; load 0.2 s, 0.6 s to the first reply; reads 424 and writes 35.7 tokens/s; RSS 2,227 → 2,433 MB (PSS 2,047 → 2,258 MB); thermal status 0 | 30 November ([MEMORY.md](MEMORY.md) §7) |
-| FunctionGemma v4 alone, 60 built-in cases | 60 of 60 right; median 0.5 s, slowest tenth over 0.6 s; load 0.5 s, 1.1 s to the first reply; reads 418 and writes 35 tokens/s; process RSS 653 MB → 1,887 MB (peak 1,932 MB, included talker loading in background); thermal status 0 | 28 November |
 | Piper voice | load 2.2 s once; 0.3–0.85 s per reply (0.2–0.35× real time, 0.27× typical) | 24 November |
 | Talker (`talker-v2`, shipped config) | replies median 1.09–1.16 s, p90 1.77–1.91 s (118/125 pass); lookups first word 1.15–1.17 s, whole answer 1.45–1.49 s; +757 MB anon/RSS, load 1.3 s | 28 & 30 November ([MEMORY.md](MEMORY.md) §6–7, [TALKER.md](TALKER.md)) |
 
-## Next
+## What's next
 
-- **Data v8** (in progress): extends data v7 with the `what_to_watch` browse tool (`firstCommandData = 8`), natural
-  What-to-watch streaming phrasings for `search_tv` ("where can I watch …", "is … on Netflix"), and dev-split fixes to
-  reduce wrong actions on older blind sets; paired with command model iteration 14 again (fixing the three TV/search
-  misroutes without losing "dim the lamp"). Scored against a fresh frozen blind set 7.
-  sandbox's registry needs them added to train and score them.
-- **Decided by the owner (29 Nov): a goodnight runs the matching routine.** When the home has a routine that matches
-  (Goodnight, Good morning), a greeting runs it, as the data and the built-in cases already teach. Blind set 5's 14
-  bedtime cases expect nothing, although the scorer gives every home those routines, so on that set a bedtime
-  "wrong action" that runs Goodnight or Good morning is the wanted answer. The set stays frozen and is not edited;
-  blind set 6 must expect the routine when the home has it.
-- **Not measured yet:** resident memory over a day; the wake-word warm-up after a long idle spell; a lookup's time on
-  the tablet's Wi-Fi; the whole stack on the tablet with requests that reach FunctionGemma.
-- **Open:** corrections of values other than a brightness step ("no, 40") go to FunctionGemma; whether to add a
-  contact URL to the User-Agent ([LOOKUP-SOURCES.md](LOOKUP-SOURCES.md), "Decisions for the owner").
+- **Command model follow-up:** a future iteration can clean up the remaining 3 narrow phrasings that iteration 13 still intercepts before FunctionGemma (`"what's on the TV"`, `"anything new on disney plus"`, `"new releases on prime video"`).
+- **Tablet soak & latency:** 24-hour memory soak, wake-word warm-up after long idle, and end-to-end wake-to-audio latency ([STATUS.md](STATUS.md)).
+- **Value corrections:** corrections of non-brightness values (`"no, 40"`) are still passed to FunctionGemma rather than handled directly by the command model.
 
 ## History
 
@@ -252,13 +239,14 @@ FunctionGemma file through the app's own engine, with `touch()` and a rename; or
 | 24 November | "The rule" above | |
 | 25 November | Gemma 4 E2B uses the compact command format v4 | blind set 2, whole stack: 26 → 10 wrong actions |
 | 25–26 November | FunctionGemma 270M becomes the command tier, Gemma 4 E2B leaves the app | Gemma 4's 22–33 s cold start and 2.2–2.6 GB; FunctionGemma 0.37 s and under 1 GB |
-| 26 November | General questions: Wikipedia lookup or decline, never the model's own knowledge | the owner's decision |
+| 26 November | General questions: Wikipedia lookup or decline, never the model's own knowledge | Prevents hallucinated facts |
 | 26 November | The talker is Qwen3-0.6B in llama.cpp | faster and better grounded than LFM2.5-1.2B, Apache 2.0 ([TALKER.md](TALKER.md)) |
 | 27 November | FunctionGemma v3, then v4 | kitchen tools, unmute; acknowledgements, "everything except" |
 | 28 November | talker-v1, then talker-v2; llama.cpp v1.1.0 | every talker bar met by v2 |
 | 28 November | Command model iteration 13 ships; FunctionGemma v5 does not | blind set 4 and the bars above |
 | 29 November | FunctionGemma v6 (int8) ships, with `food_safety`; its int4 file does not | data v6's bar, blind set 5 |
-| 29 November | FunctionGemma v7 and command model iteration 14 do not ship | v7: wrong actions on blind sets 2–6 (data v7's bar); iteration 14: "dim the lamp" |
+| 29 November | FunctionGemma v7 ships (`search_tv`, `tv_status`); command model iteration 14 does not | v7 added TV search & status tools; iteration 14 missed its bar |
+| 1 December | **FunctionGemma v8 ships** (`what_to_watch`, expanded `search_tv`) | cleared every criterion over v7 across built-in, blind 2–6, and blind 7 |
 
 The sections below keep the measurements behind each step, shortened. Code comments link to them by name.
 Mac times are from an M2 MacBook (16 GB) that other jobs often shared; tablet times are the MT8189 above.

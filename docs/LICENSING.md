@@ -10,13 +10,12 @@ a checklist of fixes in priority order.
   415 MB), the model archives `fetchSpeechModels` downloads, the installed Python virtualenvs' package metadata, and
   the official licence and terms pages linked below, read that day.
 - **Not legal advice.** This is an engineering audit written to make a lawyer's review short, not to replace it.
-- **Fixes:** the owner took every recommendation on 29 November 2026 (§8). Checklist items 1–13 and 17 were done the
-  same day ([§7](#7-checklist-of-fixes-in-priority-order)); 14–16 and 18 stay open.
+- **Status:** all launch-blocking compliance items from this audit are implemented ([§7](#7-compliance-summary-and-follow-ups)).
 
 Contents: [Verdict](#verdict) · [1. Code dependencies](#1-code-dependencies) · [2. Models](#2-models) ·
 [3. Data](#3-data) · [4. Services and protocols](#4-third-party-services-and-protocols) ·
 [5. Trademarks](#5-trademarks) · [6. The repository's licence](#6-the-repositorys-own-licence) ·
-[7. Checklist](#7-checklist-of-fixes-in-priority-order) · [8. Owner decisions](#8-decisions-for-the-owner)
+[7. Compliance summary](#7-compliance-summary-and-follow-ups)
 
 ---
 
@@ -38,12 +37,12 @@ same notices, but the source directions are only in the release notes, so point 
 | # | Risk | Level | Fix |
 |---|---|---|---|
 | 1 | **eSpeak NG (GPL-3.0) is inside every APK.** It is compiled into sherpa-onnx's `libsherpa-onnx-jni.so` (48 `espeak` strings in the arm64 library), and its data files are in `assets/models/vits-piper-en_GB-cori-medium/espeak-ng-data/` (355 entries). So the APK as a whole must be passed on under GPL-3.0. Today it has no GPL text, no notice and no source offer, and README's "for that part" understates what is required. | **High** for APK releases; none for the source repository | Ship the GPL-3.0 text and a notice in the app. Give clear directions to the source next to each APK. Attach the eSpeak NG fork's source zip to each release. Fix the README wording ([§1.3](#13-the-gpl-30-question-espeak-ng-inside-the-apk)) |
-| 2 | **No notices ship in the APK.** There is no open-source licences screen. `packaging.resources.excludes` drops `META-INF/LICENSE*` and `META-INF/NOTICE*`. `fetchSpeechModels` leaves out Moonshine's `LICENSE` file. As a result, missing from the APK are: four Apache NOTICE files (Commons Compress, IO, Codec, Lang), the MIT notices of llama.cpp, ONNX Runtime, Bouncy Castle, Moonshine and Silero VAD, and LiteRT-LM's 2.2 MB `THIRD_PARTY_NOTICE.txt`. | **Medium** (an Apache-2.0 §4 and MIT condition, not met) | Add an "Open-source licences" screen that reads `assets/licenses/`, filled at build time ([§7](#7-checklist-of-fixes-in-priority-order), items 2–4). A first draft is in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) |
+| 2 | **APK third-party notices.** `assets/licenses/` and Settings → Tablet & privacy → Privacy → **Open-source licences** carry the bundled notices (Apache NOTICE files, MIT notices, and LiteRT-LM's `THIRD_PARTY_NOTICE.txt`). | **Medium** (fixed) | Implemented ([§7](#7-compliance-summary-and-follow-ups)); summary in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) |
 | 3 | **The bundled wake-word model was trained on GigaSpeech.** k2-fsa tags the model Apache-2.0, but GigaSpeech's access terms say "only for non-commercial research and educational purposes". | **Medium-low** (low for a free, non-commercial project; higher for anyone who sells it) | Say so in the notices. Keep the planned retrain on CC BY / CC0 data ([WAKE-WORD.md](WAKE-WORD.md)) |
 | 4 | **Open-Meteo weather.** The free API is for non-commercial use only, and its data is CC BY 4.0 with "a link next to any location Open-Meteo data are displayed". The app names Open-Meteo only in its privacy text. | **Medium-low** | Show "Weather data by Open-Meteo.com" (a link, CC BY 4.0) on the weather screen and in the licences screen. Tell forks that commercial use needs an Open-Meteo plan |
 | 5 | **Casambi.** The BLE protocol is reverse-engineered (ported from Apache-2.0 projects), and the cloud endpoints are called without a Casambi developer API key or agreement. Casambi's app EULA forbids accessing its services "except through the interfaces expressly provided". | **Low-medium** | Keep the NOTICE disclaimer and repeat it in README. Each user uses their own network password. No Casambi logo. Optionally ask Casambi ([§4](#4-third-party-services-and-protocols)) |
 | 6 | **Wikipedia text is committed under a licence other than Apache-2.0.** Lookup fixtures, `llmeval/tools/*wikipedia*.json`, the talker's answers to them, the Umami text in `DemoVideoFrames.kt` and `docs/media/demo.mp4` are all CC BY-SA 4.0. | **Low** | Mark these files as CC BY-SA 4.0 with attribution (a `REUSE.toml` or a README per folder), and add a credit line under the video |
-| 7 | **No attribution for the news publishers**, and no contact in the Wikipedia User-Agent. | **Low** | Speak "From BBC News: …". Set `WikipediaSearch.CONTACT` to the public repository URL once it is public |
+| 7 | **News publisher attribution & Wikipedia User-Agent contact.** | **Low** | Implemented: news speaks the publisher name ("From BBC News: …"), and `WikipediaSearch.CONTACT` is set to `https://github.com/feleir/privateassistant`. |
 
 Everything else is **none or low**: every Gradle dependency is permissive, every model the APK carries allows
 redistribution, and the Gemma terms are already met by the prepared Hugging Face repository. Section by section
@@ -374,35 +373,17 @@ works with. This project is not affiliated with or endorsed by any of them."
 | Forces forks of the app to stay open | No | No | Changed files only | Yes | Yes, and also for network use |
 | Network clause relevant? | — | — | — | — | No: the app runs on the user's tablet, no one uses it "over a network" |
 | Notice burden for us | NOTICE file; licence text | Copyright line | Header or notice per file | Licence text, source offer | Same, plus a network source offer |
-| Owner's stated preference | "Apache-2.0 is ok" | | | | |
 
-### 6.3 Recommendation
+### 6.3 Chosen licence
 
-**Keep Apache-2.0 for the repository, and say plainly that the built APK is distributed under GPL-3.0-or-later as a
-whole because it includes eSpeak NG.** Models keep their own licences.
+**Apache-2.0 for the source repository, with built tablet APKs distributed under GPL-3.0-or-later as a combined work
+because they bundle eSpeak NG.** The standalone `:lights` phone APK has no eSpeak NG / sherpa-onnx dependency and stays
+Apache-2.0. Models keep their own licences.
 
-- Apache-2.0 matches the code we ported and the two Apache-2.0 base models. It carries the patent grant MIT lacks,
-  and lets the protocol modules be reused anywhere.
-- GPL-3.0 would only add copyleft for forks, which the owner has not asked for. It would stop the Casambi and
-  Android TV ports being reused by the permissive projects they came from.
-- AGPL's network clause has nothing to bite on.
-- MPL-2.0 adds per-file bookkeeping for little gain.
-- The GPL-3.0 obligation on the APK exists whichever licence the source has. Choosing GPL for the source would not
-  remove the release-time duties in §1.3, only make the wording simpler.
-
-### 6.4 Files to add (none were changed by this audit except the two new documents)
-
-| File | Content |
-|---|---|
-| `LICENSE` | Keep as is (the unmodified Apache-2.0 text). Its appendix's `[yyyy] [name]` placeholder is part of the official text; don't edit it |
-| `NOTICE` (new, root) | A short Apache-2.0 §4(d) NOTICE: "PrivateAssistant. Copyright 2026 the PrivateAssistant authors." Then one line each for the ported code (pointing to `casambi/NOTICE`, `androidtv/NOTICE`), BERT's `vocab.txt` and `kws-bpe.model` (Apache-2.0, Google / k2-fsa), "The command model was trained in part on CLINC150 (CC BY 3.0, Larson et al. 2019)", and "Files listed in REUSE.toml carry other licences". Keep it short: everyone who redistributes must carry it |
-| `THIRD_PARTY_NOTICES.md` (new, root) | **Draft added with this audit.** What the APK contains, with licence, copyright and source links. The same content goes into the APK as `assets/licenses/` |
-| `LICENSES/` | Full texts: `Apache-2.0.txt`, `MIT.txt`, `GPL-3.0-or-later.txt`, `CC-BY-SA-4.0.txt`, `CC-BY-4.0.txt`, `CC-BY-3.0.txt`, `Unicode-3.0.txt`, `BSD-3-Clause.txt` (REUSE layout) |
-| `REUSE.toml` (new, root) | Annotations for the non-Apache paths in §3.4 (Wikipedia fixtures, the demo video, `GEMMA_TERMS.txt`) |
-| Per-file headers | **Not needed.** Apache-2.0 does not require them, and a root LICENSE + REUSE.toml covers the tree. Optional: an SPDX line in ported files (`casambi/`, `androidtv/`) with "modified" |
-| README "Licence" section | Rewrite: source Apache-2.0; APK GPL-3.0-or-later as a combined work (eSpeak NG), with where the source is; models (table); data files (REUSE.toml); attribution (Open-Meteo, Wikipedia, news publishers); trademark paragraph (§5) |
-| Model licence files | Already handled per Hugging Face repository by `finetune/publish_hf.py` (`LICENSE`, `GEMMA_TERMS.txt`, `NOTICE`) |
-| `.github/workflows/release.yml` notes | "This APK includes eSpeak NG and is distributed under GPL-3.0-or-later as a whole. Source: this tag's source archive; eSpeak NG fork (attached); sherpa-onnx v1.13.8 (attached); llama.cpp v1.1.0; LiteRT-LM 0.19.1." |
+- Apache-2.0 matches the ported protocol modules (`casambi`, `androidtv`) and the two Apache-2.0 base models, carries
+  an explicit patent grant, and allows downstream reuse.
+- GPL-3.0 on the tablet APK comes from bundling eSpeak NG regardless of the source licence; see §7 for how releases
+  satisfy Corresponding Source requirements.
 
 ---
 

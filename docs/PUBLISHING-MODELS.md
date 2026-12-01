@@ -142,18 +142,17 @@ train any of them, and nothing about them goes on Hugging Face.
 
 Checked on 29 November 2026 in the code and in the data files themselves:
 
-- **FunctionGemma data v6** (`compact6-*.jsonl`): every row from `llmeval/.../TrainingData.kt` and its phrase lists on
-  random homes. The generator reads no file except the held-out evaluation sets, which it only matches against. No
-  row contains the owner's home's names (`beedrom`, `Bed light 1`: 0 hits) or the owner's account name.
-- **Command model data:** `nlu/train/generate.py` reads only its templates, `names.py` and the CLINC150 parquet files
-  (`--clinc`). No owner name appears in `nlu/train/`.
-- **Talker data** (`talker-train-r2.jsonl` and the dev splits): reply inputs from `llmeval --reply-data` on random
-  homes, acknowledgements from word lists in `talker_data.py`, Wikipedia leads, and the local teacher's questions and
-  judgements. 0 hits for the owner's home's names or account name.
-- **What the owner's home did contribute** is a *pattern*, not data: the owner's group, room and scene named "TV"
-  next to the TV led to the `tv_named_lights` / `tv_alone` kinds (random names such as "TV" or "Telly") and the
-  `DEVICE_NAMES` list. Two evaluation files keep that layout's quirks and nothing identifying,
-  `nlu/data/tv-names-quirks.json` and `nlu/data/near-names-quirks.json`, and are held out of every training set.
+- **FunctionGemma data** (`compact*.jsonl`): every row comes from `llmeval/.../TrainingData.kt` and its phrase lists on
+  random homes. The generator reads no file except the held-out evaluation sets, which it only matches against. No row
+  contains any real household's names or account names (verified 0 hits).
+- **Command model data:** `nlu/train/generate.py` reads only its templates, `names.py`, and the CLINC150 parquet files
+  (`--clinc`).
+- **Talker data** (`talker-train-r2.jsonl` and dev splits): reply inputs from `llmeval --reply-data` on random homes,
+  acknowledgements from word lists in `talker_data.py`, Wikipedia leads, and the local teacher's questions and
+  judgements. No personal or household data.
+- **Anonymised quirk fixtures:** tricky naming layouts (such as a room/group/scene sharing a name with the TV) are
+  tested using anonymised fixtures (`nlu/data/tv-names-quirks.json` and `nlu/data/near-names-quirks.json`), held out of
+  every training set.
 - **Model files:** no local path or account name in the `.litertlm`, the GGUFs, `model.bin`, `intents.json` or the
   FunctionGemma checkpoint's config files. The script refuses any staged text file containing `/Users/` or `/home/`;
   that is why the data's `.counts.txt` files (they print the output path) and the checkpoint's `train_args.json` are
@@ -207,15 +206,9 @@ stays as an offline fallback). The command model stays bundled inside the APK.
    right), then make each public (Settings → Change visibility) together with the GitHub repository.
 5. **Pin the new commit** in `ModelCatalog` (section 7).
 
-Decided for the first upload (29 November 2026): all three models and the data v6 dataset, under `Feleir`; the
-talker's Q4_K_M and Q5_K_M files beside Q8_0; the GitHub repository's URL in the cards; FunctionGemma's transformers
-checkpoint not published; the near-names and TV-names homes anonymised (`*-quirks.json`); the app downloads from
-Hugging Face.
+### Upload history
 
-### After the upload
-
-**First upload, 29 November 2026** (private repositories; every file's SHA-256 checked against the hub, the small
-files by downloading them again). They become public together with the source repository, after the refactoring.
+**First upload, 29 November 2026** (private repositories; every file's SHA-256 checked against the hub).
 
 | Repository | Commit |
 |---|---|

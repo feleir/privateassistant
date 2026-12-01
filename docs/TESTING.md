@@ -256,7 +256,7 @@ adb shell am instrument --user $U -w -e class dev.privateassistant.app.DeviceBen
 | `DeviceBenchmark#languageModel` | The built-in cases through FunctionGemma by the app's own route: first request (load plus instructions), reading and writing speed, peak memory, heat, the full report. The prompt-token count shows whether `clone()` works (a few dozen tokens a request if it does) | `-e limit 60`; `-e skipUnderstanding false` puts the command model in front (the whole stack); `-e skipReply off` keeps the second model turn after actions; `-e talker on` loads the app's talker beside it (off by default: FunctionGemma alone) |
 | `DeviceBenchmark#heatLoop` | One command every 20 s: latency, thermal status, headroom | `-e minutes 30` |
 | `SmallModelBenchmark#shortPrompt` | A FunctionGemma file outside the app's engines, on the sample home's `CompactFormat.shortPrompt`; each answer printed parsed, to compare with `llmeval --format short` | `-e model fg.litertlm -e prompt short -e limit 40 -e out 64` |
-| `SpeechBenchmark#availability`, `#recognition` | Every recogniser on the same recordings ([SPEECH.md](SPEECH.md)): WER, exact matches, latency, load time, memory, CPU, heat, and what the offline ones make of silence and noise; never passes text to the assistant | `-e engines tiny,base,whisper-tiny,whisper-base,whisper-small,whisper-distil,parakeet,zipformer,zipformer-nohot,android,android-nohints,android-stream`, `-e voices piper,system` or `owner` ([the owner's recordings](#recording-the-owners-speech-test)), `-e limit N`, `-e pad MS`, `-e language en-US`, `-e threads N`, `-e silence false`, `-e cooldown S` |
+| `SpeechBenchmark#availability`, `#recognition` | Every recogniser on the same recordings ([SPEECH.md](SPEECH.md)): WER, exact matches, latency, load time, memory, CPU, heat, and what the offline ones make of silence and noise; never passes text to the assistant | `-e engines tiny,base,whisper-tiny,whisper-base,whisper-small,whisper-distil,parakeet,zipformer,zipformer-nohot,android,android-nohints,android-stream`, `-e voices piper,system` or `owner` ([personal recordings](#recording-a-personal-speech-test)), `-e limit N`, `-e pad MS`, `-e language en-US`, `-e threads N`, `-e silence false`, `-e cooldown S` |
 | `LlamaEngineBenchmark#load`, `#replies`, `#lookup`, `#restore` | The talker under the app's llama.cpp engine: load, memory, replies through `ModelReplyWriter` over the 125 `ReplyCases`, lookups over the Wikipedia fixture, the saved instructions restored after a restart ([TALKER.md](TALKER.md)) | `-e model ../../talker.gguf -e libs apk`, `threads`, `ctx`, `ubatch`, `mmap`, `drop` (the app's settings by default), `limit`, `fresh true`. The app's own talker is held unloaded meanwhile |
 | `ReplyWriterBenchmark#commandTier` | A FunctionGemma file through the app's `LiteRtLlmEngine` with the command tier's settings, on the sample home's short prompt: load, the instructions read once, each command (time, tokens, parsed answer), `touch()` on a warm model, the instructions read again after a rename | `-e model command.litertlm` (default), `limit` (40), `touches` (10) |
 | `ReplyWriterBenchmark#replies` | A `.litertlm` reply-writer candidate under LiteRT-LM (the retired Gemma 3 path) | `-e model NAME.litertlm`, `budget`, `limit`, `prompting` |
@@ -487,14 +487,14 @@ With the person whose voice it misses, the TV off, standing where they usually t
 |---|---|---|---|---|---|---|---|
 | | | | | | | | |
 
-## Recording the owner's speech test
+## Recording a personal speech test
 
 The recogniser comparison in [SPEECH.md](SPEECH.md) uses synthetic voices, which are clean and evenly paced. What
 counts is the household's own voices across the kitchen. **Settings → Tablet & privacy → Advanced → Record a speech
 test** records them on the tablet: about 30 kitchen commands with the home's own rooms, lights, groups, scenes, TV
 apps and lists (`SpeechTestPrompts`), shown one at a time.
 
-**For the owner (a few minutes):**
+**Recording procedure (a few minutes):**
 
 1. Stand where you usually talk to the tablet, with the kitchen as it usually is (extractor fan, TV, as they come).
 2. Open Settings → Tablet & privacy → Advanced → Record a speech test → **Start**. Voice must be on and the microphone
@@ -527,7 +527,7 @@ Keep that file private: it is the household's voices.
 
 | Date | Build | Speaker, place | Takes | Best engine (WER, exact) | Android (WER, exact) | Notes |
 |---|---|---|---|---|---|---|
-| | | | | | | pending: not recorded yet |
+| | | | | | | |
 
 ## Interrupting the tablet
 

@@ -1,11 +1,13 @@
 # Memory: where it goes and how to save it
 
-Research of 28 November 2026, measured on the Mac (M2) with the app's own settings. Mac figures for the sherpa-onnx
-speech models run about 1.35× the tablet's. Scripts and logs were kept outside the repo.
+Breakdown of resident memory across the seven on-device models, the optimisations implemented (section 6), and
+shipped-stack measurements on the 8 GB Fire tablet (section 7). Initial component profiling was measured on an Apple M2
+(where sherpa-onnx speech models run ~1.35× the tablet's numbers) before on-tablet verification.
 
-**Built the same night** (section 6, with the tablet's before/after table): the benchmark double count fixed, T2
-(with the madvise patch), T3, T5, S2, S5 and F4. **T1 was measured on the tablet and left off:** Q4_K_M and Q5_K_M
-both miss the 1.2 s first-word bar for lookups, so the talker stays Q8_0.
+**Shipped optimisations** (section 6): T2 (`mmap` + `madvise(DONTNEED)`), T3 (talker context 1,024), T5 (file-backed
+prompt states), S2 (release borrowed Piper voice after wake teaching), S5 (unload fallback offline recogniser when
+idle), and F4 (LiteRT-LM cache in `noBackupFilesDir/litert`). **T1 (Q4_K_M / Q5_K_M)** was benchmarked on the tablet
+and left off: both missed the 1.2 s lookup first-word bar, so the talker stays Q8_0.
 
 ## 1. Where the memory goes
 
@@ -120,16 +122,14 @@ The same probably inflates the "FunctionGemma alone 653 → 1,887 MB" figure. Th
 - The 10 s `MicRunner` hand-over can briefly hold two loops' models.
 - Speaker's `kept` (4 parts, <1 MB) and HeardLog (50 text entries) are bounded and fine.
 
-## 4. What is done and what is left
+## 4. Implemented vs future options
 
-Done on 28–29 November 2026 (section 6): the benchmark double count fixed; T2 (with the madvise patch), T3, T5, S2,
-S5 and F4 built; T1 (Q4_K_M, Q5_K_M), F1 (FunctionGemma int4) and F2 (KV 512) measured and not shipped. Left, in the
-order they would pay: T7 (unload the talker after about 10 minutes idle when "Word replies" is off, reload at the wake
-word, before keeping Parakeet resident), S1 (split long Piper sentences), T4 (q8_0 KV cache), S3 (one spotter for wake
-and barge-in), Q4_0 on the tablet (fast, but more wrong answers spoken), and an int4 FunctionGemma file with KV 1,024
-if memory calls for it.
+Shipped (section 6): T2 (with `madvise`), T3, T5, S2, S5 and F4. Benchmarked and rejected: T1 (Q4_K_M, Q5_K_M), F1
+(FunctionGemma int4), and F2 (KV 512). Remaining options if tighter RAM budgets are needed on smaller tablets: T7
+(unload the talker after ~10 minutes idle when "Word replies" is off and reload at the wake word), S1 (split long Piper
+sentences), T4 (q8_0 KV cache), and S3 (share one spotter for wake and barge-in).
 
-## 5. To measure on the tablet when it's free
+## 5. Measurement commands
 
 Use `R=dev.privateassistant.app.test/androidx.test.runner.AndroidJUnitRunner` and `U=$(adb shell am get-current-user)`.
 
@@ -167,9 +167,8 @@ adb shell rm -r /data/local/tmp/pa-llama-bench
 
 ## 6. Built and measured on the tablet (28 November, late)
 
-All on the tablet (MT8189, Android 16, user 10), with the owner's settings: lookups and "Word replies with the talker"
-on, Parakeet as the offline recogniser (the primary one: `speechEngine` is `moonshine`), Cori, FunctionGemma v4,
-the talker `talker-v2.gguf` Q8_0. Raw outputs were kept outside the repo.
+All on the test tablet (MT8189, Android 16, user 10): lookups and "Word replies with the talker" on, Parakeet as the
+offline recogniser, Cori voice, FunctionGemma, and `talker-v2.gguf` Q8_0.
 
 ### What was built
 
@@ -253,8 +252,8 @@ Context 1,024. Lookups: `#lookup` over the 30 Wikipedia questions; replies: `#re
 - **Decision: Q8_0 stays.** Q4_K_M meets the replies bar and the Mac quality bars, but misses the lookup bar (first
   word ≤ 1.2 s) in all three runs, bracketed by Q8_0 runs at 1.15 and 1.16 s. It reads the request about 7% slower on
   this chip (67 against 72 tokens/s), and the lookup's first word is mostly reading. Q5_K_M is slower still.
-- The files are kept on the owner's Mac beside `talker-v2.gguf` and published beside it in the talker's Hugging Face
-  repository (`Feleir/privateassistant-talker-qwen3-0.6b-gguf`), but not pinned by the app:
+- The requantised files are also published beside `talker-v2.gguf` in the talker's Hugging Face repository
+  (`Feleir/privateassistant-talker-qwen3-0.6b-gguf`), but not pinned by the app:
   `talker-v2-q4km.gguf` 396,704,704 bytes, SHA-256 `59071372038b21c0a0bbf59e9b6348c6a5f92d382b78b2fc6dbf9f3fb176a457`;
   `talker-v2-q5km.gguf` 444,414,912 bytes, `c7afff52df4af5dd5f843fd8d5efa05f419cba2667209d08457249e5a7392369`.
 - What is left for the talker: T7 (unload when idle) and T4 (q8_0 KV), neither tried here; Q4_0 is the fast quant

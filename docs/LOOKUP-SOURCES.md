@@ -1,8 +1,8 @@
 # Lookup sources: Wikipedia and the alternatives
 
-How general questions are looked up, and the sources compared before choosing. The talker that words the answer is
-in [TALKER.md](TALKER.md); the owner's rule (lookup or decline, never a model's own knowledge) is in
-[MODEL-PLAN.md](MODEL-PLAN.md), "In the app".
+How general questions are looked up, and the sources compared before choosing Wikipedia. The talker that words the
+answer is in [TALKER.md](TALKER.md); the grounding rule (lookup or decline, never answer from model weights) is in
+[MODEL-PLAN.md](MODEL-PLAN.md).
 
 ## Current (28 November 2026)
 
@@ -104,9 +104,9 @@ a 429) and makes the answers with a running `llama-server`.
 **Still to check on the tablet:** a lookup's `Voice` log line and its one request in `adb logcat`; "what does al
 dente mean" should be answered from "Al dente", after two requests.
 
-## The research: sources compared (28 November 2026)
+## Sources compared
 
-The owner asked whether sources other than Wikipedia, such as DuckDuckGo, would answer general questions better.
+Evaluation of alternatives to Wikipedia (such as DuckDuckGo, Wikidata, Wiktionary, paid search APIs, and offline Kiwix):
 
 | Source | Key / account | Cost | Terms for an open-source app | Privacy | Fit |
 |---|---|---|---|---|---|
@@ -137,12 +137,12 @@ DDG's gain with the question words removed came from the shorter query, not from
 article on the exact title. Wikipedia searched on the same words finds the same pages, which is the second search
 above. Wikidata and Wiktionary answered the two questions tried each before a 429.
 
-**Recommendation, and what became of it:**
-1. **Keep Wikipedia and change how it is asked:** built, without the contact URL.
-2. **Add Wiktionary for cooking terms, later Wikidata for facts:** not built. Wikidata needs the subject and property
-   out of the question, which under the no-word-lists rule would be model work.
-3. **Don't add DDG Instant Answer:** it adds nothing Wikipedia doesn't have, and its terms are no longer published.
-4. **Kitchen answers as tools, not lookups:** built (`convert_units`, `cooking_time`, `food_safety` from USDA FSIS and
+**Outcome:**
+1. **Keep Wikipedia and improve query phrasing:** shipped, with `WikipediaSearch.CONTACT` set to the repository URL
+   (`https://github.com/feleir/privateassistant`) in the User-Agent.
+2. **Wiktionary / Wikidata:** deferred (Wikidata requires extracting subject/property without word lists).
+3. **Skip DuckDuckGo Instant Answer:** adds nothing over Wikipedia and has no current published API terms.
+4. **Kitchen answers as offline tools:** shipped (`convert_units`, `cooking_time`, `food_safety` from USDA FSIS and
    FoodKeeper tables).
 
 **Adding another source** would touch: `ArticleSearch` (a `ChainSearch` that tries sources in order within the
@@ -151,14 +151,11 @@ budget), `Article` (a `source` and a URL for attribution), the "Wikipedia says:"
 `AllowlistHttp` host set. The talker keeps its "Question: …\nText: …" format and one text at a time; a new text
 shape ("Peru. Capital: Lima.") needs training examples first.
 
-## Decisions for the owner
+## Trade-offs for future sources
 
-- **Contact info in the User-Agent:** decided on 29 November 2026: the repository URL. It identifies the app, not
-  the person, and lifts the Wikimedia limit.
-- **More Wikimedia hosts:** the privacy text would change from "only the question goes to Wikipedia" to naming
-  several Wikimedia hosts, all under one policy.
-- **Paid search (Brave, Mojeek, Kagi, Wolfram):** a shared key can't ship in an open-source app, so it would be a
-  key each user supplies, opt-in, with its own disclosure.
-- **Spanish:** es.wikipedia uses the same API and Wikidata has Spanish labels; Wiktionary's definition endpoint is
-  English-only; Kiwix has a 207 MB Spanish file.
-- **Fully offline:** Kiwix would send nothing at all, at the cost of storage and coverage.
+- **More Wikimedia hosts:** would update the privacy notice to name the additional Wikimedia hosts.
+- **Paid search (Brave, Mojeek, Kagi, Wolfram):** a shared key cannot ship in an open-source app, so any future
+  integration must be opt-in with each user's own key.
+- **Spanish:** `es.wikipedia.org` uses the same API and Wikidata has Spanish labels; Wiktionary's definition endpoint is
+  English-only; Kiwix offers a 207 MB Spanish ZIM archive.
+- **Fully offline:** Kiwix would send nothing online, at the cost of local storage and narrower coverage.

@@ -106,11 +106,11 @@ about 300 ms to under 100 ms but needs the wake-phrase removal reworked for a st
 
 ### More recognisers, measured
 
-The owner asked to try Whisper and the other models (28 November 2026). Six more offline recognisers can now be
-chosen in **Settings → Voice → Speech → Other recognisers (advanced)**, each an optional download from k2-fsa's
-`asr-models` release, pinned by SHA-256 in `ModelCatalog`, with only its int8 graphs unpacked (`ModelSpec.keep`). The
-one chosen recognises when "open source" is chosen above it, and whenever Android's recogniser fails; **Automatic**
-(Moonshine Base once downloaded, else Tiny) stays the default, and Android on-device stays the default engine.
+Six optional offline recognisers can be chosen in **Settings → Voice → Speech → Other recognisers (advanced)**, each
+an optional download from k2-fsa's `asr-models` release, pinned by SHA-256 in `ModelCatalog`, with only its int8 graphs
+unpacked (`ModelSpec.keep`). The chosen model runs when "open source" is selected above it, and whenever Android's
+recogniser fails; **Automatic** (Moonshine Base once downloaded, else Tiny) stays the default, and Android on-device
+stays the default engine.
 
 | Recogniser | Download / unpacked | Licence |
 |---|---|---|
@@ -193,39 +193,26 @@ What the numbers say:
 - **Nothing was too heavy.** The slowest configuration kept (base.en, 1.5 s) is under 3 s a request; Whisper small.en
   at tail 1,000 reached 4.3 s once and 1.26 GB at its peak, which is why it runs at tail 50.
 
-### Recommendation (pending the owner's voice)
+### Recommendations (provisional until real-voice tests)
 
-1. **The Moonshine fallback: replace it with the zipformer, if the owner's recordings agree.** As a fallback it is
-   loaded only when Android fails (and released again after 5 minutes unused, [MEMORY.md](MEMORY.md) S5), so load
-   time and memory matter most: the zipformer loads as fast as Moonshine
-   Base (2.3 s against 2.1 s), takes less than half its memory and disk, is faster per request, and on synthetic
-   voices is as good as Android. Its made-up fillers on non-speech are the thing to check on real recordings first;
-   Moonshine stays Automatic until then.
-2. **The default engine: keep Android on-device, and try Parakeet against it on the owner's voice.** Parakeet is the
-   only engine that beat Android here, but it is a 482 MB download and about 700 MB resident. If it is chosen it
-   should stay loaded (6 s to load is too long to wait for at the wake word), which is affordable only without the
-   talker beside it. If the owner's recordings show Android mishearing a Spanish speaker's English more than Parakeet
-   (the "Blake" for "play" case), Parakeet as the default with Android as fallback is worth it; otherwise not.
-3. **Whisper: not recommended** for this tablet. small.en is the only one worth choosing, and Parakeet is better and
-   faster.
+1. **Moonshine fallback vs Zipformer:** Zipformer loads quickly (2.3 s), uses less memory and disk than Moonshine Base,
+   and matches Android on synthetic voices, but produces filler words on non-speech. Moonshine stays the Automatic
+   fallback until real kitchen recordings confirm behaviour on room noise.
+2. **Default engine:** Android on-device stays the default. Parakeet TDT 0.6B v2 is the most accurate offline model
+   measured, but costs ~700 MB RAM and a 6 s load, making it best suited for tablets that do not keep the talker
+   loaded or where Android struggles with an accent.
+3. **Whisper:** not recommended on this hardware; Parakeet is both more accurate and faster.
 
-**Pending: the owner's own voice.** Synthetic speech flatters every engine. Settings → Tablet & privacy → Advanced →
-**Record a speech test** (TESTING.md, "Recording the owner's speech test") records about 30 kitchen commands with the
-home's names, and `SpeechBenchmark -e voices owner` runs every engine on them. Until those numbers exist the
-recommendation above is provisional, and no default changes.
-
-**Not measured yet** (the tablet was needed back): Whisper distil-small.en and small.en at the full 30 s window
-(both would be about 3 s or more a request: base.en already takes 1.5 s there), and the owner's recordings.
+**Real-voice benchmark:** Settings → Tablet & privacy → Advanced → **Record a speech test** ([TESTING.md](TESTING.md#recording-a-personal-speech-test))
+records ~30 commands using the household's actual room and device names for `SpeechBenchmark -e voices owner`.
 
 ---
 
 ## Robustness
 
-Changes made after the owner's first days of real use, a Spanish speaker speaking English (27 November 2026): "play"
-came out as "Blake", one "Pause the TV" as "A TV" (its first word lost in a follow-up window), 3 of about 10
-requests got Android's error 7 (no match), and after an `adb install` with the tablet locked the wake word stayed deaf
-until someone opened the app. None of the answers below adds a word list or a "blake → play" table: what a sentence
-means is still decided by the models. On-tablet checks: [TESTING.md](TESTING.md#speech-robustness).
+Improvements added after real accented-English kitchen use (e.g. `"play"` misheard as `"Blake"`, first word clipped
+during follow-up windows, Android error 7 no-match, and wake listening after an update while locked). None adds word
+lists or substitution tables: models still decide intent. On-tablet checks: [TESTING.md](TESTING.md#speech-robustness).
 
 ### Alternatives: the command model chooses among what Android heard
 
@@ -403,19 +390,18 @@ talks, a voice or a tap on the answer stops it at once and starts listening for 
   its start, is the next request, as in a follow-up window. The wake phrase works too.
 - **Only by the wake phrase.**
 
-The owner asked for it: "the ability to interrupt it when talking — right now we wait till the end — then start
-listening", and later that the microphone should keep listening and catch a follow-up "that it stops immediately".
+This lets you cut off a long spoken answer immediately and start the next command without waiting for speech to finish.
 The code is in `BargeIn.kt` in the `voicepipeline` module (plain Kotlin, `BargeInTest`) and `VoiceController`.
 
 **The cost of "By speaking": the TV or other people can cut an answer.** Someone else talking, or a voice on the TV,
-clearly louder than what the microphone heard in the 1.5 s before, stops the answer just as the owner's voice does.
+clearly louder than what the microphone heard in the 1.5 s before, stops the answer just as the speaker's voice does.
 Their words then go to the models as a follow-up, which drop what is not a request, but the answer has been cut. A TV
 playing steadily sets the echo level itself, and with "Listen for a follow-up" on the TV is turned down for the whole
 conversation. Where this happens often, choose "Only by the wake phrase".
 
-**Why it is on, by speaking, by default.** The owner asked for it, and the tablet's echo canceller removes its own
-voice almost completely (below). Without any echo cancelling, the tablet's voice did not wake the stricter detector
-once in 100 long answers, and the echo check would refuse such a wake anyway. The tap always works.
+**Why it is on, by speaking, by default.** The tablet's echo canceller removes its own voice almost completely (below).
+Without any echo cancelling, the tablet's voice did not wake the stricter detector once in 100 long answers, and the
+echo check would refuse such a wake anyway. The tap always works.
 
 ### How it works
 

@@ -28,7 +28,7 @@ Contents:
   registry (`Languages.TAGS`). `core`, `assistant`, `llmeval` and the app all read it from the class path.
 - **One model set per language.** Each pack names its own wake-word model, offline recogniser, voices, FunctionGemma
   file, talker file and command model. There is no bilingual model (the owner's decision 10 in
-  [I18N-PLAN.md](I18N-PLAN.md#the-owners-decisions)). A Spanish round never touches the English models, so English
+  [I18N-PLAN.md](I18N-PLAN.md#design-decisions)). A Spanish round never touches the English models, so English
   needs no new gates or blind sets for it.
 - **One language per tablet.** The household's language is `HomeConfig.language` (`core/.../Model.kt`), a BCP 47
   tag, `"en"` by default. `AppGraph` reads it once at start (`Languages.of(...)`, then `Languages.use(...)`), and

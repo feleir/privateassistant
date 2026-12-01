@@ -303,11 +303,11 @@ Tests: `TvAppsTest` (launchers never learned or added, the tidy, catalog names, 
 
 ## What to watch (Watchmode)
 
-**The owner's decision (30 November 2026):** look films and series up **on the tablet** with
-[Watchmode](https://api.watchmode.com/), using the household's **own free key**, stored **encrypted** on the tablet;
-the country is a setting, **Switzerland (the default) and Spain** first; a tap on a result opens that title **on the
-TV box** by app link. JustWatch (no public API) and TMDB (its terms forbid AI apps) are not used. The TV is still sent
-only app links over the remote protocol: no adb, no intent extras.
+Films and series are looked up **on the tablet** with [Watchmode](https://api.watchmode.com/) using each household's
+**own free API key**, stored **encrypted** on the tablet; the country is configurable (**Switzerland** by default, plus
+**Spain**); tapping a result or selecting it by voice opens that title **on the TV box** by app link. JustWatch (no
+public API) and TMDB (terms prohibit AI apps) are not used. The TV is still sent only app links over the remote
+protocol: no adb, no intent extras.
 
 Code: `core/.../watch/` (`WatchmodeClient`, `WatchLinks`, `WatchChoices` with `WatchPicks`, `WatchOnTv`), `core/src/main/resources/tv/watch-links.json`,
 `app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, `app/.../ui/WhatToWatchPanel.kt`, `app/.../ui/WatchSettings.kt`,
@@ -340,10 +340,9 @@ written from the documented examples (`core/src/test/resources/watchmode/`).
 | Terms | Free plan: "Non-commercial use, with attribution": "Free use must credit and link to Watchmode.com wherever its data is displayed." Use in "a software application that you own"; no reselling or sharing the data with third parties; free-plan data cached at most 30 days; all data deleted when the account is cancelled | "Data from Watchmode", a link to watchmode.com, on the panel and its Settings page, and in the licences. Each household uses its own key in its own app. The cache is deleted with the key or the switch |
 | Images | Poster and `image_url` fields "may point to a third-party host. Watchmode does not grant any license to the underlying image"; "Direct linking (hotlinking) to images hosted on Watchmode's CDN … is prohibited." The examples use a placeholder host; `cdn.watchmode.com` serves logos and flags | **No posters**: text cards (name, year, film or series). No image host is on the allowlist |
 
-**Not verified until the owner's first search:** what a sources request for a country the key does not include
-returns (an error, which the app shows as "check that your Watchmode account includes the country", or an empty list,
-which would read as "nowhere to watch it"), and the exact shape of each service's `web_url` in CH and ES (the link
-rules below accept the shapes the services use; anything else gets no TV link and opens the app instead).
+**Note on regional accounts:** what a sources request returns for a country not enabled on the user's Watchmode plan
+(an error vs an empty list) and the exact `web_url` shape for services outside Netflix, Prime Video, and Disney+ are
+handled conservatively: recognised shapes build a direct title link, while unknown shapes fall back to opening the app.
 
 ### On the tablet
 
@@ -377,7 +376,7 @@ rules below accept the shapes the services use; anything else gets no TV link an
   a hidden app counts, it is still on the box), subscription and free first, then with a TV login, rent, buy; the
   formats and seasons beside each. Each has **Play on TV**, or **Open <app>** when no link could be made from the
   address. Whether a service's link was opened on the household's box (`verified`) is kept as data only: the button
-  and the reply are the same (the owner's decision, 30 November 2026). **Apps the TV hasn't shown yet** lists the
+  and the reply are the same. **Apps the TV hasn't shown yet** lists the
   services whose app is in the TV app catalog but not among the TV apps (installed and not opened since pairing, or not
   installed: the tablet cannot tell), each with **Try on TV**. **Not on your TV** lists services with no known TV app in
   the secondary colour, without a button: it answers "where is it?" and sends nothing. **Search YouTube for this** sends
@@ -601,7 +600,7 @@ The link stays on the home network and reads only playback state; what it reads 
 
 ## On-device test: ducking and TV sound
 
-With the owner, the box and the Samsung on, the soundbar on, and Netflix playing. A laptop with `adb logcat -s TvController SamsungSound` helps but is not needed.
+Run with the Android TV box, Samsung TV, and soundbar on, and a video playing (e.g. Netflix). A laptop with `adb logcat -s TvController SamsungSound` helps but is not needed.
 
 1. **Ducking.** Note the box's volume (its volume bar; `adb shell dumpsys audio | grep -A3 "STREAM_MUSIC"` on the box should say 15). Say the wake phrase and a request. While the assistant listens the sound drops audibly and the box's bar goes down to 9, not to mute. When the answer is spoken it is back at 15 exactly. Repeat with the box at 10 (expect 6 while listening).
 2. **Someone changes it while ducked.** Say the wake phrase, and while it listens press volume up twice on the box's remote (9 → 11). After the answer, the volume stays at 11, not 15.

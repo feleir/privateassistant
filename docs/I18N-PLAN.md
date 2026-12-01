@@ -1,20 +1,19 @@
-# Languages: decisions and plan
+# Languages: architecture and plan
 
-**Where things stand.** The app is ready for a second language, and English is still its only language pack. Phase 0
-(finished 28 November 2026) moved every English word, sentence, prompt and model choice into a pack, and English
-behaves exactly as before. Spanish (Spain, `es-ES`) is the planned first example. No Spanish work has started: the
-owner asked to "prepare for it" rather than translate it now.
+**Where things stand.** The app is ready for additional languages, with English (`en`) as the first shipped pack.
+Phase 0 moved every English word, sentence, prompt, and model choice into a language pack with zero behaviour change.
+Spanish (`es-ES`) is the planned second language.
 
 - **To add a language**, follow [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md). It is written against the code and
-  lists every file, model, test and known gap. This page does not repeat it.
-- **This page** holds the owner's decisions, a short record of what phase 0 built, the model choices for Spanish,
-  and the phases still to do.
+  lists every file, model, test, and known gap.
+- **This page** records the design decisions, what phase 0 built, the candidate models for Spanish, and the remaining
+  phases.
 
 The project rule holds for every language: **models decide what a request means; code only validates, normalises
 values and vetoes.** A pack holds words for value conversion and the guards, never a word list that picks an intent.
 
 Contents:
-[Decisions](#the-owners-decisions) ·
+[Design decisions](#design-decisions) ·
 [Phase 0](#what-phase-0-built) ·
 [Models for Spanish](#models-for-spanish) ·
 [Remaining phases](#remaining-phases) ·
@@ -23,19 +22,19 @@ Contents:
 
 ---
 
-## The owner's decisions
+## Design decisions
 
-Answered on 28 November 2026. The aim is **an app ready for any language**, with Spanish as the first example. The
-owner keeps using it in English, and Spanish ships only when all of it works.
+The goal is an app ready for any language, with Spanish (`es-ES`) as the first example, shipped only once the full
+stack meets the same accuracy and latency bars as English.
 
 | # | Question | Decision |
 |---|---|---|
 | 1 | One language or two at once? | **One language per tablet**, chosen in Settings. A bilingual mode is not planned. |
 | 2 | Which Spanish? | **es-ES**. Each language gets its own trained models. |
-| 3 | Spanish wake phrase | **"Holi"** by default; the owner also likes **"Topo"**. Measure both, and a longer phrase such as "oye Topo", before fixing the default (phase 2.2). |
+| 3 | Spanish wake phrase | Candidate defaults: **"Holi"** or **"Topo"** (plus longer phrases such as "oye Topo"), measured before fixing the default (phase 2.2). |
 | 4 | Release order | **Release a language only when everything works.** |
-| 5 | Translations | **Claude writes them** (string resources and the replies catalogue). The owner checks them on the tablet. |
-| 6 | Spanish blind set | **Translate the English blind sets**, written and frozen *before* any Spanish training data exists; the data generator never reads it. The owner adds about 30 sentences in their own words, which count as the native check. |
+| 5 | Translations | Drafted for string resources and `replies.properties`, then reviewed on-device by a native speaker. |
+| 6 | Spanish blind set | **Translate the English blind sets**, written and frozen *before* any Spanish training data exists (held out of the generator), plus ~30 native-phrased sentences. |
 | 7 | News feed | **A list of feeds by language** in Settings, plus a custom URL. Built (`core/.../NewsFeeds.kt`). |
 | 8 | 12-hour spoken time | **Configurable**: like the tablet (default), 24-hour or 12-hour, one formatter for screens and speech. Built (`core/.../ClockFormat.kt`). |
 | 9 | Licence | **Apache-2.0** for the code (`LICENSE`). Model files keep their own: Gemma Terms for FunctionGemma and its fine-tunes, Apache-2.0 for Qwen3. |
