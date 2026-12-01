@@ -288,7 +288,7 @@ enum class ConnectionPhase {
  * 2. A one-shot command (widget tap / Device Controls action) is executing.
  *
  * Once all holds are released and no command is in flight, an idle grace timer ([idleTimeoutMs],
- * default 45 s) disconnects BLE automatically so the phone saves battery and leaves the Casambi
+ * default 90 s) disconnects BLE automatically so the phone saves battery and leaves the Casambi
  * gateway node free for other controllers.
  */
 class PhoneCasambiManager(
@@ -659,6 +659,49 @@ class PhoneCasambiManager(
         }
     }
 
+    /**
+     * Re-fetches the Casambi network configuration (new bulbs, renamed rooms, scenes) from the
+     * Casambi cloud without wiping widget favourites, Quick Settings tiles, or last gateway.
+     */
+    suspend fun resync(password: String): String? {
+        val current = _snapshot.value
+        val address = current.networkAddress ?: return errorMessages.savedIncomplete
+        stopScan()
+        return commandMutex.withLock {
+            synchronized(lifecycleLock) {
+                idleTimerJob?.cancel()
+                idleTimerJob = null
+                connectJob?.cancel()
+                connectJob = null
+            }
+            runCatching { session.disconnect() }
+            try {
+                val info = session.setup(address, password)
+                val next = buildSnapshot(
+                    address = address,
+                    name = info.name.ifBlank { current.networkName ?: "" },
+                    net = info,
+                    units = session.units.value,
+                    previous = current,
+                )
+                persistAndPublish(next)
+                _error.value = null
+                _phase.value = ConnectionPhase.IDLE
+                runCatching { ensureConnectedLocked() }
+                val shouldIdle = synchronized(lifecycleLock) { activeHolds == 0 && inFlightCommands == 0 }
+                if (shouldIdle) scheduleIdleDisconnect()
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Network resync failed (${e.javaClass.simpleName})")
+                val msg = describeError(e)
+                _error.value = msg
+                msg
+            }
+        }
+    }
+
     /** Clears all saved Casambi keys and cached state from the phone. */
     suspend fun forget() {
         stopScan()
@@ -760,8 +803,28 @@ class PhoneCasambiManager(
     )
 
     suspend fun toggleGroup(groupId: Int) {
-        val currentlyOn = _snapshot.value.groups.firstOrNull { it.id == groupId }?.isOn == true
-        setGroupOn(groupId, !currentlyOn)
+        var nextOn = false
+        runCommand(
+            execute = {
+                // Decide direction after BLE connects so external wall-switch/tablet changes aren't inverted.
+                val currentlyOn = _snapshot.value.groups.firstOrNull { it.id == groupId }?.isOn == true
+                nextOn = !currentlyOn
+                val target = CasambiTarget.Group(groupId)
+                if (nextOn) session.turnOn(target) else session.turnOff(target)
+            },
+            optimistic = { snap ->
+                val group = snap.groups.firstOrNull { it.id == groupId }
+                val memberIds = group?.unitIds?.toSet().orEmpty()
+                val updatedUnits = snap.units.map { u ->
+                    if (u.id in memberIds) {
+                        u.copy(isOn = nextOn, level = if (nextOn) u.level.takeIf { it > 0 } ?: 255 else 0)
+                    } else {
+                        u
+                    }
+                }
+                recomputeGroups(snap.copy(units = updatedUnits), fallbackGroupOverride = groupId to (nextOn to null))
+            },
+        )
     }
 
     suspend fun setGroupLevel(groupId: Int, level: Int) {
@@ -798,8 +861,25 @@ class PhoneCasambiManager(
     )
 
     suspend fun toggleUnit(unitId: Int) {
-        val currentlyOn = _snapshot.value.units.firstOrNull { it.id == unitId }?.isOn == true
-        setUnitOn(unitId, !currentlyOn)
+        var nextOn = false
+        runCommand(
+            execute = {
+                val currentlyOn = _snapshot.value.units.firstOrNull { it.id == unitId }?.isOn == true
+                nextOn = !currentlyOn
+                val target = CasambiTarget.Unit(unitId)
+                if (nextOn) session.turnOn(target) else session.turnOff(target)
+            },
+            optimistic = { snap ->
+                val updatedUnits = snap.units.map { u ->
+                    if (u.id == unitId) {
+                        u.copy(isOn = nextOn, level = if (nextOn) u.level.takeIf { it > 0 } ?: 255 else 0)
+                    } else {
+                        u
+                    }
+                }
+                recomputeGroups(snap.copy(units = updatedUnits))
+            },
+        )
     }
 
     suspend fun setUnitLevel(unitId: Int, level: Int) {

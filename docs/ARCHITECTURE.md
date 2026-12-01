@@ -20,8 +20,9 @@ measured rounds are in [MODEL-PLAN.md](MODEL-PLAN.md); what is measured and what
   the Samsung TV behind the box for volume and mute (`samsungtv/`, [TV.md](TV.md)).
 - **What to watch.** A film or series looked up on Watchmode with the household's own key, the ways to watch it in
   the chosen country on the TV's apps, and "Play on TV" by app link (`core/.../watch/`, `tv/watch-links.json`,
-  `app/.../watch/WhatToWatch.kt`, `app/.../data/ApiKeyVault.kt`, [TV.md](TV.md#what-to-watch-watchmode)). Touch only
-  for now; the client is plain JVM code a future tool can call.
+  `app/.../watch/WhatToWatch.kt`, `app/.../watch/WatchVoice.kt`, `app/.../data/ApiKeyVault.kt`,
+  [TV.md](TV.md#what-to-watch-watchmode)). Works by touch, dictation, and voice search/browse (`search_tv` and
+  `what_to_watch` in FunctionGemma v8).
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists (`core/Timers.kt`, `core/TimeTools.kt`,
   `core/Lists.kt`), all stored on the tablet and re-armed after a reboot.
 - **Kitchen.** Unit conversions (cups, spoons, grams, ounces, °C/°F, gas marks, grams ↔ cups for flour, sugar,
@@ -43,8 +44,8 @@ Voice, touch and typing all go through the same tools, so everything voice can d
 
 ## Modules
 
-`settings.gradle.kts` includes eleven Gradle modules. Everything except `app` and `llamacpp` is plain JVM Kotlin, so it
-is tested off the tablet.
+`settings.gradle.kts` includes twelve Gradle modules. Everything except `app`, `lights` and `llamacpp` is plain JVM
+Kotlin, so it is tested off the tablet.
 
 | Module | What it is |
 |---|---|
@@ -57,6 +58,7 @@ is tested off the tablet.
 | `llamacpp` | llama.cpp v1.1.0 as a JNI library (arm64, CPU) and `LlamaCppEngine`, which runs the talker |
 | `voicepipeline` | The voice loop's plain-Kotlin logic, used by `app` and `speechcheck`: listening sessions and the wake seed (`Listening.kt`), barge-in, the pre-roll, the tapped and cued takes, the wake catch-up pass, `MicRunner`. Package `dev.privateassistant.app.voice.pipeline` |
 | `app` | The Android app: launcher UI (Compose), first-run wizard, settings, the voice loop, the Bluetooth transport, the drivers (`CasambiController`, `TvController`, `SamsungSoundController`), the LiteRT-LM engine for FunctionGemma, model downloads (`ModelCatalog`, `ModelManager`), `AppGraph` (all wiring, no DI framework) |
+| `lights` | Standalone Android phone companion APK (~22 MB, Apache-2.0) for Casambi BLE lights: tile grid, home-screen widget, 8 Quick Settings tiles, and Android Device Controls ([LIGHTS-APP.md](LIGHTS-APP.md)) |
 | `llmeval` | Desktop harness for the language models: scores a `.litertlm` or `.gguf` model the way the app uses it, and generates FunctionGemma's training data (`TrainingData.kt`) |
 | `speechcheck` | Runs the bundled speech models end to end on a desktop: the bundled voice speaks, and the wake word, voice detection and recogniser must understand it (Linux x86-64 and Apple-silicon Macs; skipped elsewhere) |
 
@@ -248,7 +250,7 @@ Each request writes one log line with what answered and the tool names, never wh
 | Zipformer transducer GigaSpeech (icefall, 2023-12-12) | Speech to text with the home's names as hotwords, advanced choice | 310 MB archive; 74 MB unpacked | k2-fsa icefall, Apache-2.0; trained on GigaSpeech, like the wake model | sherpa-onnx | `a1e475bc…9758e` | Optional download (GitHub), used only when chosen |
 | Android on-device recogniser | Speech to text, the default where available | — | Google (Android System Intelligence), on the tablet | Android | — | Android's own language pack |
 | Command model: BERT L-4 H-256 fine-tune | Intent and slots of every sentence | 11.2 MB int8 + 0.23 MB vocabulary | Base `google/bert_uncased_L-4_H-256_A-4` (Apache-2.0); our fine-tune | Plain Kotlin (`nlu`) | Committed in git (`nlu/assets/nlu/en/model.bin`) | Packaged as app assets; also published on Hugging Face ([`Feleir/privateassistant-command-bert-l4-h256`](https://huggingface.co/Feleir/privateassistant-command-bert-l4-h256)) |
-| FunctionGemma 270M, our fine-tune v7 (data v7) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | Optional download (Hugging Face, [`Feleir/privateassistant-functiongemma-home`](https://huggingface.co/Feleir/privateassistant-functiongemma-home), pinned to commit `4dbc7949…`), shown with the Gemma notice; or by hand ([TESTING.md](TESTING.md#installing-the-models-by-hand)) |
+| FunctionGemma 270M, our fine-tune v8 (data v8) | Requests the command model passes on | 301 MB (300,822,656 bytes), int8, context 1,024, prefill 32/64/128/256 | Google FunctionGemma, Gemma Terms of Use; our fine-tune | LiteRT-LM 0.19.1, CPU | `87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0` | Optional download (Hugging Face, [`Feleir/privateassistant-functiongemma-home`](https://huggingface.co/Feleir/privateassistant-functiongemma-home), pinned to commit `0a52d756…`), shown with the Gemma notice; or by hand ([TESTING.md](TESTING.md#installing-the-models-by-hand)) |
 | Talker: Qwen3-0.6B Q8_0 GGUF, our fine-tune round 2 (`talker-v2.gguf`) | Words lookup answers and, if switched on, replies | 639 MB (639,446,976 bytes) | Base `Qwen/Qwen3-0.6B` (Apache-2.0); our fine-tune | llama.cpp v1.1.0, CPU, 2 threads | `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | Optional download (Hugging Face, [`Feleir/privateassistant-talker-qwen3-0.6b-gguf`](https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf), pinned to commit `a890e339…`); or by hand ([TESTING.md](TESTING.md#installing-the-models-by-hand)) |
 | Piper Cori (en_GB, medium) | Spoken answers | 67 MB archive | Public domain (LibriVox recordings) | sherpa-onnx | `49c9a536…fdac2b` | Bundled |
 | Piper Norman (public domain), Alba (CC BY 4.0), Northern English (CC BY-SA 4.0) | Spoken answers | 67 MB each | sherpa-onnx conversions of Piper voices; Alba and Northern English were fine-tuned from Lessac (research-only recordings) | sherpa-onnx | in `ModelCatalog` | Optional downloads (GitHub) |

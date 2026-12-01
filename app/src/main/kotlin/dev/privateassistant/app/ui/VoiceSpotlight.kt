@@ -90,9 +90,9 @@ fun SpotlightFeedback(v: VoiceView, actions: VoiceActions) {
         val screenH = maxHeight
         // The dark is a dimmed room, not a blackout: a little of the dashboard shows through.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = (grow.value * 2f).coerceAtMost(1f) }.background(spotlightScrim(night)))
-        val cardW = SpotlightCardWidth
+        val cardW = minOf(SpotlightCardWidth, (screenW - 32.dp).coerceAtLeast(320.dp))
         val cardTall = v.stage == VoiceStage.ANSWER
-        val cardH = if (cardTall) 700.dp else SpotlightCardHeight
+        val cardH = minOf(if (cardTall) 700.dp else SpotlightCardHeight, (screenH - 32.dp).coerceAtLeast(320.dp))
         val left = (screenW - cardW) / 2
         val top = (screenH - cardH) / 2
         val shape = SpotlightCardShape

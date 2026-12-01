@@ -50,7 +50,15 @@ speech and language models.
   - `android:allowBackup="false"` with explicit backup exclusion rules (`backup_rules.xml`, `data_extraction_rules.xml`)
     so Casambi network keys never leave the phone.
 
-## Build and install
+## Download, build and install
+
+**Requirements:** Android 13 or later (`minSdk = 33`) with Bluetooth LE.
+
+**Prebuilt APK:** download `privateassistant-lights-v*.apk` (and its `.sha256`) from
+[GitHub Releases](https://github.com/feleir/privateassistant/releases/latest) and open it on your phone (enable
+*Install unknown apps* if prompted).
+
+**Build from source:**
 
 ```sh
 export ANDROID_HOME=~/Library/Android/sdk
@@ -58,7 +66,8 @@ export ANDROID_HOME=~/Library/Android/sdk
 adb install -r lights/build/outputs/apk/debug/lights-debug.apk
 ```
 
-For a release build (unsigned unless release signing is configured):
+For a release build (signed with your release keystore when `PA_KEYSTORE_*` is configured, or the debug keystore
+otherwise):
 
 ```sh
 ./gradlew :lights:assembleRelease

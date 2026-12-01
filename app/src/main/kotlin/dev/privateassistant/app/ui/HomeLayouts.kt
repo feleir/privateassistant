@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.Icon
@@ -248,6 +249,8 @@ internal class HomeModel(
     val onAllOff: () -> Unit,
     val onScene: (Device) -> Unit,
     val onStopTimer: (CountdownTimer) -> Unit,
+    val onAddMinute: (CountdownTimer) -> Unit = {},
+    val showWatchInScenes: Boolean = false,
     /** Sends a light command from a room card, row or tile ([dev.privateassistant.app.AppGraph.sendToLights]). */
     val onSend: SendToLights,
     /** Sends the commands that didn't take again. */
@@ -364,7 +367,7 @@ private fun ClockFirstUpright(m: HomeModel, now: LocalDateTime, hasNow: Boolean)
 /** Timers, the TV while it plays, then today's alarms and lists. */
 @Composable
 private fun HappeningNow(m: HomeModel) {
-    for (timer in m.timers) TimerCard(timer) { m.onStopTimer(timer) }
+    for (timer in m.timers) TimerCard(timer, onAddMinute = { m.onAddMinute(timer) }) { m.onStopTimer(timer) }
     if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, onRemote = m.onRemote, onWatch = m.onWatch)
     TimeAndListsPane(m.graph, onOpen = m.onAgenda)
 }
@@ -402,7 +405,7 @@ internal fun BandsHome(m: HomeModel) {
         if (hasToday) {
             // Only what exists, side by side; a TV playing gets the room its controls need.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
-                for (timer in m.timers) TimerCard(timer, Modifier.weight(1f)) { m.onStopTimer(timer) }
+                for (timer in m.timers) TimerCard(timer, Modifier.weight(1f), onAddMinute = { m.onAddMinute(timer) }) { m.onStopTimer(timer) }
                 if (m.showTvStrip && m.tv != null) TvStrip(m.tv, m.tvStatus, m.graph, Modifier.weight(2f), onRemote = m.onRemote, onWatch = m.onWatch)
                 if (today > 0) TimeAndListsPane(m.graph, Modifier.weight(today.toFloat()), horizontal = true, onOpen = m.onAgenda)
             }
@@ -493,6 +496,9 @@ private fun SceneChips(m: HomeModel) {
         }
         // With the TV known to be off, the one touch path to switching it on (as in Classic's scene row).
         m.tvButton?.let { TonalButton(Icons.Default.Tv, stringResource(R.string.homelayouts_tv), stringResource(R.string.homelayouts_turn_tv_on), it, Dim.Touch) }
+        if (m.showWatchInScenes) {
+            TonalButton(Icons.Default.Movie, stringResource(R.string.watch_title), null, m.onWatch, Dim.Touch)
+        }
         if (m.lightsOn || m.undoAvailable) {
             TonalButton(
                 if (m.undoAvailable) Icons.AutoMirrored.Filled.Undo else Icons.Default.PowerSettingsNew,

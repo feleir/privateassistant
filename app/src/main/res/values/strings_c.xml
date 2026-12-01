@@ -465,4 +465,19 @@
     <string name="licences_page_of">Page %1$d of %2$d</string>
     <string name="licences_previous_page">Previous page</string>
     <string name="licences_next_page">Next page</string>
+
+    <!-- Touch UX additions: timers, room-wide dimming, remote power, lists, routines -->
+    <string name="homescreen_timer_plus_one">+1 min</string>
+    <string name="homescreen_timer_add_one">Add one minute</string>
+    <!-- %1$s: the room's name. -->
+    <string name="homescreen_all_in_room">All %1$s</string>
+    <string name="remote_power">Power</string>
+    <string name="timelists_timers">Timers</string>
+    <!-- %1$d: preset duration in minutes. -->
+    <string name="timelists_timer_preset">%1$d min</string>
+    <string name="timelists_clear_list">Clear</string>
+    <string name="timelists_list_empty">Nothing on the list.</string>
+    <string name="routinesscreen_run">Run</string>
+    <!-- %1$s: the routine's name. -->
+    <string name="routinesscreen_run_named">Run %1$s</string>
 </resources>

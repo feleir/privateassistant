@@ -105,4 +105,6 @@
     <string name="watch_voice_confirm_hint">Say “yes” or “play it”, or tap Play on TV.</string>
     <string name="watch_voice_pick_hint">Say a number or an app, or tap Play on TV.</string>
     <string name="watch_voice_number">Option %1$d</string>
+    <string name="watch_clear_search">Clear search</string>
+    <string name="watch_back_to_picks">Top picks</string>
 </resources>

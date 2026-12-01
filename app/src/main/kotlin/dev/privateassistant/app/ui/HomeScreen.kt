@@ -168,7 +168,11 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
     val showTvStrip = tvStripShown(tv, tvStatus)
     // While the assistant is answering, a room that changes was changed by it: its card pulses once.
     val voice by graph.voice.state.collectAsStateWithLifecycle()
+    val watchVoiceSession by graph.watchVoice.session.collectAsStateWithLifecycle()
     val voiceTurn = voice.phase == VoicePhase.THINKING || voice.phase == VoicePhase.SPEAKING || voice.reply.isNotEmpty()
+    // If a spoken request runs (or voice Watch results open), close the touch What to watch panel so panels never stack or linger.
+    LaunchedEffect(watchVoiceSession != null) { if (watchVoiceSession != null) panels.watch = false }
+    LaunchedEffect(voice.phase) { if (voice.phase == VoicePhase.THINKING) panels.watch = false }
 
     // With the strip hidden (TV known to be off), this is the one touch path to switching it on.
     val tvButton: (() -> Unit)? = if (tv != null && !showTvStrip && tvStatus != DriverStatus.NOT_CONFIGURED) {
@@ -189,6 +193,8 @@ fun HomeScreen(graph: AppGraph, onOpenSettings: (SettingsSection) -> Unit) {
         onAgenda = { panels.agenda = true }, onForecast = { panels.forecast = true }, onAllOff = allOff.toggle,
         onScene = { graph.act(it.id, Command.Activate) },
         onStopTimer = { graph.timers.cancel(it.id) },
+        onAddMinute = { graph.timers.addSeconds(it.id, 60) },
+        showWatchInScenes = !showTvStrip && tv != null && tv.can(Capability.APP_LAUNCH) && settings.watchOnline,
         onSend = graph::sendToLights,
         onRetry = graph.lightRequests::retry,
         onFirstTap = { graph.settings.update { s -> s.copy(roomTaps = s.roomTaps + 1) } },
@@ -283,7 +289,7 @@ private fun ClassicReading(m: HomeModel) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val scroll = rememberScrollState()
             Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (timer in m.timers) TimerCard(timer) { m.onStopTimer(timer) }
+                for (timer in m.timers) TimerCard(timer, onAddMinute = { m.onAddMinute(timer) }) { m.onStopTimer(timer) }
                 TimeAndListsPane(m.graph, onOpen = m.onAgenda)
             }
             ScrollCue(scroll, Modifier.align(Alignment.BottomCenter))
@@ -493,8 +499,8 @@ private fun ForecastPanel(weather: WeatherReport, asOf: String?, onClose: () -> 
 
 /** A running timer is read from the hob, so it is the largest thing after the clock. Shown only while it runs. */
 @Composable
-internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onStop: () -> Unit) {
-    val left by produceState(((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0), timer.id) {
+internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onAddMinute: (() -> Unit)? = null, onStop: () -> Unit) {
+    val left by produceState(((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0), timer.id, timer.endsAtMillis) {
         while (true) {
             value = ((timer.endsAtMillis - AppClock.millis()) / 1000).coerceAtLeast(0)
             delay(500)
@@ -503,12 +509,19 @@ internal fun TimerCard(timer: CountdownTimer, modifier: Modifier = Modifier, onS
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.CardRadius)).background(Ink.Card).cardEdge().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text((timer.label ?: stringResource(R.string.homescreen_timer)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall, color = Ink.Timer)
             Text(formatLeft(left), style = MaterialTheme.typography.displayMedium, color = Ink.Timer)
         }
-        Button(onClick = onStop, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_stop)) }
+        if (onAddMinute != null) {
+            val addLabel = stringResource(R.string.homescreen_timer_add_one)
+            OutlinedButton(onClick = onAddMinute, modifier = Modifier.heightIn(min = Dim.Touch).semantics { contentDescription = addLabel }) {
+                Text(stringResource(R.string.homescreen_timer_plus_one))
+            }
+        }
+        Button(onClick = onStop, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.homescreen_stop)) }
     }
 }
 
@@ -918,7 +931,7 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
     ) {
         val scroll = rememberScrollState()
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+            Column(Modifier.verticalScroll(scroll).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
                 if (choosing) {
                     Text(stringResource(R.string.homescreen_choose_picture), style = MaterialTheme.typography.titleMedium)
                     IconChoices(current.key) { key ->
@@ -926,9 +939,37 @@ private fun RoomPanel(room: Room, requests: LightRequestState, graph: AppGraph, 
                         choosing = false
                     }
                 }
+                // Room-wide toggle and brightness bar for multi-light rooms (so ClockFirst users can dim the whole room in one gesture).
+                if (room.lights.size > 1 && !room.allSilent) {
+                    val roomActivity = requests.activity(room.lights.map { it.id }.toSet())
+                    val (_, roomOn, _) = roomSwitchState(room, roomActivity, linkDown = false)
+                    val context = LocalContext.current
+                    val status = lightStatus(context, room.summary(context), roomActivity)
+                    val allLabel = stringResource(R.string.homescreen_all_in_room, room.title)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                                .toggleable(value = roomOn, role = Role.Switch) { room.send(Command.SetPower(!roomOn), graph::sendToLights) }
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(allLabel, style = MaterialTheme.typography.titleLarge)
+                                Text(status, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+                            }
+                            Switch(checked = roomOn, onCheckedChange = null)
+                        }
+                        if (room.canDim && roomOn) {
+                            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                                RoomCardLevel(room, room.title, container = Ink.Card, ink = Ink.Text) { room.sendLevel(it, graph::sendToLights) }
+                            }
+                        }
+                    }
+                }
                 for (light in room.lights) LightRow(light, requests.activity(setOf(light.id)), onSend = graph::sendToLights, onRetry = graph.lightRequests::retry)
                 // Which lights are in which room, and which rooms Home shows, is edited in one place.
-                OutlinedButton(onClick = onEditRooms, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.homescreen_edit_rooms)) }
+                OutlinedButton(onClick = onEditRooms, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.homescreen_edit_rooms)) }
             }
             // A light cut off at the foot of the panel must not look like the last one.
             ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
@@ -1040,16 +1081,26 @@ private fun LightRow(light: Device, activity: LightActivity, onSend: SendToLight
 @Composable
 private fun WhiteTones(light: Device, onTone: (Int) -> Unit) {
     val range = light.colorTempRangeK ?: (2700..6000)
+    val options = listOf(
+        R.string.homescreen_warm to 2700,
+        R.string.homescreen_neutral to 4000,
+        R.string.homescreen_cool to 5000,
+        R.string.homescreen_daylight to 6000,
+    ).map { (label, kelvin) -> label to kelvin.coerceIn(range.first, range.last) }
+    // Highlight only the single closest preset within 300 K, so clamped ranges never select multiple chips at once.
+    val selectedLabel = light.state.colorTempK?.let { current ->
+        options.minByOrNull { (_, k) -> kotlin.math.abs(current - k) }
+            ?.takeIf { (_, k) -> kotlin.math.abs(current - k) < 300 }
+            ?.first
+    }
     // Four across while they fit; with larger text they wrap to a second line rather than elide.
     FlowRow(
         Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for ((label, kelvin) in listOf(R.string.homescreen_warm to 2700, R.string.homescreen_neutral to 4000, R.string.homescreen_cool to 5000, R.string.homescreen_daylight to 6000)) {
-            val k = kelvin.coerceIn(range.first, range.last)
-            val selected = light.state.colorTempK?.let { kotlin.math.abs(it - k) < 300 } == true
-            ChoiceChip(stringResource(label), selected, { onTone(k) }, Modifier.weight(1f))
+        for ((label, k) in options) {
+            ChoiceChip(stringResource(label), label == selectedLabel, { onTone(k) }, Modifier.weight(1f))
         }
     }
 }

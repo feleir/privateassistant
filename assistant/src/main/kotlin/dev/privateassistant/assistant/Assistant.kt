@@ -510,8 +510,14 @@ class Assistant(
         if (reply.route != AssistantReply.Route.FAST_PATH) lastModelTurn = at
         val call = tracker.call
         if (call != null || tracker.before.isNotEmpty()) {
+            // Preserve a recent lights undo snapshot across non-light TV calls so pausing the TV doesn't erase lights undo.
+            val before = if (tracker.before.isNotEmpty()) {
+                tracker.before.values.toList()
+            } else {
+                lastAction?.takeIf { at - it.at <= contextMillis }?.before.orEmpty()
+            }
             // After a scene only "undo" applies: "turn it off" has nothing definite to refer to.
-            lastAction = LastAction(call ?: ToolCall(SceneTool.NAME), tracker.before.values.toList(), at)
+            lastAction = LastAction(call ?: ToolCall(SceneTool.NAME), before, at)
         }
         // A reply built from external text is not repeated to the model in later requests either.
         val answer = when {

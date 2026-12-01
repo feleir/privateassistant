@@ -193,6 +193,8 @@ class WatchVoice(
             _status.value = result.message
             if (result.ok && option.canTry) {
                 _status.value = watch.confirmTried(option)
+                delay(TOUCH_CLOSE_MILLIS)
+                if (_session.value is WatchChoiceState.Options) dismiss()
             } else if (result.ok) {
                 delay(TOUCH_CLOSE_MILLIS)
                 if (_session.value is WatchChoiceState.Options) dismiss()
@@ -269,7 +271,12 @@ class WatchVoice(
     private fun show(state: WatchChoiceState) {
         _session.value = state
         _status.value = null
-        scheduleExpiry()
+        val timeout = if (state is WatchChoiceState.Options && state.choices.isEmpty()) {
+            minOf(sessionMillis, UNPLAYABLE_SESSION_MILLIS)
+        } else {
+            sessionMillis
+        }
+        scheduleExpiry(timeout)
     }
 
     private fun refreshExpiry(current: WatchChoiceState) {
@@ -278,13 +285,13 @@ class WatchVoice(
             is WatchChoiceState.Titles -> current.copy(shownAtMillis = now)
             is WatchChoiceState.Options -> current.copy(shownAtMillis = now)
         }
-        scheduleExpiry()
+        scheduleExpiry(sessionMillis)
     }
 
-    private fun scheduleExpiry() {
+    private fun scheduleExpiry(timeoutMillis: Long = sessionMillis) {
         expiryJob?.cancel()
         expiryJob = scope.launch {
-            delay(sessionMillis)
+            delay(timeoutMillis)
             _session.value = null
             _status.value = null
         }
@@ -302,6 +309,9 @@ class WatchVoice(
     companion object {
         /** How long voice search results stay on screen waiting for a choice (matches Assistant.contextMillis). */
         const val SESSION_MILLIS = 90_000L
+
+        /** Shorter display window when a title has no playable TV options, so a dead-end result clears itself. */
+        const val UNPLAYABLE_SESSION_MILLIS = 15_000L
 
         /** How long a touch "Play on TV" confirmation stays visible before the voice panel closes. */
         const val TOUCH_CLOSE_MILLIS = 1_500L

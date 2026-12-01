@@ -17,10 +17,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,13 +39,22 @@ fun LightsApp(
     manager: PhoneCasambiManager,
     hasBluetoothPermission: Boolean,
     onRequestPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit = {},
+    onConfigured: () -> Unit = {},
     quickTileSlot: Int? = null,
     onClearQuickTileSlot: () -> Unit = {},
 ) {
     val snapshot by manager.snapshot.collectAsStateWithLifecycle()
+    // Ensure a foreground BLE hold is acquired immediately after initial pairing completes.
+    LaunchedEffect(hasBluetoothPermission, snapshot.isConfigured) {
+        if (hasBluetoothPermission && snapshot.isConfigured) onConfigured()
+    }
 
     when {
-        !hasBluetoothPermission -> PermissionScreen(onRequestPermission = onRequestPermission)
+        !hasBluetoothPermission -> PermissionScreen(
+            onRequestPermission = onRequestPermission,
+            onOpenAppSettings = onOpenAppSettings,
+        )
         !snapshot.isConfigured -> SetupScreen(manager = manager)
         else -> ControlsScreen(
             manager = manager,
@@ -54,7 +65,10 @@ fun LightsApp(
 }
 
 @Composable
-internal fun PermissionScreen(onRequestPermission: () -> Unit) {
+internal fun PermissionScreen(
+    onRequestPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit = {},
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
@@ -117,6 +131,19 @@ internal fun PermissionScreen(onRequestPermission: () -> Unit) {
                     ) {
                         Text(
                             text = stringResource(R.string.permission_grant),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onOpenAppSettings,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.permission_open_settings),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }

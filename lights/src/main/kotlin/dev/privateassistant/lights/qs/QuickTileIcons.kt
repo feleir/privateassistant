@@ -36,7 +36,7 @@ object QuickTileIcons {
         val lower = name.lowercase()
         return when {
             "tv" in lower || "telly" in lower || "cinema" in lower || "movie" in lower -> "tv"
-            "bed" in lower || "beed" in lower || "sleep" in lower || "master" in lower -> "bed"
+            "bed" in lower || "sleep" in lower || "master" in lower -> "bed"
             "kitchen" in lower || "cook" in lower || "counter" in lower || "island" in lower || "dining" in lower -> "kitchen"
             "living" in lower || "sofa" in lower || "lounge" in lower || "salon" in lower || "couch" in lower -> "sofa"
             "office" in lower || "desk" in lower || "study" in lower || "work" in lower -> "desk"

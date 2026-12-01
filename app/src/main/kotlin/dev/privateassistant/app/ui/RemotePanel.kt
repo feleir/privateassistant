@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -87,8 +89,12 @@ import kotlinx.coroutines.launch
 fun RemotePanel(tv: Device, graph: AppGraph, onWhatToWatch: (() -> Unit)? = null, onClose: () -> Unit) {
     fun key(k: TvKey) = graph.act(tv.id, Command.PressKey(k))
     SidePanel(tv.name, onClose) {
+        val scroll = rememberScrollState()
+        val nowPlaying = listOfNotNull(tv.state.currentApp, playbackWord(LocalContext.current, shownPlayback(graph, tv.state.playback))).joinToString(" · ")
+        Box(Modifier.fillMaxSize()) {
         // Scrolls when it does not fit: with many apps and the search field, or with the tablet's keyboard up.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+            if (nowPlaying.isNotEmpty()) Text(nowPlaying, style = MaterialTheme.typography.titleSmall, color = Ink.TextSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabeledButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.remote_up), { key(TvKey.UP) })
@@ -113,7 +119,14 @@ fun RemotePanel(tv: Device, graph: AppGraph, onWhatToWatch: (() -> Unit)? = null
                         LabeledButton(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.remote_quieter), { key(TvKey.VOLUME_DOWN) }, Modifier.weight(1f))
                         LabeledButton(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.remote_louder), { key(TvKey.VOLUME_UP) }, Modifier.weight(1f))
                     }
-                    LabeledButton(muteIcon(tv.state.muted), muteLabel(LocalContext.current, tv.state.muted), { key(TvKey.MUTE) }, Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LabeledButton(muteIcon(tv.state.muted), muteLabel(LocalContext.current, tv.state.muted), { key(TvKey.MUTE) }, Modifier.weight(1f))
+                        if (tv.can(Capability.ON_OFF)) {
+                            LabeledButton(Icons.Default.PowerSettingsNew, stringResource(R.string.remote_power), {
+                                graph.act(tv.id, Command.SetPower(tv.state.on != true))
+                            }, Modifier.weight(1f))
+                        }
+                    }
                 }
             }
             val button = playPause(LocalContext.current, shownPlayback(graph, tv.state.playback))
@@ -133,6 +146,8 @@ fun RemotePanel(tv: Device, graph: AppGraph, onWhatToWatch: (() -> Unit)? = null
                 if (onWhatToWatch != null) WhatToWatchButton(onWhatToWatch)
                 TvSearchRow(graph)
             }
+        }
+        ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
         }
     }
 }

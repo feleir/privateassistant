@@ -17,6 +17,7 @@ import dev.privateassistant.lights.LightsApplication
 import dev.privateassistant.lights.R
 import dev.privateassistant.lights.casambi.LightsSnapshot
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * Home-screen widget for one-tap Casambi rooms/groups, scenes, and All Off.
@@ -62,12 +63,12 @@ class CasambiLightsWidget : AppWidgetProvider() {
                 when (action) {
                     ACTION_ALL_OFF -> {
                         updateAllWidgets(context, previewAllOff(snap))
-                        app.manager.setAllOff()
+                        withTimeout(WIDGET_COMMAND_TIMEOUT_MS) { app.manager.setAllOff() }
                     }
                     ACTION_TRIGGER_ITEM -> {
                         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return@launch
-                        updateAllWidgets(context, previewToggle(snap, itemId))
-                        executeItem(app, itemId)
+                        updateAllWidgets(context, previewToggle(snap, itemId), busyItemId = itemId.takeIf { it.startsWith("scene:") })
+                        withTimeout(WIDGET_COMMAND_TIMEOUT_MS) { executeItem(app, itemId) }
                     }
                 }
             } catch (e: Exception) {
@@ -106,6 +107,7 @@ class CasambiLightsWidget : AppWidgetProvider() {
         const val ACTION_ALL_OFF = "dev.privateassistant.lights.widget.ALL_OFF"
         const val ACTION_TRIGGER_ITEM = "dev.privateassistant.lights.widget.TRIGGER_ITEM"
         const val EXTRA_ITEM_ID = "item_id"
+        private const val WIDGET_COMMAND_TIMEOUT_MS = 8_500L
         private const val TWO_ROW_MIN_DP = 110
         private const val HEADER_MIN_DP = 175
 
@@ -131,14 +133,14 @@ class CasambiLightsWidget : AppWidgetProvider() {
             updateAllWidgets(context, snapshot)
         }
 
-        private fun updateAllWidgets(context: Context, snapshot: LightsSnapshot) {
+        private fun updateAllWidgets(context: Context, snapshot: LightsSnapshot, busyItemId: String? = null) {
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val component = ComponentName(context, CasambiLightsWidget::class.java)
             val ids = appWidgetManager.getAppWidgetIds(component)
             if (ids.isEmpty()) return
             for (id in ids) {
                 val options = appWidgetManager.getAppWidgetOptions(id)
-                appWidgetManager.updateAppWidget(id, buildRemoteViews(context, snapshot, options))
+                appWidgetManager.updateAppWidget(id, buildRemoteViews(context, snapshot, options, busyItemId))
             }
         }
 
@@ -186,6 +188,7 @@ class CasambiLightsWidget : AppWidgetProvider() {
             context: Context,
             snapshot: LightsSnapshot,
             options: Bundle? = null,
+            busyItemId: String? = null,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_lights)
             val openAppIntent = PendingIntent.getActivity(
@@ -251,7 +254,12 @@ class CasambiLightsWidget : AppWidgetProvider() {
                         views.setImageViewResource(slot.iconId, R.drawable.ic_widget_scene)
                         views.setTextColor(slot.titleId, sceneColor)
                         views.setTextColor(slot.subtitleId, sceneColor)
-                        views.setTextViewText(slot.subtitleId, context.getString(R.string.widget_scene_subtitle))
+                        views.setTextViewText(
+                            slot.subtitleId,
+                            context.getString(
+                                if (tile.id == busyItemId) R.string.status_connecting else R.string.widget_scene_subtitle,
+                            ),
+                        )
                     }
                     tile.isOn -> {
                         views.setInt(slot.containerId, "setBackgroundResource", R.drawable.widget_tile_on)

@@ -1,5 +1,6 @@
 package dev.privateassistant.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -90,6 +91,7 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     var typing by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
+    BackHandler(enabled = typing) { typing = false }
     var noticeShownAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(voice.notice) { if (voice.notice != null) noticeShownAt = System.currentTimeMillis() }
 
@@ -152,7 +154,10 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
                     .clickable(role = Role.Button, onClickLabel = stringResource(mic.clickLabelRes)) {
                         when (mic) {
                             MicAction.INTERRUPT -> graph.voice.interrupt()
-                            MicAction.STOP -> graph.voice.cancel()
+                            MicAction.STOP -> {
+                                graph.voice.cancel()
+                                graph.watchVoice.dismiss()
+                            }
                             MicAction.TURN_ON_VOICE -> onTurnOnVoice()
                             MicAction.TALK -> graph.voice.listenNow()
                         }
@@ -245,19 +250,19 @@ fun AssistantBar(graph: AppGraph, modifier: Modifier = Modifier, onTurnOnVoice: 
             when {
                 listening -> {
                     LevelMeter(voice.level)
-                    OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_cancel)) }
+                    OutlinedButton(onClick = { graph.voice.cancel(); graph.watchVoice.dismiss() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.assistantbar_cancel)) }
                 }
-                working || speaking -> OutlinedButton(onClick = { graph.voice.cancel() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_stop)) }
+                working || speaking -> OutlinedButton(onClick = { graph.voice.cancel(); graph.watchVoice.dismiss() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.assistantbar_stop)) }
                 // Stops listening for a follow-up and puts the answer away.
-                followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_close)) }
-                notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_try_again)) }
-                hasResult -> OutlinedButton(onClick = { graph.voice.dismiss() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.assistantbar_ok)) }
+                followUp -> OutlinedButton(onClick = { graph.voice.cancel(); graph.voice.dismiss(); graph.watchVoice.dismiss() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.assistantbar_close)) }
+                notice != null && settings.voiceEnabled -> OutlinedButton(onClick = { graph.voice.listenNow() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.assistantbar_try_again)) }
+                hasResult -> OutlinedButton(onClick = { graph.voice.dismiss(); graph.watchVoice.dismiss() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.assistantbar_ok)) }
                 else -> {
                     // The microphone's state in words, always: trust depends on it.
                     MicState(on = voice.micActive && phase != VoicePhase.OFF)
                     Row(
                         Modifier
-                            .height(Dim.Touch)
+                            .heightIn(min = Dim.Touch)
                             .clip(RoundedCornerShape(Dim.ControlRadius))
                             .background(Ink.Raised)
                             .focusRing()

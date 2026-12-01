@@ -63,10 +63,9 @@ Disney+**. Still to verify with the TV in view:
 9. **General questions answer only what a Wikipedia intro says**, and the search takes the question as asked
    ([LOOKUP-SOURCES.md](LOOKUP-SOURCES.md)).
 10. **The two fine-tuned models are separate downloads.** FunctionGemma (301 MB) and the talker (639 MB) are not in
-    the APK: Settings → Tablet & privacy → Downloads fetches them from Hugging Face. While the Hugging Face
-    repositories are still private, the download says the model isn't available from Hugging Face yet, and
-    **From file** installs a copy instead. Without FunctionGemma the command model answers alone; without the talker a
-    lookup reads the start of the summary.
+    the APK: Settings → Tablet & privacy → Downloads fetches them from Hugging Face (checked by pinned size and
+    SHA-256), or **From file** installs a local copy offline. Without FunctionGemma the command model answers alone;
+    without the talker a lookup reads the start of the summary.
 11. **Voice after a reboot or an update needs a way round Android.** It starts once Android binds the assistant
     service, or by bringing the dashboard forward with the screen on, or from a notification
     ([SPEECH.md](SPEECH.md)).

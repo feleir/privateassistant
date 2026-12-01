@@ -76,6 +76,47 @@ class TimerManager(
         return ids.size
     }
 
+    /** Cancels timers matching [label] (case- and accent-insensitive). Returns how many were cancelled. */
+    @Synchronized
+    fun cancelByLabel(label: String): Int {
+        val want = Text.fold(label).trim()
+        if (want.isEmpty()) return 0
+        val matching = _timers.value.filter { t ->
+            val have = t.label?.let { Text.fold(it).trim() } ?: return@filter false
+            have == want || want in have || have in want
+        }
+        matching.forEach { cancel(it.id) }
+        return matching.size
+    }
+
+    /** Extends a running timer by [deltaSeconds] (clamped to 24 h max). Returns the updated timer, or null if not found. */
+    @Synchronized
+    fun addSeconds(id: Int, deltaSeconds: Long): CountdownTimer? {
+        val current = _timers.value.firstOrNull { it.id == id } ?: return null
+        val maxEnd = clock() + 24L * 3600 * 1000
+        val newEnd = (current.endsAtMillis + deltaSeconds * 1000).coerceIn(clock() + 1000, maxEnd)
+        val updated = current.copy(
+            durationSeconds = (current.durationSeconds + deltaSeconds).coerceAtLeast(1L),
+            endsAtMillis = newEnd,
+        )
+        jobs.remove(id)?.cancel()
+        _timers.update { list -> list.map { if (it.id == id) updated else it } }
+        jobs[id] = countdown(updated)
+        save()
+        return updated
+    }
+
+    /** Re-arms a recently cancelled timer (for UI undo) if time remains on it. */
+    @Synchronized
+    fun restoreTimer(timer: CountdownTimer): CountdownTimer? {
+        if (timer.endsAtMillis <= clock()) return null
+        if (_timers.value.any { it.id == timer.id }) return timer
+        _timers.update { it + timer }
+        jobs[timer.id] = countdown(timer)
+        save()
+        return timer
+    }
+
     /** Whole seconds until [timer] rings, on this manager's [clock] (0 once it is due). */
     fun secondsLeft(timer: CountdownTimer): Long = ((timer.endsAtMillis - clock()) / 1000).coerceAtLeast(0)
 
@@ -169,11 +210,20 @@ class TimerTool(private val timers: TimerManager, private val agenda: Agenda? = 
             // What is heard is the timer that rang; one still counting down is cancelled by asking again.
             ToolResult(true, Say.Timer.stopped())
         } else {
-            val n = timers.cancelAll()
+            val label = args.str("label")
+            val n = if (label != null) timers.cancelByLabel(label) else timers.cancelAll()
             ToolResult(n > 0, if (n > 0) Say.Timer.cancelled() else Say.Timer.none())
         }
         "status" -> {
-            val list = timers.timers.value
+            val all = timers.timers.value
+            val label = args.str("label")
+            val list = if (label != null) {
+                val want = Text.fold(label).trim()
+                all.filter { t -> t.label?.let { Text.fold(it).trim() }?.let { it == want || want in it || it in want } == true }
+                    .ifEmpty { all }
+            } else {
+                all
+            }
             if (list.isEmpty()) ToolResult(true, Say.Timer.none())
             else ToolResult(true, list.joinToString(" ") { t ->
                 // The timers' own clock (the app's AppClock; a fixed one in tests and the training data), not the wall clock.

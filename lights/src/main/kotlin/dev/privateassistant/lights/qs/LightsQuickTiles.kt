@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import dev.privateassistant.lights.LightsActivity
 import dev.privateassistant.lights.LightsApplication
 import dev.privateassistant.lights.R
@@ -120,7 +123,9 @@ class AllOffQuickTileService : TileService() {
         tile?.subtitle = getString(R.string.status_connecting)
         tile?.updateTile()
         app.appScope.launch {
-            runCatching { app.manager.setAllOff() }
+            runCatching { app.manager.setAllOff() }.onFailure { e ->
+                showQuickTileError(this@AllOffQuickTileService, app.manager.describeError(e))
+            }
             refreshTile()
         }
     }
@@ -148,7 +153,7 @@ class AllOffQuickTileService : TileService() {
 }
 
 /**
- * Configurable Quick Settings toggle tile (slots 0..3).
+ * Configurable Quick Settings toggle tile (slots 0..7).
  * - Before assignment: shows "Light N / Tap to choose" and tapping opens the tile picker right to this slot.
  * - After assignment: displays the room/light/scene's real name & live state, toggles directly on tap,
  *   and long-pressing opens the picker via Android's native `QS_TILE_PREFERENCES` action.
@@ -192,6 +197,8 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
                     WidgetItemKind.UNIT -> app.manager.toggleUnit(item.targetId)
                     WidgetItemKind.SCENE -> app.manager.activateScene(item.targetId)
                 }
+            }.onFailure { e ->
+                showQuickTileError(this@QuickSlotTileService, app.manager.describeError(e))
             }
             refreshTile()
         }
@@ -248,6 +255,13 @@ abstract class QuickSlotTileService(private val slotIndex: Int) : TileService() 
             }
         }
         tile.updateTile()
+    }
+}
+
+private fun showQuickTileError(context: Context, detail: String) {
+    val msg = context.getString(R.string.qs_toast_failed, detail)
+    Handler(Looper.getMainLooper()).post {
+        Toast.makeText(context.applicationContext, msg, Toast.LENGTH_SHORT).show()
     }
 }
 

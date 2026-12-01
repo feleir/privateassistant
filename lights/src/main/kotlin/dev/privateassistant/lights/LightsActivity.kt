@@ -3,8 +3,10 @@ package dev.privateassistant.lights
 import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,6 +52,17 @@ class LightsActivity : ComponentActivity() {
                             ),
                         )
                     },
+                    onOpenAppSettings = {
+                        runCatching {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                ),
+                            )
+                        }
+                    },
+                    onConfigured = { refreshPermissionAndHold() },
                     quickTileSlot = quickTileSlotToConfig,
                     onClearQuickTileSlot = { quickTileSlotToConfig = null },
                 )
@@ -79,7 +92,9 @@ class LightsActivity : ComponentActivity() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME)
             }
-            quickTileSlotToConfig = QuickTilesUpdater.slotIndexForComponent(component) ?: 0
+            QuickTilesUpdater.slotIndexForComponent(component)?.let { slot ->
+                quickTileSlotToConfig = slot
+            }
         }
     }
 

@@ -300,7 +300,7 @@ class AppGraph(context: Context, private val options: GraphOptions) {
     val tools = ToolRegistry(
         listOf(
             LightsTool(home), SceneTool(home), TvTool(home), TvAppTool(home), StatusTool(home),
-            TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider), NewsTool(home, newsProvider),
+            TimerTool(timers, timeAndLists.agenda), TimeTool(now = AppClock::now), WeatherTool(home, weatherProvider, cachedHome = { weather.value }), NewsTool(home, newsProvider),
             // The saved routines, read for every call and every description, so the prompts name the current ones.
             RunRoutineTool(routines.engine) { routines.store.value },
             // Unit conversions, cooking times and food safety (core/Kitchen.kt). The command model does not call them;

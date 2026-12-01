@@ -508,7 +508,7 @@ fun ChoiceChip(
     val ink = if (selected) Ink.Background else Ink.Text
     Row(
         modifier
-            .height(height)
+            .heightIn(min = height)
             .clip(shape)
             .background(if (selected) Ink.Text else if (outlined) Ink.Card else Ink.Raised)
             .then(if (outlined) Modifier.border(1.dp, Ink.Outline, shape) else Modifier)

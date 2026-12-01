@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -207,13 +209,24 @@ private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle
             }
         }
     }
+    fun clearSearch() {
+        search.words = ""
+        search.titles = null
+        search.problem = null
+        search.searched = null
+        search.heard = null
+    }
     // Leaving the panel while it listens ends the take; the wake phrase is listened for again.
     DisposableEffect(Unit) { onDispose { dictation.cancel() } }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val listening = hearing == DictationPhase.LISTENING
+        val canClear = hearing == DictationPhase.IDLE && (search.words.isNotEmpty() || search.titles != null)
         OutlinedTextField(
             value = search.words,
-            onValueChange = { search.words = it },
+            onValueChange = { next ->
+                search.words = next
+                if (next.isEmpty() && search.titles != null) clearSearch()
+            },
             modifier = Modifier.weight(1f).heightIn(min = Dim.Touch),
             singleLine = true,
             readOnly = hearing != DictationPhase.IDLE,
@@ -231,8 +244,17 @@ private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle
                 )
             },
             placeholder = { if (hearing == DictationPhase.IDLE) Text(stringResource(R.string.watch_search_hint), color = Ink.TextSecondary) },
-            trailingIcon = if (mic) {
-                { MicButton(hearing, onClick = ::dictate) }
+            trailingIcon = if (mic || canClear) {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (canClear) {
+                            IconButton(onClick = ::clearSearch) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.watch_clear_search))
+                            }
+                        }
+                        if (mic) MicButton(hearing, onClick = ::dictate)
+                    }
+                }
             } else null,
             supportingText = if (listening) {
                 { VoiceLevel(graph) }
@@ -264,12 +286,18 @@ private fun SearchView(graph: AppGraph, search: WatchSearch, onPick: (WatchTitle
             search.top, graph.whatToWatch.country,
             start = stringResource(if (mic) R.string.watch_start_hint_voice else R.string.watch_start_hint), onPick = onPick,
         )
-        titles.isEmpty() -> Text(
-            stringResource(R.string.watch_none_found, search.searched.orEmpty()), style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        else -> FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
-            for (t in titles) TitleCard(t) { onPick(t) }
+        titles.isEmpty() -> {
+            BackLink(stringResource(R.string.watch_back_to_picks)) { clearSearch() }
+            Text(
+                stringResource(R.string.watch_none_found, search.searched.orEmpty()), style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        else -> {
+            BackLink(stringResource(R.string.watch_back_to_picks)) { clearSearch() }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.Gap), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+                for (t in titles) TitleCard(t) { onPick(t) }
+            }
         }
     }
 }
@@ -622,6 +650,7 @@ private fun OptionRow(o: WatchOption, title: String, enabled: Boolean, number: I
 @Composable
 internal fun WatchmodeCredit() {
     val context = LocalContext.current
+    val openExternal = LocalOpenExternal.current
     Text(
         stringResource(R.string.watch_credit),
         style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
@@ -629,7 +658,9 @@ internal fun WatchmodeCredit() {
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.watch_credit_label)) { context.openWatchmode() }
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.watch_credit_label)) {
+                openExternal { context.openWatchmode() }
+            }
             .padding(vertical = 12.dp),
     )
 }

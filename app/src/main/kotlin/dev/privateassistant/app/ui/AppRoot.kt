@@ -54,6 +54,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,8 +75,12 @@ import dev.privateassistant.app.AppClock
 import dev.privateassistant.app.AppGraph
 import dev.privateassistant.app.R
 import dev.privateassistant.app.ScreenWake
+import dev.privateassistant.app.diag.PinSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Opens an external app/URL through [LockGate] and [PinSession], so links on Home never bypass device lock or PIN. */
+val LocalOpenExternal = staticCompositionLocalOf<(() -> Unit) -> Unit> { { it() } }
 
 /**
  * The app's frame: a slim rail, the current screen, and the assistant bar under
@@ -142,7 +147,11 @@ fun AppRoot(
         }
         // As the launcher there is nowhere to go "back" to; back returns to the dashboard. Panels, sub-views
         // and setup steps register their own handlers after this one, so Back closes those first.
-        BackHandler(enabled = true) { nav.screen = Screen.HOME }
+        BackHandler(enabled = true) {
+            graph.watchVoice.dismiss()
+            nav.screen = Screen.HOME
+        }
+        LaunchedEffect(ringing.isNotEmpty()) { if (ringing.isNotEmpty()) graph.watchVoice.dismiss() }
 
         val onboarding = !settings.onboardingDone || nav.rerunSetup
 
@@ -172,9 +181,16 @@ fun AppRoot(
         val pinApplies = LockPolicy.pinApplies(lock)
         // Settings and Apps ask for Android's unlock first while the lock screen is up; a cancelled unlock stays here.
         fun go(target: Screen, section: SettingsSection? = null) {
+            graph.watchVoice.dismiss()
+            if (target == Screen.HOME) PinSession.lock()
             gate.open(LockPolicy.of(target), pinSet, beforeUnlock = { nav.leaving() }) {
                 if (section != null) nav.section = section
                 nav.screen = target
+            }
+        }
+        val openExternal: (() -> Unit) -> Unit = { launch ->
+            gate.open(Destination.OTHER_APP, pinSet, beforeUnlock = { nav.leaving() }) {
+                if (!pinApplies || !pinSet || PinSession.isUnlocked()) launch()
             }
         }
         val locked = Screen.entries.filter { LockPolicy.access(LockPolicy.of(it), lock, pinSet, pinUnlocked = true) == Access.UNLOCK_DEVICE }.toSet()
@@ -190,7 +206,7 @@ fun AppRoot(
             },
             color = MaterialTheme.colorScheme.background,
         ) {
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { CompositionLocalProvider(LocalDeviceSecure provides lock.deviceSecure) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { CompositionLocalProvider(LocalDeviceSecure provides lock.deviceSecure, LocalOpenExternal provides openExternal) {
                 when {
                     // Setup shows network passwords and pairs the TV: not over the lock screen.
                     setupBlocked -> UnlockToContinue(stringResource(if (settings.onboardingDone) R.string.lockgate_unlock_to_continue_setup else R.string.lockgate_unlock_to_set_up)) {

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -260,13 +262,14 @@ private fun ListSection(
     onTick: (Int) -> Unit,
     onUndo: (Ticked) -> Unit,
     onAdd: (String) -> Unit,
+    onClear: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var adding by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val undo = ticked?.takeIf { it.list == list }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -274,13 +277,18 @@ private fun ListSection(
                 modifier = Modifier.weight(1f),
             )
             if (undo != null) {
-                OutlinedButton(onClick = { onUndo(undo) }, modifier = Modifier.height(Dim.Touch)) {
+                OutlinedButton(onClick = { onUndo(undo) }, modifier = Modifier.heightIn(min = Dim.Touch)) {
                     Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.timelists_undo), maxLines = 1)
                 }
             } else if (!adding) {
-                OutlinedButton(onClick = { adding = true }, modifier = Modifier.height(Dim.Touch)) {
+                if (onClear != null && items.isNotEmpty()) {
+                    OutlinedButton(onClick = onClear, modifier = Modifier.heightIn(min = Dim.Touch)) {
+                        Text(stringResource(R.string.timelists_clear_list))
+                    }
+                }
+                OutlinedButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = Dim.Touch)) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.timelists_add))
@@ -303,10 +311,17 @@ private fun ListSection(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit() }),
                 )
-                Button(onClick = { commit() }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(if (draft.isBlank()) R.string.timelists_close else R.string.timelists_add)) }
+                Button(onClick = { commit() }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(if (draft.isBlank()) R.string.timelists_close else R.string.timelists_add)) }
             }
         }
-        run {
+        if (items.isEmpty() && undo == null && !adding) {
+            Text(
+                stringResource(R.string.timelists_list_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink.TextSecondary,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        } else {
             for (item in items) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = Dim.Touch).clickable(role = Role.Checkbox, onClickLabel = stringResource(R.string.timelists_tick_off)) { onTick(item.id) }.padding(horizontal = 20.dp),
@@ -321,7 +336,8 @@ private fun ListSection(
     }
 }
 
-/** Alarms (with repeat days), reminders and the to-do list, one tap from Home. */
+/** Alarms (with repeat days), quick timers, reminders and lists, one tap from Home. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
     val agenda = graph.timeAndLists.agenda
@@ -347,7 +363,9 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
         }
     }
     SidePanel(stringResource(R.string.timelists_alarms_and_lists), onClose) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(Dim.Gap)) {
             SectionTitle(stringResource(R.string.timelists_alarms))
             val goneAlarm = deleted as? Deleted.AlarmGone
             if (alarms.isEmpty() && goneAlarm == null) Text(stringResource(R.string.timelists_no_alarms), style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
@@ -377,10 +395,25 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
                         Text(r.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
                         Text(agenda.whenPhrase(r.atMillis).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
                     }
-                    OutlinedButton(onClick = { if (agenda.cancelReminder(r.id)) deleted = Deleted.ReminderGone(r, i) }, modifier = Modifier.height(Dim.Touch)) { Text(stringResource(R.string.timelists_delete)) }
+                    OutlinedButton(onClick = { if (agenda.cancelReminder(r.id)) deleted = Deleted.ReminderGone(r, i) }, modifier = Modifier.heightIn(min = Dim.Touch)) { Text(stringResource(R.string.timelists_delete)) }
                 }
             }
             if (goneReminder != null && goneReminder.index >= reminders.size) undoReminder(goneReminder)
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+            SectionTitle(stringResource(R.string.timelists_timers))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (minutes in listOf(1, 5, 10, 15, 30)) {
+                    OutlinedButton(
+                        onClick = { graph.timers.start(minutes * 60L); onClose() },
+                        modifier = Modifier.heightIn(min = Dim.Touch),
+                    ) {
+                        Icon(Icons.Default.Timer, contentDescription = null, tint = Ink.Timer, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.timelists_timer_preset, minutes))
+                    }
+                }
+            }
 
             for ((key, title) in listOf(ListBook.TODO to stringResource(R.string.timelists_todo_list), ListBook.SHOPPING to stringResource(R.string.timelists_shopping_list))) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -392,8 +425,11 @@ fun AgendaPanel(graph: AppGraph, onClose: () -> Unit) {
                     onTick = { id -> book.removeId(key, id)?.let { (item, index) -> ticked = Ticked(key, item, index) } },
                     onUndo = { t -> book.restore(t.list, t.item, t.index); ticked = null },
                     onAdd = { text -> book.add(key, ListBook.splitItems(text, key)) },
+                    onClear = { book.clear(key) },
                 )
             }
+        }
+        ScrollCue(scroll, Modifier.align(Alignment.BottomCenter), surface = Ink.Card)
         }
     }
 }

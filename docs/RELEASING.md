@@ -48,7 +48,7 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-The **Release** workflow runs the tests, builds `privateassistant-v0.2.0.apk`, and publishes it with a `.sha256` file. It refuses to publish if any secret is missing, rather than publishing a debug-signed APK.
+The **Release** workflow runs the tests, builds both `privateassistant-v0.2.0.apk` (tablet) and `privateassistant-lights-v0.2.0.apk` (phone companion), and publishes them with `.sha256` files and GPL Corresponding Source archives. It refuses to publish if any secret is missing, rather than publishing debug-signed APKs.
 
 On the tablet, download the APK from the release page and open it. Check the checksum first if you like: `sha256sum privateassistant-v0.2.0.apk`. Settings → Tablet & privacy → Advanced → **Check for updates** compares the installed version with the latest release of the repository in `AppSettings.updateRepository` (only when pressed; a private repository cannot be checked this way).
 

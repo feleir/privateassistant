@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +91,8 @@ fun RoutinesPage(graph: AppGraph) {
 @Composable
 private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (String) -> Unit) {
     val next by graph.routines.nextRun.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var lastRan by remember { mutableStateOf<String?>(null) }
     Note(stringResource(R.string.routinesscreen_intro))
     DndAccessRow(graph)
     for (r in routines) {
@@ -95,7 +100,7 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.ControlRadius)).background(Ink.Raised)
                 .clickable(onClickLabel = stringResource(R.string.routinesscreen_change_routine, r.name)) { onEdit(r.id) }.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(r.name, style = MaterialTheme.typography.titleMedium)
@@ -107,6 +112,13 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
                 }
                 Note(listOfNotNull(say, r.steps.joinToString(", ") { RoutineText.step(it) }.ifEmpty { stringResource(R.string.routinesscreen_no_steps) }).joinToString(" · "))
             }
+            if (r.steps.isNotEmpty()) {
+                val runDesc = stringResource(R.string.routinesscreen_run_named, r.name)
+                OutlinedButton(
+                    onClick = { scope.launch { lastRan = graph.routines.runNow(r).summary } },
+                    modifier = Modifier.heightIn(min = Dim.Touch).semantics { contentDescription = runDesc },
+                ) { Text(stringResource(R.string.routinesscreen_run)) }
+            }
             // Its own touch target, so turning a routine off never opens the editor by mistake.
             Box(
                 Modifier.size(width = 88.dp, height = Dim.Touch).toggleable(value = r.enabled, role = Role.Switch) { on -> graph.routines.store.put(r.copy(enabled = on)) },
@@ -114,6 +126,7 @@ private fun RoutineList(graph: AppGraph, routines: List<Routine>, onEdit: (Strin
             ) { Switch(checked = r.enabled, onCheckedChange = null) }
         }
     }
+    lastRan?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         BigButton(stringResource(R.string.routinesscreen_add_routine)) { onEdit("r-" + UUID.randomUUID().toString().take(8)) }
         next?.let { Note(stringResource(R.string.routinesscreen_next_run, LocalClockFormat.current.dayAndClock(it.atZone(ZoneId.systemDefault())))) }
@@ -230,7 +243,10 @@ private fun RemovableChip(label: String, removeLabel: String, onRemove: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = Dim.Touch)) { Text("✕", style = MaterialTheme.typography.titleMedium) }
+        TextButton(
+            onClick = onRemove,
+            modifier = Modifier.heightIn(min = Dim.Touch).semantics { contentDescription = removeLabel },
+        ) { Text("✕", style = MaterialTheme.typography.titleMedium) }
     }
 }
 

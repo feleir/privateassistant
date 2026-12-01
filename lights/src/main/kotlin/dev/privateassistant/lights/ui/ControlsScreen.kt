@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -67,11 +68,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,6 +117,8 @@ fun ControlsScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showWidgetSheet by remember { mutableStateOf(false) }
     var quickTileSheetSlot by remember { mutableStateOf<Int?>(null) }
+    var showSyncDialog by remember { mutableStateOf(false) }
+    var showLicencesDialog by remember { mutableStateOf(false) }
     var showForgetDialog by remember { mutableStateOf(false) }
     var dimmerTarget by remember { mutableStateOf<DimmerTarget?>(null) }
 
@@ -216,6 +221,23 @@ fun ControlsScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_sync_network)) },
+                                leadingIcon = {
+                                    Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showSyncDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_licences)) },
+                                onClick = {
+                                    showMenu = false
+                                    showLicencesDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_forget_network)) },
                                 onClick = {
                                     showMenu = false
@@ -252,7 +274,7 @@ fun ControlsScreen(
                             .clickable { manager.reconnect() },
                     ) {
                         Text(
-                            text = error.orEmpty(),
+                            text = stringResource(R.string.error_tap_retry, error.orEmpty()),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(14.dp),
@@ -293,6 +315,7 @@ fun ControlsScreen(
                         isOn = group.isOn,
                         level = group.level,
                         supportsDimmer = group.supportsDimmer,
+                        canOpenSheet = group.supportsDimmer || group.unitIds.isNotEmpty(),
                         onToggle = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             runAction { manager.setGroupOn(group.id, !group.isOn) }
@@ -318,6 +341,7 @@ fun ControlsScreen(
                         isOn = unit.isOn,
                         level = unit.level,
                         supportsDimmer = unit.supportsDimmer || unit.supportsColorTemp,
+                        online = unit.online,
                         onToggle = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             runAction { manager.setUnitOn(unit.id, !unit.isOn) }
@@ -407,6 +431,84 @@ fun ControlsScreen(
             onDismiss = {
                 quickTileSheetSlot = null
                 onClearQuickTileSlot()
+            },
+        )
+    }
+
+    if (showSyncDialog) {
+        var password by remember { mutableStateOf("") }
+        var syncError by remember { mutableStateOf<String?>(null) }
+        var syncing by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!syncing) showSyncDialog = false },
+            title = { Text(stringResource(R.string.sync_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.sync_dialog_body), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; syncError = null },
+                        label = { Text(stringResource(R.string.setup_password_label)) },
+                        singleLine = true,
+                        enabled = !syncing,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    syncError?.let { msg ->
+                        Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = password.isNotBlank() && !syncing,
+                    onClick = {
+                        syncing = true
+                        syncError = null
+                        scope.launch {
+                            val err = manager.resync(password)
+                            syncing = false
+                            if (err == null) showSyncDialog = false else syncError = err
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.sync_dialog_action))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !syncing, onClick = { showSyncDialog = false }) {
+                    Text(stringResource(R.string.setup_cancel))
+                }
+            },
+        )
+    }
+
+    if (showLicencesDialog) {
+        val context = LocalContext.current
+        val notices = remember {
+            listOf("licenses/NOTICE", "licenses/casambi-NOTICE", "licenses/LICENSE")
+                .mapNotNull { path ->
+                    runCatching { context.assets.open(path).bufferedReader().use { it.readText().trim() } }.getOrNull()
+                }
+                .joinToString("\n\n---\n\n")
+        }
+        AlertDialog(
+            onDismissRequest = { showLicencesDialog = false },
+            title = { Text(stringResource(R.string.licences_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(notices, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicencesDialog = false }) {
+                    Text(stringResource(R.string.licences_close))
+                }
             },
         )
     }
@@ -560,20 +662,23 @@ private fun LightSquareTile(
     isOn: Boolean,
     level: Int,
     supportsDimmer: Boolean,
+    canOpenSheet: Boolean = supportsDimmer,
+    online: Boolean = true,
     onToggle: () -> Unit,
     onOpenDimmer: () -> Unit,
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (isOn) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerLow,
+        targetValue = if (isOn && online) LightsColors.litContainer() else MaterialTheme.colorScheme.surfaceContainerLow,
         label = "tileBg",
     )
-    val contentColor = if (isOn) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface
+    val contentColor = if (isOn && online) LightsColors.onLitContainer() else MaterialTheme.colorScheme.onSurface
     val levelFraction by animateFloatAsState(
-        targetValue = if (isOn) (level / 255f).coerceIn(0.05f, 1f) else 0f,
+        targetValue = if (isOn && online) (level / 255f).coerceIn(0.05f, 1f) else 0f,
         label = "tileLevel",
     )
     val pct = ((level / 255f) * 100f).roundToInt().coerceIn(0, 100)
     val statusText = when {
+        !online -> stringResource(R.string.status_offline)
         !isOn -> stringResource(R.string.widget_state_off)
         supportsDimmer -> stringResource(R.string.widget_state_percent, pct)
         else -> stringResource(R.string.widget_state_on)
@@ -583,8 +688,8 @@ private fun LightSquareTile(
         shape = RoundedCornerShape(22.dp),
         color = containerColor,
         contentColor = contentColor,
-        border = if (isOn) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        tonalElevation = if (isOn) 2.dp else 0.dp,
+        border = if (isOn && online) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = if (isOn && online) 2.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .height(78.dp)
@@ -592,7 +697,7 @@ private fun LightSquareTile(
             .combinedClickable(
                 role = Role.Button,
                 onClick = onToggle,
-                onLongClick = if (supportsDimmer) onOpenDimmer else null,
+                onLongClick = if (canOpenSheet) onOpenDimmer else null,
             ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -658,10 +763,10 @@ private fun LightSquareTile(
                     )
                 }
 
-                if (supportsDimmer) {
+                if (canOpenSheet) {
                     IconButton(
                         onClick = onOpenDimmer,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_tune),
@@ -700,6 +805,7 @@ private fun GroupDimmerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
         ) {
             DimmerSheetHeader(
@@ -811,6 +917,7 @@ private fun UnitDimmerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
         ) {
             DimmerSheetHeader(

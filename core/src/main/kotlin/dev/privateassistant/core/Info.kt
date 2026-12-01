@@ -161,7 +161,11 @@ class NewsProvider(private val http: HttpFetcher) {
     }
 }
 
-class WeatherTool(private val home: Home, private val weather: WeatherProvider) : Tool {
+class WeatherTool(
+    private val home: Home,
+    private val weather: WeatherProvider,
+    private val cachedHome: () -> WeatherReport? = { null },
+) : Tool {
     override val spec = ToolSpec(
         NAME,
         "Get the weather forecast.",
@@ -174,8 +178,9 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
 
     override suspend fun invoke(args: JsonObject): ToolResult {
         val cfg = home.config.value
+        val requestedLocation = args.str("location")
         val place = try {
-            args.str("location")?.let { weather.geocode(it) ?: return ToolResult(false, Say.Weather.notFound(it)) }
+            requestedLocation?.let { weather.geocode(it) ?: return ToolResult(false, Say.Weather.notFound(it)) }
                 ?: run {
                     val lat = cfg.latitude
                     val lon = cfg.longitude
@@ -188,7 +193,8 @@ class WeatherTool(private val home: Home, private val weather: WeatherProvider) 
         val report = try {
             weather.forecast(place, fahrenheit = cfg.measurement == MeasurementSystem.US)
         } catch (e: IOException) {
-            return ToolResult(false, Say.Weather.unreachable())
+            // Fall back to the cached home forecast when offline, matching what Home already shows.
+            (if (requestedLocation == null) cachedHome() else null) ?: return ToolResult(false, Say.Weather.unreachable())
         }
         return ToolResult(true, speak(report, tomorrow = args.str("day")?.lowercase() == "tomorrow"))
     }

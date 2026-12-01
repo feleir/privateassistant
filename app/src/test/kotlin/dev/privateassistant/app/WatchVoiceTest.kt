@@ -233,4 +233,21 @@ class WatchVoiceTest {
         assertTrue(newNetflix.message, newNetflix.message.startsWith("New on Netflix:"))
         assertTrue(graph.watchVoice.session.value is WatchChoiceState.Titles)
     }
+
+    @Test
+    fun railNavigationClosesWatchVoicePanel() {
+        setup()
+        compose.setContent { AppRoot(graph, onVoiceSettingChanged = {}) }
+
+        runBlocking {
+            graph.tools.invoke(ToolCall(SearchTvTool.NAME, jsonArgs("query" to "bear")))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Say a number or tap a title.").assertIsDisplayed()
+
+        // Tapping another destination on the left rail dismisses the What to watch voice panel.
+        compose.onNodeWithText("Apps").performClick()
+        compose.waitForIdle()
+        assertNull(graph.watchVoice.session.value)
+    }
 }

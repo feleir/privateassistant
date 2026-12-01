@@ -2,7 +2,7 @@
 
 ## Scope
 
-PrivateAssistant runs locally on an Android tablet and handles sensitive local credentials and network protocols:
+PrivateAssistant (the `:app` Android tablet launcher and the `:lights` Android phone companion) runs locally and handles sensitive local credentials and network protocols:
 
 - **Casambi network keys** (Bluetooth LE)
 - **Android TV Remote v2** client certificate and pairing credentials (LAN TLS)

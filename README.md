@@ -1,6 +1,7 @@
 # privateassistant
 
 [![Build](https://github.com/feleir/privateassistant/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/feleir/privateassistant/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/feleir/privateassistant)](https://github.com/feleir/privateassistant/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/source-Apache--2.0-blue.svg)](LICENSE)
 
 A private, on-device voice assistant and home screen for an Android kitchen tablet. It switches the lights and the
@@ -24,7 +25,7 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
 
 [What it does](#what-it-does) · [Why it is interesting](#why-it-is-interesting) ·
 [How a request flows](#how-a-request-flows) · [Models](#models) · [Hardware](#hardware-tested) ·
-[Privacy](#privacy) · [Build and install](#build-and-install) · [Limitations](#limitations) ·
+[Privacy](#privacy) · [Download & install](#download-build-and-install) · [Limitations](#limitations) ·
 [Layout](#project-layout) · [Testing](#testing) · [Docs](#documentation) ·
 [Acknowledgements](#acknowledgements) · [Licence](#licence)
 
@@ -140,12 +141,17 @@ never what was said. News, weather and looked-up text are spoken but never hande
 headline cannot make it act. The tablet's own software (Alexa on a Fire tablet, for example) sends its own data
 whatever this app does. Detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#privacy-in-the-code).
 
-## Build and install
+## Download, build and install
 
-**You need:** JDK 21; the Android SDK (compile SDK 36) in `ANDROID_HOME` or `sdk.dir` in `local.properties`; for
-the talker, NDK 29.0.14206865 (without it a debug build still works, with a warning and no talker; or pass
-`-Pllamacpp.native=true` to let the Android plugin install it). The first build downloads about 2.4 GB of
-dependencies and speech models, and the debug APK is about 416 MB ([docs/TESTING.md](docs/TESTING.md#install-the-app)).
+**Quick start (prebuilt APKs):** download the latest release-signed APKs and SHA-256 checksums from
+[GitHub Releases](https://github.com/feleir/privateassistant/releases/latest) (Android 13+ / arm64):
+- `privateassistant-v*.apk` — the kitchen tablet launcher & voice assistant (~396 MB, includes bundled speech models).
+- `privateassistant-lights-v*.apk` — the standalone Casambi Lights phone companion (~22 MB, Apache-2.0).
+
+**Build from source:** you need JDK 21; the Android SDK (compile SDK 36) in `ANDROID_HOME` or `sdk.dir` in
+`local.properties`; and for the talker, NDK 29.0.14206865 (without it a debug build still works, with a warning and no
+talker; or pass `-Pllamacpp.native=true` to let the Android plugin install it). The first build downloads about 2.4 GB
+of dependencies and speech models, and the debug APK is about 416 MB ([docs/TESTING.md](docs/TESTING.md#install-the-app)).
 **The device:** Android 13 or later (min SDK 33), arm64 only, with about 2.2 GB of RAM to spare for everything at
 once and about 1.2 GB of storage beyond the APK for the two downloaded models and FunctionGemma's cache.
 
@@ -160,8 +166,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
   use, add `--user $(adb shell am get-current-user)`; [docs/TESTING.md](docs/TESTING.md) does the same on every
   command.
 - An update must be signed with the same key as the installed app; replacing one means an uninstall, which wipes
-  the setup. For a tablet you keep, set up release signing first ([docs/RELEASING.md](docs/RELEASING.md)). Tagged
-  releases publish a release-signed APK with its source on GitHub Releases.
+  the setup. For a tablet you keep, use the release-signed APKs or set up release signing first
+  ([docs/RELEASING.md](docs/RELEASING.md)). Tagged releases publish both release-signed APKs with their Corresponding
+  Source on [GitHub Releases](https://github.com/feleir/privateassistant/releases).
 
 **First run.** A setup flow walks through Lights (Bluetooth and your Casambi network's password), TV (pick the box,
 type the code it shows), Voice (the microphone), Look things up online (on or off), Weather and units, and making
@@ -206,8 +213,8 @@ Everything measured, every check still open and every known gap: [docs/STATUS.md
 | `llmeval`, `speechcheck` | Desktop harnesses: score a language model the way the app runs it; run the speech models end to end |
 
 Outside Gradle: `finetune/` (FunctionGemma and talker training), `nlu/train/`, `voice-lab/` (wake-word
-experiments), `evaluation/` (the blind sets), `docs/`. Everything except `app` and `llamacpp` is plain JVM Kotlin and
-is tested off the tablet.
+experiments), `evaluation/` (the blind sets), `docs/`. Everything except `app`, `lights` and `llamacpp` is plain JVM
+Kotlin and is tested off the tablet.
 
 ## Testing
 
@@ -265,12 +272,11 @@ The full list, with licences, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES
 - **Source code: Apache License 2.0** ([LICENSE](LICENSE), [NOTICE](NOTICE)). Copyright 2026 the PrivateAssistant
   authors. The Casambi and Android TV modules are ports of Apache-2.0 projects (`casambi/NOTICE`,
   `androidtv/NOTICE`).
-- **A built APK: GNU GPL version 3 or later, as a whole.** sherpa-onnx's native libraries have eSpeak NG
-  (GPL-3.0-or-later) compiled in, and its data ships with the bundled voice, so an APK is passed on under
-  [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) as a combined work; our own code in it stays available under
-  Apache-2.0 as well. Each GitHub Release carries its Corresponding Source: the tag's source archives, plus the
-  eSpeak NG fork (`csukuangfj/espeak-ng` at `ed530aa1`) and sherpa-onnx v1.13.8, attached. Anyone who passes an APK on
-  must do the same.
+- **Built APKs:** the **tablet APK** (`:app`) includes eSpeak NG (GPL-3.0-or-later) inside sherpa-onnx, so it is
+  distributed under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) as a combined work; our own code in it stays
+  available under Apache-2.0 as well. Each GitHub Release carries its Corresponding Source: the tag's source archives,
+  plus the eSpeak NG fork (`csukuangfj/espeak-ng` at `ed530aa1`) and sherpa-onnx v1.13.8, attached. The standalone
+  **Lights phone companion APK** (`:lights`) contains no GPL dependencies and is distributed under **Apache-2.0**.
 - **What is inside the APK**, with each licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the app shows it,
   with every licence text, in Settings → Tablet & privacy → Privacy → Open-source licences. Full texts:
   [LICENSES/](LICENSES).

@@ -119,4 +119,15 @@
     <string name="qs_sheet_subtitle">Assign a room, light, or scene to each Quick Settings tile. Long-press any tile in the shade to change it later.</string>
     <string name="qs_sheet_clear">Unassign</string>
     <string name="qs_sheet_slot_chip">Tile %1$d</string>
+    <string name="permission_open_settings">Open app settings</string>
+    <string name="action_sync_network">Sync network</string>
+    <string name="sync_dialog_title">Sync Casambi network</string>
+    <string name="sync_dialog_body">Enter your network password to refresh rooms, lights, and scenes from Casambi without losing your widget or Quick Settings tiles.</string>
+    <string name="sync_dialog_action">Sync</string>
+    <string name="action_licences">Open-source licences</string>
+    <string name="licences_title">Open-source licences</string>
+    <string name="licences_close">Close</string>
+    <string name="status_offline">Offline</string>
+    <string name="error_tap_retry">%1$s · Tap to retry</string>
+    <string name="qs_toast_failed">Could not reach lights: %1$s</string>
 </resources>

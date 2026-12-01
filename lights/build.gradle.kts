@@ -94,6 +94,22 @@ android {
         )
         resources.merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
+
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licenceAssets"))
+}
+
+// Bundle Apache-2.0 LICENSE, NOTICE and casambi/NOTICE into assets/licenses/ for in-app viewing (Apache-2.0 §4(d)).
+val licenceAssets by tasks.registering(Copy::class) {
+    into(layout.buildDirectory.dir("generated/licenceAssets/licenses"))
+    from(rootProject.file("LICENSE"))
+    from(rootProject.file("NOTICE"))
+    from(rootProject.file("casambi/NOTICE")) { rename { "casambi-NOTICE" } }
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets") || name.startsWith("generate") && name.endsWith("Assets")) {
+        dependsOn(licenceAssets)
+    }
 }
 
 // Compose UI tests use the debug-only test manifest; disable release unit tests as in :app.
