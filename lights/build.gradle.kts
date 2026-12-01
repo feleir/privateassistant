@@ -1,4 +1,13 @@
+import java.io.File
 import java.util.Base64
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
 plugins {
     alias(libs.plugins.android.application)
@@ -94,27 +103,39 @@ android {
         )
         resources.merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
-
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licenceAssets"))
 }
 
-// Bundle Apache-2.0 LICENSE, NOTICE and casambi/NOTICE into assets/licenses/ for in-app viewing (Apache-2.0 §4(d)).
-val licenceAssets by tasks.registering(Copy::class) {
-    into(layout.buildDirectory.dir("generated/licenceAssets/licenses"))
-    from(rootProject.file("LICENSE"))
-    from(rootProject.file("NOTICE"))
-    from(rootProject.file("casambi/NOTICE")) { rename { "casambi-NOTICE" } }
-}
+abstract class LightsLicenceAssets : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val license: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val notice: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val casambiNotice: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets") || name.startsWith("generate") && name.endsWith("Assets")) {
-        dependsOn(licenceAssets)
+    @TaskAction
+    fun copy() {
+        val dir = File(outputDir.get().asFile, "licenses")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        license.get().asFile.copyTo(File(dir, "LICENSE"))
+        notice.get().asFile.copyTo(File(dir, "NOTICE"))
+        casambiNotice.get().asFile.copyTo(File(dir, "casambi-NOTICE"))
     }
+}
+
+// Bundle Apache-2.0 LICENSE, NOTICE and casambi/NOTICE into assets/licenses/ via AGP's generated-assets API (Apache-2.0 §4(d)).
+val licenceAssets = tasks.register<LightsLicenceAssets>("licenceAssets") {
+    license.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+    casambiNotice.set(rootProject.layout.projectDirectory.file("casambi/NOTICE"))
+    outputDir.set(layout.buildDirectory.dir("generated/licenceAssets"))
 }
 
 // Compose UI tests use the debug-only test manifest; disable release unit tests as in :app.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(licenceAssets, LightsLicenceAssets::outputDir)
+    }
 }
 
 kotlin {
