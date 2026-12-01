@@ -1614,22 +1614,25 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
     /** One example in the compact format, or null when its calls cannot be written as lines that parse back. */
     fun renderCompact(example: Example, devices: List<Device>, config: HomeConfig, routines: List<String> = homeRoutines, sandbox: Any? = null, tvApps: List<String> = homeApps): JsonObject? {
         val time = LocalDateTime.of(2026, random.nextInt(1, 13), random.nextInt(1, 29), random.nextInt(0, 24), random.nextInt(0, 60))
-        val box = sandbox as? Sandbox ?: Sandbox(devices, config, routines)
-        try {
-            val specs = box.tools.specs
-            val target = if (example.calls.isEmpty()) compactNoCall(example) else CompactFormat.write(example.calls, specs) ?: return null
-            val user = LlmPrompt.firstTurn(example.say, Assistant.timePreamble(time), example.history)
-            return buildJsonObject {
-                put("kind", example.kind)
-                put("system", CompactFormat.shortPrompt(systemPrompt(devices, tvApps), specs))
-                put("tools", JsonArray(emptyList()))
-                put("messages", buildJsonArray {
-                    add(buildJsonObject { put("role", "user"); put("content", user) })
-                    add(buildJsonObject { put("role", "assistant"); put("content", target) })
-                })
-            }
-        } finally {
-            if (sandbox == null) box.close()
+        val specs = compactSpecs(routines, sandbox)
+        val target = if (example.calls.isEmpty()) compactNoCall(example) else CompactFormat.write(example.calls, specs) ?: return null
+        val user = LlmPrompt.firstTurn(example.say, Assistant.timePreamble(time), example.history)
+        return buildJsonObject {
+            put("kind", example.kind)
+            put("system", CompactFormat.shortPrompt(systemPrompt(devices, tvApps), specs))
+            put("tools", JsonArray(emptyList()))
+            put("messages", buildJsonArray {
+                add(buildJsonObject { put("role", "user"); put("content", user) })
+                add(buildJsonObject { put("role", "assistant"); put("content", target) })
+            })
+        }
+    }
+
+    private fun compactSpecs(routines: List<String>, sandbox: Any?): List<ToolSpec> {
+        (sandbox as? Sandbox)?.let { return it.tools.specs }
+        val routineSuffix = RunRoutineTool.describe(routines)
+        return BASE_COMPACT_SPECS.map { spec ->
+            if (spec.name == RunRoutineTool.NAME) spec.copy(description = spec.description + routineSuffix) else spec
         }
     }
 
@@ -1672,6 +1675,10 @@ class TrainingData(private val random: Random, phrases: (Draw) -> Phrases = ::Ph
     }
 
     companion object {
+        private val BASE_COMPACT_SPECS: List<ToolSpec> by lazy {
+            Sandbox(emptyList(), HomeConfig(), emptyList()).use { it.tools.specs }
+        }
+
         /**
          * The phrase sets by language pack tag (docs/I18N-PLAN.md, phase 0.7): a language adds its [Phrases] subclass
          * here, and `--language <tag>` picks it (finetune/generate_data.sh passes no tag: English).
