@@ -132,14 +132,16 @@ class SamsungTvRemoteTest {
         assertEquals(opened, tv.paths.size)
         tv.unplug()
         tokens.save("12345678")
-        assertFailsWith<SamsungUnreachableException> { remote.check() }
+        val dead = SamsungTvRemote("127.0.0.1", tokens, clientName = "Home tablet", config = tv.config().copy(remotePort = 1))
+        assertFailsWith<SamsungUnreachableException> { dead.check() }
     }
 
     @Test
     fun aTvThatDoesNotAnswerIsUnreachable() = test {
         tokens.save("12345678")
-        tv.unplug()
-        assertFailsWith<SamsungUnreachableException> { remote.sendKeys(listOf(SamsungKey.VOLUME_UP)) }
-        assertFailsWith<SamsungUnreachableException> { remote.pair(waitMillis = 1_000) }
+        // Port 1 on loopback is privileged and never allocated by ServerSocket(0), avoiding ephemeral port reuse races in parallel CI.
+        val dead = SamsungTvRemote("127.0.0.1", tokens, clientName = "Home tablet", config = tv.config().copy(remotePort = 1))
+        assertFailsWith<SamsungUnreachableException> { dead.sendKeys(listOf(SamsungKey.VOLUME_UP)) }
+        assertFailsWith<SamsungUnreachableException> { dead.pair(waitMillis = 1_000) }
     }
 }
