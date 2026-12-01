@@ -105,6 +105,10 @@
     <string name="qs_slot_2_label">Light 2</string>
     <string name="qs_slot_3_label">Light 3</string>
     <string name="qs_slot_4_label">Light 4</string>
+    <string name="qs_slot_5_label">Light 5</string>
+    <string name="qs_slot_6_label">Light 6</string>
+    <string name="qs_slot_7_label">Light 7</string>
+    <string name="qs_slot_8_label">Light 8</string>
     <string name="qs_tile_lit_count">%1$d on</string>
     <string name="qs_tile_all_off">All off</string>
     <string name="qs_tile_not_set_up">Not set up</string>

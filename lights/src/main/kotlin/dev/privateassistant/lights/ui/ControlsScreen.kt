@@ -1206,48 +1206,56 @@ private fun QuickTilePickerSheet(
             )
             Spacer(Modifier.height(14.dp))
 
-            // 4 Quick Settings tile slot pills (showing current assigned name or "Tile N")
-            Row(
+            // 8 Quick Settings tile slot pills in two tidy rows of 4 (showing assigned name or "Tile N")
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (slot in 0 until PhoneCasambiManager.QUICK_TILE_SLOTS) {
-                    val assignedName = snapshot.quickTileIds[slot]
-                        ?.let { WidgetItemSelector.resolveItem(snapshot, it)?.label }
-                    val isSelected = slot == selectedSlot
-                    Surface(
-                        onClick = { onSelectSlot(slot) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        contentColor = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
+                for (rowStart in 0 until PhoneCasambiManager.QUICK_TILE_SLOTS step 4) {
+                    val rowEnd = minOf(rowStart + 4, PhoneCasambiManager.QUICK_TILE_SLOTS)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.qs_sheet_slot_chip, slot + 1),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = assignedName ?: "—",
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        for (slot in rowStart until rowEnd) {
+                            val assignedName = snapshot.quickTileIds[slot]
+                                ?.let { WidgetItemSelector.resolveItem(snapshot, it)?.label }
+                            val isSelected = slot == selectedSlot
+                            Surface(
+                                onClick = { onSelectSlot(slot) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.qs_sheet_slot_chip, slot + 1),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = assignedName ?: "—",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

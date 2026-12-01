@@ -29,6 +29,10 @@ object QuickTilesUpdater {
         QuickSlot2TileService::class.java,
         QuickSlot3TileService::class.java,
         QuickSlot4TileService::class.java,
+        QuickSlot5TileService::class.java,
+        QuickSlot6TileService::class.java,
+        QuickSlot7TileService::class.java,
+        QuickSlot8TileService::class.java,
     )
 
     fun slotIndexForComponent(component: ComponentName?): Int? = when (component?.className) {
@@ -36,6 +40,10 @@ object QuickTilesUpdater {
         QuickSlot2TileService::class.java.name -> 1
         QuickSlot3TileService::class.java.name -> 2
         QuickSlot4TileService::class.java.name -> 3
+        QuickSlot5TileService::class.java.name -> 4
+        QuickSlot6TileService::class.java.name -> 5
+        QuickSlot7TileService::class.java.name -> 6
+        QuickSlot8TileService::class.java.name -> 7
         else -> null
     }
 
@@ -266,3 +274,7 @@ class QuickSlot1TileService : QuickSlotTileService(0)
 class QuickSlot2TileService : QuickSlotTileService(1)
 class QuickSlot3TileService : QuickSlotTileService(2)
 class QuickSlot4TileService : QuickSlotTileService(3)
+class QuickSlot5TileService : QuickSlotTileService(4)
+class QuickSlot6TileService : QuickSlotTileService(5)
+class QuickSlot7TileService : QuickSlotTileService(6)
+class QuickSlot8TileService : QuickSlotTileService(7)

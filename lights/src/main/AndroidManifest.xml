@@ -128,5 +128,49 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".qs.QuickSlot5TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_tv"
+            android:label="@string/qs_slot_5_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".qs.QuickSlot6TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_desk"
+            android:label="@string/qs_slot_6_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".qs.QuickSlot7TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_bath"
+            android:label="@string/qs_slot_7_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".qs.QuickSlot8TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_stairs"
+            android:label="@string/qs_slot_8_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

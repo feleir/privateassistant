@@ -161,4 +161,17 @@ class WidgetStateTest {
         assertEquals(View.VISIBLE, tall.findViewById<View>(R.id.widget_header).visibility)
         assertEquals(View.VISIBLE, tall.findViewById<View>(R.id.widget_row_1).visibility)
     }
+
+    @Test
+    fun optimisticPreviewTogglesGroupAndUnitAndAllOff() {
+        val snap = richSnapshot()
+        val toggledOff = CasambiLightsWidget.previewToggle(snap, "group:1")
+        assertEquals(false, toggledOff.groups.first { it.id == 1 }.isOn)
+        val toggledOn = CasambiLightsWidget.previewToggle(snap, "group:2")
+        assertEquals(true, toggledOn.groups.first { it.id == 2 }.isOn)
+        assertEquals(255, toggledOn.groups.first { it.id == 2 }.level)
+        val allOff = CasambiLightsWidget.previewAllOff(snap)
+        assertTrue(allOff.groups.none { it.isOn })
+        assertTrue(allOff.units.none { it.isOn })
+    }
 }

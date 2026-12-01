@@ -54,14 +54,16 @@ data class CachedScene(
 data class LightsSnapshot(
     val networkAddress: String? = null,
     val networkName: String? = null,
+    /** Address of the most recently reachable Casambi node, tried directly before scanning on reconnect. */
+    val lastGatewayAddress: String? = null,
     val groups: List<CachedGroup> = emptyList(),
     val units: List<CachedUnit> = emptyList(),
     val scenes: List<CachedScene> = emptyList(),
     /** Pinned widget item IDs in display order (`group:<id>`, `scene:<id>`, `unit:<id>`). */
     val pinnedIds: List<String> = emptyList(),
-    /** Quick Settings tile slot index (0..3) -> item ID (`group:<id>`, `unit:<id>`, `scene:<id>`). */
+    /** Quick Settings tile slot index (0..7) -> item ID (`group:<id>`, `unit:<id>`, `scene:<id>`). */
     val quickTileIds: Map<Int, String> = emptyMap(),
-    /** Optional custom icon key per Quick Settings tile slot (0..3); auto-matched by name when absent. */
+    /** Optional custom icon key per Quick Settings tile slot (0..7); auto-matched by name when absent. */
     val quickTileIcons: Map<Int, String> = emptyMap(),
 ) {
     val isConfigured: Boolean get() = !networkAddress.isNullOrBlank()

@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -265,8 +267,8 @@ class AndroidBleScanner(
     companion object {
         private const val TAG = "LightsScanner"
         private const val SETUP_SCAN_MS = 60_000L
-        private const val CONNECT_SCAN_MS = 3_500L
-        private const val CONNECT_SCAN_SETTLE_MS = 700L
+        private const val CONNECT_SCAN_MS = 2_500L
+        private const val CONNECT_SCAN_SETTLE_MS = 350L
     }
 }
 
@@ -512,6 +514,32 @@ class PhoneCasambiManager(
 
         val unitAddresses = (session.units.value.map { it.address } + current.units.map { it.address }).filter { it.isNotBlank() }
         val members = NodePicker.networkAddresses(savedAddress, unitAddresses, learned)
+
+        // Fast path: try direct BLE connect to the last known working gateway node before paying
+        // for a discovery scan (~2.5-3s). Falls back to scan + NodePicker if unreachable.
+        val fastTarget = current.lastGatewayAddress?.takeIf { it.isNotBlank() && it !in rejected }
+        if (fastTarget != null) {
+            try {
+                withTimeout(FAST_CONNECT_TIMEOUT_MS) {
+                    session.connect(fastTarget)
+                }
+                if (fastTarget !in members) learned += fastTarget
+                _phase.value = ConnectionPhase.CONNECTED
+                _error.value = null
+                return
+            } catch (e: TimeoutCancellationException) {
+                Log.d(TAG, "Fast direct connect timed out; falling back to BLE scan")
+                runCatching { session.disconnect() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "Fast direct connect failed (${e.javaClass.simpleName}); falling back to BLE scan")
+                scanner.forgetNode(fastTarget)
+                if (fastTarget !in members && e is AuthenticationFailedException) rejected += fastTarget
+                runCatching { session.disconnect() }
+            }
+        }
+
         scanner.scanBriefly(members)
 
         val candidates = NodePicker.candidates(
@@ -529,6 +557,9 @@ class PhoneCasambiManager(
             try {
                 session.connect(candidate)
                 if (!isMember) learned += candidate
+                if (_snapshot.value.lastGatewayAddress != candidate) {
+                    persistAndPublish(_snapshot.value.copy(lastGatewayAddress = candidate))
+                }
                 _phase.value = ConnectionPhase.CONNECTED
                 _error.value = null
                 return
@@ -918,6 +949,7 @@ class PhoneCasambiManager(
         return LightsSnapshot(
             networkAddress = address,
             networkName = name,
+            lastGatewayAddress = previous.lastGatewayAddress,
             groups = cachedGroups,
             units = cachedUnits,
             scenes = cachedScenes,
@@ -976,8 +1008,9 @@ class PhoneCasambiManager(
 
     companion object {
         private const val TAG = "LightsManager"
-        const val DEFAULT_IDLE_TIMEOUT_MS = 45_000L
+        const val DEFAULT_IDLE_TIMEOUT_MS = 90_000L
+        const val FAST_CONNECT_TIMEOUT_MS = 4_500L
         const val MAX_WIDGET_TILES = 6
-        const val QUICK_TILE_SLOTS = 4
+        const val QUICK_TILE_SLOTS = 8
     }
 }

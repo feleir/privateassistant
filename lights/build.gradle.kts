@@ -76,6 +76,7 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            isReturnDefaultValues = true
             all {
                 it.maxHeapSize = "2g"
                 it.dependsOn(":app:copyRobolectricRuntime")

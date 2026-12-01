@@ -36,6 +36,10 @@ Piper "cori" and "norman", from public-domain LibriVox recordings (MIT weights).
   then pick by number, app name or "play it") — see which of the TV's apps has it in your country (Switzerland or
   Spain), and open it on the TV by link. Looked up on [Watchmode](https://api.watchmode.com/) with the household's own
   free key, kept encrypted on the tablet; off until set up ([docs/TV.md](docs/TV.md#what-to-watch-watchmode)).
+- **Phone companion (`:lights`).** A lightweight (~21 MB, Apache-2.0) standalone Android phone app for Casambi lights —
+  created because the official Casambi app lacks a home-screen widget and Quick Settings controls. Offers compact
+  Google Home–style room/light tiles, an adaptive 1- or 2-row widget, 8 configurable Quick Settings tiles with custom
+  icons, Android Device Controls, and fast on-demand BLE with auto-disconnect ([docs/LIGHTS-APP.md](docs/LIGHTS-APP.md)).
 - **Time and lists.** Timers, alarms, reminders, shopping and to-do lists, and routines (Goodnight, Good morning,
   your own), stored on the tablet.
 - **Kitchen.** Unit conversions, cooking times and food-safety advice from small cited tables (USDA FSIS,
@@ -188,7 +192,7 @@ Everything measured, every check still open and every known gap: [docs/STATUS.md
 | Module | What it is |
 |---|---|
 | `app` | The Android tablet app: launcher UI (Compose), setup, settings, the voice loop, the drivers, the LiteRT-LM engine, model downloads, `AppGraph` (all wiring) |
-| `lights` | Lightweight standalone Android phone companion APK for Casambi lights: on-demand BLE, Material You home-screen widget, and Android Quick Settings Device Controls (no speech/LLM models) |
+| `lights` | Lightweight standalone Android phone companion APK (~21 MB, Apache-2.0) for Casambi lights: fast on-demand BLE, adaptive home-screen widget, 8 Quick Settings tiles, and Android Device Controls ([docs/LIGHTS-APP.md](docs/LIGHTS-APP.md)) |
 | `core` | The device model, the home, name matching, every tool, the language packs |
 | `assistant` | Sentence to actions and answer: `CommandPlanner`, the FunctionGemma loop with its checks and veto, general questions, the talker's guards, the evaluation harness |
 | `nlu` | The command model at run time (WordPiece and a 4-layer BERT in plain Kotlin); training in `nlu/train` |
@@ -219,7 +223,7 @@ the talker), [nlu/README.md](nlu/README.md) (the command model).
 | [STATUS.md](docs/STATUS.md) | What is measured on the tablet, what is not yet checked, known gaps |
 | [MODEL-PLAN.md](docs/MODEL-PLAN.md), [NLU.md](docs/NLU.md), [TALKER.md](docs/TALKER.md) | The language models: the rule, how a model is judged, the rounds; the command model; the talker |
 | [SPEECH.md](docs/SPEECH.md), [WAKE-WORD.md](docs/WAKE-WORD.md) | Speech recognition, interrupting, the voices; the wake word and teaching it a voice |
-| [TV.md](docs/TV.md), [LIGHT-PROVIDERS.md](docs/LIGHT-PROVIDERS.md) | The TV links and their failure modes; adding a light system |
+| [TV.md](docs/TV.md), [LIGHT-PROVIDERS.md](docs/LIGHT-PROVIDERS.md), [LIGHTS-APP.md](docs/LIGHTS-APP.md) | The TV links and their failure modes; adding a light system; the standalone Android phone companion for Casambi lights |
 | [LOOKUP-SOURCES.md](docs/LOOKUP-SOURCES.md), [MEMORY.md](docs/MEMORY.md) | General-question sources compared; where the memory goes |
 | [TESTING.md](docs/TESTING.md), [RELEASING.md](docs/RELEASING.md), [LLM-EVAL.md](docs/LLM-EVAL.md), [evaluation/README.md](evaluation/README.md) | Installing, measuring and checking on the tablet; releases and signing; the model harness; the blind sets |
 | [UX.md](docs/UX.md) | The UI's rules and screens |

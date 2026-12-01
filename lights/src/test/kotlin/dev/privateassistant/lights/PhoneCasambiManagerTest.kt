@@ -331,6 +331,67 @@ class PhoneCasambiManagerTest {
         assertEquals(listOf("AA:BB:CC:DD:EE:FF"), session.forgotten)
         assertFalse(store.loadSnapshot().isConfigured)
     }
+
+    @Test
+    fun fastPathReconnectSkipsBleScanAndFallsBackOnFailure() = runTest {
+        val store = seededStore()
+        val scanner = FakeBleScanner()
+        val session = FakeCasambiSession(sampleNetworkInfo(), sampleUnits())
+        val manager = PhoneCasambiManager(
+            session = session,
+            store = store,
+            scanner = scanner,
+            scope = backgroundScope,
+            idleTimeoutMs = 90_000L,
+        )
+
+        // First connect has no cached lastGatewayAddress -> runs brief scan and saves the winning node.
+        manager.toggleGroup(1)
+        assertEquals(1, scanner.scanBrieflyCalls)
+        assertEquals("AA:BB:CC:DD:EE:FF", manager.snapshot.value.lastGatewayAddress)
+        assertEquals("AA:BB:CC:DD:EE:FF", store.loadSnapshot().lastGatewayAddress)
+
+        // Wait for 90 s idle auto-disconnect.
+        advanceTimeBy(91_000L)
+        runCurrent()
+        assertEquals(ConnectionPhase.IDLE, manager.phase.value)
+
+        // Reconnect hits fast path directly -> NO scanBriefly call!
+        manager.toggleGroup(1)
+        assertEquals(1, scanner.scanBrieflyCalls)
+        assertEquals(2, session.connectCalls)
+
+        // Wait for disconnect again, then fail direct connect once to verify fallback to BLE scan.
+        advanceTimeBy(91_000L)
+        runCurrent()
+        session.failNextConnect = true
+        manager.toggleGroup(1)
+        assertEquals(2, scanner.scanBrieflyCalls)
+        assertEquals(ConnectionPhase.CONNECTED, manager.phase.value)
+    }
+
+    @Test
+    fun supportsAllEightQuickSettingsTileSlots() = runTest {
+        val store = seededStore()
+        val manager = PhoneCasambiManager(
+            session = FakeCasambiSession(sampleNetworkInfo(), sampleUnits()),
+            store = store,
+            scanner = FakeBleScanner(),
+            scope = backgroundScope,
+        )
+
+        for (slot in 0 until PhoneCasambiManager.QUICK_TILE_SLOTS) {
+            manager.setQuickTile(slot, "group:1")
+            manager.setQuickTileIcon(slot, "sofa")
+        }
+        assertEquals(8, manager.snapshot.value.quickTileIds.size)
+        assertEquals("group:1", manager.snapshot.value.quickTileIds[7])
+        assertEquals("sofa", manager.snapshot.value.quickTileIcons[7])
+
+        // Out-of-range slot is ignored cleanly.
+        manager.setQuickTile(8, "group:1")
+        assertEquals(8, manager.snapshot.value.quickTileIds.size)
+    }
 }
 
 internal class FakeCasambiSession(
@@ -347,6 +408,7 @@ internal class FakeCasambiSession(
 
     var connectCalls = 0
     var disconnectCalls = 0
+    var failNextConnect = false
     val commands = mutableListOf<String>()
     val forgotten = mutableListOf<String>()
 
@@ -364,6 +426,10 @@ internal class FakeCasambiSession(
 
     override suspend fun connect(gatewayAddress: String?) {
         connectCalls++
+        if (failNextConnect) {
+            failNextConnect = false
+            throw java.io.IOException("Simulated transient BLE error")
+        }
         _connectionState.value = CasambiConnectionState.CONNECTED
     }
 
@@ -411,13 +477,16 @@ internal class FakeBleScanner(
     private val permissionGranted: Boolean = true,
     private val bluetoothOn: Boolean = true,
 ) : BleScanner {
+    var scanBrieflyCalls = 0
     override fun hasPermission(): Boolean = permissionGranted
     override fun isBluetoothEnabled(): Boolean = bluetoothOn
     override fun seenNodes(): Collection<SeenNode> = emptyList()
     override fun forgetNode(address: String) = Unit
     override fun clearSeen() = Unit
     override fun nowElapsedMs(): Long = 0L
-    override suspend fun scanBriefly(members: Set<String>) = Unit
+    override suspend fun scanBriefly(members: Set<String>) {
+        scanBrieflyCalls++
+    }
     override fun startSetupScan(
         onFound: (FoundNetwork) -> Unit,
         onError: (String) -> Unit,

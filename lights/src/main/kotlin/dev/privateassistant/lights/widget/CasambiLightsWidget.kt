@@ -54,14 +54,19 @@ class CasambiLightsWidget : AppWidgetProvider() {
         val pendingResult = goAsync()
         app.appScope.launch {
             try {
-                if (!app.manager.snapshot.value.isConfigured) {
+                val snap = app.manager.snapshot.value
+                if (!snap.isConfigured) {
                     showToast(context, context.getString(R.string.widget_toast_not_configured))
                     return@launch
                 }
                 when (action) {
-                    ACTION_ALL_OFF -> app.manager.setAllOff()
+                    ACTION_ALL_OFF -> {
+                        updateAllWidgets(context, previewAllOff(snap))
+                        app.manager.setAllOff()
+                    }
                     ACTION_TRIGGER_ITEM -> {
                         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return@launch
+                        updateAllWidgets(context, previewToggle(snap, itemId))
                         executeItem(app, itemId)
                     }
                 }
@@ -121,15 +126,53 @@ class CasambiLightsWidget : AppWidgetProvider() {
         )
 
         fun requestUpdate(context: Context) {
+            val app = context.applicationContext as? LightsApplication
+            val snapshot = app?.manager?.snapshot?.value ?: LightsSnapshot()
+            updateAllWidgets(context, snapshot)
+        }
+
+        private fun updateAllWidgets(context: Context, snapshot: LightsSnapshot) {
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val component = ComponentName(context, CasambiLightsWidget::class.java)
             val ids = appWidgetManager.getAppWidgetIds(component)
             if (ids.isEmpty()) return
-            val app = context.applicationContext as? LightsApplication
-            val snapshot = app?.manager?.snapshot?.value ?: LightsSnapshot()
             for (id in ids) {
                 val options = appWidgetManager.getAppWidgetOptions(id)
                 appWidgetManager.updateAppWidget(id, buildRemoteViews(context, snapshot, options))
+            }
+        }
+
+        internal fun previewAllOff(snapshot: LightsSnapshot): LightsSnapshot = snapshot.copy(
+            units = snapshot.units.map { it.copy(isOn = false, level = 0) },
+            groups = snapshot.groups.map { it.copy(isOn = false, level = 0) },
+        )
+
+        internal fun previewToggle(snapshot: LightsSnapshot, itemId: String): LightsSnapshot {
+            val parts = itemId.split(':')
+            if (parts.size != 2) return snapshot
+            val id = parts[1].toIntOrNull() ?: return snapshot
+            return when (parts[0]) {
+                "group" -> snapshot.copy(
+                    groups = snapshot.groups.map { g ->
+                        if (g.id == id) {
+                            val nextOn = !g.isOn
+                            g.copy(isOn = nextOn, level = if (nextOn) g.level.takeIf { it > 0 } ?: 255 else 0)
+                        } else {
+                            g
+                        }
+                    },
+                )
+                "unit" -> snapshot.copy(
+                    units = snapshot.units.map { u ->
+                        if (u.id == id) {
+                            val nextOn = !u.isOn
+                            u.copy(isOn = nextOn, level = if (nextOn) u.level.takeIf { it > 0 } ?: 255 else 0)
+                        } else {
+                            u
+                        }
+                    },
+                )
+                else -> snapshot
             }
         }
 

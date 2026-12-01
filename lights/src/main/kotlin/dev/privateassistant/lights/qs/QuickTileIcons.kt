@@ -11,8 +11,8 @@ import dev.privateassistant.lights.widget.WidgetItemKind
 data class QuickTileIconOption(
     val key: String,
     val label: String,
-    @DrawableRes val onRes: Int,
-    @DrawableRes val offRes: Int = onRes,
+    @param:DrawableRes val onRes: Int,
+    @param:DrawableRes val offRes: Int = onRes,
 )
 
 object QuickTileIcons {
