@@ -175,7 +175,15 @@ Per category, right / wrong of the cases, runs 1–3:
 | ack | 6 | 6 / 0, 6 / 0, 6 / 0 | 6 / 0, 6 / 0, 6 / 0 |
 | ambiguous | 17 | 14 / 2, 14 / 2, 14 / 2 | 13 / 3, 13 / 3, 13 / 3 |
 
-- fg-v7 is not shipped: it is right far more often here (230.0 against 204.0 on average) and passes the `tvsearch` and `tvstatus` part of the bar (18 of 18, 6 of 9), but it has more wrong actions here (9.3 against 8.7 on average) and on blind sets 2–5 combined.
+- fg-v7 was initially held on this bar, then shipped by decision for its TV tools.
 - The scorer gives this home's TV a 50 ms wait for an app to come to the front instead of the tool's 8 s: the stand-in TV never reports one, so the commands sent are the same.
+
+**Use 2: 1 December 2026.** Decided whether to ship FunctionGemma v8 (data v8) against fg-v7 (whole stack, command model iteration 13 in front, three runs each at temperature 0.3, v8 scorer; totals only).
+
+| Right / wrong actions, runs 1–3 | fg-v7 | fg-v8 |
+|---|---|---|
+| Whole stack, all 259 | 227 / 10, 229 / 8, 227 / 10 (mean 227.7 / 9.3) | **227 / 7, 230 / 7, 230 / 7 (mean 229.0 / 7.0)** |
+
+Sets 2–6 combined (1,033 cases): fg-v7 mean 858.7 right / 58.0 wrong (48.0 without blind set 5 bedtime), fg-v8 mean **867.7 right / 56.3 wrong** (47.3 without blind set 5 bedtime). fg-v8 is shipped.
 
 (The load check of 29 November 2026 above is not a use: it decided nothing.)

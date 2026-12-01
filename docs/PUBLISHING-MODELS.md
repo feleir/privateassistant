@@ -16,9 +16,9 @@ repositories and commits). The app downloads FunctionGemma and the talker from t
 | Model | Ours to publish? | Licence of the published files | Repository | Files, total |
 |---|---|---|---|---|
 | Command model, iteration 13 (BERT L4-H256, int8) | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-command-bert-l4-h256` | 3 files, 11.5 MB |
-| FunctionGemma v7, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `Feleir/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
+| FunctionGemma v8, int8 `.litertlm` | **Yes, with conditions** | **Gemma Terms of Use** (`license: gemma`); cannot be relicensed | `Feleir/privateassistant-functiongemma-home` | 1 model file, 300.8 MB |
 | Talker v2 GGUF Q8_0, plus Q4_K_M and Q5_K_M | **Yes** | **Apache-2.0** (base Apache-2.0) | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | 3 model files, 1.48 GB |
-| FunctionGemma training data v7 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.6 MB |
+| FunctionGemma training data v8 (optional) | Yes | Apache-2.0 | `Feleir/privateassistant-functiongemma-home-data` (dataset) | 3 files, 19.7 MB |
 | Wake word, voice detection, speech recognisers, voices | **No: not ours** | (third party, already hosted by k2-fsa) | none | |
 | The owner's voice recordings, personal wake profile, anything trained on them | **Never** | | none | |
 
@@ -47,12 +47,12 @@ The names say what each is
   (iteration 11 or 12), not iteration 13. A float iteration-13 checkpoint would need a retrain with `nlu/train.sh`
   (deterministic, about 5 minutes) and a check that its export gives the same `model.bin` hash.
 
-## 2. FunctionGemma v7 (int8 `.litertlm`)
+## 2. FunctionGemma v8 (int8 `.litertlm`)
 
-- **What it is:** `google/functiongemma-270m-it` fully fine-tuned on data v7 (embedding frozen), converted int8 with
-  a 1,024-token KV cache and four prefill signatures: `runs/fg-v7-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`,
-  300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40`, equal to
-  `ModelCatalog.COMMAND_TIER` (checked by the script and by hand on 29 November).
+- **What it is:** `google/functiongemma-270m-it` fully fine-tuned on data v8 (embedding frozen), converted int8 with
+  a 1,024-token KV cache and four prefill signatures: `runs/fg-v8-litertlm-mp/functiongemma-home_q8_ekv1024.litertlm`,
+  300,822,656 bytes, SHA-256 `87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0`, equal to
+  `ModelCatalog.COMMAND_TIER`.
 - **Base licence:** the **Gemma Terms of Use** (the base's card: `license: gemma`, gated; FunctionGemma is listed in
   the terms' Appendix). The fine-tune is a **Model Derivative** ("(i) modifications to Gemma, (ii) works based on
   Gemma"), so it stays under these terms. It **cannot be published under Apache-2.0** or any licence that drops
@@ -228,10 +228,12 @@ files by downloading them again). They become public together with the source re
 corrected cards of all three model repositories (command model @ `cecaee0ebd046343ccfbad4767902391497e873e`, talker @
 `f7681d4efd8b070cfa7872f488da7a12e1f6a60e`; their files unchanged). The dataset repository still holds data v6.
 
+**Third upload, 1 December 2026:** FunctionGemma v8 (`Feleir/privateassistant-functiongemma-home` @ `0a52d75687efab05420083c8ed726b0fd8322b9f`), FunctionGemma training data v8 (`datasets/Feleir/privateassistant-functiongemma-home-data` @ `1267a65285f8c7ca8bb981ae8c98e15910dea016`), and updated command model card (`Feleir/privateassistant-command-bert-l4-h256` @ `e2387608fd8b353feb2ccbef3475ac939dd51b7b`). All four repositories remain private until switched to public with the GitHub repository.
+
 The app downloads FunctionGemma and the talker from these commits (section 7), as `ModelCatalog.COMMAND_TIER` and
 `ModelCatalog.TALKER` (the talker's pin stays at the first upload's commit, whose file is the same):
 
-- `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm`
+- `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/0a52d75687efab05420083c8ed726b0fd8322b9f/functiongemma-home_q8_ekv1024.litertlm`
 - `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf`
 
 The command model (`Feleir/privateassistant-command-bert-l4-h256`) stays inside the APK; its repository is for

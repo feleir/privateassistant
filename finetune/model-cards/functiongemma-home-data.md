@@ -2,7 +2,7 @@
 license: apache-2.0
 language:
   - en
-pretty_name: PrivateAssistant home commands (FunctionGemma data v7)
+pretty_name: PrivateAssistant home commands (FunctionGemma data v8)
 size_categories:
   - 10K<n<100K
 task_categories:
@@ -16,17 +16,17 @@ configs:
   - config_name: default
     data_files:
       - split: train
-        path: compact7-train.jsonl
+        path: compact8-train.jsonl
       - split: validation
-        path: compact7-dev.jsonl
+        path: compact8-dev.jsonl
       - split: targets
-        path: compact7-targets-dev.jsonl
+        path: compact8-targets-dev.jsonl
 ---
 
-# PrivateAssistant home commands: FunctionGemma training data v7
+# PrivateAssistant home commands: FunctionGemma training data v8
 
 The synthetic training data of
-[`<hf-user>/privateassistant-functiongemma-home`](https://huggingface.co/<hf-user>/privateassistant-functiongemma-home) (v7):
+[`<hf-user>/privateassistant-functiongemma-home`](https://huggingface.co/<hf-user>/privateassistant-functiongemma-home) (v8):
 home voice-assistant requests on randomly generated homes, with the answer in the project's compact command format.
 
 - **Source code:** <repo-url> (Apache-2.0). The generator is `llmeval/.../TrainingData.kt` with its phrase lists
@@ -37,12 +37,12 @@ home voice-assistant requests on randomly generated homes, with the answer in th
 
 | File | Rows | SHA-256 | Seed |
 |---|---|---|---|
-| `compact7-train.jsonl` | 24,000 | `be9aeb0b659dc0202fe28e2791596853f4a5436f962468e4721474721be82ee1` | 1 |
-| `compact7-dev.jsonl` | 1,500 | `94197875e256e2e6488504a8f1bdd4b2e73438e8d3e9d14a27a0530438724bcc` | 2 |
-| `compact7-targets-dev.jsonl` | 1,148 | `08b7f87dbeade8653fadcc4afd11759e95a87aa3a3f5909adf062bc6c1705856` | 3 (up to 150 of each of eight target kinds) |
+| `compact8-train.jsonl` | 24,000 | `ccd7ee641f7f449ad9293312ca25a468dbf6ce3023cc53936a735b5299e99e15` | 1 |
+| `compact8-dev.jsonl` | 1,500 | `901a086cabbe9e7bcd9bc9fbac9b52c82e4f0650af98143d76a9ebec8041856b` | 2 |
+| `compact8-targets-dev.jsonl` | 1,320 | `f62ed77e6d48b5fbe693bf5b8cc7eeaf6a82a222fe4225dcdbf9220a1896d13b` | 3 (up to 150 of each of nine target kinds) |
 
-Each row: `kind` (one of 75 kinds of request, e.g. `lights_onoff`, `lights_except`, `negation`, `routine_greeting`,
-`food_safety`, `tv_search`, `tv_status`, `missing_light`), `system` (the short prompt: the fixed first line and the home's names), `tools`
+Each row: `kind` (one of 76 kinds of request, e.g. `lights_onoff`, `lights_except`, `negation`, `routine_greeting`,
+`food_safety`, `tv_search`, `tv_status`, `what_to_watch`, `missing_light`), `system` (the short prompt: the fixed first line and the home's names), `tools`
 (empty in this format) and `messages`: one `user` turn (the `Now:` line, any earlier exchanges, and the request) and
 one `assistant` turn, the answer in compact lines (`tool key=value`, `none`, `ask(question)`, `chat` or `reply`).
 
@@ -50,9 +50,9 @@ one `assistant` turn, the answer in compact lines (`tool key=value`, `none`, `as
 
 Random homes (room, light, group, scene, TV app and routine names from word lists in the code), requests from phrase
 templates, and every target written by the app's own `CompactFormat.write` and checked to parse back and to fit the
-tools' schemas (`TrainingDataTest`). Every built-in evaluation template, all six blind sets and the TV-names set are
-held out, as requests and as earlier turns. Data v7 added TV searches (`search_tv`), TV status questions (`tv_status`),
-follow-ups after them, greetings without a matching routine, refused colour wishes and "undo" with nothing before it.
+tools' schemas (`TrainingDataTest`). Every built-in evaluation template, all seven blind sets and the TV-names set are
+held out, as requests and as earlier turns. Data v8 added `what_to_watch` requests (trending, new releases,
+recommendations, streaming availability) and expanded `search_tv` and `tv_near_miss` coverage.
 
 **No personal data.** Nothing comes from real use of the assistant: no recordings, no transcripts, no real home's
 names or devices, no household data.

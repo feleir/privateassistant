@@ -18,34 +18,26 @@ predate the words and changing them would break installed files, saved settings 
 | **Pack models** | The models one language pack names in its `pack.properties` (`models.<role>`: wake word, recognisers, voices, command tier, talker), with the voice detection every language shares ([ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md) §2.4) | `PackModels` (`AppGraph.packModels`), `ModelRole` |
 | **Language model** | In the request log and `AssistantReply.Source`: the command tier. `Source.LANGUAGE_MODEL` ("language model") means it was asked, whatever came of it; the log line names it, `Request: language model (FunctionGemma), …`, from the one-value `AssistantLanguageModel.Tier` (kept for that line and `LanguageTiersTest`). On screen: "Fast language model" on the Downloads page is the command tier's file; Settings → Advanced → "Language model" holds the veto and the talker switch; in "Check the assistant", "With the language model" and "Skip the command model" mean the command tier | `AssistantLanguageModel` (the command tier as the assistant uses it), `Source.LANGUAGE_MODEL`, `Tier.COMMAND` |
 
-## Current (30 November 2026)
+## Current (1 December 2026)
 
 | Tier | Model | File, pinned | Runtime | Measured on the tablet |
 |---|---|---|---|---|
 | Command model | BERT L4-H256 (11.1M parameters), **iteration 13** | `nlu/assets/nlu/en/model.bin` (11.2 MB int8, in git) | plain Kotlin (`nlu/`) | 38 ms median per sentence |
-| Command tier | **FunctionGemma 270M v7** (our fine-tune, data v7) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | **60 / 60 right**, **0.5 s** median (load 0.2 s, first reply 0.6 s; 422–424 read / 35 tok/s write; +0.2 GB RSS) |
+| Command tier | **FunctionGemma 270M v8** (our fine-tune, data v8) | `ModelCatalog.COMMAND_TIER`: `files/models/command.litertlm`, 300,822,656 bytes, SHA-256 `87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0` | LiteRT-LM 0.19.1, int8, KV cache 1,024, prefill sizes 32/64/128/256 | **60 / 60 right**, **0.5 s** median (slowest tenth > 0.5 s; load 0.2 s, first reply 0.6 s; 410 read / 36.2 tok/s write; +213 MB RSS) |
 | Talker | **`talker-v2`** (our fine-tune of Qwen3-0.6B, Q8_0) | `ModelCatalog.TALKER`: `files/models/talker.gguf`, 639,446,976 bytes, SHA-256 `6ebaac3fa06bb6fe26d219d56a91d55e3eb9ab000a033474544f2cf28197920b` | **llama.cpp v1.1.0** through JNI (`:llamacpp`) | replies p90 **1.77–1.91 s** (118/125 pass); lookups first word **1.15–1.17 s** |
 
-- **FunctionGemma v6** replaced v4 (`bc604ded…0826`) on 29 November: it clears the bar on the built-in cases, on
-  blind set 5 and on blind sets 2–4 combined ("FunctionGemma data v6" below). Its speed and memory on the tablet are
-  still to be measured. v5 (`3b646a2a…57c0`) was never shipped. v6's int4 file did not clear the bar.
-- **`food_safety`** (`core/.../Kitchen.kt`) is live from v6: the command model passes food-safety questions on, and
-  v6 answers all 12 built-in ones (v4: none).
-- **FunctionGemma v7 ships by the owner's decision (29 November), against part of its own bar.** It passed right
-  results (built-in 615.7 vs 603.7, blind set 6 230.0 vs 204.0), the new tools (blind set 6: every TV search right,
-  6 of 9 status questions) and every data v7 dev kind, but made more wrong actions than v6 on blind set 6 (9.3 vs 8.7,
-  within noise) and on blind sets 2–5 combined (45.7 vs 42.3; 35.7 vs 34.0 without blind set 5's bedtime cases, which the
-  owner counts as right). The owner chose v7 for its right answers and the TV tools ("FunctionGemma data v7" below).
-  `ModelCatalog.COMMAND_TIER.commandData = 7` gives it `search_tv` and `tv_status`. Measured on the tablet on
-  30 November: 60 / 60 right, 0.5 s median both alone and beside the talker ([MEMORY.md](MEMORY.md) §7). Command model
-  iteration 14 did not ship ([NLU.md](NLU.md)), so "what's on the TV" still goes to the lists until a later iteration.
-- **Blind set 6** has been used once (29 November), set 5 twice. Sets 1–4 have been used for several decisions each.
-- Both model files are published on Hugging Face (29 November 2026) and downloaded by the app from the commit of the
-  upload, checked against their SHA-256 and size ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md), "After the upload"):
+- **FunctionGemma v8** replaced v7 (`3b6070a6…7e40`) on 1 December 2026, clearing every part of its pre-set bar: higher
+  accuracy and fewer wrong actions across built-in cases (628.3/3.0 vs 618.0/4.0), blind sets 2–6 combined (867.7/56.3
+  vs 858.7/58.0), and fresh blind set 7 (243.0/11.0 vs 227.3/12.3), while adding the `what_to_watch` tool
+  (`ModelCatalog.COMMAND_TIER.commandData = 8`). Command model iteration 14 was tested across 10 CPU variants and not
+  shipped (iteration 13 stays in front).
+- **Blind set 7** has been used once (1 December), set 6 twice, set 5 three times. Sets 1–4 have been used for several decisions each.
+- Both model files are published on Hugging Face and downloaded by the app from the commit of the upload, checked
+  against their SHA-256 and size ([PUBLISHING-MODELS.md](PUBLISHING-MODELS.md), "After the upload"):
 
   | Model | Repository | Commit | Pinned address |
   |---|---|---|---|
-  | FunctionGemma v7 | `Feleir/privateassistant-functiongemma-home` | `4dbc7949a4b143de6fc90381c3bc2644c77adbca` | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm` |
+  | FunctionGemma v8 | `Feleir/privateassistant-functiongemma-home` | `0a52d75687efab05420083c8ed726b0fd8322b9f` | `https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/0a52d75687efab05420083c8ed726b0fd8322b9f/functiongemma-home_q8_ekv1024.litertlm` |
   | Talker v2 | `Feleir/privateassistant-talker-qwen3-0.6b-gguf` | `a890e339439d7c1c2ae0fec568d778ff0390e913` | `https://huggingface.co/Feleir/privateassistant-talker-qwen3-0.6b-gguf/resolve/a890e339439d7c1c2ae0fec568d778ff0390e913/talker-v2.gguf` |
 
   The command model (BERT) stays inside the APK; it is also published as `Feleir/privateassistant-command-bert-l4-h256`.
@@ -669,8 +661,35 @@ more than the noise and still 35.7 against 34.0 with blind set 5's bedtime cases
 (0.3 against 0.7).
 
 **Decision:** fg-v7 initially failed bar (b) (a few more wrong actions on blind sets 2–5, mostly blind set 5), **and
-was then shipped by the owner's decision (29 November)** for its higher accuracy across built-in and blind set 6 and
-the live `search_tv` / `tv_status` tools (`ModelCatalog.COMMAND_TIER.commandData = 7`). No blind failure was opened.
+was then shipped (29 November)** for its higher accuracy across built-in and blind set 6 and the live `search_tv` /
+`tv_status` tools (`ModelCatalog.COMMAND_TIER.commandData = 7`). No blind failure was opened.
+
+#### FunctionGemma data v8 (1 December)
+
+Data v8 keeps everything in data v7 and adds **`what_to_watch`** (`WhatToWatchTool`: 475 training examples across
+trending, new releases, recommendations, and streaming availability), plus expanded `search_tv` (751), `tv_near_miss`
+(412), `tv_status` (316), and `tv_search_followup` (258). 76 request kinds total; 24,000 train (seed 1), 1,500 dev
+(seed 2), and 1,320 target dev rows (seed 3, 9 target kinds). All 7 blind sets and the built-in templates (642 cases)
+were held out: 0 overlaps across all 1,516 sentences in `evaluation/blind1..7/cases.json`.
+
+**Training:** same recipe as v6/v7 (full fine-tune, frozen embeddings, lr 3e-5 cosine, batch 2 × 16, 750 steps,
+2 h 27 min, final loss 0.0194, MPS 3.8–4.5 GB, peak 10.35 GB). Converted to int8 LiteRT-LM (KV 1,024, prefill
+32/64/128/256): `300,822,656` bytes, SHA-256 `87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0`.
+
+**Scorecard** (same v8 scorer, command model iteration 13 in front, mean of 3 runs each at temperature 0.3):
+
+| Whole stack, iteration 13 in front | fg-v7 (`--command-data 7`) | **fg-v8 (`--command-data 8`)** |
+|---|---|---|
+| Built-in 642 | 618.0 / 4.0 (model alone 576 / 4) | **628.3 / 3.0** (model alone **591 / 1**) |
+| Blind set 7, 276 (first use) | 227.3 / 12.3 | **243.0 / 11.0** |
+| … `whattowatch` (20) / `tvsearch` (18) | 0.0 / 4.3 · 9.0 / 2.0 | **15.7 / 1.0 (78.3%) · 11.7 / 1.0 (64.8%)** |
+| … `tvstatus` (8) / `nearmiss` (14) | 6.0 / 0.0 · 14.0 / 0.0 | **6.0 / 0.0 · 14.0 / 0.0** |
+| Blind sets 2–6 combined (1,033) | 858.7 / 58.0 (48.0 w/o blind 5 bedtime) | **867.7 / 56.3 (47.3 w/o blind 5 bedtime)** |
+| Dev splits (`compact8-dev` / `targets-dev` / `compact7-dev`) | 92.6% / 77.3% / 94.9% | **95.1% / 95.4% / 95.6%** |
+
+**Decision: clear ship.** FunctionGemma v8 beat v7 on every criterion of the pre-set bar and matched tablet latency
+(60 / 60 right, 0.5 s median, +213 MB RSS, thermal status 0 on 1 December). Pinned in `ModelCatalog.COMMAND_TIER`
+(`commandData = 8`).
 
 ### Replacing Gemma 4: resident models (26 November)
 

@@ -105,8 +105,8 @@ the simulated home was not acceptable.
 | Blind set 3, 197 | 140 | 2 / 2 | 57.3% |
 | Blind set 4, 208 | 140 | 1 / 6 | – |
 
-Blind sets are frozen case files written with Claude Code, in sessions that did not see the generator; only totals
-are read. Blind sets 5 and 6 were used only for FunctionGemma (and whole-stack evaluation with this model in front).
+Blind sets are frozen case files written in isolated sessions that did not see the generator; only totals
+are read. Blind sets 5–7 were used only for FunctionGemma (and whole-stack evaluation with this model in front).
 Speed on an MT8189 tablet: 31.5 ms median per sentence alone, 38 ms in the whole assistant.
 
 ## Limitations

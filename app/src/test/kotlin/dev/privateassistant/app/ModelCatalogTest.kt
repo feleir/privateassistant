@@ -55,15 +55,15 @@ class ModelCatalogTest {
     }
 
     /**
-     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v6 weights
-     * converted int8 with four prefill sizes (32/64/128/256, 0.37 s a command on the tablet against 0.95 s for one size),
-     * listed with the other models, and downloaded from our Hugging Face repository at the upload's commit
-     * (docs/PUBLISHING-MODELS.md, "After the upload"), so a later push can never change what the app fetches. The v4
-     * file has the same size (`bc604ded…0826`), so only the hash tells them apart. Its row carries the notice the Gemma
-     * Terms of Use require of a redistribution (section 3.1), with links to the terms and the Prohibited Use Policy.
+     * The command tier (docs/MODEL-PLAN.md, "In the app") is our own FunctionGemma fine-tune: pinned to the v8 weights
+     * converted int8 with four prefill sizes (32/64/128/256), listed with the other models, and downloaded from our
+     * Hugging Face repository at the upload's commit (docs/PUBLISHING-MODELS.md, "After the upload"), so a later push
+     * can never change what the app fetches. Earlier rounds have the same byte size, so only the hash tells them apart.
+     * Its row carries the notice the Gemma Terms of Use require of a redistribution (section 3.1), with links to the
+     * terms and the Prohibited Use Policy.
      */
     @Test
-    fun theCommandTierIsTheFourPrefillV6FileFromHuggingFaceAtAPinnedCommit() {
+    fun theCommandTierIsTheFourPrefillV8FileFromHuggingFaceAtAPinnedCommit() {
         val spec = ModelCatalog.COMMAND_TIER
         assertTrue(spec in ModelCatalog.all)
         assertTrue(spec.hosted)
@@ -71,11 +71,12 @@ class ModelCatalogTest {
         assertFalse(spec.bundled)
         assertTrue(spec.dirName.endsWith(".litertlm"))
         assertEquals(300_822_656L, spec.sizeBytes)
-        assertEquals("3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40", spec.sha256)
+        assertEquals("87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0", spec.sha256)
         assertEquals(
-            "https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm",
+            "https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/0a52d75687efab05420083c8ed726b0fd8322b9f/functiongemma-home_q8_ekv1024.litertlm",
             spec.url,
         )
+        assertEquals(8, spec.commandData)
         assertPinnedToACommit(spec.url)
         assertTrue(ModelCatalog.all.map { it.dirName }.toSet().size == ModelCatalog.all.size)
 

@@ -174,4 +174,12 @@ was changed because of them.
 | … wrong on do-nothing cases (of 78) | 16, 15, 16 | 19, 19, 20 |
 | … wrong actions in `bedtime` (a Goodnight or Good morning run is the wanted answer there) | 9, 8, 8 | 10, 10, 10 |
 
-fg-v7 is not shipped: it has more wrong actions here, with or without the bedtime cases, and on sets 2–6 combined.
+fg-v7 had more wrong actions here, with or without the bedtime cases, and on sets 2–6 combined (later shipped by decision for its TV tools).
+
+**Use 3: 1 December 2026.** Decided whether to ship FunctionGemma v8 (data v8) against fg-v7 (whole stack, command model iteration 13 in front, three runs each at temperature 0.3, v8 scorer; totals only).
+
+| Right / wrong actions, runs 1–3 | fg-v7 | fg-v8 |
+|---|---|---|
+| Whole stack, all 215 | 168 / 24, 163 / 26, 168 / 22 (mean 166.3 / 24.0) | **171 / 22, 170 / 24, 171 / 23 (mean 170.7 / 23.0)** |
+
+Sets 2–6 combined: fg-v8 improved both right answers (867.7 vs 858.7) and wrong actions (56.3 vs 58.0; 47.3 vs 48.0 without bedtime). fg-v8 is shipped.

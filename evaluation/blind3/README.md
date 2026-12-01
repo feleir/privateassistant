@@ -169,4 +169,14 @@ was changed because of them.
 | Whole stack, all 197 | 160 / 7, 160 / 7, 161 / 7 | 160 / 7, 162 / 8, 163 / 8 |
 | … wrong on do-nothing cases (of 73) | 5, 5, 5 | 5, 5, 5 |
 
-Sets 2+3+4+5 combined: fg-v6 43, 42, 42 wrong actions, fg-v7 45, 46, 46; that part of data v7's bar failed, and fg-v7 is not shipped.
+Sets 2+3+4+5 combined: fg-v6 43, 42, 42 wrong actions, fg-v7 45, 46, 46 (fg-v7 was later shipped by decision for its TV tools).
+
+## Use: FunctionGemma data v8 (1 December 2026)
+
+Decided whether to ship FunctionGemma v8 (data v8) against fg-v7 (whole stack, command model iteration 13 in front, three runs each at temperature 0.3, v8 scorer; totals only).
+
+| Right / wrong actions, runs 1–3 | fg-v7 | fg-v8 |
+|---|---|---|
+| Whole stack, all 197 | 160 / 8, 163 / 6, 159 / 8 (mean 160.7 / 7.3) | **161 / 7, 162 / 7, 161 / 7 (mean 161.3 / 7.0)** |
+
+Sets 2–6 combined: fg-v8 improved both right answers (867.7 vs 858.7) and wrong actions (56.3 vs 58.0). fg-v8 is shipped.

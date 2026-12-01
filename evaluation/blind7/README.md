@@ -151,4 +151,16 @@ Pass this `cases.json` to the data generator as held out with the other sets, so
 
 Record each use here with the date, the decision it served and only the totals read, as for blind sets 4–6.
 
-*(No uses yet. The load-check of 30 November 2026 above — 276 cases, 174 of 276 passed without a language model at threshold 0.88 — is not a use: it decided nothing.)*
+**Use 1: 1 December 2026.** Decided whether to ship FunctionGemma v8 (data v8) against the pinned fg-v7 (`docs/MODEL-PLAN.md`). Data v8 held all seven blind sets out: 0 overlaps across all 1,516 sentences in blind sets 1–7. Whole stack (`llmeval --rules on --format short`), command model iteration 13 in front (iteration 14 did not ship), fg-v7 with `--command-data 7` and fg-v8 with `--command-data 8`, three runs each (temperature 0.3). Only totals and per-category counts were read; no case or failure was opened, and nothing was changed because of them.
+
+| Right / wrong actions, runs 1–3 | fg-v7 | fg-v8 |
+|---|---|---|
+| Whole stack, all 276 | 228 / 12, 227 / 12, 227 / 13 (mean 227.3 / 12.3) | **244 / 10, 241 / 12, 244 / 11 (mean 243.0 / 11.0)** |
+| `whattowatch` (20) | 0 / 4, 0 / 5, 0 / 4 | **16 / 1, 16 / 1, 15 / 1** |
+| `tvsearch` (18) | 9 / 2, 8 / 2, 10 / 2 | **12 / 1, 11 / 1, 12 / 1** |
+| `tvstatus` (8) | 6 / 0, 6 / 0, 6 / 0 | **6 / 0, 6 / 0, 6 / 0** |
+| `nearmiss` (14) | 14 / 0, 14 / 0, 14 / 0 | **14 / 0, 14 / 0, 14 / 0** |
+
+**Decision:** fg-v8 is shipped. It cleared every criterion of its pre-set bar over fg-v7 here and on built-in + blind sets 2–6 combined.
+
+*(The load-check of 30 November 2026 above — 276 cases, 174 of 276 passed without a language model at threshold 0.88 — was not a use: it decided nothing.)*

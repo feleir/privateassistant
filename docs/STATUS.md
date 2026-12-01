@@ -1,20 +1,20 @@
 # Status: what is measured, what is still open, and known gaps
 
-As of 30 November 2026. English only; Spanish is planned ([I18N-PLAN.md](I18N-PLAN.md)).
+As of 1 December 2026. English only; Spanish is planned ([I18N-PLAN.md](I18N-PLAN.md)).
 
 ## Measured on the test tablet
 
 The launcher, lights (Casambi), the TV box and the Samsung TV's sound, What to watch, timers, alarms, lists, routines,
-voice, FunctionGemma v7 and the talker all run on the test tablet (Amazon Fire tablet, MT8189, 8 GB RAM / 7.4 GB
+voice, FunctionGemma v8 and the talker all run on the test tablet (Amazon Fire tablet, MT8189, 8 GB RAM / 7.4 GB
 usable, Android 16). Measured or tried there:
 
 | What | Result | Doc |
 |---|---|---|
 | Speech recognition | Android's on-device recogniser misheard 2.2–3.3 % of words, Moonshine Tiny 5.5–6.0 %, at about 290 ms a request | [SPEECH.md](SPEECH.md) |
 | Command model (BERT, iteration 13) | 38 ms median a sentence in the whole stack (31.5 ms alone) | [NLU.md](NLU.md), [MODEL-PLAN.md](MODEL-PLAN.md) |
-| FunctionGemma v7 (`command.litertlm`, 301 MB) | **60 / 60 right**, **0.5 s median** per request (load 0.2 s, first reply 0.6 s; 422–424 read / 35 tok/s write; +0.2 GB RSS, thermal 0), both alone and beside the talker | [MEMORY.md](MEMORY.md) §7, [MODEL-PLAN.md](MODEL-PLAN.md) |
+| FunctionGemma v8 (`command.litertlm`, 301 MB) | **60 / 60 right**, **0.5 s median** per request (slowest tenth > 0.5 s; load 0.2 s, first reply 0.6 s; 410 read / 36.2 tok/s write; +213 MB RSS, thermal 0) | [MEMORY.md](MEMORY.md) §7, [MODEL-PLAN.md](MODEL-PLAN.md) |
 | The talker (`talker-v2`, Q8_0, context 1,024, mmap) | Replies: median 1.09–1.16 s, 90th percentile 1.77–1.91 s, 118 of 125 pass `ReplyGuard`. Lookups: first word 1.15–1.17 s, whole answer 1.45–1.49 s. +757 MB memory, load 1.3 s | [MEMORY.md](MEMORY.md) §6–7, [TALKER.md](TALKER.md) |
-| The whole app at rest (v7 + talker-v2) | **TOTAL PSS 2,103 MB** (Native Heap PSS 1,782 MB; `MemAvailable` 2,161 / 7,387 MB); flash storage ~1.24 GB beyond the ~416 MB APK (301 MB FunctionGemma, 639 MB talker, 273 MB LiteRT cache, 26 MB llama states) | [MEMORY.md](MEMORY.md) §7 |
+| The whole app at rest (FunctionGemma + talker-v2) | **TOTAL PSS 2,103 MB** (Native Heap PSS 1,782 MB; `MemAvailable` 2,161 / 7,387 MB); flash storage ~1.24 GB beyond the ~416 MB APK (301 MB FunctionGemma, 639 MB talker, 273 MB LiteRT cache, 26 MB llama states) | [MEMORY.md](MEMORY.md) §7 |
 | Starting it without the wake phrase | The mic button on Home; press and hold Home (or swipe up from a bottom corner); **press and hold the power button, even locked with the screen off** (Android's long-press-power is set to the assistant). Double-tapping the dark screen does nothing on this tablet: Fire OS never enables the wake-gesture channel | [TESTING.md](TESTING.md), "The tablet's assistant" |
 | Echo while it talks | The tablet's echo canceller removes its own voice almost completely; the wake phrase over an answer works | [SPEECH.md](SPEECH.md) |
 | TV apps & What to watch | Netflix, YouTube, Prime Video and Disney+ open by link on the test box; What to watch runs on the tablet with top picks, dictation and voice search (`search_tv` → numbered cards) | [TV.md](TV.md) |
@@ -77,7 +77,7 @@ Disney+**. Still to verify with the TV in view:
 - **Languages:** Spanish (`es-ES`) is the planned second language; the language-pack architecture is in place ([I18N-PLAN.md](I18N-PLAN.md), [ADDING-A-LANGUAGE.md](ADDING-A-LANGUAGE.md)).
 - **Light providers:** a provider registry for additional ecosystems (Hue, Shelly, Home Assistant, Matter) and multiple Casambi networks ([LIGHT-PROVIDERS.md](LIGHT-PROVIDERS.md)).
 - **Wake word:** retraining the keyword spotter on permissively licensed (CC BY / CC0) audio ([WAKE-WORD.md](WAKE-WORD.md)).
-- **What to watch:** verifying the remaining streaming app links in `tv/watch-links.json` ([TV.md](TV.md#what-to-watch-watchmode)) and shipping voice browse queries (*"what's new on Netflix"*, *"what's popular to watch"*) with FunctionGemma v8.
+- **What to watch:** verifying the remaining streaming app links in `tv/watch-links.json` ([TV.md](TV.md#what-to-watch-watchmode)). Voice browse queries (*"what's new on Netflix"*, *"what's popular to watch"*) shipped with FunctionGemma v8.
 - **UI & polish:** room detail pane, unified time pickers, hardware keyboard PIN support, and other items in [UX.md](UX.md#still-open).
 - **Not yet built:** sensors, light aliases in the UI (already in the data model), Matter, multi-tablet sync.
 

@@ -367,11 +367,11 @@ object ModelCatalog {
 
     /**
      * The command tier (docs/MODEL-PLAN.md, "In the app"): our own fine-tune of FunctionGemma 270M (Gemma Terms of Use),
-     * round 7 on training data v7, converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
-     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v7-litertlm-mp`). It replaced v6 (`ca91e617…c513`, the
-     * Hugging Face commit `6dc6f075…`), which replaced v4 (`bc604ded…0826`); v5 (`3b646a2a…57c0`) was never shipped.
-     * v7 shipped by the owner's decision although it made a few more wrong actions than v6 on the blind sets. What each round's data adds, its scores and why
-     * it shipped or not are in docs/MODEL-PLAN.md, "FunctionGemma rounds".
+     * round 8 on training data v8, converted int8 with a 1,024-token KV cache and four prefill sizes, 32/64/128/256
+     * (`functiongemma-home_q8_ekv1024.litertlm` from `fg-v8-litertlm-mp`). It replaced v7 (`3b6070a6…7e40`, Hugging Face
+     * commit `4dbc7949…`), which replaced v6 (`ca91e617…c513`). Round 8 cleared every part of its pre-set bar: higher
+     * right answers and fewer wrong actions across built-in, blind sets 2–6, and fresh blind set 7, plus the new
+     * `what_to_watch` tool. What each round's data adds, its scores and why it shipped are in docs/MODEL-PLAN.md.
      * It answers what the command model passes on and stays loaded. Without it the command model answers alone.
      *
      * Downloaded from our Hugging Face repository at the upload's commit (docs/PUBLISHING-MODELS.md, "After the upload"),
@@ -379,14 +379,14 @@ object ModelCatalog {
      * Gemma Model Derivative, so its row shows [GEMMA_NOTICE]. "From file", or a copy to `files/models/command.litertlm`
      * (docs/TESTING.md) checked against this hash on start, install it without the download.
      *
-     * It was trained on data v7 ([ModelSpec.commandData] = 7), so it is given `search_tv` and `tv_status`.
+     * It was trained on data v8 ([ModelSpec.commandData] = 8), so it is given every tool including `what_to_watch`.
      */
     val COMMAND_TIER = ModelSpec(
         "command", R.string.models_command_title, R.string.models_command_purpose,
-        huggingFace("Feleir/privateassistant-functiongemma-home", "4dbc7949a4b143de6fc90381c3bc2644c77adbca", "functiongemma-home_q8_ekv1024.litertlm"),
+        huggingFace("Feleir/privateassistant-functiongemma-home", "0a52d75687efab05420083c8ed726b0fd8322b9f", "functiongemma-home_q8_ekv1024.litertlm"),
         ModelKind.FILE, "command.litertlm", sizeMb = 301, required = false,
-        sha256 = "3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40", sizeBytes = 300_822_656L,
-        commandData = 7, notice = GEMMA_NOTICE,
+        sha256 = "87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0", sizeBytes = 300_822_656L,
+        commandData = 8, notice = GEMMA_NOTICE,
     )
 
     val all = listOf(

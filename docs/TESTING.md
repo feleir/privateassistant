@@ -120,10 +120,10 @@ file is copied over it.
 
 ### Installing the command tier
 
-FunctionGemma v7, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
-`3b6070a66ffc29e874968a55a71009bbb677895ee64e0b5cdd6bcd668c907e40` (pinned in `ModelCatalog.COMMAND_TIER`). From a training run it is in `~/.cache/privateassistant-finetune/runs/fg-v7-litertlm-mp/`; anywhere else, download it from
-`https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/4dbc7949a4b143de6fc90381c3bc2644c77adbca/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v7's code (`search_tv`, `tv_status`
-and `ModelCatalog.COMMAND_TIER.commandData = 7`).
+FunctionGemma v8, int8, with four prefill sizes: `functiongemma-home_q8_ekv1024.litertlm`, 300,822,656 bytes, SHA-256
+`87e2ecbe7d3fd7b24806af685671d4c16c8f0dfbba84a9411c14bd288715dee0` (pinned in `ModelCatalog.COMMAND_TIER`). From a training run it is in `~/.cache/privateassistant-finetune/runs/fg-v8-litertlm-mp/`; anywhere else, download it from
+`https://huggingface.co/Feleir/privateassistant-functiongemma-home/resolve/0a52d75687efab05420083c8ed726b0fd8322b9f/functiongemma-home_q8_ekv1024.litertlm`. It needs a build with data v8's code (`what_to_watch`, `search_tv`, `tv_status`
+and `ModelCatalog.COMMAND_TIER.commandData = 8`).
 
 ```sh
 F=functiongemma-home_q8_ekv1024.litertlm   # downloaded from the address above, or a training run's output
