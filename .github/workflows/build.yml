@@ -64,6 +64,12 @@ jobs:
           name: privateassistant-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: privateassistant-lights-release-apk
+          path: lights/build/outputs/apk/release/lights-release.apk
+          retention-days: 7
 
   speech:
     # The bundled speech models end to end (speechcheck/). Its own job so a failure is named as such and the

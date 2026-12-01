@@ -1,5 +1,8 @@
 # privateassistant
 
+[![Build](https://github.com/feleir/privateassistant/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/feleir/privateassistant/actions/workflows/build.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/source-Apache--2.0-blue.svg)](LICENSE)
+
 A private, on-device voice assistant and home screen for an Android kitchen tablet. It switches the lights and the
 TV, keeps timers, alarms, reminders and lists, answers kitchen questions, and reads the weather and the news. The
 wake word, speech recognition, three fine-tuned models and the spoken voice all run on the tablet.

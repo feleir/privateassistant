@@ -42,21 +42,25 @@ jobs:
           done
       - name: Unit tests
         run: ./gradlew test
-      - name: Release APK
+      - name: Release APKs
         env:
           PA_KEYSTORE_BASE64: ${{ secrets.PA_KEYSTORE_BASE64 }}
           PA_KEYSTORE_PASSWORD: ${{ secrets.PA_KEYSTORE_PASSWORD }}
           PA_KEY_ALIAS: ${{ secrets.PA_KEY_ALIAS }}
           PA_KEY_PASSWORD: ${{ secrets.PA_KEY_PASSWORD }}
-        run: ./gradlew -Pllamacpp.native=true :app:assembleRelease
-      - name: Name the APK and its checksum
+        run: ./gradlew -Pllamacpp.native=true :app:assembleRelease :lights:assembleRelease
+      - name: Name the APKs and their checksums
         run: |
           mkdir -p dist
           apk="dist/privateassistant-${GITHUB_REF_NAME}.apk"
+          lights_apk="dist/privateassistant-lights-${GITHUB_REF_NAME}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
+          cp lights/build/outputs/apk/release/lights-release.apk "$lights_apk"
           (cd dist && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+          (cd dist && sha256sum "$(basename "$lights_apk")" > "$(basename "$lights_apk").sha256")
           cat dist/*.sha256
-          echo "SHA256=$(cut -d' ' -f1 dist/*.sha256)" >> "$GITHUB_ENV"
+          echo "SHA256=$(cut -d' ' -f1 "dist/$(basename "$apk").sha256")" >> "$GITHUB_ENV"
+          echo "LIGHTS_SHA256=$(cut -d' ' -f1 "dist/$(basename "$lights_apk").sha256")" >> "$GITHUB_ENV"
           # The same number Gradle used as versionCode; the app's "Check for updates" reads it from the notes.
           echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - name: Fetch the GPL Corresponding Source to attach
@@ -71,12 +75,13 @@ jobs:
       - name: Write the release notes
         run: |
           cat > release-notes.md <<EOF
-          Release-signed APK for the tablet.
+          Release-signed APKs for the kitchen tablet (\`privateassistant-${GITHUB_REF_NAME}.apk\`) and the standalone Casambi Lights phone companion (\`privateassistant-lights-${GITHUB_REF_NAME}.apk\`).
 
           SHA-256: \`$SHA256\`
+          Lights companion SHA-256: \`$LIGHTS_SHA256\`
           versionCode: $VERSION_CODE
 
-          **Licence.** This APK includes eSpeak NG and is distributed under the GNU General Public License version 3 or later (GPL-3.0-or-later) as a whole. The app's own source code is also available under the Apache License 2.0. The complete Corresponding Source of this APK:
+          **Licence.** The tablet APK includes eSpeak NG and is distributed under the GNU General Public License version 3 or later (GPL-3.0-or-later) as a whole; the standalone Lights phone companion APK contains no GPL dependencies and is distributed under the Apache License 2.0. The app's own source code is available under the Apache License 2.0. The complete Corresponding Source of the tablet APK:
           - this release's source code: the "Source code" archives of the tag $GITHUB_REF_NAME, below;
           - eSpeak NG as built into sherpa-onnx: \`espeak-ng-${ESPEAK_NG_COMMIT:0:8}.zip\`, attached, from https://github.com/csukuangfj/espeak-ng at $ESPEAK_NG_COMMIT;
           - sherpa-onnx $SHERPA_ONNX_TAG: \`sherpa-onnx-$SHERPA_ONNX_TAG.tar.gz\`, attached, from https://github.com/k2-fsa/sherpa-onnx/tree/$SHERPA_ONNX_TAG;

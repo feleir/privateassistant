@@ -298,7 +298,7 @@ class RoutinesFeature(
     }
 
     private fun report(run: RoutineRun) {
-        Log.i(TAG, "${run.routine.name}: ${run.summary}")
+        Log.i(TAG, "Routine ran: ok=${run.ok}, steps=${run.results.size}")
         // Automatic runs are silent (nobody wants a spoken summary at 06:45); only a problem is shown.
         if (!run.ok && run.results.isNotEmpty()) showProblem(run.summary)
     }
